@@ -75,3 +75,9 @@ adb -s "$TEST_SERIAL" install -r -t app/build/outputs/apk/androidTest/debug/app-
 adb -s "$TEST_SERIAL" shell am instrument -w -e liveStudio yes \
   -e class app.pi.studio.StudioStreamTest pi.mac.test/androidx.test.runner.AndroidJUnitRunner
 ```
+
+## Studio launcher
+
+The source is `brand/pi-launcher-preview.svg`. Run `python3 tools/studio-launcher.py` to regenerate the Android layers and use `--check` to detect stale resources. The central 72 units of the 108-unit canvas are visible at rest. Android supplies the launcher mask and can tint the monochrome silhouette. The regular launcher uses the original glaze, shadows and cobalt speckle paths. The π outline comes from Adobe Source Serif 4 Semibold Italic (SIL OFL 1.1).
+
+With ANDROID_HOME set, run `python3 tools/check-studio-launcher.py app/build/outputs/apk/release/app-release.apk` to verify the manifest and compiled layer references after resource shrinking.
