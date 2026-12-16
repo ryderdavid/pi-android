@@ -84,6 +84,7 @@ class SessionLibrary(
     private val guestAgentDir: String,
     private val cacheFile: File?,
     private val commands: () -> HostCommands?,
+    private val currentFolderOnly: Boolean = false,
 ) {
     private val hostRoot: String get() = File(hostAgentDir, "sessions").absolutePath
     private val guestRoot: String get() = "$guestAgentDir/sessions"
@@ -97,7 +98,7 @@ class SessionLibrary(
         val data = requireCommands().call(
             "session.list",
             obj(
-                "scope" to JsonPrimitive(q.scope.wire),
+                "scope" to JsonPrimitive(if (currentFolderOnly) SessionScope.Current.wire else q.scope.wire),
                 "sortMode" to JsonPrimitive(q.sort.wire),
                 "nameFilter" to JsonPrimitive(if (q.namedOnly) "named" else "all"),
                 "query" to JsonPrimitive(q.query),

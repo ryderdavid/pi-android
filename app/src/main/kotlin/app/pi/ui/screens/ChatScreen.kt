@@ -1853,7 +1853,7 @@ internal fun ChatBody(
                 ChatTopBar(
                     engineLabel = session.engineLabel(state),
                     sessionTitle = state.meta.sessionName?.takeIf { it.isNotBlank() },
-                    workspaceName = state.workspace.displayName.takeIf { it.isNotBlank() },
+                    workspaceName = app.pi.studio.targetSubtitle(state.workspace.displayName.takeIf { it.isNotBlank() }),
                     extensionTitle = state.ext.title,
                     searchOpen = searchOpen,
                     scrolled = topBarScrolled,

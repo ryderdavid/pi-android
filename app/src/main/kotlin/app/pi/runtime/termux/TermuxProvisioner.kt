@@ -198,7 +198,9 @@ class TermuxProvisioner(
             }
 
             // Stage 2: Native Node.js + git + ripgrep + fd toolchain (resumable).
-            if (!isToolchainReady(paths)) {
+            // The bootstrap can ship OpenSSL 3 while current Node needs 4.
+            // A successful dpkg stamp alone does not prove that the linker can start Node.
+            if (!isToolchainReady(paths) || runTermuxShell("node --version", 15_000L).exitCode != 0) {
                 emit(2, "安装 Termux 原生 Node.js 与工具链", "自动配置镜像源与缓存路径并重定位安装包", 0.05f, ProvisionStage.Toolchain.phaseKey)
                 installNativeToolchain { sub, detail ->
                     emit(2, "安装 Termux 原生 Node.js 与工具链", detail, sub, ProvisionStage.Toolchain.phaseKey)
@@ -334,16 +336,9 @@ class TermuxProvisioner(
 
         try {
             for ((idx, mirror) in mirrors.withIndex()) {
-                val shaUrl = "${mirror.url}.sha256"
                 onProgress(0.06f + idx * 0.02f, "探测预构建包（${mirror.name}）…")
-                val expectedSha = fetchSmallText(shaUrl, connectTimeoutMs = PROBE_CONNECT_TIMEOUT_MS, readTimeoutMs = PROBE_READ_TIMEOUT_MS)
-                    ?.trim()
-                    ?.split(Regex("\\s+"))
-                    ?.firstOrNull()
-                    ?.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' || ch in 'A'..'F' } }
-                    ?: continue
-
-                Log.i(TAG, "Found prebuilt Termux bundle via ${mirror.name}, sha256=${expectedSha.take(12)}")
+                // Pinned independently of mirrors via the upstream GitHub release API.
+                val expectedSha = "e1be54cc85fc9b96ffea47da4524246f1f146c1c1e0b7689cea97757f9cb7c30"
                 try {
                     downloadWithRedirects(mirror.url, tempTar) { bytesRead, contentLength ->
                         if (contentLength > 0L) {
@@ -379,6 +374,14 @@ class TermuxProvisioner(
                     }
 
                     val stagedUsr = File(stageRoot, "usr").takeIf { it.isDirectory } ?: stageRoot
+                    // Upstream bundles already use app.pi markers. Relocate both
+                    // namespaces before running anything under this fork's UID.
+                    if (paths.packageName != TermuxPaths.DEFAULT_PACKAGE_NAME) {
+                        TermuxRelocation.relocateTree(stagedUsr, listOf(
+                            TermuxRelocation.ReplacementPair(TermuxPaths.targetMarkerFor(), paths.targetMarker()),
+                            TermuxRelocation.ReplacementPair(TermuxPaths.targetCacheMarkerFor(), paths.targetCacheMarker()),
+                        ))
+                    }
                     val stagedBash = File(stagedUsr, "bin/bash")
                     val stagedNode = File(stagedUsr, "bin/node")
                     if (!stagedBash.exists() || !stagedNode.exists()) {
@@ -609,7 +612,10 @@ class TermuxProvisioner(
             listOf("nodejs", "git"),
         )
         var lastError = ""
-        for (pkgs in candidates) {
+        for (base in candidates) {
+            // Request the current OpenSSL explicitly. apt includes openssl3
+            // for programs still linked against the previous ABI.
+            val pkgs = base + "openssl"
             clearCachedDebArchives()
             val cmd = "DEBIAN_FRONTEND=noninteractive apt-get install -y -d " +
                 "-o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 " +
@@ -860,40 +866,6 @@ class TermuxProvisioner(
         return CommandResult(exitCode = proc.exitValue(), output = outBuf.toString())
     }
 
-    private fun fetchSmallText(
-        startUrl: String,
-        connectTimeoutMs: Int,
-        readTimeoutMs: Int,
-    ): String? {
-        return runCatching {
-            var currentUrl = startUrl
-            var redirects = 0
-            while (redirects < MAX_REDIRECTS) {
-                val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = connectTimeoutMs
-                    readTimeout = readTimeoutMs
-                    instanceFollowRedirects = false
-                    setRequestProperty("User-Agent", "PiAndroid-TermuxProvisioner/2.0")
-                    setRequestProperty("Accept", "text/plain, */*")
-                }
-                try {
-                    val code = conn.responseCode
-                    if (code in 301..308 && code != 304) {
-                        val location = conn.getHeaderField("Location") ?: return null
-                        currentUrl = URL(URL(currentUrl), location).toString()
-                        redirects++
-                        continue
-                    }
-                    if (code !in 200..299) return null
-                    return conn.inputStream.bufferedReader().use { it.readText().take(4096) }
-                } finally {
-                    conn.disconnect()
-                }
-            }
-            null
-        }.getOrNull()
-    }
-
     private fun downloadWithRedirects(
         startUrl: String,
         targetFile: File,
@@ -983,18 +955,21 @@ class TermuxProvisioner(
          */
         internal fun buildOfflineDebInstallCommand(debFiles: List<File>): String {
             require(debFiles.isNotEmpty()) { "debFiles must not be empty" }
-            val quotedPaths = debFiles.joinToString(" ") { deb ->
-                ShellQuote.quote(TermuxPaths.normalizeAndroidDataPath(deb.path))
+            fun install(files: List<File>): String {
+                val quotedPaths = files.joinToString(" ") { deb ->
+                    ShellQuote.quote(TermuxPaths.normalizeAndroidDataPath(deb.path))
+                }
+                return "DEBIAN_FRONTEND=noninteractive dpkg --force-confdef --force-confnew -i $quotedPaths"
             }
-            return "DEBIAN_FRONTEND=noninteractive dpkg --force-confdef --force-confnew -i $quotedPaths && " +
-                "DEBIAN_FRONTEND=noninteractive dpkg --configure -a"
+            // dpkg -i does not honor APT's unpack ordering for Pre-Depends.
+            val (compat, remaining) = debFiles.partition { it.name.startsWith("openssl3_") }
+            return listOf(compat, remaining).filter { it.isNotEmpty() }
+                .joinToString(" && ") { install(it) } + " && DEBIAN_FRONTEND=noninteractive dpkg --configure -a"
         }
 
         private const val TAG = "TermuxProvisioner"
         private const val CONNECT_TIMEOUT_MS = 20_000
         private const val READ_TIMEOUT_MS = 90_000
-        private const val PROBE_CONNECT_TIMEOUT_MS = 6_000
-        private const val PROBE_READ_TIMEOUT_MS = 8_000
         private const val MAX_REDIRECTS = 6
         private const val MIN_BOOTSTRAP_BYTES = 5L * 1024 * 1024
         private const val MIN_FRESH_STORAGE_BYTES = 320L * 1024 * 1024

@@ -35,7 +35,9 @@ android {
     val piTargetSdk = (project.findProperty("pi.targetSdk") as String?)?.toInt() ?: 28
 
     defaultConfig {
-        applicationId = "app.pi"
+        // Keep the six-byte application ID required by the Termux marker relocation.
+        applicationId = "pi.mac"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 26
         targetSdk = piTargetSdk
         versionCode = 22
@@ -213,6 +215,9 @@ android {
 
 dependencies {
     implementation(project(":protocol"))
+    implementation(project(":remote-transport"))
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation("androidx.test:runner:1.7.0")
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
@@ -266,3 +271,22 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
 }
+
+// Build the small PTY relay as a PIE so Android can launch it from nativeLibraryDir.
+val relayOutput = layout.buildDirectory.dir("generated/studioJni")
+val studioSdk = androidComponents.sdkComponents.sdkDirectory
+val studioPty = tasks.register<Exec>("compileStudioPty") {
+    val source = rootProject.file("remote-transport/native/studio-pty.c")
+    val output = relayOutput.get().file("arm64-v8a/libstudio-pty.so").asFile
+    inputs.file(source)
+    outputs.file(output)
+    val ndk = System.getenv("ANDROID_NDK_HOME")?.let(::File)
+        ?: studioSdk.get().dir("ndk/28.2.13676358").asFile
+    val host = if (System.getProperty("os.name").startsWith("Mac")) "darwin-x86_64" else "linux-x86_64"
+    val clang = ndk.resolve("toolchains/llvm/prebuilt/$host/bin/aarch64-linux-android26-clang")
+    doFirst { output.parentFile.mkdirs() }
+    commandLine(clang, "-O2", "-Wall", "-Werror", "-fPIE", "-pie", "-Wl,-z,max-page-size=16384",
+        "-o", output.absolutePath, source.absolutePath)
+}
+android.sourceSets.getByName("main").jniLibs.srcDir(relayOutput.get().asFile)
+tasks.named("preBuild").configure { dependsOn(studioPty) }

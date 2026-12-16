@@ -387,6 +387,8 @@ class PiEngineHost(private val appContext: Context) {
                 publish(null)
             }
 
+            val studio = app.pi.studio.StudioSettings(appContext)
+            if (studio.remote) return@withContext bootStudio(studio)
             val activeLayout = if (targetSystem != null) paths.layoutFor(targetSystem) else paths.layout()
             when (activeLayout) {
                 is app.pi.runtime.TermuxSystemLayout -> return@withContext bootTermuxLocked(
@@ -729,7 +731,7 @@ class PiEngineHost(private val appContext: Context) {
                 )
             }
 
-            if (!stampMatches(resolvedRevision)) {
+            if (!app.pi.studio.StudioSettings(appContext).remote && !stampMatches(resolvedRevision)) {
                 return@withLock Restart.RefusedNeedsProvisioning(
                     "运行时需要按载荷更新（stamp 与 $resolvedRevision 不一致），这不是一次重启：" +
                         "更新会重解变化的载荷，可能要几分钟。请先走首次启动的 boot() 流程。" +
@@ -768,6 +770,44 @@ class PiEngineHost(private val appContext: Context) {
                     detail = boot.progress.label,
                 )
             }
+        }
+    }
+
+    private suspend fun bootStudio(settings: app.pi.studio.StudioSettings): Boot {
+        var pending: PiEngineSession? = null
+        return try {
+            val profile = requireNotNull(settings.load())
+            val api = profile.api()
+            api.health()
+            val previous = settings.sessionId(profile)
+            val id = try {
+                api.session(profile.workspace, previous)
+            } catch (e: app.pi.remote.StudioHttpException) {
+                if (previous == null || e.status != 404) throw e
+                api.session(profile.workspace)
+            }
+            val transport = app.pi.remote.RemoteTailscaleTransport(api, profile.workspace, id)
+            val engine = PiEngineSession(transport, scope)
+            pending = engine
+            engine.start()
+            transport.connect(restore = previous == id)
+            kotlinx.coroutines.withTimeout(30_000L) {
+                check(transport.status.first {
+                    it == app.pi.remote.Link.LIVE || it == app.pi.remote.Link.ENDED
+                } == app.pi.remote.Link.LIVE)
+            }
+            engine.startHost(app.pi.host.OpenArgs(continueRecent = true))
+            engine.awaitHandshake(30_000L).getOrThrow()
+            settings.rememberSession(profile, id)
+            publish(engine)
+            Boot.Ready(engine)
+        } catch (e: Exception) {
+            pending?.close()
+            if (e is kotlinx.coroutines.CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException) throw e
+            Boot.Failed(
+                app.pi.i18n.tr("Mac Studio 连接失败","Mac Studio connection failed"),
+                app.pi.i18n.tr("检查 Tailscale 或切换到本机。","Check Tailscale or choose the local device."),
+            )
         }
     }
 

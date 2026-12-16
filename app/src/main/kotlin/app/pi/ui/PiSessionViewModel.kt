@@ -1867,13 +1867,7 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    internal fun guestSessionPath(file: File): String? {
-        val sessionsRoot = runCatching { File(host.paths().agentDir, "sessions").canonicalPath }.getOrNull() ?: return null
-        val path = runCatching { file.canonicalPath }.getOrNull() ?: return null
-        if (path != sessionsRoot && !path.startsWith(sessionsRoot + File.separator)) return null
-        val relative = path.removePrefix(sessionsRoot).trimStart('/')
-        return "${host.guestAgentDir}/sessions/$relative"
-    }
+    internal fun guestSessionPath(file: File): String? = sessionLibrary.guestPathOf(file)
 
     private val viewModelGeneration: Long = activeViewModelGeneration.incrementAndGet()
 

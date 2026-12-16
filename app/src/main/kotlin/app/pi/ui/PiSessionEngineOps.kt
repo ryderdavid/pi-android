@@ -571,6 +571,33 @@ internal fun parseRuntimeDiagnostics(arr: JsonArray?): List<RuntimeDiagnostic> {
     }
 }
 
+internal fun PiSessionViewModel.switchStudio(profile: app.pi.studio.StudioProfile?, result: (Boolean) -> Unit) {
+    if (bootInFlight || engineTransition || isTurnRunning()) return result(false)
+    engineTransition = true
+    viewModelScope.launch {
+        val application = getApplication<Application>()
+        try {
+            val settings = app.pi.studio.StudioSettings(application)
+            withContext(Dispatchers.IO) {
+                if (profile == null) settings.selectLocal() else settings.selectRemote(profile)
+            }
+            detachCurrentEngine()
+            app.pi.ui.terminal.PiTerminalManager.closeAll()
+            host.shutdown()
+            resetStateForSystemChange(application)
+            _state.update { it.copy(boot = Boot.Idle) }
+            result(true)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            result(false)
+            return@launch
+        } finally {
+            engineTransition = false
+        }
+        boot(awaitHandshake = true)
+    }
+}
+
 internal fun PiSessionViewModel.bootImpl(
     rebuild: Boolean = false,
     forceRepair: Boolean = false,
@@ -601,7 +628,8 @@ internal fun PiSessionViewModel.bootImpl(
         try {
         val switchSnapshot = ensureDualSystemState()
         val targetSystem = targetSystemOverride ?: switchSnapshot.targetSystem
-        if (!rebuild && !forceRepair && targetSystemOverride == null && switchSnapshot.pendingSystem == null) {
+        val useStudio = app.pi.studio.StudioSettings(getApplication<Application>()).remote
+        if (!useStudio && !rebuild && !forceRepair && targetSystemOverride == null && switchSnapshot.pendingSystem == null) {
             val needsChoice = withContext(Dispatchers.IO) {
                 val application = getApplication<Application>()
                 val rPrefs = app.pi.runtime.RuntimePreferences.get(application)
@@ -641,6 +669,10 @@ internal fun PiSessionViewModel.bootImpl(
         }
         when (boot) {
             is PiEngineHost.Boot.Ready -> {
+                if (useStudio) {
+                    attach(boot.session)
+                    return@launch
+                }
                 val application = getApplication<Application>()
                 val rPrefs = app.pi.runtime.RuntimePreferences.get(application)
                 val systemChanged = rPrefs.selectedSystem != targetSystem
@@ -652,7 +684,7 @@ internal fun PiSessionViewModel.bootImpl(
                 attach(boot.session)
             }
             is PiEngineHost.Boot.Failed -> {
-                val fallback = withContext(Dispatchers.IO) { computeFallbackOption(boot.system) }
+                val fallback = if (useStudio) null else withContext(Dispatchers.IO) { computeFallbackOption(boot.system) }
                 _state.update { s -> s.copy(
                     boot = Boot.Failed(
                         failure = EngineFailureClassify.provisioning(

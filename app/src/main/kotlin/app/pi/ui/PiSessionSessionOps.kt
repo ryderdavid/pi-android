@@ -330,6 +330,7 @@ internal fun PiSessionViewModel.dismissCwdMissingImpl() {
  * 宁可保持现状，也不要猜一个工作区。
  */
 private suspend fun PiSessionViewModel.adoptSessionWorkspace(summary: SessionSummary, generation: Long) {
+    if (session?.process is app.pi.remote.RemoteTailscaleTransport) return
     val app = getApplication<Application>()
     var name = WorkspaceStore.nameForGuestCwd(summary.cwd)
     if (name != null && name == _state.value.workspace.name) return

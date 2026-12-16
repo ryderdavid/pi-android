@@ -150,6 +150,8 @@ fun BootScreen(
             ) {
             when (boot) {
                 Boot.ChooseSystem -> {
+                    app.pi.studio.StudioTarget()
+                    Spacer(Modifier.height(12.dp))
                     val ctx = LocalContext.current
                     val termuxCap = remember(ctx) {
                         TermuxCapability.check(
@@ -261,6 +263,8 @@ fun BootScreen(
                 }
 
                 is Boot.Failed -> {
+                    app.pi.studio.StudioTarget()
+                    Spacer(Modifier.height(12.dp))
                     val failure = boot.failure
                     val fallback = boot.fallback
                     BootFailureHeaderBadge(

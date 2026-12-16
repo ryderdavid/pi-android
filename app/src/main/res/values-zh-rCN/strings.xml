@@ -4,7 +4,7 @@
       两个名字，别混：这个 App 叫 PI（用户的产品名，启动器与 Android 设置里显示
       的就是它）；它里面跑的 agent / CLI 叫 pi（上游项目自己的写法，小写）。
     -->
-    <string name="app_name">PI</string>
+    <string name="app_name">Pi Studio</string>
 
     <string name="notif_channel_engine">本地引擎</string>
     <string name="notif_channel_engine_desc">PI 运行时显示的任务通知</string>
