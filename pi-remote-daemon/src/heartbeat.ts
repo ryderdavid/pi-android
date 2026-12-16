@@ -1,3 +1,4 @@
+import { sourceProblem } from './fastmail.ts'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { constants } from 'node:fs'
@@ -186,8 +187,9 @@ export function registerControl(app:FastifyInstance,config:Config) {
     const {status}=z.object({status:z.enum(['opened','dismissed'])}).strict().parse(req.body)
     return feed.change(id,status)
   })
-  app.post('/api/v1/control/search',async req=>{
+  app.post('/api/v1/control/search',async (req,reply)=>{
     const input=querySchema.parse(req.body)
-    try { return await retrieve(input) } catch {throw rejected(503)}
+    try { return await retrieve(input) }
+    catch(error){return reply.code(503).send({problem:sourceProblem(input.source,error)})}
   })
 }

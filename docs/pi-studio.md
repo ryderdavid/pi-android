@@ -121,3 +121,16 @@ The daemon polls every 15 minutes. Repeated PR updates with the same timestamp a
 If preparation fails, the daemon attempts to close only the issues it just created, remove unchanged generated files and remove its own clean worktree. Changed or partially created checkouts and a newly initialized repository may remain for inspection. Check the destination and board before retrying after a connection loss.
 
 Run `npm run check` and `npm test` in pi-remote-daemon with Node 24, Git, bd and openspec available. Use `STUDIO_LIVE_GITHUB=1 STUDIO_LIVE_EXA=1 npm test` to opt into read-only public provider checks. Integration tests use temporary repositories and embedded boards.
+
+### Verify Fastmail on the Mac
+
+Pi pairing and Fastmail sign-in are independent. A Studio token only authenticates the phone to the Mac. Never enter a mail or CalDAV password in Pi Studio. The daemon calls the Mac's existing Fastmail MCP for a draft-excluding mail search and a seven-day calendar view. Results contain individual source IDs. Calendar server URLs and recipient and attendee lists are omitted.
+
+From `pi-remote-daemon`, run `STUDIO_REQUIRE_FASTMAIL=1 node --test test/fastmail.test.ts` to require both services. This performs a synthetic search and checks the calendar response. It does not send mail or modify the calendar. Diagnostics show only fixed status codes. A working account with no matches can return an empty list.
+
+- `mail_auth` means the Mac's mail sign-in failed. Check the existing Fastmail MCP account configuration.
+- `calendar_setup` means Fastmail MCP has no CalDAV configuration.
+- `calendar_auth` means the configured CalDAV sign-in failed.
+- `unavailable` covers connectivity and unreadable provider responses.
+
+For a diagnostic run that also accepts safely reported provider failures, use `STUDIO_CHECK_FASTMAIL=1 npm test`. Only the strict check above establishes live access.

@@ -1,5 +1,6 @@
 package app.pi.knowledge
 
+import app.pi.remote.StudioSourceProblem
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -164,19 +165,39 @@ private fun Sources(model:KnowledgeModel,s:KnowledgeState,back:()->Unit){
                 }
             }
             if(s.source=="exa")Text(tr("仅将输入的搜索词发送到 Exa。","Only the search terms you enter go to Exa."),style=MaterialTheme.typography.bodySmall)
-            if(s.source!="calendar")OutlinedTextField(s.query,model::query,Modifier.fillMaxWidth(),label={Text(tr("搜索","Search"))},singleLine=true)
+            if(s.source!="calendar")OutlinedTextField(s.query,model::query,Modifier.fillMaxWidth(),enabled=!s.loading,label={Text(tr("搜索","Search"))},singleLine=true)
             Button(onClick=model::search,enabled=s.ready&&!s.loading&&(s.query.isNotBlank()||s.source=="calendar")){
                 Text(if(s.source=="calendar")tr("读取日历","Read calendar") else if(s.source=="exa")tr("使用 Exa 搜索","Search with Exa") else tr("搜索","Search"))
             }
         }
+        if(s.emptySearch)item{ Text(tr("未找到匹配项。","No matches.")) }
+        s.searchProblem?.let { problem ->
+            item {
+                val message=when(problem){
+                    StudioSourceProblem.MAIL_AUTH -> tr("Fastmail 拒绝了 Mac 上的邮件登录。请检查 Fastmail MCP。",
+                        "Fastmail rejected the Mac’s mail sign-in. Check Fastmail MCP on the Mac.")
+                    StudioSourceProblem.CALENDAR_SETUP -> tr("Mac 上的 Fastmail MCP 尚未配置 CalDAV。",
+                        "Calendar needs CalDAV setup in Fastmail MCP on the Mac.")
+                    StudioSourceProblem.CALENDAR_AUTH -> tr("Fastmail 拒绝了 Mac 上的日历登录。请检查 CalDAV 设置。",
+                        "Fastmail rejected the Mac’s calendar sign-in. Check CalDAV on the Mac.")
+                    StudioSourceProblem.UNAVAILABLE -> tr("目前无法访问此来源。","This source is unavailable.")
+                }
+                Text(message,color=MaterialTheme.colorScheme.error)
+            }
+        }
         items(s.results){ row ->
             Card(Modifier.fillMaxWidth()){
-                Column(Modifier.padding(14.dp)){
+                Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Text(row.str("title"),style=MaterialTheme.typography.titleMedium)
-                    SelectionContainer { Text(row.str("text")) }
-                    Text(row.str("citation"),style=MaterialTheme.typography.labelSmall)
+                    val excerpt=row.str("text")
+                    var expanded by remember(row){mutableStateOf(false)}
+                    SelectionContainer { Text(if(expanded || excerpt.length<=360)excerpt else excerpt.take(360)+"…") }
+                    if(excerpt.length>360)TextButton(onClick={expanded=!expanded}){
+                        Text(if(expanded)tr("收起","Show less") else tr("查看完整摘要","Show full excerpt"))
+                    }
+                    SelectionContainer { Text(row.str("citation"),style=MaterialTheme.typography.labelSmall) }
                     TextButton(onClick={
-                        model.draft((s.draft+"\n\nSource: "+row.str("citation")+"\n"+row.str("text")).trim())
+                        model.draft((s.draft+"\n\nSource: "+row.str("citation")+"\n"+row.str("title")+"\n"+row.str("text")).trim())
                         back()
                     }){Text(tr("添加到草稿","Add to draft"))}
                 }

@@ -43,3 +43,11 @@ The system SHALL separate user-initiated public web search from private retrieva
 #### Scenario: Repeated source poll
 - **WHEN** the same pull request update or research result is received twice
 - **THEN** the original card and its read state are preserved
+
+#### Scenario: No matches
+- **WHEN** Fastmail returns an empty mail or calendar array
+- **THEN** the reader reports no matches and the watcher creates no briefing
+
+#### Scenario: Provider configuration error
+- **WHEN** mail authentication fails or the calendar service has no CalDAV configuration
+- **THEN** Android distinguishes those failures, never shows raw server errors, and clears the message when the reader changes sources

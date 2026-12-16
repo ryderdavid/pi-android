@@ -1,3 +1,4 @@
+import { fastmailItems } from './fastmail.ts'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
@@ -57,6 +58,7 @@ export async function retrieve(input:Request, signal?:AbortSignal) {
     const result=await client.callTool({name,arguments:args},undefined,options)
     if(result.isError || !Array.isArray(result.content))throw Error('Source request failed')
     const body=result.content.filter(c=>c.type==='text').map(c=>c.text).join('\n')
+    if(source==='mail'||source==='calendar')return {source,items:fastmailItems(source,body)}
     if(source==='exa'){
       const items=[]
       for(const entry of body.split(/^Title: /m).slice(1,6)){

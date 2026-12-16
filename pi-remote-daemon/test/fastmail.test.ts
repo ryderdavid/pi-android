@@ -1,0 +1,69 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { fastmailItems,sourceProblem } from '../src/fastmail.ts'
+import { schema } from '../src/config.ts'
+import { buildServer } from '../src/server.ts'
+import { randomBytes } from 'node:crypto'
+import { mkdtemp,rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+
+test('empty mail and calendar arrays produce no results, errors cannot become briefing text',()=>{
+  for(const source of ['mail','calendar'] as const){
+    assert.deepEqual(fastmailItems(source,'[]'),[])
+    for(const body of ['invalid','{"error":"unauthorized"}','[{"id":null}]']){
+      assert.throws(()=>fastmailItems(source,body))
+    }
+  }
+})
+
+test('mail results retain per-message citations, omit recipients and suppress drafts',()=>{
+  const envelope={id:'message1',from:[{name:'Reader',email:'omitted@example.com'}],subject:'Book\n club',
+    to:[{name:'Hidden'}],replyTo:[{email:'private@example.com'}],receivedAt:'2026-12-16T17:00:00Z',preview:'Next meeting'}
+  assert.deepEqual(fastmailItems('mail',JSON.stringify([envelope,{...envelope,keywords:{$draft:true}}])),
+    [{title:'Book club',text:'Reader · 2026-12-16T17:00:00Z\nNext meeting',citation:'Fastmail · message1'}])
+  assert.equal(fastmailItems('mail',JSON.stringify(Array(20).fill(envelope))).length,5)
+})
+
+test('calendar recurrences are distinguishable without disclosing attendees or server URLs',()=>{
+  const event={id:'book-1',url:'https://private.example.com',title:'Reading group',location:'Library',
+    description:'Select a book',participants:[{email:'omitted@example.com'}]}
+  const items=fastmailItems('calendar',JSON.stringify([{...event,start:'2026-12-17'},{...event,start:'2026-12-24'}]))
+  assert.equal(items.length,2)
+  assert.notEqual(items[0].citation,items[1].citation)
+  assert.match(items[0].text,/Library/)
+  assert.doesNotMatch(JSON.stringify(items),/example.com/)
+})
+
+test('provider failures are classified with fixed public codes only',()=>{
+  assert.equal(sourceProblem('calendar',Error('CalDAV not configured. Detail')),'calendar_setup')
+  assert.equal(sourceProblem('calendar',Error('401 Unauthorized')),'calendar_auth')
+  assert.equal(sourceProblem('mail',Error('unauthorized')),'mail_auth')
+  assert.equal(sourceProblem('notes',Error('401')),'unavailable')
+})
+
+test('local Fastmail MCP via authenticated Studio API reports only safe response types',
+  {skip:process.env.STUDIO_CHECK_FASTMAIL!=='1'&&process.env.STUDIO_REQUIRE_FASTMAIL!=='1'},async t=>{
+  const root=await mkdtemp(join(tmpdir(),'studio-fastmail-'))
+  const config=schema.parse({codeRoot:root,knowledgeRoot:root,watchedProjects:[],bearerToken:randomBytes(32).toString('hex')})
+  const app=await buildServer(config)
+  t.after(async()=>{await app.close();await rm(root,{recursive:true,force:true})})
+  const unavailable:string[]=[]
+  for(const source of ['mail','calendar']){
+    const res=await app.inject({url:'/api/v1/control/search',method:'POST',
+      headers:{authorization:'Bearer '+config.bearerToken},payload:{source,query:'PiStudio-Integration-Check-0D791D6B'}})
+    const body=res.json()
+    if(res.statusCode===200){
+      assert.ok(Array.isArray(body.items))
+      assert.ok(body.items.every((i:any)=>i.citation.startsWith('Fastmail')))
+      t.diagnostic(source+' responded successfully')
+    }else{
+      assert.equal(res.statusCode,503)
+      assert.ok(['mail_auth','calendar_setup','calendar_auth','unavailable'].includes(body.problem))
+      assert.deepEqual(Object.keys(body),['problem'])
+      t.diagnostic(source+' unavailable: '+body.problem)
+      unavailable.push(source)
+    }
+  }
+  if(process.env.STUDIO_REQUIRE_FASTMAIL==='1')assert.equal(unavailable.length,0,'Live provider unavailable: '+unavailable.join(', '))
+})

@@ -10,6 +10,16 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 class StudioTest {
+    @Test fun fixedSourceDiagnosticsOnly() {
+        assertEquals(StudioSourceProblem.MAIL_AUTH, StudioSourceProblem.decode("""{"problem":"mail_auth"}"""))
+        assertEquals(StudioSourceProblem.CALENDAR_SETUP, StudioSourceProblem.decode("""{"problem":"calendar_setup"}"""))
+        assertEquals(StudioSourceProblem.CALENDAR_AUTH, StudioSourceProblem.decode("""{"problem":"calendar_auth"}"""))
+        for (text in listOf("", "<html>private upstream error</html>", """{"problem":"private text"}""", "[]")) {
+            assertEquals(StudioSourceProblem.UNAVAILABLE, StudioSourceProblem.decode(text))
+            assertEquals("Studio HTTP 503", StudioHttpException(503, StudioSourceProblem.decode(text)).message)
+        }
+    }
+
     @Test fun rejectsUnsafeEndpoints() {
         for (url in listOf("http://studio.tail.ts.net","https://example.org","https://user@node.net.ts.net","https://node.net.ts.net/?key=x")) {
             assertThrows(IllegalArgumentException::class.java) { StudioApi(url,"0".repeat(64)) }

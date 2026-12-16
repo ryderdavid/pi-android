@@ -18,6 +18,7 @@ data class KnowledgeState(
     val levels:List<String> = emptyList(), val level:String="",
     val cards:List<JsonObject> = emptyList(), val results:List<JsonObject> = emptyList(),
     val error:String?=null, val loading:Boolean=false, val draft:String="",
+    val searchProblem:StudioSourceProblem?=null, val emptySearch:Boolean=false,
     val unavailable:List<String> = emptyList(), val query:String="", val source:String="notes", val feedError:Boolean=false,
 )
 
@@ -32,8 +33,8 @@ class KnowledgeModel : ViewModel() {
     private var lookup:Job?=null
     val sessionId get()=connection?.sessionId
     fun draft(value:String) { data.update{it.copy(draft=value)} }
-    fun query(value:String) { data.update{it.copy(query=value)} }
-    fun source(value:String) { data.update{it.copy(source=value,query=if(it.source==value)it.query else "",results=emptyList(),error=null)} }
+    fun query(value:String) { data.update{it.copy(query=value,searchProblem=null,emptySearch=false,results=emptyList())} }
+    fun source(value:String) { data.update{it.copy(source=value,searchProblem=null,emptySearch=false,query=if(it.source==value)it.query else "",results=emptyList(),error=null)} }
 
     fun disconnect(){
         worker?.cancel()
@@ -208,14 +209,17 @@ class KnowledgeModel : ViewModel() {
         val current=data.value
         lookup?.cancel()
         lookup=viewModelScope.launch(Dispatchers.IO) {
-            data.update{it.copy(loading=true,error=null,results=emptyList())}
+            data.update{it.copy(loading=true,error=null,results=emptyList(),searchProblem=null,emptySearch=false)}
             try{
                 val results=api.control("search",buildJsonObject{
                     put("source",current.source);put("query",current.query.ifBlank{"Upcoming"})
                 }).rows("items")
                 ensureActive()
-                data.update{it.copy(results=results,error=if(results.isEmpty()) "No matches." else null)}
-            }catch(_:Exception){if(isActive)data.update{it.copy(error="This source is unavailable.")}}
+                data.update{it.copy(results=results,emptySearch=results.isEmpty())}
+            }catch(error:Exception){
+                if(isActive)data.update{it.copy(searchProblem=(error as? StudioHttpException)?.problem
+                    ?: StudioSourceProblem.UNAVAILABLE)}
+            }
             finally{if(isActive)data.update{it.copy(loading=false)}}
         }
     }

@@ -16,7 +16,23 @@ import okhttp3.MediaType.Companion.toMediaType
 
 internal fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
 data class Workspace(val id: String, val name: String, val path: String)
-class StudioHttpException(val status: Int) : IOException("Studio HTTP $status")
+enum class StudioSourceProblem {
+    MAIL_AUTH, CALENDAR_SETUP, CALENDAR_AUTH, UNAVAILABLE;
+    companion object {
+        internal fun decode(body: String) = when (runCatching {
+            Json.parseToJsonElement(body).jsonObject.text("problem")
+        }.getOrNull()) {
+            "mail_auth" -> MAIL_AUTH
+            "calendar_setup" -> CALENDAR_SETUP
+            "calendar_auth" -> CALENDAR_AUTH
+            else -> UNAVAILABLE
+        }
+    }
+}
+
+class StudioHttpException(
+    val status: Int, val problem: StudioSourceProblem = StudioSourceProblem.UNAVAILABLE
+) : IOException("Studio HTTP $status")
 
 class StudioApi internal constructor(
     endpoint: String, private val token: String,
@@ -45,7 +61,12 @@ class StudioApi internal constructor(
     }
     private fun execute(req: Request.Builder, transport: OkHttpClient = http): JsonObject {
         return transport.newCall(req.build()).execute().use { response ->
-            if (!response.isSuccessful) throw StudioHttpException(response.code)
+            if (!response.isSuccessful) {
+                val problem = if (response.code == 503 && response.request.url.encodedPath == "/api/v1/control/search") {
+                    StudioSourceProblem.decode(response.peekBody(256L).string())
+                } else StudioSourceProblem.UNAVAILABLE
+                throw StudioHttpException(response.code, problem)
+            }
             Json.parseToJsonElement(response.body.string()).jsonObject
         }
     }
