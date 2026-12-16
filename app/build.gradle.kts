@@ -216,6 +216,7 @@ android {
 dependencies {
     implementation(project(":protocol"))
     implementation(project(":remote-transport"))
+    implementation(project(":knowledge-shell"))
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation("androidx.test:runner:1.7.0")
 

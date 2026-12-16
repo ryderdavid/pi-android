@@ -43,11 +43,17 @@ class StudioApi internal constructor(
         query.forEach { (k,v) -> url.addQueryParameter(k,v) }
         return Request.Builder().url(url.build()).header("Authorization", "Bearer " + token)
     }
-    private fun execute(req: Request.Builder): JsonObject {
-        return http.newCall(req.build()).execute().use { response ->
+    private fun execute(req: Request.Builder, transport: OkHttpClient = http): JsonObject {
+        return transport.newCall(req.build()).execute().use { response ->
             if (!response.isSuccessful) throw StudioHttpException(response.code)
             Json.parseToJsonElement(response.body.string()).jsonObject
         }
+    }
+    fun control(path: String, payload: JsonObject? = null): JsonObject {
+        require(path.matches(Regex("[A-Za-z0-9_/-]{1,160}")))
+        val req = request("api","v1","control",*path.split('/').toTypedArray())
+        if (payload != null) req.post(payload.toString().toRequestBody("application/json".toMediaType()))
+        return if (path == "handoff") execute(req, http.newBuilder().readTimeout(180, TimeUnit.SECONDS).build()) else execute(req)
     }
     fun health() = execute(request("api","v1","health"))
     fun workspaces() = execute(request("api","v1","workspaces")).getValue("workspaces").jsonArray.map {

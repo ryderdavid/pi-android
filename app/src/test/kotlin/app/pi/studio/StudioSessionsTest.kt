@@ -7,6 +7,14 @@ import org.junit.Test
 import java.io.File
 
 class StudioSessionsTest {
+    @Test fun offlineStudioNeverRepairsOrResetsALocalRuntime() {
+        val failure = app.pi.engine.EngineFailureClassify.studioConnection()
+        assertFalse(failure.rebuildOffered)
+        assertNull(failure.secondaryAction)
+        assertEquals(app.pi.engine.RetryMode.Plain, failure.retryMode(false))
+        assertEquals(app.pi.engine.RetryMode.Plain, failure.retryMode(true))
+    }
+
     @Test fun mapRemoteNamesWithoutTouchingTheLocalStore() {
         val privateRoot = File(System.getProperty("java.io.tmpdir"), "studio-session-refs")
         val studio = SessionLibrary(File(privateRoot, "a"), "/studio/agent", null, { null }, true)

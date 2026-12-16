@@ -1,9 +1,10 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import * as pty from 'node-pty'
 import { WebSocket } from 'ws'
 import { z } from 'zod'
+import { knowledgeRequest } from './knowledge-policy.ts'
 import type { Config } from './config.ts'
 
 export const clientFrame = z.discriminatedUnion('kind', [
@@ -55,7 +56,14 @@ export class Session {
     this.cwd = cwd
     this.workspace = workspace
     const bundle = resolve(import.meta.dirname,'../../app/src/main/assets/guest/sdk-host/host.bundle.mjs')
-    const child = this.child = spawn(process.execPath,[bundle,'--cwd',cwd,'--pi-dir',config.piDir,
+    const extra:string[]=[]
+    if(config.sessionRoot)extra.push('--session-dir',resolve(config.sessionRoot,createHash('sha256').update(cwd).digest('hex')))
+    if(workspace==='knowledge'){
+      this.id='sess_knowledge_'+randomUUID()
+      if(!config.sessionRoot)extra.push('--session-dir',resolve(config.agentDir,'knowledge-sessions'))
+      extra.push('--extension',resolve(import.meta.dirname,'knowledge-extension.mjs'))
+    }
+    const child = this.child = spawn(process.execPath,[bundle,...extra,'--cwd',cwd,'--pi-dir',config.piDir,
       '--agent-dir',config.agentDir],{cwd,env:{...process.env,PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir}})
     child.stderr.resume() // SDK diagnostics can contain private prompts and configuration.
     child.stdin.on('error',()=>this.stop())
@@ -119,9 +127,14 @@ export class Session {
           if (typeof frame.cmd!=='string'||typeof frame.id!=='string'||frame.id.startsWith('daemon:'))
             throw Error()
           if (this.child.stdin.writableLength > 8*1024*1024) return socket.close(1013,'Host busy')
-          this.child.stdin.write(msg.payload+'\n')
+          if(this.workspace==='knowledge') {
+            try { this.child.stdin.write(knowledgeRequest(frame)+'\n') }
+            catch { this.emit('pi_frame',JSON.stringify({t:'res',id:frame.id,ok:false,
+              error:{code:'DENIED',message:'Unavailable in read-only Knowledge mode'}})) }
+          } else this.child.stdin.write(msg.payload+'\n')
           return
         }
+        if(this.workspace==='knowledge') throw Error('No Knowledge PTY')
         const tab = msg.tab
         const term = this.terminals.get(tab)
         if (msg.kind==='pty_open') {

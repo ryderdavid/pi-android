@@ -29,7 +29,7 @@ class StudioSettings(context: Context) {
     fun rememberSession(profile: StudioProfile, id: String) {
         check(prefs.edit().putString(sessionKey(profile), id).commit())
     }
-    fun selectLocal() { check(prefs.edit().putBoolean("remote",false).commit()) }
+    fun selectLocal() { check(prefs.edit().putBoolean("remote",false).putBoolean("shell",false).putBoolean("knowledge",false).commit()) }
     private fun key(): SecretKey = synchronized(StudioSettings::class.java) {
         val alias="pi.mac-studio.pairing.v1"
         val store=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -43,13 +43,14 @@ class StudioSettings(context: Context) {
             generateKey()
         }
     }
-    fun selectRemote(profile:StudioProfile) {
+    fun selectRemote(profile:StudioProfile, knowledge:Boolean=false) {
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE,key())
         val data=JSONObject().put("origin",profile.endpoint).put("secret",profile.token)
             .put("workspace",profile.workspace).toString().toByteArray()
         val blob=Base64.getEncoder().encodeToString(cipher.iv+cipher.doFinal(data))
-        check(prefs.edit().putString("profile",blob).putBoolean("remote",true).commit())
+        check(prefs.edit().putString("profile",blob).putBoolean("remote",profile.workspace!="knowledge")
+            .putBoolean("shell",true).putBoolean("knowledge",knowledge).commit())
     }
     fun load():StudioProfile? {
         val bytes=Base64.getDecoder().decode(prefs.getString("profile",null) ?: return null)

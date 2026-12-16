@@ -16,6 +16,9 @@ import androidx.compose.runtime.Immutable
  *    and ZERO cross-system wording (Termux never mentions Ubuntu containers or ephemeral trees).
  */
 enum class EngineFailureKind {
+    /** The Mac could not be contacted. No local guest was provisioned. */
+    StudioConnection,
+
     /** Network or mirror download error (e.g. Termux bootstrap / apt mirror sync). */
     NetworkMirror,
 
@@ -103,6 +106,17 @@ enum class RetryMode {
 }
 
 object EngineFailureClassify {
+    fun studioConnection() = EngineFailure(
+        kind = EngineFailureKind.StudioConnection,
+        title = tr("无法连接到 Mac Studio", "Couldn’t connect to Mac Studio"),
+        explanation = tr(
+            "请检查 Tailscale 和配对密钥后重试，或在运行目标中选择切换到本机。不会自动在本机运行命令。",
+            "Check Tailscale and your pairing token, then retry. To work offline, open Target and choose Use local device. Commands stay on their original device.",
+        ),
+        detail = null,
+        primaryActionLabel = tr("重新连接", "Reconnect"),
+    )
+
 
     /**
      * Classify a runtime provisioning or startup-preparation failure for [system].

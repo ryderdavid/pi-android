@@ -1,0 +1,45 @@
+## ADDED Requirements
+
+### Requirement: Independent modes
+Android SHALL preserve independent Knowledge and Projects navigation, conversations and running work.
+#### Scenario: Read while a job runs
+- **WHEN** the owner switches to Knowledge and back during a project turn
+- **THEN** the project transcript, terminal and navigation are retained and Knowledge messages do not appear in the project
+#### Scenario: New pairing
+- **WHEN** a paired reader opens Knowledge
+- **THEN** the configured Knowledge root is used without requiring a repository selection
+
+### Requirement: Briefings and retrieval
+Studio SHALL use authenticated control routes for validated Heartbeat cards and allowlisted read-only MCP search.
+#### Scenario: Opening a briefing
+- **WHEN** the reader opens an unread card
+- **THEN** a new Knowledge conversation has the seed context and source references and the card remains opened after a restart
+#### Scenario: Unavailable source
+- **WHEN** a configured source is offline
+- **THEN** the client shows it is unavailable without inventing results
+
+### Requirement: Project visibility and promotion
+The system SHALL inspect live OpenSpec and Beads data and require consent for each handoff stage.
+#### Scenario: Consent
+- **WHEN** a reader previews promotion
+- **THEN** there is no write or execution before approval and approving preparation alone cannot launch a job
+#### Scenario: Confirmed preparation
+- **WHEN** the owner approves a valid handoff
+- **THEN** an isolated worktree, OpenSpec seed, Beads dependencies and an independent session are created without modifying the original working files
+
+#### Scenario: Stale preparation
+- **WHEN** the owner opens a preview and its conversation or base commit changes
+- **THEN** approval is rejected without creating files or tasks and a new preview is required
+
+#### Scenario: Restored project
+- **WHEN** a reader returns to a prepared worktree
+- **THEN** the project inspector shows the owning board's review dependency and the current Git branch
+
+### Requirement: Source privacy
+The system SHALL separate user-initiated public web search from private retrieval and scheduled monitoring.
+#### Scenario: Changing providers
+- **WHEN** a reader chooses Web with a private query in another source
+- **THEN** the search field is cleared and no query is submitted to Exa until the reader supplies new text and requests a search
+#### Scenario: Repeated source poll
+- **WHEN** the same pull request update or research result is received twice
+- **THEN** the original card and its read state are preserved

@@ -59,13 +59,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiTactile
-import androidx.compose.ui.res.painterResource
+import app.pi.studio.studioEmblemPainter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.pi.R
 import app.pi.i18n.tr
 import android.os.Build
 import app.pi.runtime.RuntimeProvisioner
@@ -267,11 +266,13 @@ fun BootScreen(
                     Spacer(Modifier.height(12.dp))
                     val failure = boot.failure
                     val fallback = boot.fallback
-                    BootFailureHeaderBadge(
-                        system = failure.system,
-                        stageLabel = failure.stageLabel,
-                    )
-                    Spacer(Modifier.height(10.dp))
+                    if (failure.kind != app.pi.engine.EngineFailureKind.StudioConnection) {
+                        BootFailureHeaderBadge(
+                            system = failure.system,
+                            stageLabel = failure.stageLabel,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
                     BootHeading(failure.title)
                     Spacer(Modifier.height(16.dp))
                     BootFailureCard(failure = failure)
@@ -449,7 +450,7 @@ private fun BootEmblem(
             propagateMinConstraints = true,
         ) {
             Image(
-                painter = painterResource(id = R.drawable.pi_welcome_emblem),
+                painter = studioEmblemPainter(),
                 contentDescription = tr("Pi 徽章", "Pi emblem"),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier

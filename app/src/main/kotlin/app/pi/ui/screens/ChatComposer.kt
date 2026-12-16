@@ -250,8 +250,7 @@ internal fun Composer(
         isBash -> 0.85f
         streaming -> if (hasThinkingTint) 0.84f else 0.78f
         focused -> if (hasThinkingTint) 0.88f else 0.85f
-        hasThinkingTint -> 0.72f
-        else -> 0.62f
+        else -> 1f
     }
 
     val isDark = PiTheme.isDark
@@ -866,9 +865,7 @@ internal fun Composer(
         val baseRim = borderColor.copy(alpha = baseRimAlpha)
         val rimTop = when {
             isBash -> lerp(palette.bashMode, Color.White, if (isDark) 0.28f else 0.36f).copy(alpha = baseRimAlpha)
-            focused || streaming -> lerp(baseRim, Color.White, if (isDark) 0.34f else 0.48f)
-            isDark -> Color.White.copy(alpha = 0.25f)
-            else -> Color.White.copy(alpha = 0.98f)
+            else -> lerp(baseRim, Color.White, if (isDark) 0.34f else 0.48f)
         }
         val rimBottom = if (isDark) {
             lerp(baseRim, Color.Black, 0.24f)
@@ -889,13 +886,17 @@ internal fun Composer(
                     )
                     val corner = CornerRadius(radiusPx, radiusPx)
                     val stroke = Stroke(width = strokePx)
-                    val rimBrush = Brush.verticalGradient(
-                        0.00f to rimTop,
-                        0.40f to baseRim,
-                        1.00f to rimBottom,
-                        startY = 0f,
-                        endY = size.height.coerceAtLeast(1f),
-                    )
+                    val rimBrush = if (focused) {
+                        Brush.verticalGradient(
+                            0.00f to rimTop,
+                            0.40f to baseRim,
+                            1.00f to rimBottom,
+                            startY = 0f,
+                            endY = size.height.coerceAtLeast(1f),
+                        )
+                    } else {
+                        SolidColor(baseRim)
+                    }
                     onDrawBehind {
                         val factor = pulseState?.value ?: 1f
                         drawRoundRect(

@@ -1,6 +1,7 @@
 import Fastify from 'fastify'
 import websocket from '@fastify/websocket'
-import { timingSafeEqual } from 'node:crypto'
+import { registerHandoff, worktreeRoot, preparedProjects, projectRecord } from './handoff.ts'
+import { timingSafeEqual, randomUUID } from 'node:crypto'
 import { open, readdir, realpath, stat, readFile } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { resolve, relative, isAbsolute, join, sep } from 'node:path'
@@ -9,6 +10,8 @@ import { promisify } from 'node:util'
 import { z } from 'zod'
 import type { Config } from './config.ts'
 import { Session } from './session.ts'
+import { inspectProject } from './project.ts'
+import { registerControl } from './heartbeat.ts'
 
 const run = promisify(execFile)
 const idSchema = z.object({id:z.string().min(1).max(255)})
@@ -29,6 +32,7 @@ export async function confined(root:string, path:string) {
 }
 
 async function workspace(config:Config,id:string) {
+  if(id.startsWith('worktree:'))return worktreeRoot(config,id)
   if(id==='knowledge') return realpath(config.knowledgeRoot)
   if(!id.startsWith('repo:') || !id.slice(5) || id.slice(5).startsWith('.') || id.includes('/')) throw fail(404)
   const path = await confined(config.codeRoot,id.slice(5))
@@ -51,6 +55,7 @@ export async function buildServer(config:Config) {
   if (version!=='1.10.0') throw Error('Expected Pi SDK 1.10.0')
   const app = Fastify({logger:false,bodyLimit:65536})
   const sessions = new Map<string,Session>()
+  const reservations = new Map<string,string>()
   const expected=Buffer.from('Bearer '+config.bearerToken)
   await app.register(websocket,{options:{maxPayload:16*1024*1024}})
   app.addHook('onRequest',async (req,reply)=>{
@@ -73,6 +78,7 @@ export async function buildServer(config:Config) {
       name:d.name,id:'repo:'+d.name,path:join(config.codeRoot,d.name)
     }))
     workspaces.unshift({name:'Knowledge',id:'knowledge',path:config.knowledgeRoot})
+    workspaces.push(...await preparedProjects(config))
     return {workspaces}
   })
   app.get('/api/v1/workspaces/:id/files',async req=>{
@@ -112,6 +118,8 @@ export async function buildServer(config:Config) {
     } else {
       if(sessions.size>=config.maxConcurrentSessions)throw fail(429)
       session=new Session(config,workspaceId,cwd,()=>sessions.delete(session.id))
+      const reserved=reservations.get(workspaceId)
+      if(reserved) { session.id=reserved; reservations.delete(workspaceId) }
       sessions.set(session.id,session)
     }
     return {sessionId:session.id,active:true,headSeq:session.replay.head}
@@ -128,6 +136,23 @@ export async function buildServer(config:Config) {
     if(!parsed.success) return socket.close(1008,'Invalid cursor')
     session.attach(socket,parsed.data.afterSeq)
   })
+  app.post('/api/v1/control/project',async req=>{
+    const {id}=idSchema.strict().parse(req.body)
+    if(!id.startsWith('repo:')&&!id.startsWith('worktree:'))throw fail(400)
+    if(id.startsWith('worktree:')){
+      const item=await projectRecord(config,id)
+      return inspectProject(config,item.cwd,item)
+    }
+    return inspectProject(config,await workspace(config,id))
+  })
+  registerHandoff(app,config,requireSession,workspace=>{
+    // Preparation does not start an SDK host or run a prompt. Reserve the ID for
+    // the explicit transition into the new project on the paired handset.
+    const id='sess_'+randomUUID()
+    reservations.set(workspace,id)
+    return id
+  })
+  registerControl(app,config)
   app.all('/api/v1/control/*',async(_,reply)=>reply.code(501).send({error:'Reserved'}))
   return app
 }

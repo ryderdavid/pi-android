@@ -120,6 +120,8 @@ private fun WorkspaceBrowser(link: RemoteTailscaleTransport, model: PiSessionVie
             TextButton(onClick = { revision++ }) { Text(tr("刷新","Refresh")) }
         }
         StudioTarget()
+        val pending=LocalPreparedProject.current
+        app.pi.knowledge.ProjectInspector(link,pending.value==link.workspace){pending.value=null}
         Row {
             TextButton(onClick = { diff = false; file = null; folder = "" }) { Text(tr("文件","Files")) }
             TextButton(onClick = { showChanges = true }) { Text(tr("本会话改动","Session changes")) }

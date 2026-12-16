@@ -39,13 +39,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
+import app.pi.studio.studioEmblemPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.pi.R
 import app.pi.i18n.tr
 import app.pi.protocol.TranscriptItem
 import app.pi.protocol.UserMessage
@@ -235,7 +234,7 @@ internal fun ChatEmptyWelcome(
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.pi_welcome_emblem),
+                    painter = studioEmblemPainter(),
                     contentDescription = tr("Pi 形象图标", "Pi emblem"),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier

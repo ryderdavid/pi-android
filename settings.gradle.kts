@@ -35,3 +35,4 @@ include(":app")
 include(":benchmark")
 
 include(":remote-transport")
+include(":knowledge-shell")

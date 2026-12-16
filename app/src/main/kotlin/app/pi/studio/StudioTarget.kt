@@ -60,7 +60,7 @@ fun StudioTarget() {
         text={
             Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Text(tr("仅通过 Tailscale 连接。选择工作区后，工具将在 Mac 上运行。",
-                    "Connect over Tailscale. Tools run on the Mac in the workspace you choose."))
+                    "Knowledge opens your notes and briefings. For coding, choose a folder where Pi will start on the Mac."))
                 OutlinedTextField(origin,{origin=it.trim();options=emptyList();error=false},
                     enabled=!busy, singleLine=true, label={Text(tr("Studio 网址","Studio URL"))},
                     placeholder={Text("https://studio.example.ts.net:8455")})
@@ -68,6 +68,23 @@ fun StudioTarget() {
                     enabled=!busy, singleLine=true,visualTransformation=PasswordVisualTransformation(),
                     label={ Text(if(stored!=null && stored?.endpoint==origin) tr("已保存密钥","Saved token")
                         else tr("配对密钥","Pairing token")) })
+                if(!active) {
+                    Button(enabled=!busy && token.isNotBlank() && origin.isNotBlank(),onClick={
+                        busy=true
+                        scope.launch {
+                            val result=withContext(Dispatchers.IO) {
+                                runCatching {
+                                    val profile=StudioProfile(origin,token,"knowledge")
+                                    profile.api().health()
+                                    settings.selectRemote(profile,knowledge=true)
+                                }
+                            }
+                            error=result.isFailure
+                            busy=false
+                            if(!error)visible=false
+                        }
+                    }) { Text(tr("连接并打开知识","Connect to Knowledge")) }
+                }
                 if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if(error) Text(tr("无法切换。请检查连接、密钥和进行中的任务。",
                     "Couldn’t switch. Check your connection, token and active turn."),color=MaterialTheme.colorScheme.error)
@@ -89,11 +106,11 @@ fun StudioTarget() {
                             api.workspaces()
                         }
                     }
-                    options=result.getOrDefault(emptyList())
+                    options=result.getOrDefault(emptyList()).filter{it.id!="knowledge"}
                     error=result.isFailure
                     busy=false
                 }
-            }) { Text(tr("列出工作区","List workspaces")) }
+            }) { Text(tr("选择项目文件夹","Choose project folder")) }
         },
         dismissButton={
             TextButton(enabled=!busy,onClick={if(active) switch(null) else visible=false}) {
