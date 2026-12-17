@@ -1,0 +1,8 @@
+package app.pi.ui.a2ui
+
+import dev.ynagai.a2ui.compose.ComponentRenderer
+
+/** `pi.chat/v1` custom components (D4): composites drawn with Pi, registered by name. */
+internal object PiA2uiComposites {
+    val renderers: Map<String, ComponentRenderer> by lazy { emptyMap() }
+}

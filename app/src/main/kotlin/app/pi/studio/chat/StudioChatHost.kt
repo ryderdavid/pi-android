@@ -132,6 +132,8 @@ private class StudioGenUiHost(
         canvas.closeSources()
         canvas.expanded = block
     }
+
+    override fun act(action: app.pi.protocol.a2ui.A2uiActions.Outgoing): Boolean = session.a2ui.act(action)
 }
 
 /** An https link a web source may open in the browser; every other scheme stays a citation. */
@@ -165,7 +167,14 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
     val brief = canvas.brief
     val handoff = remember(brief) { brief?.let { StudioHandoffState(it) } }
     val view = studioCanvasView(handoff != null, canvas.sources != null, canvas.expanded != null)
-    CompositionLocalProvider(LocalGenUiHost provides host, LocalStudioCanvas provides canvas) {
+    // A2UI (openspec add-a2ui-chat-surfaces): rows reach the session's store through a handle,
+    // so the store is only created when a surface or receipt is actually drawn.
+    val a2uiHandle = remember(session) { { session.a2ui } }
+    CompositionLocalProvider(
+        LocalGenUiHost provides host,
+        LocalStudioCanvas provides canvas,
+        app.pi.ui.a2ui.LocalA2uiStore provides a2uiHandle,
+    ) {
         // The chat keeps one place in the tree whether or not the pane is beside it, so its
         // scroll position, draft and focus survive the pane opening and the device folding.
         Row(Modifier.fillMaxSize()) {
@@ -186,6 +195,7 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
             }
         }
         if (!wide.value) StudioCanvasSheets(session, canvas, handoff, view)
+        if (session.a2uiStarted) app.pi.ui.a2ui.A2uiLinkConfirm(session.a2ui)
     }
 }
 

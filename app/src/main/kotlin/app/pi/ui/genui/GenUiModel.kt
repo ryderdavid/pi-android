@@ -134,6 +134,12 @@ interface GenUiHost {
     val hasCanvas: Boolean get() = false
     /** Open [block] large: side canvas unfolded, full-height sheet otherwise. */
     fun expand(block: GenBlock) {}
+    /**
+     * Send a typed A2UI action (`a2ui.action`, D5): structured input to the agent, never
+     * retyped as chat text. False when nothing was sent (no live session, offline, or over
+     * the limits); nothing is ever queued for later.
+     */
+    fun act(action: app.pi.protocol.a2ui.A2uiActions.Outgoing): Boolean = false
 }
 
 private object NoGenUiHost : GenUiHost
