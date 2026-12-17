@@ -1,5 +1,17 @@
 package app.pi.studio.chat
 
+import android.animation.ValueAnimator
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
@@ -10,14 +22,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pi.studio.studioChatMode
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.genui.GenBlock
 import app.pi.ui.genui.GenSource
 import app.pi.ui.genui.GenUiHost
 import app.pi.ui.genui.LocalGenUiHost
+import app.pi.ui.theme.PiMotion
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -25,9 +41,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * What the chat is currently showing beside (or over) the conversation: the Sources
  * list, one source's detail, an expanded block, or the Code handoff of a brief.
  *
- * On the cover screen each of these is a sheet drawn by [StudioChatHost]. Phase 2's
- * unfolded canvas pane reads the same holder through [LocalStudioCanvas] and draws
- * the same state in a side pane instead (then [GenUiHost.hasCanvas] becomes true).
+ * On the cover screen each of these is a sheet drawn by [StudioChatHost]. Unfolded,
+ * [StudioCanvasPane] draws the same holder beside the conversation instead (and
+ * [GenUiHost.hasCanvas] is true). The holder outlives both, so a fold keeps what is open.
  */
 @Stable
 internal class StudioCanvasState {
@@ -66,9 +82,11 @@ private class StudioGenUiHost(
     private val canvas: StudioCanvasState,
     private val replyable: State<Boolean>,
     private val uriHandler: State<UriHandler>,
+    private val wide: State<Boolean>,
 ) : GenUiHost {
     override val canReply: Boolean get() = replyable.value
-    override val hasCanvas: Boolean get() = false
+    // Snapshot state, so block chrome relabels itself when the device folds or unfolds.
+    override val hasCanvas: Boolean get() = wide.value
 
     override fun reply(text: String) {
         val trimmed = text.trim()
@@ -137,29 +155,64 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = session.state.value.engineLive())
     val uriHandler = rememberUpdatedState(LocalUriHandler.current)
+    // Configuration width, like `piWidthClass()`: it changes on fold and unfold (the activity
+    // handles those itself), and it avoids a subcomposing BoxWithConstraints around the chat.
+    val widthDp = LocalConfiguration.current.screenWidthDp
+    val wide = rememberUpdatedState(StudioCanvasLayout.wide(widthDp, studioChatMode()))
     val canvas = remember(session) { StudioCanvasState() }
-    val host = remember(session, canvas) { StudioGenUiHost(session, canvas, replyable, uriHandler) }
+    val host = remember(session, canvas) { StudioGenUiHost(session, canvas, replyable, uriHandler, wide) }
+    // One form per brief, shared by sheet and pane so a fold mid-form loses nothing.
+    val brief = canvas.brief
+    val handoff = remember(brief) { brief?.let { StudioHandoffState(it) } }
+    val view = studioCanvasView(handoff != null, canvas.sources != null, canvas.expanded != null)
     CompositionLocalProvider(LocalGenUiHost provides host, LocalStudioCanvas provides canvas) {
-        content()
-        StudioCanvasSheets(session, canvas)
+        // The chat keeps one place in the tree whether or not the pane is beside it, so its
+        // scroll position, draft and focus survive the pane opening and the device folding.
+        Row(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxHeight()) { content() }
+            val animate = remember { ValueAnimator.areAnimatorsEnabled() }
+            AnimatedVisibility(
+                visible = wide.value && view != null,
+                // Slide and fade only: resizing the pane every frame would re-measure the
+                // transcript every frame. The chat column changes width once.
+                enter = if (animate) {
+                    fadeIn(PiMotion.tweenStandard()) + slideInHorizontally(PiMotion.standard()) { it / 6 }
+                } else EnterTransition.None,
+                exit = if (animate) {
+                    fadeOut(PiMotion.tweenQuick()) + slideOutHorizontally(PiMotion.standard()) { it / 6 }
+                } else ExitTransition.None,
+            ) {
+                StudioCanvasPane(session, canvas, handoff, StudioCanvasLayout.paneWidthDp(widthDp))
+            }
+        }
+        if (!wide.value) StudioCanvasSheets(session, canvas, handoff, view)
     }
 }
 
 /** Cover-screen presentation of [StudioCanvasState]: one sheet at a time. */
 @Composable
-private fun StudioCanvasSheets(session: PiSessionViewModel, canvas: StudioCanvasState) {
-    val sources = canvas.sources
-    val expanded = canvas.expanded
-    val brief = canvas.brief
-    when {
-        brief != null -> StudioHandoffSheet(session, brief, onDismiss = { canvas.brief = null })
-        sources != null -> StudioSourcesSheet(
-            sources = sources,
-            selected = canvas.source,
-            onSelect = { canvas.source = it },
-            onBack = { canvas.source = null },
-            onDismiss = { canvas.closeSources() },
-        )
-        expanded != null -> StudioExpandedSheet(expanded, onDismiss = { canvas.expanded = null })
+private fun StudioCanvasSheets(
+    session: PiSessionViewModel,
+    canvas: StudioCanvasState,
+    handoff: StudioHandoffState?,
+    view: StudioCanvasView?,
+) {
+    when (view) {
+        StudioCanvasView.Brief -> if (handoff != null) {
+            StudioHandoffSheet(session, handoff, onDismiss = { canvas.brief = null })
+        }
+        StudioCanvasView.Sources -> canvas.sources?.let { sources ->
+            StudioSourcesSheet(
+                sources = sources,
+                selected = canvas.source,
+                onSelect = { canvas.source = it },
+                onBack = { canvas.source = null },
+                onDismiss = { canvas.closeSources() },
+            )
+        }
+        StudioCanvasView.Expanded -> canvas.expanded?.let { expanded ->
+            StudioExpandedSheet(expanded, onDismiss = { canvas.expanded = null })
+        }
+        null -> Unit
     }
 }

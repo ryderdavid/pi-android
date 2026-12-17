@@ -91,7 +91,6 @@ internal fun StudioSourcesSheet(
     onBack: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val host = LocalGenUiHost.current
     PiSheet(onDismiss = onDismiss, resetKey = selected?.ref) {
         Column(
             Modifier
@@ -101,24 +100,41 @@ internal fun StudioSourcesSheet(
                 .padding(top = PiSheetChromeMetrics.headTop, bottom = PiSheetChromeMetrics.footerBottom),
             verticalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding),
         ) {
-            if (selected == null) {
-                SourcesList(sources, onOpen = { source ->
-                    // The host decides: https opens the browser, everything else shows its detail.
-                    host.openSource(source)
-                    if (webUrl(source) == null) onSelect(source)
-                })
-            } else {
-                SourceDetail(selected, onBack = onBack)
-            }
+            StudioSourcesContent(sources, selected, onSelect, onBack, withHeading = true)
         }
     }
 }
 
+/**
+ * The Sources list or one source's detail, emitted into the caller's column. The sheet
+ * draws its own heading (and the detail's back button) here; the unfolded canvas pane
+ * puts those in its header instead, so it passes [withHeading] false.
+ */
 @Composable
-private fun SourcesList(sources: List<GenSource>, onOpen: (GenSource) -> Unit) {
+internal fun StudioSourcesContent(
+    sources: List<GenSource>,
+    selected: GenSource?,
+    onSelect: (GenSource) -> Unit,
+    onBack: () -> Unit,
+    withHeading: Boolean,
+) {
+    val host = LocalGenUiHost.current
+    if (selected == null) {
+        SourcesList(sources, withHeading, onOpen = { source ->
+            // The host decides: https opens the browser, everything else shows its detail.
+            host.openSource(source)
+            if (webUrl(source) == null) onSelect(source)
+        })
+    } else {
+        SourceDetail(selected, withHeading, onBack = onBack)
+    }
+}
+
+@Composable
+private fun SourcesList(sources: List<GenSource>, withHeading: Boolean, onOpen: (GenSource) -> Unit) {
     val palette = PiTheme.palette
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (withHeading) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 tr("来源", "Sources"),
                 modifier = Modifier.semantics { heading() },
@@ -248,11 +264,11 @@ private fun ReadOnlyNote() {
 }
 
 @Composable
-private fun SourceDetail(source: GenSource, onBack: () -> Unit) {
+private fun SourceDetail(source: GenSource, withHeading: Boolean, onBack: () -> Unit) {
     val palette = PiTheme.palette
     val context = LocalContext.current
     var copied by remember(source.ref) { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    if (withHeading) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         PiIconSquareButton(PiIcons.ArrowBack, tr("返回来源列表", "Back to sources"), onBack, size = 48.dp)
         Text(
             source.title,
@@ -303,23 +319,11 @@ private fun SourceDetail(source: GenSource, onBack: () -> Unit) {
 internal fun StudioExpandedSheet(block: GenBlock, onDismiss: () -> Unit) {
     PiSheet(onDismiss = onDismiss, fullHeight = true, resetKey = block) {
         val close = rememberSheetClose(onDismiss)
-        val palette = PiTheme.palette
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = PiSheetChromeMetrics.headHorizontal, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                block.title?.takeIf { it.isNotBlank() } ?: blockKindLabel(block),
-                modifier = Modifier.weight(1f).semantics { heading() },
-                style = PiType.sectionTitle,
-                color = palette.text,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            PiIconSquareButton(PiIcons.Close, tr("关闭", "Close"), close, size = 48.dp)
-        }
+        StudioCanvasHeader(
+            title = genBlockTitle(block),
+            onClose = close,
+            modifier = Modifier.padding(start = PiSheetChromeMetrics.headHorizontal, end = 4.dp),
+        )
         Column(
             Modifier
                 .fillMaxWidth()
@@ -332,6 +336,10 @@ internal fun StudioExpandedSheet(block: GenBlock, onDismiss: () -> Unit) {
         }
     }
 }
+
+/** A block's own title, or what kind of block it is when it has none. */
+internal fun genBlockTitle(block: GenBlock): String =
+    block.title?.takeIf { it.isNotBlank() } ?: blockKindLabel(block)
 
 private fun blockKindLabel(block: GenBlock): String = when (block) {
     is GenBlock.Comparison -> tr("对比", "Comparison")
