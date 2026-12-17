@@ -682,6 +682,16 @@ internal fun PiSessionViewModel.bootImpl(
             is PiEngineHost.Boot.Ready -> {
                 if (useStudio) {
                     attach(boot.session)
+                    // Have the other mode's session connected and waiting, so the first switch is instant too.
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            val studio = app.pi.studio.StudioSettings(getApplication<Application>())
+                            val current = studio.load() ?: return@runCatching
+                            val other = if (current.workspace == app.pi.studio.chat.CHAT_WORKSPACE) studio.lastCodeWorkspace
+                                else app.pi.studio.chat.CHAT_WORKSPACE
+                            if (other != null) host.preloadStudio(app.pi.studio.StudioProfile(current.endpoint, current.token, other))
+                        }
+                    }
                     return@launch
                 }
                 val application = getApplication<Application>()

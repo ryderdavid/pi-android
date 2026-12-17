@@ -795,30 +795,14 @@ class PiEngineHost(private val appContext: Context) {
         all.forEach { runCatching { it.close() } }
     }
 
-    private suspend fun bootStudio(settings: app.pi.studio.StudioSettings): Boot {
+    /** Opens the daemon session for [profile] and brings its engine to the handshake. Closes it on failure. */
+    private suspend fun connectStudio(
+        profile: app.pi.studio.StudioProfile,
+        settings: app.pi.studio.StudioSettings,
+        mark: (String) -> Unit = {},
+    ): PiEngineSession {
         var pending: PiEngineSession? = null
-        lastBootReusedConnection = false
-        runCatching { settings.load() }.getOrNull()?.let { profile ->
-            val key = studioKey(profile)
-            val kept = synchronized(parked) { parked.remove(key) }
-            if (kept != null) {
-                val ok = usable(kept) && runCatching {
-                    (kept.process as app.pi.remote.RemoteTailscaleTransport).refresh()
-                }.isSuccess && usable(kept)
-                if (ok) {
-                    android.util.Log.i("PiStudio", "boot reused parked connection")
-                    activeStudioKey = key
-                    lastBootReusedConnection = true
-                    publish(kept)
-                    return Boot.Ready(kept)
-                }
-                runCatching { kept.close() }
-            }
-        }
-        val t0 = android.os.SystemClock.elapsedRealtime()
-        fun mark(step: String) = android.util.Log.i("PiStudio", "boot " + step + " +" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms")
-        return try {
-            val profile = requireNotNull(settings.load())
+        try {
             val api = profile.api()
             api.health()
             mark("health")
@@ -848,11 +832,74 @@ class PiEngineHost(private val appContext: Context) {
             engine.awaitHandshake(30_000L).getOrThrow()
             mark("handshake")
             settings.rememberSession(profile, id)
+            return engine
+        } catch (e: Exception) {
+            pending?.close()
+            throw e
+        }
+    }
+
+    private var preload: Pair<String, kotlinx.coroutines.Job>? = null
+
+    /**
+     * Connects [profile]'s session in the background and parks it, so the first switch to it is as
+     * quick as the later ones. Does nothing when it is already on screen, parked or being loaded.
+     */
+    fun preloadStudio(profile: app.pi.studio.StudioProfile) {
+        val key = studioKey(profile)
+        synchronized(parked) {
+            if (key == activeStudioKey || parked.containsKey(key) || preload?.second?.isActive == true) return
+            preload = key to scope.launch {
+                val engine = runCatching {
+                    connectStudio(profile, app.pi.studio.StudioSettings(appContext))
+                }.getOrNull() ?: return@launch
+                val evicted = synchronized(parked) {
+                    if (key == activeStudioKey || parked.containsKey(key)) engine
+                    else {
+                        parked[key] = engine
+                        if (parked.size > 2) parked.remove(parked.keys.first()) else null
+                    }
+                }
+                evicted?.let { runCatching { it.close() } }
+                android.util.Log.i("PiStudio", "preloaded the other computer session")
+            }
+        }
+    }
+
+    private suspend fun bootStudio(settings: app.pi.studio.StudioSettings): Boot {
+        lastBootReusedConnection = false
+        // A preload of this very session may be under way: wait for it, so two connections never
+        // race for one daemon session (the daemon drops the older socket).
+        runCatching { settings.load() }.getOrNull()?.let { profile ->
+            val running = synchronized(parked) { preload?.takeIf { it.first == studioKey(profile) }?.second }
+            running?.join()
+        }
+        runCatching { settings.load() }.getOrNull()?.let { profile ->
+            val key = studioKey(profile)
+            val kept = synchronized(parked) { parked.remove(key) }
+            if (kept != null) {
+                val ok = usable(kept) && runCatching {
+                    (kept.process as app.pi.remote.RemoteTailscaleTransport).refresh()
+                }.isSuccess && usable(kept)
+                if (ok) {
+                    android.util.Log.i("PiStudio", "boot reused parked connection")
+                    activeStudioKey = key
+                    lastBootReusedConnection = true
+                    publish(kept)
+                    return Boot.Ready(kept)
+                }
+                runCatching { kept.close() }
+            }
+        }
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        fun mark(step: String) = android.util.Log.i("PiStudio", "boot " + step + " +" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms")
+        return try {
+            val profile = requireNotNull(settings.load())
+            val engine = connectStudio(profile, settings, ::mark)
             activeStudioKey = studioKey(profile)
             publish(engine)
             Boot.Ready(engine)
         } catch (e: Exception) {
-            pending?.close()
             if (e is kotlinx.coroutines.CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException) throw e
             Boot.Failed(
                 app.pi.i18n.tr("Mac Studio 连接失败","Mac Studio connection failed"),
