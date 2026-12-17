@@ -1,18 +1,18 @@
 ## 0. Spikes and contract checks
 - [x] 0.1 Confirm how an action reaches the agent as structured input that starts a turn: `AgentSession.sendCustomMessage` with `triggerTurn` and `deliverAs` (pi-coding-agent 1.10.0, recorded in D5, D6 and D11).
 - [x] 0.2 Add `dev.ynagai.a2ui:a2ui-core` and `a2ui-compose` (pinned) and confirm they resolve with AGP 9.5, Kotlin 2.4 and Compose BOM 2026.12 in CI (`APK modern36` and `APK sideload28`). Add the Apache-2.0 NOTICE.
-- [ ] 0.3 Measure on the configured Chat model: token cost and first-try validity of 10 library surfaces written as `a2ui` against the same content as `pi-ui`.
+- [ ] 0.3 Measure on the configured Chat model: token cost and first-try validity of 10 library surfaces written as `a2ui` against the same content as `pi-ui`. **Needs owner:** the Chat model runs on the Mac; run `node pi-remote-daemon/scripts/a2ui-measure.ts [--model provider/id]` there (prompts in `scripts/a2ui-measure-prompts.json`).
 
 ## 1. Foundation (basic catalog, actions, receipts)
-- [ ] 1.1 Create `app/pi/ui/a2ui/A2uiSurfaceHost` (the adapter) and a session-scoped surface store keyed by `surfaceId`, registered with `PiMemoryTrimmer`.
-- [ ] 1.2 Hook the `a2ui` fence in `PiMarkdownComponents`, next to `pi-ui`. Rows that only update an existing surface render nothing.
-- [ ] 1.3 Add Pi renderers for the basic catalog (Text, Image, Icon, Row, Column, List, Card, Tabs, Modal, Divider, Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput), following the outbound-content rules in D13. Use only `PiTheme` tokens, `tr()` strings and haptics on commit.
-- [ ] 1.4 Evaluate `@checks` and disable Buttons that fail them.
+- [x] 1.1 Create `app/pi/ui/a2ui/A2uiSurfaceHost` (the adapter) and a session-scoped surface store keyed by `surfaceId`, registered with `PiMemoryTrimmer`.
+- [x] 1.2 Hook the `a2ui` fence in `PiMarkdownComponents`, next to `pi-ui`. Rows that only update an existing surface render nothing.
+- [x] 1.3 Add Pi renderers for the basic catalog (Text, Image, Icon, Row, Column, List, Card, Tabs, Modal, Divider, Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput), following the outbound-content rules in D13. Use only `PiTheme` tokens, `tr()` strings and haptics on commit.
+- [x] 1.4 Evaluate `@checks` and disable Buttons that fail them.
 - [x] 1.5 Add `sdk-host/commands/a2ui.mjs` with `a2ui.action` and `a2ui.error`, each calling `sendCustomMessage` with the `deliverAs` rules from D5. Rebuild `host.bundle.mjs` and add contract and runtime tests.
-- [ ] 1.6 Add `GenUiHost.act()`, render `customType: "a2ui.action"` natively as the receipt with Change (superseding actions, hidden when `final`), rehydrate answered surfaces from those entries on load, and add the offline state ("Waiting for connection", input kept, Send enabled again on reconnect).
+- [x] 1.6 Add `GenUiHost.act()`, render `customType: "a2ui.action"` natively as the receipt with Change (superseding actions, hidden when `final`), rehydrate answered surfaces from those entries on load, and add the offline state ("Waiting for connection", input kept, Send enabled again on reconnect).
 - [x] 1.7 Daemon: allow and validate `a2ui.action`, `a2ui.error` and `a2ui.call` in `knowledge-policy.ts`, with size limits and catalog-declared names only.
-- [ ] 1.8 Add the fallback card with a "Redrawing…" shimmer, `a2ui.error`, up to two automatic repairs, then "Try again". Enforce the limits from D7.
-- [ ] 1.10 Chat extension: add the D14 `tool_call` confirm gate using `ctx.ui.confirm`, built from the real tool arguments, with the confirm list in the daemon's private config. Render `ui.confirm` for these as a native confirm card.
+- [x] 1.8 Add the fallback card with a "Redrawing…" shimmer, `a2ui.error`, up to two automatic repairs, then "Try again". Enforce the limits from D7.
+- [x] 1.10 Chat extension: add the D14 `tool_call` confirm gate using `ctx.ui.confirm`, built from the real tool arguments, with the confirm list in the daemon's private config. Render `ui.confirm` for these as a native confirm card.
 - [x] 1.9 Generate the catalog instructions from `docs/design/genui-library/catalog.json` and teach them next to `pi-ui`.
 
 ## 2. Gen blocks as `pi.chat/v1` components and live updates
