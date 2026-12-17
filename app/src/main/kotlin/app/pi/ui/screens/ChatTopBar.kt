@@ -275,8 +275,8 @@ internal fun ChatTopBar(
                 )
             }
         }
-        // The one accent control in the header: start a new session. Hidden on an empty
-        // conversation, which already is the new-session screen.
+        // The one accent control in the header: start a new session. Always shown, also on an
+        // empty conversation: a button that comes and goes read as a missing button.
         if (showNewSession) {
             val newInteraction = remember { MutableInteractionSource() }
             Box(
