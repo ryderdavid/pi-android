@@ -127,6 +127,9 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
 
     val canConnect = !busy && token().isNotBlank() && origin.isNotBlank()
     var filter by remember { mutableStateOf("") }
+    // Choosing the project Code opens in, not switching to it.
+    var pickingDefault by remember { mutableStateOf(false) }
+    var defaultCode by remember { mutableStateOf(settings.defaultCodeWorkspace) }
     val palette = PiTheme.palette
     PiDialog(onDismissRequest = { if (!busy) onDismiss() }) {
         val folders = options
@@ -148,6 +151,9 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
                     Modifier.fillMaxWidth(), enabled = canConnect, leadingIcon = PiIcons.Lightbulb)
                 PiSecondaryButton(tr("选择项目文件夹", "Choose project folder"), { connect(false) },
                     Modifier.fillMaxWidth(), enabled = canConnect, leadingIcon = PiIcons.Folder)
+                if (stored != null) PiSecondaryButton(
+                    tr("代码默认文件夹：", "Code opens in: ") + (defaultCode?.let { projectLabel(it) } ?: tr("上次使用的项目", "last project used")),
+                    { pickingDefault = true; connect(false) }, Modifier.fillMaxWidth(), enabled = canConnect)
                 if (savedChatFolder != null) {
                     PiTextField(chatFolder, { chatFolder = it; error = false }, Modifier.fillMaxWidth(),
                         label = tr("聊天文件夹", "Chat folder"), enabled = !busy,
@@ -159,16 +165,27 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
                         { saveChatFolder() }, Modifier.fillMaxWidth(), enabled = !busy)
                 }
             } else {
-                PiDialogBody(tr("Pi 将在所选的电脑文件夹中运行。","Pi will start in this folder on your computer."))
+                PiDialogBody(if (pickingDefault) tr("切换到代码模式时在此文件夹中打开。","Code will open in this folder when you switch to it.")
+                    else tr("Pi 将在所选的电脑文件夹中运行。","Pi will start in this folder on your computer."))
+                if (pickingDefault) PiCardGroupRow(PiCardGroupPosition.of(0, 1), Modifier.fillMaxWidth(), enabled = !busy,
+                    onClick = { settings.defaultCodeWorkspace = null; defaultCode = null; pickingDefault = false; options = null }) {
+                    Text(tr("上次使用的项目", "Last project used"), style = PiType.rowTitle,
+                        color = if (defaultCode == null) palette.accent else palette.text)
+                }
                 PiSearchField(filter, { filter = it }, tr("查找文件夹", "Find a folder"), Modifier.fillMaxWidth())
                 val matches = folders.filter { it.name.contains(filter, ignoreCase = true) }
                 if (matches.isEmpty()) PiDialogBody(tr("没有匹配的文件夹","No matching folders"))
                 Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.composerChipGap)) {
                     matches.forEachIndexed { index, workspace ->
                         PiCardGroupRow(PiCardGroupPosition.of(index, matches.size), Modifier.fillMaxWidth(),
-                            enabled = !busy, onClick = { switch(StudioProfile(origin, token(), workspace.id)) }) {
+                            enabled = !busy, onClick = {
+                                if (pickingDefault) {
+                                    settings.defaultCodeWorkspace = workspace.id; defaultCode = workspace.id
+                                    pickingDefault = false; options = null
+                                } else switch(StudioProfile(origin, token(), workspace.id))
+                            }) {
                             Text(workspace.name, style = PiType.rowTitle,
-                                color = if (stored?.workspace == workspace.id) palette.accent else palette.text)
+                                color = if ((if (pickingDefault) defaultCode else stored?.workspace) == workspace.id) palette.accent else palette.text)
                         }
                     }
                 }
@@ -179,7 +196,7 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
         }
         PiDialogActions {
             if (active) PiDialogAction(tr("切换到本机","Use local device"), { switch(null) }, false, enabled = !busy)
-            if (folders != null && !chooseFolder) PiDialogAction(tr("返回","Back"), { options = null }, true, enabled = !busy)
+            if (folders != null && !chooseFolder) PiDialogAction(tr("返回","Back"), { options = null; pickingDefault = false }, true, enabled = !busy)
             else PiDialogAction(tr("取消","Cancel"), onDismiss, false, enabled = !busy)
         }
     }

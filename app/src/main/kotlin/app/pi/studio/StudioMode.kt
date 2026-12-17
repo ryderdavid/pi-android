@@ -40,6 +40,9 @@ import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiSegmentedControl
 import app.pi.ui.components.PiType
 import app.pi.ui.switchStudio
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.viewModelScope
@@ -110,14 +113,14 @@ internal fun StudioWelcomeMode() {
     var picking by remember { mutableStateOf(false) }
     val enabled = !busy && state.boot == Boot.Ready && !state.streaming
 
-    fun select(toChat: Boolean) {
-        if (toChat == chat || !enabled || vm.isTurnRunning()) return
+    fun select(toChat: Boolean, project: String? = null) {
+        if ((project == null && toChat == chat) || !enabled || vm.isTurnRunning()) return
         busy = true
         // The view model's scope, not this composable's: the greeting leaves the screen as soon as
         // an old conversation loads, and that must not cancel the step that replaces it.
         vm.viewModelScope.launch {
             val saved = withContext(Dispatchers.IO) { runCatching { settings.load() }.getOrNull() }
-            val workspace = if (toChat) CHAT_WORKSPACE else settings.lastCodeWorkspace
+            val workspace = project ?: if (toChat) CHAT_WORKSPACE else settings.codeStartWorkspace
             if (saved == null || workspace == null) {
                 busy = false
                 picking = saved != null
@@ -160,19 +163,27 @@ internal fun StudioWelcomeMode() {
         modifier = Modifier.widthIn(max = 240.dp).fillMaxWidth(),
         enabled = enabled,
     )
-    Spacer(Modifier.height(12.dp))
-    Text(
-        text = if (chat) tr("聊天用于查资料、记笔记和构思。", "Chat is for research, notes and ideas.")
-            else tr("代码模式在电脑上的项目文件夹里工作。", "Code works in a project folder on your computer."),
-        style = PiType.caption,
-        color = palette.muted,
-        textAlign = TextAlign.Center,
-    )
-    // Always laid out, so the logo, greeting and switch sit in the same place in both modes; in Code
-    // the starters only fade out.
+    Spacer(Modifier.height(8.dp))
+    val current = activeStudio()?.workspace?.takeIf { isCodeWorkspace(it) } ?: settings.codeStartWorkspace
+    val recents = remember(chat, current, state.boot) { settings.recentCodeWorkspaces.filter { it != current }.take(3) }
+    // One fixed-height line in both modes, so the switch above never moves.
+    Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
+        if (chat) Text(
+            text = tr("聊天用于查资料、记笔记和构思。", "Chat is for research, notes and ideas."),
+            style = PiType.caption,
+            color = palette.muted,
+            textAlign = TextAlign.Center,
+        ) else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("代码模式的工作文件夹", "Code works in"), style = PiType.caption, color = palette.muted)
+            PiChip((current?.let { projectLabel(it) } ?: tr("选择项目文件夹", "Choose a project folder")) + "  ▾",
+                { if (enabled) picking = true }, leadingIcon = PiIcons.Folder)
+        }
+    }
+    // Both rows are always laid out in one box, so its height is the same in both modes: Chat shows
+    // conversation starters, Code shows the projects used most recently.
     val startersAlpha by androidx.compose.animation.core.animateFloatAsState(if (chat) 1f else 0f, label = "starters")
-    run {
-        Spacer(Modifier.height(18.dp))
+    Spacer(Modifier.height(10.dp))
+    Box(contentAlignment = Alignment.TopCenter) {
         FlowRow(
             modifier = Modifier
                 .graphicsLayer { alpha = startersAlpha }
@@ -183,15 +194,24 @@ internal fun StudioWelcomeMode() {
             PiChip(tr("比较方案", "Compare options"), {
                 if (!chat) return@PiChip
                 StudioPendingDraft.text.value = tr("把这几个方案并排比较，并推荐一个：", "Compare these options side by side and recommend one: ")
-            }, leadingIcon = PiIcons.Compare)
+            }, leadingIcon = PiIcons.Compare, enabled = chat)
             PiChip(tr("画个流程", "Sketch a flow"), {
                 if (!chat) return@PiChip
                 StudioPendingDraft.text.value = tr("把这个流程一步步画出来：", "Sketch the flow, step by step, for ")
-            }, leadingIcon = PiIcons.Network)
+            }, leadingIcon = PiIcons.Network, enabled = chat)
             PiChip(tr("规划构建", "Plan a build"), {
                 if (!chat) return@PiChip
                 StudioPendingDraft.text.value = tr("帮我规划怎么实现：", "Help me plan how to build ")
-            }, leadingIcon = PiIcons.Checklist)
+            }, leadingIcon = PiIcons.Checklist, enabled = chat)
+        }
+        if (!chat) FlowRow(
+            modifier = Modifier.graphicsLayer { alpha = 1f - startersAlpha },
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            recents.forEach { workspace ->
+                PiChip(projectLabel(workspace), { select(false, workspace) }, leadingIcon = PiIcons.Folder, enabled = enabled)
+            }
         }
     }
     if (picking) StudioTargetDialog(onDismiss = { picking = false }, chooseFolder = true)

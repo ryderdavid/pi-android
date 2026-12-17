@@ -61,6 +61,16 @@ class StudioSettings(context: Context) {
     val paired get() = prefs.contains("profile")
     /** The last repo or worktree workspace chosen for Code. */
     val lastCodeWorkspace: String? get() = prefs.getString("lastCode",null)
+    /** The project Code opens in when the owner fixed one; null means the last one used. */
+    var defaultCodeWorkspace: String?
+        get() = prefs.getString("defaultCode",null)
+        set(value) { prefs.edit().apply { if (value == null) remove("defaultCode") else putString("defaultCode",value) }.apply() }
+    /** Where switching to Code lands: the fixed default, else the last project used. */
+    val codeStartWorkspace: String? get() = defaultCodeWorkspace ?: lastCodeWorkspace
+    /** Code projects, most recently used first. */
+    val recentCodeWorkspaces: List<String>
+        get() = prefs.getString("recentCode",null)?.split('\n')?.filter { it.isNotBlank() }
+            ?: listOfNotNull(lastCodeWorkspace)
 
     private fun sessionKey(profile: StudioProfile): String {
         val key = (profile.endpoint + "\u0000" + profile.workspace).toByteArray()
@@ -98,7 +108,10 @@ class StudioSettings(context: Context) {
         val chat = profile.workspace == CHAT_WORKSPACE
         val edit = prefs.edit().putString("profile",seal(profile)).putBoolean("remote",true)
             .putBoolean("chat",chat).remove("adoptChat")
-        if (isCodeWorkspace(profile.workspace)) edit.putString("lastCode",profile.workspace)
+        if (isCodeWorkspace(profile.workspace)) {
+            edit.putString("lastCode",profile.workspace)
+            edit.putString("recentCode",(listOf(profile.workspace) + recentCodeWorkspaces).distinct().take(6).joinToString("\n"))
+        }
         check(edit.commit())
     }
     fun load():StudioProfile? {

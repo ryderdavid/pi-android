@@ -687,7 +687,7 @@ internal fun PiSessionViewModel.bootImpl(
                         runCatching {
                             val studio = app.pi.studio.StudioSettings(getApplication<Application>())
                             val current = studio.load() ?: return@runCatching
-                            val other = if (current.workspace == app.pi.studio.chat.CHAT_WORKSPACE) studio.lastCodeWorkspace
+                            val other = if (current.workspace == app.pi.studio.chat.CHAT_WORKSPACE) studio.codeStartWorkspace
                                 else app.pi.studio.chat.CHAT_WORKSPACE
                             if (other != null) host.preloadStudio(app.pi.studio.StudioProfile(current.endpoint, current.token, other))
                         }
