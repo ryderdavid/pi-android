@@ -90,6 +90,11 @@ class RemoteTailscaleTransport(
             }
         } else executor.execute { open() }
     }
+    /** Reads the host's current state again. For a connection that was kept open while nothing listened. */
+    fun refresh() {
+        check(link.value == Link.LIVE)
+        onSnapshot(api.history(sessionId).getValue("state").jsonObject)
+    }
     @Synchronized private fun open() {
         if (!isAlive) return
         link.value=Link.CONNECTING

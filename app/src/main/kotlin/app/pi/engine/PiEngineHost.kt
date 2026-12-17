@@ -773,8 +773,48 @@ class PiEngineHost(private val appContext: Context) {
         }
     }
 
+    /**
+     * Computer sessions the user switched away from, still connected. Chat and Code are two live
+     * sessions on the daemon; keeping the one that is not on screen attached makes switching back a
+     * state refresh, not a new connection. Guarded by [lifecycleLock] callers, like [_session].
+     */
+    private val parked = LinkedHashMap<String, PiEngineSession>()
+    private var activeStudioKey: String? = null
+    /** True when the last computer boot picked up a parked connection. */
+    @Volatile var lastBootReusedConnection = false
+        private set
+    private fun studioKey(profile: app.pi.studio.StudioProfile) =
+        profile.endpoint + "\u0000" + profile.workspace + "\u0000" + profile.token.hashCode()
+    private fun usable(engine: PiEngineSession): Boolean {
+        val transport = engine.process as? app.pi.remote.RemoteTailscaleTransport ?: return false
+        return transport.status.value == app.pi.remote.Link.LIVE && engine.state.value == PiEngineSession.EngineState.Ready
+    }
+    /** Closes every parked connection: leaving the computer, or unpairing. */
+    fun closeParked() {
+        val all = synchronized(parked) { parked.values.toList().also { parked.clear() } }
+        all.forEach { runCatching { it.close() } }
+    }
+
     private suspend fun bootStudio(settings: app.pi.studio.StudioSettings): Boot {
         var pending: PiEngineSession? = null
+        lastBootReusedConnection = false
+        runCatching { settings.load() }.getOrNull()?.let { profile ->
+            val key = studioKey(profile)
+            val kept = synchronized(parked) { parked.remove(key) }
+            if (kept != null) {
+                val ok = usable(kept) && runCatching {
+                    (kept.process as app.pi.remote.RemoteTailscaleTransport).refresh()
+                }.isSuccess && usable(kept)
+                if (ok) {
+                    android.util.Log.i("PiStudio", "boot reused parked connection")
+                    activeStudioKey = key
+                    lastBootReusedConnection = true
+                    publish(kept)
+                    return Boot.Ready(kept)
+                }
+                runCatching { kept.close() }
+            }
+        }
         val t0 = android.os.SystemClock.elapsedRealtime()
         fun mark(step: String) = android.util.Log.i("PiStudio", "boot " + step + " +" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms")
         return try {
@@ -808,6 +848,7 @@ class PiEngineHost(private val appContext: Context) {
             engine.awaitHandshake(30_000L).getOrThrow()
             mark("handshake")
             settings.rememberSession(profile, id)
+            activeStudioKey = studioKey(profile)
             publish(engine)
             Boot.Ready(engine)
         } catch (e: Exception) {
@@ -820,11 +861,24 @@ class PiEngineHost(private val appContext: Context) {
         }
     }
 
-    suspend fun shutdown(): Boolean = withContext(Dispatchers.IO) {
+    suspend fun shutdown(park: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         lifecycleLock.withLock {
             val current = _session.value ?: return@withLock false
             exitWatcherJob?.cancel()
             exitWatcherJob = null
+            val key = activeStudioKey
+            activeStudioKey = null
+            if (park && key != null && usable(current)) {
+                // Keep it connected; `_session` is cleared without `publish`, which would close it.
+                val evicted = synchronized(parked) {
+                    parked[key] = current
+                    if (parked.size > 2) parked.remove(parked.keys.first()) else null
+                }
+                evicted?.let { runCatching { it.close() } }
+                activeEngine = null
+                _session.value = null
+                return@withLock true
+            }
             val launch = engineLaunch
             val tree = captureEngineTree(launch)
             runCatching { current.closeAfterSettling() }

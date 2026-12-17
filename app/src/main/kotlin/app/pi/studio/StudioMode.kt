@@ -134,7 +134,8 @@ internal fun StudioWelcomeMode() {
                 val attached = vm.awaitAttached(workspace, null, timeoutMs = 30_000L)
                 android.util.Log.i("PiStudio", "mode attached=" + (attached != null) + " +" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms")
                 if (attached != null) {
-                    delay(600)
+                    // A connection that was kept open has nothing left to start.
+                    if (!vm.host.lastBootReusedConnection) delay(600)
                     val now = vm.state.value
                     val used = now.meta.messageCount > 0 || now.transcript.any {
                         it !is app.pi.protocol.ModelChange && it !is app.pi.protocol.DateSeparator
