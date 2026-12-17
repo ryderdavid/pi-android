@@ -1886,6 +1886,7 @@ internal fun ChatBody(
                     onAction = stableOnTopBarAction,
                     chat = studioChat,
                     onOpenSources = stableOnOpenSources,
+                    showNewSession = !emptyTranscript,
                 )
 
                 androidx.compose.animation.AnimatedVisibility(
