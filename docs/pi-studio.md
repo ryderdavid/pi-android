@@ -92,6 +92,10 @@ Build 25 (never installed on a device; build 26 adds the unfolded side canvas an
 
 Model web search in Chat is an owner opt-in: `chatWebSearch` in the private configuration is `off` (default), `local` or `exa`. With `exa`, the model's search terms leave the Mac.
 
+### Open Chat rolling upgrade (2026-12-17)
+
+The daemon that carries the Chat folder setting (`/api/v1/control/chat`, open Chat) runs as `com.pi.remote-daemon.roll26` on 4176, with its job definition in ~/.config/pi-remote-daemon/roll26.plist. It relays earlier session identifiers to the roll25 process on 4175, which stays up with the two before it. The 8455 listener now points at 4176; no other Serve route changed. The configuration backup is ~/.config/pi-remote-daemon/config.before26.json and must remain owner-only. The Chat folder is `HomeAgentic/PiChat` under codeRoot, stored in pi-studio-chat.json in the agent directory.
+
 Before reverting the 8455 destination, verify the earlier process still owns 4173 and that no new work relies on 4174. Changing it back strands new sessions. Avoid a global Tailscale reset. Do not uninstall Pi Studio to undo an update. Uninstalling removes its Keystore pairing and local installations.
 
 ## Studio launcher
