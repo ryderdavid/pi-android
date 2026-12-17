@@ -1,6 +1,6 @@
 ## 0. Spikes and contract checks
 - [x] 0.1 Confirm how an action reaches the agent as structured input that starts a turn: `AgentSession.sendCustomMessage` with `triggerTurn` and `deliverAs` (pi-coding-agent 1.10.0, recorded in D5, D6 and D11).
-- [ ] 0.2 Add `dev.ynagai.a2ui:a2ui-core` and `a2ui-compose` (pinned) and confirm they resolve with AGP 9.5, Kotlin 2.4 and Compose BOM 2026.12 in CI (`APK modern36` and `APK sideload28`). Add the Apache-2.0 NOTICE.
+- [x] 0.2 Add `dev.ynagai.a2ui:a2ui-core` and `a2ui-compose` (pinned) and confirm they resolve with AGP 9.5, Kotlin 2.4 and Compose BOM 2026.12 in CI (`APK modern36` and `APK sideload28`). Add the Apache-2.0 NOTICE.
 - [ ] 0.3 Measure on the configured Chat model: token cost and first-try validity of 10 library surfaces written as `a2ui` against the same content as `pi-ui`.
 
 ## 1. Foundation (basic catalog, actions, receipts)
