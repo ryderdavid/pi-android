@@ -111,25 +111,38 @@ const rules:Record<string,Rule>={
   'project.trustState':empty,
 }
 
-function openArgs(value:unknown, sessionDir?:string) {
+// Open Chat (the owner chose a Chat folder): an ordinary Pi session with its normal tools, skills and
+// connectors. The command whitelist above still applies, so settings, credentials, packages and
+// resource files stay out of reach of the app client; only these three rules are relaxed.
+const openPrompt={...prompt,message:z.string().max(32768).refine(s=>!s.trim().startsWith('!'),'Shell lines are unavailable in Chat')}
+const openRules:Record<string,Rule>={
+  'chat.send':literal({...openPrompt,behavior:z.enum(['steer','followUp']).optional()}),
+  'session.prompt':literal({...openPrompt,streamingBehavior:z.enum(['steer','followUp']).optional()}),
+  'session.steer':literal(openPrompt),
+  'session.followUp':literal(openPrompt),
+  'render.tool':anyArgs,
+}
+
+function openArgs(value:unknown, sessionDir?:string, open=false) {
   const sel=z.object({session:z.object({file:text(4096).optional(),id:z.string().regex(/^[\w-]{1,128}$/).optional(),
     continue:z.boolean().optional()}).optional()}).safeParse(value)
   const s=sel.success?sel.data.session:undefined
   let session:object={continue:true}
   if(s?.file)session={file:chatSessionFile(sessionDir,s.file,false)}
   else if(s?.id)session={id:s.id}
+  if(open) return {trust:true,session}
   return {trust:false,session,tools:['knowledge_search'],
     builtins:{codemode:false,mcp:false,'tool-search':false},
     resources:{noExtensions:true,noSkills:true,noContextFiles:true,noPromptTemplates:true,noThemes:true}}
 }
 
-export function knowledgeRequest(frame:{cmd:string,id:string,args?:unknown}, sessionDir?:string) {
+export function knowledgeRequest(frame:{cmd:string,id:string,args?:unknown}, sessionDir?:string, open=false) {
   const {cmd,id}=frame
   const value=frame.args??{}
   let args:unknown
-  if(cmd==='session.open') args=openArgs(value,sessionDir)
+  if(cmd==='session.open') args=openArgs(value,sessionDir,open)
   else {
-    const rule=Object.hasOwn(rules,cmd)?rules[cmd]:undefined
+    const rule=open&&Object.hasOwn(openRules,cmd)?openRules[cmd]:Object.hasOwn(rules,cmd)?rules[cmd]:undefined
     if(!rule) throw Error('Unsupported in Chat')
     args=typeof rule==='function'?rule(value,sessionDir):rule.parse(value)
   }

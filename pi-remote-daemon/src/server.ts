@@ -3,7 +3,7 @@ import Fastify from 'fastify'
 import websocket from '@fastify/websocket'
 import { registerHandoff, worktreeRoot, preparedProjects, projectRecord } from './handoff.ts'
 import { timingSafeEqual, randomUUID } from 'node:crypto'
-import { open, readdir, realpath, stat, readFile } from 'node:fs/promises'
+import { open, readdir, realpath, stat, readFile, writeFile, mkdir, rename } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { resolve, relative, isAbsolute, join, sep } from 'node:path'
 import { execFile } from 'node:child_process'
@@ -32,9 +32,38 @@ export async function confined(root:string, path:string) {
   return target
 }
 
+// The Chat folder the owner chose in the app, relative to codeRoot. While one is set, Chat is an
+// ordinary Pi session there; with none, Chat stays the read-only knowledge session.
+const chatFolders=new WeakMap<Config,string>()
+const chatFolderFile=(config:Config)=>join(config.agentDir,'pi-studio-chat.json')
+const chatFolderSchema=z.string().max(512).regex(/^[A-Za-z0-9_-][A-Za-z0-9 _.-]*(\/[A-Za-z0-9_-][A-Za-z0-9 _.-]*)*$/)
+async function loadChatFolder(config:Config) {
+  try {
+    const folder=chatFolderSchema.parse(JSON.parse(await readFile(chatFolderFile(config),'utf8')).folder)
+    await confined(config.codeRoot,folder)
+    chatFolders.set(config,folder)
+  } catch { chatFolders.delete(config) }
+}
+async function saveChatFolder(config:Config,folder:string) {
+  if(folder) {
+    chatFolderSchema.parse(folder)
+    const base=await realpath(config.codeRoot)
+    await mkdir(resolve(base,folder),{recursive:true})
+    // A symlink on the way must not lead outside codeRoot.
+    await confined(config.codeRoot,folder)
+    chatFolders.set(config,folder)
+  } else chatFolders.delete(config)
+  const file=chatFolderFile(config)
+  await writeFile(file+'.tmp',JSON.stringify({folder}),{mode:0o600})
+  await rename(file+'.tmp',file)
+}
+
 async function workspace(config:Config,id:string) {
   if(id.startsWith('worktree:'))return worktreeRoot(config,id)
-  if(id==='knowledge') return realpath(config.knowledgeRoot)
+  if(id==='knowledge') {
+    const folder=chatFolders.get(config)
+    return folder?confined(config.codeRoot,folder):realpath(config.knowledgeRoot)
+  }
   if(!id.startsWith('repo:') || !id.slice(5) || id.slice(5).startsWith('.') || id.includes('/')) throw fail(404)
   const path = await confined(config.codeRoot,id.slice(5))
   if (!(await stat(path)).isDirectory()) throw fail(404)
@@ -55,6 +84,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   const version = JSON.parse(await readFile(join(config.piDir,'package.json'),'utf8')).version
   if (version!=='1.10.0') throw Error('Expected Pi SDK 1.10.0')
   const app = Fastify({logger:false,bodyLimit:65536})
+  await loadChatFolder(config)
   const sessions = new Map<string,Session>()
   const reservations = new Map<string,string>()
   const expected=Buffer.from('Bearer '+config.bearerToken)
@@ -119,7 +149,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       if(session.cwd!==cwd || session.workspace!==workspaceId)throw fail(409)
     } else {
       if(sessions.size>=config.maxConcurrentSessions)throw fail(429)
-      session=new Session(config,workspaceId,cwd,()=>sessions.delete(session.id))
+      session=new Session(config,workspaceId,cwd,()=>sessions.delete(session.id),workspaceId==='knowledge'&&chatFolders.has(config))
       const reserved=reservations.get(workspaceId)
       if(reserved) { session.id=reserved; reservations.delete(workspaceId) }
       sessions.set(session.id,session)
@@ -164,6 +194,15 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const id='sess_'+randomUUID()
     reservations.set(workspace,id)
     return id
+  })
+  app.get('/api/v1/control/chat',async()=>({folder:chatFolders.get(config)??''}))
+  app.post('/api/v1/control/chat',async req=>{
+    const parsed=z.object({folder:z.union([z.literal(''),chatFolderSchema])}).strict().safeParse(req.body)
+    if(!parsed.success)throw fail(400)
+    try { await saveChatFolder(config,parsed.data.folder) } catch { throw fail(400) }
+    // The live Chat host was started for the old folder and tool set; the next attach starts a new one.
+    for(const session of [...sessions.values()]) if(session.workspace==='knowledge'){session.stop();sessions.delete(session.id)}
+    return {folder:chatFolders.get(config)??''}
   })
   registerControl(app,config)
   app.all('/api/v1/control/*',async(_,reply)=>reply.code(501).send({error:'Reserved'}))

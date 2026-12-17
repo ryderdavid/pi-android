@@ -154,3 +154,16 @@ test('real SDK opens a dedicated read-only session and rejects coding requests',
   assert.equal(fresh.data.state?.cwd ?? knowledgeRoot,await realpath(knowledgeRoot))
   assert.ok(!frames.some(f=>f.name==='host.log' && f.data.level==='error'))
 })
+
+test('open Chat keeps the command whitelist but drops the tool lock',()=>{
+  const open=(cmd:string,args?:unknown)=>JSON.parse(knowledgeRequest({cmd,id:'x',args},undefined,true)).args
+  // The caller still cannot pick the folder, tools or session directory.
+  assert.deepEqual(open('session.open',{cwd:'/',tools:['bash'],sessionDir:'/tmp',session:{continue:true}}),
+    {trust:true,session:{continue:true}})
+  assert.equal(open('chat.send',{message:'/skill:x'}).message,'/skill:x')
+  assert.equal(open('render.tool',{toolName:'write'}).toolName,'write')
+  assert.throws(()=>open('chat.send',{message:'!id'}))
+  for(const cmd of ['settings.set','auth.setApiKey','packages.install','resources.file.write','tools.set'])
+    assert.throws(()=>open(cmd,{}))
+  assert.throws(()=>open('model.set',{provider:'p',modelId:'m',persist:true}))
+})
