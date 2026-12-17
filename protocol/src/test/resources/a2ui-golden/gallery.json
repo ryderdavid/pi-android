@@ -1,0 +1,162 @@
+[
+ {
+  "name": "form-basic",
+  "prompt": "Ask me the destination, guests and budget for a weekend trip.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"trip\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Column\", \"children\": [\"h\", \"dest\", \"guests\", \"budget\", \"go\"]}, {\"id\": \"h\", \"component\": \"Text\", \"text\": \"## Weekend trip\"}, {\"id\": \"dest\", \"component\": \"TextField\", \"label\": \"Destination\", \"value\": {\"@path\": \"/trip/dest\"}, \"checks\": [{\"condition\": {\"@call\": \"required\", \"args\": {\"value\": {\"@path\": \"/trip/dest\"}}}, \"message\": \"Where to?\"}]}, {\"id\": \"guests\", \"component\": \"Stepper\", \"label\": \"Guests\", \"value\": {\"@path\": \"/trip/guests\"}, \"min\": 1, \"max\": 8}, {\"id\": \"budget\", \"component\": \"Slider\", \"label\": \"Budget\", \"min\": 100, \"max\": 2000, \"steps\": 19, \"value\": {\"@path\": \"/trip/budget\"}}, {\"id\": \"go\", \"component\": \"Button\", \"variant\": \"primary\", \"child\": \"go_t\", \"action\": {\"event\": {\"name\": \"trip.submit\", \"context\": {\"dest\": {\"@path\": \"/trip/dest\"}, \"guests\": {\"@path\": \"/trip/guests\"}, \"budget\": {\"@path\": \"/trip/budget\"}}}}, \"checks\": [{\"condition\": {\"@call\": \"required\", \"args\": {\"value\": {\"@path\": \"/trip/dest\"}}}, \"message\": \"Where to?\"}]}, {\"id\": \"go_t\", \"component\": \"Text\", \"text\": \"Plan it\"}], \"dataModel\": {\"trip\": {\"dest\": \"\", \"guests\": 2, \"budget\": 600}}}}"
+ },
+ {
+  "name": "choice-picker",
+  "prompt": "What matters most?",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"prio\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Column\", \"children\": [\"q\", \"go\"]}, {\"id\": \"q\", \"component\": \"ChoicePicker\", \"label\": \"What matters most?\", \"options\": [{\"label\": \"Ship this week\", \"value\": \"speed\"}, {\"label\": \"Best ranking\", \"value\": \"quality\"}], \"value\": {\"@path\": \"/answer\"}}, {\"id\": \"go\", \"component\": \"Button\", \"variant\": \"primary\", \"child\": \"go_t\", \"action\": {\"event\": {\"name\": \"choice.submit\", \"context\": {\"value\": {\"@path\": \"/answer\"}}}}}, {\"id\": \"go_t\", \"component\": \"Text\", \"text\": \"Send\"}], \"dataModel\": {\"answer\": []}}}"
+ },
+ {
+  "name": "chips",
+  "prompt": "Dietary needs?",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"diet\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"ChoicePicker\", \"label\": \"Dietary needs\", \"variant\": \"multipleSelection\", \"displayStyle\": \"chips\", \"options\": [{\"label\": \"Vegetarian\", \"value\": \"veg\"}, {\"label\": \"Gluten-free\", \"value\": \"gf\"}, {\"label\": \"No nuts\", \"value\": \"nuts\"}], \"value\": {\"@path\": \"/diet\"}}], \"dataModel\": {\"diet\": []}}}"
+ },
+ {
+  "name": "date-time",
+  "prompt": "When should I remind you?",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"when\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Column\", \"children\": [\"d\", \"go\"]}, {\"id\": \"d\", \"component\": \"DateTimeInput\", \"label\": \"Remind me at\", \"enableDate\": true, \"enableTime\": true, \"value\": {\"@path\": \"/at\"}}, {\"id\": \"go\", \"component\": \"Button\", \"variant\": \"primary\", \"child\": \"go_t\", \"action\": {\"event\": {\"name\": \"reminder.when\", \"context\": {\"at\": {\"@path\": \"/at\"}}}}}, {\"id\": \"go_t\", \"component\": \"Text\", \"text\": \"Set\"}], \"dataModel\": {\"at\": \"\"}}}"
+ },
+ {
+  "name": "checkbox-tabs",
+  "prompt": "Settings with tabs.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"tabs\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Tabs\", \"tabs\": [{\"title\": \"Mail\", \"child\": \"a\"}, {\"title\": \"Calendar\", \"child\": \"b\"}]}, {\"id\": \"a\", \"component\": \"CheckBox\", \"label\": \"Include newsletters\", \"value\": {\"@path\": \"/news\"}}, {\"id\": \"b\", \"component\": \"CheckBox\", \"label\": \"Include declined\", \"value\": {\"@path\": \"/declined\"}}], \"dataModel\": {\"news\": false, \"declined\": false}}}"
+ },
+ {
+  "name": "card-list",
+  "prompt": "Three reading picks.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"reads\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"List\", \"children\": {\"path\": \"/items\", \"componentId\": \"row\"}}, {\"id\": \"row\", \"component\": \"Card\", \"child\": \"t\"}, {\"id\": \"t\", \"component\": \"Text\", \"text\": {\"@path\": \"title\"}}], \"dataModel\": {\"items\": [{\"title\": \"Designing Data-Intensive Apps\"}, {\"title\": \"The Pragmatic Programmer\"}, {\"title\": \"Thinking in Systems\"}]}}}"
+ },
+ {
+  "name": "carousel-images",
+  "prompt": "Show places with thumbnails.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"places\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"List\", \"direction\": \"horizontal\", \"children\": {\"path\": \"/p\", \"componentId\": \"c\"}}, {\"id\": \"c\", \"component\": \"Column\", \"children\": [\"img\", \"n\"]}, {\"id\": \"img\", \"component\": \"Image\", \"url\": {\"@path\": \"img\"}, \"variant\": \"mediumFeature\"}, {\"id\": \"n\", \"component\": \"Text\", \"text\": {\"@path\": \"name\"}}], \"dataModel\": {\"p\": [{\"name\": \"Cafe A\", \"img\": \"https://example.com/a.jpg\"}, {\"name\": \"Cafe B\", \"img\": \"https://example.com/b.jpg\"}]}}}"
+ },
+ {
+  "name": "modal-divider",
+  "prompt": "A detail behind a button.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"m\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Column\", \"children\": [\"intro\", \"div\", \"modal\"]}, {\"id\": \"intro\", \"component\": \"Text\", \"text\": \"Fees apply on weekends.\"}, {\"id\": \"div\", \"component\": \"Divider\"}, {\"id\": \"modal\", \"component\": \"Modal\", \"trigger\": \"open\", \"content\": \"more\"}, {\"id\": \"open\", \"component\": \"Button\", \"variant\": \"borderless\", \"child\": \"open_t\", \"action\": {\"event\": {\"name\": \"noop\", \"context\": {}}}}, {\"id\": \"open_t\", \"component\": \"Text\", \"text\": \"See fees\"}, {\"id\": \"more\", \"component\": \"Text\", \"text\": \"Weekend fee: $5 per booking.\"}]}}"
+ },
+ {
+  "name": "comparison",
+  "prompt": "Compare FTS5 and Tantivy.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"cmp\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Comparison\", \"title\": \"Search index\", \"columns\": [\"FTS5\", \"Tantivy\"], \"rows\": [[\"Setup\", \"Low\", \"High\"], [\"Ranking\", \"2/3\", \"3/3\"], [\"Offline\", \"yes\", \"yes\"]], \"recommended\": 0, \"pick\": {\"event\": {\"name\": \"comparison.pick\", \"context\": {}}}}]}}"
+ },
+ {
+  "name": "steps-live",
+  "prompt": "Track the migration.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"task_41\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Steps\", \"title\": \"Migrate rules\", \"items\": {\"@path\": \"/steps\"}, \"retry\": {\"event\": {\"name\": \"steps.retry\", \"context\": {}}}}], \"dataModel\": {\"steps\": [{\"id\": \"a\", \"label\": \"Export rules\", \"state\": \"done\"}, {\"id\": \"b\", \"label\": \"Convert to sieve\", \"state\": \"active\"}, {\"id\": \"c\", \"label\": \"Import\", \"state\": \"todo\"}]}}}\n{\"version\": \"1.0\", \"updateDataModel\": {\"surfaceId\": \"task_41\", \"path\": \"/steps/1/state\", \"value\": \"done\"}}"
+ },
+ {
+  "name": "choice",
+  "prompt": "Pick a direction.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"ch\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Choice\", \"title\": \"Which way?\", \"multi\": false, \"options\": [{\"label\": \"Native\", \"detail\": \"Fast, more work\"}, {\"label\": \"Web\", \"detail\": \"Quick\"}], \"submit\": {\"event\": {\"name\": \"choice.submit\", \"context\": {}}}}]}}"
+ },
+ {
+  "name": "chart",
+  "prompt": "Energy this week.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"ch2\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Chart\", \"title\": \"Solar this week\", \"kind\": \"bar\", \"unit\": \"kWh\", \"points\": [{\"label\": \"Mon\", \"value\": 21}, {\"label\": \"Tue\", \"value\": 25, \"highlight\": true}, {\"label\": \"Wed\", \"value\": 18}], \"select\": {\"event\": {\"name\": \"chart.select\", \"context\": {}}}}]}}"
+ },
+ {
+  "name": "flow",
+  "prompt": "How sync works.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"fl\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Flow\", \"nodes\": [{\"id\": \"a\", \"label\": \"Phone\"}, {\"id\": \"b\", \"label\": \"Daemon\"}, {\"id\": \"c\", \"label\": \"Vault\"}], \"edges\": [{\"from\": \"a\", \"to\": \"b\", \"label\": \"Tailscale\"}, {\"from\": \"b\", \"to\": \"c\"}]}]}}"
+ },
+ {
+  "name": "sketch-brief-sources",
+  "prompt": "A screen sketch, brief and sources.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"sk\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Column\", \"children\": [\"s\", \"b\", \"src\"]}, {\"id\": \"s\", \"component\": \"Sketch\", \"title\": \"Search\", \"elements\": [{\"el\": \"search\", \"text\": \"kindle\"}, {\"el\": \"row\", \"lines\": 2, \"thumb\": true}]}, {\"id\": \"b\", \"component\": \"Brief\", \"title\": \"Offline search\", \"summary\": \"Search saved articles offline.\", \"decisions\": [\"Use FTS5\"], \"tasks\": [\"Add ArticleFts\"]}, {\"id\": \"src\", \"component\": \"Sources\", \"items\": [{\"n\": 1, \"title\": \"Search ideas.md\", \"kind\": \"notes\", \"ref\": \"Reading/Search ideas.md\"}]}]}}"
+ },
+ {
+  "name": "plan-review",
+  "prompt": "Clean up Downloads.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"plan\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"PlanReview\", \"title\": \"Clean Downloads\", \"steps\": [{\"id\": \"1\", \"label\": \"Delete installers older than 30 days\", \"risky\": true, \"enabled\": true}, {\"id\": \"2\", \"label\": \"Move PDFs to Documents\", \"enabled\": true}, {\"id\": \"3\", \"label\": \"Archive screenshots\", \"enabled\": false}], \"approve\": {\"event\": {\"name\": \"plan.approve\", \"context\": {\"planId\": \"p1\"}}}, \"revise\": {\"event\": {\"name\": \"plan.revise\", \"context\": {\"planId\": \"p1\"}}}}]}}"
+ },
+ {
+  "name": "text-diff",
+  "prompt": "Tighten my email.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"td\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"TextDiff\", \"hunks\": [{\"id\": \"h1\", \"before\": \"I wanted to reach out to\", \"after\": \"I'm writing to\", \"reason\": \"Shorter\"}, {\"id\": \"h2\", \"before\": \"at your earliest convenience\", \"after\": \"by Friday\"}], \"apply\": {\"event\": {\"name\": \"edit.apply\", \"context\": {}}}}]}}"
+ },
+ {
+  "name": "confirm-destructive",
+  "prompt": "Delete old newsletters.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"del\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Confirm\", \"risk\": \"high\", \"title\": \"Delete 214 messages?\", \"consequences\": [\"Newsletters older than a year\", \"Moves to Trash for 30 days\"], \"phrase\": \"delete\", \"reversible\": false, \"approve\": {\"event\": {\"name\": \"confirm.approve\", \"context\": {\"proposalId\": \"pr_31\"}}}, \"deny\": {\"event\": {\"name\": \"confirm.deny\", \"context\": {\"proposalId\": \"pr_31\"}}}}]}}"
+ },
+ {
+  "name": "drafts",
+  "prompt": "Three replies to Heather.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"dr\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Drafts\", \"allowEdit\": true, \"drafts\": [{\"id\": \"a\", \"label\": \"Short\", \"text\": \"Sounds good, see you then.\"}, {\"id\": \"b\", \"label\": \"Warm\", \"text\": \"That works perfectly — looking forward to it!\"}], \"use\": {\"event\": {\"name\": \"draft.use\", \"context\": {}}}}]}}"
+ },
+ {
+  "name": "range-rating",
+  "prompt": "Price range and a rating.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"rr\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Column\", \"children\": [\"r\", \"s\"]}, {\"id\": \"r\", \"component\": \"RangeSlider\", \"label\": \"Nightly price\", \"min\": 50, \"max\": 500, \"step\": 10, \"low\": {\"@path\": \"/lo\"}, \"high\": {\"@path\": \"/hi\"}, \"unit\": \"$\"}, {\"id\": \"s\", \"component\": \"Rating\", \"label\": \"How was the answer?\", \"max\": 5, \"value\": {\"@path\": \"/stars\"}, \"rate\": {\"event\": {\"name\": \"feedback.rate\", \"context\": {}}}}], \"dataModel\": {\"lo\": 100, \"hi\": 250, \"stars\": 0}}}"
+ },
+ {
+  "name": "rank",
+  "prompt": "Rank my goals.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"rank\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Rank\", \"title\": \"Next quarter\", \"items\": [{\"id\": \"n\", \"label\": \"Ship Nacre beta\"}, {\"id\": \"a\", \"label\": \"AWS cert\"}, {\"id\": \"o\", \"label\": \"Observatory upgrade\"}], \"order\": {\"@path\": \"/order\"}, \"submit\": {\"event\": {\"name\": \"rank.submit\", \"context\": {}}}}], \"dataModel\": {\"order\": []}}}"
+ },
+ {
+  "name": "quadrant",
+  "prompt": "Effort vs impact.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"q\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Quadrant\", \"title\": \"Effort vs impact\", \"xLabel\": \"Effort\", \"yLabel\": \"Impact\", \"items\": [{\"id\": \"a\", \"label\": \"Dark mode\", \"x\": 0.2, \"y\": 0.4}, {\"id\": \"b\", \"label\": \"Offline sync\", \"x\": 0.8, \"y\": 0.9}], \"positions\": {\"@path\": \"/pos\"}, \"submit\": {\"event\": {\"name\": \"quadrant.submit\", \"context\": {}}}}], \"dataModel\": {\"pos\": {}}}}"
+ },
+ {
+  "name": "allocate",
+  "prompt": "Split my savings.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"al\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Allocate\", \"title\": \"Savings split\", \"total\": 100, \"unit\": \"%\", \"buckets\": [{\"id\": \"e\", \"label\": \"Emergency\", \"value\": 50}, {\"id\": \"t\", \"label\": \"Travel\", \"value\": 30}, {\"id\": \"g\", \"label\": \"Gear\", \"value\": 20}], \"values\": {\"@path\": \"/split\"}, \"submit\": {\"event\": {\"name\": \"allocate.submit\", \"context\": {}}}}], \"dataModel\": {\"split\": {}}}}"
+ },
+ {
+  "name": "recurrence-daterange",
+  "prompt": "When and how often.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"rd\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Column\", \"children\": [\"dr\", \"rec\"]}, {\"id\": \"dr\", \"component\": \"DateRange\", \"label\": \"Trip\", \"start\": {\"@path\": \"/s\"}, \"end\": {\"@path\": \"/e\"}, \"maxNights\": 14}, {\"id\": \"rec\", \"component\": \"Recurrence\", \"label\": \"Water plants\", \"freq\": \"weekly\", \"byDay\": [\"MO\", \"TH\"], \"rrule\": {\"@path\": \"/rrule\"}}], \"dataModel\": {\"s\": \"\", \"e\": \"\", \"rrule\": \"\"}}}"
+ },
+ {
+  "name": "matrix",
+  "prompt": "Choose a laptop.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"dm\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"DecisionMatrix\", \"title\": \"Laptop\", \"options\": [\"Air\", \"Pro\", \"XPS\"], \"criteria\": [{\"id\": \"w\", \"label\": \"Weight\", \"weight\": 4}, {\"id\": \"b\", \"label\": \"Battery\", \"weight\": 5}, {\"id\": \"p\", \"label\": \"Price\", \"weight\": 3}], \"scores\": [[5, 4, 4], [3, 5, 2], [4, 3, 3]], \"commit\": {\"event\": {\"name\": \"matrix.commit\", \"context\": {}}}}]}}"
+ },
+ {
+  "name": "votes-timeline",
+  "prompt": "Vote, then a timeline.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"vt\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Column\", \"children\": [\"v\", \"t\"]}, {\"id\": \"v\", \"component\": \"Votes\", \"title\": \"Team offsite\", \"budget\": 3, \"options\": [{\"id\": \"a\", \"label\": \"Mountains\"}, {\"id\": \"b\", \"label\": \"Coast\"}], \"submit\": {\"event\": {\"name\": \"votes.submit\", \"context\": {}}}}, {\"id\": \"t\", \"component\": \"Timeline\", \"events\": [{\"date\": \"2026-01\", \"title\": \"Kickoff\"}, {\"date\": \"2026-03\", \"title\": \"Beta\"}]}]}}"
+ },
+ {
+  "name": "entity-verdict",
+  "prompt": "Who is she, and is it true?",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"ev\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Column\", \"children\": [\"e\", \"v\"]}, {\"id\": \"e\", \"component\": \"Entity\", \"kind\": \"person\", \"name\": \"Ada Lovelace\", \"role\": \"Mathematician\", \"facts\": [{\"label\": \"Born\", \"value\": \"1815\"}]}, {\"id\": \"v\", \"component\": \"Verdict\", \"claim\": \"Ada wrote the first program\", \"verdict\": \"mixed\", \"reasons\": [\"Notes on the Analytical Engine\", \"Babbage drafted earlier ones\"], \"dig\": {\"event\": {\"name\": \"verdict.dig\", \"context\": {}}}}]}}"
+ },
+ {
+  "name": "task-timer",
+  "prompt": "A running task and a timer.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"tt\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Column\", \"children\": [\"t\", \"tm\"]}, {\"id\": \"t\", \"component\": \"Task\", \"title\": \"Summarising inbox\", \"stage\": \"3 of 9 senders\", \"progress\": 0.33, \"state\": \"running\", \"pause\": {\"event\": {\"name\": \"task.pause\", \"context\": {\"taskId\": \"t1\"}}}}, {\"id\": \"tm\", \"component\": \"Timer\", \"label\": \"Pasta\", \"endsAt\": \"2030-01-01T00:10:00Z\", \"state\": \"running\", \"control\": {\"event\": {\"name\": \"timer.control\", \"context\": {}}}}]}}"
+ },
+ {
+  "name": "triage",
+  "prompt": "Triage today's mail.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"tr\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Triage\", \"items\": [{\"id\": \"m1\", \"from\": \"Mark\", \"subject\": \"Q3 numbers\", \"gist\": \"Needs a reply today\", \"suggested\": \"reply\"}, {\"id\": \"m2\", \"from\": \"Shop\", \"subject\": \"Sale ends\", \"suggested\": \"archive\"}], \"apply\": {\"event\": {\"name\": \"triage.apply\", \"context\": {}}}}]}}"
+ },
+ {
+  "name": "slots-reminder",
+  "prompt": "Pick a slot and set a reminder.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"sl\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Column\", \"children\": [\"s\", \"r\"]}, {\"id\": \"s\", \"component\": \"Slots\", \"title\": \"Dentist\", \"slots\": [{\"id\": \"a\", \"start\": \"2026-12-22T10:30:00Z\", \"label\": \"Tue 10:30\"}, {\"id\": \"b\", \"start\": \"2026-12-23T15:00:00Z\", \"label\": \"Wed 15:00\"}], \"value\": {\"@path\": \"/slot\"}, \"book\": {\"event\": {\"name\": \"slot.book\", \"context\": {}}}}, {\"id\": \"r\", \"component\": \"Reminder\", \"text\": \"Call the dentist\", \"when\": \"2026-12-21T09:00\", \"set\": {\"event\": {\"name\": \"reminder.set\", \"context\": {}}}}], \"dataModel\": {\"slot\": \"\"}}}"
+ },
+ {
+  "name": "home",
+  "prompt": "Lights and scenes.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"home\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Column\", \"children\": [\"l\", \"sc\"]}, {\"id\": \"l\", \"component\": \"Light\", \"entityId\": \"light.office\", \"name\": \"Office lamp\", \"on\": true, \"brightness\": 70, \"set\": {\"event\": {\"name\": \"device.set\", \"context\": {}}}}, {\"id\": \"sc\", \"component\": \"Scenes\", \"scenes\": [{\"id\": \"r\", \"name\": \"Reading\", \"summary\": \"Warm, 40%\"}, {\"id\": \"m\", \"name\": \"Movie\", \"summary\": \"Dim, TV on\"}], \"run\": {\"event\": {\"name\": \"scene.run\", \"context\": {}}}}]}}"
+ },
+ {
+  "name": "briefing-people",
+  "prompt": "Morning briefing and invitees.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"bp\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Column\", \"children\": [\"b\", \"p\"]}, {\"id\": \"b\", \"component\": \"Briefing\", \"title\": \"Morning\", \"body\": \"Two meetings, solar should cover the AC.\", \"facts\": [{\"label\": \"First meeting\", \"value\": \"9:30\"}], \"open\": {\"event\": {\"name\": \"briefing.open\", \"context\": {}}}}, {\"id\": \"p\", \"component\": \"PeoplePick\", \"label\": \"Invite\", \"value\": {\"@path\": \"/inv\"}, \"done\": {\"event\": {\"name\": \"people.done\", \"context\": {}}}}], \"dataModel\": {\"inv\": []}}}"
+ },
+ {
+  "name": "canvas",
+  "prompt": "A solar sizing simulator.",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"cv\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Canvas\", \"title\": \"Solar sizing\", \"kind\": \"simulation\", \"summary\": \"Drag panels and battery to see payback.\", \"html\": \"<input id=p type=range min=4 max=20><button onclick=\\\"pi.canvas.submit({panels:+p.value})\\\">Use these settings</button>\", \"submit\": {\"event\": {\"name\": \"canvas.submit\", \"context\": {}}}}]}}"
+ }
+]

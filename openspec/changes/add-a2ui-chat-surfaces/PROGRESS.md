@@ -52,3 +52,68 @@ Local gate: all of the above green; full `:protocol:test :app:testDebugUnitTest`
 
 Daemon note: 3 existing daemon tests fail in this workspace for environment reasons only (`bd` CLI and `/bin/zsh`
 missing); `knowledge.test.ts` and `a2ui.test.ts` pass.
+
+## Phase 2
+
+Tasks 2.1–2.4 done.
+
+- 2.1 Comparison, Steps, Chart, Flow, Sketch, Brief, Sources rebuild their pi-ui JSON from props (literal or bound)
+  and draw with `GenBlockView`, so they look exactly like their pi-ui versions; Choice keeps the pi-ui look with a
+  typed submit. Typed actions: pick a column, ask about a bar or a node, retry or skip a failed step.
+- 2.2 Skeletons at each component's declared minimum height while a fence streams; no throttling.
+  **Manual check:** that `RowHeightCache` and `TailFollow` hold while a long surface streams (no device here).
+- 2.3 In-place updates by surface id across answers; the Live chip above the composer.
+- 2.4 PlanReview, TextDiff, Confirm (type-to-confirm), Drafts.
+
+Tests: `A2uiSurfaceLogicTest` (4). Local gate green.
+
+## Phase 3
+
+Tasks 3.1–3.4 done: 22 composites (see `docs/design/genui-library/IMPLEMENTED.md`), PeoplePick and slot
+revalidation over `a2ui.call`, daemon handlers (`pi-remote-daemon/src/a2ui-functions.ts`, read-only through
+`retrieval.ts`; a new `contacts` source calls the hosted Fastmail `search_contacts` tool).
+**Owner check:** the `contacts` source assumes `search_contacts` answers a JSON list of `{name, email}`; it could not be
+exercised without the Fastmail account.
+
+Tests: daemon D11 handler test. Local gate green.
+
+## Phase 4
+
+Tasks 4.1–4.3 done: Canvas card, locked-down WebView in a full-height sheet, payload confirmation for the first
+submit per open canvas. Tests: `A2uiCanvasTest` (3). **Manual check:** a canvas that calls `fetch()` keeps running and
+the request is refused; a display-only canvas never asks.
+
+## Phase 5
+
+- 5.1 and 5.2 done (see the test list below).
+- 5.3 deferred: 32 gallery prompts and surfaces in `protocol/src/test/resources/a2ui-golden/gallery.json` cover all
+  35 custom components and fold cleanly (`A2uiGoldenGalleryTest`); screenshots at 412/840 dp need a device.
+- 5.4 half done: guards green locally; the 6 CI jobs cannot run until Actions is enabled on the fork.
+
+## Spec scenarios → tests or manual checks
+
+| Scenario | Covered by |
+|---|---|
+| Surface in an answer | `A2uiSessionFoldTest` (creates and draws), `PiChatCatalogDefinitionTest`, gallery; manual: look |
+| Older client | by construction: unknown fence languages render as code; no frames are sent without the store. Manual |
+| Streaming surface | `A2uiSessionFoldTest` (each complete line once, held tail); skeleton heights test; manual: no shrink |
+| Live progress | `A2uiSessionFoldTest` (later answer updates original row, draws nothing), `A2uiSurfaceLogicTest` (live label) |
+| Live surface off screen | manual (Live chip) |
+| Submitting a form | `test.mjs` (a2ui.action → custom_message, declared context only), `A2uiPoliciesTest` (outgoing args) |
+| Reload | `A2uiPoliciesTest` (receipts from entries → answered), `test.mjs` (entry persisted) |
+| Changing an answer | `test.mjs` (supersedes, content says replaced), `A2uiPoliciesTest` (superseded set), `PiChatCatalogDefinitionTest` (refill paths) |
+| Offline | manual (Send disabled with caption; input kept) |
+| Action while the agent is working | `test.mjs` (deliverAs followUp / steer while streaming) |
+| Search as you type | `test.mjs` (bus round trip, no turn, no session write), `A2uiPoliciesTest` (D11 tracker) |
+| Undeclared function | `test.mjs` (unclaimed → not_found), `a2ui.test.ts` (policy refuses undeclared, handler never claims) |
+| Slow source | `A2uiPoliciesTest` (debounce, cancel, slow caption, dimmed results) |
+| Failed source | `A2uiPoliciesTest` (error, disconnect, 60 s → Unavailable; retry reruns), `a2ui.test.ts` (no invented results) |
+| Invalid input | manual (Button disabled + message); checks evaluated by the pinned library |
+| Unknown component | `A2uiSessionFoldTest` (fails surface), `A2uiPoliciesTest` (repair budget, error payload), `test.mjs` (a2ui.error display:false) |
+| Second repair / Repeated failure | `A2uiPoliciesTest` (two automatic, then manual only) |
+| Sending from a surface / Mislabelled button | `a2ui.test.ts` (card from real args; recipient first; deny blocks) |
+| Read-only tools | `a2ui.test.ts` (no confirmation for knowledge_search) |
+| Injected image URL / Search thumbnail | `A2uiPoliciesTest` (exact tool-result URLs only) |
+| Network attempt / First canvas result / Later results / Display-only canvas | `A2uiCanvasTest` (CSP first); manual on device |
+| Scrolling past a reorder list / Accessible alternative | manual (grip-only drag, long-press placement, arrows and accessibility actions) |
+| Mixed history | by construction (pi-ui path unchanged; Gen components reuse `GenBlockView`); manual |

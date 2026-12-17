@@ -33,7 +33,7 @@
 - [x] 4.3 Add the `pi.canvas.submit` postMessage bridge. The first submit per open canvas shows a native confirmation of the exact payload; later submits from the same open canvas go through and leave receipts.
 
 ## 5. Verification
-- [ ] 5.1 Unit tests: message parsing, binding and `@checks`, surface store updates, limits, and error and repair (`:protocol:test` and JVM tests).
-- [ ] 5.2 Daemon tests: policy accepts and denies the new commands, action delivery, and receipt persistence.
-- [ ] 5.3 Golden prompt gallery: about 30 prompts at 412 dp and 840 dp, light and dark, reviewed before each phase ships.
-- [ ] 5.4 Local static guards (`check-startup-perf`, `check-i18n`, `check-android-apis`, `check-nested-comments`) and all 6 CI jobs green.
+- [x] 5.1 Unit tests: message parsing, binding and `@checks`, surface store updates, limits, and error and repair (`:protocol:test` and JVM tests).
+- [x] 5.2 Daemon tests: policy accepts and denies the new commands, action delivery, and receipt persistence. (Policy, D14 gate and D11 handlers in `pi-remote-daemon/test/a2ui.test.ts`; delivery and receipt persistence run against the same `host.bundle.mjs` in `tools/sdk-host/test.mjs`.)
+- [ ] 5.3 Golden prompt gallery: about 30 prompts at 412 dp and 840 dp, light and dark, reviewed before each phase ships. **Deferred (needs owner):** 32 prompts with their surfaces are in `protocol/src/test/resources/a2ui-golden/gallery.json` and fold cleanly in `A2uiGoldenGalleryTest`; the screenshots need a device or emulator, which this workspace does not have.
+- [ ] 5.4 Local static guards (`check-startup-perf`, `check-i18n`, `check-android-apis`, `check-nested-comments`) and all 6 CI jobs green. **Half done:** the four guards pass locally. **Deferred (needs owner):** GitHub Actions is not enabled on the fork, so no CI job has run; enable Actions and push (see PROGRESS.md).
