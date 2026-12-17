@@ -22,10 +22,10 @@
 - [x] 2.4 Add the decision composites: plan review with editable steps, diff accept and reject, type-to-confirm destructive action, and pick-a-draft.
 
 ## 3. Input and assistant composites (from the library)
-- [ ] 3.1 Inputs: range slider (native Material 3), stepper, rating, ranking and 2x2 placement (drag only from a grip handle or long-press, a 24 dp scroll gutter, arrow buttons kept for TalkBack), allocation sliders that sum to 100, recurrence picker and date-range picker.
-- [ ] 3.2 Research and brainstorm: decision matrix with weights, 2x2 placement, dot voting, timeline, entity card and fact-check verdict.
-- [ ] 3.3 Assistant: task progress with pause, resume and cancel; email triage; calendar slot picker; reminder and timer cards; smart-home device and scene controls; briefing cards.
-- [ ] 3.4 Agent functions (D11): the `a2ui.call` host command over the `a2ui:call`, `a2ui:result` and `a2ui:cancel` bus channels, with the shimmer pending state, 250 ms debounce, "Still searching…" after 10 seconds, and failure with Retry only on error, disconnect or 60 seconds, plus read-only Chat extension handlers for contacts search, free/busy and slot revalidation through `retrieval.ts`.
+- [x] 3.1 Inputs: range slider (native Material 3), stepper, rating, ranking and 2x2 placement (drag only from a grip handle or long-press, a 24 dp scroll gutter, arrow buttons kept for TalkBack), allocation sliders that sum to 100, recurrence picker and date-range picker.
+- [x] 3.2 Research and brainstorm: decision matrix with weights, 2x2 placement, dot voting, timeline, entity card and fact-check verdict.
+- [x] 3.3 Assistant: task progress with pause, resume and cancel; email triage; calendar slot picker; reminder and timer cards; smart-home device and scene controls; briefing cards.
+- [x] 3.4 Agent functions (D11): the `a2ui.call` host command over the `a2ui:call`, `a2ui:result` and `a2ui:cancel` bus channels, with the shimmer pending state, 250 ms debounce, "Still searching…" after 10 seconds, and failure with Retry only on error, disconnect or 60 seconds, plus read-only Chat extension handlers for contacts search, free/busy and slot revalidation through `retrieval.ts`.
 
 ## 4. Canvas tier
 - [ ] 4.1 Add the `pi.Canvas` summary card and the sheet or canvas-pane host, using `PiWebViewBootstrap.ensureWholeDocumentDraw()`.

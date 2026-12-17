@@ -149,6 +149,10 @@ internal class A2uiSurfaceEnv(
     val sending: Boolean,
     val sendFailed: String?,
     val toolUrls: Set<String>,
+    /** Stops the running turn (`session.abort`): cancel is not an action (D5). */
+    val abort: () -> Unit = {},
+    /** Agent functions (D11), or null where none can run (previews, history views). */
+    val agent: A2uiSessionStore? = null,
     private val dispatchAction: (ActionMessage, String, String?) -> Unit,
 ) {
     /** Summary for the next dispatch; set by a renderer just before `scope.dispatch(action)`. */
@@ -186,8 +190,10 @@ internal fun A2uiSurfaceRow(store: A2uiSessionStore, surfaceId: String, closed: 
     val receipt = view.receipts.answered[surfaceId]
     val changingId = store.changing[surfaceId]
     val reopened = receipt != null && changingId == receipt.id
-    val sending = surfaceId in view.sending
-    val answered = receipt != null && !reopened
+    // Live controls (a task, a timer, a light) stay drawn after each action; questions collapse (D6).
+    val persistent = PiChatCatalog.spec(view.fold.rootTypes[surfaceId] ?: "")?.live == true
+    val sending = surfaceId in view.sending && !persistent
+    val answered = receipt != null && !reopened && !persistent
     val env = remember(surfaceId, answered, connected, sending, view.sendFailed[surfaceId], view.toolUrls, reopened, receipt?.id) {
         A2uiSurfaceEnv(
             surfaceId = surfaceId,
@@ -196,6 +202,8 @@ internal fun A2uiSurfaceRow(store: A2uiSessionStore, surfaceId: String, closed: 
             sending = sending,
             sendFailed = view.sendFailed[surfaceId],
             toolUrls = view.toolUrls,
+            abort = { store.abort() },
+            agent = store,
         ) { action, summary, sourceType ->
             val outgoing = A2uiActions.Outgoing(
                 name = action.name,
@@ -252,6 +260,7 @@ internal fun A2uiStoreView.canChange(store: A2uiSessionStore, receipt: A2uiActio
     if (receipt.id in receipts.superseded) return false
     if (receipts.answered[receipt.surfaceId]?.id != receipt.id) return false
     if (receipt.surfaceId in fold.deleted) return false
+    if (PiChatCatalog.spec(fold.rootTypes[receipt.surfaceId] ?: "")?.live == true) return false
     val surface = store.renderer.state.surfaces[receipt.surfaceId] ?: return false
     return !isFinal(surface.dataModel)
 }

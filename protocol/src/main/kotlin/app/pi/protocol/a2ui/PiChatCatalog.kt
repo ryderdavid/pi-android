@@ -44,6 +44,8 @@ object PiChatCatalog {
         val actions: List<String> = emptyList(),
         /** Agent functions (D11) the component may call. */
         val functions: List<String> = emptyList(),
+        /** A live control (a task, a timer, a light): it stays drawn after each action instead of collapsing to a receipt. */
+        val live: Boolean = false,
         val phase: Int,
     )
 
@@ -66,6 +68,29 @@ object PiChatCatalog {
         Spec("TextDiff", 140, actions = listOf("edit.apply"), phase = 2),
         Spec("Confirm", 120, actions = listOf("confirm.approve", "confirm.deny"), phase = 2),
         Spec("Drafts", 160, actions = listOf("draft.use"), phase = 2),
+        // Phase 3: inputs (3.1), research (3.2), assistant (3.3), agent functions (3.4).
+        Spec("Stepper", 56, phase = 3),
+        Spec("RangeSlider", 80, phase = 3),
+        Spec("Rating", 56, actions = listOf("feedback.rate"), phase = 3),
+        Spec("Rank", 160, actions = listOf("rank.submit"), phase = 3),
+        Spec("Quadrant", 300, actions = listOf("quadrant.submit"), phase = 3),
+        Spec("Allocate", 160, actions = listOf("allocate.submit"), phase = 3),
+        Spec("Recurrence", 140, phase = 3),
+        Spec("DateRange", 72, phase = 3),
+        Spec("DecisionMatrix", 200, actions = listOf("matrix.commit"), phase = 3),
+        Spec("Votes", 160, actions = listOf("votes.submit"), phase = 3),
+        Spec("Timeline", 140, actions = listOf("timeline.open"), phase = 3),
+        Spec("Entity", 100, actions = listOf("entity.open"), phase = 3),
+        Spec("Verdict", 100, actions = listOf("verdict.dig"), phase = 3),
+        Spec("Task", 110, steer = true, live = true, actions = listOf("task.pause", "task.resume"), phase = 3),
+        Spec("Triage", 200, actions = listOf("triage.apply"), phase = 3),
+        Spec("Slots", 160, actions = listOf("slot.book"), functions = listOf("revalidateSlot"), phase = 3),
+        Spec("Reminder", 110, actions = listOf("reminder.set"), phase = 3),
+        Spec("Timer", 110, live = true, actions = listOf("timer.control"), phase = 3),
+        Spec("Light", 120, live = true, actions = listOf("device.set"), phase = 3),
+        Spec("Scenes", 96, live = true, actions = listOf("scene.run"), phase = 3),
+        Spec("Briefing", 120, actions = listOf("briefing.open"), phase = 3),
+        Spec("PeoplePick", 140, actions = listOf("people.done"), functions = listOf("searchContacts"), phase = 3),
     )
 
     private val byName: Map<String, Spec> = CUSTOM.associateBy { it.name }

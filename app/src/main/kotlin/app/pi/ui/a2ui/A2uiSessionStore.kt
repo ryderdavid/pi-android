@@ -227,6 +227,12 @@ class A2uiSessionStore internal constructor(
         sendError(fenceKey, problems, attempt)
     }
 
+    /** Cancel is not an action (D5): it stops the running turn with the existing `session.abort`. */
+    fun abort() {
+        val host = commands() ?: return
+        scope.launch { runCatching { host.call("session.abort") } }
+    }
+
     // ------------------------------------------------------------- agent functions (D11)
 
     sealed interface CallOutcome {

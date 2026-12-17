@@ -101,3 +101,39 @@ test('instructions teach every component and a valid example',()=>{
   assert.ok(text.includes('at most one surface per answer'))
   assert.ok(text.length<24_000,`instructions are ${text.length} chars`)
 })
+
+test('D11 handlers: claim declared names, answer on a2ui:result, honour cancel, never invent',async()=>{
+  const { registerA2uiFunctions, busyFrom, overlaps } = await import('../src/a2ui-functions.ts')
+  const handlers=new Map<string,((d:any)=>void)[]>()
+  const results:any[]=[]
+  const bus={on:(c:string,h:(d:any)=>void)=>{handlers.set(c,[...(handlers.get(c)??[]),h])},
+    emit:(c:string,d:any)=>{if(c==='a2ui:result')results.push(d);for(const h of handlers.get(c)??[])h(d)}}
+  const calls:string[]=[]
+  const retrieve=async(input:{source:string,query:string},signal?:AbortSignal)=>{
+    calls.push(input.source+':'+input.query)
+    if(input.query==='slow') await new Promise((r,j)=>{signal?.addEventListener('abort',()=>j(Error('aborted')))})
+    if(input.query==='boom') throw Error('private detail')
+    if(input.source==='contacts') return {items:[{title:'Ann Lee',text:'ann@example.com',citation:'c1'}]}
+    return {items:[{title:'Standup',text:'2026-12-18T10:00:00Z · 2026-12-18T10:30:00Z · UTC',citation:'e1'}]}
+  }
+  registerA2uiFunctions(bus,retrieve)
+  const req=(name:string,args:any,callId:string)=>{const r={surfaceId:'s',callId,name,args,claimed:false};bus.emit('a2ui:call',r);return r}
+  assert.equal(req('searchContacts',{q:'ann'},'c1').claimed,true)
+  assert.equal(req('deleteEverything',{},'c2').claimed,false,'undeclared names are never claimed')
+  await new Promise(r=>setTimeout(r,10))
+  assert.deepEqual(results.find(r=>r.callId==='c1').value,{items:[{id:'ann@example.com',name:'Ann Lee',email:'ann@example.com'}]})
+  req('revalidateSlot',{start:'2026-12-18T10:15:00Z',end:'2026-12-18T10:45:00Z'},'c3')
+  req('revalidateSlot',{start:'2026-12-18T11:00:00Z',end:'2026-12-18T11:30:00Z'},'c4')
+  req('searchContacts',{q:'boom'},'c5')
+  await new Promise(r=>setTimeout(r,10))
+  assert.equal(results.find(r=>r.callId==='c3').value.free,false)
+  assert.equal(results.find(r=>r.callId==='c4').value.free,true)
+  assert.equal(results.find(r=>r.callId==='c5').error,'Source unavailable','errors carry no source detail')
+  req('searchContacts',{q:'slow'},'c6')
+  bus.emit('a2ui:cancel',{callId:'c6'})
+  await new Promise(r=>setTimeout(r,10))
+  assert.equal(results.find(r=>r.callId==='c6'),undefined,'a cancelled call answers nothing')
+  assert.ok(calls.every(c=>/^(contacts|calendar):/.test(c)),'handlers only read contacts and calendar')
+  assert.equal(busyFrom([{title:'x',text:'not a date'}]).length,0)
+  assert.equal(overlaps([],'2026-12-18T10:00:00Z'),false)
+})

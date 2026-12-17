@@ -15,6 +15,9 @@ export type A2uiFunction = typeof A2UI_FUNCTIONS[number]
 export const A2UI_COMPONENTS: readonly string[] = [
   'Comparison', 'Steps', 'Choice', 'Chart', 'Flow', 'Sketch', 'Brief', 'Sources',
   'PlanReview', 'TextDiff', 'Confirm', 'Drafts',
+  'Stepper', 'RangeSlider', 'Rating', 'Rank', 'Quadrant', 'Allocate', 'Recurrence', 'DateRange',
+  'DecisionMatrix', 'Votes', 'Timeline', 'Entity', 'Verdict',
+  'Task', 'Triage', 'Slots', 'Reminder', 'Timer', 'Light', 'Scenes', 'Briefing', 'PeoplePick',
 ]
 
 type Entry = { id: string, component: string, purpose: string, useWhen: string, props: string, actions: string | null }

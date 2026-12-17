@@ -3,6 +3,7 @@ import { Type } from 'typebox'
 import { retrieve } from './retrieval.ts'
 import { a2uiInstructions } from './a2ui-catalog.ts'
 import { confirmGate, parseConfirmList } from './confirm-gate.ts'
+import { registerA2uiFunctions } from './a2ui-functions.ts'
 
 const fence='```'
 const READ_ONLY_INTRO=`
@@ -90,6 +91,8 @@ export default function knowledge(pi) {
     })
   })
   pi.registerPendingNamespace(namespace,setup)
+  // D11: read-only agent functions for surfaces (contacts search, free/busy, slot revalidation).
+  registerA2uiFunctions(pi.events,retrieve)
   if(!open) pi.on('tool_call', event=>event.toolName==='knowledge_search'?undefined:{block:true,reason:'Read-only Chat'})
   // D14: tools on the owner's confirm list (daemon config `chatConfirmTools`) run only after a native
   // confirmation built from the real call. Read-only Chat blocks them earlier anyway.
