@@ -78,11 +78,11 @@ private fun handoffError(failure: StudioControlFailure, creating: Boolean): Stri
             "A change or folder with that name already exists, or Chat is still answering. Pick another change name, or wait.")
     }
     StudioControlFailure.Empty -> tr("请先在这段对话里发一条消息。", "Send at least one message in this chat first.")
-    StudioControlFailure.Forbidden -> tr("Pi 不能使用 Mac 上的这个文件夹。", "Pi can’t use that folder on your Mac.")
-    StudioControlFailure.Missing -> tr("Mac 上已找不到这段对话。请重新打开对话再试。", "Your Mac no longer has this chat open. Reopen Chat and try again.")
+    StudioControlFailure.Forbidden -> tr("Pi 不能使用电脑上的这个文件夹。", "Pi can’t use that folder on your computer.")
+    StudioControlFailure.Missing -> tr("电脑上已找不到这段对话。请重新打开对话再试。", "Your computer no longer has this chat open. Reopen Chat and try again.")
     StudioControlFailure.TooMany -> tr("等待中的预览太多。请十分钟后再试。", "Too many previews are waiting. Try again in ten minutes.")
     StudioControlFailure.Invalid -> tr("请检查仓库和变更名称。", "Check the repository and the change name.")
-    StudioControlFailure.Offline -> tr("连不上你的 Mac。请检查连接后重试。", "Couldn’t reach your Mac. Check the connection and try again.")
+    StudioControlFailure.Offline -> tr("连不上你的电脑。请检查连接后重试。", "Couldn’t reach your computer. Check the connection and try again.")
 }
 
 private fun failureOf(e: Throwable): StudioControlFailure =
@@ -145,7 +145,7 @@ internal fun StudioHandoffSheet(session: PiSessionViewModel, brief: GenBlock.Bri
         if (session.isTurnRunning()) { error = handoffError(StudioControlFailure.Busy, false); return }
         val source = session.studioTransport()?.takeIf { it.workspace == CHAT_WORKSPACE }?.sessionId
         if (source == null || !StudioControlJson.validChatSession(source)) {
-            error = tr("只能从 Mac 上的对话开始。", "Start in Code works from a Chat on your Mac.")
+            error = tr("只能从电脑上的对话开始。", "Start in Code works from a Chat on your computer.")
             return
         }
         busy = true
@@ -190,8 +190,8 @@ internal fun StudioHandoffSheet(session: PiSessionViewModel, brief: GenBlock.Bri
             val switched = session.switchStudioAwait(StudioProfile(saved.endpoint, saved.token, result.workspaceId))
             busy = false
             if (!switched) {
-                error = tr("已在 Mac 上创建 ${result.branch}，但没能切换过去。请从文件夹选择器打开它。",
-                    "Created ${result.branch} on your Mac, but couldn’t switch to it. Open it from the folder picker.")
+                error = tr("已在电脑上创建 ${result.branch}，但没能切换过去。请从文件夹选择器打开它。",
+                    "Created ${result.branch} on your computer, but couldn’t switch to it. Open it from the folder picker.")
                 return@launch
             }
             onDismiss()
@@ -294,7 +294,7 @@ internal fun StudioHandoffSheet(session: PiSessionViewModel, brief: GenBlock.Bri
             horizontalArrangement = Arrangement.spacedBy(PiSpacing.blockGap),
         ) {
             Text(
-                if (stage == HandoffStage.Preview) tr("会在 Mac 上创建文件", "Creates files on the Mac") else tr("预览不会写入任何东西", "Preview writes nothing"),
+                if (stage == HandoffStage.Preview) tr("会在电脑上创建文件", "Creates files on your computer") else tr("预览不会写入任何东西", "Preview writes nothing"),
                 modifier = Modifier.weight(1f),
                 style = PiType.caption,
                 color = palette.muted,
@@ -388,7 +388,7 @@ private fun RepositoryPicker(
             label = tr("仓库名称", "Repository name"),
             placeholder = "reader",
             supporting = if (newNameOk) {
-                tr("会在 Mac 的代码文件夹里新建这个仓库。", "A new repository with this name is created in your Mac’s code folder.")
+                tr("会在电脑的代码文件夹里新建这个仓库。", "A new repository with this name is created in your computer’s code folder.")
             } else {
                 tr("这个名称已被占用或不可用。用字母、数字、点、下划线和短横线。",
                     "This name is taken or not allowed. Use letters, numbers, dots, underscores and dashes.")
@@ -403,12 +403,12 @@ private fun RepositoryPicker(
     when {
         repos == null && !failed -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PiSpinner()
-            Text(tr("正在读取 Mac 上的仓库…", "Reading repositories on your Mac…"), style = PiType.caption, color = palette.muted)
+            Text(tr("正在读取电脑上的仓库…", "Reading repositories on your computer…"), style = PiType.caption, color = palette.muted)
         }
         repos == null -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                if (paired) tr("读不到 Mac 上的仓库。", "Couldn’t read the repositories on your Mac.")
-                else tr("还没有配对 Mac Studio。", "No Mac Studio is paired."),
+                if (paired) tr("读不到电脑上的仓库。", "Couldn’t read the repositories on your computer.")
+                else tr("还没有连接电脑。", "No computer is connected."),
                 style = PiType.body,
                 color = palette.error,
             )

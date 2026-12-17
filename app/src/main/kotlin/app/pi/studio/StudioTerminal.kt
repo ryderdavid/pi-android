@@ -26,7 +26,7 @@ object StudioTerminal {
     fun prepare(context: Context): PtyLauncher.DirectPtyPlan {
         val host = PiApplication.instance.container.engineHost.session.value
         val link = host?.process as? RemoteTailscaleTransport
-            ?: throw IOException(tr("Mac Studio 未连接","Mac Studio is disconnected"))
+            ?: throw IOException(tr("电脑未连接","Your computer is disconnected"))
         // 聊天工作区没有终端；守护进程会因 PTY 帧直接断开整条会话连接。
         if (link.workspace == CHAT_WORKSPACE) throw IOException(tr("聊天模式没有终端","Chat has no terminal"))
         val id = UUID.randomUUID()

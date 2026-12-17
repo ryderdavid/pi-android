@@ -16,7 +16,11 @@ import org.json.JSONObject
 const val CHAT_WORKSPACE = "knowledge"
 
 class StudioProfile(val endpoint: String, val token: String, val workspace: String) {
-    fun api() = StudioApi(endpoint,token)
+    fun api(): StudioApi {
+        // Debug builds may reach a daemon on the device's own loopback (see StudioApi.debugLoopback).
+        val loopback = endpoint.substringAfter("://", "").takeIf { app.pi.BuildConfig.DEBUG && (it.startsWith("127.0.0.1:") || it.startsWith("10.0.2.2:")) }
+        return if (loopback != null) StudioApi.debugLoopback("http://$loopback", token) else StudioApi(endpoint, token)
+    }
 }
 
 /** Flags derived from the pre-Chat `studio.v1` preferences (`remote`, `shell`, `knowledge`). */

@@ -138,7 +138,7 @@ internal fun openBriefing(session: PiSessionViewModel, card: StudioBriefing) {
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             StudioForYouFeed.restore(card)
-            session.pushNotice(tr("打不开这条简报。请检查与 Mac 的连接。", "Couldn’t open this briefing. Check the connection to your Mac."), Notice.Tone.Warning)
+            session.pushNotice(tr("打不开这条简报。请检查与电脑的连接。", "Couldn’t open this briefing. Check the connection to your computer."), Notice.Tone.Warning)
             return@launch
         }
         val draft = BRIEFING_PREFIX + (seed ?: listOf(card.title, card.summary).filter { it.isNotBlank() }.joinToString("\n\n"))

@@ -75,7 +75,7 @@ internal fun targetSubtitle(local: String?): String? {
     }
     if (prompt && offline) {
         PiDialog(onDismissRequest = { prompt = false }) {
-            PiDialogTitle(tr("正在重新连接 Mac Studio","Reconnecting to Mac Studio"))
+            PiDialogTitle(tr("正在重新连接电脑","Reconnecting to your computer"))
             PiDialogBody(tr("正在恢复远程会话。也可选择本机运行，新命令不会自动转发。",
                 "Pi is restoring your remote session. Commands stay on the target you chose."))
             StudioTarget()
@@ -83,7 +83,7 @@ internal fun targetSubtitle(local: String?): String? {
         }
     }
     val place = if (transport.workspace == CHAT_WORKSPACE) tr("聊天", "Chat") else projectLabel(transport.workspace)
-    return "$place · Mac Studio" + if (offline) tr(" · 重新连接"," · reconnecting") else ""
+    return "$place · " + tr("电脑", "Computer") + if (offline) tr(" · 重新连接"," · reconnecting") else ""
 }
 
 /** Chat | Code under the empty-chat greeting, only once a Mac Studio is paired. */
@@ -132,7 +132,7 @@ internal fun StudioWelcomeMode() {
     Spacer(Modifier.height(12.dp))
     Text(
         text = if (chat) tr("聊天会查阅你的资料并画出答案，从不修改文件。", "Chat reads your sources and draws answers. It never edits files.")
-            else tr("代码模式在 Mac 上的项目文件夹里工作。", "Code works in a project folder on your Mac."),
+            else tr("代码模式在电脑上的项目文件夹里工作。", "Code works in a project folder on your computer."),
         style = PiType.caption,
         color = palette.muted,
         textAlign = TextAlign.Center,

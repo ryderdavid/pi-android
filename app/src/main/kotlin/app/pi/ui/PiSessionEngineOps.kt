@@ -575,7 +575,10 @@ internal fun parseRuntimeDiagnostics(arr: JsonArray?): List<RuntimeDiagnostic> {
 internal const val STUDIO_DENIED = "DENIED"
 
 internal fun PiSessionViewModel.switchStudio(profile: app.pi.studio.StudioProfile?, result: (Boolean) -> Unit) {
-    if (bootInFlight || engineTransition || isTurnRunning()) return result(false)
+    if (bootInFlight || engineTransition || isTurnRunning()) {
+        android.util.Log.w("PiStudio", "switch refused: boot=$bootInFlight transition=$engineTransition")
+        return result(false)
+    }
     engineTransition = true
     viewModelScope.launch {
         val application = getApplication<Application>()
@@ -592,6 +595,7 @@ internal fun PiSessionViewModel.switchStudio(profile: app.pi.studio.StudioProfil
             result(true)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            android.util.Log.w("PiStudio", "switch failed: " + e.javaClass.simpleName)
             result(false)
             return@launch
         } finally {

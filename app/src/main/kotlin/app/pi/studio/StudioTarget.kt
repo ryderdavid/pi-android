@@ -26,8 +26,8 @@ fun StudioTarget(compact: Boolean = false) {
     val context=LocalContext.current
     val settings=remember(context) { StudioSettings(context) }
     var visible by remember { mutableStateOf(false) }
-    val label = if (settings.remote) tr("运行目标 · Mac Studio", "Target · Mac Studio")
-        else tr("连接 Mac Studio", "Connect to Mac Studio")
+    val label = if (settings.remote) tr("运行目标 · 本地电脑", "Target · Local computer")
+        else tr("连接本地电脑", "Connect to local computer")
     if (compact) PiIconSquareButton(PiIcons.Server, label, { visible = true })
     else Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
         PiSecondaryButton(label, { visible = true }, Modifier.widthIn(max = PiMeasure.caption).fillMaxWidth(),
@@ -78,6 +78,8 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
             }
             busy = false
             error = result.isFailure
+            // Class name only: the message can carry the endpoint.
+            result.exceptionOrNull()?.let { android.util.Log.w("PiStudio", "connect failed: " + it.javaClass.simpleName) }
             if (result.isSuccess) {
                 if (chat) switch(profile) else options = result.getOrNull()
             }
@@ -95,7 +97,7 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
     val palette = PiTheme.palette
     PiDialog(onDismissRequest = { if (!busy) onDismiss() }) {
         val folders = options
-        PiDialogTitle(if (folders == null) "Mac Studio" else tr("选择项目文件夹", "Choose a project folder"))
+        PiDialogTitle(if (folders == null) tr("本地电脑", "Local computer") else tr("选择项目文件夹", "Choose a project folder"))
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
             if (folders == null) {
@@ -114,7 +116,7 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
                 PiSecondaryButton(tr("选择项目文件夹", "Choose project folder"), { connect(false) },
                     Modifier.fillMaxWidth(), enabled = canConnect, leadingIcon = PiIcons.Folder)
             } else {
-                PiDialogBody(tr("Pi 将在所选的 Mac 文件夹中运行。","Pi will start in this folder on your Mac."))
+                PiDialogBody(tr("Pi 将在所选的电脑文件夹中运行。","Pi will start in this folder on your computer."))
                 PiSearchField(filter, { filter = it }, tr("查找文件夹", "Find a folder"), Modifier.fillMaxWidth())
                 val matches = folders.filter { it.name.contains(filter, ignoreCase = true) }
                 if (matches.isEmpty()) PiDialogBody(tr("没有匹配的文件夹","No matching folders"))

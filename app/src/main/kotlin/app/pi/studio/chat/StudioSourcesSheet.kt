@@ -285,7 +285,7 @@ private fun SourceDetail(source: GenSource, onBack: () -> Unit) {
         }
     }
     Text(
-        tr("这是一条引用，不是链接。内容留在你的 Mac 上。", "This is a citation, not a link. The source stays on your Mac."),
+        tr("这是一条引用，不是链接。内容留在你的电脑上。", "This is a citation, not a link. The source stays on your computer."),
         style = PiType.caption,
         color = palette.muted,
     )

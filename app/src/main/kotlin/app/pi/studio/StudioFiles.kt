@@ -39,7 +39,7 @@ internal fun StudioFiles(padding: PaddingValues, model: PiSessionViewModel, onBa
         Column(Modifier.padding(padding).padding(PiSpacing.pageHorizontal),
             verticalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
             PiTextAction(tr("返回","Back"), onBack, leadingIcon = PiIcons.ArrowBack)
-            Text(tr("Mac Studio 未连接","Mac Studio is disconnected"), style = PiType.rowTitle)
+            Text(tr("电脑未连接","Your computer is disconnected"), style = PiType.rowTitle)
             StudioTarget()
         }
         return
