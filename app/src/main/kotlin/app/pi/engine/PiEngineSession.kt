@@ -1497,11 +1497,16 @@ class PiEngineSession(
         }
         // Ask sdk-host to run `runtime.dispose()` & extension `session_shutdown` hooks cleanly
         // before hard-killing the process.
-        runCatching {
-            withTimeout(2_500L) { commands.shutdown(2_500L) }
-        }
-        runCatching {
-            withContext(Dispatchers.IO) { process.waitFor(2, TimeUnit.SECONDS) }
+        // A session on the computer belongs to the daemon and outlives this connection: the app
+        // only detaches, so coming back reattaches the same live session instead of making the
+        // daemon start a new host that reloads the last saved conversation.
+        if (process !is app.pi.remote.RemoteTailscaleTransport) {
+            runCatching {
+                withTimeout(2_500L) { commands.shutdown(2_500L) }
+            }
+            runCatching {
+                withContext(Dispatchers.IO) { process.waitFor(2, TimeUnit.SECONDS) }
+            }
         }
         close()
     }
