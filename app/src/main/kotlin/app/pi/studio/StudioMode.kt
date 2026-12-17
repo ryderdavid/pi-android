@@ -159,7 +159,7 @@ internal fun StudioWelcomeMode() {
     )
     Spacer(Modifier.height(12.dp))
     Text(
-        text = if (chat) tr("聊天会查阅你的资料并画出答案，从不修改文件。", "Chat reads your sources and draws answers. It never edits files.")
+        text = if (chat) tr("聊天用于查资料、记笔记和构思。", "Chat is for research, notes and ideas.")
             else tr("代码模式在电脑上的项目文件夹里工作。", "Code works in a project folder on your computer."),
         style = PiType.caption,
         color = palette.muted,

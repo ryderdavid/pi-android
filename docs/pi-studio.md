@@ -164,3 +164,9 @@ For a diagnostic run that also accepts safely reported provider failures, use `S
 The Chat | Code switch lives in the empty-chat welcome, not in the header. The server icon in Settings opens the target picker. Only Code requires a project folder. There is no separate Chat client: `StudioRoot` shows `PiRoot`, and the Studio pieces live in `app/src/main/kotlin/app/pi/studio`. Keep the SDK, authentication and provider responses out of the UI layer. Use PiTheme, PiType, PiSpacing and existing components for new surfaces.
 
 For visual review compare the same conversation at both display widths. Leave a document open in Code, switch to Chat and back. Check light and dark themes, high-priority filtering, the folded project sheet and the handoff review before any write. Keep original source content available for inspection. Never capture live mail, calendar results or credentials in a review gallery.
+
+## Chat folder (open Chat)
+
+Chat is read-only until the owner gives it a folder. The app sets it under Settings, Target, "Chat folder": a path inside `codeRoot` (for example `HomeAgentic/PiChat`). The daemon creates the folder, stores the choice owner-only in `pi-studio-chat.json` in the Pi agent directory, ends the live Chat session and starts the next one there as an ordinary Pi session with its normal tools, skills and connectors. Clearing the field makes Chat read-only again.
+
+The app client's command whitelist still applies in open Chat: it cannot change Pi settings, credentials, packages or resource files, cannot pick the folder, tools or session directory per session, and cannot send `!` shell lines. The model's own tools are not restricted, so open Chat carries the same trust as a Code session.

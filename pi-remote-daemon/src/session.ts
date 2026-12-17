@@ -52,7 +52,9 @@ export class Session {
   closed = false
   ready?: string
   sessionDir?: string
-  constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void) {
+  openChat=false
+  constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void, openChat=false) {
+    this.openChat=openChat
     this.replay = new Replay(config.ringBufferSize)
     this.cwd = cwd
     this.workspace = workspace
@@ -67,7 +69,7 @@ export class Session {
       extra.push('--extension',resolve(import.meta.dirname,'knowledge-extension.mjs'))
     }
     const child = this.child = spawn(process.execPath,[bundle,...extra,'--cwd',cwd,'--pi-dir',config.piDir,
-      '--agent-dir',config.agentDir],{cwd,env:{...process.env,PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,PI_CHAT_WEB:config.chatWebSearch}})
+      '--agent-dir',config.agentDir],{cwd,env:{...process.env,PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,PI_CHAT_WEB:config.chatWebSearch,PI_CHAT_OPEN:openChat?'1':''}})
     child.stderr.resume() // SDK diagnostics can contain private prompts and configuration.
     child.stdin.on('error',()=>this.stop())
     child.on('error',()=>this.stop())
@@ -131,9 +133,9 @@ export class Session {
             throw Error()
           if (this.child.stdin.writableLength > 8*1024*1024) return socket.close(1013,'Host busy')
           if(this.workspace==='knowledge') {
-            try { this.child.stdin.write(knowledgeRequest(frame,this.sessionDir)+'\n') }
+            try { this.child.stdin.write(knowledgeRequest(frame,this.sessionDir,this.openChat)+'\n') }
             catch { this.emit('pi_frame',JSON.stringify({t:'res',id:frame.id,ok:false,
-              error:{code:'DENIED',message:'Unavailable in read-only Chat'}})) }
+              error:{code:'DENIED',message:this.openChat?'Unavailable in Chat':'Unavailable in read-only Chat'}})) }
           } else this.child.stdin.write(msg.payload+'\n')
           return
         }

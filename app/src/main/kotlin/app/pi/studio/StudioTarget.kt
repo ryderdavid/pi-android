@@ -87,9 +87,40 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
             }
         }
     }
+    // Chat's folder on the computer, relative to its code folder. Empty keeps Chat read-only.
+    var chatFolder by remember { mutableStateOf("") }
+    var savedChatFolder by remember { mutableStateOf<String?>(null) }
+    fun saveChatFolder() {
+        val profile = stored ?: return
+        if (vm.isTurnRunning()) { error = true; return }
+        busy = true
+        error = false
+        val folder = chatFolder.trim().trim('/')
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    profile.api().control("chat", kotlinx.serialization.json.buildJsonObject {
+                        put("folder", kotlinx.serialization.json.JsonPrimitive(folder))
+                    })
+                }
+            }
+            busy = false
+            result.exceptionOrNull()?.let { android.util.Log.w("PiStudio", "chat folder refused: " + it.javaClass.simpleName) }
+            if (result.isFailure) { error = true; return@launch }
+            savedChatFolder = folder
+            chatFolder = folder
+            // The computer ended the old Chat session; attach to the new one right away.
+            if (active && settings.chat) switch(StudioProfile(profile.endpoint, profile.token, CHAT_WORKSPACE))
+        }
+    }
     LaunchedEffect(Unit) {
         stored=withContext(Dispatchers.IO) { runCatching { settings.load() }.getOrNull() }
         origin=stored?.endpoint.orEmpty()
+        stored?.let { profile ->
+            withContext(Dispatchers.IO) {
+                runCatching { profile.api().control("chat").getValue("folder").let { (it as kotlinx.serialization.json.JsonPrimitive).content } }
+            }.getOrNull()?.let { savedChatFolder = it; chatFolder = it }
+        }
         busy=false
         if (chooseFolder && stored != null) connect(false)
     }
@@ -117,6 +148,16 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
                     Modifier.fillMaxWidth(), enabled = canConnect, leadingIcon = PiIcons.Lightbulb)
                 PiSecondaryButton(tr("选择项目文件夹", "Choose project folder"), { connect(false) },
                     Modifier.fillMaxWidth(), enabled = canConnect, leadingIcon = PiIcons.Folder)
+                if (savedChatFolder != null) {
+                    PiTextField(chatFolder, { chatFolder = it; error = false }, Modifier.fillMaxWidth(),
+                        label = tr("聊天文件夹", "Chat folder"), enabled = !busy,
+                        placeholder = tr("留空：聊天只读", "Empty: Chat is read-only"),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                    PiDialogBody(tr("位于电脑代码文件夹内。设置后，聊天可以使用工具、写笔记和保存文件。",
+                        "Inside the code folder on your computer. With a folder set, Chat can use tools, write notes and save files there."))
+                    if (chatFolder.trim().trim('/') != savedChatFolder) PiSecondaryButton(tr("保存聊天文件夹", "Save Chat folder"),
+                        { saveChatFolder() }, Modifier.fillMaxWidth(), enabled = !busy)
+                }
             } else {
                 PiDialogBody(tr("Pi 将在所选的电脑文件夹中运行。","Pi will start in this folder on your computer."))
                 PiSearchField(filter, { filter = it }, tr("查找文件夹", "Find a folder"), Modifier.fillMaxWidth())
