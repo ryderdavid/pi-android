@@ -8,7 +8,7 @@
 - [ ] 1.2 Hook the `a2ui` fence in `PiMarkdownComponents`, next to `pi-ui`. Rows that only update an existing surface render nothing.
 - [ ] 1.3 Add Pi renderers for the basic catalog (Text, Image, Icon, Row, Column, List, Card, Tabs, Modal, Divider, Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput), following the outbound-content rules in D13. Use only `PiTheme` tokens, `tr()` strings and haptics on commit.
 - [ ] 1.4 Evaluate `@checks` and disable Buttons that fail them.
-- [ ] 1.5 Add `sdk-host/commands/a2ui.mjs` with `a2ui.action` and `a2ui.error`, each calling `sendCustomMessage` with the `deliverAs` rules from D5. Rebuild `host.bundle.mjs` and add contract and runtime tests.
+- [x] 1.5 Add `sdk-host/commands/a2ui.mjs` with `a2ui.action` and `a2ui.error`, each calling `sendCustomMessage` with the `deliverAs` rules from D5. Rebuild `host.bundle.mjs` and add contract and runtime tests.
 - [ ] 1.6 Add `GenUiHost.act()`, render `customType: "a2ui.action"` natively as the receipt with Change (superseding actions, hidden when `final`), rehydrate answered surfaces from those entries on load, and add the offline state ("Waiting for connection", input kept, Send enabled again on reconnect).
 - [ ] 1.7 Daemon: allow and validate `a2ui.action`, `a2ui.error` and `a2ui.call` in `knowledge-policy.ts`, with size limits and catalog-declared names only.
 - [ ] 1.8 Add the fallback card with a "Redrawing…" shimmer, `a2ui.error`, up to two automatic repairs, then "Try again". Enforce the limits from D7.

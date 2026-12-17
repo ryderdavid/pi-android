@@ -350,6 +350,8 @@ export class Controller {
     this.sessionDir = sessionDir;
 
     this.bus = sdk.createEventBus();
+    // A2UI agent functions (commands/a2ui.mjs) answer on this bus; attach their result listener once.
+    this.onA2uiBus?.(this.bus);
     const modelRuntime = await sdk.ModelRuntime.create({
       authPath: join(agentDir, "auth.json"),
       modelsPath: join(agentDir, "models.json"),
