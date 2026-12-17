@@ -10,10 +10,10 @@
 - [ ] 1.4 Evaluate `@checks` and disable Buttons that fail them.
 - [x] 1.5 Add `sdk-host/commands/a2ui.mjs` with `a2ui.action` and `a2ui.error`, each calling `sendCustomMessage` with the `deliverAs` rules from D5. Rebuild `host.bundle.mjs` and add contract and runtime tests.
 - [ ] 1.6 Add `GenUiHost.act()`, render `customType: "a2ui.action"` natively as the receipt with Change (superseding actions, hidden when `final`), rehydrate answered surfaces from those entries on load, and add the offline state ("Waiting for connection", input kept, Send enabled again on reconnect).
-- [ ] 1.7 Daemon: allow and validate `a2ui.action`, `a2ui.error` and `a2ui.call` in `knowledge-policy.ts`, with size limits and catalog-declared names only.
+- [x] 1.7 Daemon: allow and validate `a2ui.action`, `a2ui.error` and `a2ui.call` in `knowledge-policy.ts`, with size limits and catalog-declared names only.
 - [ ] 1.8 Add the fallback card with a "Redrawing…" shimmer, `a2ui.error`, up to two automatic repairs, then "Try again". Enforce the limits from D7.
 - [ ] 1.10 Chat extension: add the D14 `tool_call` confirm gate using `ctx.ui.confirm`, built from the real tool arguments, with the confirm list in the daemon's private config. Render `ui.confirm` for these as a native confirm card.
-- [ ] 1.9 Generate the catalog instructions from `docs/design/genui-library/catalog.json` and teach them next to `pi-ui`.
+- [x] 1.9 Generate the catalog instructions from `docs/design/genui-library/catalog.json` and teach them next to `pi-ui`.
 
 ## 2. Gen blocks as `pi.chat/v1` components and live updates
 - [ ] 2.1 Wrap Comparison, Steps, Choice, Chart, Flow, Sketch, Brief and Sources as catalog components that reuse their existing composables, each with its typed action.

@@ -1,6 +1,8 @@
 // Loaded only by the dedicated Chat (`knowledge` workspace) SDK host.
 import { Type } from 'typebox'
 import { retrieve } from './retrieval.ts'
+import { a2uiInstructions } from './a2ui-catalog.ts'
+import { confirmGate, parseConfirmList } from './confirm-gate.ts'
 
 const fence='```'
 const READ_ONLY_INTRO=`
@@ -89,5 +91,10 @@ export default function knowledge(pi) {
   })
   pi.registerPendingNamespace(namespace,setup)
   if(!open) pi.on('tool_call', event=>event.toolName==='knowledge_search'?undefined:{block:true,reason:'Read-only Chat'})
-  pi.on('before_agent_start', event=>({systemPrompt:event.systemPrompt+'\n'+(open?OPEN_INTRO+CHAT_BODY:CHAT_PROMPT)+(web==='off'?'\nWeb search is switched off on this Mac: there is no web source. Say so if the user asks for one, and answer from what you know, marked as unverified.':'')}))
+  // D14: tools on the owner's confirm list (daemon config `chatConfirmTools`) run only after a native
+  // confirmation built from the real call. Read-only Chat blocks them earlier anyway.
+  else pi.on('tool_call', confirmGate(parseConfirmList(process.env.PI_CHAT_CONFIRM)))
+  let surfaces=''
+  try { surfaces=a2uiInstructions() } catch {}
+  pi.on('before_agent_start', event=>({systemPrompt:event.systemPrompt+'\n'+(open?OPEN_INTRO+CHAT_BODY:CHAT_PROMPT)+surfaces+(web==='off'?'\nWeb search is switched off on this Mac: there is no web source. Say so if the user asks for one, and answer from what you know, marked as unverified.':'')}))
 }
