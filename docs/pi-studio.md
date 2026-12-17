@@ -86,9 +86,9 @@ For the current login, `com.pi.remote-daemon.roll24` runs the new service on 417
 
 After the next normal logout and login, the original LaunchAgent reads the updated private configuration and serves 4174 directly. Do not bootstrap the temporary job again. In-flight work and interactive shells do not survive logout. A copied configuration or a raw session identifier cannot restore them. Verify the active service with `node scripts/probe.ts` inside pi-remote-daemon. To diagnose the transition, inspect the two launchd labels and loopback listeners separately.
 
-### Build 25 rolling upgrade
+### Build 25 and 26 rolling upgrade
 
-Build 25 makes Chat the ordinary Pi session on the read-only `knowledge` workspace, so the phone needs the daemon that carries the new Chat policy and block grammar. The same pattern as build 24 was repeated one step further: `com.pi.remote-daemon.roll25` (job definition in ~/.config/pi-remote-daemon/roll25.plist) serves 4175 and relays earlier session identifiers to the build 24 process on 4174, which still relays to the original on 4173. The private configuration now specifies 4175; its backup is config.before25.json and must remain owner-only. Only the upstream of the 8455 listener changed. After the next normal logout and login the original LaunchAgent serves 4175 directly; do not bootstrap either temporary job again.
+Build 25 (never installed on a device; build 26 adds the unfolded side canvas and is the one deployed) makes Chat the ordinary Pi session on the read-only `knowledge` workspace, so the phone needs the daemon that carries the new Chat policy and block grammar. The same pattern as build 24 was repeated one step further: `com.pi.remote-daemon.roll25` (job definition in ~/.config/pi-remote-daemon/roll25.plist) serves 4175 and relays earlier session identifiers to the build 24 process on 4174, which still relays to the original on 4173. The private configuration now specifies 4175; its backup is config.before25.json and must remain owner-only. Only the upstream of the 8455 listener changed. After the next normal logout and login the original LaunchAgent serves 4175 directly; do not bootstrap either temporary job again.
 
 Model web search in Chat is an owner opt-in: `chatWebSearch` in the private configuration is `off` (default), `local` or `exa`. With `exa`, the model's search terms leave the Mac.
 
