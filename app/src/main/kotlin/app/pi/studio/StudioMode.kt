@@ -40,6 +40,9 @@ import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiSegmentedControl
 import app.pi.ui.components.PiType
 import app.pi.ui.switchStudio
+import androidx.lifecycle.viewModelScope
+import app.pi.studio.chat.awaitAttached
+import app.pi.studio.chat.switchStudioAwait
 import app.pi.ui.theme.PiTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -108,7 +111,9 @@ internal fun StudioWelcomeMode() {
     fun select(toChat: Boolean) {
         if (toChat == chat || !enabled || vm.isTurnRunning()) return
         busy = true
-        scope.launch {
+        // The view model's scope, not this composable's: the greeting leaves the screen as soon as
+        // an old conversation loads, and that must not cancel the step that replaces it.
+        vm.viewModelScope.launch {
             val saved = withContext(Dispatchers.IO) { runCatching { settings.load() }.getOrNull() }
             val workspace = if (toChat) CHAT_WORKSPACE else settings.lastCodeWorkspace
             if (saved == null || workspace == null) {
@@ -120,11 +125,26 @@ internal fun StudioWelcomeMode() {
             // reattach the other mode's last live session and drop the user into an old conversation.
             val t0 = android.os.SystemClock.elapsedRealtime()
             android.util.Log.i("PiStudio", "mode tap -> " + (if (toChat) "chat" else "code"))
-            vm.switchStudio(StudioProfile(saved.endpoint, saved.token, workspace)) { ok ->
-                android.util.Log.i("PiStudio", "mode switched ok=" + ok + " +" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms")
-                busy = false
-                if (ok) vm.newSession(quiet = true)
+            val ok = vm.switchStudioAwait(StudioProfile(saved.endpoint, saved.token, workspace))
+            android.util.Log.i("PiStudio", "mode switched ok=" + ok + " +" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms")
+            if (ok) {
+                // Stay busy until the new engine is attached, so a second tap cannot start another
+                // switch on top of this one. Then let the session's extensions finish starting:
+                // replacing a session under them makes them report a stale context.
+                val attached = vm.awaitAttached(workspace, null, timeoutMs = 30_000L)
+                android.util.Log.i("PiStudio", "mode attached=" + (attached != null) + " +" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms")
+                if (attached != null) {
+                    delay(600)
+                    val now = vm.state.value
+                    val used = now.meta.messageCount > 0 || now.transcript.any {
+                        it !is app.pi.protocol.ModelChange && it !is app.pi.protocol.DateSeparator
+                    }
+                    android.util.Log.i("PiStudio", "mode used=" + used + " count=" + now.meta.messageCount)
+                    // Only an old conversation needs replacing; an empty session already is "start here".
+                    if (used && !vm.isTurnRunning()) vm.newSession(quiet = true)
+                }
             }
+            busy = false
         }
     }
 
