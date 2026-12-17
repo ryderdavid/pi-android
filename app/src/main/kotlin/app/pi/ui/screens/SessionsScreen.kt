@@ -1,5 +1,8 @@
 package app.pi.ui.screens
 
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -265,10 +268,34 @@ fun SessionsScreen(
     }
     var treeScrolled by remember { mutableStateOf(false) }
 
+    // Return swipe: sessions opens with a right swipe from the chat, so a left swipe goes back.
+    val backLatest by androidx.compose.runtime.rememberUpdatedState(onBack)
+    val returnSwipePx = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.toPx() }
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .settingsPageTopInset(contentPadding),
+            .settingsPageTopInset(contentPadding)
+            .pointerInput(returnSwipePx) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Main)
+                    while (true) {
+                        val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Main)
+                        if (event.changes.size > 1) return@awaitEachGesture
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                        if (!change.pressed || change.isConsumed) return@awaitEachGesture
+                        val dx = change.position.x - down.position.x
+                        val dy = change.position.y - down.position.y
+                        if (dx > viewConfiguration.touchSlop) return@awaitEachGesture
+                        if (kotlin.math.abs(dy) > viewConfiguration.touchSlop && kotlin.math.abs(dy) > -dx * 0.9f) return@awaitEachGesture
+                        if (-dx >= returnSwipePx && -dx > kotlin.math.abs(dy) * 1.6f) {
+                            change.consume()
+                            PiTactile.click(hostView)
+                            backLatest()
+                            return@awaitEachGesture
+                        }
+                    }
+                }
+            },
     ) {
         PiTopBar(
             onBack = onBack,
@@ -362,6 +389,20 @@ fun SessionsScreen(
                 }
             },
         )
+        if (view == SessionsView.List) {
+            app.pi.ui.components.PiPrimaryButton(
+                label = tr("新对话", "New chat"),
+                onClick = {
+                    PiTactile.click(hostView)
+                    session.newSession()
+                    onOpenChat()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                leadingIcon = PiIcons.Add,
+            )
+        }
 
         AnimatedContent(
             targetState = view,

@@ -1,5 +1,6 @@
 package app.pi.ui.screens
 
+import androidx.compose.ui.graphics.graphicsLayer
 import app.pi.ui.components.PiTactile
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.BorderStroke
@@ -102,6 +103,7 @@ internal fun ChatTopBar(
     /** Mac Studio 聊天模式：没有项目、终端与文件，换成「来源」。 */
     chat: Boolean = false,
     onOpenSources: () -> Unit = {},
+    showNewSession: Boolean = false,
 ) {
     var commandCenterOpen by remember { mutableStateOf(false) }
     // A swipe up from the composer opens the same sheet as the ⋯ button.
@@ -204,14 +206,6 @@ internal fun ChatTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(1.dp),
             ) {
-                FloatingCapsuleIcon(
-                    onClick = {
-                        hideIme()
-                        onAction(ChatAction.NewSession)
-                    },
-                    contentDescription = tr("新建会话", "New session"),
-                    icon = PiIcons.Add,
-                )
                 if (chat) {
                     FloatingCapsuleIcon(
                         onClick = {
@@ -279,6 +273,27 @@ internal fun ChatTopBar(
                     contentDescription = tr("更多操作", "More actions"),
                     icon = PiIcons.MoreHorizontal,
                 )
+            }
+        }
+        // The one accent control in the header: start a new session. Hidden on an empty
+        // conversation, which already is the new-session screen.
+        if (showNewSession) {
+            val newInteraction = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .size(42.dp)
+                    .piPressScale(newInteraction, pressedScale = PiMotion.pressScale)
+                    .then(androidx.compose.ui.Modifier.graphicsLayer { shadowElevation = 6.dp.toPx(); shape = CircleShape; ambientShadowColor = palette.accent; spotShadowColor = palette.accent })
+                    .background(palette.accent, CircleShape)
+                    .clip(CircleShape)
+                    .clickable(interactionSource = newInteraction, indication = null, role = Role.Button) {
+                        hideIme()
+                        onAction(ChatAction.NewSession)
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                PiIcon(icon = PiIcons.Add, size = PiIconSize.Control, tint = MaterialTheme.colorScheme.onPrimary, contentDescription = tr("新建会话", "New session"))
             }
         }
     }
