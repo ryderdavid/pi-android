@@ -67,6 +67,15 @@ An action SHALL be input to the agent only. Side-effecting tools SHALL keep thei
 - **WHEN** the owner taps Confirm on a purchase or send surface
 - **THEN** the agent receives the action, and any tool that would spend, send or delete still requires its own approval
 
+### Requirement: No unrequested network access
+Surfaces SHALL NOT fetch a URL unless the owner taps it or the exact URL came from a tool result in the session.
+#### Scenario: Injected image URL
+- **WHEN** a surface contains an Image whose URL did not appear in any tool result
+- **THEN** only its host and a tap-to-load placeholder are shown, and no request is made
+#### Scenario: Search thumbnail
+- **WHEN** an Image uses a URL returned by `knowledge_search` earlier in the session
+- **THEN** it loads automatically
+
 ### Requirement: Sandboxed canvas
 Canvas content SHALL open only in the canvas pane or a full-height sheet, in an offline WebView, and SHALL report results only after the owner confirms.
 #### Scenario: Network attempt

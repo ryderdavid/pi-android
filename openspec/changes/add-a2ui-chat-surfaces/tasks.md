@@ -6,7 +6,7 @@
 ## 1. Foundation (basic catalog, actions, receipts)
 - [ ] 1.1 Create `app/pi/ui/a2ui/A2uiSurfaceHost` (the adapter) and a session-scoped surface store keyed by `surfaceId`, registered with `PiMemoryTrimmer`.
 - [ ] 1.2 Hook the `a2ui` fence in `PiMarkdownComponents`, next to `pi-ui`. Rows that only update an existing surface render nothing.
-- [ ] 1.3 Add Pi renderers for the basic catalog (Text, Image, Icon, Row, Column, List, Card, Tabs, Modal, Divider, Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput). Use only `PiTheme` tokens, `tr()` strings and haptics on commit.
+- [ ] 1.3 Add Pi renderers for the basic catalog, with the outbound-content rules from D13, (Text, Image, Icon, Row, Column, List, Card, Tabs, Modal, Divider, Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput). Use only `PiTheme` tokens, `tr()` strings and haptics on commit.
 - [ ] 1.4 Evaluate `@checks` and disable Buttons that fail them.
 - [ ] 1.5 Add `sdk-host/commands/a2ui.mjs` with `a2ui.action` and `a2ui.error`, each calling `sendCustomMessage` with the `deliverAs` rules from D5. Rebuild `host.bundle.mjs` and add contract and runtime tests.
 - [ ] 1.6 Add `GenUiHost.act()`, render `customType: "a2ui.action"` natively as the receipt, rehydrate answered surfaces from those entries on load, and add the offline-disabled state.
@@ -21,7 +21,7 @@
 - [ ] 2.4 Add the decision composites: plan review with editable steps, diff accept and reject, type-to-confirm destructive action, and pick-a-draft.
 
 ## 3. Input and assistant composites (from the library)
-- [ ] 3.1 Inputs: range slider, stepper, rating, ranking (button fallback first), allocation sliders that sum to 100, recurrence picker and date-range picker.
+- [ ] 3.1 Inputs: range slider (native Material 3), stepper, rating, ranking and 2x2 placement (button fallbacks first, then drag once the scroll handoff is proven), allocation sliders that sum to 100, recurrence picker and date-range picker.
 - [ ] 3.2 Research and brainstorm: decision matrix with weights, 2x2 placement, dot voting, timeline, entity card and fact-check verdict.
 - [ ] 3.3 Assistant: task progress with pause, resume and cancel; email triage; calendar slot picker; reminder and timer cards; smart-home device and scene controls; briefing cards.
 - [ ] 3.4 Agent functions (D11): the `a2ui.call` host command over the `a2ui:call` and `a2ui:result` bus channels with a 3-second timeout, plus read-only Chat extension handlers for contacts search, free/busy and slot revalidation through `retrieval.ts`.
