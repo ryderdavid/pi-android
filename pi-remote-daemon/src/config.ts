@@ -23,6 +23,9 @@ export const schema = z.object({
     mailQueries:z.array(z.string().trim().min(1).max(160)).max(6).default([]),
     research:z.array(z.object({source:z.enum(['notes','web']),query:z.string().trim().min(1).max(160)}).strict()).max(8).default([])
   }).strict().prefault({}),
+  // Web search the Chat model may call. local: the owner's MCP in web-search.json.
+  // exa: the public Exa MCP; the model's query text leaves the Mac. Default off.
+  chatWebSearch:z.enum(['off','local','exa']).default('off'),
   allowedTailscaleUsers:z.array(z.string().min(1)).default([]),
   maxConcurrentSessions:z.int().min(1).max(32).default(8),
   ringBufferSize:z.int().min(1).max(2000).default(2000)

@@ -1,0 +1,158 @@
+package app.pi.studio
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.pi.PiApplication
+import app.pi.i18n.tr
+import app.pi.remote.Link
+import app.pi.remote.RemoteTailscaleTransport
+import app.pi.studio.chat.StudioPendingDraft
+import app.pi.ui.Boot
+import app.pi.ui.PiSessionViewModel
+import app.pi.ui.components.PiChip
+import app.pi.ui.components.PiDialog
+import app.pi.ui.components.PiDialogAction
+import app.pi.ui.components.PiDialogActions
+import app.pi.ui.components.PiDialogBody
+import app.pi.ui.components.PiDialogTitle
+import app.pi.ui.components.PiIcons
+import app.pi.ui.components.PiSegmentedControl
+import app.pi.ui.components.PiType
+import app.pi.ui.switchStudio
+import app.pi.ui.theme.PiTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+internal fun activeStudio(): RemoteTailscaleTransport? {
+    val session by PiApplication.instance.container.engineHost.session.collectAsStateWithLifecycle()
+    return session?.process as? RemoteTailscaleTransport
+}
+
+/** Chat when the session is attached to the Mac's Chat workspace; before attach, the saved choice. */
+@Composable
+internal fun studioChatMode(): Boolean {
+    val context = LocalContext.current
+    val settings = remember(context) { StudioSettings(context) }
+    val link = activeStudio()
+    return if (link != null) link.workspace == CHAT_WORKSPACE else settings.chat
+}
+
+internal fun projectLabel(workspace: String): String =
+    workspace.removePrefix("repo:").removePrefix("worktree:").replace(":", " / ")
+
+@Composable
+internal fun targetSubtitle(local: String?): String? {
+    val transport = activeStudio() ?: return local
+    val state by transport.status.collectAsStateWithLifecycle()
+    val offline = state != Link.LIVE
+    var prompt by remember(transport) { mutableStateOf(false) }
+    LaunchedEffect(offline) {
+        if (offline) { delay(3500); prompt = true } else prompt = false
+    }
+    if (prompt && offline) {
+        PiDialog(onDismissRequest = { prompt = false }) {
+            PiDialogTitle(tr("正在重新连接 Mac Studio","Reconnecting to Mac Studio"))
+            PiDialogBody(tr("正在恢复远程会话。也可选择本机运行，新命令不会自动转发。",
+                "Pi is restoring your remote session. Commands stay on the target you chose."))
+            StudioTarget()
+            PiDialogActions { PiDialogAction(tr("等待","Keep waiting"), { prompt = false }, false) }
+        }
+    }
+    val place = if (transport.workspace == CHAT_WORKSPACE) tr("聊天", "Chat") else projectLabel(transport.workspace)
+    return "$place · Mac Studio" + if (offline) tr(" · 重新连接"," · reconnecting") else ""
+}
+
+/** Chat | Code under the empty-chat greeting, only once a Mac Studio is paired. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun StudioWelcomeMode() {
+    val context = LocalContext.current
+    val settings = remember(context) { StudioSettings(context) }
+    if (!settings.paired) return
+    val activity = remember(context) {
+        generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+            .filterIsInstance<ComponentActivity>().first()
+    }
+    val vm: PiSessionViewModel = viewModel(viewModelStoreOwner = activity)
+    val state by vm.state.collectAsStateWithLifecycle()
+    val chat = studioChatMode()
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+    val enabled = !busy && state.boot == Boot.Ready && !state.streaming
+
+    fun select(toChat: Boolean) {
+        if (toChat == chat || !enabled || vm.isTurnRunning()) return
+        busy = true
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) { runCatching { settings.load() }.getOrNull() }
+            val workspace = if (toChat) CHAT_WORKSPACE else settings.lastCodeWorkspace
+            if (saved == null || workspace == null) {
+                busy = false
+                picking = saved != null
+                return@launch
+            }
+            vm.switchStudio(StudioProfile(saved.endpoint, saved.token, workspace)) { busy = false }
+        }
+    }
+
+    val palette = PiTheme.palette
+    Spacer(Modifier.height(18.dp))
+    PiSegmentedControl(
+        options = listOf("chat" to tr("聊天", "Chat"), "code" to tr("代码", "Code")),
+        selected = if (chat) "chat" else "code",
+        onSelect = { select(it == "chat") },
+        modifier = Modifier.widthIn(max = 240.dp).fillMaxWidth(),
+        enabled = enabled,
+    )
+    Spacer(Modifier.height(12.dp))
+    Text(
+        text = if (chat) tr("聊天会查阅你的资料并画出答案，从不修改文件。", "Chat reads your sources and draws answers. It never edits files.")
+            else tr("代码模式在 Mac 上的项目文件夹里工作。", "Code works in a project folder on your Mac."),
+        style = PiType.caption,
+        color = palette.muted,
+        textAlign = TextAlign.Center,
+    )
+    if (chat) {
+        Spacer(Modifier.height(18.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PiChip(tr("比较方案", "Compare options"), {
+                StudioPendingDraft.text.value = tr("把这几个方案并排比较，并推荐一个：", "Compare these options side by side and recommend one: ")
+            }, leadingIcon = PiIcons.Compare)
+            PiChip(tr("画个流程", "Sketch a flow"), {
+                StudioPendingDraft.text.value = tr("把这个流程一步步画出来：", "Sketch the flow, step by step, for ")
+            }, leadingIcon = PiIcons.Network)
+            PiChip(tr("规划构建", "Plan a build"), {
+                StudioPendingDraft.text.value = tr("帮我规划怎么实现：", "Help me plan how to build ")
+            }, leadingIcon = PiIcons.Checklist)
+        }
+    }
+    if (picking) StudioTargetDialog(onDismiss = { picking = false }, chooseFolder = true)
+}

@@ -12,14 +12,52 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
 
+/** The daemon's read-only workspace. A session attached to it is Chat; any other workspace is Code. */
+const val CHAT_WORKSPACE = "knowledge"
+
 class StudioProfile(val endpoint: String, val token: String, val workspace: String) {
     fun api() = StudioApi(endpoint,token)
 }
 
-/** Only the active-target flag is read on the UI thread. */
+/** Flags derived from the pre-Chat `studio.v1` preferences (`remote`, `shell`, `knowledge`). */
+internal data class StudioFlags(val remote: Boolean, val chat: Boolean, val adoptChat: Boolean)
+
+/**
+ * Old installs kept the mode in two booleans beside the profile. Knowledge on → Chat on the same
+ * pairing (the saved workspace is rewritten to [CHAT_WORKSPACE] on the next [StudioSettings.load]);
+ * a repo or worktree target → Code; anything else stays on this device.
+ */
+internal fun migrateStudioFlags(paired: Boolean, remote: Boolean, shell: Boolean, knowledge: Boolean): StudioFlags = when {
+    paired && shell && knowledge -> StudioFlags(remote = true, chat = true, adoptChat = true)
+    paired && remote -> StudioFlags(remote = true, chat = false, adoptChat = false)
+    else -> StudioFlags(remote = false, chat = false, adoptChat = false)
+}
+
+internal fun isCodeWorkspace(workspace: String) = workspace.startsWith("repo:") || workspace.startsWith("worktree:")
+
+/** Plain flags only are read on the UI thread; [load] and [selectRemote] decrypt and must run on IO. */
 class StudioSettings(context: Context) {
     private val prefs=context.applicationContext.getSharedPreferences("studio.v1",Context.MODE_PRIVATE)
+
+    init {
+        if (prefs.getInt("mode.v",1) < 2) {
+            val flags = migrateStudioFlags(prefs.contains("profile"), prefs.getBoolean("remote",false),
+                prefs.getBoolean("shell",prefs.getBoolean("remote",false)), prefs.getBoolean("knowledge",false))
+            prefs.edit().putBoolean("remote",flags.remote).putBoolean("chat",flags.chat)
+                .putBoolean("adoptChat",flags.adoptChat).remove("shell").remove("knowledge")
+                .putInt("mode.v",2).apply()
+        }
+    }
+
+    /** A Mac Studio profile is the active target (Chat or Code). */
     val remote get() = prefs.getBoolean("remote",false)
+    /** The active target is the Chat workspace. */
+    val chat get() = remote && prefs.getBoolean("chat",false)
+    /** A pairing is saved, whether or not it is the active target. */
+    val paired get() = prefs.contains("profile")
+    /** The last repo or worktree workspace chosen for Code. */
+    val lastCodeWorkspace: String? get() = prefs.getString("lastCode",null)
+
     private fun sessionKey(profile: StudioProfile): String {
         val key = (profile.endpoint + "\u0000" + profile.workspace).toByteArray()
         return "session." + Base64.getEncoder().encodeToString(
@@ -29,7 +67,9 @@ class StudioSettings(context: Context) {
     fun rememberSession(profile: StudioProfile, id: String) {
         check(prefs.edit().putString(sessionKey(profile), id).commit())
     }
-    fun selectLocal() { check(prefs.edit().putBoolean("remote",false).putBoolean("shell",false).putBoolean("knowledge",false).commit()) }
+    fun selectLocal() {
+        check(prefs.edit().putBoolean("remote",false).putBoolean("chat",false).remove("adoptChat").commit())
+    }
     private fun key(): SecretKey = synchronized(StudioSettings::class.java) {
         val alias="pi.mac-studio.pairing.v1"
         val store=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -43,20 +83,35 @@ class StudioSettings(context: Context) {
             generateKey()
         }
     }
-    fun selectRemote(profile:StudioProfile, knowledge:Boolean=false) {
+    private fun seal(profile: StudioProfile): String {
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE,key())
         val data=JSONObject().put("origin",profile.endpoint).put("secret",profile.token)
             .put("workspace",profile.workspace).toString().toByteArray()
-        val blob=Base64.getEncoder().encodeToString(cipher.iv+cipher.doFinal(data))
-        check(prefs.edit().putString("profile",blob).putBoolean("remote",profile.workspace!="knowledge")
-            .putBoolean("shell",true).putBoolean("knowledge",knowledge).commit())
+        return Base64.getEncoder().encodeToString(cipher.iv+cipher.doFinal(data))
+    }
+    fun selectRemote(profile:StudioProfile) {
+        val chat = profile.workspace == CHAT_WORKSPACE
+        val edit = prefs.edit().putString("profile",seal(profile)).putBoolean("remote",true)
+            .putBoolean("chat",chat).remove("adoptChat")
+        if (isCodeWorkspace(profile.workspace)) edit.putString("lastCode",profile.workspace)
+        check(edit.commit())
     }
     fun load():StudioProfile? {
         val bytes=Base64.getDecoder().decode(prefs.getString("profile",null) ?: return null)
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,bytes,0,12))
         val data=JSONObject(String(cipher.doFinal(bytes,12,bytes.size-12),Charsets.UTF_8))
-        return StudioProfile(data.getString("origin"),data.getString("secret"),data.getString("workspace"))
+        val saved = StudioProfile(data.getString("origin"),data.getString("secret"),data.getString("workspace"))
+        if (isCodeWorkspace(saved.workspace) && lastCodeWorkspace == null)
+            prefs.edit().putString("lastCode",saved.workspace).apply()
+        if (!prefs.getBoolean("adoptChat",false)) return saved
+        if (saved.workspace == CHAT_WORKSPACE) {
+            check(prefs.edit().remove("adoptChat").commit())
+            return saved
+        }
+        val chat = StudioProfile(saved.endpoint,saved.token,CHAT_WORKSPACE)
+        selectRemote(chat)
+        return chat
     }
 }

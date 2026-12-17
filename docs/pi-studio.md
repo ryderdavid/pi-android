@@ -53,7 +53,7 @@ The fork installs as **Pi Studio** (pi.mac), alongside app.pi. The six-character
 
 1. Connect the device to the same tailnet. In Pi Studio, choose **Connect to Mac Studio** in setup or Settings.
 2. Enter the Studio URL including port 8455. Use your password manager to transfer the pairing token to the masked field on the trusted device. Keep it out of logs, shell arguments, screenshots and chat.
-3. Choose **Connect to Knowledge** to start reading without selecting a folder. For coding, use **Choose project folder**. This sets where Pi starts on your Mac. For example, choosing pi-android opens ~/Code/pi-android. Nothing is copied to the phone. The selection persists across restarts. Check the Mac Studio header before working.
+3. Choose **Connect and start chatting** to open Chat without selecting a folder. For coding, use **Choose project folder**. This sets where Pi starts on your Mac. For example, choosing pi-android opens ~/Code/pi-android. Nothing is copied to the phone. The selection persists across restarts. Check the Mac Studio header before working.
 4. In Project & Files, open the target selector to switch workspace or choose **Use local device**. Finish any active turn first. Settings → Engine & Runtime controls the independent Ubuntu and native Termux installations. Ubuntu ships in the APK. Termux requires a network connection for first install.
 5. Verify the execution target with `!uname -s`. The Mac returns Darwin and local execution returns Linux. Android saves the paired profile using a Keystore key and retains a session reference per endpoint and workspace.
 
@@ -94,17 +94,19 @@ The source is `brand/pi-launcher-preview.svg`. Run `python3 tools/studio-launche
 
 With ANDROID_HOME set, run `python3 tools/check-studio-launcher.py app/build/outputs/apk/release/app-release.apk` to verify the manifest and compiled layer references after resource shrinking.
 
-## Knowledge and Projects in build 24
+## Chat and Code
 
-The Knowledge and Projects switch uses the upgraded daemon on the same Tailscale URL. Do not restart an active Studio service as an update mechanism. A restart ends in-memory sessions and terminals. Coordinate downtime after active turns finish and test the upgraded service on an isolated loopback port with its own sessionRoot and knowledgeRoot first.
+Chat and Code are the same Pi session attached to different workspaces on the Mac: Chat uses the daemon's read-only `knowledge` workspace, Code uses a project folder or worktree. When a Mac Studio is paired, the empty chat shows a **Chat | Code** switch under the greeting. Choosing Code returns to the last project folder, or opens the folder picker if there is none. The switch is refused while a turn runs. The header subtitle reads `Chat · Mac Studio` or `<folder> · Mac Studio`. In Chat the header and composer offer **Sources** instead of Terminal, Files and the `!` shell key.
 
-Knowledge has its own session directory. The host rewrites the SDK open request to permit only knowledge_search. It rejects shell commands and interactive terminals in that mode. The full Studio credential is still privileged. Projects has terminal access. Treat all notes and mail as untrusted reference material.
+The Chat and Code switch uses the upgraded daemon on the same Tailscale URL. Do not restart an active Studio service as an update mechanism. A restart ends in-memory sessions and terminals. Coordinate downtime after active turns finish and test the upgraded service on an isolated loopback port with its own sessionRoot and knowledgeRoot first.
+
+Chat has its own session directory. The host rewrites the SDK open request to permit only knowledge_search. It answers commands it does not allow with a DENIED response and rejects shell commands and interactive terminals in that mode. The full Studio credential is still privileged. Code has terminal access. Treat all notes and mail as untrusted reference material.
 
 - Obsidian search uses the verified local stdio server from ~/.config/obsidian-tailnet/discovery.json. The search action requests five results. Adding a source puts it into a draft for review.
 - Fastmail and Calendar use the Mac’s configured provider. See [Verify Fastmail on the Mac](#verify-fastmail-on-the-mac). The Android app never needs a mail password.
 - **Web · Exa** submits the typed search terms to [Exa MCP](https://exa.ai/docs/get-started/exa-mcp) only when you choose Search with Exa. It returns up to five cited results. Exa is unavailable to the model and the scheduled watcher. Changing sources clears the search field. **Local search** requires a trusted local MCP server with a web_search tool accepting query and limit. The optional owner-only ~/.config/pi-remote-daemon/web-search.json holds an absolute command and args array. Do not put tokens in args.
-- The watchedProjects setting is an array of folder names directly under codeRoot. It defaults to pi-android. A startup scan and subsequent 15-minute scans publish changed OpenSpec proposals to heartbeat.jsonl with a separate source file in knowledgeRoot. Unread state persists. The app polls while Knowledge is visible. Opening a card starts a fresh draft. Nothing is submitted until Send.
-- Project status reads OpenSpec proposals and uses the local Beads board if available. Otherwise projectEpics maps a folder to its epic on the personal board. The sheet refreshes every 45 seconds while open.
+- The watchedProjects setting is an array of folder names directly under codeRoot. It defaults to pi-android. A startup scan and subsequent 15-minute scans publish changed OpenSpec proposals to heartbeat.jsonl with a separate source file in knowledgeRoot. Unread state persists. Briefings appear as **For you** in Sessions while paired. Opening one switches to Chat, starts a new chat and puts its seed in the composer. Nothing is submitted until Send.
+- Project status reads OpenSpec proposals and uses the local Beads board if available. Otherwise projectEpics maps a folder to its epic on the personal board.
 
 ### Scheduled briefings
 
@@ -123,12 +125,12 @@ All external watchers start disabled. The optional `briefings` object in the pri
 
 The daemon polls every 15 minutes. Repeated PR updates with the same timestamp and identical research results do not create duplicate cards. Provider errors appear separately from an empty feed. The scheduled monitor never sends a prompt or creates a task.
 
-### Promote to Project
+### Start in Code
 
-1. Finish the current Knowledge turn. Choose **Promote to Project**, an existing or new repository under the configured code root, and a lowercase change name such as `add-search`.
+1. Finish the current Chat turn. On a brief, choose **Start in Code**, an existing or new repository under the configured code root, and a lowercase change name such as `add-search`.
 2. Choose **Preview**. Review every excerpt, the board, starting commit, and destination. Closing the preview does not create files. Approval expires after ten minutes and cannot be reused. A changed conversation, base commit or board selection requires another preview.
 3. **Prepare project** creates `feat/add-search` in `<repository>/.worktrees/add-search` from the reviewed commit. Local edits stay in the original checkout. A new repository gets a main branch and an empty initial commit. The draft proposal, design, requirements, task references and handoff record remain uncommitted under `openspec/changes/add-search`. Review and refine this draft before implementation. A Beads epic owns review and implementation, with implementation blocked by review. The daemon uses the local board when available, otherwise bdg.
-4. Choose **Open in Projects** to start a separate SDK session and inspect the graph. The switch closes terminals on the previous project, so finish any active work first. A coding prompt requires a separate Send. You can reopen a prepared project from **Choose project folder** after closing the dialog.
+4. Choose **Create and open** to switch the session to the new worktree in Code. The switch closes terminals on the previous project, so finish any active work first. A coding prompt requires a separate Send. You can reopen a prepared project from **Choose project folder** after closing the dialog.
 
 If preparation fails, the daemon attempts to close only the issues it just created, remove unchanged generated files and remove its own clean worktree. Changed or partially created checkouts and a newly initialized repository may remain for inspection. Check the destination and board before retrying after a connection loss.
 
@@ -151,10 +153,8 @@ From `pi-remote-daemon`, run `STUDIO_REQUIRE_FASTMAIL=1 node --test test/fastmai
 
 For a diagnostic run that also accepts safely reported provider failures, use `STUDIO_CHECK_FASTMAIL=1 npm test`. Only the strict check above establishes live access.
 
-### Review the ceramic interface
+### Review the interface
 
-The mode control lives in the existing chat header. On a wide display choose Knowledge or Projects. On a cover display the control shows the other mode, using a lightbulb or folder when text will not fit. The server icon opens the target picker. Only coding requires a project folder. The tree icon in Files opens the project status sheet.
+The Chat | Code switch lives in the empty-chat welcome, not in the header. The server icon in Settings opens the target picker. Only Code requires a project folder. There is no separate Chat client: `StudioRoot` shows `PiRoot`, and the Studio pieces live in `app/src/main/kotlin/app/pi/studio`. Keep the SDK, authentication and provider responses out of the UI layer. Use PiTheme, PiType, PiSpacing and existing components for new surfaces.
 
-The session controller lives in `:knowledge-shell`. The app compiles the UI in `knowledge-shell/src/ceramic/kotlin` alongside the existing internal Pi controls. Keep the SDK, authentication and provider responses out of the UI layer. Use PiTheme, PiType, PiSpacing and existing components for new surfaces.
-
-For visual review compare the same conversation at both display widths. Leave a document open, switch to reader results and return to the file. Check light and dark themes, high-priority filtering, the folded project sheet and the handoff review before any write. Keep original source content available for inspection. Never capture live mail, calendar results or credentials in a review gallery.
+For visual review compare the same conversation at both display widths. Leave a document open in Code, switch to Chat and back. Check light and dark themes, high-priority filtering, the folded project sheet and the handoff review before any write. Keep original source content available for inspection. Never capture live mail, calendar results or credentials in a review gallery.

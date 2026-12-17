@@ -219,13 +219,15 @@ fun ChatScreen(
         )
         return
     }
-    ChatBody(
-        state = state,
-        session = session,
-        onOpenSessions = onOpenSessions,
-        onOpenWorkspace = onOpenWorkspace,
-        onOpenSettings = onOpenSettings,
-    )
+    app.pi.studio.chat.StudioChatHost(session) {
+        ChatBody(
+            state = state,
+            session = session,
+            onOpenSessions = onOpenSessions,
+            onOpenWorkspace = onOpenWorkspace,
+            onOpenSettings = onOpenSettings,
+        )
+    }
 }
 
 
@@ -656,6 +658,20 @@ internal fun ChatBody(
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         handlePickedUris(uris)
+    }
+
+    // Mac Studio 聊天模式：同一个会话，挂在只读聊天工作区上；「来源」交给 StudioChatHost 的面板。
+    val studioChat = app.pi.studio.studioChatMode()
+    val genUiHost = app.pi.ui.genui.LocalGenUiHost.current
+    val stableOnOpenSources = remember(genUiHost) { { genUiHost.showSources(emptyList()) } }
+
+    // 聊天模式的起始提示与「为你准备」种子：只放进草稿，从不自动发送。
+    val studioDraft by app.pi.studio.chat.StudioPendingDraft.text.collectAsStateWithLifecycle()
+    LaunchedEffect(studioDraft) {
+        val seed = studioDraft ?: return@LaunchedEffect
+        app.pi.studio.chat.StudioPendingDraft.text.value = null
+        historyIndex = -1
+        setDraftWithCursor(if (draft.isBlank()) seed else draft.trimEnd() + "\n" + seed)
     }
 
     val pendingShare by session.pendingShare.collectAsStateWithLifecycle()
@@ -1868,6 +1884,8 @@ internal fun ChatBody(
                     onToggleTools = stableOnToggleTools,
                     onSelectToolDisplayMode = stableOnSelectToolDisplayMode,
                     onAction = stableOnTopBarAction,
+                    chat = studioChat,
+                    onOpenSources = stableOnOpenSources,
                 )
 
                 androidx.compose.animation.AnimatedVisibility(
@@ -2387,6 +2405,9 @@ internal fun ChatBody(
                         onOpenPromptHistory = stableOnOpenPromptHistory,
                         onHistoryUp = stableOnHistoryUp,
                         onHistoryDown = stableOnHistoryDown,
+                        chat = studioChat,
+                        transcriptEmpty = emptyTranscript,
+                        onOpenSources = stableOnOpenSources,
                     )
                 }
 

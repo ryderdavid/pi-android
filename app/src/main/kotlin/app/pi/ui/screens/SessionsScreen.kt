@@ -608,6 +608,7 @@ fun SessionsScreen(
                                         )
                                     }
                                 } else {
+                                    item(key = "studio-for-you", contentType = "studio_for_you") { app.pi.studio.chat.StudioForYouSection(session, onOpenChat) }
                                     visibleGroups.forEachIndexed { groupIndex, group ->
                                         val collapsed = group.cwd in collapsedGroups
                                         item(key = "hdr:${group.cwd}", contentType = "group_hdr") {

@@ -1,35 +1,137 @@
+import { lstatSync, realpathSync } from 'node:fs'
+import { basename, dirname, isAbsolute } from 'node:path'
 import { z } from 'zod'
 
-// Never accept caller-provided cwd, session directories, tools or extension flags.
-export function knowledgeRequest(frame: {cmd:string,id:string,args?:unknown}) {
+// Chat (`knowledge`) workspace policy. The full app client drives this session, so conversational
+// and read-only commands pass with validated arguments. Never accept caller-provided cwd, session
+// directories, tools, extensions or anything that writes global Pi configuration, files outside the
+// Chat session directory, or runs code. Unlisted commands throw; session.ts answers DENIED.
+
+const empty=z.object({})
+const text=(max:number)=>z.string().max(max)
+const id=z.string().min(1).max(256)
+const levels=z.enum(['off','minimal','low','medium','high','xhigh','max'])
+// `persist:true` writes defaults into the Mac's settings.json.
+const session_only=z.literal(false).optional().transform(()=>false)
+const image=z.object({type:z.literal('image'),data:z.string().min(1).max(12_000_000).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+  mimeType:z.enum(['image/png','image/jpeg','image/gif','image/webp'])}).strict()
+// `!` runs a shell, `/` expands extension, skill and prompt-template commands.
+const prompt={message:z.string().max(32768).refine(s=>!/^[!/]/.test(s.trim()),'Commands are unavailable in Chat'),
+  images:z.array(image).max(8).optional()}
+const literal=<T extends z.ZodRawShape>(shape:T)=>z.object(shape)
+  .refine((a:any)=>a.message.trim().length>0||a.images?.length,'Empty message')
+const contentText=z.array(z.object({type:z.literal('text'),text:text(65536)}).strict()).max(64)
+const anyArgs=z.record(z.string(),z.unknown())
+
+// A session file directly inside the Chat session directory (flat, no symlinks, `.jsonl`).
+export function chatSessionFile(sessionDir:string|undefined, path:string, mustExist:boolean) {
+  if(!sessionDir || !isAbsolute(path) || !path.endsWith('.jsonl') || basename(path).startsWith('.'))
+    throw Error('Path outside the Chat session directory')
+  const root=realpathSync(sessionDir)
+  if(realpathSync(dirname(path))!==root) throw Error('Path outside the Chat session directory')
+  const file=root+'/'+basename(path)
+  let info
+  try { info=lstatSync(file) } catch { if(mustExist) throw Error('Session not found'); return file }
+  if(!info.isFile()) throw Error('Not a session file')
+  return file
+}
+
+type Rule=z.ZodType|((value:unknown, sessionDir?:string)=>unknown)
+const rules:Record<string,Rule>={
+  'host.hello':empty,'host.ping':empty,'host.shutdown':empty,
+  'session.snapshot':z.object({messages:z.boolean().default(true)}),
+  'chat.send':literal({...prompt,behavior:z.enum(['steer','followUp']).optional()}),
+  'session.prompt':literal({...prompt,streamingBehavior:z.enum(['steer','followUp']).optional()}),
+  'session.steer':literal(prompt),
+  'session.followUp':literal(prompt),
+  'chat.stop':z.object({clearQueue:z.boolean().optional()}),
+  'session.abort':empty,'session.clearQueue':empty,'session.abortCompaction':empty,'session.abortBranchSummary':empty,
+  // parentSession and cwd are paths; the host stays in the Chat directory.
+  'session.new':()=>({}),
+  'session.switch':(v,dir)=>({sessionPath:chatSessionFile(dir,z.object({sessionPath:text(4096)}).parse(v).sessionPath,true)}),
+  'session.forkFrom':(v,dir)=>({sourcePath:chatSessionFile(dir,z.object({sourcePath:text(4096)}).parse(v).sourcePath,true)}),
+  'session.read':(v,dir)=>{
+    const a=z.object({path:text(4096),mode:z.enum(['summary','branch','entries']).optional(),fromId:id.optional(),
+      offset:z.int().min(0).optional(),limit:z.int().min(1).max(1000).optional()}).parse(v)
+    return {...a,path:chatSessionFile(dir,a.path,true)}
+  },
+  'session.rename':(v,dir)=>{
+    const a=z.object({path:text(4096),name:text(512)}).parse(v)
+    return {...a,path:chatSessionFile(dir,a.path,true)}
+  },
+  'session.delete':(v,dir)=>({path:chatSessionFile(dir,z.object({path:text(4096)}).parse(v).path,true)}),
+  'session.fork':z.object({entryId:id}),
+  'session.clone':empty,
+  'session.messages':empty,'session.stats':empty,'session.lastText':empty,'session.forkMessages':empty,'session.systemPrompt':empty,
+  'session.entries':z.object({since:id.optional(),branchOnly:z.boolean().optional(),beforeId:id.optional(),
+    limit:z.int().min(1).max(100000).optional(),maxChars:z.int().min(1).max(64_000_000).optional()}),
+  'session.tree':z.object({flat:z.boolean().optional()}),
+  'session.path':z.object({fromId:id.optional()}),
+  'session.navigate':z.object({targetId:id,summarize:z.boolean().optional(),customInstructions:text(8192).optional(),
+    replaceInstructions:z.boolean().optional(),label:text(512).optional()}),
+  'session.name':z.object({name:text(512)}),
+  'session.label':z.object({entryId:id,label:text(512).optional()}),
+  'session.contextEdit':z.object({targetId:id,replacement:z.union([z.null(),z.object({content:contentText}).strict()])}),
+  'session.compact':z.object({customInstructions:text(8192).optional()}),
+  // Enabling or disabling retry writes settings.json; only cancelling a pending retry is allowed.
+  'session.retry':z.object({abort:z.literal(true)}).strict(),
+  'session.list':z.object({scope:z.enum(['current','all']).optional(),sortMode:z.enum(['threaded','recent','relevance']).optional(),
+    nameFilter:z.enum(['all','named']).optional(),query:text(512).optional(),refresh:z.boolean().optional(),groupByCwd:z.boolean().optional()}),
+  'session.list.cancel':empty,
+  'model.list':z.object({all:z.boolean().optional(),provider:text(256).optional()}),
+  'model.resolve':z.object({query:text(512)}),
+  'model.set':z.object({provider:text(256),modelId:text(512),persist:session_only}),
+  'model.cycle':z.object({direction:z.enum(['forward','backward']).optional(),persist:session_only}),
+  'models.scoped':empty,
+  'models.setScoped':z.object({models:z.array(z.object({provider:text(256),id:text(512),thinkingLevel:levels.optional()})).max(200)}),
+  'thinking.levels':empty,
+  'thinking.set':z.object({level:levels,persist:session_only}),
+  'thinking.cycle':z.object({persist:session_only}),
+  'queue.messages':empty,'tools.callable':empty,'cache.status':empty,
+  'catalog.commands':empty,'catalog.tools':empty,'catalog.flags':empty,'catalog.diagnostics':empty,'catalog.changelog':empty,
+  'catalog.commandCompletions':z.object({name:text(256),prefix:text(4096)}),
+  // Built-in tool renderers (edit, read) may touch files; only the Chat tool is rendered.
+  'render.tool':z.object({toolName:z.literal('knowledge_search')}).catchall(z.unknown()),
+  'render.message':anyArgs,'render.entry':anyArgs,'render.markdown':anyArgs,
+  'ui.respond':z.object({id,value:z.unknown(),cancelled:z.boolean().optional()}),
+  'ui.input':z.object({surfaceId:id,data:text(65536)}),
+  'ui.mouse':z.object({surfaceId:id,x:z.number(),y:z.number(),type:text(32).optional(),width:z.number().optional(),
+    height:z.number().optional(),wheelDelta:z.number().optional()}),
+  'ui.resize':z.object({width:z.number().optional(),height:z.number().optional(),surfaceId:id.optional(),reset:z.boolean().optional()}),
+  'ui.close':z.object({surfaceId:id}),
+  'ui.editorState':z.object({text:text(262144)}),
+  'ui.setToolsExpanded':z.object({expanded:z.boolean()}),
+  'ui.terminalInput':z.object({data:text(65536)}),
+  'ui.openCustomEditor':empty,
+  'ui.autocomplete':z.object({lines:z.array(text(65536)).max(10000),cursorLine:z.int(),cursorCol:z.int(),force:z.boolean().optional()}),
+  'ui.autocompleteApply':z.object({lines:z.array(text(65536)).max(10000),cursorLine:z.int(),cursorCol:z.int(),prefix:text(4096),
+    item:z.object({value:text(65536),label:text(4096),description:text(4096).optional()})}),
+  'ui.palette':z.object({palette:z.record(z.string().max(128),text(128)),name:text(128).optional()}),
+  'settings.reload':empty,
+  'project.trustState':empty,
+}
+
+function openArgs(value:unknown, sessionDir?:string) {
+  const sel=z.object({session:z.object({file:text(4096).optional(),id:z.string().regex(/^[\w-]{1,128}$/).optional(),
+    continue:z.boolean().optional()}).optional()}).safeParse(value)
+  const s=sel.success?sel.data.session:undefined
+  let session:object={continue:true}
+  if(s?.file)session={file:chatSessionFile(sessionDir,s.file,false)}
+  else if(s?.id)session={id:s.id}
+  return {trust:false,session,tools:['knowledge_search'],
+    builtins:{codemode:false,mcp:false,'tool-search':false},
+    resources:{noExtensions:true,noSkills:true,noContextFiles:true,noPromptTemplates:true,noThemes:true}}
+}
+
+export function knowledgeRequest(frame:{cmd:string,id:string,args?:unknown}, sessionDir?:string) {
   const {cmd,id}=frame
   const value=frame.args??{}
   let args:unknown
-  switch(cmd) {
-    case 'session.open':
-      args={trust:false,session:{continue:true},tools:['knowledge_search'],
-        builtins:{codemode:false,mcp:false,'tool-search':false},
-        resources:{noSkills:true,noContextFiles:true,noPromptTemplates:true}}
-      break
-    case 'chat.send':
-      args=z.object({message:z.string().trim().min(1).max(32768).refine(s=>!/^[!/]/.test(s)),
-        behavior:z.enum(['steer','followUp']).optional()}).strict().parse(value)
-      break
-    case 'thinking.set':
-      args=z.object({level:z.enum(['off','minimal','low','medium','high','xhigh','max'])}).strict().parse(value)
-      break
-    case 'session.snapshot':
-      args={messages:true}
-      break
-    case 'session.new':
-    case 'session.messages':
-    case 'session.abort':
-    case 'chat.stop':
-    case 'host.shutdown':
-    case 'host.hello':
-      args={}
-      break
-    default: throw Error('Unsupported Knowledge command')
+  if(cmd==='session.open') args=openArgs(value,sessionDir)
+  else {
+    const rule=Object.hasOwn(rules,cmd)?rules[cmd]:undefined
+    if(!rule) throw Error('Unsupported in Chat')
+    args=typeof rule==='function'?rule(value,sessionDir):rule.parse(value)
   }
   return JSON.stringify({cmd,id,args})
 }

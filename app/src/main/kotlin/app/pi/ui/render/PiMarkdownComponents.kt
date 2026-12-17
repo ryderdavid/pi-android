@@ -2265,6 +2265,13 @@ private fun PiCodeSurface(
     val normalized = info.language.takeIf { it.isNotEmpty() }
     val kind = remember(info, code, settled) { RichBlock.classify(info, code, settled) }
 
+    // Chat's generated blocks (`docs/design/chat-mode/IMPLEMENTATION.md`): a `pi-ui` fence is
+    // drawn as a native block, never as a code card. `settled` is false only while the
+    // fence is still open in a streaming message, which draws the block's skeleton.
+    if (normalized?.lowercase() == app.pi.ui.genui.GEN_UI_FENCE_LANGUAGE) {
+        app.pi.ui.genui.GenUiFence(body = code, closed = settled)
+        return
+    }
     val mermaidMode = rememberPiMermaidMode()
     if (normalized?.lowercase() == MERMAID_LANGUAGE && mermaidMode != PiMermaidMode.Off) {
         val mermaidSettled = if (mermaidMode == PiMermaidMode.Final) !LocalPiMarkdownStreaming.current else settled

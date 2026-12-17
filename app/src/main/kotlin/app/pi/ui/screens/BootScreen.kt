@@ -149,7 +149,6 @@ fun BootScreen(
             ) {
             when (boot) {
                 Boot.ChooseSystem -> {
-                    app.pi.knowledge.StudioModeControl(reader = false)
                     app.pi.studio.StudioTarget()
                     Spacer(Modifier.height(12.dp))
                     val ctx = LocalContext.current
@@ -263,7 +262,6 @@ fun BootScreen(
                 }
 
                 is Boot.Failed -> {
-                    app.pi.knowledge.StudioModeControl(reader = false)
                     app.pi.studio.StudioTarget()
                     Spacer(Modifier.height(12.dp))
                     val failure = boot.failure

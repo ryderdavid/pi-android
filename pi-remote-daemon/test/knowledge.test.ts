@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -14,10 +14,87 @@ test('only scoped read tools and literal chat prompts in Knowledge',()=>{
   const payload=JSON.parse(knowledgeRequest({cmd:'session.open',id:'a',args:{cwd:'/',tools:['bash']}}))
   assert.deepEqual(payload.args.tools,['knowledge_search'])
   assert.ok(!payload.args.cwd)
-  for(const message of ['!id',' /reload','!!pwd']) {
+  for(const message of ['!id',' /reload','!!pwd','/skill:x']) {
     assert.throws(()=>knowledgeRequest({cmd:'chat.send',id:'b',args:{message}}))
   }
   assert.throws(()=>knowledgeRequest({cmd:'tools.set',id:'c'}))
+})
+
+const req=(cmd:string,args?:unknown,dir?:string)=>JSON.parse(knowledgeRequest({cmd,id:'x',args},dir)).args
+
+test('session.open is rewritten by the daemon',()=>{
+  const args=req('session.open',{sessionDir:'/tmp',session:{continue:true},flags:{x:true},tools:['bash','read'],trust:true,
+    builtins:{mcp:true},resources:{noExtensions:false},excludeTools:['knowledge_search'],noTools:'all'})
+  assert.deepEqual(args,{trust:false,session:{continue:true},tools:['knowledge_search'],
+    builtins:{codemode:false,mcp:false,'tool-search':false},
+    resources:{noExtensions:true,noSkills:true,noContextFiles:true,noPromptTemplates:true,noThemes:true}})
+  assert.deepEqual(req('session.open',{session:{id:'abc-1'}}).session,{id:'abc-1'})
+  assert.deepEqual(req('session.open',{session:{id:'../x'}}).session,{continue:true})
+  assert.throws(()=>req('session.open',{session:{file:'/etc/passwd.jsonl'}},'/tmp'))
+})
+
+test('build 24 commands keep their shape',()=>{
+  assert.deepEqual(req('chat.send',{message:'hi',behavior:'followUp'}),{message:'hi',behavior:'followUp'})
+  assert.deepEqual(req('session.snapshot',{}),{messages:true})
+  assert.deepEqual(req('session.snapshot',{messages:false}),{messages:false})
+  for(const cmd of ['session.new','session.messages','session.abort','chat.stop','host.shutdown','host.hello'])
+    assert.deepEqual(req(cmd,{}),{})
+  assert.deepEqual(req('thinking.set',{level:'high'}),{level:'high',persist:false})
+})
+
+test('conversational commands pass with sanitized arguments',()=>{
+  const image={type:'image',data:'aGk=',mimeType:'image/png'}
+  assert.deepEqual(req('chat.send',{message:'',images:[image],extra:1}),{message:'',images:[image]})
+  assert.throws(()=>req('chat.send',{message:'  '}))
+  assert.throws(()=>req('chat.send',{message:'x',images:[{...image,path:'/etc/hosts'}]}))
+  assert.throws(()=>req('chat.send',{message:'x',images:[{type:'image',data:'file:///x',mimeType:'image/png'}]}))
+  assert.deepEqual(req('session.prompt',{message:'hi',streamingBehavior:'steer'}),{message:'hi',streamingBehavior:'steer'})
+  assert.throws(()=>req('session.steer',{message:'!ls'}))
+  assert.deepEqual(req('session.new',{cwd:'/',parentSession:'/etc/x.jsonl'}),{})
+  assert.deepEqual(req('model.set',{provider:'p',modelId:'m'}),{provider:'p',modelId:'m',persist:false})
+  assert.throws(()=>req('model.set',{provider:'p',modelId:'m',persist:true}))
+  assert.throws(()=>req('thinking.cycle',{persist:true}))
+  assert.deepEqual(req('session.retry',{abort:true}),{abort:true})
+  assert.throws(()=>req('session.retry',{enabled:false}))
+  assert.deepEqual(req('render.tool',{toolName:'knowledge_search',width:40}),{toolName:'knowledge_search',width:40})
+  assert.throws(()=>req('render.tool',{toolName:'edit',args:{path:'/etc/hosts'}}))
+  for(const cmd of ['model.list','thinking.levels','session.stats','session.tree','catalog.commands','models.scoped','session.list','ui.openCustomEditor'])
+    assert.doesNotThrow(()=>req(cmd,{}),cmd)
+  assert.doesNotThrow(()=>req('ui.respond',{id:'d',value:['a'],cancelled:false}))
+})
+
+test('commands that write config, read files or run code are denied',()=>{
+  for(const cmd of ['session.bash','session.abortBash','session.import','session.export','session.exportJsonl','session.reload',
+    'session.autoCompaction','queue.steeringMode','queue.followUpMode','cache.setMode','settings.set','settings.get',
+    'resources.file.read','resources.file.write','resources.list','resources.toggle','packages.install','packages.list',
+    'mcp.add','mcp.list','models.config.get','models.config.set','auth.setApiKey','auth.login','catalog.setTools',
+    'catalog.setFlag','catalog.triggerShortcut','sdk.call','sdk.get','bus.emit','project.trust','project.trustOf',
+    'session.bugReport','tools.set','__proto__','constructor','toString'])
+    assert.throws(()=>req(cmd,{}),cmd)
+})
+
+test('session paths are confined to the Chat session directory',async t=>{
+  const root=await realpath(await mkdtemp(join(tmpdir(),'pi-chat-policy-')))
+  t.after(()=>rm(root,{recursive:true,force:true}))
+  const dir=join(root,'sessions'),other=join(root,'other')
+  await mkdir(dir)
+  await mkdir(other)
+  const file=join(dir,'2026_a.jsonl')
+  await writeFile(file,'{}\n')
+  await writeFile(join(other,'b.jsonl'),'{}\n')
+  await symlink(join(other,'b.jsonl'),join(dir,'link.jsonl'))
+  await symlink(other,join(dir,'sub'))
+  assert.equal(req('session.switch',{sessionPath:file,cwd:'/'},dir).sessionPath,file)
+  assert.deepEqual(req('session.switch',{sessionPath:file,cwd:'/'},dir),{sessionPath:file})
+  assert.equal(req('session.forkFrom',{sourcePath:file,cwd:'/'},dir).sourcePath,file)
+  assert.deepEqual(req('session.rename',{path:file,name:'n'},dir),{path:file,name:'n'})
+  assert.equal(req('session.read',{path:file,mode:'entries'},dir).path,file)
+  assert.equal(req('session.delete',{path:file},dir).path,file)
+  assert.deepEqual(req('session.open',{session:{file:join(dir,'new.jsonl')}},dir).session,{file:join(dir,'new.jsonl')})
+  for(const path of [join(other,'b.jsonl'),join(dir,'link.jsonl'),join(dir,'sub','b.jsonl'),join(dir,'..','other','b.jsonl'),
+    join(dir,'missing.jsonl'),'2026_a.jsonl',join(dir,'notes.txt'),dir])
+    assert.throws(()=>req('session.switch',{sessionPath:path},dir),path)
+  assert.throws(()=>req('session.delete',{path:file}),'no session directory')
 })
 
 test('real SDK opens a dedicated read-only session and rejects coding requests',{timeout:60000},async t=>{
@@ -61,5 +138,19 @@ test('real SDK opens a dedicated read-only session and rejects coding requests',
   const state=await request('session.snapshot')
   assert.equal(state.ok,true)
   assert.deepEqual(state.data.tools.active,['knowledge_search'])
+  for(const cmd of ['model.list','thinking.levels','session.stats','session.tree','catalog.commands','catalog.tools',
+    'models.scoped','queue.messages','session.list','session.forkMessages','project.trustState']) {
+    const reply=await request(cmd)
+    assert.equal(reply.ok,true,cmd+': '+reply.error?.message)
+  }
+  const tools=await request('catalog.tools')
+  assert.deepEqual(tools.data.active,['knowledge_search'])
+  for(const cmd of ['settings.set','session.bash','resources.file.read','sdk.call']) {
+    const reply=await request(cmd,{method:'setTheme',params:['x'],command:'id',path:'/etc/hosts'})
+    assert.equal(reply.error?.code,'DENIED',cmd)
+  }
+  const fresh=await request('session.new',{cwd:'/'})
+  assert.equal(fresh.ok,true,fresh.error?.message)
+  assert.equal(fresh.data.state?.cwd ?? knowledgeRoot,await realpath(knowledgeRoot))
   assert.ok(!frames.some(f=>f.name==='host.log' && f.data.level==='error'))
 })

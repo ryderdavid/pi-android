@@ -216,7 +216,6 @@ android {
 dependencies {
     implementation(project(":protocol"))
     implementation(project(":remote-transport"))
-    implementation(project(":knowledge-shell"))
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation("androidx.test:runner:1.7.0")
 
@@ -291,6 +290,3 @@ val studioPty = tasks.register<Exec>("compileStudioPty") {
 }
 android.sourceSets.getByName("main").jniLibs.srcDir(relayOutput.get().asFile)
 tasks.named("preBuild").configure { dependsOn(studioPty) }
-
-// The ceramic UI uses Pi's internal components. Session and retrieval logic stay in :knowledge-shell.
-android.sourceSets.getByName("main").kotlin.srcDir(rootProject.file("knowledge-shell/src/ceramic/kotlin"))

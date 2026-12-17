@@ -182,13 +182,17 @@ internal fun Composer(
     onOpenPromptHistory: (() -> Unit)? = null,
     onHistoryUp: (() -> Unit)? = null,
     onHistoryDown: (() -> Unit)? = null,
+    /** Mac Studio 聊天模式：只读工作区，没有 `!` 终端；工具行多一枚「来源」。 */
+    chat: Boolean = false,
+    transcriptEmpty: Boolean = true,
+    onOpenSources: (() -> Unit)? = null,
 ) {
     val palette = PiTheme.palette
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val isBash = bashModeOf(draft)
-    val isBashExcluded = bashExcludedOf(draft)
+    val isBash = !chat && bashModeOf(draft)
+    val isBashExcluded = isBash && bashExcludedOf(draft)
 
     val composerCornerRadius = 26.dp
     val inputShape = RoundedCornerShape(composerCornerRadius)
@@ -557,7 +561,11 @@ internal fun Composer(
                     ) {
                         if (draft.isEmpty()) {
                             Text(
-                                text = tr("发消息给 pi，/ 命令 · @ 文件 · ! 终端", "Message pi · / commands · @ files · ! bash"),
+                                text = when {
+                                    !chat -> tr("发消息给 pi，/ 命令 · @ 文件 · ! 终端", "Message pi · / commands · @ files · ! bash")
+                                    transcriptEmpty -> tr("提问、探索、画草图…", "Ask, explore, sketch…")
+                                    else -> tr("回复…", "Reply…")
+                                },
                                 style = composerTextStyle,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.64f),
                                 maxLines = 1,
@@ -620,7 +628,7 @@ internal fun Composer(
                 activeColor = palette.accent,
                 onClick = onOpenMention,
             )
-            if (!showDeliveryPills) {
+            if (!showDeliveryPills && !chat) {
                 ComposerQuickKey(
                     label = "!",
                     contentDescription = tr("终端命令（长按不进上下文）", "Bash command (long-press for local only)"),
@@ -657,6 +665,10 @@ internal fun Composer(
                     tint = palette.muted.copy(alpha = 0.88f),
                     contentDescription = tr("附件", "Attach"),
                 )
+            }
+            if (chat && onOpenSources != null && !showDeliveryPills) {
+                Spacer(Modifier.width(4.dp))
+                app.pi.ui.components.PiChip(tr("来源", "Sources"), onOpenSources, leadingIcon = PiIcons.Bookmark)
             }
             if (!showDeliveryPills) {
                 if (draft.isEmpty() && !streaming && hasPromptHistory && onRecallLastPrompt != null) {
@@ -765,7 +777,98 @@ internal fun Composer(
                 }
                 val isBashReady = isBash && bashCommandText.isNotEmpty()
                 val hasPayload = if (isBash) isBashReady else (draft.isNotBlank() || canClear)
-                ComposerSendButton(hasPayload, onSend, isBash, isBashReady)
+                val sendInteraction = remember { MutableInteractionSource() }
+                val sendPressed by sendInteraction.collectIsPressedAsState()
+                val sendScale by animateFloatAsState(
+                    targetValue = when {
+                        sendPressed && hasPayload -> PiMotion.pressScaleStrong
+                        hasPayload -> 1f
+                        else -> PiMotion.pressScale
+                    },
+                    animationSpec = PiMotion.quick(),
+                    label = "sendScale",
+                )
+                val sendBg by animateColorAsState(
+                    targetValue = when {
+                        isBashReady -> palette.bashMode
+                        hasPayload -> palette.accent
+                        else -> if (isDark) Color.White.copy(alpha = 0.065f) else Color.Black.copy(alpha = 0.055f)
+                    },
+                    animationSpec = PiMotion.quick(),
+                    label = "sendBtnBg",
+                )
+                val sendFg = when {
+                    isBashReady -> palette.contrastOn(palette.bashMode)
+                    hasPayload -> palette.contrastOn(palette.accent)
+                    else -> palette.muted.copy(alpha = 0.54f)
+                }
+                val sendFillBrush = remember(sendBg, hasPayload, isDark) {
+                    if (hasPayload) {
+                        Brush.verticalGradient(
+                            0.00f to lerp(sendBg, Color.White, 0.18f),
+                            0.48f to sendBg,
+                            1.00f to lerp(sendBg, Color.Black, 0.16f),
+                        )
+                    } else {
+                        Brush.verticalGradient(listOf(sendBg, sendBg))
+                    }
+                }
+                val sendRimBrush = remember(sendBg, hasPayload, palette.borderMuted, isDark) {
+                    if (hasPayload) {
+                        Brush.verticalGradient(
+                            0.00f to lerp(sendBg, Color.White, 0.42f).copy(alpha = 0.78f),
+                            0.55f to sendBg.copy(alpha = 0.25f),
+                            1.00f to lerp(sendBg, Color.Black, 0.34f).copy(alpha = 0.65f),
+                        )
+                    } else {
+                        val idleRim = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.10f)
+                        Brush.verticalGradient(listOf(idleRim, idleRim.copy(alpha = idleRim.alpha * 0.5f)))
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(PiSpacing.composerSendSize)
+                        .graphicsLayer {
+                            scaleX = sendScale
+                            scaleY = sendScale
+                        }
+                        .then(
+                            if (hasPayload) {
+                                Modifier.dropShadow(
+                                    shape = CircleShape,
+                                    shadow = Shadow(
+                                        radius = if (isDark) 10.dp else 9.dp,
+                                        color = sendBg.copy(alpha = if (isDark) 0.44f else 0.30f),
+                                        spread = 0.dp,
+                                        offset = DpOffset(0.dp, 3.dp),
+                                    ),
+                                )
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .clip(CircleShape)
+                        .background(sendFillBrush)
+                        .border(if (hasPayload) 0.9.dp else 0.65.dp, sendRimBrush, CircleShape)
+                        .clickable(
+                            interactionSource = sendInteraction,
+                            indication = LocalIndication.current,
+                            enabled = hasPayload,
+                            role = Role.Button,
+                            onClickLabel = if (isBash) tr("运行命令", "Run command") else tr("发送", "Send"),
+                            onClick = {
+                                PiTactile.confirm(view)
+                                onSend()
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isBash) {
+                        PiPlayTriangleGlyph(color = sendFg)
+                    } else {
+                        PiSendArrowGlyph(color = sendFg)
+                    }
+                }
             }
         }
         }
@@ -1432,109 +1535,3 @@ private fun PiFollowUpArrowGlyph(color: Color) {
 private fun bashModeOf(draft: String): Boolean = draft.trimStart().startsWith("!")
 
 private fun bashExcludedOf(draft: String): Boolean = draft.trimStart().startsWith("!!")
-
-
-/** The same press, rim, tint and accessibility behavior in either Studio mode. */
-@Composable
-internal fun ComposerSendButton(
-    hasPayload: Boolean,
-    onSend: () -> Unit,
-    isBash: Boolean = false,
-    isBashReady: Boolean = false,
-) {
-    val palette = PiTheme.palette
-    val isDark = PiTheme.isDark
-    val view = LocalView.current
-    val sendInteraction = remember { MutableInteractionSource() }
-    val sendPressed by sendInteraction.collectIsPressedAsState()
-    val sendScale by animateFloatAsState(
-        targetValue = when {
-            sendPressed && hasPayload -> PiMotion.pressScaleStrong
-            hasPayload -> 1f
-            else -> PiMotion.pressScale
-        },
-        animationSpec = PiMotion.quick(),
-        label = "sendScale",
-    )
-    val sendBg by animateColorAsState(
-        targetValue = when {
-            isBashReady -> palette.bashMode
-            hasPayload -> palette.accent
-            else -> if (isDark) Color.White.copy(alpha = 0.065f) else Color.Black.copy(alpha = 0.055f)
-        },
-        animationSpec = PiMotion.quick(),
-        label = "sendBtnBg",
-    )
-    val sendFg = when {
-        isBashReady -> palette.contrastOn(palette.bashMode)
-        hasPayload -> palette.contrastOn(palette.accent)
-        else -> palette.muted.copy(alpha = 0.54f)
-    }
-    val sendFillBrush = remember(sendBg, hasPayload, isDark) {
-        if (hasPayload) {
-            Brush.verticalGradient(
-                0.00f to lerp(sendBg, Color.White, 0.18f),
-                0.48f to sendBg,
-                1.00f to lerp(sendBg, Color.Black, 0.16f),
-            )
-        } else {
-            Brush.verticalGradient(listOf(sendBg, sendBg))
-        }
-    }
-    val sendRimBrush = remember(sendBg, hasPayload, palette.borderMuted, isDark) {
-        if (hasPayload) {
-            Brush.verticalGradient(
-                0.00f to lerp(sendBg, Color.White, 0.42f).copy(alpha = 0.78f),
-                0.55f to sendBg.copy(alpha = 0.25f),
-                1.00f to lerp(sendBg, Color.Black, 0.34f).copy(alpha = 0.65f),
-            )
-        } else {
-            val idleRim = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.10f)
-            Brush.verticalGradient(listOf(idleRim, idleRim.copy(alpha = idleRim.alpha * 0.5f)))
-        }
-    }
-    Box(
-        modifier = Modifier
-            .size(PiSpacing.composerSendSize)
-            .graphicsLayer {
-                scaleX = sendScale
-                scaleY = sendScale
-            }
-            .then(
-                if (hasPayload) {
-                    Modifier.dropShadow(
-                        shape = CircleShape,
-                        shadow = Shadow(
-                            radius = if (isDark) 10.dp else 9.dp,
-                            color = sendBg.copy(alpha = if (isDark) 0.44f else 0.30f),
-                            spread = 0.dp,
-                            offset = DpOffset(0.dp, 3.dp),
-                        ),
-                    )
-                } else {
-                    Modifier
-                },
-            )
-            .clip(CircleShape)
-            .background(sendFillBrush)
-            .border(if (hasPayload) 0.9.dp else 0.65.dp, sendRimBrush, CircleShape)
-            .clickable(
-                interactionSource = sendInteraction,
-                indication = LocalIndication.current,
-                enabled = hasPayload,
-                role = Role.Button,
-                onClickLabel = if (isBash) tr("运行命令", "Run command") else tr("发送", "Send"),
-                onClick = {
-                    PiTactile.confirm(view)
-                    onSend()
-                },
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (isBash) {
-            PiPlayTriangleGlyph(color = sendFg)
-        } else {
-            PiSendArrowGlyph(color = sendFg)
-        }
-    }
-}

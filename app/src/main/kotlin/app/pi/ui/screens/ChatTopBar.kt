@@ -99,6 +99,9 @@ internal fun ChatTopBar(
     onToggleTools: () -> Unit,
     onSelectToolDisplayMode: (String) -> Unit = {},
     onAction: (ChatAction) -> Unit,
+    /** Mac Studio 聊天模式：没有项目、终端与文件，换成「来源」。 */
+    chat: Boolean = false,
+    onOpenSources: () -> Unit = {},
 ) {
     var commandCenterOpen by remember { mutableStateOf(false) }
     val palette = PiTheme.palette
@@ -182,8 +185,6 @@ internal fun ChatTopBar(
             }
         }
 
-        app.pi.knowledge.StudioModeControl(reader = false)
-
         // 右侧聚合精工工具胶囊：主操作（新建会话）为一枚墨色实心圆钮，
         // 终端 / 项目文件 / 查找退为无底次要图标，`⋯` 命令中心由发丝分隔线单独成组。
         FloatingTopCapsule(scrolled = scrolled) {
@@ -202,7 +203,16 @@ internal fun ChatTopBar(
                     contentDescription = tr("新建会话", "New session"),
                     icon = PiIcons.Add,
                 )
-                Box {
+                if (chat) {
+                    FloatingCapsuleIcon(
+                        onClick = {
+                            hideIme()
+                            onOpenSources()
+                        },
+                        contentDescription = tr("来源", "Sources"),
+                        icon = PiIcons.Bookmark,
+                    )
+                } else Box {
                     FloatingCapsuleAction(
                         onClick = {
                             hideIme()
@@ -229,7 +239,7 @@ internal fun ChatTopBar(
                         )
                     }
                 }
-                FloatingCapsuleIcon(
+                if (!chat) FloatingCapsuleIcon(
                     onClick = {
                         hideIme()
                         onOpenWorkspace()
@@ -272,6 +282,7 @@ internal fun ChatTopBar(
             searchOpen = searchOpen,
             toolsExpanded = toolsExpanded,
             toolDisplayMode = toolDisplayMode,
+            chat = chat,
             onDismiss = { commandCenterOpen = false },
             onOpenWorkspace = {
                 commandCenterOpen = false
@@ -485,6 +496,7 @@ private fun ChatCommandCenterSheet(
     searchOpen: Boolean,
     toolsExpanded: Boolean,
     toolDisplayMode: String,
+    chat: Boolean,
     onDismiss: () -> Unit,
     onOpenWorkspace: () -> Unit,
     onToggleSearch: () -> Unit,
@@ -520,7 +532,7 @@ private fun ChatCommandCenterSheet(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (!workspaceName.isNullOrBlank()) {
+                    if (!workspaceName.isNullOrBlank() && !chat) {
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -596,7 +608,7 @@ private fun ChatCommandCenterSheet(
                         modifier = Modifier.weight(1f),
                         onClick = { onAction(ChatAction.ViewSystemPrompt) },
                     )
-                    QuickTile(
+                    if (!chat) QuickTile(
                         icon = PiIcons.Refresh,
                         label = tr("重载扩展", "Reload"),
                         modifier = Modifier.weight(1f),
@@ -607,7 +619,7 @@ private fun ChatCommandCenterSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    QuickTile(
+                    if (!chat) QuickTile(
                         icon = PiIcons.Share,
                         label = tr("导出会话", "Export"),
                         modifier = Modifier.weight(1f),
@@ -701,20 +713,22 @@ private fun ChatCommandCenterSheet(
                     showChevron = true,
                     onClick = { onAction(ChatAction.RenameSession) },
                 )
-                SheetHairline()
-                SheetActionRow(
-                    icon = PiIcons.Tree,
-                    label = tr("从历史消息分叉", "Fork from message"),
-                    subtitle = tr("回到某条用户消息创建独立分支会话", "Branch into a new session from an earlier prompt"),
-                    showChevron = true,
-                    onClick = { onAction(ChatAction.PickFork) },
-                )
-                SheetHairline()
-                SheetActionRow(
-                    icon = PiIcons.Copy,
-                    label = tr("克隆当前会话", "Clone session"),
-                    onClick = { onAction(ChatAction.CloneSession) },
-                )
+                if (!chat) {
+                    SheetHairline()
+                    SheetActionRow(
+                        icon = PiIcons.Tree,
+                        label = tr("从历史消息分叉", "Fork from message"),
+                        subtitle = tr("回到某条用户消息创建独立分支会话", "Branch into a new session from an earlier prompt"),
+                        showChevron = true,
+                        onClick = { onAction(ChatAction.PickFork) },
+                    )
+                    SheetHairline()
+                    SheetActionRow(
+                        icon = PiIcons.Copy,
+                        label = tr("克隆当前会话", "Clone session"),
+                        onClick = { onAction(ChatAction.CloneSession) },
+                    )
+                }
                 SheetHairline()
                 SheetActionRow(
                     icon = PiIcons.Compress,
@@ -722,21 +736,23 @@ private fun ChatCommandCenterSheet(
                     subtitle = tr("总结较早轮次释放上下文窗口", "Summarize earlier turns to free context window"),
                     onClick = { onAction(ChatAction.Compact) },
                 )
-                SheetHairline()
-                SheetActionRow(
-                    icon = PiIcons.Tune,
-                    label = tr("队列与自动容错策略", "Queue & Auto-Policy"),
-                    subtitle = tr("引导/后续投递方式、自动压缩与自动重试开关", "Steering/follow-up mode, auto-compaction & auto-retry"),
-                    showChevron = true,
-                    onClick = { onAction(ChatAction.ToolsSheet) },
-                )
-                SheetHairline()
-                SheetActionRow(
-                    icon = PiIcons.Upload,
-                    label = tr("导入 JSONL 会话文件", "Import JSONL session"),
-                    showChevron = true,
-                    onClick = { onAction(ChatAction.ImportSession) },
-                )
+                if (!chat) {
+                    SheetHairline()
+                    SheetActionRow(
+                        icon = PiIcons.Tune,
+                        label = tr("队列与自动容错策略", "Queue & Auto-Policy"),
+                        subtitle = tr("引导/后续投递方式、自动压缩与自动重试开关", "Steering/follow-up mode, auto-compaction & auto-retry"),
+                        showChevron = true,
+                        onClick = { onAction(ChatAction.ToolsSheet) },
+                    )
+                    SheetHairline()
+                    SheetActionRow(
+                        icon = PiIcons.Upload,
+                        label = tr("导入 JSONL 会话文件", "Import JSONL session"),
+                        showChevron = true,
+                        onClick = { onAction(ChatAction.ImportSession) },
+                    )
+                }
             }
         }
     }
