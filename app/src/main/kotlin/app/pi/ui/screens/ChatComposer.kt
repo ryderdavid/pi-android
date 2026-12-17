@@ -109,6 +109,7 @@ import app.pi.ui.components.piPressScale
 import app.pi.ui.components.piSurface
 import app.pi.ui.components.piInteractiveSurface
 import app.pi.ui.components.piFloatingCapsuleShadow
+import app.pi.ui.components.piAccentOrb
 import app.pi.ui.components.piCeramicSurface
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiShapes
@@ -833,23 +834,9 @@ internal fun Composer(
                             scaleY = sendScale
                         }
                         .then(
-                            if (hasPayload) {
-                                Modifier.dropShadow(
-                                    shape = CircleShape,
-                                    shadow = Shadow(
-                                        radius = if (isDark) 10.dp else 9.dp,
-                                        color = sendBg.copy(alpha = if (isDark) 0.44f else 0.30f),
-                                        spread = 0.dp,
-                                        offset = DpOffset(0.dp, 3.dp),
-                                    ),
-                                )
-                            } else {
-                                Modifier
-                            },
+                            if (hasPayload) Modifier.piAccentOrb(sendBg, isDark)
+                            else Modifier.clip(CircleShape).background(sendFillBrush).border(0.65.dp, sendRimBrush, CircleShape),
                         )
-                        .clip(CircleShape)
-                        .background(sendFillBrush)
-                        .border(if (hasPayload) 0.9.dp else 0.65.dp, sendRimBrush, CircleShape)
                         .clickable(
                             interactionSource = sendInteraction,
                             indication = LocalIndication.current,
