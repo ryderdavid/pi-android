@@ -118,7 +118,10 @@ internal fun StudioWelcomeMode() {
             }
             // The switch sits on an empty chat, so it means "start here": the daemon would otherwise
             // reattach the other mode's last live session and drop the user into an old conversation.
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            android.util.Log.i("PiStudio", "mode tap -> " + (if (toChat) "chat" else "code"))
             vm.switchStudio(StudioProfile(saved.endpoint, saved.token, workspace)) { ok ->
+                android.util.Log.i("PiStudio", "mode switched ok=" + ok + " +" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms")
                 busy = false
                 if (ok) vm.newSession(quiet = true)
             }
