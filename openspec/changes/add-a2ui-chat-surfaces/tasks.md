@@ -28,9 +28,9 @@
 - [x] 3.4 Agent functions (D11): the `a2ui.call` host command over the `a2ui:call`, `a2ui:result` and `a2ui:cancel` bus channels, with the shimmer pending state, 250 ms debounce, "Still searching…" after 10 seconds, and failure with Retry only on error, disconnect or 60 seconds, plus read-only Chat extension handlers for contacts search, free/busy and slot revalidation through `retrieval.ts`.
 
 ## 4. Canvas tier
-- [ ] 4.1 Add the `pi.Canvas` summary card and the sheet or canvas-pane host, using `PiWebViewBootstrap.ensureWholeDocumentDraw()`.
-- [ ] 4.2 Lock down the WebView: refuse all requests, set the CSP, disable file and content access, and enforce the 512 KiB cap.
-- [ ] 4.3 Add the `pi.canvas.submit` postMessage bridge. The first submit per open canvas shows a native confirmation of the exact payload; later submits from the same open canvas go through and leave receipts.
+- [x] 4.1 Add the `pi.Canvas` summary card and the sheet or canvas-pane host, using `PiWebViewBootstrap.ensureWholeDocumentDraw()`.
+- [x] 4.2 Lock down the WebView: refuse all requests, set the CSP, disable file and content access, and enforce the 512 KiB cap.
+- [x] 4.3 Add the `pi.canvas.submit` postMessage bridge. The first submit per open canvas shows a native confirmation of the exact payload; later submits from the same open canvas go through and leave receipts.
 
 ## 5. Verification
 - [ ] 5.1 Unit tests: message parsing, binding and `@checks`, surface store updates, limits, and error and repair (`:protocol:test` and JVM tests).

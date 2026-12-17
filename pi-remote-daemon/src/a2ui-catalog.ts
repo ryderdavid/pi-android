@@ -18,6 +18,7 @@ export const A2UI_COMPONENTS: readonly string[] = [
   'Stepper', 'RangeSlider', 'Rating', 'Rank', 'Quadrant', 'Allocate', 'Recurrence', 'DateRange',
   'DecisionMatrix', 'Votes', 'Timeline', 'Entity', 'Verdict',
   'Task', 'Triage', 'Slots', 'Reminder', 'Timer', 'Light', 'Scenes', 'Briefing', 'PeoplePick',
+  'Canvas',
 ]
 
 type Entry = { id: string, component: string, purpose: string, useWhen: string, props: string, actions: string | null }
@@ -38,6 +39,11 @@ const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').t
 
 // Components the library documents under another name: the pi-ui `choice` block kept as a component (D4).
 const OWN: Record<string, Pick<Entry, 'purpose' | 'props' | 'actions'>> = {
+  Canvas: {
+    purpose: 'A sandboxed, offline HTML artifact (simulation, custom visual, small game, configurator) opened full-screen from a summary card; never drawn inline.',
+    props: 'title; kind: simulation|viz|map|story|game|configurator|explainer|document; summary (one line for the chat); html (the body of a self-contained page: inline script and style only, no network, no external URLs, data: images only)',
+    actions: 'canvas.submit {payload}: the page calls pi.canvas.submit({...}); the owner sees the exact payload before the first one is sent',
+  },
   Confirm: {
     purpose: 'Approve or decline one proposed action, showing exactly what will happen; risk high adds type-to-confirm.',
     props: 'title; summary; facts[] {label, value}; consequences[]; risk: low|medium|high; phrase (the word to type when risk is high); reversible (bool)',

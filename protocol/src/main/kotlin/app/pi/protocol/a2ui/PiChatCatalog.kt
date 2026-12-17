@@ -91,6 +91,8 @@ object PiChatCatalog {
         Spec("Scenes", 96, live = true, actions = listOf("scene.run"), phase = 3),
         Spec("Briefing", 120, actions = listOf("briefing.open"), phase = 3),
         Spec("PeoplePick", 140, actions = listOf("people.done"), functions = listOf("searchContacts"), phase = 3),
+        // Phase 4: the canvas tier's conversation card (D8). Live: each approved submit leaves a receipt.
+        Spec("Canvas", 96, live = true, actions = listOf("canvas.submit"), phase = 4),
     )
 
     private val byName: Map<String, Spec> = CUSTOM.associateBy { it.name }
