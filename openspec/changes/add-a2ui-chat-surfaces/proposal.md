@@ -8,9 +8,10 @@ A2UI v1.0 is Google's open protocol for agent-generated native UI. It provides t
 - Add the `pi.chat/v1` custom catalog. The basic catalog is themed with Pi tokens, and the existing Gen blocks become catalog components alongside new composites drawn from the component library (`docs/design/genui-library/`, 170 items).
 - Return user actions to the agent as typed `a2ui.action` frames instead of typed chat text. Each answered input collapses to a receipt that stays in history.
 - Render surfaces progressively while they stream, and update them in place (steps ticking, charts filling, forms growing) by surface id.
-- Validate on the device with `@checks`. Unknown or invalid content falls back to the existing "Could not draw this" card, and the app asks the model for one automatic repair.
+- Validate on the device with `@checks`. Unknown or invalid content falls back to the existing "Could not draw this" card, and the app asks the model for up to two automatic repairs.
 - Add a Canvas tier: a sandboxed, offline HTML artifact opened in the canvas pane or a full-height sheet, never inline, with a native summary card in the conversation.
 - Teach the model the catalog from the daemon's Chat extension. Keep `pi-ui` working unchanged.
+- Gate side-effecting tools in Chat with a single native confirmation built from the real tool call, since Pi itself does not ask before running tools.
 
 ## Impact
 - Android: a new `app/pi/ui/a2ui/` package (adapter, renderer registry, Pi-themed basic components, composites, receipts, canvas sheet), the fence hook in `PiMarkdownComponents`, and `GenUiHost` extended with typed actions.

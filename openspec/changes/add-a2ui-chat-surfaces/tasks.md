@@ -6,30 +6,31 @@
 ## 1. Foundation (basic catalog, actions, receipts)
 - [ ] 1.1 Create `app/pi/ui/a2ui/A2uiSurfaceHost` (the adapter) and a session-scoped surface store keyed by `surfaceId`, registered with `PiMemoryTrimmer`.
 - [ ] 1.2 Hook the `a2ui` fence in `PiMarkdownComponents`, next to `pi-ui`. Rows that only update an existing surface render nothing.
-- [ ] 1.3 Add Pi renderers for the basic catalog, with the outbound-content rules from D13, (Text, Image, Icon, Row, Column, List, Card, Tabs, Modal, Divider, Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput). Use only `PiTheme` tokens, `tr()` strings and haptics on commit.
+- [ ] 1.3 Add Pi renderers for the basic catalog (Text, Image, Icon, Row, Column, List, Card, Tabs, Modal, Divider, Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput), following the outbound-content rules in D13. Use only `PiTheme` tokens, `tr()` strings and haptics on commit.
 - [ ] 1.4 Evaluate `@checks` and disable Buttons that fail them.
 - [ ] 1.5 Add `sdk-host/commands/a2ui.mjs` with `a2ui.action` and `a2ui.error`, each calling `sendCustomMessage` with the `deliverAs` rules from D5. Rebuild `host.bundle.mjs` and add contract and runtime tests.
-- [ ] 1.6 Add `GenUiHost.act()`, render `customType: "a2ui.action"` natively as the receipt, rehydrate answered surfaces from those entries on load, and add the offline-disabled state.
+- [ ] 1.6 Add `GenUiHost.act()`, render `customType: "a2ui.action"` natively as the receipt with Change (superseding actions, hidden when `final`), rehydrate answered surfaces from those entries on load, and add the offline state ("Waiting for connection", input kept, Send enabled again on reconnect).
 - [ ] 1.7 Daemon: allow and validate `a2ui.action`, `a2ui.error` and `a2ui.call` in `knowledge-policy.ts`, with size limits and catalog-declared names only.
-- [ ] 1.8 Add the fallback card, one `a2ui.error` and a single repair. Enforce the limits from D7.
+- [ ] 1.8 Add the fallback card with a "Redrawing…" shimmer, `a2ui.error`, up to two automatic repairs, then "Try again". Enforce the limits from D7.
+- [ ] 1.10 Chat extension: add the D14 `tool_call` confirm gate using `ctx.ui.confirm`, built from the real tool arguments, with the confirm list in the daemon's private config. Render `ui.confirm` for these as a native confirm card.
 - [ ] 1.9 Generate the catalog instructions from `docs/design/genui-library/catalog.json` and teach them next to `pi-ui`.
 
 ## 2. Gen blocks as `pi.chat/v1` components and live updates
 - [ ] 2.1 Wrap Comparison, Steps, Choice, Chart, Flow, Sketch, Brief and Sources as catalog components that reuse their existing composables, each with its typed action.
 - [ ] 2.2 Stream progressively: apply each line as it arrives, use skeletons with monotonic height, and check that `RowHeightCache` and `TailFollow` hold up during streaming.
-- [ ] 2.3 Apply in-place updates across messages (steps ticking, chart points appended).
+- [ ] 2.3 Apply in-place updates across messages (steps ticking, chart points appended), and add the Live chip above the composer for updating surfaces that are off screen.
 - [ ] 2.4 Add the decision composites: plan review with editable steps, diff accept and reject, type-to-confirm destructive action, and pick-a-draft.
 
 ## 3. Input and assistant composites (from the library)
-- [ ] 3.1 Inputs: range slider (native Material 3), stepper, rating, ranking and 2x2 placement (button fallbacks first, then drag once the scroll handoff is proven), allocation sliders that sum to 100, recurrence picker and date-range picker.
+- [ ] 3.1 Inputs: range slider (native Material 3), stepper, rating, ranking and 2x2 placement (drag only from a grip handle or long-press, a 24 dp scroll gutter, arrow buttons kept for TalkBack), allocation sliders that sum to 100, recurrence picker and date-range picker.
 - [ ] 3.2 Research and brainstorm: decision matrix with weights, 2x2 placement, dot voting, timeline, entity card and fact-check verdict.
 - [ ] 3.3 Assistant: task progress with pause, resume and cancel; email triage; calendar slot picker; reminder and timer cards; smart-home device and scene controls; briefing cards.
-- [ ] 3.4 Agent functions (D11): the `a2ui.call` host command over the `a2ui:call` and `a2ui:result` bus channels with a 3-second timeout, plus read-only Chat extension handlers for contacts search, free/busy and slot revalidation through `retrieval.ts`.
+- [ ] 3.4 Agent functions (D11): the `a2ui.call` host command over the `a2ui:call`, `a2ui:result` and `a2ui:cancel` bus channels, with the shimmer pending state, 250 ms debounce, "Still searching…" after 10 seconds, and failure with Retry only on error, disconnect or 60 seconds, plus read-only Chat extension handlers for contacts search, free/busy and slot revalidation through `retrieval.ts`.
 
 ## 4. Canvas tier
 - [ ] 4.1 Add the `pi.Canvas` summary card and the sheet or canvas-pane host, using `PiWebViewBootstrap.ensureWholeDocumentDraw()`.
 - [ ] 4.2 Lock down the WebView: refuse all requests, set the CSP, disable file and content access, and enforce the 512 KiB cap.
-- [ ] 4.3 Add the `pi.canvas.*` postMessage bridge with native confirmation before any `a2ui.action`.
+- [ ] 4.3 Add the `pi.canvas.submit` postMessage bridge. The first submit per open canvas shows a native confirmation of the exact payload; later submits from the same open canvas go through and leave receipts.
 
 ## 5. Verification
 - [ ] 5.1 Unit tests: message parsing, binding and `@checks`, surface store updates, limits, and error and repair (`:protocol:test` and JVM tests).
