@@ -121,7 +121,7 @@ fun GenBlockCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = GenFooterMinHeight)
-                    .padding(horizontal = PiSpacing.cardPadding, vertical = PiSpacing.small),
+                    .padding(PiSpacing.cardPadding),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
                 content = footer,
