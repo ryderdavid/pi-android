@@ -131,7 +131,7 @@ Changes needed:
   `LocalGenUiHost`), `app/pi/ui/screens/SessionsScreen.kt`.
 
 Do not run Gradle (others are editing the same tree; one integration build happens afterwards).
-Do not touch git. Do not edit anything under `/Users/ryder/Code/pi-android` outside
+Do not touch git. Do not edit anything in the main checkout outside
 `.worktrees/chat-mode`: the live Mac daemon runs from that checkout.
 
 ## Shared seams (already in the tree)
