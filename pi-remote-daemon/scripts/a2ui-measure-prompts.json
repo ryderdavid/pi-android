@@ -1,0 +1,12 @@
+[
+  {"id": "choice", "prompt": "I can't decide between SQLite FTS5 and Tantivy for offline search in my reader app. Help me pick."},
+  {"id": "date", "prompt": "Book me a dentist reminder; ask me which day and time works."},
+  {"id": "rank", "prompt": "Help me rank these goals for next quarter: ship Nacre beta, finish AWS cert, observatory upgrade, Voicebar release."},
+  {"id": "form", "prompt": "I want to plan a weekend trip. Ask me the destination, the number of guests and my budget."},
+  {"id": "steps", "prompt": "Show me the steps to migrate my Fastmail rules to sieve, and I'll tell you when each is done."},
+  {"id": "approve", "prompt": "Propose a plan to clean up my Downloads folder and let me approve or drop each step."},
+  {"id": "slider", "prompt": "How warm should I set the thermostat tonight? Let me adjust it."},
+  {"id": "multi", "prompt": "Which of these should go in my morning briefing: weather, calendar, PR reviews, mail digest, solar output?"},
+  {"id": "compare", "prompt": "Compare three e-readers for me and let me pick one to buy later."},
+  {"id": "confirm", "prompt": "I want to delete all newsletters older than a year from my mail. Ask me to confirm first."}
+]

@@ -12,14 +12,8 @@ export const A2UI_FUNCTIONS = ['searchContacts', 'freeBusy', 'revalidateSlot'] a
 export type A2uiFunction = typeof A2UI_FUNCTIONS[number]
 
 /** Custom components the app draws, in the order the instructions list them. */
-export const A2UI_COMPONENTS = [
-  'Comparison', 'Steps', 'Choice', 'Chart', 'Flow', 'Sketch', 'Brief', 'Sources',
-  'PlanReview', 'TextDiff', 'Confirm', 'Drafts',
-  'RangeSlider', 'Stepper', 'Rating', 'Rank', 'Quadrant', 'Allocate', 'Recurrence', 'DateRange',
-  'DecisionMatrix', 'Votes', 'Timeline', 'Entity', 'Verdict',
-  'Task', 'Triage', 'Slots', 'Reminder', 'Timer', 'Light', 'Scenes', 'Briefing', 'PeoplePick',
-  'Canvas',
-] as const
+export const A2UI_COMPONENTS: readonly string[] = [
+]
 
 type Entry = { id: string, component: string, purpose: string, useWhen: string, props: string, actions: string | null }
 
@@ -66,7 +60,7 @@ Use a pi-ui block to show something. Use an a2ui surface when the user has to gi
 
 Format: a fenced block with language a2ui, one A2UI v1.0 JSON message per line, each with "version":"1.0". Usually one createSurface line holds everything:
 ${fence}a2ui
-{"version":"1.0","createSurface":{"surfaceId":"trip_dates","catalogId":"pi.chat/v1","components":[{"id":"root","component":"Column","children":["range","go"]},{"id":"range","component":"DateRange","label":"Travel dates","start":{"@path":"/trip/start"},"end":{"@path":"/trip/end"}},{"id":"go","component":"Button","variant":"primary","child":"go_t","action":{"event":{"name":"trip.dates","context":{"start":{"@path":"/trip/start"},"end":{"@path":"/trip/end"}}}},"checks":[{"condition":{"@call":"required","args":{"value":{"@path":"/trip/start"}}},"message":"Pick a start date"}]},{"id":"go_t","component":"Text","text":"Use these dates"}],"dataModel":{"trip":{"start":"","end":""}}}}
+{"version":"1.0","createSurface":{"surfaceId":"trip_dates","catalogId":"pi.chat/v1","components":[{"id":"root","component":"Column","children":["title","start","go"]},{"id":"title","component":"Text","text":"## When do you leave?"},{"id":"start","component":"DateTimeInput","label":"Departure","enableDate":true,"value":{"@path":"/trip/start"}},{"id":"go","component":"Button","variant":"primary","child":"go_t","action":{"event":{"name":"trip.dates","context":{"start":{"@path":"/trip/start"}}}},"checks":[{"condition":{"@call":"required","args":{"value":{"@path":"/trip/start"}}},"message":"Pick a start date"}]},{"id":"go_t","component":"Text","text":"Use these dates"}],"dataModel":{"trip":{"start":""}}}}
 ${fence}
 Rules:
 - Components are a flat list; the one with id "root" is drawn. Children are ids: "child":"id", "children":["a","b"], or a template {"path":"/items","componentId":"row"} that repeats "row" for each item (inside it, relative paths like {"@path":"name"} read the item).
