@@ -1,5 +1,5 @@
 ## 0. Spikes and contract checks
-- [ ] 0.1 Confirm in `build/pi-contract/.../dist/` how an extension delivers a structured custom message that triggers a turn (D5). Record the API in design.md.
+- [x] 0.1 Confirm how an action reaches the agent as structured input that starts a turn: `AgentSession.sendCustomMessage` with `triggerTurn` and `deliverAs` (pi-coding-agent 1.10.0, recorded in D5, D6 and D11).
 - [ ] 0.2 Add `dev.ynagai.a2ui:a2ui-core` and `a2ui-compose` (pinned) and confirm they resolve with AGP 9.5, Kotlin 2.4 and Compose BOM 2026.12 in CI (`APK modern36` and `APK sideload28`). Add the Apache-2.0 NOTICE.
 - [ ] 0.3 Measure on the configured Chat model: token cost and first-try validity of 10 library surfaces written as `a2ui` against the same content as `pi-ui`.
 
@@ -8,10 +8,11 @@
 - [ ] 1.2 Hook the `a2ui` fence in `PiMarkdownComponents`, next to `pi-ui`. Rows that only update an existing surface render nothing.
 - [ ] 1.3 Add Pi renderers for the basic catalog (Text, Image, Icon, Row, Column, List, Card, Tabs, Modal, Divider, Button, TextField, CheckBox, ChoicePicker, Slider, DateTimeInput). Use only `PiTheme` tokens, `tr()` strings and haptics on commit.
 - [ ] 1.4 Evaluate `@checks` and disable Buttons that fail them.
-- [ ] 1.5 Add `GenUiHost.act()`, the `a2ui.action` command and the receipt collapse. Add the offline-disabled state.
-- [ ] 1.6 Daemon: allow and validate `a2ui.action` and `a2ui.error` in `knowledge-policy.ts`. Deliver actions in `knowledge-extension.mjs`. Write receipts as session entries.
-- [ ] 1.7 Add the fallback card, one `a2ui.error` and a single repair. Enforce the limits from D7.
-- [ ] 1.8 Generate the catalog instructions from `docs/design/genui-library/catalog.json` and teach them next to `pi-ui`.
+- [ ] 1.5 Add `sdk-host/commands/a2ui.mjs` with `a2ui.action` and `a2ui.error`, each calling `sendCustomMessage` with the `deliverAs` rules from D5. Rebuild `host.bundle.mjs` and add contract and runtime tests.
+- [ ] 1.6 Add `GenUiHost.act()`, render `customType: "a2ui.action"` natively as the receipt, rehydrate answered surfaces from those entries on load, and add the offline-disabled state.
+- [ ] 1.7 Daemon: allow and validate `a2ui.action`, `a2ui.error` and `a2ui.call` in `knowledge-policy.ts`, with size limits and catalog-declared names only.
+- [ ] 1.8 Add the fallback card, one `a2ui.error` and a single repair. Enforce the limits from D7.
+- [ ] 1.9 Generate the catalog instructions from `docs/design/genui-library/catalog.json` and teach them next to `pi-ui`.
 
 ## 2. Gen blocks as `pi.chat/v1` components and live updates
 - [ ] 2.1 Wrap Comparison, Steps, Choice, Chart, Flow, Sketch, Brief and Sources as catalog components that reuse their existing composables, each with its typed action.
@@ -23,7 +24,7 @@
 - [ ] 3.1 Inputs: range slider, stepper, rating, ranking (button fallback first), allocation sliders that sum to 100, recurrence picker and date-range picker.
 - [ ] 3.2 Research and brainstorm: decision matrix with weights, 2x2 placement, dot voting, timeline, entity card and fact-check verdict.
 - [ ] 3.3 Assistant: task progress with pause, resume and cancel; email triage; calendar slot picker; reminder and timer cards; smart-home device and scene controls; briefing cards.
-- [ ] 3.4 Agent functions (`callAgentFunction`) for search-as-you-type and free/busy. Settle the frame question from the design's open questions.
+- [ ] 3.4 Agent functions (D11): the `a2ui.call` host command over the `a2ui:call` and `a2ui:result` bus channels with a 3-second timeout, plus read-only Chat extension handlers for contacts search, free/busy and slot revalidation through `retrieval.ts`.
 
 ## 4. Canvas tier
 - [ ] 4.1 Add the `pi.Canvas` summary card and the sheet or canvas-pane host, using `PiWebViewBootstrap.ensureWholeDocumentDraw()`.

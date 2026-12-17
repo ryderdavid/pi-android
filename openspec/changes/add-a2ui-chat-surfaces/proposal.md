@@ -15,7 +15,8 @@ A2UI v1.0 is Google's open protocol for agent-generated native UI. It provides t
 ## Impact
 - Android: a new `app/pi/ui/a2ui/` package (adapter, renderer registry, Pi-themed basic components, composites, receipts, canvas sheet), the fence hook in `PiMarkdownComponents`, and `GenUiHost` extended with typed actions.
 - Dependency: `dev.ynagai.a2ui:a2ui-core` and `a2ui-compose` (Apache-2.0, 0.x), pinned and isolated behind the adapter so the androidx A2UI renderer can replace it once it supports v1.0.
-- Daemon: `knowledge-extension.mjs` (catalog instructions and action delivery) and `knowledge-policy.ts` (allow and validate `a2ui.action` and `a2ui.error`).
+- Host: new thin `sdk-host` commands `a2ui.action` and `a2ui.error`, which call the official `AgentSession.sendCustomMessage`, and `a2ui.call`, which uses the host event bus. These require rebuilding `host.bundle.mjs`, which the daemon also runs.
+- Daemon: `knowledge-extension.mjs` (catalog instructions and read-only agent-function handlers) and `knowledge-policy.ts` (allow and validate the three commands).
 - Protocol: the new commands are additive. Older clients ignore `a2ui` fences, which render as code, and never send the new frames.
 - Unchanged: the SDK envelope, the Code mode pipeline and the `pi-ui` grammar.
 - Design reference: `docs/design/genui-library/` (artboards, `catalog.json`, `RESEARCH.md`).

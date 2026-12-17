@@ -30,6 +30,22 @@ User interaction SHALL reach the agent as a typed `a2ui.action` frame carrying o
 - **WHEN** the transport is disconnected
 - **THEN** actions are disabled and nothing is queued
 
+#### Scenario: Action while the agent is working
+- **WHEN** the owner answers a surface while a turn is streaming
+- **THEN** the action is queued as a follow-up, or as a steer when its component is declared steering, and it is not lost
+
+### Requirement: Agent functions without a model turn
+Agent functions SHALL be answered by read-only host handlers without starting a model turn or writing to the session.
+#### Scenario: Search as you type
+- **WHEN** the owner types into a person picker backed by an agent function
+- **THEN** results update the surface's data model, no turn starts, and nothing is added to the session
+#### Scenario: Undeclared function
+- **WHEN** a surface calls a function name not declared in `pi.chat/v1` or not registered by the Chat extension
+- **THEN** the call is refused with an error and no handler runs
+#### Scenario: Slow source
+- **WHEN** a handler does not answer within 3 seconds
+- **THEN** the picker shows the source as unavailable without inventing results
+
 ### Requirement: On-device validation
 Declarative `@checks` SHALL be evaluated on the device, and a Button with a failing check SHALL be disabled with its message shown.
 #### Scenario: Invalid input
