@@ -591,7 +591,9 @@ internal fun PiSessionViewModel.switchStudio(profile: app.pi.studio.StudioProfil
             fun mark(step: String) = android.util.Log.i("PiStudio", "switch " + step + " +" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms")
             detachCurrentEngine(); mark("detached")
             app.pi.ui.terminal.PiTerminalManager.closeAll()
-            host.shutdown(); mark("shutdown")
+            // Going to another computer session keeps this one connected for the way back.
+            host.shutdown(park = profile != null); mark("shutdown")
+            if (profile == null) host.closeParked()
             resetStateForSystemChange(application); mark("reset")
             _state.update { it.copy(boot = Boot.Idle) }
             result(true)
