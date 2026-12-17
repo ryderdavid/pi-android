@@ -16,10 +16,10 @@
 - [x] 1.9 Generate the catalog instructions from `docs/design/genui-library/catalog.json` and teach them next to `pi-ui`.
 
 ## 2. Gen blocks as `pi.chat/v1` components and live updates
-- [ ] 2.1 Wrap Comparison, Steps, Choice, Chart, Flow, Sketch, Brief and Sources as catalog components that reuse their existing composables, each with its typed action.
-- [ ] 2.2 Stream progressively: apply each line as it arrives, use skeletons with monotonic height, and check that `RowHeightCache` and `TailFollow` hold up during streaming.
-- [ ] 2.3 Apply in-place updates across messages (steps ticking, chart points appended), and add the Live chip above the composer for updating surfaces that are off screen.
-- [ ] 2.4 Add the decision composites: plan review with editable steps, diff accept and reject, type-to-confirm destructive action, and pick-a-draft.
+- [x] 2.1 Wrap Comparison, Steps, Choice, Chart, Flow, Sketch, Brief and Sources as catalog components that reuse their existing composables, each with its typed action.
+- [x] 2.2 Stream progressively: apply each line as it arrives, use skeletons with monotonic height, and check that `RowHeightCache` and `TailFollow` hold up during streaming.
+- [x] 2.3 Apply in-place updates across messages (steps ticking, chart points appended), and add the Live chip above the composer for updating surfaces that are off screen.
+- [x] 2.4 Add the decision composites: plan review with editable steps, diff accept and reject, type-to-confirm destructive action, and pick-a-draft.
 
 ## 3. Input and assistant composites (from the library)
 - [ ] 3.1 Inputs: range slider (native Material 3), stepper, rating, ranking and 2x2 placement (drag only from a grip handle or long-press, a 24 dp scroll gutter, arrow buttons kept for TalkBack), allocation sliders that sum to 100, recurrence picker and date-range picker.

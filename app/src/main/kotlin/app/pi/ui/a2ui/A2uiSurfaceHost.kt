@@ -154,16 +154,22 @@ internal class A2uiSurfaceEnv(
     /** Summary for the next dispatch; set by a renderer just before `scope.dispatch(action)`. */
     var nextSummary: String? = null
     var nextSourceType: String? = null
+    /** Component-declared payload (a composite's answer) merged into the action's context. */
+    var nextOverrides: Map<String, kotlinx.serialization.json.JsonElement>? = null
 
     /** True when a submit control may fire. */
     val canSend: Boolean get() = interactive && connected && !sending
 
     internal fun onMessage(message: RendererToAgentMessage) {
-        val action = message as? ActionMessage ?: return
-        val summary = nextSummary ?: action.userMessage ?: action.name
+        val raw = message as? ActionMessage ?: return
+        val overrides = nextOverrides
+        val action = if (overrides.isNullOrEmpty()) raw else raw.copy(context = JsonObject(raw.context + overrides))
+        val label = nextSummary ?: action.userMessage ?: action.name
+        val summary = if (overrides == null) summarize(label, action.context) else label
         val source = nextSourceType
         nextSummary = null
         nextSourceType = null
+        nextOverrides = null
         dispatchAction(action, summary, source)
     }
 }
@@ -337,3 +343,16 @@ private fun A2uiKeepInput(renderer: A2uiRenderer, surfaceId: String) {
 }
 
 private const val MAX_SAVED_MODEL = 64 * 1024
+
+/** "Send: Ada, 2 guests" — a button's label and the plain values it sends, for the receipt. */
+internal fun summarize(label: String, context: JsonObject): String {
+    val values = context.values.mapNotNull { v ->
+        when (v) {
+            is kotlinx.serialization.json.JsonPrimitive -> v.takeIf { it !is kotlinx.serialization.json.JsonNull }?.content?.takeIf { it.isNotBlank() }
+            is kotlinx.serialization.json.JsonArray -> v.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.joinToString(", ").takeIf { it.isNotBlank() }
+            else -> null
+        }
+    }
+    val text = if (values.isEmpty()) label else "$label: ${values.joinToString(" · ")}"
+    return if (text.length > app.pi.protocol.a2ui.A2uiActions.MAX_SUMMARY) text.take(app.pi.protocol.a2ui.A2uiActions.MAX_SUMMARY - 1) + "…" else text
+}

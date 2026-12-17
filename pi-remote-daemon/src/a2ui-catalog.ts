@@ -13,6 +13,8 @@ export type A2uiFunction = typeof A2UI_FUNCTIONS[number]
 
 /** Custom components the app draws, in the order the instructions list them. */
 export const A2UI_COMPONENTS: readonly string[] = [
+  'Comparison', 'Steps', 'Choice', 'Chart', 'Flow', 'Sketch', 'Brief', 'Sources',
+  'PlanReview', 'TextDiff', 'Confirm', 'Drafts',
 ]
 
 type Entry = { id: string, component: string, purpose: string, useWhen: string, props: string, actions: string | null }
@@ -33,6 +35,11 @@ const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').t
 
 // Components the library documents under another name: the pi-ui `choice` block kept as a component (D4).
 const OWN: Record<string, Pick<Entry, 'purpose' | 'props' | 'actions'>> = {
+  Confirm: {
+    purpose: 'Approve or decline one proposed action, showing exactly what will happen; risk high adds type-to-confirm.',
+    props: 'title; summary; facts[] {label, value}; consequences[]; risk: low|medium|high; phrase (the word to type when risk is high); reversible (bool)',
+    actions: 'confirm.approve {} · confirm.deny {}',
+  },
   Choice: {
     purpose: 'The pi-ui choice block as a component: a short list of options and a Send button.',
     props: 'title; options[] {label, detail?}; multi (bool)',
@@ -43,7 +50,7 @@ const OWN: Record<string, Pick<Entry, 'purpose' | 'props' | 'actions'>> = {
 /** One line per custom component: name, purpose, props, actions. */
 export function componentLines(entries = loadCatalog()): string[] {
   return A2UI_COMPONENTS.map(name => {
-    const e = entryFor(entries, name) ?? OWN[name]
+    const e = OWN[name] ?? entryFor(entries, name)
     if (!e) return `- ${name}`
     const actions = clean(e.actions)
     return `- ${name}: ${clean(e.purpose)} Props: ${clean(e.props)}.${actions && actions !== 'none' ? ` Actions: ${actions}.` : ''}`
@@ -74,7 +81,7 @@ Rules:
 
 Basic components: Text (text, variant caption|body; "# " for a heading), Image (url, description), Icon (name), Row and Column (children, justify, align; weight on children), List (children, direction), Card (child), Tabs (tabs [{title, child}]), Modal (trigger, content), Divider, Button (child, variant default|primary|borderless, action, checks), TextField (label, value, placeholder, variant shortText|longText|number|obscured, checks), CheckBox (label, value), ChoicePicker (label, options [{label, value}], value, variant mutuallyExclusive|multipleSelection, displayStyle checkbox|chips), Slider (label, min, max, steps, value), DateTimeInput (label, value, enableDate, enableTime, min, max).
 
-pi.chat/v1 components (catalogId "pi.chat/v1"); each takes the props listed, bound with @path or literal, plus an action property per action (e.g. "approve":{"event":{"name":"plan.approve","context":{...}}}):
+pi.chat/v1 components (catalogId "pi.chat/v1"); each takes the props listed, literal or bound with @path. An action is a property named after the part of the action name after the dot: plan.approve goes in "approve":{"event":{"name":"plan.approve","context":{}}}. The component adds the values it collects (listed in braces) to the context itself; add your own ids in context if you need them:
 ${componentLines(entries).join('\n')}
 `
 }

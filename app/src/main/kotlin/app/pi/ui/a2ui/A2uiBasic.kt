@@ -159,12 +159,19 @@ internal fun A2uiComponentScope.writeValue(name: String, value: kotlinx.serializ
  * Fires [action] from this component with the receipt line [summary] (D6). Function
  * actions (`openUrl`) run locally; event actions leave the phone through the surface env.
  */
-internal fun A2uiComponentScope.fire(action: Action, summary: String?, env: A2uiSurfaceEnv?, view: android.view.View) {
+internal fun A2uiComponentScope.fire(
+    action: Action,
+    summary: String?,
+    env: A2uiSurfaceEnv?,
+    view: android.view.View,
+    overrides: Map<String, kotlinx.serialization.json.JsonElement>? = null,
+) {
     if (action is Action.Event) {
         if (env == null || !env.canSend) return
         PiTactile.confirm(view)
         env.nextSummary = summary
         env.nextSourceType = component.component
+        env.nextOverrides = overrides
     } else {
         PiTactile.click(view)
     }

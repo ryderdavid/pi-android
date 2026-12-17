@@ -53,6 +53,19 @@ object PiChatCatalog {
      * `A2UI_COMPONENTS` must list the same names (`pi-remote-daemon/test/a2ui.test.ts`).
      */
     val CUSTOM: List<Spec> = listOf(
+        // Phase 2: the Gen blocks as catalog components (D4) and the decision composites.
+        Spec("Comparison", 140, actions = listOf("comparison.pick"), phase = 2),
+        Spec("Steps", 96, actions = listOf("steps.retry", "steps.skip"), phase = 2),
+        Spec("Choice", 120, actions = listOf("choice.submit"), phase = 2),
+        Spec("Chart", 180, actions = listOf("chart.select"), phase = 2),
+        Spec("Flow", 160, actions = listOf("flow.select"), phase = 2),
+        Spec("Sketch", 160, phase = 2),
+        Spec("Brief", 160, phase = 2),
+        Spec("Sources", 48, phase = 2),
+        Spec("PlanReview", 160, actions = listOf("plan.approve", "plan.revise"), phase = 2),
+        Spec("TextDiff", 140, actions = listOf("edit.apply"), phase = 2),
+        Spec("Confirm", 120, actions = listOf("confirm.approve", "confirm.deny"), phase = 2),
+        Spec("Drafts", 160, actions = listOf("draft.use"), phase = 2),
     )
 
     private val byName: Map<String, Spec> = CUSTOM.associateBy { it.name }
