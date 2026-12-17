@@ -183,24 +183,26 @@ internal val LocalA2uiEnv = staticCompositionLocalOf<A2uiSurfaceEnv?> { null }
 /** One surface in its row: live, answered (collapsed), or reopened by Change. */
 @Composable
 internal fun A2uiSurfaceRow(store: A2uiSessionStore, surfaceId: String, closed: Boolean) {
-    val view by store.view.collectAsStateWithLifecycle()
+    // Only this surface's slice of the session view: other surfaces' updates never recompose it.
+    val sliceFlow = remember(store, surfaceId) { store.view.map { surfaceSlice(it, surfaceId) }.distinctUntilChanged() }
+    val view by sliceFlow.collectAsStateWithLifecycle(remember(store, surfaceId) { surfaceSlice(store.view.value, surfaceId) })
     val connected by store.connected.collectAsStateWithLifecycle()
     val host = LocalGenUiHost.current
     val renderer = store.renderer
-    val receipt = view.receipts.answered[surfaceId]
+    val receipt = view.receipt
     val changingId = store.changing[surfaceId]
     val reopened = receipt != null && changingId == receipt.id
     // Live controls (a task, a timer, a light) stay drawn after each action; questions collapse (D6).
-    val persistent = PiChatCatalog.spec(view.fold.rootTypes[surfaceId] ?: "")?.live == true
-    val sending = surfaceId in view.sending && !persistent
+    val persistent = PiChatCatalog.spec(view.rootType ?: "")?.live == true
+    val sending = view.sending != null && !persistent
     val answered = receipt != null && !reopened && !persistent
-    val env = remember(surfaceId, answered, connected, sending, view.sendFailed[surfaceId], view.toolUrls, reopened, receipt?.id) {
+    val env = remember(surfaceId, answered, connected, sending, view.sendFailed, view.toolUrls, reopened, receipt?.id) {
         A2uiSurfaceEnv(
             surfaceId = surfaceId,
             interactive = !answered && !sending,
             connected = connected,
             sending = sending,
-            sendFailed = view.sendFailed[surfaceId],
+            sendFailed = view.sendFailed,
             toolUrls = view.toolUrls,
             abort = { store.abort() },
             agent = store,
@@ -223,12 +225,12 @@ internal fun A2uiSurfaceRow(store: A2uiSessionStore, surfaceId: String, closed: 
         A2uiAnsweredHeader(
             renderer = renderer,
             surfaceId = surfaceId,
-            summary = view.sending[surfaceId] ?: receipt?.summary.orEmpty(),
+            summary = view.sending ?: receipt?.summary.orEmpty(),
             sending = sending,
         )
         return
     }
-    val minHeight = PiChatCatalog.minHeightDp(view.fold.rootTypes[surfaceId]).dp
+    val minHeight = PiChatCatalog.minHeightDp(view.rootType).dp
     A2uiKeepInput(renderer, surfaceId)
     CompositionLocalProvider(LocalA2uiEnv provides env) {
         A2uiSurfaceBody(
@@ -243,6 +245,18 @@ internal fun A2uiSurfaceRow(store: A2uiSessionStore, surfaceId: String, closed: 
         }
     }
 }
+
+@Immutable
+private data class SurfaceSlice(
+    val receipt: A2uiActions.Receipt?,
+    val rootType: String?,
+    val sending: String?,
+    val sendFailed: String?,
+    val toolUrls: Set<String>,
+)
+
+private fun surfaceSlice(v: A2uiStoreView, id: String) =
+    SurfaceSlice(v.receipts.answered[id], v.fold.rootTypes[id], v.sending[id], v.sendFailed[id], v.toolUrls)
 
 /** Change on a receipt (D6): reopen the surface with the earlier answer filled in. */
 internal fun A2uiSessionStore.reopen(receipt: A2uiActions.Receipt) {
