@@ -104,6 +104,15 @@ internal fun ChatTopBar(
     onOpenSources: () -> Unit = {},
 ) {
     var commandCenterOpen by remember { mutableStateOf(false) }
+    // A swipe up from the composer opens the same sheet as the ⋯ button.
+    val commandCenterRequest = ChatCommandCenterRequests.count.intValue
+    val commandCenterSeen = remember { androidx.compose.runtime.mutableIntStateOf(commandCenterRequest) }
+    androidx.compose.runtime.LaunchedEffect(commandCenterRequest) {
+        if (commandCenterRequest != commandCenterSeen.intValue) {
+            commandCenterSeen.intValue = commandCenterRequest
+            commandCenterOpen = true
+        }
+    }
     val palette = PiTheme.palette
     val wideScreen = LocalConfiguration.current.screenWidthDp >= 520
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -1039,4 +1048,10 @@ private fun SheetHairline() {
         thickness = PiSpacing.hairlineThin,
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
     )
+}
+
+/** Lets the composer ask the top bar to open its command sheet without threading a callback through ChatBody. */
+internal object ChatCommandCenterRequests {
+    val count = androidx.compose.runtime.mutableIntStateOf(0)
+    fun open() { count.intValue++ }
 }

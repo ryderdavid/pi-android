@@ -46,7 +46,7 @@ import kotlinx.coroutines.flow.update
  *
  * pi answers `cancelled` when an extension vetoes it.
  */
-internal fun PiSessionViewModel.newSessionImpl() {
+internal fun PiSessionViewModel.newSessionImpl(quiet: Boolean = false) {
     // **引擎还没 attach 时，这一次点击排到 attach 之后重放，而不是交给 `call` 的未就绪分支。**
     //
     // 用户原话：「我新建对话，点第一下新建不了，再点第二下。」根因就是这个窗口：`Boot.Idle`
@@ -59,10 +59,11 @@ internal fun PiSessionViewModel.newSessionImpl() {
     // 2026-09-23 补：当时 [parkUntilAttached] 判的是 `session` 而 `call` 判的是 `api`，
     // 两个字段在引擎死亡那条路上是**反序**置空的，所以窗口只是变窄、没有关掉（用户的新读数
     // 是「点 1 次、2 次、3 次」）。现在两者判同一个字段，见 [parkUntilAttached] 的 KDoc。
-    if (parkUntilAttached { newSession() }) {
+    if (parkUntilAttached { newSession(quiet) }) {
         // **排队也要看得见。** 会话列表那枚「＋ 新建会话」点完就关掉覆盖层（`onOpenChat`），
         // 用户落在对话页上；没有这句话，他看到的还是「点了没反应」—— 那正是这次要消灭的形状。
-        pushNotice(tr("引擎还在启动：新建会话已经排队，启动完成后会立刻执行。", "Engine is starting: new session queued and will open once ready."), Notice.Tone.Info)
+        // `quiet`: the Chat | Code switch asks for a fresh session itself; the user did not tap "new".
+        if (!quiet) pushNotice(tr("引擎还在启动：新建会话已经排队，启动完成后会立刻执行。", "Engine is starting: new session queued and will open once ready."), Notice.Tone.Info)
         requestNav(NavRequest.Chat)
         return
     }

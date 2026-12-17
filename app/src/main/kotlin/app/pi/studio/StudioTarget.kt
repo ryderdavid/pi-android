@@ -54,7 +54,9 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
     var options by remember { mutableStateOf<List<Workspace>?>(null) }
     var busy by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf(false) }
-    val token=secret.ifBlank { stored?.takeIf { it.endpoint==origin }?.token.orEmpty() }
+    // Read at call time: the auto-connect below runs before the next recomposition, when a
+    // value computed during composition would still be the empty pre-load token.
+    fun token() = secret.ifBlank { stored?.takeIf { it.endpoint==origin }?.token.orEmpty() }
     fun switch(profile:StudioProfile?) {
         if (vm.isTurnRunning()) { error=true; return }
         busy=true
@@ -67,7 +69,7 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
         if (chat && vm.isTurnRunning()) { error = true; return }
         busy = true
         error = false
-        val profile = StudioProfile(origin, token, CHAT_WORKSPACE)
+        val profile = StudioProfile(origin, token(), CHAT_WORKSPACE)
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
@@ -92,7 +94,7 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
         if (chooseFolder && stored != null) connect(false)
     }
 
-    val canConnect = !busy && token.isNotBlank() && origin.isNotBlank()
+    val canConnect = !busy && token().isNotBlank() && origin.isNotBlank()
     var filter by remember { mutableStateOf("") }
     val palette = PiTheme.palette
     PiDialog(onDismissRequest = { if (!busy) onDismiss() }) {
@@ -123,7 +125,7 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
                 Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.composerChipGap)) {
                     matches.forEachIndexed { index, workspace ->
                         PiCardGroupRow(PiCardGroupPosition.of(index, matches.size), Modifier.fillMaxWidth(),
-                            enabled = !busy, onClick = { switch(StudioProfile(origin, token, workspace.id)) }) {
+                            enabled = !busy, onClick = { switch(StudioProfile(origin, token(), workspace.id)) }) {
                             Text(workspace.name, style = PiType.rowTitle,
                                 color = if (stored?.workspace == workspace.id) palette.accent else palette.text)
                         }

@@ -2365,6 +2365,33 @@ internal fun ChatBody(
                             null
                         }
                     }
+                    // Swipe up on the composer opens the command sheet (same as ⋯). Main pass, so a
+                    // multi-line draft that scrolls consumes the drag first and nothing opens.
+                    val composerSwipePx = with(density) { 56.dp.toPx() }
+                    Box(
+                        Modifier.pointerInput(composerSwipePx) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Main)
+                                    if (event.changes.size > 1) return@awaitEachGesture
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                                    if (!change.pressed || change.isConsumed) return@awaitEachGesture
+                                    val dx = change.position.x - down.position.x
+                                    val dy = change.position.y - down.position.y
+                                    if (dy > 0f && dy > viewConfiguration.touchSlop) return@awaitEachGesture
+                                    if (-dy >= composerSwipePx && -dy > abs(dx) * 1.6f) {
+                                        change.consume()
+                                        focus.clearFocus(force = true)
+                                        keyboard?.hide()
+                                        chatSwipeHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        ChatCommandCenterRequests.open()
+                                        return@awaitEachGesture
+                                    }
+                                }
+                            }
+                        },
+                    ) {
                     Composer(
                         draft = draft,
                         onPickAttachment = stableOnPickAttachment,
@@ -2409,6 +2436,7 @@ internal fun ChatBody(
                         transcriptEmpty = emptyTranscript,
                         onOpenSources = stableOnOpenSources,
                     )
+                    }
                 }
 
                 // 官方 widgetContainerBelow（placement == "belowEditor"）：默认直接显示，支持一键收纳，软键盘弹起时平滑让位。

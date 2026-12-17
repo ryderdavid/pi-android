@@ -1590,7 +1590,7 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
 
     // --------------------------------------------------------- session actions
 
-    fun newSession() = newSessionImpl()
+    fun newSession(quiet: Boolean = false) = newSessionImpl(quiet)
     fun deleteSession(summary: SessionSummary) = deleteSessionImpl(summary)
     fun switchSession(summary: SessionSummary) = switchSessionImpl(summary)
     fun forkSessionToCurrentWorkspace(summary: SessionSummary) = forkSessionToCurrentWorkspaceImpl(summary)
