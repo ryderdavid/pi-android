@@ -40,6 +40,8 @@ import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiSegmentedControl
 import app.pi.ui.components.PiType
 import app.pi.ui.switchStudio
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.viewModelScope
 import app.pi.studio.chat.awaitAttached
 import app.pi.studio.chat.switchStudioAwait
@@ -166,19 +168,28 @@ internal fun StudioWelcomeMode() {
         color = palette.muted,
         textAlign = TextAlign.Center,
     )
-    if (chat) {
+    // Always laid out, so the logo, greeting and switch sit in the same place in both modes; in Code
+    // the starters only fade out.
+    val startersAlpha by androidx.compose.animation.core.animateFloatAsState(if (chat) 1f else 0f, label = "starters")
+    run {
         Spacer(Modifier.height(18.dp))
         FlowRow(
+            modifier = Modifier
+                .graphicsLayer { alpha = startersAlpha }
+                .then(if (chat) Modifier else Modifier.clearAndSetSemantics { }),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             PiChip(tr("比较方案", "Compare options"), {
+                if (!chat) return@PiChip
                 StudioPendingDraft.text.value = tr("把这几个方案并排比较，并推荐一个：", "Compare these options side by side and recommend one: ")
             }, leadingIcon = PiIcons.Compare)
             PiChip(tr("画个流程", "Sketch a flow"), {
+                if (!chat) return@PiChip
                 StudioPendingDraft.text.value = tr("把这个流程一步步画出来：", "Sketch the flow, step by step, for ")
             }, leadingIcon = PiIcons.Network)
             PiChip(tr("规划构建", "Plan a build"), {
+                if (!chat) return@PiChip
                 StudioPendingDraft.text.value = tr("帮我规划怎么实现：", "Help me plan how to build ")
             }, leadingIcon = PiIcons.Checklist)
         }
