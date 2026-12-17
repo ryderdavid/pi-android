@@ -116,7 +116,12 @@ internal fun StudioWelcomeMode() {
                 picking = saved != null
                 return@launch
             }
-            vm.switchStudio(StudioProfile(saved.endpoint, saved.token, workspace)) { busy = false }
+            // The switch sits on an empty chat, so it means "start here": the daemon would otherwise
+            // reattach the other mode's last live session and drop the user into an old conversation.
+            vm.switchStudio(StudioProfile(saved.endpoint, saved.token, workspace)) { ok ->
+                busy = false
+                if (ok) vm.newSession(quiet = true)
+            }
         }
     }
 
