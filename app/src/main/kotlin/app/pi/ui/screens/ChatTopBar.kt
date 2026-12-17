@@ -1,6 +1,7 @@
 package app.pi.ui.screens
 
 import androidx.compose.ui.graphics.graphicsLayer
+import app.pi.ui.components.piAccentOrb
 import app.pi.ui.components.PiTactile
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.BorderStroke
@@ -284,14 +285,8 @@ internal fun ChatTopBar(
                     .padding(start = 8.dp)
                     .size(42.dp)
                     .piPressScale(newInteraction, pressedScale = PiMotion.pressScale)
-                    // Same lit-edge ceramic surface as the filled buttons, at the capsules' floating depth.
-                    .piSurface(
-                        depth = PiDepth.Floating,
-                        shape = CircleShape,
-                        containerColor = palette.accent,
-                        shadowColor = palette.accent,
-                        borderColor = androidx.compose.ui.graphics.lerp(palette.accent, Color.Black, 0.22f).copy(alpha = 0.45f),
-                    )
+                    // The send button's own surface, so the two round blue actions match.
+                    .piAccentOrb(palette.accent, PiTheme.isDark)
                     .clickable(interactionSource = newInteraction, indication = null, role = Role.Button) {
                         hideIme()
                         onAction(ChatAction.NewSession)
