@@ -775,10 +775,13 @@ class PiEngineHost(private val appContext: Context) {
 
     private suspend fun bootStudio(settings: app.pi.studio.StudioSettings): Boot {
         var pending: PiEngineSession? = null
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        fun mark(step: String) = android.util.Log.i("PiStudio", "boot " + step + " +" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms")
         return try {
             val profile = requireNotNull(settings.load())
             val api = profile.api()
             api.health()
+            mark("health")
             val previous = settings.sessionId(profile)
             val id = try {
                 api.session(profile.workspace, previous)
@@ -786,18 +789,24 @@ class PiEngineHost(private val appContext: Context) {
                 if (previous == null || e.status != 404) throw e
                 api.session(profile.workspace)
             }
+            mark("session")
             val transport = app.pi.remote.RemoteTailscaleTransport(api, profile.workspace, id)
             val engine = PiEngineSession(transport, scope)
             pending = engine
             engine.start()
+            mark("engineStart")
             transport.connect(restore = previous == id)
+            mark("connectCalled")
             kotlinx.coroutines.withTimeout(30_000L) {
                 check(transport.status.first {
                     it == app.pi.remote.Link.LIVE || it == app.pi.remote.Link.ENDED
                 } == app.pi.remote.Link.LIVE)
             }
+            mark("live")
             engine.startHost(app.pi.host.OpenArgs(continueRecent = true))
+            mark("startHost")
             engine.awaitHandshake(30_000L).getOrThrow()
+            mark("handshake")
             settings.rememberSession(profile, id)
             publish(engine)
             Boot.Ready(engine)

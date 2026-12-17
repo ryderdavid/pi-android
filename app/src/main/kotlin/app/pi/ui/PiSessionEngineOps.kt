@@ -587,10 +587,12 @@ internal fun PiSessionViewModel.switchStudio(profile: app.pi.studio.StudioProfil
             withContext(Dispatchers.IO) {
                 if (profile == null) settings.selectLocal() else settings.selectRemote(profile)
             }
-            detachCurrentEngine()
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            fun mark(step: String) = android.util.Log.i("PiStudio", "switch " + step + " +" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms")
+            detachCurrentEngine(); mark("detached")
             app.pi.ui.terminal.PiTerminalManager.closeAll()
-            host.shutdown()
-            resetStateForSystemChange(application)
+            host.shutdown(); mark("shutdown")
+            resetStateForSystemChange(application); mark("reset")
             _state.update { it.copy(boot = Boot.Idle) }
             result(true)
         } catch (e: Exception) {
