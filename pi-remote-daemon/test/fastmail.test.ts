@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { Heartbeat } from '../src/heartbeat.ts'
 import assert from 'node:assert/strict'
 import { fastmailItems,sourceProblem } from '../src/fastmail.ts'
 import { schema } from '../src/config.ts'
@@ -20,7 +21,7 @@ test('empty mail and calendar arrays produce no results, errors cannot become br
 test('mail results retain per-message citations, omit recipients and suppress drafts',()=>{
   const envelope={id:'message1',from:[{name:'Reader',email:'omitted@example.com'}],subject:'Book\n club',
     to:[{name:'Hidden'}],replyTo:[{email:'private@example.com'}],receivedAt:'2026-12-16T17:00:00Z',preview:'Next meeting'}
-  assert.deepEqual(fastmailItems('mail',JSON.stringify([envelope,{...envelope,keywords:{$draft:true}}])),
+  assert.deepEqual(fastmailItems('mail',JSON.stringify([envelope,{...envelope,isDraft:true},{...envelope,keywords:{$draft:true}}])),
     [{title:'Book club',text:'Reader · 2026-12-16T17:00:00Z\nNext meeting',citation:'Fastmail · message1'}])
   assert.equal(fastmailItems('mail',JSON.stringify(Array(20).fill(envelope))).length,5)
 })
@@ -42,7 +43,7 @@ test('provider failures are classified with fixed public codes only',()=>{
   assert.equal(sourceProblem('notes',Error('401')),'unavailable')
 })
 
-test('local Fastmail MCP via authenticated Studio API reports only safe response types',
+test('Fastmail MCP via authenticated Studio API reports only safe response types',
   {skip:process.env.STUDIO_CHECK_FASTMAIL!=='1'&&process.env.STUDIO_REQUIRE_FASTMAIL!=='1'},async t=>{
   const root=await mkdtemp(join(tmpdir(),'studio-fastmail-'))
   const config=schema.parse({codeRoot:root,knowledgeRoot:root,watchedProjects:[],bearerToken:randomBytes(32).toString('hex')})
@@ -66,4 +67,28 @@ test('local Fastmail MCP via authenticated Studio API reports only safe response
     }
   }
   if(process.env.STUDIO_REQUIRE_FASTMAIL==='1')assert.equal(unavailable.length,0,'Live provider unavailable: '+unavailable.join(', '))
+})
+
+test('hosted events preserve the time zone without retaining attendees',()=>{
+  const event={id:'event1',title:'Book club',start:'2026-12-20T15:00:00',timeZone:'America/Phoenix',
+    participants:[{email:'private@example.com'}]}
+  const [row]=fastmailItems('calendar',JSON.stringify([event]))
+  assert.equal(row.text,'2026-12-20T15:00:00 · America/Phoenix')
+  assert.equal(row.citation,'Fastmail Calendar · event1 · 2026-12-20T15:00:00')
+})
+
+test('live Fastmail watchers complete without exposing private results',
+  {skip:process.env.STUDIO_REQUIRE_FASTMAIL!=='1',timeout:90000}, async t=>{
+    const root=await mkdtemp(join(tmpdir(),'studio-provider-watch-'))
+    t.after(()=>rm(root,{recursive:true,force:true}))
+    const feed=new Heartbeat(schema.parse({knowledgeRoot:root,watchedProjects:[],bearerToken:randomBytes(32).toString('hex'),
+      briefings:{calendar:true,mailQueries:['PiStudio-Integration-Check-0D791D6B']}}))
+    await feed.scanSources()
+    assert.deepEqual(feed.unavailable,[])
+    const cards=await feed.list()
+    for(const card of cards){
+      const {seed}=await feed.change(card.id,'opened')
+      assert.ok(seed?.includes('Fastmail'))
+    }
+    t.diagnostic(cards.some(c=>c.category==='calendar')?'Calendar seed verified':'Calendar returned an empty range')
 })

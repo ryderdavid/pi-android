@@ -930,7 +930,7 @@ private fun EmptyFileBody(fileName: String) {
 // ------------------------------------------------------------------ Code / Text Viewer ----
 
 @Composable
-private fun CodeBody(
+internal fun CodeBody(
     opened: WorkspaceOpen.Text,
     path: String,
     initialLine: Int?,

@@ -49,6 +49,10 @@ async function issues(config:Config,cwd:string,prepared?:Prepared){
 }
 
 async function revision(cwd:string){
+  // A plain folder can be nested under another checkout. Never attribute its
+  // parent's branch, commits or tags to the selected workspace.
+  const marker=await lstat(join(cwd,'.git')).catch(()=>null)
+  if(!marker||(!marker.isDirectory()&&!marker.isFile()))return null
   const git=async(...args:string[])=>(await run('/usr/bin/git',['--no-optional-locks','-c','core.fsmonitor=false',
     '-C',cwd,...args],{timeout:6000,maxBuffer:262144})).stdout.trim()
   const branch=await git('branch','--show-current')

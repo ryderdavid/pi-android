@@ -1,16 +1,19 @@
 # Pi Studio · Android remote fork
 
-Updated 2026-12-16 16:21 MST (America/Phoenix)
+Updated 2026-12-16 20:03 MST (America/Phoenix)
 
 ## Current milestone
 
-Track 2, [Knowledge and Projects](openspec/changes/add-knowledge-projects/), is in development under Beads personal-swba.3. The earlier [Studio transport](openspec/changes/add-remote-mac-studio-transport/) passed the emulator checks in personal-swba.2. Both changes passed strict OpenSpec validation. Epic personal-swba tracks the roadmap. [Setup and operations](docs/pi-studio.md).
+Track 2, [Knowledge and Projects](openspec/changes/add-knowledge-projects/), has a deployed preview under Beads personal-swba.3 and personal-swba.8. The earlier [Studio transport](openspec/changes/add-remote-mac-studio-transport/) passed the emulator checks in personal-swba.2. Both changes passed strict OpenSpec validation. Epic personal-swba tracks the roadmap. [Setup and operations](docs/pi-studio.md).
 
-**Deployed** — pi.mac 0.4.3-studio.1 (23), target SDK 28, alongside the owner's original app.pi. [Signed build 23](build/verified/Pi-Studio-sideload28-23.apk) SHA-256 `1fbe40bc915d4f2af6db1c33a49800cb6200bc96626b850920eaebc39a136349`. Mac Studio launchd service com.pi.remote-daemon uses loopback 4173 behind Tailscale Serve 8455. Its live process and the phone still run Track 1. No GitHub publication.
+**Deployed** — [Pi Studio 0.4.3-studio.2, build 24](build/verified/Pi-Studio-sideload28-24.apk), target SDK 28, package pi.mac. SHA-256 `b472a95b2991702fe045d0ebd55a999bd444e3a4b859b9a2ee1fc6fb12599a6a`. The Fold8 installed it in place at 20:02:15 MST. First-install time and original app.pi path were unchanged. The on-device APK digest matched. The phone UI remains with the owner.
 
-**Development only** — The offline correction, in-app porcelain emblem and Knowledge UI are in the local debug sources. These have not been signed for deployment. Leave phone UI and physical Fold8 testing to the owner. Keep personal credentials out of source and evidence.
+**Mac rollout** — Tailscale Serve 8455 points to loopback 4174. The one-login com.pi.remote-daemon.roll24 job runs the new daemon. The older process retains its four sessions and idle shell on 4173. Its original LaunchAgent will read the updated 4174 configuration on next login. No other Serve routes changed. [Operations and rollback](docs/pi-studio.md#build-24-rolling-upgrade).
 
 ## Verified milestones
+
+- Build 24, personal-swba.8. Verified the existing private signing identity, target SDK, runtime payloads, PTY and all three launcher layers. A clean foldable emulator paired build 23 with a disposable Mac host and upgraded to the exact signed APK. It retained the pairing, opened the reader project and Knowledge briefing, preserved an open file across folding and restored search navigation. The isolated listener and emulator were removed. 18 daemon checks passed including a real two-process SDK/terminal reattachment. Production returned unauthenticated 401, authenticated 200, authenticated WSS, two briefing cards and live Fastmail and calendar success. 19 private listeners remained.
+
 
 - Baseline personal-swba.1. [Upstream revision](https://github.com/ryderdavid/pi-android/commit/060aa9549de780c31d07aa7d6e7c0fc37eaa57ac) v0.4.3 built with -Ppi.targetSdk=28. A 6 GiB Gradle heap with in-process Kotlin worked around the original 768 MiB compiler heap. Hash-pinned sideload28 assets restored all 40 runtime inputs. Equal-width pi.mac is necessary for native Termux paths.
 - Local branch feature/pi-studio, commits 4d447271 (transport), 2d0d7faa (Git regression), 05c8c8ff (launcher). The authenticated changes API returned the actual feature branch and version diff. Separate test covered spaces and newlines in filenames. Pi SDK 1.10.0 passed its contract and 408 upstream behavior checks. Earlier JVM runs covered 270 protocol tests and 2 remote transport tests.
@@ -27,10 +30,19 @@ Track 2, [Knowledge and Projects](openspec/changes/add-knowledge-projects/), is 
 
 - Fastmail integration checks. The Mac's existing MCP uses JSON arrays for JMAP mail and CalDAV events. Decode per-item citations, omit participant and recipient lists, and suppress empty result arrays. StudioLab paired over a separate Tailscale endpoint and showed zero unread cards, two unavailable watchers, separate mail and calendar messages, and cleared the error after a source change. The test listener was removed. Production returned HTTP 200 with four sessions. All 255 Android app tests, 3 transport tests and 16 host checks passed including error handling. The separate live success requirement failed for both providers.
 
+- Ceramic review, personal-swba.7. Reviewed the 43 historical gallery captures and rejected the original reader, status, handoff and source chrome. The application compiles the fork’s ceramic UI with its existing internal components. The separate model module no longer depends on Compose. Reused the dual-capsule chat header, message block, Send button, dialogs, sheet, grouped folder rows and code viewer. Corrected lost sheet state after a fold. The target picker explains Mac folders and offers a filter.
+- Fastmail follow-up, personal-swba.3. Explicit owner authorization covered Studio’s Fastmail connection. The hosted adapter uses the dedicated 1Password Connect item and a non-secret provider selector. The existing shared bridge was left alone. Both live searches and a cited calendar seed passed. StudioLab confirmed the empty synthetic mail search and a cited calendar result without screen captures of private data.
+- Final debug pass. APK package pi.mac, target 28 confirmed with aapt. 257 app and 3 transport tests passed. The 17 non-repository daemon checks passed with Fastmail, GitHub and Exa enabled. Strict OpenSpec validation passed for both active changes. Verified mode round trip with web results and an open remote document, code preview at both widths, keyboard draft, dark mode, folder selection UI, and a write-free handoff preview. The sheet restored its real Beads rows and copied OpenSpec proposal in both directions on a 1080 × 2424 / 2076 × 2152 foldable emulator. The isolated listener was retired. Production health was 200 with four sessions and 19 existing routes.
+
 ## Open acceptance gates
 
-Fastmail MCP rejected mail authorization and lacks CalDAV configuration. No Fastmail credential changes were made. The Mac needs a working mail/calendar provider before that part of Track 2 can be accepted. The calendar watcher also needs an end-to-end check. No active production session should be interrupted. Track 3 (personal-swba.4) awaits the Track 2 gate. GitHub Actions and owner physical posture checks remain unverified.
+Production mail and calendar retrieval passed. The shared legacy MCP credentials were left unchanged. The current session disallows Git operations, so changes since the prior milestone remain uncommitted. Track 3 (personal-swba.4), CI, owner hardware checks, a login-cycle check and full roadmap acceptance remain open. No GitHub publication. [Ceramic integration design](openspec/changes/add-knowledge-projects/design.md).
+
 
 ## Evidence
 
 Private work directory ~/Documents/Codex/2026-12-16-https-drive-google-com-drive-folders holds Pi-Studio-acceptance.html with 43 captures, sources/01.txt to 03.txt, baseline-pristine.log, sdk-tests.log, stream-result.log, eviction.log, git-changes.log, release1.log, release-icon.log, offline-fix.log, knowledge-host.log, shell2.log, pair-shell2.log, shell-final-host.log, handoff-debug.log, promotion-host.log, watchers.log, sources-host.log sources-android.log, provider-android.log, provider-check.log and provider-acceptance.log.
+
+The same private folder contains Pi-Studio-ceramic-review.html with 13 visual comparisons, ceramic1.log through ceramic4.log, fastmail-live.log and ceramic-host.log. The earlier gallery records the original provider failure and superseded UI.
+
+Build 24 evidence in the same directory includes deploy24-release.log, deploy24-host.log, deploy24-production.log, deploy24-avd-before.log, deploy24-avd-after.log, deploy24-install.log, deploy24-after.log and deploy24-*.png. The private lab showed a sample project and no production credentials.

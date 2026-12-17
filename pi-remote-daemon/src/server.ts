@@ -1,3 +1,4 @@
+import type { PreviousSessions } from './previous-sessions.ts'
 import Fastify from 'fastify'
 import websocket from '@fastify/websocket'
 import { registerHandoff, worktreeRoot, preparedProjects, projectRecord } from './handoff.ts'
@@ -50,7 +51,7 @@ async function changes(cwd:string) {
   return {branch,files,diff}
 }
 
-export async function buildServer(config:Config) {
+export async function buildServer(config:Config,previous?:PreviousSessions) {
   const version = JSON.parse(await readFile(join(config.piDir,'package.json'),'utf8')).version
   if (version!=='1.10.0') throw Error('Expected Pi SDK 1.10.0')
   const app = Fastify({logger:false,bodyLimit:65536})
@@ -113,6 +114,7 @@ export async function buildServer(config:Config) {
     const cwd=await workspace(config,workspaceId)
     let session: Session
     if(sessionId){
+      if(previous&&!sessions.has(sessionId))return previous.request(sessionId,'POST',workspaceId)
       session=requireSession(sessionId)
       if(session.cwd!==cwd || session.workspace!==workspaceId)throw fail(409)
     } else {
@@ -124,14 +126,25 @@ export async function buildServer(config:Config) {
     }
     return {sessionId:session.id,active:true,headSeq:session.replay.head}
   })
-  app.get('/api/v1/sessions/:id/history',async req=>requireSession(idSchema.parse(req.params).id).snapshot())
+  app.get('/api/v1/sessions/:id/history',async req=>{
+    const {id}=idSchema.parse(req.params)
+    if(previous&&!sessions.has(id))return previous.request(id,'GET')
+    return requireSession(id).snapshot()
+  })
   app.delete('/api/v1/sessions/:id',async (req,reply)=>{
-    requireSession(idSchema.parse(req.params).id).stop()
+    const {id}=idSchema.parse(req.params)
+    if(previous&&!sessions.has(id))await previous.request(id,'DELETE')
+    else requireSession(id).stop()
     return reply.code(204).send()
   })
   app.get('/ws/v1/sessions/:id',{websocket:true},(socket,req)=>{
     const parsed=z.object({afterSeq:z.coerce.number().int().safe().nonnegative().default(0)}).safeParse(req.query)
-    const session=sessions.get((req.params as {id:string}).id)
+    const {id}=req.params as {id:string}
+    const session=sessions.get(id)
+    if(!session&&previous&&parsed.success){
+      void previous.attach(id,parsed.data.afterSeq,socket).catch(()=>socket.terminate())
+      return
+    }
     if(!session || session.closed) return socket.close(4004,'Session unavailable')
     if(!parsed.success) return socket.close(1008,'Invalid cursor')
     session.attach(socket,parsed.data.afterSeq)

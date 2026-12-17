@@ -5,11 +5,18 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.*
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import app.pi.ui.components.*
+import app.pi.ui.theme.PiSpacing
+import app.pi.ui.theme.PiTheme
+import app.pi.ui.screens.FloatingTopCapsule
+import app.pi.ui.screens.FloatingCapsuleIcon
+import app.pi.knowledge.StudioModeControl
+import app.pi.knowledge.projectLabel
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,6 +29,9 @@ import app.pi.ui.PiSessionViewModel
 import app.pi.ui.screens.SessionChangesSheet
 import app.pi.ui.screens.ProjectFile
 import app.pi.ui.screens.WorkspaceFiles
+import app.pi.ui.screens.WorkspaceOpen
+import app.pi.ui.screens.CodeBody
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.*
@@ -42,14 +52,15 @@ internal fun targetSubtitle(local: String?): String? {
         if (offline) { delay(3500); prompt = true } else prompt = false
     }
     if (prompt && offline) {
-        AlertDialog(onDismissRequest = { prompt = false },
-            title = { Text(tr("正在重新连接 Mac Studio","Reconnecting to Mac Studio")) },
-            text = { Text(tr("正在恢复远程会话。也可选择本机运行，新命令不会自动转发。",
-                "Pi is restoring your remote session. You can switch to this device. Commands stay on the target you chose.")) },
-            confirmButton = { StudioTarget() },
-            dismissButton = { TextButton(onClick = { prompt = false }) { Text(tr("等待","Keep waiting")) } })
+        PiDialog(onDismissRequest = { prompt = false }) {
+            PiDialogTitle(tr("正在重新连接 Mac Studio","Reconnecting to Mac Studio"))
+            PiDialogBody(tr("正在恢复远程会话。也可选择本机运行，新命令不会自动转发。",
+                "Pi is restoring your remote session. Commands stay on the target you chose."))
+            StudioTarget()
+            PiDialogActions { PiDialogAction(tr("等待","Keep waiting"), { prompt = false }, false) }
+        }
     }
-    return "Mac Studio · " + transport.workspace.removePrefix("repo:") +
+    return "Mac Studio · " + projectLabel(transport.workspace) +
         if (offline) tr(" · 重新连接"," · reconnecting") else ""
 }
 
@@ -57,9 +68,10 @@ internal fun targetSubtitle(local: String?): String? {
 internal fun StudioFiles(padding: PaddingValues, model: PiSessionViewModel, onBack: () -> Unit) {
     val transport = activeStudio()
     if (transport == null) {
-        Column(Modifier.padding(padding).padding(16.dp)) {
-            TextButton(onClick = onBack) { Text(tr("返回","Back")) }
-            Text(tr("Mac Studio 未连接","Mac Studio is disconnected"))
+        Column(Modifier.padding(padding).padding(PiSpacing.pageHorizontal),
+            verticalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
+            PiTextAction(tr("返回","Back"), onBack, leadingIcon = PiIcons.ArrowBack)
+            Text(tr("Mac Studio 未连接","Mac Studio is disconnected"), style = PiType.rowTitle)
             StudioTarget()
         }
         return
@@ -112,22 +124,36 @@ private fun WorkspaceBrowser(link: RemoteTailscaleTransport, model: PiSessionVie
             onMenuFile = open,
         )
     }
-    Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 14.dp)) {
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            TextButton(onClick = ::up) { Text(tr("返回","Back")) }
-            Text("Mac Studio · " + link.workspace.removePrefix("repo:"), Modifier.weight(1f),
-                maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = { revision++ }) { Text(tr("刷新","Refresh")) }
+    val palette = PiTheme.palette
+    Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = PiSpacing.composerPageMargin),
+        verticalArrangement = Arrangement.spacedBy(PiSpacing.blockGap)) {
+        Row(Modifier.fillMaxWidth().padding(top = PiSpacing.blockGap), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(PiSpacing.blockGap)) {
+            Box(Modifier.weight(1f)) {
+                FloatingTopCapsule(false) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FloatingCapsuleIcon(::up, tr("返回","Back"), PiIcons.ArrowBack)
+                        Text(projectLabel(link.workspace), Modifier.padding(end = PiSpacing.cardPadding),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, style = PiType.rowTitle, color = palette.text)
+                    }
+                }
+            }
+            StudioModeControl(reader = false)
+            FloatingTopCapsule(false) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 42.dp)) {
+                    val pending = LocalPreparedProject.current
+                    app.pi.knowledge.ProjectInspector(link, pending.value == link.workspace) { pending.value = null }
+                    StudioTarget(compact = true)
+                    PiIconSquareButton(PiIcons.Refresh, tr("刷新","Refresh"), { revision++ })
+                }
+            }
         }
-        StudioTarget()
-        val pending=LocalPreparedProject.current
-        app.pi.knowledge.ProjectInspector(link,pending.value==link.workspace){pending.value=null}
-        Row {
-            TextButton(onClick = { diff = false; file = null; folder = "" }) { Text(tr("文件","Files")) }
-            TextButton(onClick = { showChanges = true }) { Text(tr("本会话改动","Session changes")) }
-            TextButton(onClick = { file = null; diff = true }) { Text(tr("Git 差异","Git diff")) }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(PiSpacing.blockGap)) {
+            PiChip(tr("文件","Files"), { diff = false; file = null; folder = "" }, selected = !diff, leadingIcon = PiIcons.Folder)
+            PiChip(tr("本会话改动","Session changes"), { showChanges = true })
+            PiChip(tr("Git 差异","Git diff"), { file = null; diff = true }, selected = diff)
         }
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
             if (wide || !viewing) key(folder, revision) {
                 var rows by remember { mutableStateOf<List<WorkspaceEntry>?>(null) }
                 var error by remember { mutableStateOf(false) }
@@ -137,35 +163,39 @@ private fun WorkspaceBrowser(link: RemoteTailscaleTransport, model: PiSessionVie
                     catch (e: CancellationException) { throw e }
                     catch (_: Exception) { error = true }
                 }
-                LazyColumn(Modifier.weight(1f)) {
+                val entries = rows.orEmpty()
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PiSpacing.composerChipGap)) {
                     item {
-                        Text("/" + folder, Modifier.padding(10.dp), style = MaterialTheme.typography.labelLarge)
-                        if (folder.isNotEmpty()) TextButton(onClick = {
+                        if (folder.isNotEmpty()) PiTextAction("/$folder", {
                             folder = folder.substringBeforeLast('/', ""); file = null; diff = false
-                        }) { Text(tr("上一级","Parent folder")) }
+                        }, leadingIcon = PiIcons.ArrowBack)
                         when {
-                            error -> Text(failed)
-                            rows == null -> LinearProgressIndicator()
-                            rows?.isEmpty() == true -> Text(tr("空文件夹","Empty directory"))
+                            error -> Text(failed, color = palette.error, style = PiType.body)
+                            rows == null -> PiSpinner()
+                            entries.isEmpty() -> Text(tr("空文件夹","Empty directory"), style = PiType.body, color = palette.muted)
                         }
                     }
-                    items(rows.orEmpty(), key = { it.path }) { entry ->
-                        val color = if (entry.path == file) MaterialTheme.colorScheme.secondaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerLow
-                        Surface(shape = MaterialTheme.shapes.medium, color = color,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), onClick = {
-                                diff = false
-                                if (entry.directory) { folder = entry.path; file = null } else file = entry.path
-                            }) {
-                            Text(entry.path.substringAfterLast('/') + if (entry.directory) "/" else "",
-                                Modifier.padding(14.dp), style = MaterialTheme.typography.bodyLarge,
-                                color = if (entry.directory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                    itemsIndexed(entries, key = { _, entry -> entry.path }) { index, entry ->
+                        PiCardGroupRow(PiCardGroupPosition.of(index, entries.size), Modifier.fillMaxWidth(), onClick = {
+                            diff = false
+                            if (entry.directory) { folder = entry.path; file = null } else file = entry.path
+                        }) {
+                            Row(verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(PiSpacing.blockGap)) {
+                                PiIcon(if (entry.directory) PiIcons.Folder else PiIcons.FileText,
+                                    tint = if (entry.directory || entry.path == file) palette.accent else palette.muted)
+                                Text(entry.path.substringAfterLast('/'), Modifier.weight(1f),
+                                    color = if (entry.path == file) palette.accent else palette.text,
+                                    style = PiType.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (entry.directory) PiIcon(PiIcons.ChevronRight, size = PiIconSize.Inline, tint = palette.muted)
+                            }
                         }
                     }
                 }
             }
             if (viewing) key(file, diff, revision) {
                 var preview by remember { mutableStateOf<String?>(null) }
+                var notice by remember { mutableStateOf<String?>(null) }
                 val clean = tr("没有更改","No changes")
                 LaunchedEffect(Unit) {
                     preview = try {
@@ -184,31 +214,55 @@ private fun WorkspaceBrowser(link: RemoteTailscaleTransport, model: PiSessionVie
                             }
                         } else {
                             val bytes = provider.readFile(checkNotNull(file), 0L, 262144)
-                            if (bytes.contains(0)) binary else bytes.toString(Charsets.UTF_8) +
-                                if (bytes.size == 262144) "\n\n" + clipped else ""
-                        }
-                    } catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { if (diff) noDiff else failed }
-                }
-                Column(Modifier.weight(if (wide) 1.7f else 1f)) {
-                    Text(file ?: tr("更改","Changes"), style = MaterialTheme.typography.labelLarge)
-                    if (preview == null) LinearProgressIndicator()
-                    val lines = remember(preview) { preview.orEmpty().lines().flatMap { it.chunked(2048).ifEmpty { listOf("") } } }
-
-                    SelectionContainer {
-                        LazyColumn {
-                            items(lines) { line ->
-                                Text(line, Modifier.horizontalScroll(rememberScrollState()), fontFamily = FontFamily.Monospace,
-                                    style = MaterialTheme.typography.bodySmall, softWrap = false,
-                                    color = when {
-                                        diff && line.startsWith("+") -> MaterialTheme.colorScheme.primary
-                                        diff && line.startsWith("-") -> MaterialTheme.colorScheme.error
-                                        else -> MaterialTheme.colorScheme.onSurface
-                                    })
+                            if (bytes.contains(0)) {
+                                notice = binary
+                                null
+                            } else {
+                                if (bytes.size == 262144) notice = clipped
+                                bytes.toString(Charsets.UTF_8)
                             }
                         }
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { notice = if (diff) noDiff else failed; null }
+                }
+                Column(Modifier.weight(if (wide) 1.7f else 1f)) {
+                    Text(file ?: tr("更改","Changes"), Modifier.padding(vertical = PiSpacing.blockGap),
+                        style = PiType.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    notice?.let { Text(it, style = PiType.caption, color = palette.muted) }
+                    val source = preview
+                    if (source == null) {
+                        if (notice == null) PiSpinner()
+                    } else if (diff) StudioDiff(source)
+                    else {
+                        val context = LocalContext.current
+                        val opened = remember(source) {
+                            val lines = source.lines().flatMap { it.chunked(2048).ifEmpty { listOf("") } }
+                            WorkspaceOpen.Text(lines, totalLines = null, truncated = notice != null)
+                        }
+                        CodeBody(opened, checkNotNull(file), initialLine = null, loadingMore = false,
+                            onLoadMoreLines = {}, onMessage = {
+                                android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show()
+                            })
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioDiff(source: String) {
+    val palette = PiTheme.palette
+    val lines = remember(source) { source.lines().flatMap { it.chunked(2048).ifEmpty { listOf("") } } }
+    SelectionContainer {
+        LazyColumn {
+            items(lines) { line ->
+                Text(line, Modifier.horizontalScroll(rememberScrollState()), style = PiType.code, softWrap = false,
+                    color = when {
+                        line.startsWith("+") -> palette.accent
+                        line.startsWith("-") -> palette.error
+                        else -> palette.text
+                    })
             }
         }
     }

@@ -182,6 +182,8 @@ internal fun ChatTopBar(
             }
         }
 
+        app.pi.knowledge.StudioModeControl(reader = false)
+
         // 右侧聚合精工工具胶囊：主操作（新建会话）为一枚墨色实心圆钮，
         // 终端 / 项目文件 / 查找退为无底次要图标，`⋯` 命令中心由发丝分隔线单独成组。
         FloatingTopCapsule(scrolled = scrolled) {
@@ -337,7 +339,7 @@ private fun normalizeTitleCore(raw: String?): String {
  * 消除纯平半透明灰边带来的塑料贴纸感，浅色与深色主题均具备清晰实体层次。
  */
 @Composable
-private fun FloatingTopCapsule(
+internal fun FloatingTopCapsule(
     scrolled: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -403,7 +405,7 @@ private fun FloatingCapsuleAction(
 }
 
 @Composable
-private fun FloatingCapsuleIcon(
+internal fun FloatingCapsuleIcon(
     onClick: () -> Unit,
     contentDescription: String,
     icon: ImageVector,

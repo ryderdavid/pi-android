@@ -9,8 +9,8 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.serialization.json.*
 
-internal fun JsonObject.str(key:String) = (get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
-internal fun JsonObject.rows(key:String) = (get(key) as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+fun JsonObject.str(key:String) = (get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
+fun JsonObject.rows(key:String) = (get(key) as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
 data class Line(val role:String,val text:String)
 data class KnowledgeState(
     val ready:Boolean=false, val running:Boolean=false,
@@ -159,7 +159,10 @@ class KnowledgeModel : ViewModel() {
     fun send()=action {
         val message=data.value.draft.trim()
         require(message.isNotEmpty())
-        request("chat.send",buildJsonObject{put("message",message)})
+        request("chat.send",buildJsonObject{
+            put("message",message)
+            if (data.value.running) put("behavior", "steer")
+        })
         data.update{if(it.draft.trim()==message)it.copy(draft="") else it}
     }
     fun stop()=action { request("chat.stop") }
@@ -191,7 +194,7 @@ class KnowledgeModel : ViewModel() {
         checkNotNull(connection).api.control("heartbeat/"+card.str("id"),buildJsonObject{put("status","dismissed")})
         refresh()
     }
-    internal fun preview(repo:String,name:String,create:Boolean):JsonObject {
+    fun preview(repo:String,name:String,create:Boolean):JsonObject {
         val current=checkNotNull(connection)
         return current.api.control("handoff/preview",buildJsonObject {
             put("sourceSessionId",current.sessionId)
@@ -200,7 +203,7 @@ class KnowledgeModel : ViewModel() {
             put("createOpenSpecSeed",true);put("initBeadsGraph",true);put("autoStartGoalLoop",false)
         })
     }
-    internal fun prepare(id:String):JsonObject = checkNotNull(connection).api.control("handoff",buildJsonObject {
+    fun prepare(id:String):JsonObject = checkNotNull(connection).api.control("handoff",buildJsonObject {
         put("nonce",id);put("approvePreparation",true);put("autoStartGoalLoop",false)
     })
 

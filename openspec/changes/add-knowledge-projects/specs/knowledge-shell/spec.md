@@ -51,3 +51,18 @@ The system SHALL separate user-initiated public web search from private retrieva
 #### Scenario: Provider configuration error
 - **WHEN** mail authentication fails or the calendar service has no CalDAV configuration
 - **THEN** Android distinguishes those failures, never shows raw server errors, and clears the message when the reader changes sources
+
+### Requirement: Native ceramic continuity
+The fork SHALL use existing Pi controls and theme tokens for reader, project, target and consent surfaces.
+#### Scenario: Changing posture
+- **WHEN** the user unfolds with a file or the project sheet open
+- **THEN** the active file or sheet remains visible and the assistant conversation remains independent
+#### Scenario: Reviewing a source
+- **WHEN** the user views an abbreviated search result
+- **THEN** the citation and original excerpt remain available and adding it to a draft does not send it
+
+### Requirement: Hosted Fastmail access
+A configured hosted connection SHALL use an owner-controlled credential on the Mac, allow only read-only searches and reject an unrecognized destination.
+#### Scenario: Missing credential
+- **WHEN** the hosted provider cannot authenticate
+- **THEN** the source reports a failure without exposing a secret or querying the legacy provider

@@ -4,6 +4,8 @@ This fork uses Pi SDK 1.10.0, Node 24 and the upstream SDK host. Studio runs too
 
 ## Mac Studio
 
+The current Mac Studio uses tailnet HTTPS 8455 and loopback 4174. An existing paired device keeps the same address and token after the build 24 upgrade. The first-install example below uses 4173. Always use the configured port.
+
 Use the pinned SDK in ~/.local/lib/node_modules/@earendil-works/pi-coding-agent and configure provider access through Pi. The existing Pi agent directory is shared with the daemon. Leave existing sessions, services and Tailscale routes in place.
 
 From the project root, install the daemon dependencies and run its isolated tests.
@@ -51,7 +53,7 @@ The fork installs as **Pi Studio** (pi.mac), alongside app.pi. The six-character
 
 1. Connect the device to the same tailnet. In Pi Studio, choose **Connect to Mac Studio** in setup or Settings.
 2. Enter the Studio URL including port 8455. Use your password manager to transfer the pairing token to the masked field on the trusted device. Keep it out of logs, shell arguments, screenshots and chat.
-3. In build 23, tap **List workspaces** and choose a Mac folder. A workspace is simply the folder where Pi starts. For example, choosing pi-android opens the project in ~/Code/pi-android. Nothing is copied to the phone. The selection persists across restarts. The development build labels this action **Choose project folder** and provides a separate **Connect to Knowledge** action that requires a compatible Knowledge daemon. Check the Mac Studio header before working.
+3. Choose **Connect to Knowledge** to start reading without selecting a folder. For coding, use **Choose project folder**. This sets where Pi starts on your Mac. For example, choosing pi-android opens ~/Code/pi-android. Nothing is copied to the phone. The selection persists across restarts. Check the Mac Studio header before working.
 4. In Project & Files, open the target selector to switch workspace or choose **Use local device**. Finish any active turn first. Settings → Engine & Runtime controls the independent Ubuntu and native Termux installations. Ubuntu ships in the APK. Termux requires a network connection for first install.
 5. Verify the execution target with `!uname -s`. The Mac returns Darwin and local execution returns Linux. Android saves the paired profile using a Keystore key and retains a session reference per endpoint and workspace.
 
@@ -76,27 +78,37 @@ adb -s "$TEST_SERIAL" shell am instrument -w -e liveStudio yes \
   -e class app.pi.studio.StudioStreamTest pi.mac.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
+### Build 24 rolling upgrade
+
+The Mac originally served Studio on 4173. The current private configuration specifies 4174. Only the upstream destination of the existing tailnet 8455 listener changed. Preserve all other Serve routes. The prior configuration backup in ~/.config/pi-remote-daemon/config.before24.json contains pairing material and must remain owner-only.
+
+For the current login, `com.pi.remote-daemon.roll24` runs the new service on 4174. Its temporary job definition lives in ~/.config/pi-remote-daemon/roll24.plist, outside the LaunchAgents directory. The original `com.pi.remote-daemon` process continues serving its old in-memory sessions on 4173. The new server checks authentication and the old listening process before relaying prior session identifiers. New sessions run in the new process. Health reports each process’s own sessions. This transition is for the existing single-user configuration and rejects an identity allowlist. The normal server does not enable forwarding.
+
+After the next normal logout and login, the original LaunchAgent reads the updated private configuration and serves 4174 directly. Do not bootstrap the temporary job again. In-flight work and interactive shells do not survive logout. A copied configuration or a raw session identifier cannot restore them. Verify the active service with `node scripts/probe.ts` inside pi-remote-daemon. To diagnose the transition, inspect the two launchd labels and loopback listeners separately.
+
+Before reverting the 8455 destination, verify the earlier process still owns 4173 and that no new work relies on 4174. Changing it back strands new sessions. Avoid a global Tailscale reset. Do not uninstall Pi Studio to undo an update. Uninstalling removes its Keystore pairing and local installations.
+
 ## Studio launcher
 
 The source is `brand/pi-launcher-preview.svg`. Run `python3 tools/studio-launcher.py` to regenerate the Android layers and use `--check` to detect stale resources. The central 72 units of the 108-unit canvas are visible at rest. Android supplies the launcher mask and can tint the monochrome silhouette. The regular launcher uses the original glaze, shadows and cobalt speckle paths. The π outline comes from Adobe Source Serif 4 Semibold Italic (SIL OFL 1.1).
 
 With ANDROID_HOME set, run `python3 tools/check-studio-launcher.py app/build/outputs/apk/release/app-release.apk` to verify the manifest and compiled layer references after resource shrinking.
 
-## Knowledge development build
+## Knowledge and Projects in build 24
 
-The Knowledge and Projects switch requires the upgraded daemon. The installed Track 1 service does not expose these control endpoints. Do not restart an active Studio service as an update mechanism. A restart ends in-memory sessions and terminals. Coordinate downtime after active turns finish and test the upgraded service on an isolated loopback port with its own sessionRoot and knowledgeRoot first.
+The Knowledge and Projects switch uses the upgraded daemon on the same Tailscale URL. Do not restart an active Studio service as an update mechanism. A restart ends in-memory sessions and terminals. Coordinate downtime after active turns finish and test the upgraded service on an isolated loopback port with its own sessionRoot and knowledgeRoot first.
 
 Knowledge has its own session directory. The host rewrites the SDK open request to permit only knowledge_search. It rejects shell commands and interactive terminals in that mode. The full Studio credential is still privileged. Projects has terminal access. Treat all notes and mail as untrusted reference material.
 
 - Obsidian search uses the verified local stdio server from ~/.config/obsidian-tailnet/discovery.json. The search action requests five results. Adding a source puts it into a draft for review.
-- Fastmail and Calendar use the Mac's preconfigured MCP listener at 127.0.0.1:8091/mcp. They require a valid Fastmail backend connection and CalDAV configuration respectively. The app does not need those credentials. A provider failure is shown as unavailable.
+- Fastmail and Calendar use the Mac’s configured provider. See [Verify Fastmail on the Mac](#verify-fastmail-on-the-mac). The Android app never needs a mail password.
 - **Web · Exa** submits the typed search terms to [Exa MCP](https://exa.ai/docs/get-started/exa-mcp) only when you choose Search with Exa. It returns up to five cited results. Exa is unavailable to the model and the scheduled watcher. Changing sources clears the search field. **Local search** requires a trusted local MCP server with a web_search tool accepting query and limit. The optional owner-only ~/.config/pi-remote-daemon/web-search.json holds an absolute command and args array. Do not put tokens in args.
 - The watchedProjects setting is an array of folder names directly under codeRoot. It defaults to pi-android. A startup scan and subsequent 15-minute scans publish changed OpenSpec proposals to heartbeat.jsonl with a separate source file in knowledgeRoot. Unread state persists. The app polls while Knowledge is visible. Opening a card starts a fresh draft. Nothing is submitted until Send.
 - Project status reads OpenSpec proposals and uses the local Beads board if available. Otherwise projectEpics maps a folder to its epic on the personal board. The sheet refreshes every 45 seconds while open.
 
 ### Scheduled briefings
 
-All external watchers start disabled. The optional `briefings` object in the private daemon config can enable specific sources. Use repository names in owner/repository format. GitHub reads through the Mac's authenticated gh CLI. Choose notes for a local vault query. The web source uses only the owner-configured local MCP. Calendar and mail use the existing Fastmail bridge. Queries and results may be private. Keep the config, feed, and source files owner-only.
+All external watchers start disabled. The optional `briefings` object in the private daemon config can enable specific sources. Use repository names in owner/repository format. GitHub reads through the Mac's authenticated gh CLI. Choose notes for a local vault query. The web source uses only the owner-configured local MCP. Calendar and mail use the same provider as manual search. Queries and results may be private. Keep the config, feed, and source files owner-only.
 
 ```json
 {
@@ -124,7 +136,11 @@ Run `npm run check` and `npm test` in pi-remote-daemon with Node 24, Git, bd and
 
 ### Verify Fastmail on the Mac
 
-Pi pairing and Fastmail sign-in are independent. A Studio token only authenticates the phone to the Mac. Never enter a mail or CalDAV password in Pi Studio. The daemon calls the Mac's existing Fastmail MCP for a draft-excluding mail search and a seven-day calendar view. Results contain individual source IDs. Calendar server URLs and recipient and attendee lists are omitted.
+Pi pairing and Fastmail sign-in are independent. A Studio token only authenticates the phone to the Mac. Never enter a mail or CalDAV password in Pi Studio. The daemon calls Fastmail MCP for a draft-excluding mail search and a seven-day calendar view. Results contain individual source IDs. Calendar server URLs and recipient and attendee lists are omitted.
+
+On this Mac the daemon uses the hosted Fastmail MCP at `https://api.fastmail.com/mcp`. The owner-only file `~/.config/pi-remote-daemon/fastmail-connect.json` contains only `{"provider":"fastmail-mcp"}` and must have mode 0600. The adapter runs the HomeAgentic onepassword-mcp virtual environment and the op-connect-items helper. It selects the unique **Fastmail MCP** item through 1Password Connect, checks the endpoint, and reads the concealed credential through a private pipe for each request. The host makes only the read requests `search_email` and `search_events`. Do not put a credential in that file, in Android, or on the command line.
+
+Without that file, Studio retains the original listener at `http://127.0.0.1:8091/mcp`, which needs a working JMAP account and CalDAV configuration. A failure with the hosted provider selected does not forward the request to another service. The existing shared proxy configuration is unchanged.
 
 From `pi-remote-daemon`, run `STUDIO_REQUIRE_FASTMAIL=1 node --test test/fastmail.test.ts` to require both services. This performs a synthetic search and checks the calendar response. It does not send mail or modify the calendar. Diagnostics show only fixed status codes. A working account with no matches can return an empty list.
 
@@ -134,3 +150,11 @@ From `pi-remote-daemon`, run `STUDIO_REQUIRE_FASTMAIL=1 node --test test/fastmai
 - `unavailable` covers connectivity and unreadable provider responses.
 
 For a diagnostic run that also accepts safely reported provider failures, use `STUDIO_CHECK_FASTMAIL=1 npm test`. Only the strict check above establishes live access.
+
+### Review the ceramic interface
+
+The mode control lives in the existing chat header. On a wide display choose Knowledge or Projects. On a cover display the control shows the other mode, using a lightbulb or folder when text will not fit. The server icon opens the target picker. Only coding requires a project folder. The tree icon in Files opens the project status sheet.
+
+The session controller lives in `:knowledge-shell`. The app compiles the UI in `knowledge-shell/src/ceramic/kotlin` alongside the existing internal Pi controls. Keep the SDK, authentication and provider responses out of the UI layer. Use PiTheme, PiType, PiSpacing and existing components for new surfaces.
+
+For visual review compare the same conversation at both display widths. Leave a document open, switch to reader results and return to the file. Check light and dark themes, high-priority filtering, the folded project sheet and the handoff review before any write. Keep original source content available for inspection. Never capture live mail, calendar results or credentials in a review gallery.

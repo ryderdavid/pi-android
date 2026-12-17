@@ -1,3 +1,5 @@
+import { inspectProject } from '../src/project.ts'
+import { realpath } from 'node:fs/promises'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { appendFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
@@ -41,4 +43,18 @@ test('boot scan, authenticated feed, idempotent publish and durable card state',
   assert.ok(!(await readFile(feed.file,'utf8')).includes(config.bearerToken))
   assert.equal((await app.inject({url:'/api/v1/control/search',method:'POST',headers,
     payload:{source:'notes',query:'x',tool:'delete_note'}})).statusCode,400)
+})
+
+test('a plain workspace reports its own proposal and no inherited revision',async t=>{
+  const root=await realpath(await mkdtemp(join(tmpdir(),'studio-plain-')))
+  t.after(()=>rm(root,{recursive:true,force:true}))
+  const cwd=join(root,'reader')
+  const dir=join(cwd,'openspec/changes/add-search')
+  await mkdir(dir,{recursive:true})
+  await writeFile(join(dir,'proposal.md'),'# Search\nSupport offline queries.')
+  const config=schema.parse({codeRoot:root,bearerToken:randomBytes(32).toString('hex')})
+  const result=await inspectProject(config,cwd)
+  assert.equal(result.git,null)
+  assert.equal(result.proposals?.[0]?.summary,'Support offline queries.')
+  assert.equal(result.work,null)
 })

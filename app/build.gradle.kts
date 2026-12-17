@@ -40,8 +40,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 26
         targetSdk = piTargetSdk
-        versionCode = 23
-        versionName = "0.4.3-studio.1"
+        versionCode = 24
+        versionName = "0.4.3-studio.2"
 
         // The bundled runtime is aarch64-only: proot loader, glibc rootfs, Node.
         // One ABI, no `splits`: the APK carries hundreds of prebuilt binaries and
@@ -291,3 +291,6 @@ val studioPty = tasks.register<Exec>("compileStudioPty") {
 }
 android.sourceSets.getByName("main").jniLibs.srcDir(relayOutput.get().asFile)
 tasks.named("preBuild").configure { dependsOn(studioPty) }
+
+// The ceramic UI uses Pi's internal components. Session and retrieval logic stay in :knowledge-shell.
+android.sourceSets.getByName("main").kotlin.srcDir(rootProject.file("knowledge-shell/src/ceramic/kotlin"))

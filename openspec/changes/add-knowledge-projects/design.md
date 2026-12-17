@@ -16,3 +16,11 @@ Bind the one-use preparation nonce to the source conversation, starting commit, 
 
 ## Recovery
 Reattach a dropped session by its own reference. Disable actions when a source is unavailable. Partial handoff failures must be visible and preserve pre-existing data.
+
+## Ceramic integration
+
+Compile the dedicated ceramic source directory with the application so it can use internal Pi controls without a dependency cycle. The model module has no Compose dependency. Reuse the chat header, user message and Send components, grouped folder rows, code viewer, sheets and dialogs. Allow compact mode switching without a second toolbar. Use Pi's reading measure and a two-card briefing layout on wide displays. Restore sheet visibility, never a pairing secret or an approval nonce, after a posture change.
+
+## Fastmail provider
+
+An owner-only, non-secret opt-in selects hosted Fastmail MCP. Resolve the item through 1Password Connect and check the fixed origin before sending a credential. Disable redirects. Do not allow arbitrary tool calls, recipients or calendar attendees in retrieval results. Keep the legacy local adapter when no opt-in file exists. A failed configured request must not silently switch accounts or services.

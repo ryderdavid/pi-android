@@ -1,3 +1,4 @@
+import { fastmailConnection } from './fastmail-connection.ts'
 import { fastmailItems } from './fastmail.ts'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
@@ -43,20 +44,26 @@ export async function retrieve(input:Request, signal?:AbortSignal) {
   const {source,query}=querySchema.parse(input)
   const params=await profile(source)
   const client=new Client({name:'pi-studio-reader',version:'1.0.0'})
-  const transport=params?new StdioClientTransport({...params,stderr:'ignore',maxBufferSize:2*1024*1024}):
-    new StreamableHTTPClientTransport(new URL(source==='exa'?'https://mcp.exa.ai/mcp?tools=web_search_exa':'http://127.0.0.1:8091/mcp'),{requestInit:{redirect:'error'}})
+  const hosted=(source==='mail'||source==='calendar')?await fastmailConnection():null
+  const transport=hosted??(params?new StdioClientTransport({...params,stderr:'ignore',maxBufferSize:2*1024*1024}):
+    new StreamableHTTPClientTransport(new URL(source==='exa'?'https://mcp.exa.ai/mcp?tools=web_search_exa':'http://127.0.0.1:8091/mcp'),{requestInit:{redirect:'error'}}))
   const options={timeout:18000,signal}
   try {
     await client.connect(transport,options)
     const tools=await client.listTools(undefined,options)
-    const name={notes:'search_notes',mail:'search_emails',calendar:'list_calendar_events',web:'web_search',exa:'web_search_exa'}[source]
+    const name={notes:'search_notes',mail:hosted?'search_email':'search_emails',calendar:hosted?'search_events':'list_calendar_events',web:'web_search',exa:'web_search_exa'}[source]
     if(!tools.tools.some(tool=>tool.name===name)) throw Error('Source unavailable')
     const now=new Date()
-    const args=source==='calendar'
+    const args=hosted ? (source==='calendar'?{after:'now',before:'7 days from now',limit:12}:{query:query+' -in:drafts',limit:5}) : source==='calendar'
       ? {startDate:now.toISOString(),endDate:new Date(+now+7*86400000).toISOString(),limit:12}
       : source==='exa'?{query,numResults:5}: source==='mail'?{query,limit:5,excludeDrafts:true}:{query,limit:5}
     const result=await client.callTool({name,arguments:args},undefined,options)
     if(result.isError || !Array.isArray(result.content))throw Error('Source request failed')
+    if(hosted&&(source==='mail'||source==='calendar')){
+      const content=z.record(z.string(),z.unknown()).parse(result.structuredContent)[source==='mail'?'results':'items']
+      if(!Array.isArray(content))throw Error('Malformed Fastmail response')
+      return {source,items:fastmailItems(source,JSON.stringify(content))}
+    }
     const body=result.content.filter(c=>c.type==='text').map(c=>c.text).join('\n')
     if(source==='mail'||source==='calendar')return {source,items:fastmailItems(source,body)}
     if(source==='exa'){
