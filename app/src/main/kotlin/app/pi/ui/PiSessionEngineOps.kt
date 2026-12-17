@@ -1404,6 +1404,18 @@ internal fun PiSessionViewModel.call(
     block: suspend (HostEngineApi) -> Unit,
 ) {
     val api = this.api
+    if (api == null && (bootInFlight || engineTransition)) {
+        // A session is being opened (a project or mode switch): hold the command until it is
+        // attached instead of reporting that pi is not running.
+        viewModelScope.launch {
+            val deadline = android.os.SystemClock.elapsedRealtime() + 30_000L
+            while (this@call.api == null && (bootInFlight || engineTransition) &&
+                android.os.SystemClock.elapsedRealtime() < deadline) kotlinx.coroutines.delay(100)
+            if (this@call.api != null) call(label, noEngine, errorText, block)
+            else if (!bootInFlight && !engineTransition) call(label, noEngine, errorText, block)
+        }
+        return
+    }
     if (api == null) {
         if (noEngine == NoEngine.Notify) {
             val message = tr("引擎未就绪：pi 现在不在运行，$label 没有执行。", "Engine not ready: pi is not running; $label skipped.")

@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -165,15 +167,15 @@ fun NoticeBlock(
                 .then(
                     if (hasAccentBar) {
                         Modifier.drawBehind {
-                            val barW = 2.5.dp.toPx()
-                            val insetV = 8.dp.toPx()
-                            val barH = (size.height - insetV * 2f).coerceAtLeast(10.dp.toPx())
-                            drawRoundRect(
-                                color = iconColor.copy(alpha = 0.85f),
-                                topLeft = Offset(4.dp.toPx(), (size.height - barH) / 2f),
-                                size = Size(barW, barH),
-                                cornerRadius = CornerRadius(barW / 2f, barW / 2f),
-                            )
+                            // An edge stripe cut to the card's own outline, so it follows the
+                            // rounded corners instead of floating beside them.
+                            val outline = PiShapes.card.createOutline(size, layoutDirection, this)
+                            val clip = androidx.compose.ui.graphics.Path().apply {
+                                addOutline(outline)
+                            }
+                            clipPath(clip) {
+                                drawRect(color = iconColor.copy(alpha = 0.85f), size = Size(4.dp.toPx(), size.height))
+                            }
                         }
                     } else {
                         Modifier
