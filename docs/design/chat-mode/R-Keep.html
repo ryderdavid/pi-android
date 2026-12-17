@@ -1,0 +1,30 @@
+<div class="scr" style="width:1280px;height:880px;padding:36px 40px;gap:22px">
+<div><h1 style="font-size:26px;line-height:34px;font-weight:600;letter-spacing:-.35px">Keep, rework, throw away</h1><p class="muted" style="font-size:15px;line-height:22px">Baseline v0.4.3 against <span class="mono" style="font-size:13px">feature/pi-studio</span>. The Mac side stays. Nearly all of the Android Knowledge UI goes.</p></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start">
+<div class="kc"><div class="row" style="gap:8px"><i data-i="ccheck" style="color:var(--ok)"></i><h2 class="h grow">Keep</h2><span class="tag ok">as built</span></div>
+<div class="k"><b style="font-weight:600">Mac daemon</b><span class="mono">pi-remote-daemon/</span><span>Sessions, replay after a dropped connection, heartbeat, handoff, retrieval, Fastmail. Its host checks pass.</span></div>
+<div class="k"><b style="font-weight:600">Transport seam</b><span class="mono">:remote-transport · PiTransport.kt</span><span>One injection point. The UI cannot tell local from Mac.</span></div>
+<div class="k"><b style="font-weight:600">Read-only policy</b><span class="mono">knowledge-policy.ts</span><span>This is what makes a session “Chat”. It only exposes search and read tools.</span></div>
+<div class="k"><b style="font-weight:600">Preview before write</b><span class="mono">handoff.ts</span><span>Distil, preview, then prepare on consent. Becomes the build brief.</span></div>
+<div class="k"><b style="font-weight:600">Data model</b><span class="mono">KnowledgeModel.kt</span><span>No Compose in it. Feeds the new blocks.</span></div>
+<div class="k"><b style="font-weight:600">Pairing, terminal, launcher</b><span class="mono">StudioTarget · StudioSettings · StudioTerminal</span><span>Work and already use Pi’s own sheet and rows.</span></div>
+</div>
+<div class="kc"><div class="row" style="gap:8px"><i data-i="refresh" style="color:var(--warn)"></i><h2 class="h grow">Rework</h2><span class="tag w">same job, new shape</span></div>
+<div class="k"><b style="font-weight:600">The shell</b><span class="mono">StudioRoot.kt</span><span>Stop swapping roots. Mode becomes a property of the session inside PiRoot.</span></div>
+<div class="k"><b style="font-weight:600">Composer edits</b><span class="mono">ChatComposer.kt (199 lines changed)</span><span>One composer. Only the tool row differs: Chat drops ! and adds Sources.</span></div>
+<div class="k"><b style="font-weight:600">Heartbeat feed</b><span class="mono">heartbeat.ts → “For you” rows</span><span>Shown on the new-chat screen and in Sessions. Never over a thread.</span></div>
+<div class="k"><b style="font-weight:600">Retrieval</b><span class="mono">retrieval.ts → tools the agent calls</span><span>Results render as Pi tool cards and numbered citations.</span></div>
+<div class="k"><b style="font-weight:600">Track 3 plan</b><span class="mono">:a2ui-renderer</span><span>Build it as one block type in the existing BlockRenderer, native Compose only.</span></div>
+<div class="k"><b style="font-weight:600">UI spec</b><span class="mono">openspec/changes/add-knowledge-projects</span><span>Rewrite the Android requirements to match these boards.</span></div>
+<div class="k"><b style="font-weight:600">Remote file browser</b><span class="mono">StudioFiles.kt (269 lines)</span><span>Likely overlaps WorkspaceFiles.kt. Not yet verified; check before folding in.</span></div>
+</div>
+<div class="kc"><div class="row" style="gap:8px"><i data-i="x" style="color:var(--err)"></i><h2 class="h grow">Throw away</h2><span class="tag" style="background:var(--te);color:var(--err)">about 640 lines</span></div>
+<div class="k"><b style="font-weight:600">The whole Knowledge screen</b><span class="mono">KnowledgeScreen.kt (350 lines)</span><span>ReaderThread, ReaderComposer, the Briefings strip, the Sources search screen and the header toggle.</span></div>
+<div class="k"><b style="font-weight:600">Promote dialog</b><span class="mono">Promotion.kt (119 lines)</span><span>Replaced by the build brief, which the agent drafts and you edit.</span></div>
+<div class="k"><b style="font-weight:600">Project inspector sheet</b><span class="mono">ProjectInspector.kt (157 lines)</span><span>Look-alike Beads cards. Tasks become a tab in the second pane.</span></div>
+<div class="k"><b style="font-weight:600">Source snippet card</b><span class="mono">SourceSnippet.kt</span><span>Replaced by citations and the Sources pane.</span></div>
+<div class="k"><b style="font-weight:600">The names</b><span class="mono">Knowledge | Projects · Promote to Project</span><span>They become Chat | Code and “Start in Code”.</span></div>
+<div class="k"><b style="font-weight:600">“High priority” filter</b><span class="mono">Briefings header chip</span><span>Two cards do not need a filter.</span></div>
+</div>
+</div>
+</div>

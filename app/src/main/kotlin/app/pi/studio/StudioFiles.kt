@@ -12,15 +12,12 @@ import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 import app.pi.ui.screens.FloatingTopCapsule
 import app.pi.ui.screens.FloatingCapsuleIcon
-import app.pi.knowledge.StudioModeControl
-import app.pi.knowledge.projectLabel
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.pi.PiApplication
 import app.pi.i18n.tr
 import app.pi.protocol.transport.WorkspaceEntry
 import app.pi.remote.*
@@ -33,36 +30,7 @@ import app.pi.ui.screens.WorkspaceOpen
 import app.pi.ui.screens.CodeBody
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.serialization.json.*
-
-@Composable
-private fun activeStudio(): RemoteTailscaleTransport? {
-    val session by PiApplication.instance.container.engineHost.session.collectAsStateWithLifecycle()
-    return session?.process as? RemoteTailscaleTransport
-}
-
-@Composable
-internal fun targetSubtitle(local: String?): String? {
-    val transport = activeStudio() ?: return local
-    val state by transport.status.collectAsStateWithLifecycle()
-    val offline = state != Link.LIVE
-    var prompt by remember(transport) { mutableStateOf(false) }
-    LaunchedEffect(offline) {
-        if (offline) { delay(3500); prompt = true } else prompt = false
-    }
-    if (prompt && offline) {
-        PiDialog(onDismissRequest = { prompt = false }) {
-            PiDialogTitle(tr("正在重新连接 Mac Studio","Reconnecting to Mac Studio"))
-            PiDialogBody(tr("正在恢复远程会话。也可选择本机运行，新命令不会自动转发。",
-                "Pi is restoring your remote session. Commands stay on the target you chose."))
-            StudioTarget()
-            PiDialogActions { PiDialogAction(tr("等待","Keep waiting"), { prompt = false }, false) }
-        }
-    }
-    return "Mac Studio · " + projectLabel(transport.workspace) +
-        if (offline) tr(" · 重新连接"," · reconnecting") else ""
-}
 
 @Composable
 internal fun StudioFiles(padding: PaddingValues, model: PiSessionViewModel, onBack: () -> Unit) {
@@ -71,8 +39,17 @@ internal fun StudioFiles(padding: PaddingValues, model: PiSessionViewModel, onBa
         Column(Modifier.padding(padding).padding(PiSpacing.pageHorizontal),
             verticalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
             PiTextAction(tr("返回","Back"), onBack, leadingIcon = PiIcons.ArrowBack)
-            Text(tr("Mac Studio 未连接","Mac Studio is disconnected"), style = PiType.rowTitle)
+            Text(tr("电脑未连接","Your computer is disconnected"), style = PiType.rowTitle)
             StudioTarget()
+        }
+        return
+    }
+    if (transport.workspace == CHAT_WORKSPACE) {
+        Column(Modifier.padding(padding).padding(PiSpacing.pageHorizontal),
+            verticalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
+            PiTextAction(tr("返回","Back"), onBack, leadingIcon = PiIcons.ArrowBack)
+            Text(tr("聊天没有项目文件夹。切换到代码即可浏览文件。",
+                "Chat has no project folder. Switch to Code to browse files."), style = PiType.body)
         }
         return
     }
@@ -138,11 +115,8 @@ private fun WorkspaceBrowser(link: RemoteTailscaleTransport, model: PiSessionVie
                     }
                 }
             }
-            StudioModeControl(reader = false)
             FloatingTopCapsule(false) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 42.dp)) {
-                    val pending = LocalPreparedProject.current
-                    app.pi.knowledge.ProjectInspector(link, pending.value == link.workspace) { pending.value = null }
                     StudioTarget(compact = true)
                     PiIconSquareButton(PiIcons.Refresh, tr("刷新","Refresh"), { revision++ })
                 }

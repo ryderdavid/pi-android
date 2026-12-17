@@ -665,8 +665,6 @@ fun PiRoot() {
             backStack.navigateSingleTop(PiRoute.Workbench)
         }
     }
-    val prepared = app.pi.studio.LocalPreparedProject.current.value
-    LaunchedEffect(prepared) { if (prepared != null) openWorkspace() }
     val openSettings: () -> Unit = remember(backStack) {
         {
             latestDismissIme()

@@ -42,12 +42,17 @@ class StudioApi internal constructor(
     private val root = endpoint.toHttpUrl()
     init {
         require((root.isHttps && root.host.endsWith(".ts.net")) ||
-            (allowTestLoopback && root.host == "127.0.0.1"))
+            (allowTestLoopback && (root.host == "127.0.0.1" || root.host == "10.0.2.2")))
         require(root.encodedPath == "/" && root.query == null && root.fragment == null)
         require(root.username.isEmpty() && root.password.isEmpty())
         require(token.matches(Regex("[0-9a-f]{64}")))
     }
     companion object {
+        /**
+         * Debug builds only: a daemon on this device's own loopback, or on the emulator's
+         * host alias 10.0.2.2, so a test image without tailnet DNS can still be exercised.
+         */
+        fun debugLoopback(endpoint: String, token: String) = StudioApi(endpoint, token, client, true)
         internal val client = OkHttpClient.Builder().followRedirects(false)
             .followSslRedirects(false).retryOnConnectionFailure(false)
             .pingInterval(15, TimeUnit.SECONDS).connectTimeout(10, TimeUnit.SECONDS)

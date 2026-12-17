@@ -571,8 +571,14 @@ internal fun parseRuntimeDiagnostics(arr: JsonArray?): List<RuntimeDiagnostic> {
     }
 }
 
+/** 守护进程拒绝只读聊天工作区里不开放的命令时用的错误码（`{ok:false,error:{code:"DENIED"}}`）。 */
+internal const val STUDIO_DENIED = "DENIED"
+
 internal fun PiSessionViewModel.switchStudio(profile: app.pi.studio.StudioProfile?, result: (Boolean) -> Unit) {
-    if (bootInFlight || engineTransition || isTurnRunning()) return result(false)
+    if (bootInFlight || engineTransition || isTurnRunning()) {
+        android.util.Log.w("PiStudio", "switch refused: boot=$bootInFlight transition=$engineTransition")
+        return result(false)
+    }
     engineTransition = true
     viewModelScope.launch {
         val application = getApplication<Application>()
@@ -589,6 +595,7 @@ internal fun PiSessionViewModel.switchStudio(profile: app.pi.studio.StudioProfil
             result(true)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            android.util.Log.w("PiStudio", "switch failed: " + e.javaClass.simpleName)
             result(false)
             return@launch
         } finally {
@@ -1399,6 +1406,11 @@ internal fun PiSessionViewModel.call(
             block(api)
         } catch (error: CancellationException) {
             throw error
+        } catch (error: HostCommandException) {
+            // Mac Studio 的聊天工作区是只读的：守护进程对不开放的命令答 DENIED。界面已隐藏这些入口，
+            // 剩下的是后台补读（命令表、统计等），不当作错误打扰用户。
+            if (error.code == STUDIO_DENIED) return@launch
+            fail(errorText?.invoke(error) ?: error.message?.takeIf { it.isNotBlank() } ?: tr("$label 失败", "$label failed"))
         } catch (error: Throwable) {
             fail(
                 errorText?.invoke(error)

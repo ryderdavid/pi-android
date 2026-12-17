@@ -24,79 +24,85 @@ import kotlinx.coroutines.*
 @Composable
 fun StudioTarget(compact: Boolean = false) {
     val context=LocalContext.current
+    val settings=remember(context) { StudioSettings(context) }
+    var visible by remember { mutableStateOf(false) }
+    val label = if (settings.remote) tr("运行目标 · 本地电脑", "Target · Local computer")
+        else tr("连接本地电脑", "Connect to local computer")
+    if (compact) PiIconSquareButton(PiIcons.Server, label, { visible = true })
+    else Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        PiSecondaryButton(label, { visible = true }, Modifier.widthIn(max = PiMeasure.caption).fillMaxWidth(),
+            leadingIcon = PiIcons.Server)
+    }
+    if (visible) StudioTargetDialog(onDismiss = { visible = false })
+}
+
+/** Pairing and folder choice. [chooseFolder] opens straight on the folder list with the saved pairing. */
+@Composable
+internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = false) {
+    val context=LocalContext.current
     val activity=remember(context) {
         generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
             .filterIsInstance<ComponentActivity>().first()
     }
     val vm:PiSessionViewModel=viewModel(viewModelStoreOwner=activity)
     val settings=remember(context) { StudioSettings(context) }
-    var visible by remember { mutableStateOf(false) }
-    var active by remember { mutableStateOf(settings.remote) }
+    val active = settings.remote
     val scope=rememberCoroutineScope()
-    val label = if (active) tr("运行目标 · Mac Studio", "Target · Mac Studio")
-        else tr("连接 Mac Studio", "Connect to Mac Studio")
-    if (compact) PiIconSquareButton(PiIcons.Server, label, { visible = true })
-    else Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-        PiSecondaryButton(label, { visible = true }, Modifier.widthIn(max = PiMeasure.caption).fillMaxWidth(),
-            leadingIcon = PiIcons.Server)
-    }
-    if (!visible) return
     var origin by remember { mutableStateOf("") }
     var secret by remember { mutableStateOf("") }
     var stored by remember { mutableStateOf<StudioProfile?>(null) }
     var options by remember { mutableStateOf<List<Workspace>?>(null) }
     var busy by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        stored=withContext(Dispatchers.IO) { runCatching { settings.load() }.getOrNull() }
-        origin=stored?.endpoint.orEmpty()
-        busy=false
-    }
     val token=secret.ifBlank { stored?.takeIf { it.endpoint==origin }?.token.orEmpty() }
     fun switch(profile:StudioProfile?) {
         if (vm.isTurnRunning()) { error=true; return }
         busy=true
         vm.switchStudio(profile) { ok ->
             busy=false
-            if(ok) { active=profile!=null; visible=false } else error=true
+            if(ok) onDismiss() else error=true
         }
     }
-
-    val canConnect = !busy && token.isNotBlank() && origin.isNotBlank()
-    var filter by remember { mutableStateOf("") }
-    fun connect(knowledge: Boolean) {
-        if (knowledge && vm.isTurnRunning()) { error = true; return }
+    fun connect(chat: Boolean) {
+        if (chat && vm.isTurnRunning()) { error = true; return }
         busy = true
         error = false
-        val profile = StudioProfile(origin, token, "knowledge")
+        val profile = StudioProfile(origin, token, CHAT_WORKSPACE)
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val api = profile.api()
                     api.health()
-                    if (knowledge) {
-                        settings.selectRemote(profile, knowledge = true)
-                        null
-                    } else api.workspaces().filter { it.id != "knowledge" }
+                    if (chat) null else api.workspaces().filter { it.id != CHAT_WORKSPACE }
                 }
             }
             busy = false
             error = result.isFailure
+            // Class name only: the message can carry the endpoint.
+            result.exceptionOrNull()?.let { android.util.Log.w("PiStudio", "connect failed: " + it.javaClass.simpleName) }
             if (result.isSuccess) {
-                options = result.getOrNull()
-                if (knowledge) visible = false
+                if (chat) switch(profile) else options = result.getOrNull()
             }
         }
     }
+    LaunchedEffect(Unit) {
+        stored=withContext(Dispatchers.IO) { runCatching { settings.load() }.getOrNull() }
+        origin=stored?.endpoint.orEmpty()
+        busy=false
+        if (chooseFolder && stored != null) connect(false)
+    }
+
+    val canConnect = !busy && token.isNotBlank() && origin.isNotBlank()
+    var filter by remember { mutableStateOf("") }
     val palette = PiTheme.palette
-    PiDialog(onDismissRequest = { if (!busy) visible = false }) {
+    PiDialog(onDismissRequest = { if (!busy) onDismiss() }) {
         val folders = options
-        PiDialogTitle(if (folders == null) "Mac Studio" else tr("选择项目文件夹", "Choose a project folder"))
+        PiDialogTitle(if (folders == null) tr("本地电脑", "Local computer") else tr("选择项目文件夹", "Choose a project folder"))
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
             if (folders == null) {
-                PiDialogBody(tr("通过 Tailscale 连接。使用知识无需选择文件夹。",
-                    "Connect over Tailscale. You can use Knowledge without choosing a project folder."))
+                PiDialogBody(tr("通过 Tailscale 连接。聊天无需选择文件夹。",
+                    "Connect over Tailscale. Chat needs no project folder."))
                 PiTextField(origin, { origin = it.trim(); error = false }, Modifier.fillMaxWidth(),
                     label = tr("Studio 网址", "Studio URL"), enabled = !busy,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
@@ -105,12 +111,12 @@ fun StudioTarget(compact: Boolean = false) {
                     placeholder = if (stored?.endpoint == origin) tr("已保存密钥", "Saved token") else "",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     visualTransformation = PasswordVisualTransformation())
-                if (!active) PiPrimaryButton(tr("连接并打开知识", "Connect to Knowledge"), { connect(true) },
+                if (!settings.chat) PiPrimaryButton(tr("连接并开始聊天", "Connect and start chatting"), { connect(true) },
                     Modifier.fillMaxWidth(), enabled = canConnect, leadingIcon = PiIcons.Lightbulb)
                 PiSecondaryButton(tr("选择项目文件夹", "Choose project folder"), { connect(false) },
                     Modifier.fillMaxWidth(), enabled = canConnect, leadingIcon = PiIcons.Folder)
             } else {
-                PiDialogBody(tr("Pi 将在所选的 Mac 文件夹中运行。","Pi will start in this folder on your Mac."))
+                PiDialogBody(tr("Pi 将在所选的电脑文件夹中运行。","Pi will start in this folder on your computer."))
                 PiSearchField(filter, { filter = it }, tr("查找文件夹", "Find a folder"), Modifier.fillMaxWidth())
                 val matches = folders.filter { it.name.contains(filter, ignoreCase = true) }
                 if (matches.isEmpty()) PiDialogBody(tr("没有匹配的文件夹","No matching folders"))
@@ -130,8 +136,8 @@ fun StudioTarget(compact: Boolean = false) {
         }
         PiDialogActions {
             if (active) PiDialogAction(tr("切换到本机","Use local device"), { switch(null) }, false, enabled = !busy)
-            if (folders != null) PiDialogAction(tr("返回","Back"), { options = null }, true, enabled = !busy)
-            else PiDialogAction(tr("取消","Cancel"), { visible = false }, false, enabled = !busy)
+            if (folders != null && !chooseFolder) PiDialogAction(tr("返回","Back"), { options = null }, true, enabled = !busy)
+            else PiDialogAction(tr("取消","Cancel"), onDismiss, false, enabled = !busy)
         }
     }
 }

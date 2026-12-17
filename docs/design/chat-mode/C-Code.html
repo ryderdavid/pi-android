@@ -1,0 +1,24 @@
+<div class="scr" style="width:392px;height:880px">
+%%TOP Offline search|reader · feat/offline-search|code%%
+<div class="feed">
+<button style="background:var(--sel);border-radius:16px;padding:10px 12px;display:flex;gap:10px;align-items:center;width:100%">
+<i data-i="msg" class="acc"></i><span class="grow"><span style="display:block;font-size:12px;line-height:16px;font-weight:600;color:var(--accent)">Brief from chat</span><span style="display:block;font-size:14px;line-height:20px">3 decisions, 1 open question, 7 sources</span></span><span class="tag a" style="background:var(--card)">View chat</span>
+</button>
+<div class="think"><span class="pen" style="background:var(--t-high)"></span><span class="grow">Thought 2.4s</span><span class="lvl" style="color:var(--t-high);background:var(--sel)">High</span><i data-i="down" class="xs muted"></i></div>
+<div class="tool"><i data-i="check" class="s ck"></i><span class="nm">Read</span><span class="ar">openspec/changes/add-offline-search/proposal.md</span></div>
+<div class="tool"><i data-i="check" class="s ck"></i><span class="nm">Bash</span><span class="ar">bd ready</span><span class="mt">5 tasks</span></div>
+<div style="border-radius:16px;background:var(--card);border:.5px solid var(--ov);overflow:hidden">
+<div class="tool" style="border-radius:0;border:0"><i data-i="check" class="s ck"></i><span class="nm">Edit</span><span class="ar">data/ArticleDb.kt</span><span class="mt"><span style="color:var(--ok)">+14</span> <span style="color:var(--err)">-1</span></span></div>
+<div class="mono" style="font-size:12.5px;line-height:21px;padding:6px 0">
+<div style="padding:0 10px;color:var(--muted)">&nbsp;&nbsp;@Database(entities = [Article::class,</div>
+<div style="padding:0 10px;background:var(--te);color:var(--err)">- &nbsp;version = 3)</div>
+<div style="padding:0 10px;background:var(--ts);color:var(--ok)">+ &nbsp;ArticleFts::class], version = 4)</div>
+<div style="padding:0 10px;background:var(--ts);color:var(--ok)">+ @Fts5(contentEntity = Article::class)</div>
+<div style="padding:0 10px;background:var(--ts);color:var(--ok)">+ data class ArticleFts(val title: String,</div>
+</div>
+</div>
+<div class="tool pend" style="border-color:color-mix(in srgb,var(--accent) 36%,transparent)"><span class="pen" style="background:var(--accent);margin:0 4px"></span><span class="nm">Bash</span><span class="ar">./gradlew :app:testDebugUnitTest</span><span class="mt">12s</span></div>
+<p class="prose" style="margin-top:4px">Added the FTS table and a migration from version 3. Running the tests now.</p>
+</div>
+%%CMP code|Type to steer or queue…|High%%
+</div>

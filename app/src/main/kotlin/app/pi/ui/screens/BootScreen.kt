@@ -65,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.pi.i18n.tr
 import android.os.Build
 import app.pi.runtime.RuntimeProvisioner
@@ -149,9 +150,6 @@ fun BootScreen(
             ) {
             when (boot) {
                 Boot.ChooseSystem -> {
-                    app.pi.knowledge.StudioModeControl(reader = false)
-                    app.pi.studio.StudioTarget()
-                    Spacer(Modifier.height(12.dp))
                     val ctx = LocalContext.current
                     val termuxCap = remember(ctx) {
                         TermuxCapability.check(
@@ -164,10 +162,31 @@ fun BootScreen(
                     BootSubtitle(
                         tr(
                             "两套系统数据与工具链完全独立，之后随时可在「设置 → 引擎与运行环境」中切换或共存。",
-                            "Both systems are completely isolated and can be switched or installed side-by-side anytime in Settings → Engine & Runtime.",
+                            "Run Pi remotely on your computer, or locally on this phone. You can switch anytime in Settings → Engine & Runtime.",
                         ),
                     )
                     Spacer(Modifier.height(20.dp))
+                    var pairing by remember { mutableStateOf(false) }
+                    BootGroupLabel(tr("远程", "Remote"))
+                    FirstInstallSystemCard(
+                        title = tr("本地电脑", "Local computer"),
+                        badge = "Tailscale",
+                        badgeTone = palette.accent,
+                        description = tr(
+                            "Pi 运行在你自己的电脑上，手机只是界面：聊天、调研、画图，或在电脑上的项目文件夹里写代码。无需在手机上安装任何系统。",
+                            "Pi runs on your own computer and this phone is the screen: chat, research and sketch, or code in a project folder on the computer. Nothing is installed on the phone.",
+                        ),
+                        actionLabel = tr("连接本地电脑", "Connect to local computer"),
+                        enabled = true,
+                        highlighted = false,
+                        onClick = {
+                            PiTactile.tick(view)
+                            pairing = true
+                        },
+                    )
+                    if (pairing) app.pi.studio.StudioTargetDialog(onDismiss = { pairing = false })
+                    Spacer(Modifier.height(24.dp))
+                    BootGroupLabel(tr("在这台手机上", "On this phone"))
                     FirstInstallSystemCard(
                         title = "Ubuntu 24.04",
                         badge = tr("推荐 · 离线内置", "Recommended · Offline"),
@@ -263,7 +282,6 @@ fun BootScreen(
                 }
 
                 is Boot.Failed -> {
-                    app.pi.knowledge.StudioModeControl(reader = false)
                     app.pi.studio.StudioTarget()
                     Spacer(Modifier.height(12.dp))
                     val failure = boot.failure
@@ -826,6 +844,16 @@ private fun BootHeading(text: String) {
         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
         color = MaterialTheme.colorScheme.onSurface,
         textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun BootGroupLabel(text: String) {
+    Text(
+        text = text.uppercase(),
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 8.dp),
+        style = PiTheme.text.meta.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+        color = PiTheme.palette.muted,
     )
 }
 

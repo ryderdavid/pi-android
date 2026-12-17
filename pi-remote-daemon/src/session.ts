@@ -51,20 +51,23 @@ export class Session {
   pending = new Map<string,{resolve:(value:object)=>void, reject:(err:Error)=>void}>()
   closed = false
   ready?: string
+  sessionDir?: string
   constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void) {
     this.replay = new Replay(config.ringBufferSize)
     this.cwd = cwd
     this.workspace = workspace
     const bundle = resolve(import.meta.dirname,'../../app/src/main/assets/guest/sdk-host/host.bundle.mjs')
     const extra:string[]=[]
-    if(config.sessionRoot)extra.push('--session-dir',resolve(config.sessionRoot,createHash('sha256').update(cwd).digest('hex')))
+    const sessionDir=config.sessionRoot?resolve(config.sessionRoot,createHash('sha256').update(cwd).digest('hex'))
+      :workspace==='knowledge'?resolve(config.agentDir,'knowledge-sessions'):undefined
+    if(sessionDir)extra.push('--session-dir',sessionDir)
     if(workspace==='knowledge'){
       this.id='sess_knowledge_'+randomUUID()
-      if(!config.sessionRoot)extra.push('--session-dir',resolve(config.agentDir,'knowledge-sessions'))
+      this.sessionDir=sessionDir
       extra.push('--extension',resolve(import.meta.dirname,'knowledge-extension.mjs'))
     }
     const child = this.child = spawn(process.execPath,[bundle,...extra,'--cwd',cwd,'--pi-dir',config.piDir,
-      '--agent-dir',config.agentDir],{cwd,env:{...process.env,PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir}})
+      '--agent-dir',config.agentDir],{cwd,env:{...process.env,PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,PI_CHAT_WEB:config.chatWebSearch}})
     child.stderr.resume() // SDK diagnostics can contain private prompts and configuration.
     child.stdin.on('error',()=>this.stop())
     child.on('error',()=>this.stop())
@@ -128,9 +131,9 @@ export class Session {
             throw Error()
           if (this.child.stdin.writableLength > 8*1024*1024) return socket.close(1013,'Host busy')
           if(this.workspace==='knowledge') {
-            try { this.child.stdin.write(knowledgeRequest(frame)+'\n') }
+            try { this.child.stdin.write(knowledgeRequest(frame,this.sessionDir)+'\n') }
             catch { this.emit('pi_frame',JSON.stringify({t:'res',id:frame.id,ok:false,
-              error:{code:'DENIED',message:'Unavailable in read-only Knowledge mode'}})) }
+              error:{code:'DENIED',message:'Unavailable in read-only Chat'}})) }
           } else this.child.stdin.write(msg.payload+'\n')
           return
         }
