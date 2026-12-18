@@ -39,8 +39,8 @@
 
 ## 6. Integration
 
-- [ ] 6.1 Run a full continue flow against an isolated daemon on a loopback port with its own session and knowledge roots and a fixture copy of `redesign-sessions-bottom-dock`, from a Chat source and from a Code source; verify the acceptance fields and the unchanged snapshot
-- [ ] 6.2 Run the existing new-change flow against the same isolated daemon and verify the worktree, documents and tasks match the pre-change behavior
+- [x] 6.1 Run a full continue flow against an isolated daemon on a loopback port with its own session and knowledge roots and a fixture copy of `redesign-sessions-bottom-dock`, from a Chat source and from a Code source; verify the acceptance fields and the unchanged snapshot
+- [x] 6.2 Run the existing new-change flow against the same isolated daemon and verify the worktree, documents and tasks match the pre-change behavior
 
 ## Workflow follow-up
 
