@@ -31,6 +31,9 @@ export const schema = z.object({
   chatConfirmTools:z.array(z.string().min(1).max(128)).max(64).default([...DEFAULT_CONFIRM_TOOLS]),
   allowedTailscaleUsers:z.array(z.string().min(1)).default([]),
   maxConcurrentSessions:z.int().min(1).max(32).default(8),
+  // OpenSpec CLI for continue handoffs: a binary or an openspec.js run with this Node. Default: the pinned
+  // @fission-ai/openspec dependency shipped with the daemon.
+  openspecCli:absolutePath.optional(),
   ringBufferSize:z.int().min(1).max(2000).default(2000)
 }).strict()
 export type Config = z.infer<typeof schema>

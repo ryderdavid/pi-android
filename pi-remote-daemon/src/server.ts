@@ -2,6 +2,7 @@ import type { PreviousSessions } from './previous-sessions.ts'
 import Fastify from 'fastify'
 import websocket from '@fastify/websocket'
 import { registerHandoff, worktreeRoot, preparedProjects, projectRecord } from './handoff.ts'
+import { ContinueHandoffs, listChanges, changesSchema } from './continue.ts'
 import { timingSafeEqual, randomUUID } from 'node:crypto'
 import { open, readdir, realpath, stat, readFile, writeFile, mkdir, rename } from 'node:fs/promises'
 import { constants } from 'node:fs'
@@ -90,7 +91,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   const app = Fastify({logger:false,bodyLimit:65536})
   await loadChatFolder(config)
   const sessions = new Map<string,Session>()
-  const reservations = new Map<string,string>()
+  // Session IDs reserved by a handoff, per workspace, in the order they were confirmed.
+  const reservations = new Map<string,string[]>()
   const expected=Buffer.from('Bearer '+config.bearerToken)
   await app.register(websocket,{options:{maxPayload:16*1024*1024}})
   app.addHook('onRequest',async (req,reply)=>{
@@ -106,7 +108,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     reply.code(status).send({error:status<500?'Request rejected':'Service error'})
   })
   app.addHook('preClose',async()=>{for(const session of sessions.values())session.stop()})
-  app.get('/api/v1/health',async()=>({status:'ok',version:'1.0.0',piVersion:version,uptime:process.uptime(),sessions:sessions.size}))
+  app.get('/api/v1/health',async()=>({status:'ok',version:'1.0.0',piVersion:version,uptime:process.uptime(),sessions:sessions.size,
+    capabilities:{handoff:['new_change','continue_change']}}))
   app.get('/api/v1/workspaces',async()=>{
     const dirs=await readdir(config.codeRoot,{withFileTypes:true})
     const workspaces=dirs.filter(d=>d.isDirectory()&&!d.name.startsWith('.')).map(d=>({
@@ -151,15 +154,19 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const {workspaceId,sessionId}=z.object({workspaceId:z.string(),sessionId:z.string().optional()}).strict().parse(req.body)
     const cwd=await workspace(config,workspaceId)
     let session: Session
-    if(sessionId){
+    const queue=reservations.get(workspaceId)??[]
+    // A client opening a reserved session names it, so two handoffs into one workspace never swap.
+    const reserved=sessionId&&!sessions.has(sessionId)&&queue.includes(sessionId)?sessionId:undefined
+    if(sessionId&&!reserved){
       if(previous&&!sessions.has(sessionId))return previous.request(sessionId,'POST',workspaceId)
       session=requireSession(sessionId)
       if(session.cwd!==cwd || session.workspace!==workspaceId)throw fail(409)
     } else {
       if(sessions.size>=config.maxConcurrentSessions)throw fail(429)
       session=new Session(config,workspaceId,cwd,()=>sessions.delete(session.id),workspaceId==='knowledge'&&chatFolders.has(config))
-      const reserved=reservations.get(workspaceId)
-      if(reserved) { session.id=reserved; reservations.delete(workspaceId) }
+      // Older clients open without a session ID and get the earliest reservation.
+      const id=reserved??queue[0]
+      if(id){ session.id=id; queue.splice(queue.indexOf(id),1); if(!queue.length)reservations.delete(workspaceId) }
       sessions.set(session.id,session)
     }
     return {sessionId:session.id,active:true,headSeq:session.replay.head}
@@ -196,12 +203,30 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     }
     return inspectProject(config,await workspace(config,id))
   })
-  registerHandoff(app,config,requireSession,workspace=>{
+  const reserve=(workspaceId:string)=>{
     // Preparation does not start an SDK host or run a prompt. Reserve the ID for
     // the explicit transition into the new project on the paired handset.
     const id='sess_'+randomUUID()
-    reservations.set(workspace,id)
+    reservations.set(workspaceId,[...(reservations.get(workspaceId)??[]),id])
     return id
+  }
+  const continued=new ContinueHandoffs({
+    lookup:id=>{const s=sessions.get(id);return s&&!s.closed?s:undefined},
+    ownedElsewhere:async id=>!!previous&&await previous.owns(id),
+    workspace:async id=>{
+      if(!id.startsWith('repo:')&&!id.startsWith('worktree:'))throw fail(403)
+      const cwd=await workspace(config,id)
+      if(!(await stat(cwd)).isDirectory())throw fail(404)
+      return cwd
+    },
+    reserve,
+    openspecCli:config.openspecCli,
+  })
+  registerHandoff(app,config,requireSession,workspace=>reserve(workspace),continued)
+  app.post('/api/v1/control/changes',async req=>{
+    const {workspaceId}=changesSchema.parse(req.body)
+    return listChanges({lookup:()=>undefined,ownedElsewhere:async()=>false,reserve,openspecCli:config.openspecCli,
+      workspace:async id=>{if(!id.startsWith('repo:')&&!id.startsWith('worktree:'))throw fail(403);return workspace(config,id)}},workspaceId)
   })
   app.get('/api/v1/control/chat',async()=>({folder:chatFolders.get(config)??''}))
   app.post('/api/v1/control/chat',async req=>{

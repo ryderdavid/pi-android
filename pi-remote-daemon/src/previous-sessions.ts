@@ -40,6 +40,10 @@ export class PreviousSessions {
     }
     return method==='DELETE'?undefined:await response.json()
   }
+  /** True when the previous process answers for this session. */
+  async owns(id:string) {
+    try { await this.request(id,'GET'); return true } catch { return false }
+  }
   async attach(id:string,cursor:number,client:WebSocket) {
     client.on('error',()=>client.terminate())
     client.pause()
