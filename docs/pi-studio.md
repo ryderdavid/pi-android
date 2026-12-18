@@ -208,6 +208,16 @@ The Chat | Code switch lives in the empty-chat welcome, not in the header. The s
 
 For visual review compare the same conversation at both display widths. Leave a document open in Code, switch to Chat and back. Check light and dark themes, high-priority filtering, the folded project sheet and the handoff review before any write. Keep original source content available for inspection. Never capture live mail, calendar results or credentials in a review gallery.
 
+### Chat implementation
+
+Chat runs with the built-in extension (`pi-remote-daemon/src/knowledge-extension.mjs`) unless the daemon config selects the portable `pi-chat` package:
+
+```json
+{ "chatImplementation": "package", "chatPackagePath": "/absolute/path/to/pi-chat" }
+```
+
+`chatImplementation` is `builtin` (default) or `package`. With `package`, each Chat session loads `src/chat-host-extension.mjs` and then the package directory. Both paths use `src/chat-host.mjs` for everything the host enforces: read-only blocking, the confirm gate, the A2UI functions and guidance, and the retrieval behind `knowledge_search`. The host extension loads first, so it reads the session's mode before any package code runs. A Chat session does not start (409) when the package directory has no `package.json`, or when open Chat would also load a `pi-chat` installed in the agent settings. Point `chatPackagePath` at an installed copy, not a working checkout. Turning the setting back to `builtin` takes effect for the next Chat session; earlier sessions stay readable.
+
 ## Chat folder (open Chat)
 
 Chat is read-only until the owner gives it a folder. The app sets it under Settings, Target, "Chat folder": a path inside `codeRoot` (for example `HomeAgentic/PiChat`). The daemon creates the folder, stores the choice owner-only in `pi-studio-chat.json` in the Pi agent directory, ends the live Chat session and starts the next one there as an ordinary Pi session with its normal tools, skills and connectors. Clearing the field makes Chat read-only again.

@@ -34,6 +34,9 @@ export const schema = z.object({
   // OpenSpec CLI for continue handoffs: a binary or an openspec.js run with this Node. Default: the pinned
   // @fission-ai/openspec dependency shipped with the daemon.
   openspecCli:absolutePath.optional(),
+  // Chat implementation: the built-in extension (default) or the portable pi-chat package at chatPackagePath.
+  chatImplementation:z.enum(['builtin','package']).default('builtin'),
+  chatPackagePath:absolutePath.optional(),
   ringBufferSize:z.int().min(1).max(2000).default(2000)
 }).strict()
 export type Config = z.infer<typeof schema>

@@ -3,6 +3,7 @@ import Fastify from 'fastify'
 import websocket from '@fastify/websocket'
 import { registerHandoff, worktreeRoot, preparedProjects, projectRecord } from './handoff.ts'
 import { ContinueHandoffs, listChanges, changesSchema } from './continue.ts'
+import { chatExtensions } from './chat-switch.ts'
 import { timingSafeEqual, randomUUID } from 'node:crypto'
 import { open, readdir, realpath, stat, readFile, writeFile, mkdir, rename } from 'node:fs/promises'
 import { constants } from 'node:fs'
@@ -163,6 +164,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       if(session.cwd!==cwd || session.workspace!==workspaceId)throw fail(409)
     } else {
       if(sessions.size>=config.maxConcurrentSessions)throw fail(429)
+      // Refuse before spawning when Chat would load twice or has no usable package.
+      if(workspaceId==='knowledge')chatExtensions(config,chatFolders.has(config))
       session=new Session(config,workspaceId,cwd,()=>sessions.delete(session.id),workspaceId==='knowledge'&&chatFolders.has(config))
       // Older clients open without a session ID and get the earliest reservation.
       const id=reserved??queue[0]
