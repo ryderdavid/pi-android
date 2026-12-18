@@ -10,7 +10,7 @@ import { z } from 'zod'
 
 const home = homedir()
 export const querySchema = z.object({
-  source:z.enum(['notes','mail','calendar','web','exa']),
+  source:z.enum(['notes','mail','calendar','web','exa','contacts']),
   query:z.string().trim().min(1).max(256)
 }).strict()
 type Request = z.infer<typeof querySchema>
@@ -44,17 +44,17 @@ export async function retrieve(input:Request, signal?:AbortSignal) {
   const {source,query}=querySchema.parse(input)
   const params=await profile(source)
   const client=new Client({name:'pi-studio-reader',version:'1.0.0'})
-  const hosted=(source==='mail'||source==='calendar')?await fastmailConnection():null
+  const hosted=(source==='mail'||source==='calendar'||source==='contacts')?await fastmailConnection():null
   const transport=hosted??(params?new StdioClientTransport({...params,stderr:'ignore',maxBufferSize:2*1024*1024}):
     new StreamableHTTPClientTransport(new URL(source==='exa'?'https://mcp.exa.ai/mcp?tools=web_search_exa':'http://127.0.0.1:8091/mcp'),{requestInit:{redirect:'error'}}))
   const options={timeout:18000,signal}
   try {
     await client.connect(transport,options)
     const tools=await client.listTools(undefined,options)
-    const name={notes:'search_notes',mail:hosted?'search_email':'search_emails',calendar:hosted?'search_events':'list_calendar_events',web:'web_search',exa:'web_search_exa'}[source]
+    const name={notes:'search_notes',mail:hosted?'search_email':'search_emails',calendar:hosted?'search_events':'list_calendar_events',web:'web_search',exa:'web_search_exa',contacts:'search_contacts'}[source]
     if(!tools.tools.some(tool=>tool.name===name)) throw Error('Source unavailable')
     const now=new Date()
-    const args=hosted ? (source==='calendar'?{after:'now',before:'7 days from now',limit:12}:{query:query+' -in:drafts',limit:5}) : source==='calendar'
+    const args=source==='contacts'?{query,limit:8}:hosted ? (source==='calendar'?{after:'now',before:'7 days from now',limit:12}:{query:query+' -in:drafts',limit:5}) : source==='calendar'
       ? {startDate:now.toISOString(),endDate:new Date(+now+7*86400000).toISOString(),limit:12}
       : source==='exa'?{query,numResults:5}: source==='mail'?{query,limit:5,excludeDrafts:true}:{query,limit:5}
     const result=await client.callTool({name,arguments:args},undefined,options)
@@ -65,6 +65,18 @@ export async function retrieve(input:Request, signal?:AbortSignal) {
       return {source,items:fastmailItems(source,JSON.stringify(content))}
     }
     const body=result.content.filter(c=>c.type==='text').map(c=>c.text).join('\n')
+    if(source==='contacts'){
+      // Read-only lookup for surface pickers (D11): names and addresses only.
+      let rows:unknown
+      try { rows=JSON.parse(body) } catch { rows=undefined }
+      const list=Array.isArray(rows)?rows:Array.isArray((rows as any)?.items)?(rows as any).items:[]
+      const items:{title:string,text:string,citation:string}[]=list.slice(0,8).map((c:any)=>({
+        title:String(c?.name??c?.fullName??c?.email??'Contact').slice(0,180),
+        text:String(c?.email??c?.emails?.[0]?.value??c?.emails?.[0]??'').slice(0,320),
+        citation:String(c?.id??c?.email??'').slice(0,256),
+      }))
+      return {source,items}
+    }
     if(source==='mail'||source==='calendar')return {source,items:fastmailItems(source,body)}
     if(source==='exa'){
       const items=[]

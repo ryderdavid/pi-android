@@ -40,8 +40,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 26
         targetSdk = piTargetSdk
-        versionCode = 40
-        versionName = "0.4.3-studio.18"
+        versionCode = 41
+        versionName = "0.4.3-studio.19"
 
         // The bundled runtime is aarch64-only: proot loader, glibc rootfs, Node.
         // One ABI, no `splits`: the APK carries hundreds of prebuilt binaries and
@@ -244,6 +244,10 @@ dependencies {
     // first launch, so ART AOT-compiles the cold-start path instead of interpreting it.
     implementation(libs.profileinstaller)
     implementation(libs.jetbrains.markdown)
+
+    // A2UI surfaces in Chat: the Compose renderer without a design system. Pi draws every
+    // component itself (app/pi/ui/a2ui); a2ui-material3 is deliberately not used.
+    implementation(libs.a2ui.compose)
 
     // Rich rendering: SVG (Mermaid/MathJax output), safe HTML, safe YAML.
     implementation(libs.androidsvg)

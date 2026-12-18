@@ -10,6 +10,22 @@ import { WebSocket } from 'ws'
 import { on } from 'node:events'
 import { schema } from '../src/config.ts'
 import { buildServer } from '../src/server.ts'
+import { draftSpec } from '../src/handoff-spec.ts'
+
+const card={
+  type:'brief',title:'Library',repo:'reader',change:'add-library',
+  why:'Keep reading history offline.',summary:'Show recent articles in the library.',impact:'Local storage only.',
+  decisions:['Use a local index to avoid network requests.'],
+  requirements:[{name:'Offline history',behavior:'show saved history offline.',when:'the reader is offline',then:'recent articles are listed.'}],
+  tasks:['Index opened articles locally.','Test offline history.']
+}
+const fence=(data:object)=>'\x60\x60\x60pi-ui\n'+JSON.stringify(data)+'\n\x60\x60\x60'
+
+test('incomplete, ambiguous or unsafe briefs do not become executable checklists',()=>{
+  for(const text of [fence({...card,tasks:[]}),fence({...card,requirements:undefined}),
+    fence({...card,tasks:['One\n- [x] injected']}),fence(card)+'\n'+fence(card),'\x60\x60\x60pi-ui\n{\n\x60\x60\x60'])
+    assert.equal(draftSpec(text,'reader','add-library'),undefined)
+})
 
 const run=promisify(execFile)
 
@@ -34,7 +50,7 @@ test('SDK Knowledge conversation → approved isolated worktree → dependent Be
   const {SessionManager}=await import(join(config.piDir,'dist/core/session-manager.js'))
   const manager=SessionManager.create(knowledgeRoot,join(agentDir,'knowledge-sessions'))
   manager.appendMessage({role:'user',content:'Keep reading history offline. See [[Library]].',timestamp:Date.now()})
-  manager.appendMessage({role:'assistant',content:[{type:'text',text:'Use a local index.'}],timestamp:Date.now(),stopReason:'stop'})
+  manager.appendMessage({role:'assistant',content:[{type:'text',text:'Plan:\n'+fence(card)}],timestamp:Date.now(),stopReason:'stop'})
   const base=await app.listen({host:'127.0.0.1',port:0})
   const headers={authorization:'Bearer '+config.bearerToken}
   const api=async(path:string,payload?:object,status=200)=>{
@@ -67,6 +83,9 @@ test('SDK Knowledge conversation → approved isolated worktree → dependent Be
   const approve=(nonce:string)=>({nonce,approvePreparation:true,autoStartGoalLoop:false})
   const stale=await api(preview,input)
   assert.match(stale.brief,/Keep reading history offline/)
+  assert.match(stale.brief,/1\.2 Test offline history/)
+  assert.doesNotMatch(stale.brief,/\[\[Library\]\]/)
+  assert.equal(stale.files.length,5)
   assert.ok(!(await readdir(repo)).includes('.worktrees'))
   await git('commit','--allow-empty','-qm','New base')
   await api(prepare,approve(stale.nonce),409)
@@ -87,7 +106,20 @@ test('SDK Knowledge conversation → approved isolated worktree → dependent Be
   assert.equal(doc.proposals[0].name,'add-library')
   assert.deepEqual(doc.work.find((i:any)=>i.id===done.implementation).blockers,[done.review])
   assert.deepEqual(doc.work.find((i:any)=>i.id===done.review).blockers,[])
+  const dir=join(done.cwd,'openspec/changes/add-library')
+  assert.match(await readFile(join(dir,'design.md'),'utf8'),/Use a local index/)
+  assert.match(await readFile(join(dir,'specs/add-library/spec.md'),'utf8'),/The system SHALL show saved history offline/)
+  const tasks=await readFile(join(dir,'tasks.md'),'utf8')
+  assert.match(tasks,/- \[ \] 1\.1 Index opened articles locally\./)
+  assert.ok(tasks.includes(done.review))
   await run('openspec',['validate','add-library','--strict'],{cwd:done.cwd})
+  const {stdout}=await run('openspec',['instructions','apply','--change','add-library','--json'],{cwd:done.cwd})
+  await t.test('OpenSpec reports both implementation tasks ready',async t=>{
+    if(!stdout.trim())return t.skip('OpenSpec shim returned no JSON; put the standalone CLI first on PATH')
+    const apply=JSON.parse(stdout)
+    assert.equal(apply.state,'ready')
+    assert.equal(apply.progress.remaining,2)
+  })
   assert.ok((await api('workspaces')).workspaces.some((w:any)=>w.id===done.workspaceId))
   const project=await api('sessions',{workspaceId:done.workspaceId})
   assert.equal(project.sessionId,done.sessionId)
@@ -104,8 +136,13 @@ test('SDK Knowledge conversation → approved isolated worktree → dependent Be
   try{
     const fresh=await api(preview,{...input,targetRepo:'new-reader',targetMode:'new_repo'})
     assert.equal(fresh.board,'personal')
+    assert.match(fresh.brief,/proposal only/)
+    assert.equal(fresh.files.length,2)
     const created=await api(prepare,approve(fresh.nonce))
     assert.equal(created.cwd,join(root,'new-reader','.worktrees','add-library'))
+    const fallback=join(created.cwd,'openspec/changes/add-library')
+    assert.deepEqual((await readdir(fallback)).sort(),['handoff.json','proposal.md'])
+    assert.equal(JSON.parse(await readFile(join(fallback,'handoff.json'),'utf8')).board,'bdg')
     const next=await api('control/project',{id:created.workspaceId})
     assert.equal(next.work.length,2)
     assert.deepEqual(next.work.find((i:any)=>i.id===created.implementation).blockers,[created.review])

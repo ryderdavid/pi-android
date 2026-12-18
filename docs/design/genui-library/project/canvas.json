@@ -1,0 +1,261 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-17T21:43:51Z"
+ },
+ "title": "Pi generative UI library",
+ "launch": {
+  "view": "canvas",
+  "page": "lib"
+ },
+ "pages": [
+  {
+   "id": "lib",
+   "name": "Component library"
+  },
+  {
+   "id": "surf",
+   "name": "Composed surfaces"
+  },
+  {
+   "id": "dark",
+   "name": "Dark variants"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1812,
+   "h": 1287,
+   "title": "Overview",
+   "page": "lib"
+  },
+  "P-Layout.dc.html": {
+   "x": 1892,
+   "y": 0,
+   "w": 1812,
+   "h": 2936,
+   "title": "Primitives \u00b7 layout and display",
+   "page": "lib",
+   "is_interactive": true
+  },
+  "P-Inputs.dc.html": {
+   "x": 3784,
+   "y": 0,
+   "w": 1812,
+   "h": 4360,
+   "title": "Inputs \u00b7 values the agent can ask for",
+   "page": "lib",
+   "is_interactive": true
+  },
+  "C-Decisions.dc.html": {
+   "x": 5676,
+   "y": 0,
+   "w": 1812,
+   "h": 2544,
+   "title": "Decisions, approvals and forms",
+   "page": "lib",
+   "is_interactive": true
+  },
+  "R-Research.dc.html": {
+   "x": 0,
+   "y": 4520,
+   "w": 1812,
+   "h": 3497,
+   "title": "Research and evidence",
+   "page": "lib",
+   "is_interactive": true
+  },
+  "B-Brainstorm.dc.html": {
+   "x": 1892,
+   "y": 4520,
+   "w": 1812,
+   "h": 2888,
+   "title": "Brainstorming and thinking",
+   "page": "lib",
+   "is_interactive": true
+  },
+  "T-Planning.dc.html": {
+   "x": 3784,
+   "y": 4520,
+   "w": 1812,
+   "h": 2403,
+   "title": "Planning and tasks",
+   "page": "lib",
+   "is_interactive": true
+  },
+  "D-Data.dc.html": {
+   "x": 5676,
+   "y": 4520,
+   "w": 1812,
+   "h": 2497,
+   "title": "Data and visualisation",
+   "page": "lib",
+   "is_interactive": true
+  },
+  "A-Agent.dc.html": {
+   "x": 0,
+   "y": 8177,
+   "w": 1812,
+   "h": 3308,
+   "title": "Assistant \u00b7 agent controls and communication",
+   "page": "lib",
+   "is_interactive": true
+  },
+  "A-Life.dc.html": {
+   "x": 1892,
+   "y": 8177,
+   "w": 1812,
+   "h": 2555,
+   "title": "Assistant \u00b7 home and daily life",
+   "page": "lib",
+   "is_interactive": true
+  },
+  "K-Code.dc.html": {
+   "x": 3784,
+   "y": 8177,
+   "w": 1812,
+   "h": 1652,
+   "title": "Coding (light)",
+   "page": "lib",
+   "is_interactive": true
+  },
+  "X-Canvas.dc.html": {
+   "x": 5676,
+   "y": 8177,
+   "w": 1812,
+   "h": 2268,
+   "title": "Canvas tier \u00b7 sandboxed artifacts",
+   "page": "lib",
+   "is_interactive": true
+  },
+  "Z-Dark.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1812,
+   "h": 2169,
+   "title": "Dark variants",
+   "page": "dark",
+   "is_interactive": true
+  },
+  "S-Research.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 732,
+   "h": 1517,
+   "title": "Research brief with sources",
+   "page": "surf",
+   "is_interactive": true
+  },
+  "S-Energy.dc.html": {
+   "x": 812,
+   "y": 0,
+   "w": 732,
+   "h": 1162,
+   "title": "Home energy dashboard with controls",
+   "page": "surf",
+   "is_interactive": true
+  },
+  "S-Trip.dc.html": {
+   "x": 1624,
+   "y": 0,
+   "w": 732,
+   "h": 1644,
+   "title": "Trip planner",
+   "page": "surf",
+   "is_interactive": true
+  },
+  "S-Triage.dc.html": {
+   "x": 2436,
+   "y": 0,
+   "w": 732,
+   "h": 1210,
+   "title": "Email triage",
+   "page": "surf",
+   "is_interactive": true
+  },
+  "S-Schedule.dc.html": {
+   "x": 3248,
+   "y": 0,
+   "w": 732,
+   "h": 1136,
+   "title": "Calendar scheduling",
+   "page": "surf",
+   "is_interactive": true
+  },
+  "S-Brainstorm.dc.html": {
+   "x": 4060,
+   "y": 0,
+   "w": 732,
+   "h": 1553,
+   "title": "Brainstorm session",
+   "page": "surf",
+   "is_interactive": true
+  },
+  "S-Scene.dc.html": {
+   "x": 0,
+   "y": 1804,
+   "w": 732,
+   "h": 1133,
+   "title": "Smart-home scene editor",
+   "page": "surf",
+   "is_interactive": true
+  },
+  "S-Coding.dc.html": {
+   "x": 812,
+   "y": 1804,
+   "w": 732,
+   "h": 1683,
+   "title": "Coding-task approval flow",
+   "page": "surf",
+   "is_interactive": true
+  },
+  "S-Purchase.dc.html": {
+   "x": 1624,
+   "y": 1804,
+   "w": 732,
+   "h": 932,
+   "title": "Purchase confirmation",
+   "page": "surf",
+   "is_interactive": true
+  },
+  "S-Unfolded.dc.html": {
+   "x": 2436,
+   "y": 1804,
+   "w": 756,
+   "h": 628,
+   "title": "Unfolded: chat with canvas pane",
+   "page": "surf",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "P-Layout.dc.html",
+  "P-Inputs.dc.html",
+  "C-Decisions.dc.html",
+  "R-Research.dc.html",
+  "B-Brainstorm.dc.html",
+  "T-Planning.dc.html",
+  "D-Data.dc.html",
+  "A-Agent.dc.html",
+  "A-Life.dc.html",
+  "K-Code.dc.html",
+  "X-Canvas.dc.html",
+  "Z-Dark.dc.html",
+  "S-Research.dc.html",
+  "S-Energy.dc.html",
+  "S-Trip.dc.html",
+  "S-Triage.dc.html",
+  "S-Schedule.dc.html",
+  "S-Brainstorm.dc.html",
+  "S-Scene.dc.html",
+  "S-Coding.dc.html",
+  "S-Purchase.dc.html",
+  "S-Unfolded.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

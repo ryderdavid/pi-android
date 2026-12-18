@@ -197,9 +197,9 @@ class StudioControlTest {
     }
 
     @Test fun codeStarterNamesTheChange() {
-        assertEquals(
-            "Implement the brief in openspec/changes/add-offline-search. Start by reading the proposal and tasks.",
-            codeStarter("add-offline-search"),
-        )
+        val draft = codeStarter("add-offline-search")
+        assertTrue(draft.contains("openspec/changes/add-offline-search"))
+        assertTrue(draft.contains("handoff.json"))
+        assertTrue(draft.contains("tasks.md") || draft.contains("复选框"))
     }
 }
