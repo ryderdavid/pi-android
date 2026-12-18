@@ -224,6 +224,8 @@ node tools/fetch-runtime.mjs
 # or ./gradlew :app:assembleModern36Release
 ```
 
+Every download `fetch-runtime.mjs` makes is pinned by SHA-256 in `runtime.lock.json`. Upstreams delete old builds (Termux removed the pinned proot in December 2026), so this repository keeps a byte-for-byte copy of each pinned file in its [`runtime-mirror`](https://github.com/ryderdavid/pi-android/releases/tag/runtime-mirror) release. The script tries upstream first, falls back to that copy, and accepts either only if the digest matches. The CI job "Runtime mirror" uploads any newly pinned file on each push to `main`; by hand: `node tools/fetch-runtime.mjs --fetch-only && node tools/mirror-runtime.mjs`.
+
 </details>
 
 ## License & Acknowledgements
