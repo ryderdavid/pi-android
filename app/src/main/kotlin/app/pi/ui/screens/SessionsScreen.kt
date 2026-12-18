@@ -392,6 +392,7 @@ fun SessionsScreen(
         if (view == SessionsView.List) {
             app.pi.ui.components.PiPrimaryButton(
                 label = tr("新对话", "New chat"),
+                glossy = true,
                 onClick = {
                     PiTactile.click(hostView)
                     session.newSession()

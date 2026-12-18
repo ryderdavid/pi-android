@@ -69,10 +69,14 @@ async function workspace(config:Config,id:string) {
   if (!(await stat(path)).isDirectory()) throw fail(404)
   return path
 }
-async function changes(cwd:string) {
-  const git = async (...args:string[]) => (await run('/usr/bin/git',
+async function gitIn(cwd:string,...args:string[]) {
+  return (await run('/usr/bin/git',
     ['--no-optional-locks','-c','core.fsmonitor=false','-C',cwd,...args],
     {timeout:10000,maxBuffer:4*1024*1024})).stdout
+}
+
+async function changes(cwd:string) {
+  const git = (...args:string[]) => gitIn(cwd,...args)
   const status = await git('status','--porcelain=v1','-z','--no-renames','--untracked-files=normal')
   const files = status.split('\0').filter(Boolean).map(line=>({file:line.slice(3),status:line.slice(0,2)}))
   const branch = (await git('branch','--show-current')).trim()
@@ -132,6 +136,10 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       const {bytesRead}=await handle.read(chunk,0,length,offset)
       return {path,offset,size:meta.size,base64:chunk.subarray(0,bytesRead).toString('base64')}
     } finally { await handle.close() }
+  })
+  app.get('/api/v1/workspaces/:id/branch',async req=>{
+    const cwd = await workspace(config,idSchema.parse(req.params).id)
+    return {branch:(await gitIn(cwd,'branch','--show-current')).trim()}
   })
   app.get('/api/v1/workspaces/:id/changes',async req=>changes(await workspace(config,idSchema.parse(req.params).id)))
   function requireSession(id:string) {

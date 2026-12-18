@@ -123,6 +123,7 @@ fun PiPrimaryButton(
     compact: Boolean = false,
     leadingIcon: ImageVector? = null,
     destructive: Boolean = false,
+    glossy: Boolean = false,
 ) {
     val palette = PiTheme.palette
     val view = LocalView.current
@@ -134,15 +135,15 @@ fun PiPrimaryButton(
             .piPressScale(interactionSource, pressedScale = PiMotion.pressScale, enabled = enabled)
             .height(if (compact) STUDIO_BUTTON_HEIGHT_COMPACT else STUDIO_BUTTON_HEIGHT)
             .graphicsLayer { alpha = if (enabled) 1f else 0.42f }
-            .piSurface(
-                depth = if (enabled) PiDepth.Raised else PiDepth.Flat,
-                shape = STUDIO_BUTTON_SHAPE,
-                containerColor = fill,
-                // A filled button is the one surface whose shadow is *its own*
-                // colour: a grey shadow under an accent fill reads as dirt, an
-                // accent glow reads as the button emitting light.
-                shadowColor = fill,
-                borderColor = androidx.compose.ui.graphics.lerp(fill, Color.Black, 0.22f).copy(alpha = 0.45f),
+            .then(
+                if (glossy && enabled) Modifier.piAccentSurface(fill, PiTheme.isDark, STUDIO_BUTTON_SHAPE)
+                else Modifier.piSurface(
+                    depth = if (enabled) PiDepth.Raised else PiDepth.Flat,
+                    shape = STUDIO_BUTTON_SHAPE,
+                    containerColor = fill,
+                    shadowColor = fill,
+                    borderColor = androidx.compose.ui.graphics.lerp(fill, Color.Black, 0.22f).copy(alpha = 0.45f),
+                ),
             )
             .clickable(
                 interactionSource = interactionSource,
