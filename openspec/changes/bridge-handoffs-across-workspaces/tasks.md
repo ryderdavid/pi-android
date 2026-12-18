@@ -33,9 +33,9 @@
 
 ## 5. Android: opening
 
-- [ ] 5.1 After confirmation, warn about terminals, switch to the destination, attach to the reserved session and set the draft; verify with a unit test that no prompt is sent (spec: Draft awaits the owner)
-- [ ] 5.2 Report "prepared but not opened" with the destination name when attach fails; verify with a fake that fails the switch (spec: Switch fails after preparation)
-- [ ] 5.3 Verify with a unit test that the source session remains in the session list after a same-project handoff (spec: Original remains)
+- [x] 5.1 After confirmation, warn about terminals, switch to the destination, attach to the reserved session and set the draft; verify with a unit test that no prompt is sent (spec: Draft awaits the owner)
+- [x] 5.2 Report "prepared but not opened" with the destination name when attach fails; verify with a fake that fails the switch (spec: Switch fails after preparation)
+- [x] 5.3 Verify with a unit test that the source session remains in the session list after a same-project handoff (spec: Original remains)
 
 ## 6. Integration
 
