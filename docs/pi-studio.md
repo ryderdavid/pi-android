@@ -115,7 +115,15 @@ PI_DAEMON_NODE=/Users/ryder/mcp-runtime/node-current/bin/node bash scripts/relea
 
 For a rolling upgrade, point the new `rollN.plist` at the release: `ProgramArguments` are the Node binary, `<release>/pi-remote-daemon/scripts/rolling.ts`, the previous process id and the previous port; `WorkingDirectory` is `<release>/pi-remote-daemon`. Everything else follows the rolling pattern above. To make the next login use the release, edit `ProgramArguments` (`<release>/pi-remote-daemon/src/main.ts`) and `WorkingDirectory` in `~/Library/LaunchAgents/com.pi.remote-daemon.plist`; editing the file does not affect the running job, so do not boot it out. Keep a release until no process runs from it (`lsof -nP -iTCP -sTCP:LISTEN` and `launchctl print` show each job's path), then remove it with `chmod -R u+w <release> && rm -rf <release>`.
 
-Processes started before releases existed (the original LaunchAgent and roll24 to roll29, all on 2026-12-17) run from `~/Code/pi-android`. Until they end at the next normal logout, keep that checkout's files as they are.
+Point the stable link `~/.local/share/pi-remote-daemon/current` at the release the LaunchAgent should start at login:
+
+```sh
+bash scripts/activate.sh ~/.local/share/pi-remote-daemon/releases/<12-character commit>
+```
+
+`activate.sh` accepts only a release built by `release.sh` (it has `RELEASE.json`) and refuses a checkout. It replaces the link atomically. Node resolves the link to the real release path when a process starts, so re-pointing it never changes a daemon or relay that is already running. `scripts/install-agent.sh` writes a LaunchAgent whose only script is `current/pi-remote-daemon/src/main.ts`, with `current/pi-remote-daemon` as its working directory; `--print-plist` shows the plist without installing it. Rolling jobs keep naming their own release directory.
+
+Processes started before releases existed (the original LaunchAgent and roll24 to roll29, all on 2026-12-17) run from `~/Code/pi-android`. Until they end at the next normal logout, keep that checkout's files as they are, and do not move the checkout. As of 2026-12-18 the installed `com.pi.remote-daemon.plist` lists two `main.ts` paths; `main.ts` ignores the second. Reinstall it from `current` at the next redeploy.
 
 ## Studio launcher
 
