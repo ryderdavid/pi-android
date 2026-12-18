@@ -27,6 +27,14 @@ test('authenticated changes preserve the branch, difficult filenames and exact G
   const config = schema.parse({codeRoot:root, bearerToken:randomBytes(32).toString('hex')})
   const app = await buildServer(config)
   t.after(async () => { await app.close() })
+  const branchUrl = '/api/v1/workspaces/repo%3Asample/branch'
+  const headers = {authorization:'Bearer ' + config.bearerToken}
+  assert.equal((await app.inject({url:branchUrl})).statusCode, 401)
+  const readBranch = async () => (await app.inject({url:branchUrl, headers})).json()
+  assert.deepEqual(await readBranch(), {branch:'test/diff'})
+  await git('switch', '--detach')
+  assert.deepEqual(await readBranch(), {branch:''})
+  await git('switch', 'test/diff')
   const url = '/api/v1/workspaces/repo%3Asample/changes'
   assert.equal((await app.inject({url})).statusCode, 401)
   const response = await app.inject({url, headers:{authorization:'Bearer ' + config.bearerToken}})

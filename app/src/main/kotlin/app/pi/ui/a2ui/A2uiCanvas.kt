@@ -142,7 +142,13 @@ private fun A2CanvasCard(scope: A2uiComponentScope, modifier: Modifier) {
                 color = PiTheme.palette.muted,
                 modifier = Modifier.weight(1f),
             )
-            PiPrimaryButton(label = tr("打开", "Open"), compact = true, enabled = html.isNotBlank() && !tooLarge, onClick = { open = true })
+            PiPrimaryButton(
+                label = tr("打开", "Open"),
+                compact = true,
+                glossy = true,
+                enabled = html.isNotBlank() && !tooLarge,
+                onClick = { open = true },
+            )
         },
     ) {
         summary?.let { Text(it, style = PiType.body, color = PiTheme.palette.text) }

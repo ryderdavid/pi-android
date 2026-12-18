@@ -8,6 +8,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.unit.DpOffset
@@ -17,9 +18,12 @@ import androidx.compose.ui.unit.dp
  * The glossy filled circle of the composer's send button: a tinted drop shadow, a top-lit vertical
  * gradient and a lit rim. Every round primary action uses this one surface.
  */
-fun Modifier.piAccentOrb(color: Color, isDark: Boolean): Modifier = this
+fun Modifier.piAccentOrb(color: Color, isDark: Boolean): Modifier =
+    piAccentSurface(color, isDark, CircleShape)
+
+internal fun Modifier.piAccentSurface(color: Color, isDark: Boolean, shape: Shape): Modifier = this
     .dropShadow(
-        shape = CircleShape,
+        shape = shape,
         shadow = Shadow(
             radius = if (isDark) 10.dp else 9.dp,
             color = color.copy(alpha = if (isDark) 0.44f else 0.30f),
@@ -27,7 +31,7 @@ fun Modifier.piAccentOrb(color: Color, isDark: Boolean): Modifier = this
             offset = DpOffset(0.dp, 3.dp),
         ),
     )
-    .clip(CircleShape)
+    .clip(shape)
     .background(
         Brush.verticalGradient(
             0.00f to lerp(color, Color.White, 0.18f),
@@ -42,5 +46,5 @@ fun Modifier.piAccentOrb(color: Color, isDark: Boolean): Modifier = this
             0.55f to color.copy(alpha = 0.25f),
             1.00f to lerp(color, Color.Black, 0.34f).copy(alpha = 0.65f),
         ),
-        CircleShape,
+        shape,
     )

@@ -2,6 +2,15 @@ package app.pi.studio
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import app.pi.ui.components.PiCardGroupPosition
+import app.pi.ui.components.PiCardGroupRow
+import app.pi.ui.components.PiIcon
+import app.pi.ui.components.PiIconSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -164,19 +173,43 @@ internal fun StudioWelcomeMode() {
         enabled = enabled,
     )
     Spacer(Modifier.height(8.dp))
-    val current = activeStudio()?.workspace?.takeIf { isCodeWorkspace(it) } ?: settings.codeStartWorkspace
+    val link = activeStudio()?.takeIf { isCodeWorkspace(it.workspace) }
+    val current = link?.workspace ?: settings.codeStartWorkspace
     val recents = remember(chat, current, state.boot) { settings.recentCodeWorkspaces.filter { it != current }.take(3) }
-    // One fixed-height line in both modes, so the switch above never moves.
-    Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.heightIn(min = 64.dp), contentAlignment = Alignment.Center) {
         if (chat) Text(
             text = tr("聊天用于查资料、记笔记和构思。", "Chat is for research, notes and ideas."),
             style = PiType.caption,
             color = palette.muted,
             textAlign = TextAlign.Center,
-        ) else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr("代码模式的工作文件夹", "Code works in"), style = PiType.caption, color = palette.muted)
-            PiChip((current?.let { projectLabel(it) } ?: tr("选择项目文件夹", "Choose a project folder")) + "  ▾",
-                { if (enabled) picking = true }, leadingIcon = PiIcons.Folder)
+        ) else {
+            val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+            val status = link?.status?.collectAsStateWithLifecycle()?.value
+            val live = link?.takeIf { status == Link.LIVE && lifecycle == Lifecycle.State.RESUMED && state.boot == Boot.Ready }
+            var branch by remember(live) { mutableStateOf<String?>(null) }
+            LaunchedEffect(live) {
+                if (live != null) branch = withContext(Dispatchers.IO) {
+                    runCatching { live.api.branch(live.workspace) }.getOrNull()
+                }
+            }
+            PiCardGroupRow(PiCardGroupPosition.of(0, 1), Modifier.widthIn(max = 320.dp).fillMaxWidth(),
+                enabled = enabled, onClick = { picking = true }) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PiIcon(PiIcons.Folder, tint = palette.accent)
+                    Column(Modifier.weight(1f)) {
+                        Text(current?.let { projectLabel(it) } ?: tr("选择工作区", "Choose workspace"),
+                            style = PiType.rowTitle, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val detail = when {
+                            link == null -> tr("起始工作区", "Starting workspace")
+                            branch == null -> tr("当前工作区", "Current workspace")
+                            branch.isNullOrEmpty() -> tr("HEAD 已分离", "Detached HEAD")
+                            else -> tr("分支：", "Branch: ") + branch
+                        }
+                        Text(detail, style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    PiIcon(PiIcons.ChevronDown, size = PiIconSize.Inline, tint = palette.muted)
+                }
+            }
         }
     }
     // Both rows are always laid out in one box, so its height is the same in both modes: Chat shows
@@ -204,13 +237,17 @@ internal fun StudioWelcomeMode() {
                 StudioPendingDraft.text.value = tr("帮我规划怎么实现：", "Help me plan how to build ")
             }, leadingIcon = PiIcons.Checklist, enabled = chat)
         }
-        if (!chat) FlowRow(
+        if (!chat && recents.isNotEmpty()) Column(
             modifier = Modifier.graphicsLayer { alpha = 1f - startersAlpha },
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            recents.forEach { workspace ->
-                PiChip(projectLabel(workspace), { select(false, workspace) }, leadingIcon = PiIcons.Folder, enabled = enabled)
+            Text(tr("最近使用的工作区", "Recent workspaces"), style = PiType.caption, color = palette.muted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                recents.forEach { workspace ->
+                    PiChip(projectLabel(workspace), { select(false, workspace) }, leadingIcon = PiIcons.Folder, enabled = enabled)
+                }
             }
         }
     }
