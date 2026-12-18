@@ -46,6 +46,7 @@
  *
  *   node tools/fetch-runtime.mjs                    # verify + assemble
  *   node tools/fetch-runtime.mjs --resolve-only     # (re)write runtime.lock.json
+ *   node tools/fetch-runtime.mjs --fetch-only       # download + verify only (CI, mirror)
  *   node tools/fetch-runtime.mjs --refresh-engine-lock  # (re)write tools/pi-engine.lock.json
  */
 
@@ -107,6 +108,20 @@ const ENGINE_PACKAGE = "node_modules/@earendil-works/pi-coding-agent";
  */
 const PAYLOAD_META = join(ROOT, "app", "src", "main", "assets", "runtime-payloads");
 const LOCK = join(ROOT, "runtime.lock.json");
+
+/**
+ * Our own copy of every pinned artifact: release `runtime-mirror` of this repository,
+ * one asset per artifact, named as the upstream file. Upstreams delete what they no longer
+ * serve (Termux purged proot `.92`, `.95` and then `.102`, the build the app ships, which
+ * left every APK job red), so a pin is only as durable as the last place that still holds
+ * its bytes. The mirror is tried only **after** the upstream sources fail, and only for an
+ * artifact whose digest is already pinned: the digest check below is what makes it safe,
+ * so the mirror can supply a file but never decide which file. `tools/mirror-runtime.mjs`
+ * fills it, and CI runs that on every push to main, so a new pin is copied while upstream
+ * still serves it. Override with PI_RUNTIME_MIRROR (an empty value turns it off).
+ */
+const MIRROR =
+  process.env.PI_RUNTIME_MIRROR ?? "https://github.com/ryderdavid/pi-android/releases/download/runtime-mirror";
 
 const TERMUX = "https://packages.termux.dev/apt/termux-main";
 
@@ -827,15 +842,21 @@ function ubuntuDebSources(url) {
   ];
 }
 
-function download(url, dest) {
+function download(url, dest, { mirror = false } = {}) {
   if (existsSync(dest) && statSync(dest).size > 0) return dest;
   mkdirSync(dirname(dest), { recursive: true });
   const name = url.split("/").pop();
-  const sources = ubuntuDebSources(url) ?? [url];
+  const upstream = ubuntuDebSources(url) ?? [url];
+  // GitHub stores a release asset named `a~b` as `a.b` (checked: ca-certificates and libldap2).
+  const sources = mirror && MIRROR ? [...upstream, `${MIRROR}/${name.replaceAll("~", ".")}`] : upstream;
   let lastError = null;
   for (const [index, source] of sources.entries()) {
     process.stdout.write(
-      index === 0 ? `  fetching ${name} … ` : `\n    pool has it; retrying there … `,
+      index === 0
+        ? `  fetching ${name} … `
+        : index >= upstream.length
+          ? `\n    upstream no longer serves it; trying our mirror … `
+          : `\n    pool has it; retrying there … `,
     );
     try {
       // `--proto-redir =https` is a no-op for the pin set as it stands (probed one URL per
@@ -1141,7 +1162,9 @@ function main() {
       console.log(`  ${name.padEnd(16)} cached bytes do not match the pin; re-fetching`);
       rmSync(file, { force: true });
     }
-    download(spec.url, file);
+    // The mirror only for a pinned digest: under `--resolve-only` or with no pin yet, the
+    // bytes recorded must be upstream's own.
+    download(spec.url, file, { mirror: !resolveOnly && expected !== null });
     const digest = sha256(file);
     // Where upstream publishes a digest for the asset itself, the bytes must match
     // it — checked before anything is recorded, and therefore also under
@@ -1170,6 +1193,11 @@ function main() {
     } else {
       console.log(`  ${name.padEnd(16)} ${digest.slice(0, 16)}…  ok`);
     }
+  }
+
+  if (process.argv.includes("--fetch-only")) {
+    console.log(`\nall ${Object.keys(ARTIFACTS).length} artifacts fetched and verified (--fetch-only)`);
+    return;
   }
 
   if (resolveOnly) {
