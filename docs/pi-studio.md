@@ -1,0 +1,180 @@
+# Pi Studio on macOS and Android
+
+This fork uses Pi SDK 1.10.0, Node 24 and the upstream SDK host. Studio runs tools with the logged-in macOS account’s access. Pair only trusted devices. Workspace selection sets the working directory and confines file-browser requests. A terminal or coding agent can access other resources available to the Mac account.
+
+## Mac Studio
+
+The current Mac Studio uses tailnet HTTPS 8455 and loopback 4174. An existing paired device keeps the same address and token after the build 24 upgrade. The first-install example below uses 4173. Always use the configured port.
+
+Use the pinned SDK in ~/.local/lib/node_modules/@earendil-works/pi-coding-agent and configure provider access through Pi. The existing Pi agent directory is shared with the daemon. Leave existing sessions, services and Tailscale routes in place.
+
+From the project root, install the daemon dependencies and run its isolated tests.
+
+```sh
+cd pi-remote-daemon
+node --version
+npm ci --ignore-scripts
+chmod u+x node_modules/node-pty/prebuilds/darwin-arm64/spawn-helper
+npm run check
+npm test
+```
+
+For a **first install**, run the following commands from that same directory.
+
+```sh
+npm run setup
+bash scripts/install-agent.sh
+node scripts/probe.ts
+tailscale serve status
+```
+
+Setup creates ~/.config/pi-remote-daemon/config.json with mode 0600, using ~/Code and ~/.pi/knowledge by default. It refuses to replace an existing config. The LaunchAgent references this checkout and the absolute Node binary. Keep both paths stable. Verify the HTTPS port is unused before adding a new Serve listener. This Studio already has port 8455 configured.
+
+```sh
+tailscale serve --bg --https=8455 http://127.0.0.1:4173
+tailscale serve status
+```
+
+Keep the listener on loopback, never enable Funnel, and restrict the route to trusted devices in tailnet access controls. Optional allowedTailscaleUsers further restricts the identity header supplied by Serve. The local probe expects the default empty identity list. With the identity restriction active, run the probe against the tailnet HTTPS origin instead. The probe checks unauthenticated rejection, authenticated SDK health and WSS upgrade without spawning a session.
+
+## Android
+
+Use JDK 17, SDK 37.1, NDK 28.2.13676358 and the Gradle wrapper. Set ANDROID_HOME to the local SDK and put Node 24 on PATH. From the repository root stage the unmodified [v0.4.3 sideload28 APK](https://github.com/heikeyangle-code/pi-android/releases/tag/v0.4.3) payloads. The script verifies the complete APK and rejects conflicting runtime files.
+
+```sh
+python3 tools/stage-sideload28.py /path/to/upstream-sideload28.apk
+./gradlew :app:assembleDebug :app:testDebugUnitTest :protocol:test :remote-transport:test \
+  -Ppi.targetSdk=28 -Dorg.gradle.workers.max=4 \
+  -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
+  -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.incremental=true
+```
+
+The fork installs as **Pi Studio** (pi.mac), alongside app.pi. The six-character ID keeps native Termux relocation byte-compatible. Debug and private release builds require different signing identities. Keep the debug build on a dedicated test device. Use a stable private keystore for release and never distribute the repository’s shared key as a pairing identity.
+
+1. Connect the device to the same tailnet. In Pi Studio, choose **Connect to Mac Studio** in setup or Settings.
+2. Enter the Studio URL including port 8455. Use your password manager to transfer the pairing token to the masked field on the trusted device. Keep it out of logs, shell arguments, screenshots and chat.
+3. Choose **Connect and start chatting** to open Chat without selecting a folder. For coding, use **Choose project folder**. This sets where Pi starts on your Mac. For example, choosing pi-android opens ~/Code/pi-android. Nothing is copied to the phone. The selection persists across restarts. Check the Mac Studio header before working.
+4. In Project & Files, open the target selector to switch workspace or choose **Use local device**. Finish any active turn first. Settings → Engine & Runtime controls the independent Ubuntu and native Termux installations. Ubuntu ships in the APK. Termux requires a network connection for first install.
+5. Verify the execution target with `!uname -s`. The Mac returns Darwin and local execution returns Linux. Android saves the paired profile using a Keystore key and retains a session reference per endpoint and workspace.
+
+## Signing a sideload28 release on the Mac
+
+The first private build uses `bash tools/build-studio-release.sh --init`. This Studio already has a signing identity. On subsequent builds run `bash tools/build-studio-release.sh`. Keep the private signing directory ~/.config/pi-studio-signing owner-only and back it up securely outside source control. Losing the key prevents in-place upgrades. Each build creates a temporary PKCS#12 for Gradle, verifies the signer fingerprint, package ID, target SDK, runtime payloads and native terminal helper, then removes the temporary keystore. The signed output is app/build/outputs/apk/release/app-release.apk.
+
+The in-app upstream update channel is for the original package. Install only builds signed with this fork's private identity. Do not replace the existing app.pi install or copy its private settings.
+
+## Recovery and operations
+
+An ordinary disconnect reconnects with the last received envelope sequence. If the history window expires, the client requests an SDK snapshot. An Android process restart uses the saved session reference and a fresh snapshot. If the daemon has restarted, Pi can reopen recent persisted history. Unsaved running turns do not survive termination of the daemon.
+
+Use `launchctl print gui/$(id -u)/com.pi.remote-daemon` to check service status. Review the private daemon directory’s stderr.log locally if the process exits. Never paste its contents without checking for private data. To stop only this service, allow active turns to finish and then use `launchctl bootout gui/$(id -u)/com.pi.remote-daemon`. Disable only its HTTPS port with `tailscale serve --https=8455 off` after confirming ownership. Never reset the Serve configuration.
+
+The opt-in StudioStreamTest uses a real provider and creates a new test conversation. Run only on a dedicated paired emulator with the pi-android workspace selected. It drops its own socket, checks SDK sequence continuity and verifies steering and follow-up exactly once.
+
+```sh
+./gradlew :app:assembleDebugAndroidTest -Ppi.targetSdk=28
+adb -s "$TEST_SERIAL" install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s "$TEST_SERIAL" shell am instrument -w -e liveStudio yes \
+  -e class app.pi.studio.StudioStreamTest pi.mac.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+### Build 24 rolling upgrade
+
+The Mac originally served Studio on 4173. The current private configuration specifies 4174. Only the upstream destination of the existing tailnet 8455 listener changed. Preserve all other Serve routes. The prior configuration backup in ~/.config/pi-remote-daemon/config.before24.json contains pairing material and must remain owner-only.
+
+For the current login, `com.pi.remote-daemon.roll24` runs the new service on 4174. Its temporary job definition lives in ~/.config/pi-remote-daemon/roll24.plist, outside the LaunchAgents directory. The original `com.pi.remote-daemon` process continues serving its old in-memory sessions on 4173. The new server checks authentication and the old listening process before relaying prior session identifiers. New sessions run in the new process. Health reports each process’s own sessions. This transition is for the existing single-user configuration and rejects an identity allowlist. The normal server does not enable forwarding.
+
+After the next normal logout and login, the original LaunchAgent reads the updated private configuration and serves 4174 directly. Do not bootstrap the temporary job again. In-flight work and interactive shells do not survive logout. A copied configuration or a raw session identifier cannot restore them. Verify the active service with `node scripts/probe.ts` inside pi-remote-daemon. To diagnose the transition, inspect the two launchd labels and loopback listeners separately.
+
+### Build 25 and 26 rolling upgrade
+
+Build 25 (never installed on a device; build 26 adds the unfolded side canvas and is the one deployed) makes Chat the ordinary Pi session on the read-only `knowledge` workspace, so the phone needs the daemon that carries the new Chat policy and block grammar. The same pattern as build 24 was repeated one step further: `com.pi.remote-daemon.roll25` (job definition in ~/.config/pi-remote-daemon/roll25.plist) serves 4175 and relays earlier session identifiers to the build 24 process on 4174, which still relays to the original on 4173. The private configuration now specifies 4175; its backup is config.before25.json and must remain owner-only. Only the upstream of the 8455 listener changed. After the next normal logout and login the original LaunchAgent serves 4175 directly; do not bootstrap either temporary job again.
+
+Model web search in Chat is an owner opt-in: `chatWebSearch` in the private configuration is `off` (default), `local` or `exa`. With `exa`, the model's search terms leave the Mac.
+
+### Open Chat rolling upgrade (2026-12-17)
+
+The daemon that carries the Chat folder setting (`/api/v1/control/chat`, open Chat) runs as `com.pi.remote-daemon.roll26` on 4176, with its job definition in ~/.config/pi-remote-daemon/roll26.plist. It relays earlier session identifiers to the roll25 process on 4175, which stays up with the two before it. The 8455 listener now points at 4176; no other Serve route changed. The configuration backup is ~/.config/pi-remote-daemon/config.before26.json and must remain owner-only. The Chat folder is `HomeAgentic/PiChat` under codeRoot, stored in pi-studio-chat.json in the agent directory.
+
+### Open Chat reload and handoff upgrade (2026-12-17)
+
+`com.pi.remote-daemon.roll27` on 4177 added Open Chat reload and forwarding for `sess_knowledge_` session IDs. `com.pi.remote-daemon.roll28` on 4178 adds structured OpenSpec handoffs. `com.pi.remote-daemon.roll29` on 4179 (2026-12-17, build 41) adds the A2UI chat surface policy and catalog and relays to 4178. The tailnet 8455 listener now targets 4179. Earlier processes remain available through the relay chain for existing sessions. Start a fresh Chat on the latest process for the new handoff flow. At the next normal login the permanent LaunchAgent reads port 4179 directly; do not bootstrap the temporary jobs again. Keep `config.before27.json`, `config.before28.json` and `config.before29.json` owner-only.
+
+Before reverting the 8455 destination, verify the earlier listener's owner and that no new work relies on the current listener. Changing it back strands new sessions. Avoid a global Tailscale reset. Do not uninstall Pi Studio to undo an update. Uninstalling removes its Keystore pairing and local installations.
+
+## Studio launcher
+
+The source is `brand/pi-launcher-preview.svg`. Run `python3 tools/studio-launcher.py` to regenerate the Android layers and use `--check` to detect stale resources. The central 72 units of the 108-unit canvas are visible at rest. Android supplies the launcher mask and can tint the monochrome silhouette. The regular launcher uses the original glaze, shadows and cobalt speckle paths. The π outline comes from Adobe Source Serif 4 Semibold Italic (SIL OFL 1.1).
+
+With ANDROID_HOME set, run `python3 tools/check-studio-launcher.py app/build/outputs/apk/release/app-release.apk` to verify the manifest and compiled layer references after resource shrinking.
+
+## Chat and Code
+
+Chat and Code are the same Pi session attached to different workspaces on the Mac: Chat uses the daemon's read-only `knowledge` workspace, Code uses a project folder or worktree. When a Mac Studio is paired, the empty chat shows a **Chat | Code** switch under the greeting. Choosing Code returns to the last project folder, or opens the folder picker if there is none. The switch is refused while a turn runs. The header subtitle reads `Chat · Mac Studio` or `<folder> · Mac Studio`. In Chat the header and composer offer **Sources** instead of Terminal, Files and the `!` shell key.
+
+The Chat and Code switch uses the upgraded daemon on the same Tailscale URL. Do not restart an active Studio service as an update mechanism. A restart ends in-memory sessions and terminals. Coordinate downtime after active turns finish and test the upgraded service on an isolated loopback port with its own sessionRoot and knowledgeRoot first.
+
+Chat has its own session directory. The host rewrites the SDK open request to permit only knowledge_search. It answers commands it does not allow with a DENIED response and rejects shell commands and interactive terminals in that mode. The full Studio credential is still privileged. Code has terminal access. Treat all notes and mail as untrusted reference material.
+
+- Obsidian search uses the verified local stdio server from ~/.config/obsidian-tailnet/discovery.json. The search action requests five results. Adding a source puts it into a draft for review.
+- Fastmail and Calendar use the Mac’s configured provider. See [Verify Fastmail on the Mac](#verify-fastmail-on-the-mac). The Android app never needs a mail password.
+- **Web · Exa** submits the typed search terms to [Exa MCP](https://exa.ai/docs/get-started/exa-mcp) only when you choose Search with Exa. It returns up to five cited results. Exa is unavailable to the model and the scheduled watcher. Changing sources clears the search field. **Local search** requires a trusted local MCP server with a web_search tool accepting query and limit. The optional owner-only ~/.config/pi-remote-daemon/web-search.json holds an absolute command and args array. Do not put tokens in args.
+- The watchedProjects setting is an array of folder names directly under codeRoot. It defaults to pi-android. A startup scan and subsequent 15-minute scans publish changed OpenSpec proposals to heartbeat.jsonl with a separate source file in knowledgeRoot. Unread state persists. Briefings appear as **For you** in Sessions while paired. Opening one switches to Chat, starts a new chat and puts its seed in the composer. Nothing is submitted until Send.
+- Project status reads OpenSpec proposals and uses the local Beads board if available. Otherwise projectEpics maps a folder to its epic on the personal board.
+
+### Scheduled briefings
+
+All external watchers start disabled. The optional `briefings` object in the private daemon config can enable specific sources. Use repository names in owner/repository format. GitHub reads through the Mac's authenticated gh CLI. Choose notes for a local vault query. The web source uses only the owner-configured local MCP. Calendar and mail use the same provider as manual search. Queries and results may be private. Keep the config, feed, and source files owner-only.
+
+```json
+{
+  "briefings": {
+    "pullRequests": ["heikeyangle-code/pi-android"],
+    "research": [{"source": "notes", "query": "Pi Studio"}],
+    "calendar": false,
+    "mailQueries": []
+  }
+}
+```
+
+The daemon polls every 15 minutes. Repeated PR updates with the same timestamp and identical research results do not create duplicate cards. Provider errors appear separately from an empty feed. The scheduled monitor never sends a prompt or creates a task.
+
+### Start in Code
+
+1. Finish the current Chat turn. On a brief, choose **Start in Code**, an existing or new repository under the configured code root, and a lowercase change name such as `add-search`.
+2. Choose **Preview**. Review every excerpt, the board, starting commit, and destination. Closing the preview does not create files. Approval expires after ten minutes and cannot be reused. A changed conversation, base commit or board selection requires another preview.
+3. **Prepare project** creates `feat/add-search` in `<repository>/.worktrees/add-search` from the reviewed commit. Local edits stay in the original checkout. A new repository gets a main branch and an empty initial commit. When the latest Chat reply contains one complete brief matching the selected repository and change, the daemon writes its proposal, design decisions, requirements with acceptance scenarios, and unchecked implementation tasks under `openspec/changes/add-search`. Otherwise the preview says **proposal only**. Code must finish planning before implementation. Neither path commits files or starts work. `handoff.json` records the base, branch and Beads command (`bd` locally or `bdg` for the personal board). The review task blocks implementation.
+4. Choose **Create and open** to switch the session to the new worktree in Code. The switch closes terminals on the previous project, so finish any active work first. The editable starter asks Code to inspect the checkout, complete missing artifacts, validate OpenSpec, check apply readiness and resolve the review before coding. It requires a separate Send. You can reopen a prepared project from **Choose project folder** after closing the dialog.
+
+If preparation fails, the daemon attempts to close only the issues it just created, remove unchanged generated files and remove its own clean worktree. Changed or partially created checkouts and a newly initialized repository may remain for inspection. Check the destination and board before retrying after a connection loss.
+
+Run `npm run check` and `npm test` in pi-remote-daemon with Node 24, Git, bd and openspec available. Use `STUDIO_LIVE_GITHUB=1 STUDIO_LIVE_EXA=1 npm test` to opt into read-only public provider checks. Integration tests use temporary repositories and embedded boards.
+
+### Verify Fastmail on the Mac
+
+Pi pairing and Fastmail sign-in are independent. A Studio token only authenticates the phone to the Mac. Never enter a mail or CalDAV password in Pi Studio. The daemon calls Fastmail MCP for a draft-excluding mail search and a seven-day calendar view. Results contain individual source IDs. Calendar server URLs and recipient and attendee lists are omitted.
+
+On this Mac the daemon uses the hosted Fastmail MCP at `https://api.fastmail.com/mcp`. The owner-only file `~/.config/pi-remote-daemon/fastmail-connect.json` contains only `{"provider":"fastmail-mcp"}` and must have mode 0600. The adapter runs the HomeAgentic onepassword-mcp virtual environment and the op-connect-items helper. It selects the unique **Fastmail MCP** item through 1Password Connect, checks the endpoint, and reads the concealed credential through a private pipe for each request. The host makes only the read requests `search_email` and `search_events`. Do not put a credential in that file, in Android, or on the command line.
+
+Without that file, Studio retains the original listener at `http://127.0.0.1:8091/mcp`, which needs a working JMAP account and CalDAV configuration. A failure with the hosted provider selected does not forward the request to another service. The existing shared proxy configuration is unchanged.
+
+From `pi-remote-daemon`, run `STUDIO_REQUIRE_FASTMAIL=1 node --test test/fastmail.test.ts` to require both services. This performs a synthetic search and checks the calendar response. It does not send mail or modify the calendar. Diagnostics show only fixed status codes. A working account with no matches can return an empty list.
+
+- `mail_auth` means the Mac's mail sign-in failed. Check the existing Fastmail MCP account configuration.
+- `calendar_setup` means Fastmail MCP has no CalDAV configuration.
+- `calendar_auth` means the configured CalDAV sign-in failed.
+- `unavailable` covers connectivity and unreadable provider responses.
+
+For a diagnostic run that also accepts safely reported provider failures, use `STUDIO_CHECK_FASTMAIL=1 npm test`. Only the strict check above establishes live access.
+
+### Review the interface
+
+The Chat | Code switch lives in the empty-chat welcome, not in the header. The server icon in Settings opens the target picker. Only Code requires a project folder. There is no separate Chat client: `StudioRoot` shows `PiRoot`, and the Studio pieces live in `app/src/main/kotlin/app/pi/studio`. Keep the SDK, authentication and provider responses out of the UI layer. Use PiTheme, PiType, PiSpacing and existing components for new surfaces.
+
+For visual review compare the same conversation at both display widths. Leave a document open in Code, switch to Chat and back. Check light and dark themes, high-priority filtering, the folded project sheet and the handoff review before any write. Keep original source content available for inspection. Never capture live mail, calendar results or credentials in a review gallery.
+
+## Chat folder (open Chat)
+
+Chat is read-only until the owner gives it a folder. The app sets it under Settings, Target, "Chat folder": a path inside `codeRoot` (for example `HomeAgentic/PiChat`). The daemon creates the folder, stores the choice owner-only in `pi-studio-chat.json` in the Pi agent directory, ends the live Chat session and starts the next one there as an ordinary Pi session with its normal tools, skills and connectors. Clearing the field makes Chat read-only again.
+
+The app client's command whitelist still applies in open Chat: it cannot change Pi settings, credentials, packages or resource files, cannot pick the folder, tools or session directory per session, and cannot send `!` shell lines. The model's own tools are not restricted, so open Chat carries the same trust as a Code session.

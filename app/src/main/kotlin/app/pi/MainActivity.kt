@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.map
 import app.pi.i18n.LocalPiResources
 import app.pi.i18n.PiLocale
 import app.pi.ui.PiMemoryTrimmer
-import app.pi.ui.PiRoot
+import app.pi.studio.StudioRoot
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.render.PiRichBlockHeightCache
 import app.pi.ui.render.RowHeightCache
@@ -212,7 +212,7 @@ class MainActivity : ComponentActivity() {
                             // headings and radii.
                             typographyProfile = typographyProfile,
                         ) {
-                            PiRoot()
+                            StudioRoot()
                         }
                     }
                 }

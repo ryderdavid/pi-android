@@ -39,6 +39,8 @@ for (const m of [
   "exportToHtml", "getSessionStats", "getLastAssistantText", "getUserMessagesForForking", "setSessionName",
   "bindExtensions", "reload", "subscribe", "navigateTree", "waitForIdle", "getContextUsage", "getActiveToolNames",
   "getAllTools", "setActiveToolsByName", "dispose",
+  // A2UI（commands/a2ui.mjs）：a2ui.action / a2ui.error 都是这一个官方方法。
+  "sendCustomMessage",
   // getters（`sessionManager` 与 `agent` 是实例字段，不在原型上，由 test.mjs 的运行时覆盖）
   "sessionId", "sessionFile", "sessionName", "messages", "model", "thinkingLevel", "isStreaming", "isCompacting",
   "steeringMode", "followUpMode", "autoCompactionEnabled", "pendingMessageCount", "extensionRunner",
@@ -118,6 +120,16 @@ try {
   check("ui/context.mjs DEFAULT_KEYBINDINGS_CONFIG 与 Pi SDK 默认快捷键表完全一致", same, same ? "" : "Pi SDK 默认快捷键已变更，请同步 ui/context.mjs");
 } catch (e) {
   check("ui/context.mjs DEFAULT_KEYBINDINGS_CONFIG 同步校验", false, String(e?.message ?? e));
+}
+
+// A2UI agent functions（D11）走宿主创建、交给 ResourceLoader 的同一条事件总线：扩展里就是 pi.events。
+{
+  const bus = sdk.createEventBus?.();
+  let got = null;
+  bus?.on("a2ui:call", (d) => { got = d; d.claimed = true; });
+  const req = { callId: "x", claimed: false };
+  bus?.emit("a2ui:call", req);
+  check("EventBus emit 同步投递同一个对象（a2ui.call 靠它判断扩展是否认领）", got === req && req.claimed === true);
 }
 
 console.log(`pi ${sdk.VERSION}`);

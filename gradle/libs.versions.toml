@@ -38,7 +38,15 @@ snakeyaml = "2.7"
 # real kernel forkpty / TIOCSWINSZ / SIGWINCH via libtermux.so + 60fps Canvas renderer.
 termuxTerminal = "v0.118.1"
 
+# A2UI v1.0 renderer (uny/a2ui-compose, Apache-2.0). 0.x: pinned, and only ever reached
+# through app/pi/ui/a2ui (the adapter) and app.pi.protocol.a2ui, so it stays replaceable.
+a2ui = "0.3.0"
+
 [libraries]
+# --- A2UI (pinned; see [versions] a2ui) ---
+a2ui-core = { module = "dev.ynagai.a2ui:a2ui-core", version.ref = "a2ui" }
+a2ui-compose = { module = "dev.ynagai.a2ui:a2ui-compose", version.ref = "a2ui" }
+
 # --- protocol core ---
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serializationJson" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -97,6 +105,7 @@ termux-terminal-emulator = { module = "com.github.termux.termux-app:terminal-emu
 termux-terminal-view = { module = "com.github.termux.termux-app:terminal-view", version.ref = "termuxTerminal" }
 
 [plugins]
+android-library = { id = "com.android.library", version.ref = "agp" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

@@ -2,6 +2,9 @@ package app.pi.domain
 
 import android.app.Application
 import app.pi.engine.PiEngineHost
+import app.pi.remote.RemoteTailscaleTransport
+import app.pi.studio.StudioSettings
+import kotlinx.serialization.json.JsonPrimitive
 import app.pi.host.HostCommands
 import app.pi.session.SessionLibrary
 import app.pi.session.SessionListQuery
@@ -41,8 +44,20 @@ class SessionLibraryRepository(
 
     var loadedOnce: Boolean = false
 
-    fun library(commandsProvider: () -> HostCommands?): SessionLibrary =
-        cache ?: SessionLibrary(
+    fun library(commandsProvider: () -> HostCommands?): SessionLibrary {
+        val engine = host.session.value
+        val link = engine?.process as? RemoteTailscaleTransport
+        if (link != null || (engine == null && StudioSettings(app).remote)) {
+            // SDK commands own these remote paths. No JSONL files or cached rows
+            // are read from or copied to a local runtime.
+            val raw = engine?.commands?.stateStore?.state?.value?.raw
+            val agent = (raw?.get("agentDir") as? JsonPrimitive)?.content ?: "/unavailable"
+            return SessionLibrary(
+                File(app.noBackupFilesDir, "studio-session-refs/" + (link?.sessionId ?: "pending")),
+                agent, null, commandsProvider, currentFolderOnly = true,
+            )
+        }
+        return cache ?: SessionLibrary(
             host.paths().agentDir,
             host.guestAgentDir,
             File(
@@ -51,12 +66,14 @@ class SessionLibraryRepository(
             ),
             commandsProvider,
         ).also { cache = it }
+    }
 
     fun invalidateCache() {
         cache = null
     }
 
     fun reset() {
+        invalidateCache()
         primed = false
         loadedOnce = false
         generation += 1
@@ -72,7 +89,7 @@ class SessionLibraryRepository(
         commandsProvider: () -> HostCommands?,
         onPrimed: () -> Unit,
     ) {
-        if (primed) return
+        if (primed || StudioSettings(app).remote) return
         primed = true
         scope.launch {
             val cached = withContext(Dispatchers.IO) {

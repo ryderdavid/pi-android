@@ -1,5 +1,7 @@
 package app.pi.ui.screens
 
+import androidx.compose.ui.graphics.graphicsLayer
+import app.pi.ui.components.piAccentOrb
 import app.pi.ui.components.PiTactile
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.BorderStroke
@@ -99,8 +101,21 @@ internal fun ChatTopBar(
     onToggleTools: () -> Unit,
     onSelectToolDisplayMode: (String) -> Unit = {},
     onAction: (ChatAction) -> Unit,
+    /** Mac Studio 聊天模式：没有项目、终端与文件，换成「来源」。 */
+    chat: Boolean = false,
+    onOpenSources: () -> Unit = {},
+    showNewSession: Boolean = false,
 ) {
     var commandCenterOpen by remember { mutableStateOf(false) }
+    // A swipe up from the composer opens the same sheet as the ⋯ button.
+    val commandCenterRequest = ChatCommandCenterRequests.count.intValue
+    val commandCenterSeen = remember { androidx.compose.runtime.mutableIntStateOf(commandCenterRequest) }
+    androidx.compose.runtime.LaunchedEffect(commandCenterRequest) {
+        if (commandCenterRequest != commandCenterSeen.intValue) {
+            commandCenterSeen.intValue = commandCenterRequest
+            commandCenterOpen = true
+        }
+    }
     val palette = PiTheme.palette
     val wideScreen = LocalConfiguration.current.screenWidthDp >= 520
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -192,15 +207,16 @@ internal fun ChatTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(1.dp),
             ) {
-                FloatingCapsuleIcon(
-                    onClick = {
-                        hideIme()
-                        onAction(ChatAction.NewSession)
-                    },
-                    contentDescription = tr("新建会话", "New session"),
-                    icon = PiIcons.Add,
-                )
-                Box {
+                if (chat) {
+                    FloatingCapsuleIcon(
+                        onClick = {
+                            hideIme()
+                            onOpenSources()
+                        },
+                        contentDescription = tr("来源", "Sources"),
+                        icon = PiIcons.Bookmark,
+                    )
+                } else Box {
                     FloatingCapsuleAction(
                         onClick = {
                             hideIme()
@@ -227,7 +243,7 @@ internal fun ChatTopBar(
                         )
                     }
                 }
-                FloatingCapsuleIcon(
+                if (!chat) FloatingCapsuleIcon(
                     onClick = {
                         hideIme()
                         onOpenWorkspace()
@@ -260,6 +276,26 @@ internal fun ChatTopBar(
                 )
             }
         }
+        // The one accent control in the header: start a new session. Hidden on an empty
+        // conversation, which already is the new-session screen.
+        if (showNewSession) {
+            val newInteraction = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .size(42.dp)
+                    .piPressScale(newInteraction, pressedScale = PiMotion.pressScale)
+                    // The send button's own surface, so the two round blue actions match.
+                    .piAccentOrb(palette.accent, PiTheme.isDark)
+                    .clickable(interactionSource = newInteraction, indication = null, role = Role.Button) {
+                        hideIme()
+                        onAction(ChatAction.NewSession)
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                PiIcon(icon = PiIcons.Add, size = PiIconSize.Control, tint = MaterialTheme.colorScheme.onPrimary, contentDescription = tr("新建会话", "New session"))
+            }
+        }
     }
 
     if (commandCenterOpen) {
@@ -270,6 +306,7 @@ internal fun ChatTopBar(
             searchOpen = searchOpen,
             toolsExpanded = toolsExpanded,
             toolDisplayMode = toolDisplayMode,
+            chat = chat,
             onDismiss = { commandCenterOpen = false },
             onOpenWorkspace = {
                 commandCenterOpen = false
@@ -337,7 +374,7 @@ private fun normalizeTitleCore(raw: String?): String {
  * 消除纯平半透明灰边带来的塑料贴纸感，浅色与深色主题均具备清晰实体层次。
  */
 @Composable
-private fun FloatingTopCapsule(
+internal fun FloatingTopCapsule(
     scrolled: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -403,7 +440,7 @@ private fun FloatingCapsuleAction(
 }
 
 @Composable
-private fun FloatingCapsuleIcon(
+internal fun FloatingCapsuleIcon(
     onClick: () -> Unit,
     contentDescription: String,
     icon: ImageVector,
@@ -483,6 +520,7 @@ private fun ChatCommandCenterSheet(
     searchOpen: Boolean,
     toolsExpanded: Boolean,
     toolDisplayMode: String,
+    chat: Boolean,
     onDismiss: () -> Unit,
     onOpenWorkspace: () -> Unit,
     onToggleSearch: () -> Unit,
@@ -518,7 +556,7 @@ private fun ChatCommandCenterSheet(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (!workspaceName.isNullOrBlank()) {
+                    if (!workspaceName.isNullOrBlank() && !chat) {
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -594,7 +632,7 @@ private fun ChatCommandCenterSheet(
                         modifier = Modifier.weight(1f),
                         onClick = { onAction(ChatAction.ViewSystemPrompt) },
                     )
-                    QuickTile(
+                    if (!chat) QuickTile(
                         icon = PiIcons.Refresh,
                         label = tr("重载扩展", "Reload"),
                         modifier = Modifier.weight(1f),
@@ -605,7 +643,7 @@ private fun ChatCommandCenterSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    QuickTile(
+                    if (!chat) QuickTile(
                         icon = PiIcons.Share,
                         label = tr("导出会话", "Export"),
                         modifier = Modifier.weight(1f),
@@ -699,20 +737,22 @@ private fun ChatCommandCenterSheet(
                     showChevron = true,
                     onClick = { onAction(ChatAction.RenameSession) },
                 )
-                SheetHairline()
-                SheetActionRow(
-                    icon = PiIcons.Tree,
-                    label = tr("从历史消息分叉", "Fork from message"),
-                    subtitle = tr("回到某条用户消息创建独立分支会话", "Branch into a new session from an earlier prompt"),
-                    showChevron = true,
-                    onClick = { onAction(ChatAction.PickFork) },
-                )
-                SheetHairline()
-                SheetActionRow(
-                    icon = PiIcons.Copy,
-                    label = tr("克隆当前会话", "Clone session"),
-                    onClick = { onAction(ChatAction.CloneSession) },
-                )
+                if (!chat) {
+                    SheetHairline()
+                    SheetActionRow(
+                        icon = PiIcons.Tree,
+                        label = tr("从历史消息分叉", "Fork from message"),
+                        subtitle = tr("回到某条用户消息创建独立分支会话", "Branch into a new session from an earlier prompt"),
+                        showChevron = true,
+                        onClick = { onAction(ChatAction.PickFork) },
+                    )
+                    SheetHairline()
+                    SheetActionRow(
+                        icon = PiIcons.Copy,
+                        label = tr("克隆当前会话", "Clone session"),
+                        onClick = { onAction(ChatAction.CloneSession) },
+                    )
+                }
                 SheetHairline()
                 SheetActionRow(
                     icon = PiIcons.Compress,
@@ -720,21 +760,23 @@ private fun ChatCommandCenterSheet(
                     subtitle = tr("总结较早轮次释放上下文窗口", "Summarize earlier turns to free context window"),
                     onClick = { onAction(ChatAction.Compact) },
                 )
-                SheetHairline()
-                SheetActionRow(
-                    icon = PiIcons.Tune,
-                    label = tr("队列与自动容错策略", "Queue & Auto-Policy"),
-                    subtitle = tr("引导/后续投递方式、自动压缩与自动重试开关", "Steering/follow-up mode, auto-compaction & auto-retry"),
-                    showChevron = true,
-                    onClick = { onAction(ChatAction.ToolsSheet) },
-                )
-                SheetHairline()
-                SheetActionRow(
-                    icon = PiIcons.Upload,
-                    label = tr("导入 JSONL 会话文件", "Import JSONL session"),
-                    showChevron = true,
-                    onClick = { onAction(ChatAction.ImportSession) },
-                )
+                if (!chat) {
+                    SheetHairline()
+                    SheetActionRow(
+                        icon = PiIcons.Tune,
+                        label = tr("队列与自动容错策略", "Queue & Auto-Policy"),
+                        subtitle = tr("引导/后续投递方式、自动压缩与自动重试开关", "Steering/follow-up mode, auto-compaction & auto-retry"),
+                        showChevron = true,
+                        onClick = { onAction(ChatAction.ToolsSheet) },
+                    )
+                    SheetHairline()
+                    SheetActionRow(
+                        icon = PiIcons.Upload,
+                        label = tr("导入 JSONL 会话文件", "Import JSONL session"),
+                        showChevron = true,
+                        onClick = { onAction(ChatAction.ImportSession) },
+                    )
+                }
             }
         }
     }
@@ -1021,4 +1063,10 @@ private fun SheetHairline() {
         thickness = PiSpacing.hairlineThin,
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
     )
+}
+
+/** Lets the composer ask the top bar to open its command sheet without threading a callback through ChatBody. */
+internal object ChatCommandCenterRequests {
+    val count = androidx.compose.runtime.mutableIntStateOf(0)
+    fun open() { count.intValue++ }
 }

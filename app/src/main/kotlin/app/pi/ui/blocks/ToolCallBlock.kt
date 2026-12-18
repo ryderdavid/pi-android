@@ -176,6 +176,14 @@ fun ToolCallBlock(
     // value each one reads, so a tool row that republishes while streaming pays nothing.
     val title = remember(item.toolName, PiLocale.isZh) { mcpLabel(item.toolName) ?: item.toolName.ifEmpty { tr("工具", "tool") } }
     val paramSummary = remember(item.args) { toolParamSummary(item.args) }
+    // Chat's `knowledge_search` reads as `Search notes "query"` · `5 notes` (`C-Research`).
+    val knowledge = remember(item.toolName, item.args, item.output, state, PiLocale.isZh) {
+        if (item.toolName == KNOWLEDGE_SEARCH_TOOL) {
+            knowledgeSearchHeader(item.args, item.output, settled = state == ToolState.Success)
+        } else {
+            null
+        }
+    }
     // SDK 工具自带的 renderCall / renderResult（扩展、MCP 工具）。内置工具有原生卡，不问宿主；
     // 没有渲染器时 `rendered` 恒为 null，下面的通用样式原样生效。
     val liveElapsedMs = if (state == ToolState.Running && item.elapsedMs == null && item.ts > 0L) {
@@ -277,16 +285,22 @@ fun ToolCallBlock(
                     // `mcp__docs__search` was showing the one name of the two that pi keeps to
                     // itself. [mcpLabel] is that mapping and answers null for every other tool.
                     // The title cell is unchanged — same row, one line, same tokens.
-                    title = effectiveTitle,
+                    title = knowledge?.title ?: effectiveTitle,
                     // 当扩展工具自带 `renderCall` 时，参数展示交给 `rendered.call`，避免标题行再重复一遍原始 key=value。
-                    subject = if (rendered?.call != null) {
+                    subject = if (knowledge != null) {
+                        listOf(ToolCallPart(knowledge.subject, ToolCallToken.Uncoloured))
+                    } else if (rendered?.call != null) {
                         emptyList()
                     } else {
                         paramSummary
                             ?.let { listOf(ToolCallPart(it, ToolCallToken.Uncoloured)) }
                             .orEmpty()
                     },
-                    right = toolHeaderReading(item, state, elapsedMs = liveElapsedMs),
+                    right = if (knowledge?.reading != null) {
+                        toolHeaderReading(item, state, elapsedMs = liveElapsedMs, showElapsed = false, extra = knowledge.reading)
+                    } else {
+                        toolHeaderReading(item, state, elapsedMs = liveElapsedMs)
+                    },
                     expanded = expanded,
                     expandable = hasExpandableBody,
                 )

@@ -387,6 +387,8 @@ class PiEngineHost(private val appContext: Context) {
                 publish(null)
             }
 
+            val studio = app.pi.studio.StudioSettings(appContext)
+            if (studio.remote) return@withContext bootStudio(studio)
             val activeLayout = if (targetSystem != null) paths.layoutFor(targetSystem) else paths.layout()
             when (activeLayout) {
                 is app.pi.runtime.TermuxSystemLayout -> return@withContext bootTermuxLocked(
@@ -729,7 +731,7 @@ class PiEngineHost(private val appContext: Context) {
                 )
             }
 
-            if (!stampMatches(resolvedRevision)) {
+            if (!app.pi.studio.StudioSettings(appContext).remote && !stampMatches(resolvedRevision)) {
                 return@withLock Restart.RefusedNeedsProvisioning(
                     "运行时需要按载荷更新（stamp 与 $resolvedRevision 不一致），这不是一次重启：" +
                         "更新会重解变化的载荷，可能要几分钟。请先走首次启动的 boot() 流程。" +
@@ -771,11 +773,159 @@ class PiEngineHost(private val appContext: Context) {
         }
     }
 
-    suspend fun shutdown(): Boolean = withContext(Dispatchers.IO) {
+    /**
+     * Computer sessions the user switched away from, still connected. Chat and Code are two live
+     * sessions on the daemon; keeping the one that is not on screen attached makes switching back a
+     * state refresh, not a new connection. Guarded by [lifecycleLock] callers, like [_session].
+     */
+    private val parked = LinkedHashMap<String, PiEngineSession>()
+    private var activeStudioKey: String? = null
+    /** True when the last computer boot picked up a parked connection. */
+    @Volatile var lastBootReusedConnection = false
+        private set
+    private fun studioKey(profile: app.pi.studio.StudioProfile) =
+        profile.endpoint + "\u0000" + profile.workspace + "\u0000" + profile.token.hashCode()
+    private fun usable(engine: PiEngineSession): Boolean {
+        val transport = engine.process as? app.pi.remote.RemoteTailscaleTransport ?: return false
+        return transport.status.value == app.pi.remote.Link.LIVE && engine.state.value == PiEngineSession.EngineState.Ready
+    }
+    /** Closes every parked connection: leaving the computer, or unpairing. */
+    fun closeParked() {
+        val all = synchronized(parked) { parked.values.toList().also { parked.clear() } }
+        all.forEach { runCatching { it.close() } }
+    }
+
+    /** Opens the daemon session for [profile] and brings its engine to the handshake. Closes it on failure. */
+    private suspend fun connectStudio(
+        profile: app.pi.studio.StudioProfile,
+        settings: app.pi.studio.StudioSettings,
+        mark: (String) -> Unit = {},
+    ): PiEngineSession {
+        var pending: PiEngineSession? = null
+        try {
+            val api = profile.api()
+            api.health()
+            mark("health")
+            val previous = settings.sessionId(profile)
+            val id = try {
+                api.session(profile.workspace, previous)
+            } catch (e: app.pi.remote.StudioHttpException) {
+                if (previous == null || e.status != 404) throw e
+                api.session(profile.workspace)
+            }
+            mark("session")
+            val transport = app.pi.remote.RemoteTailscaleTransport(api, profile.workspace, id)
+            val engine = PiEngineSession(transport, scope)
+            pending = engine
+            engine.start()
+            mark("engineStart")
+            transport.connect(restore = previous == id)
+            mark("connectCalled")
+            kotlinx.coroutines.withTimeout(30_000L) {
+                check(transport.status.first {
+                    it == app.pi.remote.Link.LIVE || it == app.pi.remote.Link.ENDED
+                } == app.pi.remote.Link.LIVE)
+            }
+            mark("live")
+            engine.startHost(app.pi.host.OpenArgs(continueRecent = true))
+            mark("startHost")
+            engine.awaitHandshake(30_000L).getOrThrow()
+            mark("handshake")
+            settings.rememberSession(profile, id)
+            return engine
+        } catch (e: Exception) {
+            pending?.close()
+            throw e
+        }
+    }
+
+    private var preload: Pair<String, kotlinx.coroutines.Job>? = null
+
+    /**
+     * Connects [profile]'s session in the background and parks it, so the first switch to it is as
+     * quick as the later ones. Does nothing when it is already on screen, parked or being loaded.
+     */
+    fun preloadStudio(profile: app.pi.studio.StudioProfile) {
+        val key = studioKey(profile)
+        synchronized(parked) {
+            if (key == activeStudioKey || parked.containsKey(key) || preload?.second?.isActive == true) return
+            preload = key to scope.launch {
+                val engine = runCatching {
+                    connectStudio(profile, app.pi.studio.StudioSettings(appContext))
+                }.getOrNull() ?: return@launch
+                val evicted = synchronized(parked) {
+                    if (key == activeStudioKey || parked.containsKey(key)) engine
+                    else {
+                        parked[key] = engine
+                        if (parked.size > 2) parked.remove(parked.keys.first()) else null
+                    }
+                }
+                evicted?.let { runCatching { it.close() } }
+                android.util.Log.i("PiStudio", "preloaded the other computer session")
+            }
+        }
+    }
+
+    private suspend fun bootStudio(settings: app.pi.studio.StudioSettings): Boot {
+        lastBootReusedConnection = false
+        // A preload of this very session may be under way: wait for it, so two connections never
+        // race for one daemon session (the daemon drops the older socket).
+        runCatching { settings.load() }.getOrNull()?.let { profile ->
+            val running = synchronized(parked) { preload?.takeIf { it.first == studioKey(profile) }?.second }
+            running?.join()
+        }
+        runCatching { settings.load() }.getOrNull()?.let { profile ->
+            val key = studioKey(profile)
+            val kept = synchronized(parked) { parked.remove(key) }
+            if (kept != null) {
+                val ok = usable(kept) && runCatching {
+                    (kept.process as app.pi.remote.RemoteTailscaleTransport).refresh()
+                }.isSuccess && usable(kept)
+                if (ok) {
+                    android.util.Log.i("PiStudio", "boot reused parked connection")
+                    activeStudioKey = key
+                    lastBootReusedConnection = true
+                    publish(kept)
+                    return Boot.Ready(kept)
+                }
+                runCatching { kept.close() }
+            }
+        }
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        fun mark(step: String) = android.util.Log.i("PiStudio", "boot " + step + " +" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms")
+        return try {
+            val profile = requireNotNull(settings.load())
+            val engine = connectStudio(profile, settings, ::mark)
+            activeStudioKey = studioKey(profile)
+            publish(engine)
+            Boot.Ready(engine)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException) throw e
+            Boot.Failed(
+                app.pi.i18n.tr("Mac Studio 连接失败","Mac Studio connection failed"),
+                app.pi.i18n.tr("检查 Tailscale 或切换到本机。","Check Tailscale or choose the local device."),
+            )
+        }
+    }
+
+    suspend fun shutdown(park: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         lifecycleLock.withLock {
             val current = _session.value ?: return@withLock false
             exitWatcherJob?.cancel()
             exitWatcherJob = null
+            val key = activeStudioKey
+            activeStudioKey = null
+            if (park && key != null && usable(current)) {
+                // Keep it connected; `_session` is cleared without `publish`, which would close it.
+                val evicted = synchronized(parked) {
+                    parked[key] = current
+                    if (parked.size > 2) parked.remove(parked.keys.first()) else null
+                }
+                evicted?.let { runCatching { it.close() } }
+                activeEngine = null
+                _session.value = null
+                return@withLock true
+            }
             val launch = engineLaunch
             val tree = captureEngineTree(launch)
             runCatching { current.closeAfterSettling() }

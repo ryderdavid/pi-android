@@ -571,6 +571,44 @@ internal fun parseRuntimeDiagnostics(arr: JsonArray?): List<RuntimeDiagnostic> {
     }
 }
 
+/** 守护进程拒绝只读聊天工作区里不开放的命令时用的错误码（`{ok:false,error:{code:"DENIED"}}`）。 */
+internal const val STUDIO_DENIED = "DENIED"
+
+internal fun PiSessionViewModel.switchStudio(profile: app.pi.studio.StudioProfile?, result: (Boolean) -> Unit) {
+    if (bootInFlight || engineTransition || isTurnRunning()) {
+        android.util.Log.w("PiStudio", "switch refused: boot=$bootInFlight transition=$engineTransition")
+        return result(false)
+    }
+    engineTransition = true
+    viewModelScope.launch {
+        val application = getApplication<Application>()
+        try {
+            val settings = app.pi.studio.StudioSettings(application)
+            withContext(Dispatchers.IO) {
+                if (profile == null) settings.selectLocal() else settings.selectRemote(profile)
+            }
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            fun mark(step: String) = android.util.Log.i("PiStudio", "switch " + step + " +" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms")
+            detachCurrentEngine(); mark("detached")
+            app.pi.ui.terminal.PiTerminalManager.closeAll()
+            // Going to another computer session keeps this one connected for the way back.
+            host.shutdown(park = profile != null); mark("shutdown")
+            if (profile == null) host.closeParked()
+            resetStateForSystemChange(application); mark("reset")
+            _state.update { it.copy(boot = Boot.Idle) }
+            result(true)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            android.util.Log.w("PiStudio", "switch failed: " + e.javaClass.simpleName)
+            result(false)
+            return@launch
+        } finally {
+            engineTransition = false
+        }
+        boot(awaitHandshake = true)
+    }
+}
+
 internal fun PiSessionViewModel.bootImpl(
     rebuild: Boolean = false,
     forceRepair: Boolean = false,
@@ -601,7 +639,8 @@ internal fun PiSessionViewModel.bootImpl(
         try {
         val switchSnapshot = ensureDualSystemState()
         val targetSystem = targetSystemOverride ?: switchSnapshot.targetSystem
-        if (!rebuild && !forceRepair && targetSystemOverride == null && switchSnapshot.pendingSystem == null) {
+        val useStudio = app.pi.studio.StudioSettings(getApplication<Application>()).remote
+        if (!useStudio && !rebuild && !forceRepair && targetSystemOverride == null && switchSnapshot.pendingSystem == null) {
             val needsChoice = withContext(Dispatchers.IO) {
                 val application = getApplication<Application>()
                 val rPrefs = app.pi.runtime.RuntimePreferences.get(application)
@@ -641,6 +680,20 @@ internal fun PiSessionViewModel.bootImpl(
         }
         when (boot) {
             is PiEngineHost.Boot.Ready -> {
+                if (useStudio) {
+                    attach(boot.session)
+                    // Have the other mode's session connected and waiting, so the first switch is instant too.
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            val studio = app.pi.studio.StudioSettings(getApplication<Application>())
+                            val current = studio.load() ?: return@runCatching
+                            val other = if (current.workspace == app.pi.studio.chat.CHAT_WORKSPACE) studio.codeStartWorkspace
+                                else app.pi.studio.chat.CHAT_WORKSPACE
+                            if (other != null) host.preloadStudio(app.pi.studio.StudioProfile(current.endpoint, current.token, other))
+                        }
+                    }
+                    return@launch
+                }
                 val application = getApplication<Application>()
                 val rPrefs = app.pi.runtime.RuntimePreferences.get(application)
                 val systemChanged = rPrefs.selectedSystem != targetSystem
@@ -652,10 +705,10 @@ internal fun PiSessionViewModel.bootImpl(
                 attach(boot.session)
             }
             is PiEngineHost.Boot.Failed -> {
-                val fallback = withContext(Dispatchers.IO) { computeFallbackOption(boot.system) }
+                val fallback = if (useStudio) null else withContext(Dispatchers.IO) { computeFallbackOption(boot.system) }
                 _state.update { s -> s.copy(
                     boot = Boot.Failed(
-                        failure = EngineFailureClassify.provisioning(
+                        failure = if (useStudio) EngineFailureClassify.studioConnection() else EngineFailureClassify.provisioning(
                             system = boot.system,
                             message = boot.message,
                             detail = boot.detail,
@@ -1351,6 +1404,18 @@ internal fun PiSessionViewModel.call(
     block: suspend (HostEngineApi) -> Unit,
 ) {
     val api = this.api
+    if (api == null && (bootInFlight || engineTransition)) {
+        // A session is being opened (a project or mode switch): hold the command until it is
+        // attached instead of reporting that pi is not running.
+        viewModelScope.launch {
+            val deadline = android.os.SystemClock.elapsedRealtime() + 30_000L
+            while (this@call.api == null && (bootInFlight || engineTransition) &&
+                android.os.SystemClock.elapsedRealtime() < deadline) kotlinx.coroutines.delay(100)
+            if (this@call.api != null) call(label, noEngine, errorText, block)
+            else if (!bootInFlight && !engineTransition) call(label, noEngine, errorText, block)
+        }
+        return
+    }
     if (api == null) {
         if (noEngine == NoEngine.Notify) {
             val message = tr("引擎未就绪：pi 现在不在运行，$label 没有执行。", "Engine not ready: pi is not running; $label skipped.")
@@ -1367,6 +1432,11 @@ internal fun PiSessionViewModel.call(
             block(api)
         } catch (error: CancellationException) {
             throw error
+        } catch (error: HostCommandException) {
+            // Mac Studio 的聊天工作区是只读的：守护进程对不开放的命令答 DENIED。界面已隐藏这些入口，
+            // 剩下的是后台补读（命令表、统计等），不当作错误打扰用户。
+            if (error.code == STUDIO_DENIED) return@launch
+            fail(errorText?.invoke(error) ?: error.message?.takeIf { it.isNotBlank() } ?: tr("$label 失败", "$label failed"))
         } catch (error: Throwable) {
             fail(
                 errorText?.invoke(error)

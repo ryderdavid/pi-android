@@ -1277,6 +1277,12 @@ def build(lock: dict, fetch_missing: bool, stage: str) -> None:
     write(os.path.join(OUT, "source-code.txt"), SOURCE_OFFER.format(proroot=proroot))
     manifest.insert(1, ("source-code.txt", "获取源代码", "说明"))
 
+    # Apache-2.0 §4(d): a2ui-compose ships a NOTICE file, so it travels with the app verbatim.
+    # The text is the repository's root NOTICE section for it (kept in step by hand on upgrade).
+    a2ui_notice = os.path.join(OUT, "a2ui-compose-NOTICE.txt")
+    if os.path.exists(a2ui_notice):
+        manifest.append(("a2ui-compose-NOTICE.txt", "a2ui-compose 0.3.0（NOTICE）", "软件包版权与许可"))
+
     write(os.path.join(OUT, "component-list.txt"), components_text(COMPONENTS))
     manifest.insert(2, ("component-list.txt", "组件清单", "说明"))
 
@@ -1374,6 +1380,7 @@ COMPONENTS: list[tuple[str, str, str, str, str]] = [
     # the APK (`assets/rich/…`) and run in an offscreen WebView with no network access — so
     # their licence texts travel with those directories (`assets/rich/*/LICENSE`) while the
     # rows here are the manifest the settings screen lists.
+    ("a2ui-compose（A2UI v1.0 核心与 Compose 渲染器：a2ui-core、a2ui-compose）", "0.3.0", "Apache-2.0", "编译进 App 代码", "https://github.com/uny/a2ui-compose"),
     ("AndroidSVG（SVG 渲染：Mermaid 图与 MathJax 公式）", "1.4", "Apache-2.0", "编译进 App 代码", "https://github.com/BigBadaboom/androidsvg"),
     ("jsoup（安全 HTML 子集的解析与清理）", "1.18.3", "MIT", "编译进 App 代码", "https://github.com/jhy/jsoup"),
     ("SnakeYAML（YAML 围栏的安全解析）", "2.4", "Apache-2.0", "编译进 App 代码", "https://bitbucket.org/snakeyaml/snakeyaml"),
