@@ -28,7 +28,7 @@ node scripts/probe.ts
 tailscale serve status
 ```
 
-Setup creates ~/.config/pi-remote-daemon/config.json with mode 0600, using ~/Code and ~/.pi/knowledge by default. It refuses to replace an existing config. The LaunchAgent references this checkout and the absolute Node binary. Keep both paths stable. Verify the HTTPS port is unused before adding a new Serve listener. This Studio already has port 8455 configured.
+Setup creates ~/.config/pi-remote-daemon/config.json with mode 0600, using ~/Code and ~/.pi/knowledge by default. It refuses to replace an existing config. The LaunchAgent references the directory `install-agent.sh` runs from and the absolute Node binary. On this Studio, run it from a release (see [Deploy the daemon from a release](#deploy-the-daemon-from-a-release)), not from a working checkout. Verify the HTTPS port is unused before adding a new Serve listener. This Studio already has port 8455 configured.
 
 ```sh
 tailscale serve --bg --https=8455 http://127.0.0.1:4173
@@ -101,6 +101,21 @@ The daemon that carries the Chat folder setting (`/api/v1/control/chat`, open Ch
 `com.pi.remote-daemon.roll27` on 4177 added Open Chat reload and forwarding for `sess_knowledge_` session IDs. `com.pi.remote-daemon.roll28` on 4178 adds structured OpenSpec handoffs. `com.pi.remote-daemon.roll29` on 4179 (2026-12-17, build 41) adds the A2UI chat surface policy and catalog and relays to 4178. The tailnet 8455 listener now targets 4179. Earlier processes remain available through the relay chain for existing sessions. Start a fresh Chat on the latest process for the new handoff flow. At the next normal login the permanent LaunchAgent reads port 4179 directly; do not bootstrap the temporary jobs again. Keep `config.before27.json`, `config.before28.json` and `config.before29.json` owner-only.
 
 Before reverting the 8455 destination, verify the earlier listener's owner and that no new work relies on the current listener. Changing it back strands new sessions. Avoid a global Tailscale reset. Do not uninstall Pi Studio to undo an update. Uninstalling removes its Keystore pairing and local installations.
+
+### Deploy the daemon from a release
+
+The daemon reads files from its own tree every time it starts a Pi session: `app/src/main/assets/guest/sdk-host/host.bundle.mjs`, `pi-remote-daemon/src/knowledge-extension.mjs`, `docs/design/genui-library/catalog.json` and `pi-remote-daemon/scripts/fastmail-connect.py`. A daemon that runs from a working checkout therefore changes behaviour when someone switches branch or pulls, and every process in the relay chain picks up the same new files. Run launchd jobs from a release instead.
+
+```sh
+cd pi-remote-daemon
+PI_DAEMON_NODE=/Users/ryder/mcp-runtime/node-current/bin/node bash scripts/release.sh <commit-or-tag>
+```
+
+`release.sh` copies those runtime files from the commit with `git archive` (never from the working tree), keeps the repository layout so the relative paths resolve, runs `npm ci --omit=dev` with Node 24, checks that the server, the native PTY module and the A2UI catalog load, writes `RELEASE.json` (commit, ref, Node path and version) and makes the copy read-only. It prints the release directory, `~/.local/share/pi-remote-daemon/releases/<12-character commit>`, and refuses to overwrite an existing one. Set `PI_DAEMON_RELEASES` or pass a second argument to build elsewhere.
+
+For a rolling upgrade, point the new `rollN.plist` at the release: `ProgramArguments` are the Node binary, `<release>/pi-remote-daemon/scripts/rolling.ts`, the previous process id and the previous port; `WorkingDirectory` is `<release>/pi-remote-daemon`. Everything else follows the rolling pattern above. To make the next login use the release, edit `ProgramArguments` (`<release>/pi-remote-daemon/src/main.ts`) and `WorkingDirectory` in `~/Library/LaunchAgents/com.pi.remote-daemon.plist`; editing the file does not affect the running job, so do not boot it out. Keep a release until no process runs from it (`lsof -nP -iTCP -sTCP:LISTEN` and `launchctl print` show each job's path), then remove it with `chmod -R u+w <release> && rm -rf <release>`.
+
+Processes started before releases existed (the original LaunchAgent and roll24 to roll29, all on 2026-12-17) run from `~/Code/pi-android`. Until they end at the next normal logout, keep that checkout's files as they are.
 
 ## Studio launcher
 
