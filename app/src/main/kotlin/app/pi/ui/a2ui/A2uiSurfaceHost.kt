@@ -222,12 +222,21 @@ internal fun A2uiSurfaceRow(store: A2uiSessionStore, surfaceId: String, closed: 
         }
     }
     if (answered || sending) {
+        var peek by rememberSaveable(surfaceId) { mutableStateOf(false) }
         A2uiAnsweredHeader(
             renderer = renderer,
             surfaceId = surfaceId,
             summary = view.sending ?: receipt?.summary.orEmpty(),
             sending = sending,
+            expanded = peek,
+            onToggle = { peek = !peek },
         )
+        if (peek) {
+            // The filled surface, read-only: its env refuses every send.
+            CompositionLocalProvider(LocalA2uiEnv provides env) {
+                A2uiSurfaceBody(renderer, surfaceId, env, streaming = false, minHeight = 0.dp)
+            }
+        }
         return
     }
     val minHeight = PiChatCatalog.minHeightDp(view.rootType).dp

@@ -158,7 +158,14 @@ internal fun A2uiFailedCard(
  * answer. Tapping it shows the filled surface read-only; Change lives on the receipt.
  */
 @Composable
-internal fun A2uiAnsweredHeader(renderer: A2uiRenderer, surfaceId: String, summary: String, sending: Boolean) {
+internal fun A2uiAnsweredHeader(
+    renderer: A2uiRenderer,
+    surfaceId: String,
+    summary: String,
+    sending: Boolean,
+    expanded: Boolean = false,
+    onToggle: (() -> Unit)? = null,
+) {
     val palette = PiTheme.palette
     val title = remember(renderer.state.surfaces[surfaceId]?.components) { surfaceTitle(renderer, surfaceId) }
     GenBlockCard(
@@ -167,6 +174,13 @@ internal fun A2uiAnsweredHeader(renderer: A2uiRenderer, surfaceId: String, summa
         meta = if (sending) tr("正在发送…", "Sending…") else tr("已回答", "Answered"),
         glyphTint = palette.success,
         leading = if (sending) ({ app.pi.ui.components.PiSpinner(size = 16.dp) }) else null,
+        actions = if (onToggle != null && !sending) ({
+            app.pi.ui.genui.GenHeaderButton(
+                icon = if (expanded) PiIcons.ExpandLess else PiIcons.ExpandMore,
+                contentDescription = if (expanded) tr("收起", "Hide") else tr("查看填写内容", "Show what was filled in"),
+                onClick = onToggle,
+            )
+        }) else null,
     ) {
         Text(
             text = summary,
