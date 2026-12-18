@@ -9,6 +9,9 @@ import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -60,7 +63,7 @@ val LocalA2uiItemKey = staticCompositionLocalOf<String?> { null }
 
 /** What one fence row draws, sliced from the store view so other rows' changes never recompose it. */
 @Immutable
-private data class RowSlice(
+internal data class RowSlice(
     val fenceKey: String?,
     val drawn: List<String>,
     val fenceProblems: List<A2uiProblem>,
@@ -68,6 +71,11 @@ private data class RowSlice(
     val repairing: Set<String>,
     val exhausted: Set<String>,
 )
+
+// Markdown parsing and transcript folding finish independently. A late body (e.g. the
+// final parse without the streaming cursor) must resolve even if the store is now idle.
+internal fun fenceRowState(view: State<A2uiStoreView>, itemKey: String, body: State<String>): State<RowSlice> =
+    derivedStateOf(structuralEqualityPolicy()) { rowSlice(view.value, itemKey, body.value) }
 
 private fun rowSlice(v: A2uiStoreView, itemKey: String, body: String): RowSlice {
     val key = v.fenceKey(itemKey, body)
@@ -93,15 +101,22 @@ fun A2uiFence(body: String, closed: Boolean, modifier: Modifier = Modifier) {
         }
         val store = remember(handle) { handle() }
         val bodyState = rememberUpdatedState(body)
-        val sliceFlow = remember(store, itemKey) {
-            store.view.map { v -> rowSlice(v, itemKey, bodyState.value) }.distinctUntilChanged()
-        }
-        val slice by sliceFlow.collectAsStateWithLifecycle(remember(store, itemKey) { rowSlice(store.view.value, itemKey, body) })
+        val view = store.view.collectAsStateWithLifecycle()
+        val slice by remember(store, itemKey) { fenceRowState(view, itemKey, bodyState) }
         val creates = remember(body) { A2uiFenceScan.createdSurfaceIds(body) }
         Column(modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(PiSpacing.blockGap)) {
             when {
                 // The store has not seen this fence yet (it is one chunk behind): hold the space.
-                slice.fenceKey == null -> if (creates.isNotEmpty()) GenPendingCard("a2ui")
+                slice.fenceKey == null -> if (creates.isNotEmpty()) {
+                    // Transformed Markdown can differ from the indexed source permanently.
+                    // Allow the normal background fold to win before using the read-only preview.
+                    var preview by remember(itemKey, body, closed) { mutableStateOf(false) }
+                    if (closed) LaunchedEffect(itemKey, body) {
+                        kotlinx.coroutines.delay(500)
+                        preview = true
+                    }
+                    if (preview) A2uiStandaloneFence(body, true, Modifier) else GenPendingCard("a2ui")
+                }
                 else -> {
                     for (id in slice.drawn) {
                         val problem = slice.failed[id]
