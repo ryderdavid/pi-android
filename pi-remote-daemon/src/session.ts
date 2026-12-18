@@ -5,6 +5,7 @@ import * as pty from 'node-pty'
 import { WebSocket } from 'ws'
 import { z } from 'zod'
 import { knowledgeRequest } from './knowledge-policy.ts'
+import { chatExtensions } from './chat-switch.ts'
 import type { Config } from './config.ts'
 
 export const clientFrame = z.discriminatedUnion('kind', [
@@ -78,7 +79,7 @@ export class Session {
     if(workspace==='knowledge'){
       this.id='sess_knowledge_'+randomUUID()
       this.sessionDir=sessionDir
-      extra.push('--extension',resolve(import.meta.dirname,'knowledge-extension.mjs'))
+      extra.push(...chatExtensions(config,openChat))
     }
     const child = this.child = spawn(process.execPath,[bundle,...extra,'--cwd',cwd,'--pi-dir',config.piDir,
       '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,PI_CHAT_WEB:config.chatWebSearch,PI_CHAT_OPEN:openChat?'1':'',PI_CHAT_CONFIRM:JSON.stringify(config.chatConfirmTools)}})

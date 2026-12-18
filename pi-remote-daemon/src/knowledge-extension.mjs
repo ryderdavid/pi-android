@@ -1,9 +1,6 @@
 // Loaded only by the dedicated Chat (`knowledge` workspace) SDK host.
 import { Type } from 'typebox'
-import { retrieve } from './retrieval.ts'
-import { a2uiInstructions } from './a2ui-catalog.ts'
-import { confirmGate, parseConfirmList } from './confirm-gate.ts'
-import { registerA2uiFunctions } from './a2ui-functions.ts'
+import { chatEnforcement, chatOpen, chatSearch, chatSources, chatSurfaces, chatWeb } from './chat-host.mjs'
 
 const fence='```'
 const READ_ONLY_INTRO=`
@@ -69,11 +66,10 @@ ${fence}`
 export const CHAT_PROMPT=READ_ONLY_INTRO+CHAT_BODY
 
 export default function knowledge(pi) {
-  const open=process.env.PI_CHAT_OPEN==='1'
+  const open=chatOpen()
   const namespace = {name:'knowledge',description:'Read-only Chat sources'}
-  // PI_CHAT_WEB is set by the daemon from its private config: off, local or exa.
-  const web=process.env.PI_CHAT_WEB??'off'
-  const sources=['notes','mail','calendar',...(web==='off'?[]:['web'])]
+  const web=chatWeb()
+  const sources=chatSources(web)
   const setup = Promise.resolve().then(() => {
     pi.registerTool({
       name:'knowledge_search', label:'Search', namespace,
@@ -81,24 +77,14 @@ export default function knowledge(pi) {
       parameters:Type.Object({source:Type.Union(sources.map(s=>Type.Literal(s))),query:Type.String()}),
       async execute(_id, args, signal) {
         let result
-        // The owner opts in to Exa for model-driven web search in the daemon config; the
-        // model still only ever names the source "web".
-        const viaExa=args.source==='web'&&web==='exa'
-        try { result=await retrieve(viaExa?{...args,source:'exa'}:args,signal) } catch { throw Error('Source unavailable') }
-        if(viaExa) result={...result,source:'web'}
+        try { result=await chatSearch(args,signal,web) } catch { throw Error('Source unavailable') }
         result={...result,items:result.items.map(item=>({kind:result.source,...item}))}
         return {content:[{type:'text',text:JSON.stringify(result)}],details:{source:result.source,count:result.items.length}}
       },
     })
   })
   pi.registerPendingNamespace(namespace,setup)
-  // D11: read-only agent functions for surfaces (contacts search, free/busy, slot revalidation).
-  registerA2uiFunctions(pi.events,retrieve)
-  if(!open) pi.on('tool_call', event=>event.toolName==='knowledge_search'?undefined:{block:true,reason:'Read-only Chat'})
-  // D14: tools on the owner's confirm list (daemon config `chatConfirmTools`) run only after a native
-  // confirmation built from the real call. Read-only Chat blocks them earlier anyway.
-  else pi.on('tool_call', confirmGate(parseConfirmList(process.env.PI_CHAT_CONFIRM)))
-  let surfaces=''
-  try { surfaces=a2uiInstructions() } catch {}
+  chatEnforcement(pi,open)
+  const surfaces=chatSurfaces()
   pi.on('before_agent_start', event=>({systemPrompt:event.systemPrompt+'\n'+(open?OPEN_INTRO+CHAT_BODY:CHAT_PROMPT)+surfaces+(web==='off'?'\nWeb search is switched off on this Mac: there is no web source. Say so if the user asks for one, and answer from what you know, marked as unverified.':'')}))
 }
