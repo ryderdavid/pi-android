@@ -20,9 +20,9 @@
 
 ## 3. Android: contract and state
 
-- [ ] 3.1 Extend `StudioControl`/`StudioControlJson` with capabilities, change listing, continue preview and confirm parsing; verify with unit tests for valid, truncated and unknown-field payloads
-- [ ] 3.2 Map the new statuses to distinct failures and bilingual messages; verify with unit tests per status including "already exists" carrying the change name
-- [ ] 3.3 Build the draft packet from preview fields with the same wording as the portable package; verify with a unit test against a shared golden text
+- [x] 3.1 Extend `StudioControl`/`StudioControlJson` with capabilities, change listing, continue preview and confirm parsing; verify with unit tests for valid, truncated and unknown-field payloads
+- [x] 3.2 Map the new statuses to distinct failures and bilingual messages; verify with unit tests per status including "already exists" carrying the change name
+- [x] 3.3 Build the draft packet from preview fields with the same wording as the portable package; verify with a unit test against a shared golden text
 
 ## 4. Android: presentation
 

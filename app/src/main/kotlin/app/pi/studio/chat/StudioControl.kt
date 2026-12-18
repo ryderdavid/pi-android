@@ -179,7 +179,19 @@ internal object StudioControlJson {
 }
 
 /** Why a control call failed, in terms the UI can word plainly. */
-internal enum class StudioControlFailure { Busy, Conflict, Empty, Forbidden, Missing, TooMany, Invalid, Offline }
+internal enum class StudioControlFailure {
+    Busy, Conflict, Empty, Forbidden, Missing, TooMany, Invalid, Offline,
+    /** 412: a new change whose change, branch or worktree already exists. */
+    Exists,
+    /** 410: the source session is held by an earlier daemon in the relay chain. */
+    Elsewhere,
+    /** 423: the source session is busy or not open. */
+    SourceBusy,
+    /** 422 on a continue request: the project has no such change. */
+    NoChange,
+    /** 503: OpenSpec on the Mac gave no usable answer. */
+    Unavailable,
+}
 
 internal class StudioControlException(val failure: StudioControlFailure, cause: Throwable? = null) :
     Exception(failure.name, cause)
@@ -236,24 +248,46 @@ internal class StudioControl(private val api: StudioApi) {
 
     suspend fun repositories(): List<Workspace> = call { StudioControlJson.repositories(api.workspaces()) }
 
-    private suspend fun <T> call(block: () -> T): T = withContext(Dispatchers.IO) {
+    /** What the Mac's handoff supports. An unreachable Mac throws; an older one supports new changes only. */
+    suspend fun capabilities(): StudioCapabilities = call { StudioContinueJson.capabilities(api.health()) }
+
+    /** OpenSpec changes in a project (`repo:` or `worktree:` workspace). */
+    suspend fun changes(workspaceId: String): List<StudioChange> = call(continuing = true) {
+        if (!StudioContinueJson.validWorkspace(workspaceId)) throw StudioControlException(StudioControlFailure.Invalid)
+        StudioContinueJson.changes(api.control("changes", buildJsonObject { put("workspaceId", workspaceId) }))
+    }
+
+    /** Asks what continuing [change] in [workspaceId] would open. Creates nothing on the Mac. */
+    suspend fun continuePreview(sourceSessionId: String, workspaceId: String, change: String): ContinuePreview = call(continuing = true) {
+        if (!StudioContinueJson.validSession(sourceSessionId) || !StudioContinueJson.validWorkspace(workspaceId) ||
+            !StudioContinueJson.validChange(change)
+        ) throw StudioControlException(StudioControlFailure.Invalid)
+        val response = api.control("handoff/preview", buildJsonObject {
+            put("intent", "continue_change")
+            put("sourceSessionId", sourceSessionId)
+            put("targetWorkspace", workspaceId)
+            put("change", change)
+        })
+        StudioContinueJson.preview(response, System.currentTimeMillis()) ?: throw StudioControlException(StudioControlFailure.Invalid)
+    }
+
+    /** Confirms a continue preview. Repeating the same nonce returns the same session. */
+    suspend fun continueConfirm(nonce: String): ContinueResult = call(continuing = true) {
+        val response = api.control("handoff", buildJsonObject {
+            put("intent", "continue_change")
+            put("nonce", nonce)
+            put("approveOpen", true)
+        })
+        StudioContinueJson.result(response) ?: throw StudioControlException(StudioControlFailure.Invalid)
+    }
+
+    private suspend fun <T> call(continuing: Boolean = false, block: () -> T): T = withContext(Dispatchers.IO) {
         try {
             block()
         } catch (e: StudioControlException) {
             throw e
         } catch (e: StudioHttpException) {
-            throw StudioControlException(
-                when (e.status) {
-                    400 -> StudioControlFailure.Invalid
-                    403 -> StudioControlFailure.Forbidden
-                    404 -> StudioControlFailure.Missing
-                    409 -> StudioControlFailure.Conflict
-                    422 -> StudioControlFailure.Empty
-                    429 -> StudioControlFailure.TooMany
-                    else -> StudioControlFailure.Offline
-                },
-                e,
-            )
+            throw StudioControlException(failureFor(e.status, continuing), e)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -103,21 +103,8 @@ internal fun codeStarter(change: String): String =
             "Ask only about unclear scope or permissions.",
     )
 
-private fun handoffError(failure: StudioControlFailure, creating: Boolean): String = when (failure) {
-    StudioControlFailure.Busy -> tr("请等当前回答结束后再试。", "Wait for the current answer to finish, then try again.")
-    StudioControlFailure.Conflict -> if (creating) {
-        tr("预览之后对话或仓库有变化。请重新预览。", "The conversation or the repository changed after the preview. Preview again.")
-    } else {
-        tr("这个仓库里已有同名的变更或文件夹，或者对话还在回答。换一个变更名称，或稍后再试。",
-            "A change or folder with that name already exists, or Chat is still answering. Pick another change name, or wait.")
-    }
-    StudioControlFailure.Empty -> tr("请先在这段对话里发一条消息。", "Send at least one message in this chat first.")
-    StudioControlFailure.Forbidden -> tr("Pi 不能使用电脑上的这个文件夹。", "Pi can’t use that folder on your computer.")
-    StudioControlFailure.Missing -> tr("电脑上已找不到这段对话。请重新打开对话再试。", "Your computer no longer has this chat open. Reopen Chat and try again.")
-    StudioControlFailure.TooMany -> tr("等待中的预览太多。请十分钟后再试。", "Too many previews are waiting. Try again in ten minutes.")
-    StudioControlFailure.Invalid -> tr("请检查仓库和变更名称。", "Check the repository and the change name.")
-    StudioControlFailure.Offline -> tr("连不上你的电脑。请检查连接后重试。", "Couldn’t reach your computer. Check the connection and try again.")
-}
+private fun handoffError(failure: StudioControlFailure, creating: Boolean, change: String = ""): String =
+    handoffMessage(failure, change, creating, continuing = false)
 
 private fun failureOf(e: Throwable): StudioControlFailure =
     (e as? StudioControlException)?.failure ?: StudioControlFailure.Offline
@@ -225,7 +212,7 @@ internal fun ColumnScope.StudioHandoffFlow(
                 state.stage = HandoffStage.Preview
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                state.error = handoffError(failureOf(e), creating = false)
+                state.error = handoffError(failureOf(e), creating = false, change = change)
             } finally {
                 state.busy = false
             }
