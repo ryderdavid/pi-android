@@ -114,11 +114,14 @@ fun BlockRenderer(
     when (item) {
         is UserMessage -> UserMessageBlock(item, modifier, onForkFromMessage, onImageClick, showTimestamps)
 
-        is AssistantText -> AssistantTextBlock(
-            item = item,
-            modifier = modifier,
-            onImageClick = onImageClick?.let { open -> { img -> open(listOf(img), 0) } },
-        )
+        // The item key lets an `a2ui` fence inside the answer find the surfaces it owns (D2).
+        is AssistantText -> androidx.compose.runtime.CompositionLocalProvider(app.pi.ui.a2ui.LocalA2uiItemKey provides item.key) {
+            AssistantTextBlock(
+                item = item,
+                modifier = modifier,
+                onImageClick = onImageClick?.let { open -> { img -> open(listOf(img), 0) } },
+            )
+        }
 
         is ThinkingBlock -> if (!hideThinking) {
             ThinkingBlockBlock(item, modifier, thinkingDefaultExpanded)
@@ -170,7 +173,12 @@ fun BlockRenderer(
 
         is BranchSummary -> BranchSummaryBlock(item, modifier, onBranchClick, showBilledCost)
 
-        is HookMessage -> HookMessageBlock(item, modifier, defaultExpanded = toolsDefaultExpanded)
+        // An `a2ui.action` entry is the answer's receipt, drawn natively (D6).
+        is HookMessage -> if (item.customType == app.pi.protocol.a2ui.A2uiActions.ACTION_TYPE) {
+            app.pi.ui.a2ui.A2uiReceiptRow(item, modifier)
+        } else {
+            HookMessageBlock(item, modifier, defaultExpanded = toolsDefaultExpanded)
+        }
 
         // 扩展自己的 `custom` 条目：有 `registerEntryRenderer` 才会进到这里（见 ChatScreen 的可见项过滤）。
         is app.pi.protocol.ExtensionEntry -> ExtensionEntryBlock(item, modifier, defaultExpanded = toolsDefaultExpanded)

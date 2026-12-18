@@ -1,0 +1,117 @@
+package app.pi.remote
+
+import org.junit.Test
+import org.junit.Assert.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.*
+import java.io.File
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+
+class StudioTest {
+    @Test fun fixedSourceDiagnosticsOnly() {
+        assertEquals(StudioSourceProblem.MAIL_AUTH, StudioSourceProblem.decode("""{"problem":"mail_auth"}"""))
+        assertEquals(StudioSourceProblem.CALENDAR_SETUP, StudioSourceProblem.decode("""{"problem":"calendar_setup"}"""))
+        assertEquals(StudioSourceProblem.CALENDAR_AUTH, StudioSourceProblem.decode("""{"problem":"calendar_auth"}"""))
+        for (text in listOf("", "<html>private upstream error</html>", """{"problem":"private text"}""", "[]")) {
+            assertEquals(StudioSourceProblem.UNAVAILABLE, StudioSourceProblem.decode(text))
+            assertEquals("Studio HTTP 503", StudioHttpException(503, StudioSourceProblem.decode(text)).message)
+        }
+    }
+
+    @Test fun rejectsUnsafeEndpoints() {
+        for (url in listOf("http://studio.tail.ts.net","https://example.org","https://user@node.net.ts.net","https://node.net.ts.net/?key=x")) {
+            assertThrows(IllegalArgumentException::class.java) { StudioApi(url,"0".repeat(64)) }
+        }
+    }
+    @Test(timeout=60000) fun realHost() = runBlocking {
+        val fixture=ProcessBuilder("node","test/fixture.ts").directory(File("../pi-remote-daemon"))
+            .redirectError(ProcessBuilder.Redirect.INHERIT).start()
+        try {
+            val credentials=Json.parseToJsonElement(fixture.inputStream.bufferedReader().readLine()).jsonObject
+            val api=StudioApi(credentials.text("endpoint"),credentials.text("token"),StudioApi.client,true)
+            assertEquals("1.10.0",api.health().text("piVersion"))
+            val workspace=api.workspaces().single { it.name=="demo" }
+            assertEquals("Kotlin → Pi",api.workspace(workspace.id).readFile("test.txt").decodeToString())
+            val files=api.workspace(workspace.id)
+            val copy=files.readFile("test.txt",0L,6)
+            copy.fill(0)
+            assertEquals("Kotlin",files.readFile("test.txt",0L,6).decodeToString())
+            assertEquals("Pi",files.readFile("test.txt",11L,2).decodeToString())
+            val id=api.session(workspace.id)
+            val transport=RemoteTailscaleTransport(api,workspace.id,id)
+            transport.use {
+                val reader=transport.inputStream.bufferedReader()
+                val writer=transport.outputStream.bufferedWriter()
+                val frames=LinkedBlockingQueue<JsonObject>()
+                val job=launch(Dispatchers.IO) {
+                    runCatching {
+                        while(true) {
+                            val line=reader.readLine() ?: break
+                            frames.add(Json.parseToJsonElement(line).jsonObject)
+                        }
+                    }
+                }
+                fun await(key:String,value:String):JsonObject {
+                    while(true) {
+                        val frame=frames.poll(15,TimeUnit.SECONDS) ?: error("Missing $value")
+                        if (frame[key]?.jsonPrimitive?.content==value) return frame
+                    }
+                }
+                fun call(command:String): JsonObject {
+                    writer.write("""{"cmd":"$command","id":"$command","args":{}}""")
+                    writer.newLine()
+                    writer.flush()
+                    val response=await("id",command)
+                    assertTrue(response.getValue("ok").jsonPrimitive.boolean)
+                    return response.getValue("data").jsonObject
+                }
+                try {
+                    transport.connect()
+                    await("name","host.ready")
+                    val sdkSession=call("session.open").text("sessionId")
+                    withTimeout(10000) { transport.status.first { it==Link.LIVE } }
+                    fixture.outputStream.write(1)
+                    fixture.outputStream.flush()
+                    withTimeout(10000) {
+                        transport.status.first { it==Link.OFFLINE }
+                        transport.status.first { it==Link.LIVE }
+                    }
+                    assertEquals(sdkSession,call("session.snapshot").text("sessionId"))
+                    repeat(24) { call("session.snapshot") }
+                    transport.close()
+                    // A cursor from zero is older than the 16-frame test window.
+                    RemoteTailscaleTransport(api,workspace.id,id).use { stale ->
+                        val recovered = CompletableDeferred<String>()
+                        stale.onSnapshot = { recovered.complete(it.text("sessionId")) }
+                        stale.connect()
+                        withTimeout(10000) {
+                            assertEquals(sdkSession,recovered.await())
+                            stale.status.first { it == Link.LIVE }
+                        }
+                    }
+                    assertEquals(id,api.session(workspace.id,id))
+                    RemoteTailscaleTransport(api,workspace.id,id).use { second ->
+                        var restored: String? = null
+                        second.onSnapshot = { restored = it.text("sessionId") }
+                        second.connect(restore = true)
+                        withTimeout(10000) { second.status.first { it == Link.LIVE } }
+                        assertEquals(sdkSession,restored)
+                        val input = second.inputStream.bufferedReader()
+                        assertEquals("host.ready",Json.parseToJsonElement(input.readLine()).jsonObject.text("name"))
+                        second.outputStream.write("""{"cmd":"session.snapshot","args":{},"id":"resume"}""".plus("\n").toByteArray())
+                        second.outputStream.flush()
+                        val reply = generateSequence { input.readLine() }.map { Json.parseToJsonElement(it).jsonObject }
+                            .first { it["id"]?.jsonPrimitive?.content == "resume" }
+                        assertEquals(sdkSession, reply.getValue("data").jsonObject.text("sessionId"))
+                    }
+                } finally { transport.close(); job.cancel() }
+            }
+        } finally {
+            fixture.outputStream.close()
+            if (!fixture.waitFor(5,TimeUnit.SECONDS)) fixture.destroyForcibly()
+        }
+        Unit
+    }
+}

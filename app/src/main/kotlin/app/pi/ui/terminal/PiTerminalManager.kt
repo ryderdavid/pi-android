@@ -1,5 +1,7 @@
 package app.pi.ui.terminal
 
+import app.pi.studio.StudioSettings
+import app.pi.studio.StudioTerminal
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -216,7 +218,11 @@ object PiTerminalManager {
         scope.launch {
             try {
                 val plan = withContext(Dispatchers.IO) {
-                    PtyLauncher.prepareDirectPty(context = app, guestCwdOverride = guestCwd)
+                    if (StudioSettings(app).remote) {
+                        StudioTerminal.prepare(app)
+                    } else {
+                        PtyLauncher.prepareDirectPty(context = app, guestCwdOverride = guestCwd)
+                    }
                 }
                 val id = nextId.getAndIncrement()
                 val client = TabSessionClient(app, id)

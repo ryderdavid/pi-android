@@ -1,0 +1,125 @@
+package app.pi.remote
+
+import app.pi.protocol.transport.WorkspaceFileProvider
+import app.pi.protocol.transport.WorkspaceEntry
+import java.io.IOException
+import java.util.Base64
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.*
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
+
+internal fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
+data class Workspace(val id: String, val name: String, val path: String)
+enum class StudioSourceProblem {
+    MAIL_AUTH, CALENDAR_SETUP, CALENDAR_AUTH, UNAVAILABLE;
+    companion object {
+        internal fun decode(body: String) = when (runCatching {
+            Json.parseToJsonElement(body).jsonObject.text("problem")
+        }.getOrNull()) {
+            "mail_auth" -> MAIL_AUTH
+            "calendar_setup" -> CALENDAR_SETUP
+            "calendar_auth" -> CALENDAR_AUTH
+            else -> UNAVAILABLE
+        }
+    }
+}
+
+class StudioHttpException(
+    val status: Int, val problem: StudioSourceProblem = StudioSourceProblem.UNAVAILABLE
+) : IOException("Studio HTTP $status")
+
+class StudioApi internal constructor(
+    endpoint: String, private val token: String,
+    internal val http: OkHttpClient, allowTestLoopback: Boolean
+) {
+    constructor(endpoint: String, token: String) : this(endpoint, token, client, false)
+    private val root = endpoint.toHttpUrl()
+    init {
+        require((root.isHttps && root.host.endsWith(".ts.net")) ||
+            (allowTestLoopback && (root.host == "127.0.0.1" || root.host == "10.0.2.2")))
+        require(root.encodedPath == "/" && root.query == null && root.fragment == null)
+        require(root.username.isEmpty() && root.password.isEmpty())
+        require(token.matches(Regex("[0-9a-f]{64}")))
+    }
+    companion object {
+        /**
+         * Debug builds only: a daemon on this device's own loopback, or on the emulator's
+         * host alias 10.0.2.2, so a test image without tailnet DNS can still be exercised.
+         */
+        fun debugLoopback(endpoint: String, token: String) = StudioApi(endpoint, token, client, true)
+        internal val client = OkHttpClient.Builder().followRedirects(false)
+            .followSslRedirects(false).retryOnConnectionFailure(false)
+            .pingInterval(15, TimeUnit.SECONDS).connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS).build()
+    }
+    private fun request(vararg segments: String, query: Map<String,String> = emptyMap()): Request.Builder {
+        val url = root.newBuilder()
+        segments.forEach { url.addPathSegment(it) }
+        query.forEach { (k,v) -> url.addQueryParameter(k,v) }
+        return Request.Builder().url(url.build()).header("Authorization", "Bearer " + token)
+    }
+    private fun execute(req: Request.Builder, transport: OkHttpClient = http): JsonObject {
+        return transport.newCall(req.build()).execute().use { response ->
+            if (!response.isSuccessful) {
+                val problem = if (response.code == 503 && response.request.url.encodedPath == "/api/v1/control/search") {
+                    StudioSourceProblem.decode(response.peekBody(256L).string())
+                } else StudioSourceProblem.UNAVAILABLE
+                throw StudioHttpException(response.code, problem)
+            }
+            Json.parseToJsonElement(response.body.string()).jsonObject
+        }
+    }
+    fun control(path: String, payload: JsonObject? = null): JsonObject {
+        require(path.matches(Regex("[A-Za-z0-9_/-]{1,160}")))
+        val req = request("api","v1","control",*path.split('/').toTypedArray())
+        if (payload != null) req.post(payload.toString().toRequestBody("application/json".toMediaType()))
+        return if (path == "handoff") execute(req, http.newBuilder().readTimeout(180, TimeUnit.SECONDS).build()) else execute(req)
+    }
+    fun health() = execute(request("api","v1","health"))
+    fun workspaces() = execute(request("api","v1","workspaces")).getValue("workspaces").jsonArray.map {
+        val row = it.jsonObject
+        Workspace(row.text("id"),row.text("name"),row.text("path"))
+    }
+    fun session(workspace: String, existing: String? = null): String {
+        val body = buildJsonObject {
+            put("workspaceId",workspace)
+            existing?.let { put("sessionId",it) }
+        }.toString().toRequestBody("application/json".toMediaType())
+        return execute(request("api","v1","sessions").post(body)).text("sessionId")
+    }
+    internal fun history(session: String) = execute(request("api","v1","sessions",session,"history"))
+    internal fun socket(session: String, cursor: Long) =
+        request("ws","v1","sessions",session,query=mapOf("afterSeq" to cursor.toString())).build()
+    fun workspace(id: String): WorkspaceFileProvider = object : WorkspaceFileProvider {
+        // Per browser and workspace, at most 16 x 256 KiB. Refresh creates
+        // a new provider and no Studio file contents are written to disk.
+        private val blocks = object : LinkedHashMap<Triple<String,Long,Int>,Pair<Long,ByteArray>>(16,0.75f,true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Triple<String,Long,Int>,Pair<Long,ByteArray>>) = size > 16
+        }
+        private fun files(query: Map<String,String>) = execute(request("api","v1","workspaces",id,"files",query=query))
+        override suspend fun listFiles(path: String) = withContext(Dispatchers.IO) {
+            files(mapOf("path" to path)).getValue("files").jsonArray.map {
+                WorkspaceEntry(it.jsonObject.text("path"), it.jsonObject.text("type")=="directory")
+            }
+        }
+        override suspend fun readFile(path: String, offset: Long, length: Int) = withContext(Dispatchers.IO) {
+            require(offset >= 0 && length in 1..262144)
+            val key = Triple(path,offset,length)
+            val hit = synchronized(blocks) { blocks[key] }
+            if (hit != null && System.nanoTime() - hit.first < 5_000_000_000L) return@withContext hit.second.copyOf()
+            val response = files(mapOf("path" to path,"offset" to offset.toString(),"length" to length.toString()))
+            val bytes = Base64.getDecoder().decode(response.text("base64"))
+            synchronized(blocks) { blocks[key] = System.nanoTime() to bytes.copyOf() }
+            bytes
+        }
+        override suspend fun changes() = withContext(Dispatchers.IO) {
+            execute(request("api","v1","workspaces",id,"changes"))
+        }
+    }
+}

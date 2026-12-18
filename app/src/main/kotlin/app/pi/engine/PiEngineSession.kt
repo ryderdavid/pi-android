@@ -90,7 +90,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * argv/env, which is what makes it testable against a plain `node` process.
  */
 class PiEngineSession(
-    private val process: Process,
+    internal val process: app.pi.protocol.transport.PiTransport,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     initialTranscript: TranscriptReducer = TranscriptReducer(messageDeltaThrottleMs = MESSAGE_DELTA_THROTTLE_MS),
 ) {
@@ -372,7 +372,7 @@ class PiEngineSession(
     fun stderrSnapshot(): String = synchronized(stderrBuf) { stderrBuf.toString() }
 
     /** Underlying process handle for O(1) launcher PID resolution in [PiEngineHost]. */
-    internal val rawProcess: Process get() = process
+    internal val rawProcess: Process get() = (process as app.pi.protocol.transport.LocalRuntimeTransport).child
 
     /**
      * What the process exited with, or null while it is running / was never reaped.
@@ -480,6 +480,18 @@ class PiEngineSession(
 
 
     fun start() {
+        if (process is app.pi.remote.RemoteTailscaleTransport) {
+            process.onSnapshot = { state ->
+                client.failPending("Studio replay expired")
+                commands.stateStore.offer(state)
+                val entries = (state["messages"] as? JsonArray).orEmpty().map { message ->
+                    JsonObject(mapOf("type" to JsonPrimitive("message"), "message" to message))
+                }
+                kotlinx.coroutines.runBlocking { seedHistory(entries) }
+                _state.value = if ((state["isStreaming"] as? JsonPrimitive)?.content == "true")
+                    EngineState.Busy else EngineState.Ready
+            }
+        }
         // 先订阅、后开读：`host.ready` 是第一条事件，信号流没有 replay（PiHostClient 文档）。
         signalJob = scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { client.signals.collect(::onSignal) }
         requestJob = scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { client.requests.collect(::onHostRequest) }
@@ -604,8 +616,10 @@ class PiEngineSession(
                 hostHello = hello
                 val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
                 val remainingMs = (timeoutMs - elapsedMs).coerceAtLeast(30_000L)
-                val openReply = commands.open(open, remainingMs)
-                startupDiagnostics = (openReply.data as? JsonObject)?.get("diagnostics") as? JsonArray
+                if (process !is app.pi.remote.RemoteTailscaleTransport || !process.resumed) {
+                    val openReply = commands.open(open, remainingMs)
+                    startupDiagnostics = openReply.data["diagnostics"] as? JsonArray
+                }
                 lastServingMs = (System.nanoTime() - startedAt) / 1_000_000
                 if (!closing && _state.value == EngineState.Starting) _state.value = EngineState.Ready
                 handshakeResult.complete(Result.success(Unit))
@@ -1105,8 +1119,12 @@ class PiEngineSession(
                     writer.write("\n")
                     writer.flush()
                 }.onFailure {
-                    writeBroken.set(true)
-                    client.close("写入引擎失败：${it.message}")
+                    if (process is app.pi.remote.RemoteTailscaleTransport && process.isAlive) {
+                        client.failPending("Mac Studio disconnected")
+                    } else {
+                        writeBroken.set(true)
+                        client.close("写入引擎失败：${it.message}")
+                    }
                 }
             }
         } catch (_: RejectedExecutionException) {
@@ -1479,11 +1497,16 @@ class PiEngineSession(
         }
         // Ask sdk-host to run `runtime.dispose()` & extension `session_shutdown` hooks cleanly
         // before hard-killing the process.
-        runCatching {
-            withTimeout(2_500L) { commands.shutdown(2_500L) }
-        }
-        runCatching {
-            withContext(Dispatchers.IO) { process.waitFor(2, TimeUnit.SECONDS) }
+        // A session on the computer belongs to the daemon and outlives this connection: the app
+        // only detaches, so coming back reattaches the same live session instead of making the
+        // daemon start a new host that reloads the last saved conversation.
+        if (process !is app.pi.remote.RemoteTailscaleTransport) {
+            runCatching {
+                withTimeout(2_500L) { commands.shutdown(2_500L) }
+            }
+            runCatching {
+                withContext(Dispatchers.IO) { process.waitFor(2, TimeUnit.SECONDS) }
+            }
         }
         close()
     }
@@ -1507,7 +1530,7 @@ class PiEngineSession(
                 writeQueue.shutdown()
                 writeQueue.awaitTermination(WRITER_DRAIN_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             }
-            runCatching { process.destroy() }
+            runCatching { process.close() }
             runCatching { writeQueue.shutdownNow() }
         }
         // 绝不在主线程阻塞等待 1s 管道排空；若调用方在主线程则移交独立守护线程异步收尾。
@@ -1684,7 +1707,7 @@ class PiEngineSession(
                 .redirectErrorStream(false)
             builder.environment().putAll(env)
             val process = app.pi.runtime.PersistentProcessSpawner.start(builder)
-            return PiEngineSession(process, scope).also { it.start() }
+            return PiEngineSession(app.pi.protocol.transport.LocalRuntimeTransport(process), scope).also { it.start() }
         }
     }
 }

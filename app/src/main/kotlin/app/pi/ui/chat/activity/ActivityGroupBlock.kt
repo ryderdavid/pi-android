@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -157,12 +158,13 @@ fun ActivityGroupBlock(
         palette.borderMuted.copy(alpha = 0.34f)
     }
 
-    val isMultiBreakdown = !summary.isRunning && (
-        summary.singleToolName == null ||
-            hasError ||
-            summary.rejectedCount > 0 ||
-            summary.stepCount > 2
-        )
+    // Whether the card has a second row. The running card decides it by the same rule as the settled
+    // one, so finishing a run never changes the card's height.
+    val hasSecondRow = summary.singleToolName == null ||
+        hasError ||
+        summary.rejectedCount > 0 ||
+        summary.stepCount > 2
+    val isMultiBreakdown = !summary.isRunning && hasSecondRow
 
     val headline = remember(summary, isMultiBreakdown, PiLocale.isZh) {
         when {
@@ -263,26 +265,32 @@ fun ActivityGroupBlock(
                         }
 
                         // Running live progress dot trail: constant 1-line height, zero layout jump.
-                        if (summary.isRunning && !expanded && group.items.size > 1) {
+                        if (summary.isRunning && !expanded && hasSecondRow) {
                             Spacer(Modifier.height(7.dp))
-                            RunningStepTrail(
-                                items = group.items,
-                                pulse = pulse,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 29.dp),
-                            )
+                            // As tall as the settled card's chip row, so the card keeps its
+                            // height when the run finishes.
+                            Box(Modifier.heightIn(min = SECOND_ROW_HEIGHT), contentAlignment = Alignment.CenterStart) {
+                                RunningStepTrail(
+                                    items = group.items,
+                                    pulse = pulse,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 29.dp),
+                                )
+                            }
                         }
 
                         // Settled semantic breakdown chips: scannable at a glance without ellipsis.
                         if (isMultiBreakdown && !expanded) {
                             Spacer(Modifier.height(7.dp))
-                            ActivityBreakdownStrip(
-                                summary = summary,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 29.dp),
-                            )
+                            Box(Modifier.heightIn(min = SECOND_ROW_HEIGHT), contentAlignment = Alignment.CenterStart) {
+                                ActivityBreakdownStrip(
+                                    summary = summary,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 29.dp),
+                                )
+                            }
                         }
 
 
@@ -469,6 +477,9 @@ private fun ActivityStatusEmblem(
         }
     }
 }
+
+/** Height shared by the running dot trail and the settled chip row. */
+private val SECOND_ROW_HEIGHT = 22.dp
 
 @Composable
 private fun RunningStepTrail(

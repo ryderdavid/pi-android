@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -618,13 +619,14 @@ private fun TreeRowView(row: TreeRow, showStamps: Boolean, onClick: () -> Unit, 
                 val r = 5.dp.toPx()
 
                 if (item.isLeaf) {
-                    val barW = 3.dp.toPx()
-                    drawRoundRect(
-                        color = p.accent,
-                        topLeft = Offset(0f, 6.dp.toPx()),
-                        size = Size(barW, (size.height - 12.dp.toPx()).coerceAtLeast(0f)),
-                        cornerRadius = CornerRadius(barW / 2f),
-                    )
+                    // Cut to the row's rounded outline so the stripe follows its corners.
+                    val clip = androidx.compose.ui.graphics.Path().apply {
+                        addRoundRect(androidx.compose.ui.geometry.RoundRect(
+                            0f, 0f, size.width, size.height, CornerRadius(10.dp.toPx())))
+                    }
+                    clipPath(clip) {
+                        drawRect(color = p.accent, size = Size(4.dp.toPx(), size.height))
+                    }
                 }
                 for (g in row.gutters) {
                     if (!g.show || g.position >= MAX_VISUAL_DEPTH) continue

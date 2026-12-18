@@ -109,6 +109,7 @@ import app.pi.ui.components.piPressScale
 import app.pi.ui.components.piSurface
 import app.pi.ui.components.piInteractiveSurface
 import app.pi.ui.components.piFloatingCapsuleShadow
+import app.pi.ui.components.piAccentOrb
 import app.pi.ui.components.piCeramicSurface
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiShapes
@@ -182,13 +183,17 @@ internal fun Composer(
     onOpenPromptHistory: (() -> Unit)? = null,
     onHistoryUp: (() -> Unit)? = null,
     onHistoryDown: (() -> Unit)? = null,
+    /** Mac Studio 聊天模式：只读工作区，没有 `!` 终端；工具行多一枚「来源」。 */
+    chat: Boolean = false,
+    transcriptEmpty: Boolean = true,
+    onOpenSources: (() -> Unit)? = null,
 ) {
     val palette = PiTheme.palette
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val isBash = bashModeOf(draft)
-    val isBashExcluded = bashExcludedOf(draft)
+    val isBash = !chat && bashModeOf(draft)
+    val isBashExcluded = isBash && bashExcludedOf(draft)
 
     val composerCornerRadius = 26.dp
     val inputShape = RoundedCornerShape(composerCornerRadius)
@@ -250,8 +255,7 @@ internal fun Composer(
         isBash -> 0.85f
         streaming -> if (hasThinkingTint) 0.84f else 0.78f
         focused -> if (hasThinkingTint) 0.88f else 0.85f
-        hasThinkingTint -> 0.72f
-        else -> 0.62f
+        else -> 1f
     }
 
     val isDark = PiTheme.isDark
@@ -558,7 +562,11 @@ internal fun Composer(
                     ) {
                         if (draft.isEmpty()) {
                             Text(
-                                text = tr("发消息给 pi，/ 命令 · @ 文件 · ! 终端", "Message pi · / commands · @ files · ! bash"),
+                                text = when {
+                                    !chat -> tr("发消息给 pi，/ 命令 · @ 文件 · ! 终端", "Message pi · / commands · @ files · ! bash")
+                                    transcriptEmpty -> tr("提问、探索、画草图…", "Ask, explore, sketch…")
+                                    else -> tr("回复…", "Reply…")
+                                },
                                 style = composerTextStyle,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.64f),
                                 maxLines = 1,
@@ -621,7 +629,7 @@ internal fun Composer(
                 activeColor = palette.accent,
                 onClick = onOpenMention,
             )
-            if (!showDeliveryPills) {
+            if (!showDeliveryPills && !chat) {
                 ComposerQuickKey(
                     label = "!",
                     contentDescription = tr("终端命令（长按不进上下文）", "Bash command (long-press for local only)"),
@@ -658,6 +666,10 @@ internal fun Composer(
                     tint = palette.muted.copy(alpha = 0.88f),
                     contentDescription = tr("附件", "Attach"),
                 )
+            }
+            if (chat && onOpenSources != null && !showDeliveryPills) {
+                Spacer(Modifier.width(4.dp))
+                app.pi.ui.components.PiChip(tr("来源", "Sources"), onOpenSources, leadingIcon = PiIcons.Bookmark)
             }
             if (!showDeliveryPills) {
                 if (draft.isEmpty() && !streaming && hasPromptHistory && onRecallLastPrompt != null) {
@@ -822,23 +834,9 @@ internal fun Composer(
                             scaleY = sendScale
                         }
                         .then(
-                            if (hasPayload) {
-                                Modifier.dropShadow(
-                                    shape = CircleShape,
-                                    shadow = Shadow(
-                                        radius = if (isDark) 10.dp else 9.dp,
-                                        color = sendBg.copy(alpha = if (isDark) 0.44f else 0.30f),
-                                        spread = 0.dp,
-                                        offset = DpOffset(0.dp, 3.dp),
-                                    ),
-                                )
-                            } else {
-                                Modifier
-                            },
+                            if (hasPayload) Modifier.piAccentOrb(sendBg, isDark)
+                            else Modifier.clip(CircleShape).background(sendFillBrush).border(0.65.dp, sendRimBrush, CircleShape),
                         )
-                        .clip(CircleShape)
-                        .background(sendFillBrush)
-                        .border(if (hasPayload) 0.9.dp else 0.65.dp, sendRimBrush, CircleShape)
                         .clickable(
                             interactionSource = sendInteraction,
                             indication = LocalIndication.current,
@@ -866,9 +864,7 @@ internal fun Composer(
         val baseRim = borderColor.copy(alpha = baseRimAlpha)
         val rimTop = when {
             isBash -> lerp(palette.bashMode, Color.White, if (isDark) 0.28f else 0.36f).copy(alpha = baseRimAlpha)
-            focused || streaming -> lerp(baseRim, Color.White, if (isDark) 0.34f else 0.48f)
-            isDark -> Color.White.copy(alpha = 0.25f)
-            else -> Color.White.copy(alpha = 0.98f)
+            else -> lerp(baseRim, Color.White, if (isDark) 0.34f else 0.48f)
         }
         val rimBottom = if (isDark) {
             lerp(baseRim, Color.Black, 0.24f)
@@ -889,13 +885,17 @@ internal fun Composer(
                     )
                     val corner = CornerRadius(radiusPx, radiusPx)
                     val stroke = Stroke(width = strokePx)
-                    val rimBrush = Brush.verticalGradient(
-                        0.00f to rimTop,
-                        0.40f to baseRim,
-                        1.00f to rimBottom,
-                        startY = 0f,
-                        endY = size.height.coerceAtLeast(1f),
-                    )
+                    val rimBrush = if (focused) {
+                        Brush.verticalGradient(
+                            0.00f to rimTop,
+                            0.40f to baseRim,
+                            1.00f to rimBottom,
+                            startY = 0f,
+                            endY = size.height.coerceAtLeast(1f),
+                        )
+                    } else {
+                        SolidColor(baseRim)
+                    }
                     onDrawBehind {
                         val factor = pulseState?.value ?: 1f
                         drawRoundRect(

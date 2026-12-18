@@ -219,13 +219,15 @@ fun ChatScreen(
         )
         return
     }
-    ChatBody(
-        state = state,
-        session = session,
-        onOpenSessions = onOpenSessions,
-        onOpenWorkspace = onOpenWorkspace,
-        onOpenSettings = onOpenSettings,
-    )
+    app.pi.studio.chat.StudioChatHost(session) {
+        ChatBody(
+            state = state,
+            session = session,
+            onOpenSessions = onOpenSessions,
+            onOpenWorkspace = onOpenWorkspace,
+            onOpenSettings = onOpenSettings,
+        )
+    }
 }
 
 
@@ -656,6 +658,20 @@ internal fun ChatBody(
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         handlePickedUris(uris)
+    }
+
+    // Mac Studio 聊天模式：同一个会话，挂在只读聊天工作区上；「来源」交给 StudioChatHost 的面板。
+    val studioChat = app.pi.studio.studioChatMode()
+    val genUiHost = app.pi.ui.genui.LocalGenUiHost.current
+    val stableOnOpenSources = remember(genUiHost) { { genUiHost.showSources(emptyList()) } }
+
+    // 聊天模式的起始提示与「为你准备」种子：只放进草稿，从不自动发送。
+    val studioDraft by app.pi.studio.chat.StudioPendingDraft.text.collectAsStateWithLifecycle()
+    LaunchedEffect(studioDraft) {
+        val seed = studioDraft ?: return@LaunchedEffect
+        app.pi.studio.chat.StudioPendingDraft.text.value = null
+        historyIndex = -1
+        setDraftWithCursor(if (draft.isBlank()) seed else draft.trimEnd() + "\n" + seed)
     }
 
     val pendingShare by session.pendingShare.collectAsStateWithLifecycle()
@@ -1853,7 +1869,7 @@ internal fun ChatBody(
                 ChatTopBar(
                     engineLabel = session.engineLabel(state),
                     sessionTitle = state.meta.sessionName?.takeIf { it.isNotBlank() },
-                    workspaceName = state.workspace.displayName.takeIf { it.isNotBlank() },
+                    workspaceName = app.pi.studio.targetSubtitle(state.workspace.displayName.takeIf { it.isNotBlank() }),
                     extensionTitle = state.ext.title,
                     searchOpen = searchOpen,
                     scrolled = topBarScrolled,
@@ -1868,6 +1884,9 @@ internal fun ChatBody(
                     onToggleTools = stableOnToggleTools,
                     onSelectToolDisplayMode = stableOnSelectToolDisplayMode,
                     onAction = stableOnTopBarAction,
+                    chat = studioChat,
+                    onOpenSources = stableOnOpenSources,
+                    showNewSession = !emptyTranscript,
                 )
 
                 androidx.compose.animation.AnimatedVisibility(
@@ -2037,6 +2056,13 @@ internal fun ChatBody(
                     }
                 }
 
+                // A2UI Live chip (D2): a surface updating off screen. Only once the store exists.
+                if (session.a2uiStarted) {
+                    val rowsRef = rememberUpdatedState(displayRows)
+                    app.pi.ui.a2ui.A2uiLiveChip(session.a2ui, listState) { itemKey ->
+                        rowsRef.value.indexOfFirst { (it as? ChatRow.Single)?.item?.key == itemKey }.takeIf { it >= 0 }
+                    }
+                }
                 ChatDockStatusAndWidgets(
                     state = state,
                     session = session,
@@ -2347,6 +2373,33 @@ internal fun ChatBody(
                             null
                         }
                     }
+                    // Swipe up on the composer opens the command sheet (same as ⋯). Main pass, so a
+                    // multi-line draft that scrolls consumes the drag first and nothing opens.
+                    val composerSwipePx = with(density) { 56.dp.toPx() }
+                    Box(
+                        Modifier.pointerInput(composerSwipePx) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Main)
+                                    if (event.changes.size > 1) return@awaitEachGesture
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                                    if (!change.pressed || change.isConsumed) return@awaitEachGesture
+                                    val dx = change.position.x - down.position.x
+                                    val dy = change.position.y - down.position.y
+                                    if (dy > 0f && dy > viewConfiguration.touchSlop) return@awaitEachGesture
+                                    if (-dy >= composerSwipePx && -dy > abs(dx) * 1.6f) {
+                                        change.consume()
+                                        focus.clearFocus(force = true)
+                                        keyboard?.hide()
+                                        chatSwipeHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        ChatCommandCenterRequests.open()
+                                        return@awaitEachGesture
+                                    }
+                                }
+                            }
+                        },
+                    ) {
                     Composer(
                         draft = draft,
                         onPickAttachment = stableOnPickAttachment,
@@ -2387,7 +2440,11 @@ internal fun ChatBody(
                         onOpenPromptHistory = stableOnOpenPromptHistory,
                         onHistoryUp = stableOnHistoryUp,
                         onHistoryDown = stableOnHistoryDown,
+                        chat = studioChat,
+                        transcriptEmpty = emptyTranscript,
+                        onOpenSources = stableOnOpenSources,
                     )
+                    }
                 }
 
                 // 官方 widgetContainerBelow（placement == "belowEditor"）：默认直接显示，支持一键收纳，软键盘弹起时平滑让位。

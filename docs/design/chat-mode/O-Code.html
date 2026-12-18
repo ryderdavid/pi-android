@@ -1,0 +1,46 @@
+<div class="scr" style="width:756px;height:784px">
+<div class="split">
+<div class="col">
+%%TOP Offline search|reader · feat/offline-search|code%%
+<div class="feed">
+<button style="background:var(--sel);border-radius:16px;padding:10px 12px;display:flex;gap:10px;align-items:center;width:100%">
+<i data-i="msg" class="acc"></i><span class="grow"><span style="display:block;font-size:12px;line-height:16px;font-weight:600;color:var(--accent)">Brief from chat</span><span style="display:block;font-size:14px;line-height:20px">3 decisions, 5 tasks, 7 sources</span></span><span class="tag a" style="background:var(--card)">View chat</span>
+</button>
+<div class="think"><span class="pen" style="background:var(--t-high)"></span><span class="grow">Thought 2.4s</span><span class="lvl" style="color:var(--t-high);background:var(--sel)">High</span><i data-i="down" class="xs muted"></i></div>
+<div class="tool"><i data-i="check" class="s ck"></i><span class="nm">Read</span><span class="ar">openspec/changes/add-offline-search/proposal.md</span></div>
+<div class="tool"><i data-i="check" class="s ck"></i><span class="nm">Bash</span><span class="ar">bd ready</span><span class="mt">5 tasks</span></div>
+<div class="tool"><i data-i="check" class="s ck"></i><span class="nm">Edit</span><span class="ar">data/ArticleDb.kt</span><span class="mt"><span style="color:var(--ok)">+14</span> <span style="color:var(--err)">-1</span></span></div>
+<div class="tool"><i data-i="check" class="s ck"></i><span class="nm">Write</span><span class="ar">data/ArticleFts.kt</span><span class="mt"><span style="color:var(--ok)">+22</span></span></div>
+<div class="tool pend" style="border-color:color-mix(in srgb,var(--accent) 36%,transparent)"><span class="pen" style="background:var(--accent);margin:0 4px"></span><span class="nm">Bash</span><span class="ar">./gradlew :app:testDebugUnitTest</span><span class="mt">12s</span></div>
+<p class="prose" style="margin-top:4px">Added the FTS table and a migration from version 3. Running the tests now.</p>
+</div>
+%%CMP code|Type to steer or queue…|High%%
+</div>
+<div class="pane">
+<div class="pane-h" style="padding-left:10px;gap:6px"><button class="chip sel"><i data-i="file" class="s"></i>Changes · 2</button><button class="chip"><i data-i="list" class="s muted"></i>Tasks</button><button class="chip"><i data-i="term" class="s muted"></i>Terminal</button><span class="grow"></span><button class="ib" aria-label="Close pane"><i data-i="x" class="s"></i></button></div>
+<div class="pane-b" style="padding:0 0 10px;gap:0">
+<div class="row" style="gap:8px;padding:8px 16px;border-top:.5px solid var(--ov);border-bottom:.5px solid var(--ov);font-size:13px"><span class="mono grow">data/ArticleDb.kt</span><span class="mono" style="font-size:12px"><span style="color:var(--ok)">+14</span> <span style="color:var(--err)">-1</span></span></div>
+<div class="mono" style="font-size:12.5px;line-height:21px;padding:6px 0;overflow:hidden">
+<div style="white-space:pre;padding:0 12px;color:var(--muted)"> 18   @Database(</div>
+<div style="white-space:pre;padding:0 12px;color:var(--muted)"> 19     entities = [Article::class,</div>
+<div style="white-space:pre;padding:0 12px;background:var(--te);color:var(--err)"> 20 -   version = 3)</div>
+<div style="white-space:pre;padding:0 12px;background:var(--ts);color:var(--ok)"> 20 +     ArticleFts::class],</div>
+<div style="white-space:pre;padding:0 12px;background:var(--ts);color:var(--ok)"> 21 +   version = 4)</div>
+<div style="white-space:pre;padding:0 12px;color:var(--muted)"> 22   abstract class ArticleDb : RoomDatabase() {</div>
+<div style="white-space:pre;padding:0 12px;color:var(--muted)"> 23     abstract fun articles(): ArticleDao</div>
+<div style="white-space:pre;padding:0 12px;background:var(--ts);color:var(--ok)"> 24 +   abstract fun search(): SearchDao</div>
+<div style="white-space:pre;padding:0 12px;color:var(--muted)"> 25   }</div>
+<div style="white-space:pre;padding:0 12px;color:var(--muted)"> 26 </div>
+<div style="white-space:pre;padding:0 12px;background:var(--ts);color:var(--ok)"> 27 + val MIGRATION_3_4 = object :</div>
+<div style="white-space:pre;padding:0 12px;background:var(--ts);color:var(--ok)"> 28 +   Migration(3, 4) {</div>
+<div style="white-space:pre;padding:0 12px;background:var(--ts);color:var(--ok)"> 29 +   override fun migrate(db: Db) {</div>
+<div style="white-space:pre;padding:0 12px;background:var(--ts);color:var(--ok)"> 30 +     db.execSQL(CREATE_FTS)</div>
+<div style="white-space:pre;padding:0 12px;background:var(--ts);color:var(--ok)"> 31 +     db.execSQL(BACKFILL_FTS)</div>
+<div style="white-space:pre;padding:0 12px;background:var(--ts);color:var(--ok)"> 32 +   }</div>
+<div style="white-space:pre;padding:0 12px;background:var(--ts);color:var(--ok)"> 33 + }</div>
+</div>
+<div class="row" style="gap:8px;padding:8px 16px;border-top:.5px solid var(--ov);font-size:13px;margin-top:auto"><span class="mono grow">data/ArticleFts.kt</span><span class="tag ok">new</span><span class="mono" style="font-size:12px;color:var(--ok)">+22</span></div>
+</div>
+</div>
+</div>
+</div>

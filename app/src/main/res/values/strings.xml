@@ -4,7 +4,7 @@
       Keep the two names distinct: this Android app is PI (launcher & Android Settings);
       the embedded agent / CLI inside it is pi (upstream lowercase convention).
     -->
-    <string name="app_name">PI</string>
+    <string name="app_name">Pi Studio</string>
 
     <string name="notif_channel_engine">Local Engine</string>
     <string name="notif_channel_engine_desc">Task notifications while PI is running</string>

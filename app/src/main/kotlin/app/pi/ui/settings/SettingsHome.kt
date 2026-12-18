@@ -136,6 +136,7 @@ fun SettingsHome(
             // A single uniform gap is what made ten cards read as one stack.
             verticalArrangement = Arrangement.spacedBy(PiSpacing.unit),
         ) {
+            item(key = "studio-target") { app.pi.studio.StudioTarget() }
             item(key = "search", contentType = "search") {
                 PiSearchField(
                     value = query,

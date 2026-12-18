@@ -93,6 +93,12 @@ fun ProjectScreen(
     session: PiSessionViewModel,
     onBack: () -> Unit,
 ) {
+    val activeEngine by session.host.session.collectAsStateWithLifecycle()
+    if (activeEngine?.process is app.pi.remote.RemoteTailscaleTransport ||
+        (activeEngine == null && app.pi.studio.StudioSettings(LocalContext.current).remote)) {
+        app.pi.studio.StudioFiles(contentPadding, session, onBack)
+        return
+    }
     val shellState by remember(session) {
         session.state
             .map { Pair(it.workspace, it.engine) }

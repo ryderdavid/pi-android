@@ -1,0 +1,43 @@
+import { homedir } from 'node:os'
+import { join, isAbsolute } from 'node:path'
+import { readFileSync, lstatSync } from 'node:fs'
+import { z } from 'zod'
+import { DEFAULT_CONFIRM_TOOLS } from './confirm-gate.ts'
+
+const home = homedir()
+export const configPath = join(home,'.config/pi-remote-daemon/config.json')
+const absolutePath = z.string().refine(value=>isAbsolute(value))
+export const schema = z.object({
+  bindHost:z.literal('127.0.0.1').default('127.0.0.1'),
+  port:z.int().min(1024).max(65535).default(4173),
+  codeRoot:absolutePath.default(join(home,'Code')),
+  knowledgeRoot:absolutePath.default(join(home,'.pi/knowledge')),
+  sessionRoot:absolutePath.optional(),
+  agentDir:absolutePath.default(join(home,'.pi/agent')),
+  piDir:absolutePath.default(join(home,'.local/lib/node_modules/@earendil-works/pi-coding-agent')),
+  bearerToken:z.string().regex(/^[a-f0-9]{64}$/),
+  projectEpics:z.record(z.string(),z.string().regex(/^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$/)).default({'pi-android':'personal-swba'}),
+  watchedProjects:z.array(z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$/)).max(32).default(['pi-android']),
+  briefings:z.object({
+    pullRequests:z.array(z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,99}$/)).max(8).default([]),
+    calendar:z.boolean().default(false),
+    mailQueries:z.array(z.string().trim().min(1).max(160)).max(6).default([]),
+    research:z.array(z.object({source:z.enum(['notes','web']),query:z.string().trim().min(1).max(160)}).strict()).max(8).default([])
+  }).strict().prefault({}),
+  // Web search the Chat model may call. local: the owner's MCP in web-search.json.
+  // exa: the public Exa MCP; the model's query text leaves the Mac. Default off.
+  chatWebSearch:z.enum(['off','local','exa']).default('off'),
+  // D14: Chat tools that run only after the owner confirms a card built from the real call (name globs).
+  chatConfirmTools:z.array(z.string().min(1).max(128)).max(64).default([...DEFAULT_CONFIRM_TOOLS]),
+  allowedTailscaleUsers:z.array(z.string().min(1)).default([]),
+  maxConcurrentSessions:z.int().min(1).max(32).default(8),
+  ringBufferSize:z.int().min(1).max(2000).default(2000)
+}).strict()
+export type Config = z.infer<typeof schema>
+export function loadConfig(path=configPath) {
+  const stat=lstatSync(path)
+  if (!stat.isFile() || stat.uid!==process.getuid!() || (stat.mode & 0o077)) throw Error('Private user-owned 0600 config required')
+  const result=schema.safeParse(JSON.parse(readFileSync(path,'utf8')))
+  if (!result.success) throw Error('Invalid daemon configuration')
+  return result.data
+}

@@ -542,6 +542,16 @@ fun ExtensionWidgetSurfaceSheet(
     }
 }
 
+// Keep the Float and Boolean branches outside the large composable. D8 debug
+// builds can otherwise reuse the line-height register for the full-height flag.
+internal fun viewportOverflows(
+    rows: Int, visibleRows: Int, fullHeight: Boolean, heightPx: Int, lineHeightPx: Float,
+): Boolean = when {
+    heightPx > 0 -> rows * lineHeightPx > heightPx + 2f
+    fullHeight -> rows > visibleRows
+    else -> rows > COMPACT_VIEWPORT_SCROLL_ROWS
+}
+
 private fun shouldUseFullHeight(
     overlay: Boolean,
     rowCount: Int,
@@ -713,15 +723,9 @@ private fun SurfaceSheetBody(
     val needsHorizontalScroll = remember(maxContentCols, viewportCols) { maxContentCols > viewportCols }
     val availViewportHeightPx = (viewportHeightPx - viewportPadVPx).coerceAtLeast(0)
     // 以实测像素高度为准判断溢出（软键盘弹起压缩视口高度时也能立刻启用原生滚动，不再被硬编码行数卡死）。
-    val needsVerticalScroll = remember(rows.size, effectiveRows, useFullHeight, availViewportHeightPx, lineHeightPx) {
-        if (availViewportHeightPx > 0) {
-            rows.size * lineHeightPx > availViewportHeightPx + 2f
-        } else if (useFullHeight) {
-            rows.size > effectiveRows
-        } else {
-            rows.size > COMPACT_VIEWPORT_SCROLL_ROWS
-        }
-    }
+    val needsVerticalScroll = viewportOverflows(
+        rows.size, effectiveRows, useFullHeight, availViewportHeightPx, lineHeightPx,
+    )
     // 纯 2D 游戏手柄模式（无文本光标、非鼠标、无溢出）保留四向连续滑屏走格；
     // 其余所有交互式虚拟视口组件（如 BTW / 列表 / 日志 / 编辑器，无论是否处于键盘模式或是否声明 handleMouse）
     // 一律开启「手指自然上下滑动滚动」——先发 wheel 给组件，组件未处理时宿主自动回退 ↑/↓！

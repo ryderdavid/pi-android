@@ -34,7 +34,7 @@ class PiPaths(
 ) {
 
     /** Isolated built-in Termux Second System layout (`<files>/tmx/`). */
-    val termux: TermuxPaths = TermuxPaths(filesDir)
+    val termux: TermuxPaths = TermuxPaths(filesDir, packageName = app.pi.BuildConfig.APPLICATION_ID)
 
     /** Currently active top-level system: Ubuntu 24.04 container or native Termux. */
     val activeSystem: GuestSystem

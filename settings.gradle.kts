@@ -33,3 +33,5 @@ include(":app")
 // Macrobenchmark harness (com.android.test, targetProjectPath = ":app"): cold-start
 // StartupTimingMetric only — no app code is referenced from here.
 include(":benchmark")
+
+include(":remote-transport")
