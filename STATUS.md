@@ -1,12 +1,16 @@
 # Pi Studio · Android remote fork
 
-Updated 2026-12-17 19:25 MST (America/Phoenix)
+Updated 2026-12-18 12:12 MST (America/Phoenix)
 
 ## Current milestone
 
 Track 2, [Knowledge and Projects](openspec/changes/add-knowledge-projects/), has a deployed preview under Beads personal-swba.3 and personal-swba.8. The earlier [Studio transport](openspec/changes/add-remote-mac-studio-transport/) passed the emulator checks in personal-swba.2. Both changes passed strict OpenSpec validation. Epic personal-swba tracks the roadmap. [Setup and operations](docs/pi-studio.md).
 
-**Deployed** — [Pi Studio 0.4.3-studio.20, build 42](build/verified/Pi-Studio-sideload28-42.apk), target SDK 28, package pi.mac, tag `studio-42`. SHA-256 `cc48d0de2ea6776e706390f90df3a3e5102045ad381ec3f911c32c5e0c4f39f4`. Installed in place on the Fold8 on 2026-12-17 at 19:23 MST; first-install time unchanged, on-device digest matched, reconnected through 8455. Build 42 fixes the A2UI canvas (every canvas showed Android's 'Webpage not available': the WebView's request filter refused its own data: document) and opens it in a native frame, and keeps earlier Studio Chat sessions in both session lists (rows under knowledge-sessions were dropped). Checked on the Fold8: the Workspace picker canvas renders in the native frame; the Code session list shows all five pi-android sessions. Not yet checked on a device: the Chat session list after starting a new Chat. The Mac service is unchanged: `com.pi.remote-daemon.roll29` on 4179; the LaunchAgent starts from the read-only release ba6a861db6f6 at next login.
+**Deployed** — [Pi Studio 0.4.3-studio.23, build 45](build/verified/Pi-Studio-sideload28-45.apk), target SDK 28, package pi.mac, tag `studio-45`. SHA-256 `0fef15fdce582bf5b5da1b9d20baffbb138676f85946274589121188e195385b`. Installed in place on the Fold8 on 2026-12-18 at 12:10 MST; first-install time unchanged, on-device digest matched. Build 45 adds "Continue a change in a new session" (⋯ sheet in Chat and Code) and "Continue it instead" when Start in Code meets an existing change (openspec bridge-handoffs-across-workspaces). The Mac service is `com.pi.remote-daemon.roll31` on 4181 (release c9674b3c9b6a): continue handoffs, terminals that start, sessions without NODE_ENV. Not yet checked on the device: the Continue sheet.
+
+**Previous** — build 44 (0.4.3-studio.22), tag `studio-44`.
+
+**Previous** — [Pi Studio 0.4.3-studio.20, build 42](build/verified/Pi-Studio-sideload28-42.apk), target SDK 28, package pi.mac, tag `studio-42`. SHA-256 `cc48d0de2ea6776e706390f90df3a3e5102045ad381ec3f911c32c5e0c4f39f4`. Installed in place on the Fold8 on 2026-12-17 at 19:23 MST; first-install time unchanged, on-device digest matched, reconnected through 8455. Build 42 fixes the A2UI canvas (every canvas showed Android's 'Webpage not available': the WebView's request filter refused its own data: document) and opens it in a native frame, and keeps earlier Studio Chat sessions in both session lists (rows under knowledge-sessions were dropped). Checked on the Fold8: the Workspace picker canvas renders in the native frame; the Code session list shows all five pi-android sessions. Not yet checked on a device: the Chat session list after starting a new Chat. The Mac service is unchanged: `com.pi.remote-daemon.roll29` on 4179; the LaunchAgent starts from the read-only release ba6a861db6f6 at next login.
 
 **Previous** — build 41 (0.4.3-studio.19), tag `studio-41`, SHA-256 `1595158c6475648c090eeb5c0a9d8c09ffe0d1cc8f88868dd9977acff259581a`.
 
