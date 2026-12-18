@@ -20,6 +20,15 @@ class StudioTest {
         }
     }
 
+    @Test fun restoresOnlyAnOpenedSession() {
+        assertTrue(StudioSession("sess_a",2).resumes("sess_a"))
+        // Reserved by a handoff, or the first open never arrived: only `host.ready` so far.
+        assertFalse(StudioSession("sess_a",1).resumes("sess_a"))
+        assertFalse(StudioSession("sess_a",0).resumes("sess_a"))
+        assertFalse(StudioSession("sess_b",40).resumes("sess_a"))
+        assertFalse(StudioSession("sess_a",40).resumes(null))
+    }
+
     @Test fun rejectsUnsafeEndpoints() {
         for (url in listOf("http://studio.tail.ts.net","https://example.org","https://user@node.net.ts.net","https://node.net.ts.net/?key=x")) {
             assertThrows(IllegalArgumentException::class.java) { StudioApi(url,"0".repeat(64)) }
@@ -39,7 +48,10 @@ class StudioTest {
             copy.fill(0)
             assertEquals("Kotlin",files.readFile("test.txt",0L,6).decodeToString())
             assertEquals("Pi",files.readFile("test.txt",11L,2).decodeToString())
-            val id=api.session(workspace.id)
+            // A session whose host has only started has nothing to restore, even when its ID is the remembered one.
+            val opened=api.open(workspace.id)
+            val id=opened.id
+            assertFalse(opened.resumes(id))
             val transport=RemoteTailscaleTransport(api,workspace.id,id)
             transport.use {
                 val reader=transport.inputStream.bufferedReader()
@@ -91,7 +103,10 @@ class StudioTest {
                             stale.status.first { it == Link.LIVE }
                         }
                     }
-                    assertEquals(id,api.session(workspace.id,id))
+                    val again=api.open(workspace.id,id)
+                    assertEquals(id,again.id)
+                    assertTrue(again.resumes(id))
+                    assertFalse(again.resumes(null))
                     RemoteTailscaleTransport(api,workspace.id,id).use { second ->
                         var restored: String? = null
                         second.onSnapshot = { restored = it.text("sessionId") }

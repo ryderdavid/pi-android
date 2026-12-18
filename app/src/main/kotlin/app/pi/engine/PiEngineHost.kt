@@ -807,19 +807,22 @@ class PiEngineHost(private val appContext: Context) {
             api.health()
             mark("health")
             val previous = settings.sessionId(profile)
-            val id = try {
-                api.session(profile.workspace, previous)
+            val opened = try {
+                api.open(profile.workspace, previous)
             } catch (e: app.pi.remote.StudioHttpException) {
                 if (previous == null || e.status != 404) throw e
-                api.session(profile.workspace)
+                api.open(profile.workspace)
             }
+            val id = opened.id
             mark("session")
             val transport = app.pi.remote.RemoteTailscaleTransport(api, profile.workspace, id)
             val engine = PiEngineSession(transport, scope)
             pending = engine
             engine.start()
             mark("engineStart")
-            transport.connect(restore = previous == id)
+            // Not `previous == id` alone: a reserved session, or one whose first open was lost, has
+            // no state to restore, and restoring it fails for good (the daemon answers 500).
+            transport.connect(restore = opened.resumes(previous))
             mark("connectCalled")
             kotlinx.coroutines.withTimeout(30_000L) {
                 check(transport.status.first {

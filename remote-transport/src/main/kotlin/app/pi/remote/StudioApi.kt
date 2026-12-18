@@ -30,6 +30,20 @@ enum class StudioSourceProblem {
     }
 }
 
+/**
+ * A daemon session as `POST /api/v1/sessions` answers it. [headSeq] counts the frames its host has
+ * sent: `host.ready` is the first, and the reply to `session.open` comes after it.
+ */
+data class StudioSession(val id: String, val headSeq: Long) {
+    /**
+     * True when [remembered] names this session and its host already holds an open Pi session, so
+     * the client reads its state and must not open it again. A session that was only reserved (a
+     * handoff) or whose first open never arrived has sent nothing past `host.ready`: it has no
+     * state to read, and it needs the ordinary `session.open`.
+     */
+    fun resumes(remembered: String?) = remembered == id && headSeq > 1
+}
+
 class StudioHttpException(
     val status: Int, val problem: StudioSourceProblem = StudioSourceProblem.UNAVAILABLE
 ) : IOException("Studio HTTP $status")
@@ -87,12 +101,15 @@ class StudioApi internal constructor(
         val row = it.jsonObject
         Workspace(row.text("id"),row.text("name"),row.text("path"))
     }
-    fun session(workspace: String, existing: String? = null): String {
+    fun session(workspace: String, existing: String? = null): String = open(workspace, existing).id
+    /** Opens [existing] on the daemon, or a new session, and reports how far its host has got. */
+    fun open(workspace: String, existing: String? = null): StudioSession {
         val body = buildJsonObject {
             put("workspaceId",workspace)
             existing?.let { put("sessionId",it) }
         }.toString().toRequestBody("application/json".toMediaType())
-        return execute(request("api","v1","sessions").post(body)).text("sessionId")
+        val reply = execute(request("api","v1","sessions").post(body))
+        return StudioSession(reply.text("sessionId"), reply["headSeq"]?.jsonPrimitive?.longOrNull ?: Long.MAX_VALUE)
     }
     internal fun history(session: String) = execute(request("api","v1","sessions",session,"history"))
     internal fun socket(session: String, cursor: Long) =
