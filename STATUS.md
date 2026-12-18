@@ -1,16 +1,16 @@
 # Pi Studio · Android remote fork
 
-Updated 2026-12-17 17:40 MST (America/Phoenix)
+Updated 2026-12-17 19:25 MST (America/Phoenix)
 
 ## Current milestone
 
 Track 2, [Knowledge and Projects](openspec/changes/add-knowledge-projects/), has a deployed preview under Beads personal-swba.3 and personal-swba.8. The earlier [Studio transport](openspec/changes/add-remote-mac-studio-transport/) passed the emulator checks in personal-swba.2. Both changes passed strict OpenSpec validation. Epic personal-swba tracks the roadmap. [Setup and operations](docs/pi-studio.md).
 
-**Deployed** — [Pi Studio 0.4.3-studio.19, build 41](build/verified/Pi-Studio-sideload28-41.apk), target SDK 28, package pi.mac, tag `studio-41` (commit d0ee8226 on feature/pi-studio). SHA-256 `1595158c6475648c090eeb5c0a9d8c09ffe0d1cc8f88868dd9977acff259581a`. Installed in place on the Fold8 on 2026-12-17 at 17:31 MST; first-install time unchanged, on-device digest matched, and the app booted live through the new route. Build 41 merges A2UI chat surfaces (feat/a2ui-chat-surfaces) with Open Chat resource reload and structured OpenSpec handoffs (feat/enable-open-chat-resource-reload). The Mac service runs as `com.pi.remote-daemon.roll29` on 4179 behind the unchanged 8455 route, relaying earlier sessions to roll28 on 4178; the authenticated probe passed on loopback and over the tailnet. GitHub CI on the A2UI branch passed SDK Host, static guards, tawcroot and JVM unit tests; both APK jobs failed before compiling on a 404 fetching the Termux proot package. Not yet checked on a device: an A2UI surface in a fresh Chat.
+**Deployed** — [Pi Studio 0.4.3-studio.20, build 42](build/verified/Pi-Studio-sideload28-42.apk), target SDK 28, package pi.mac, tag `studio-42`. SHA-256 `cc48d0de2ea6776e706390f90df3a3e5102045ad381ec3f911c32c5e0c4f39f4`. Installed in place on the Fold8 on 2026-12-17 at 19:23 MST; first-install time unchanged, on-device digest matched, reconnected through 8455. Build 42 fixes the A2UI canvas (every canvas showed Android's 'Webpage not available': the WebView's request filter refused its own data: document) and opens it in a native frame, and keeps earlier Studio Chat sessions in both session lists (rows under knowledge-sessions were dropped). Checked on the Fold8: the Workspace picker canvas renders in the native frame; the Code session list shows all five pi-android sessions. Not yet checked on a device: the Chat session list after starting a new Chat. The Mac service is unchanged: `com.pi.remote-daemon.roll29` on 4179; the LaunchAgent starts from the read-only release ba6a861db6f6 at next login.
+
+**Previous** — build 41 (0.4.3-studio.19), tag `studio-41`, SHA-256 `1595158c6475648c090eeb5c0a9d8c09ffe0d1cc8f88868dd9977acff259581a`.
 
 **Previous** — build 40: [Pi Studio 0.4.3-studio.18](build/verified/Pi-Studio-sideload28-40.apk), tag `studio-40`, SHA-256 `f7521d0b5672ce2b3fca6122016de36adf7cd467efca2862df6701ad120035d6`.
-
-**Previous** — build 24: [Pi Studio 0.4.3-studio.2, build 24](build/verified/Pi-Studio-sideload28-24.apk), target SDK 28, package pi.mac. SHA-256 `b472a95b2991702fe045d0ebd55a999bd444e3a4b859b9a2ee1fc6fb12599a6a`. The Fold8 installed it in place at 20:02:15 MST. First-install time and original app.pi path were unchanged. The on-device APK digest matched. The phone UI remains with the owner.
 
 **Mac rollout** — Tailscale Serve 8455 points to loopback 4174. The one-login com.pi.remote-daemon.roll24 job runs the new daemon. The older process retains its four sessions and idle shell on 4173. Its original LaunchAgent will read the updated 4174 configuration on next login. No other Serve routes changed. [Operations and rollback](docs/pi-studio.md#build-24-rolling-upgrade).
 
