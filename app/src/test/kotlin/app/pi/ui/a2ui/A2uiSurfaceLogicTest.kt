@@ -1,5 +1,6 @@
 package app.pi.ui.a2ui
 
+import androidx.compose.runtime.mutableStateOf
 import app.pi.protocol.a2ui.A2uiFenceSource
 import app.pi.protocol.a2ui.A2uiSessionFold
 import app.pi.protocol.a2ui.PiChatCatalog
@@ -12,6 +13,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class A2uiSurfaceLogicTest {
+    @Test fun `final canvas resolves when markdown catches up after the last store emission`() {
+        val json = """{"version":"1.0","createSurface":{"surfaceId":"drawer","catalogId":"pi.chat/v1","components":[{"id":"root","component":"Canvas","title":"Sessions","kind":"viz","html":"<main>Search</main>"}]}}"""
+        val source = A2uiFenceSource("message#0", json, true)
+        val sources = listOf(source)
+        val indexed = A2uiStoreView(
+            fold = A2uiSessionFold().feed(sources).view,
+            fencesByItem = mapOf("message" to sources),
+        )
+        val store = mutableStateOf(A2uiStoreView())
+        val body = mutableStateOf(json.take(110) + "▍")
+        val row = fenceRowState(store, "message", body)
+        assertTrue(row.value.drawn.isEmpty())
+        store.value = indexed
+        assertTrue(row.value.drawn.isEmpty())
+        body.value = json
+        assertEquals(listOf("drawer"), row.value.drawn)
+        store.value = A2uiStoreView()
+        assertTrue(row.value.drawn.isEmpty())
+        store.value = indexed
+        assertEquals(listOf("drawer"), row.value.drawn)
+    }
+
     private fun rendererWith(vararg fences: String): A2uiRenderer {
         val fold = A2uiSessionFold()
         val delta = fold.feed(fences.mapIndexed { i, b -> A2uiFenceSource("m$i#0", b, true) })
