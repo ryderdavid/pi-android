@@ -48,10 +48,14 @@ rm -rf "$tmp/pi-remote-daemon/test"
 (
   cd "$tmp/pi-remote-daemon"
   PATH="$(dirname "$node_path"):$PATH" npm ci --omit=dev --no-audit --no-fund --loglevel=error
+  # npm 11 skips dependency install scripts that are not approved, and node-pty's
+  # postinstall is what makes its prebuilt spawn-helper executable. Without the
+  # execute bit every Studio terminal fails with "posix_spawnp failed".
+  find node_modules/node-pty -type f -name spawn-helper -exec chmod u+x {} +
 )
 
-# Smoke check: every runtime file is present, the server and the native PTY
-# module load, and the A2UI catalog parses.
+# Smoke check: every runtime file is present, the server loads, a real PTY
+# starts and exits, and the A2UI catalog parses.
 (
   cd "$tmp/pi-remote-daemon"
   "$node_path" --input-type=module -e '
@@ -61,7 +65,12 @@ rm -rf "$tmp/pi-remote-daemon/test"
                      "scripts/rolling.ts", "src/main.ts"])
       if (!existsSync(f)) throw Error("missing " + f)
     await import("./src/server.ts")
-    await import("node-pty")
+    const pty = await import("node-pty")
+    await new Promise((ok, fail) => {
+      const shell = pty.spawn("/bin/sh", ["-c", "exit 0"], {})
+      const timer = setTimeout(() => fail(Error("PTY did not exit")), 10000)
+      shell.onExit(({ exitCode }) => { clearTimeout(timer); exitCode === 0 ? ok() : fail(Error("PTY exit " + exitCode)) })
+    })
     const { loadCatalog } = await import("./src/a2ui-catalog.ts")
     if (!loadCatalog().length) throw Error("empty A2UI catalog")
   '
