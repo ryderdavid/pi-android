@@ -105,3 +105,11 @@ Node 宿主 sdk-host（app/src/main/assets/guest/sdk-host/host.bundle.mjs）  �
 
 - 直接推送 `main` 分支，推送前先同步 `origin/main`；禁止提交 `session-*.jsonl` 或任何密钥/Token。
 - 完成任务汇报时，如实列出实际执行的本地校验与 GitHub Actions 6 项 CI 状态。
+
+---
+
+## Owner workflow (English)
+
+- **No pull requests.** This is a solo project. Work on a branch if useful, rebase it onto `origin/main`, merge it into `main` and push `main` with a plain `git push` (never force). Never open a pull request or wait for a review. If one is ever needed, approve and merge it yourself.
+- **Beads board.** This repository's issues live on its own board in `.beads/` (prefix `pia`). Commit `.beads/` changes with the work they describe, then run `bd dolt push`. The board syncs to `refs/dolt/data` on `origin`.
+- **npm in Studio sessions.** Studio sessions run with `NODE_ENV=production`, which makes npm remove dev packages. Run npm in `pi-remote-daemon` with `--include=dev`.
