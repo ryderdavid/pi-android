@@ -2,6 +2,7 @@ import { homedir } from 'node:os'
 import { join, isAbsolute } from 'node:path'
 import { readFileSync, lstatSync } from 'node:fs'
 import { z } from 'zod'
+import { DEFAULT_CONFIRM_TOOLS } from './confirm-gate.ts'
 
 const home = homedir()
 export const configPath = join(home,'.config/pi-remote-daemon/config.json')
@@ -26,6 +27,8 @@ export const schema = z.object({
   // Web search the Chat model may call. local: the owner's MCP in web-search.json.
   // exa: the public Exa MCP; the model's query text leaves the Mac. Default off.
   chatWebSearch:z.enum(['off','local','exa']).default('off'),
+  // D14: Chat tools that run only after the owner confirms a card built from the real call (name globs).
+  chatConfirmTools:z.array(z.string().min(1).max(128)).max(64).default([...DEFAULT_CONFIRM_TOOLS]),
   allowedTailscaleUsers:z.array(z.string().min(1)).default([]),
   maxConcurrentSessions:z.int().min(1).max(32).default(8),
   ringBufferSize:z.int().min(1).max(2000).default(2000)

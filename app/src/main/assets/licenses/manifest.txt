@@ -8,6 +8,7 @@ LGPL-2.1.txt	LGPL-2.1	许可证全文
 LGPL-3.0.txt	LGPL-3	许可证全文
 MPL-2.0.txt	MPL-2.0	许可证全文
 Apache-2.0.txt	Apache-2.0	许可证全文
+a2ui-compose-NOTICE.txt	a2ui-compose 0.3.0（NOTICE）	软件包版权与许可
 ubuntu-copyright-ca-certificates.txt	ca-certificates 20260601~24.04.1	软件包版权与许可
 ubuntu-copyright-git.txt	git 1:2.43.0-1ubuntu7.3	软件包版权与许可
 ubuntu-copyright-libbrotli1.txt	libbrotli1 1.1.0-2build2	软件包版权与许可

@@ -69,7 +69,7 @@ export class Session {
       extra.push('--extension',resolve(import.meta.dirname,'knowledge-extension.mjs'))
     }
     const child = this.child = spawn(process.execPath,[bundle,...extra,'--cwd',cwd,'--pi-dir',config.piDir,
-      '--agent-dir',config.agentDir],{cwd,env:{...process.env,PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,PI_CHAT_WEB:config.chatWebSearch,PI_CHAT_OPEN:openChat?'1':''}})
+      '--agent-dir',config.agentDir],{cwd,env:{...process.env,PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,PI_CHAT_WEB:config.chatWebSearch,PI_CHAT_OPEN:openChat?'1':'',PI_CHAT_CONFIRM:JSON.stringify(config.chatConfirmTools)}})
     child.stderr.resume() // SDK diagnostics can contain private prompts and configuration.
     child.stdin.on('error',()=>this.stop())
     child.on('error',()=>this.stop())

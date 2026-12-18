@@ -8,6 +8,8 @@ export const HOST_CAPABILITIES = [
   "ui.palette", "ui.cancelNotice", "renderers", "services.packages",
   "session.replace", "project.trust", "http.dispatcher",
   "builtin.mcp", "builtin.codemode", "builtin.toolSearch",
+  // A2UI surfaces (commands/a2ui.mjs): a2ui.action / a2ui.error / a2ui.call / a2ui.cancel.
+  "a2ui.surfaces",
 ];
 
 export function buildHelloPayload(registry) {
