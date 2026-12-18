@@ -4,9 +4,10 @@ Branch `feat/a2ui-chat-surfaces` (from `origin/feature/pi-studio`).
 
 ## CI status (applies to every phase below)
 
-GitHub Actions has never run on the fork `ryderdavid/pi-android`: `GET /repos/ryderdavid/pi-android/actions/workflows`
-returns no workflows and no run was created by any push to this branch. Actions on a fork stay off until the owner
-enables them (repository Settings, Actions tab). Nothing here could enable them, so no CI run URL exists.
+Until the end of this work GitHub Actions was off on the fork `ryderdavid/pi-android`, so no push before the last
+one started a run. The owner has since enabled Actions; the final push of this branch starts all 6 jobs. This session's
+proxy blocks the Actions API (`gh run list` / `gh run watch` answer 403), so the results were not watched from here:
+**read them under the repository's Actions tab for branch `feat/a2ui-chat-surfaces`.**
 
 The same checks were run locally instead, on an x86_64 workspace with an Android SDK (platform 37.1, build-tools 37)
 installed for this work:
@@ -88,7 +89,8 @@ the request is refused; a display-only canvas never asks.
 - 5.1 and 5.2 done (see the test list below).
 - 5.3 deferred: 32 gallery prompts and surfaces in `protocol/src/test/resources/a2ui-golden/gallery.json` cover all
   35 custom components and fold cleanly (`A2uiGoldenGalleryTest`); screenshots at 412/840 dp need a device.
-- 5.4 half done: guards green locally; the 6 CI jobs cannot run until Actions is enabled on the fork.
+- 5.4 half done: guards green locally; Actions is now enabled and the final push starts the 6 jobs; the owner reads
+  the results in the Actions tab (not observable from this session).
 
 ## Spec scenarios → tests or manual checks
 
