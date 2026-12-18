@@ -84,6 +84,20 @@ async function sourceCheck(deps:ContinueDeps,id:string){
   if(!snapshot||snapshot.state.isStreaming||snapshot.state.isCompacting)throw fail(STATUS.sourceBusy)
 }
 
+/** One or two sentences under "## Why" in a proposal (the same rule as pi-handoff's packet). */
+export function objectiveFrom(proposal:string):string|undefined{
+  const lines=proposal.split('\n')
+  const start=lines.findIndex(l=>/^##\s+Why\s*$/.test(l))
+  if(start>=0){
+    const end=lines.findIndex((l,i)=>i>start&&/^##?\s/.test(l))
+    const body=lines.slice(start+1,end<0?undefined:end).join('\n').replace(/<!--[\s\S]*?-->/g,'')
+    const paragraph=body.split(/\n\s*\n/).map(p=>p.replace(/\s+/g,' ').trim()).find(Boolean)
+    if(paragraph)return paragraph.slice(0,400)
+  }
+  const heading=/^#\s+(.+)$/m.exec(proposal)?.[1]?.trim()
+  return heading&&heading.toLowerCase()!=='proposal'?heading.slice(0,200):undefined
+}
+
 type Facts={cwd:string,changeRoot:string,artifacts:string[],fingerprint:string,preview:Record<string,unknown>}
 
 async function destinationFacts(deps:ContinueDeps,input:z.infer<typeof continuePreviewSchema>):Promise<Facts>{
@@ -96,7 +110,19 @@ async function destinationFacts(deps:ContinueDeps,input:z.infer<typeof continueP
   if(Array.isArray(status?.status)) throw fail(String(status.status[0]?.message??'').includes('not found')?STATUS.missingChange:STATUS.tooling)
   if(status?.changeName!==input.change||!status?.changeRoot) throw fail(STATUS.tooling)
   const listed=(await openspec(deps.openspecCli,cwd,['list','--json']))?.changes?.find((c:any)=>c?.name===input.change)
-  const artifacts:string[]=Object.values<any>(status.artifactPaths??{}).flatMap(a=>Array.isArray(a?.existingOutputPaths)?a.existingOutputPaths:[])
+  const byId=Object.entries<any>(status.artifactPaths??{}).map(([id,a])=>[id,Array.isArray(a?.existingOutputPaths)?a.existingOutputPaths as string[]:[]] as const)
+  const artifacts:string[]=byId.flatMap(([,paths])=>paths)
+  const order=['proposal','design','specs','tasks']
+  const documents=[...byId].sort(([a],[b])=>(order.indexOf(a)+1||99)-(order.indexOf(b)+1||99))
+    .flatMap(([id,paths])=>paths.map(p=>({id,path:relative(cwd,p).split(sep).join('/')})))
+  const proposalPath=status.artifactPaths?.proposal?.existingOutputPaths?.[0]
+  const objective=proposalPath?objectiveFrom(await readFile(proposalPath,'utf8').catch(()=>'')):undefined
+  const verify=['openspec validate '+input.change+' --strict']
+  try {
+    const scripts=JSON.parse(await readFile(join(cwd,'package.json'),'utf8')).scripts??{}
+    if(typeof scripts.test==='string')verify.push('npm test')
+    if(typeof scripts.check==='string')verify.push('npm run check')
+  } catch { /* no package.json */ }
   for(const path of artifacts) if(relative(cwd,path).startsWith('..')||relative(cwd,path).startsWith(sep)) throw fail(403)
   const tasksPath=status.artifactPaths?.tasks?.existingOutputPaths?.[0]
   const tasks=tasksPath?await readFile(tasksPath,'utf8').catch(()=>''):''
@@ -127,6 +153,7 @@ async function destinationFacts(deps:ContinueDeps,input:z.infer<typeof continueP
     intent:'continue_change',workspaceId:input.targetWorkspace,path:cwd,change:input.change,
     branch,head,upstream,ahead,behind,
     completedTasks:Number(listed?.completedTasks)||0,totalTasks:Number(listed?.totalTasks)||0,pending,
+    objective,documents,verify,
     artifacts:artifacts.map(p=>relative(cwd,p).split(sep).join('/')).sort(),warnings,creates:[] as string[],
   }}
 }
