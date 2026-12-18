@@ -245,6 +245,10 @@ dependencies {
     implementation(libs.profileinstaller)
     implementation(libs.jetbrains.markdown)
 
+    // A2UI surfaces in Chat: the Compose renderer without a design system. Pi draws every
+    // component itself (app/pi/ui/a2ui); a2ui-material3 is deliberately not used.
+    implementation(libs.a2ui.compose)
+
     // Rich rendering: SVG (Mermaid/MathJax output), safe HTML, safe YAML.
     implementation(libs.androidsvg)
     implementation(libs.jsoup)

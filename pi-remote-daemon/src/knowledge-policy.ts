@@ -1,6 +1,7 @@
 import { lstatSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute } from 'node:path'
 import { z } from 'zod'
+import { A2UI_FUNCTIONS } from './a2ui-catalog.ts'
 
 // Chat (`knowledge`) workspace policy. The full app client drives this session, so conversational
 // and read-only commands pass with validated arguments. Never accept caller-provided cwd, session
@@ -22,6 +23,23 @@ const literal=<T extends z.ZodRawShape>(shape:T)=>z.object(shape)
   .refine((a:any)=>a.message.trim().length>0||a.images?.length,'Empty message')
 const contentText=z.array(z.object({type:z.literal('text'),text:text(65536)}).strict()).max(64)
 const anyArgs=z.record(z.string(),z.unknown())
+
+// A2UI surfaces (openspec add-a2ui-chat-surfaces D5, D7, D11). The same limits as the host
+// (sdk-host/commands/a2ui.mjs): an action carries only the context its component declares, and
+// an agent function must be one `pi.chat/v1` declares. Unknown keys (a whole data model) are dropped.
+const a2uiId=z.string().min(1).max(256)
+const jsonWithin=(max:number)=>(v:unknown)=>Buffer.byteLength(JSON.stringify(v??null),'utf8')<=max
+const a2uiRules:Record<string,Rule>={
+  'a2ui.action':z.object({name:z.string().regex(/^[A-Za-z_][\w.-]{0,127}$/),surfaceId:a2uiId,sourceComponentId:a2uiId,
+    context:z.record(z.string(),z.unknown()).refine(jsonWithin(16*1024),'context larger than 16 KiB').default({}),
+    userMessage:text(2048).optional(),summary:text(160).optional(),supersedes:a2uiId.optional(),steer:z.boolean().optional(),
+    timestamp:text(64).optional()}),
+  'a2ui.error':z.object({surfaceId:a2uiId.nullable().default(null),fence:a2uiId.optional(),attempt:z.int().min(1).max(10).default(1),
+    errors:z.array(text(400)).min(1).max(8),source:z.string().refine(v=>Buffer.byteLength(v,'utf8')<=12*1024,'source larger than 12 KiB').default('')}),
+  'a2ui.call':z.object({surfaceId:a2uiId,callId:a2uiId,name:z.enum(A2UI_FUNCTIONS),
+    args:z.record(z.string(),z.unknown()).refine(jsonWithin(4*1024),'args larger than 4 KiB').default({})}),
+  'a2ui.cancel':z.object({callId:a2uiId}),
+}
 
 // A session file directly inside the Chat session directory (flat, no symlinks, `.jsonl`).
 export function chatSessionFile(sessionDir:string|undefined, path:string, mustExist:boolean) {
@@ -109,6 +127,7 @@ const rules:Record<string,Rule>={
   'ui.palette':z.object({palette:z.record(z.string().max(128),text(128)),name:text(128).optional()}),
   'settings.reload':empty,
   'project.trustState':empty,
+  ...a2uiRules,
 }
 
 // Open Chat (the owner chose a Chat folder): an ordinary Pi session with its normal tools, skills and

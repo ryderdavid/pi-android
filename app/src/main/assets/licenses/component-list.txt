@@ -174,6 +174,11 @@
       许可证    Apache-2.0
       上游      https://github.com/JetBrains/markdown
 
+  a2ui-compose（A2UI v1.0 核心与 Compose 渲染器：a2ui-core、a2ui-compose）
+      版本      0.3.0
+      许可证    Apache-2.0
+      上游      https://github.com/uny/a2ui-compose
+
   AndroidSVG（SVG 渲染：Mermaid 图与 MathJax 公式）
       版本      1.4
       许可证    Apache-2.0

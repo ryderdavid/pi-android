@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.pi.ui.a2ui.A2uiSessionStore
 import app.pi.host.ExtUiState
 import app.pi.engine.EngineCrashRecovery
 import app.pi.engine.EngineFailureClassify
@@ -1432,6 +1433,15 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 宿主命令入口（引擎没起来为 null）。资源 / 信任这类「问宿主」的界面用它，不自己开 guest 进程。 */
     fun hostCommands(): app.pi.host.HostCommands? = session?.commands
+
+    /**
+     * This session's A2UI surfaces (`openspec/changes/add-a2ui-chat-surfaces`). Lazy: it is
+     * created the first time a row draws a surface or a receipt, so a session without any
+     * never starts it and cold start is untouched.
+     */
+    private val a2uiLazy = lazy { A2uiSessionStore.forSession(this) }
+    internal val a2ui: A2uiSessionStore get() = a2uiLazy.value
+    internal val a2uiStarted: Boolean get() = a2uiLazy.isInitialized()
 
     /** 宿主认证入口（引擎没起来为 null），供 `/logout` 等就地管理登录态使用。 */
     fun hostAuth(): app.pi.host.HostAuth? = session?.auth

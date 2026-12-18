@@ -288,6 +288,73 @@ try {
   expect("prompt 空 message + 非空 images 正常放行（纯图片发送）", imgOnlyPrompt.ok && imgOnlyPrompt.data.disposition === "started", JSON.stringify(imgOnlyPrompt));
   await h.waitFor((f) => h.frames.indexOf(f) >= markImg && h.evt("agent", (d) => d.type === "agent_settled")(f), 30000).catch(() => {});
 
+  // ---- A2UI（openspec add-a2ui-chat-surfaces：D5 / D6 / D7 / D11）---------------------
+  {
+    const before = (await h.call("session.messages")).data?.messages?.length ?? 0;
+    const markA = h.frames.length;
+    const act = await h.call("a2ui.action", {
+      name: "trip.submit", surfaceId: "trip", sourceComponentId: "go",
+      context: { name: "Ada", guests: 2 }, summary: "Sent Ada · 2 guests", timestamp: "2026-12-17T00:00:00Z",
+      dataModel: { secret: "never sent" },
+    });
+    expect("a2ui.action 空闲时开一轮（triggerTurn）并立即应答", act.ok && typeof act.data.id === "string" && act.data.delivery === "turn" && act.data.state, JSON.stringify(act));
+    await h.waitFor((f) => h.frames.indexOf(f) >= markA && h.evt("agent", (d) => d.type === "agent_settled")(f), 30000).catch(() => {});
+    const msgs = (await h.call("session.messages")).data?.messages ?? [];
+    const custom = msgs.find((m) => m.role === "custom" && m.customType === "a2ui.action");
+    expect("a2ui.action 写成 custom_message（customType a2ui.action，display true）", !!custom && custom.display === true, JSON.stringify(custom ?? msgs.slice(-2)));
+    const content = typeof custom?.content === "string" ? custom.content : JSON.stringify(custom?.content ?? "");
+    expect("a2ui.action 内容是带前缀的 A2UI action JSON（模型当结构化输入读）", content.startsWith("A2UI action: ") && JSON.parse(content.slice(13).split("\n")[0]).action.context.name === "Ada");
+    expect("a2ui.action details = 回执（id、summary、只有声明的 context，不带数据模型）",
+      custom?.details?.id === act.data.id && custom?.details?.summary === "Sent Ada · 2 guests" && !JSON.stringify(custom?.details).includes("never sent") && !content.includes("never sent"));
+    expect("a2ui.action 之后会话多了这条回执（且触发了一轮）", msgs.length > before);
+
+    const sup = await h.call("a2ui.action", { name: "trip.submit", surfaceId: "trip", sourceComponentId: "go", context: { name: "Bea" }, summary: "Sent Bea", supersedes: act.data.id });
+    await h.waitFor((f) => h.frames.indexOf(f) >= markA && h.evt("agent", (d) => d.type === "agent_settled")(f), 30000).catch(() => {});
+    const msgs2 = (await h.call("session.messages")).data?.messages ?? [];
+    const replaced = msgs2.filter((m) => m.customType === "a2ui.action").pop();
+    expect("Change：新回执带 supersedes，内容告诉模型旧答案作废", sup.ok && replaced?.details?.supersedes === act.data.id && String(replaced?.content).includes("replaces"));
+
+    const bad1 = await h.call("a2ui.action", { surfaceId: "trip", sourceComponentId: "go" });
+    const bad2 = await h.call("a2ui.action", { name: "x", surfaceId: "trip", sourceComponentId: "go", context: ["not", "object"] });
+    const bad3 = await h.call("a2ui.action", { name: "x", surfaceId: "trip", sourceComponentId: "go", context: { blob: "x".repeat(17 * 1024) } });
+    const bad4 = await h.call("a2ui.action", { name: "x".repeat(200), surfaceId: "trip", sourceComponentId: "go" });
+    expect("a2ui.action 参数校验（缺 name / context 非对象 / 超 16 KiB / name 过长）→ bad_args",
+      [bad1, bad2, bad3, bad4].every((r) => !r.ok && r.error.code === "bad_args"), JSON.stringify([bad1, bad2, bad3, bad4].map((r) => r.error)));
+
+    const markE = h.frames.length;
+    const err = await h.call("a2ui.error", { surfaceId: "trip", fence: "m1#0", attempt: 1, errors: ["Unknown component \"Marquee\""], source: "{}" });
+    expect("a2ui.error 应答", err.ok, JSON.stringify(err));
+    await h.waitFor((f) => h.frames.indexOf(f) >= markE && h.evt("agent", (d) => d.type === "agent_settled")(f), 30000).catch(() => {});
+    const msgs3 = (await h.call("session.messages")).data?.messages ?? [];
+    const errMsg = msgs3.find((m) => m.customType === "a2ui.error");
+    expect("a2ui.error 是 display:false 的 custom_message，内容列出错误并要求重发", !!errMsg && errMsg.display === false && String(errMsg.content).includes("Marquee") && String(errMsg.content).includes("Resend"));
+    const badErr = await h.call("a2ui.error", { surfaceId: "trip", errors: [] });
+    expect("a2ui.error 没有错误 → bad_args", !badErr.ok && badErr.error.code === "bad_args");
+
+    // D11：总线往返，不开新一轮、不写会话。
+    const countBefore = (await h.call("session.messages")).data?.messages?.length ?? 0;
+    const markC = h.frames.length;
+    const echo = await h.call("a2ui.call", { surfaceId: "people", callId: "c-1", name: "probeEcho", args: { q: "ann" } });
+    expect("a2ui.call 经 a2ui:call / a2ui:result 往返，返回 agentFunctionResponse",
+      echo.ok && echo.data.agentFunctionResponse?.functionCallId === "c-1" && echo.data.agentFunctionResponse.value.echo.q === "ann", JSON.stringify(echo));
+    const noTurn = !h.frames.slice(markC).some(h.evt("agent", (d) => d.type === "agent_start"));
+    const countAfter = (await h.call("session.messages")).data?.messages?.length ?? 0;
+    expect("a2ui.call 不开新一轮，也不写会话", noTurn && countAfter === countBefore, `${countBefore}→${countAfter}`);
+    const unknownFn = await h.call("a2ui.call", { surfaceId: "people", callId: "c-2", name: "deleteEverything", args: {} });
+    expect("未注册的函数被拒绝（没有处理器运行）", !unknownFn.ok && unknownFn.error.code === "not_found", JSON.stringify(unknownFn));
+    const failing = await h.call("a2ui.call", { surfaceId: "people", callId: "c-3", name: "probeFail", args: {} });
+    expect("处理器报错 → a2ui.call 失败（不编造结果）", !failing.ok && /source unavailable/.test(failing.error.message));
+    const bigArgs = await h.call("a2ui.call", { surfaceId: "people", callId: "c-4", name: "probeEcho", args: { q: "x".repeat(5000) } });
+    expect("a2ui.call 参数超 4 KiB → bad_args", !bigArgs.ok && bigArgs.error.code === "bad_args");
+    const hang = h.call("a2ui.call", { surfaceId: "people", callId: "c-5", name: "probeHang", args: { q: "slow" } });
+    await new Promise((r) => setTimeout(r, 30));
+    const cancel = await h.call("a2ui.cancel", { callId: "c-5" });
+    const hung = await hang;
+    expect("a2ui.cancel 取消挂起的调用（调用以 cancelled 失败）", cancel.ok && cancel.data.cancelled === true && !hung.ok && /cancelled/.test(hung.error.message), JSON.stringify({ cancel, hung }));
+    const seen = await h.call("a2ui.call", { surfaceId: "people", callId: "c-6", name: "probeCancelled", args: {} });
+    expect("扩展在 a2ui:cancel 上收到了同一个 callId", seen.ok && seen.data.agentFunctionResponse.value.includes("c-5"), JSON.stringify(seen));
+  }
+
   const named = await h.call("session.name", { name: "测试会话" });
   expect("session.name", named.ok);
   const badArg = await h.call("session.name", {});
@@ -2441,6 +2508,34 @@ try {
       replies.length === 1 && replies[0].ok === true && replies[0].data.disposition === "started",
       JSON.stringify(replies),
     );
+  }
+  // a2ui.action / a2ui.error 的 deliverAs 规则（D5 / D7）：用假会话直接断言传给 sendCustomMessage 的参数。
+  {
+    const { register: registerA2ui } = await import(pathToFileURL(join(hostDir, "commands/a2ui.mjs")).href);
+    const { Registry } = await import(pathToFileURL(join(hostDir, "commands/registry.mjs")).href);
+    const sent = [];
+    let streaming = true;
+    const fakeSession = {
+      get isStreaming() { return streaming; },
+      async sendCustomMessage(message, options) { sent.push({ message, options }); },
+    };
+    const replies2 = [];
+    const hub2 = { epoch: 1, seq: 1, res: (id, ok, data) => replies2.push({ id, ok, data }), emit: () => {} };
+    const reg2 = new Registry();
+    const fakeController = { hub: hub2, cwd: "/tmp", cfg: { agentDir: "/tmp/agent" }, extensionsBound: true, requireSession: () => fakeSession, bus: null, runtime: null };
+    registerA2ui(reg2, { controller: fakeController });
+    const base = { name: "task.pause", surfaceId: "t", sourceComponentId: "pause", context: {} };
+    await reg2.dispatch({ id: "f1", cmd: "a2ui.action", args: base }, hub2);
+    await reg2.dispatch({ id: "f2", cmd: "a2ui.action", args: { ...base, steer: true } }, hub2);
+    await reg2.dispatch({ id: "f3", cmd: "a2ui.error", args: { surfaceId: "t", errors: ["x"] } }, hub2);
+    streaming = false;
+    await reg2.dispatch({ id: "f4", cmd: "a2ui.action", args: base }, hub2);
+    await new Promise((r) => setTimeout(r, 20));
+    expect("流式中 a2ui.action 默认 deliverAs followUp（不丢）", sent[0]?.options?.deliverAs === "followUp" && sent[0].options.triggerTurn === undefined, JSON.stringify(sent[0]?.options));
+    expect("组件声明 steer 时 deliverAs steer", sent[1]?.options?.deliverAs === "steer");
+    expect("a2ui.error 流式中 deliverAs followUp、display false", sent[2]?.options?.deliverAs === "followUp" && sent[2].message.display === false && sent[2].message.customType === "a2ui.error");
+    expect("空闲时 a2ui.action 用 triggerTurn 开一轮", sent[3]?.options?.triggerTurn === true && sent[3].options.deliverAs === undefined);
+    expect("四条命令都只应答一次", replies2.length === 4 && replies2.every((r) => r.ok), JSON.stringify(replies2.map((r) => [r.id, r.ok])));
   }
 } catch (error) {
   expect("测试过程没有异常", false, error?.stack ?? String(error));

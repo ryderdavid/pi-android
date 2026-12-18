@@ -30,6 +30,7 @@ internal object PiMemoryTrimmer {
 
     /** 切换或新建会话时释放旧会话的文本解析、行高与代码高亮缓存（位图缓存靠自身 32 MiB LRU 保留）。 */
     fun onSessionReplaced() {
+        app.pi.ui.a2ui.A2uiSessionStore.trimAll()
         ParseCaches.clear()
         PiTreeParseCache.clear()
         clearPiMarkdownDocCache()
@@ -47,6 +48,7 @@ internal object PiMemoryTrimmer {
     fun onTrimMemory(level: Int) {
         if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
             PiAnimatedImages.clear()
+            app.pi.ui.a2ui.A2uiSessionStore.trimAll()
             ParseCaches.clear()
             PiTreeParseCache.clear()
             clearPiMarkdownDocCache()
@@ -60,6 +62,7 @@ internal object PiMemoryTrimmer {
             level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
         ) {
             PiImageCache.clear()
+            app.pi.ui.a2ui.A2uiImageCache.clear()
             PiGuestImageTransformer.clearBitmapCache()
             clearPiMermaidDrawCache()
             clearPiSvgDrawCache()
