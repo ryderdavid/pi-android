@@ -102,6 +102,10 @@ The daemon that carries the Chat folder setting (`/api/v1/control/chat`, open Ch
 
 Before reverting the 8455 destination, verify the earlier listener's owner and that no new work relies on the current listener. Changing it back strands new sessions. Avoid a global Tailscale reset. Do not uninstall Pi Studio to undo an update. Uninstalling removes its Keystore pairing and local installations.
 
+### Release c9674b3c rolling upgrade (2026-12-18)
+
+`com.pi.remote-daemon.roll31` on 4181 runs the release `~/.local/share/pi-remote-daemon/releases/c9674b3c9b6a` (continue handoffs, the packaged-Chat switch, sessions without `NODE_ENV`, terminals that start, and the pinned OpenSpec CLI). It relays earlier session identifiers to roll30 on 4180, which keeps the rest of the chain. The tailnet 8455 listener now targets 4181; no other Serve route changed. The private configuration specifies 4181; its backup is `config.before31.json` and must remain owner-only. `~/.local/share/pi-remote-daemon/current` points to this release, and `~/Library/LaunchAgents/com.pi.remote-daemon.plist` was reinstalled from `install-agent.sh` (its only script is `current/pi-remote-daemon/src/main.ts`; the earlier file is kept as `agent.before31.plist`). At the next normal login the LaunchAgent serves 4181 from the release; do not bootstrap the temporary jobs again. The original LaunchAgent process and roll24 to roll29 still run from `~/Code/pi-android` until that logout; do not move or switch that checkout before then.
+
 ### Deploy the daemon from a release
 
 The daemon reads files from its own tree every time it starts a Pi session: `app/src/main/assets/guest/sdk-host/host.bundle.mjs`, `pi-remote-daemon/src/knowledge-extension.mjs`, `docs/design/genui-library/catalog.json` and `pi-remote-daemon/scripts/fastmail-connect.py`. A daemon that runs from a working checkout therefore changes behaviour when someone switches branch or pulls, and every process in the relay chain picks up the same new files. Run launchd jobs from a release instead.
