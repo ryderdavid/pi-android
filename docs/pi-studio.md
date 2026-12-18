@@ -173,6 +173,18 @@ If preparation fails, the daemon attempts to close only the issues it just creat
 
 Run `npm run check` and `npm test` in pi-remote-daemon with Node 24, Git, bd and openspec available. Use `STUDIO_LIVE_GITHUB=1 STUDIO_LIVE_EXA=1 npm test` to opt into read-only public provider checks. Integration tests use temporary repositories and embedded boards.
 
+### Continue an existing change
+
+The same control API can continue a change that already exists, in a fresh session, without creating anything. It is a separate intent: a request is either a new-change request (the fields above, no `intent`) or a continue request with `"intent":"continue_change"`. Both shapes are strict, so neither can be mistaken for the other, and an older daemon answers a continue request with 400 and creates nothing.
+
+1. `POST /api/v1/control/changes` with `{"workspaceId":"repo:<name>"}` (or `worktree:<repo>:<name>`) lists the workspace's OpenSpec changes with task counts.
+2. `POST /api/v1/control/handoff/preview` with `{"intent":"continue_change","sourceSessionId":"sess_…","targetWorkspace":"repo:<name>","change":"<name>"}`. The source is any idle session this daemon owns, Chat or Code. The answer shows the project path, branch, revision, upstream and ahead/behind counts, task progress, open tasks, the change's files, warnings (local-only, behind, diverged, detached, no upstream, untracked or edited change files, other edits), `"creates":[]` and a nonce. It contains no conversation text and changes nothing.
+3. `POST /api/v1/control/handoff` with `{"intent":"continue_change","nonce":"…","approveOpen":true}` re-checks the source and the change (documents, revision, branch), then reserves one session ID for the destination and answers `{"prepared":true,"started":false,"sessionId":…}`. Repeating the same nonce, for example after a lost response or a double tap, returns the same session; nothing is provisioned twice. The client opens it with `POST /api/v1/sessions` and `{"workspaceId":…,"sessionId":<reserved id>}`, so two handoffs into one workspace never swap sessions.
+
+Status codes: 400 invalid request; 403 a destination outside the code root, a hidden name or a linked change; 404 unknown source session; 409 the preview is stale (the change, revision or branch moved) or expired (ten minutes); 410 the source is held by an earlier daemon in the relay chain (reopen it first); 422 no such change in the destination; 423 the source is busy or not open; 503 OpenSpec gave no usable answer. A new-change request whose change, branch or worktree already exists now answers 412, so the app can offer to continue it instead. `GET /api/v1/health` lists `capabilities.handoff`: `["new_change","continue_change"]`; a daemon without that field supports new changes only.
+
+The daemon runs OpenSpec from its own pinned dependency (`@fission-ai/openspec`), so releases never depend on `PATH`. Set `openspecCli` in the daemon config to use another copy.
+
 ### Verify Fastmail on the Mac
 
 Pi pairing and Fastmail sign-in are independent. A Studio token only authenticates the phone to the Mac. Never enter a mail or CalDAV password in Pi Studio. The daemon calls Fastmail MCP for a draft-excluding mail search and a seven-day calendar view. Results contain individual source IDs. Calendar server URLs and recipient and attendee lists are omitted.

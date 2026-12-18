@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
 import { draftSpec } from './handoff-spec.ts'
+import type { ContinueHandoffs } from './continue.ts'
 import type { Config } from './config.ts'
 import type { Session } from './session.ts'
 import type { FastifyInstance } from 'fastify'
@@ -12,7 +13,7 @@ import type { FastifyInstance } from 'fastify'
 const run=promisify(execFile)
 const repoName=z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,90}$/).refine(s=>!s.includes('..')&&!s.endsWith('.git'))
 const slug=z.string().regex(/^[a-z][a-z0-9-]{1,47}$/)
-const planSchema=z.object({
+export const planSchema=z.object({
   sourceSessionId:z.string().regex(/^sess_knowledge_[a-zA-Z0-9_-]+$/),
   targetMode:z.enum(['existing_repo','new_repo']),targetRepo:repoName,
   branchOrWorktree:slug,createOpenSpecSeed:z.literal(true),initBeadsGraph:z.literal(true),
@@ -56,10 +57,12 @@ async function exactDir(path:string) {
   if(!(await lstat(path)).isDirectory()||await realpath(path)!==path)throw fail(403)
   return path
 }
-async function missing(path:string){
+async function missing(path:string,status=409){
   try { await lstat(path) } catch(e:any){ if(e.code==='ENOENT')return; throw e }
-  throw fail(409)
+  throw fail(status)
 }
+/** A new-change request whose change, branch or worktree already exists. The client offers to continue it. */
+export const COLLISION=412
 
 async function git(repo:string,...args:string[]){
   const {stdout}=await run('/usr/bin/git',['-c','core.hooksPath=/dev/null',
@@ -115,8 +118,9 @@ async function destination(config:Config,input:Input){
     const info=await lstat(path).catch((e)=>{if(e.code!=='ENOENT')throw e})
     if(info&&!info.isDirectory())throw fail(403)
   }
-  await missing(join(parent,input.branchOrWorktree))
-  if(await git(repo,'branch','--list','feat/'+input.branchOrWorktree))throw fail(409)
+  await missing(join(parent,input.branchOrWorktree),COLLISION)
+  await missing(join(repo,'openspec','changes',input.branchOrWorktree),COLLISION)
+  if(await git(repo,'branch','--list','feat/'+input.branchOrWorktree))throw fail(COLLISION)
   return {repo,head:await git(repo,'rev-parse','--verify','HEAD'),local:!!(await lstat(board).catch(()=>null))}
 }
 
@@ -215,9 +219,11 @@ async function prepare(config:Config,plan:Plan) {
 }
 
 export function registerHandoff(app:FastifyInstance,config:Config,lookup:(id:string)=>Session,
-    provision:(workspace:string,cwd:string)=>string) {
+    provision:(workspace:string,cwd:string)=>string,continued?:ContinueHandoffs) {
   const plans=new Map<string,Plan>()
+  const isContinue=(body:unknown)=>!!continued&&typeof body==='object'&&body!==null&&(body as any).intent==='continue_change'
   app.post('/api/v1/control/handoff/preview',async req=>{
+    if(isContinue(req.body))return continued!.preview(req.body)
     const input=planSchema.parse(req.body)
     const target=await destination(config,input)
     const {repo}=target
@@ -231,6 +237,7 @@ export function registerHandoff(app:FastifyInstance,config:Config,lookup:(id:str
     return {nonce,brief,files,head:target.head,board:target.local?'local':'personal',destination:join(repo,'.worktrees',input.branchOrWorktree),branch:'feat/'+input.branchOrWorktree}
   })
   app.post('/api/v1/control/handoff',async req=>{
+    if(isContinue(req.body))return continued!.confirm(req.body)
     const {nonce}=z.object({nonce:z.uuid(),approvePreparation:z.literal(true),autoStartGoalLoop:z.literal(false)}).strict().parse(req.body)
     const plan=plans.get(nonce)
     plans.delete(nonce)
