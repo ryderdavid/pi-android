@@ -2056,6 +2056,13 @@ internal fun ChatBody(
                     }
                 }
 
+                // A2UI Live chip (D2): a surface updating off screen. Only once the store exists.
+                if (session.a2uiStarted) {
+                    val rowsRef = rememberUpdatedState(displayRows)
+                    app.pi.ui.a2ui.A2uiLiveChip(session.a2ui, listState) { itemKey ->
+                        rowsRef.value.indexOfFirst { (it as? ChatRow.Single)?.item?.key == itemKey }.takeIf { it >= 0 }
+                    }
+                }
                 ChatDockStatusAndWidgets(
                     state = state,
                     session = session,

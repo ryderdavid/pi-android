@@ -3,6 +3,25 @@
  * 被 tools/sdk-host/test.mjs 加载；它发出的每个效果都能在 App 侧一一对上。
  */
 export default function probe(pi) {
+  // A2UI agent functions（D11）：probeEcho 立刻回答；probeHang 认领但从不回答（测取消）；
+  // probeCancelled 回答至今收到的 a2ui:cancel 的 callId 列表。
+  const cancelled = [];
+  pi.events?.on("a2ui:cancel", (data) => cancelled.push(data?.callId));
+  pi.events?.on("a2ui:call", (req) => {
+    if (req.name === "probeEcho") {
+      req.claimed = true;
+      setTimeout(() => pi.events.emit("a2ui:result", { callId: req.callId, value: { echo: req.args, surfaceId: req.surfaceId } }), 5);
+    } else if (req.name === "probeHang") {
+      req.claimed = true;
+    } else if (req.name === "probeFail") {
+      req.claimed = true;
+      setTimeout(() => pi.events.emit("a2ui:result", { callId: req.callId, error: "source unavailable" }), 5);
+    } else if (req.name === "probeCancelled") {
+      req.claimed = true;
+      setTimeout(() => pi.events.emit("a2ui:result", { callId: req.callId, value: [...cancelled] }), 5);
+    }
+  });
+
   pi.registerMessageRenderer?.("probe", (message, _options, theme) => ({
     render: (width) => [theme.fg("accent", `renderer<${JSON.stringify(message?.content ?? null).slice(0, 40)}> width=${width}`)],
     dispose: () => {},

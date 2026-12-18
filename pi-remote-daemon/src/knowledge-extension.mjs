@@ -1,6 +1,9 @@
 // Loaded only by the dedicated Chat (`knowledge` workspace) SDK host.
 import { Type } from 'typebox'
 import { retrieve } from './retrieval.ts'
+import { a2uiInstructions } from './a2ui-catalog.ts'
+import { confirmGate, parseConfirmList } from './confirm-gate.ts'
+import { registerA2uiFunctions } from './a2ui-functions.ts'
 
 const fence='```'
 const READ_ONLY_INTRO=`
@@ -34,7 +37,8 @@ A block is a fenced code block with language pi-ui holding exactly one JSON obje
 - chart: kind* bar|line|scatter, points* [{label, value, x (scatter only), highlight}], unit, xLabel, yLabel, note.
 - flow: nodes* [{id, label, detail, highlight}], edges* [{from, to, label}]. Nodes are drawn top to bottom in order.
 - sketch (a low-fidelity screen): elements* [{el: bar|search|text|row|button|chips|image|divider|field, text, items, lines, thumb, primary}], note.
-- brief: title*, summary*, repo, change (kebab-case), decisions, tasks, sources.
+- brief: title*, summary*, repo, change (kebab-case), why, impact, decisions, requirements, tasks, sources.
+For Start in Code, plan the whole OpenSpec change in the brief. Use relevant repository files when accessible to choose an approach; do not edit the project or invent code details. Keep only the agreed scope. Include the exact repo and change, why, summary of changes, impact, decisions (strings explaining choices and trade-offs), requirements (unique {name, behavior, when, then} objects, one per observable outcome; behavior completes "The system SHALL"), and ordered tasks (strings covering implementation and tests). Use short single-line plain text, no angle brackets. Do not turn deployment or unrelated discussion into tasks. If context is missing, label it proposal-only in prose and omit requirements: Code will inspect the checkout and finish planning first.
 - sources: items* [{n, title, kind: notes|web|mail|calendar|other, ref, excerpt}].
 Every block may have a title.
 
@@ -57,7 +61,7 @@ ${fence}pi-ui
 {"type":"sketch","title":"Search screen","elements":[{"el":"search","text":"kindle"},{"el":"row","lines":2,"thumb":true},{"el":"button","text":"Search","primary":true}]}
 ${fence}
 ${fence}pi-ui
-{"type":"brief","title":"Offline search","repo":"reader","change":"add-offline-search","summary":"Search saved articles offline.","decisions":["Use SQLite FTS5"],"tasks":["Add ArticleFts table"],"sources":[1]}
+{"type":"brief","title":"Offline search","repo":"reader","change":"add-offline-search","summary":"Search saved articles offline.","why":"Readers lose access to search without a connection.","impact":"Local article storage and search UI only.","decisions":["Index saved articles on device so searches require no network."],"requirements":[{"name":"Offline results","behavior":"find saved articles without a network connection.","when":"an offline reader searches for a saved title","then":"the matching article is listed without a network request."}],"tasks":["Update the local search index when an article is saved.","Query the index from article search.","Test matching titles in airplane mode."],"sources":[1]}
 ${fence}
 ${fence}pi-ui
 {"type":"sources","items":[{"n":1,"title":"Search ideas.md","kind":"notes","ref":"Reading list/Search ideas.md","excerpt":"FTS5 ships with Android."}]}
@@ -88,6 +92,13 @@ export default function knowledge(pi) {
     })
   })
   pi.registerPendingNamespace(namespace,setup)
+  // D11: read-only agent functions for surfaces (contacts search, free/busy, slot revalidation).
+  registerA2uiFunctions(pi.events,retrieve)
   if(!open) pi.on('tool_call', event=>event.toolName==='knowledge_search'?undefined:{block:true,reason:'Read-only Chat'})
-  pi.on('before_agent_start', event=>({systemPrompt:event.systemPrompt+'\n'+(open?OPEN_INTRO+CHAT_BODY:CHAT_PROMPT)+(web==='off'?'\nWeb search is switched off on this Mac: there is no web source. Say so if the user asks for one, and answer from what you know, marked as unverified.':'')}))
+  // D14: tools on the owner's confirm list (daemon config `chatConfirmTools`) run only after a native
+  // confirmation built from the real call. Read-only Chat blocks them earlier anyway.
+  else pi.on('tool_call', confirmGate(parseConfirmList(process.env.PI_CHAT_CONFIRM)))
+  let surfaces=''
+  try { surfaces=a2uiInstructions() } catch {}
+  pi.on('before_agent_start', event=>({systemPrompt:event.systemPrompt+'\n'+(open?OPEN_INTRO+CHAT_BODY:CHAT_PROMPT)+surfaces+(web==='off'?'\nWeb search is switched off on this Mac: there is no web source. Say so if the user asks for one, and answer from what you know, marked as unverified.':'')}))
 }

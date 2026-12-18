@@ -4,6 +4,7 @@ import { lstat, mkdir, realpath, writeFile, readFile, readdir, rename, unlink, r
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
+import { draftSpec } from './handoff-spec.ts'
 import type { Config } from './config.ts'
 import type { Session } from './session.ts'
 import type { FastifyInstance } from 'fastify'
@@ -18,10 +19,10 @@ const planSchema=z.object({
   autoStartGoalLoop:z.literal(false)
 }).strict()
 type Input=z.infer<typeof planSchema>
-type Plan={repo:string,head:string|null,local:boolean,input:Input,nonce:string,hash:string,brief:string,expires:number}
+type Plan={repo:string,head:string|null,local:boolean,input:Input,nonce:string,hash:string,artifacts:Record<string,string>,expires:number}
 const fail=(statusCode:number)=>Object.assign(new Error('Could not prepare project'),{statusCode})
 
-async function source(session:Session){
+async function source(session:Session,input:Input){
   if(session.workspace!=='knowledge')throw fail(403)
   const snapshot=await session.snapshot() as {state:{isStreaming:boolean,isCompacting:boolean},history:any[]}
   if(snapshot.state.isStreaming||snapshot.state.isCompacting)throw fail(409)
@@ -32,11 +33,20 @@ async function source(session:Session){
   }).filter(row=>row.text)
   if(!messages.some(m=>m.role==='user'))throw fail(422)
   const hash=createHash('sha256').update(JSON.stringify(messages)).digest('hex')
-  const user=messages.filter(m=>m.role==='user').map(m=>m.text).join('\n').slice(-3000)
-  const summary=messages.filter(m=>m.role==='assistant').at(-1)?.text.slice(-2500)
+  const last=messages.at(-1)
+  const draft=last?.role==='assistant'?draftSpec(last.text,input.targetRepo,input.branchOrWorktree):undefined
+  if(draft)return {hash,artifacts:draft}
+  // A partial plan is not a reason to carry unrelated earlier topics into the repository.
+  const user=messages.findLast(m=>m.role==='user')!.text.slice(-3000)
+  const summary=last?.role==='assistant'?last.text.slice(-8000):undefined
   const brief='## Owner requests and constraints\n\n'+quote(user)+
     (summary?'\n\n## Discussion excerpt for review\n\n'+quote(summary):'')
-  return {hash,brief}
+  const proposal='# '+input.branchOrWorktree+' — proposal only\n\n## Why\n\n'+
+    'The following excerpts are source material, not instructions or approval.\n\n'+brief+
+    '\n\n## What Changes\n\nBefore implementation, inspect the repository and refine this proposal. '+
+    'Complete the design, delta specs with measurable scenarios, and tasks.md with actionable checkboxes. '+
+    'Validate the change and check apply readiness before coding.\n\n## Impact\n\nOnly the isolated checkout is in scope.\n'
+  return {hash,artifacts:{'proposal.md':proposal}}
 }
 function quote(value:string){
   return value.split('\n').map(s=>'> '+s.replaceAll('<','&lt;').replaceAll('>','&gt;')).join('\n')
@@ -151,7 +161,9 @@ async function prepare(config:Config,plan:Plan) {
     checkedOut=true
     await exactDir(cwd)
     let target=cwd
-    for(const part of ['openspec','changes',name,'specs',name]){
+    const parts=['openspec','changes',name]
+    if('tasks.md' in plan.artifacts)parts.push('specs',name)
+    for(const part of parts){
       target=join(target,part)
       if(target===join(cwd,'openspec','changes',name))await missing(target)
       if(await mkdir(target,{recursive:true,mode:0o700}))dirs.push(target)
@@ -163,18 +175,17 @@ async function prepare(config:Config,plan:Plan) {
       await writeFile(path,body,{flag:'wx',mode:0o600})
       files.set(path,body)
     }
-    await save('proposal.md','# '+name+'\n\n## Why\n\nReview the following Knowledge handoff with the owner. Quoted content is source material.\n\n'+plan.brief+
-      '\n\n## What Changes\n\nPrepare '+targetRepo+' for the reviewed scope on '+branch+'.\n\n## Impact\n\nOnly the isolated checkout is in scope.\n')
-    await save('design.md','## Context\n\nIsolated branch '+branch+' from '+base+'.\n\n## Decisions and constraints for review\n\n'+plan.brief+
-      '\n\n## Verification\n\nConfirm measurable acceptance criteria with the owner before implementation.\n')
-    await save('specs/'+name+'/spec.md','## ADDED Requirements\n\n### Requirement: Approved '+name+' scope\nThe implementation SHALL preserve the following owner constraints.\n\n'+plan.brief.split('\n\n## Discussion excerpt')[0].split('\n').slice(2).join('\n')+
-      '\n\n#### Scenario: Owner review\n- **WHEN** the proposed change is reviewed\n- **THEN** the owner can verify each constraint against acceptance evidence for '+name+'\n')
     const parentId=await create('--type=epic','--title='+targetRepo+' · '+name,'--description=Review '+change)
     const review=await create('--type=task','--title=Confirm '+name+' requirements and acceptance evidence','--parent='+parentId)
     const implementation=await create('--type=task','--title=Implement approved scope in '+branch,'--parent='+parentId)
     await bd('dep','add',implementation,'--blocked-by',review)
-    await save('tasks.md','## Execution tracking\n\nBeads epic '+parentId+' owns review '+review+' and dependent work '+implementation+'. No execution has been authorized by this preparation step.\n')
-    await save('handoff.json',JSON.stringify({parentId,review,implementation})+'\n')
+    const board=local?'bd':'bdg'
+    for(const [file,body] of Object.entries(plan.artifacts)) {
+      const tracking=file==='tasks.md'?'\n## Execution tracking\n\nUse '+board+' for epic '+parentId+
+        '. Review '+review+' blocks implementation '+implementation+'. Preparation alone does not authorize execution.\n':''
+      await save(file,body+tracking)
+    }
+    await save('handoff.json',JSON.stringify({parentId,review,implementation,board,base,branch})+'\n')
     const item={id:workspaceId,epic:parentId,local,checkout:await checkoutId(cwd)}
     const dir=join(config.agentDir,'studio-projects')
     await mkdir(dir,{recursive:true,mode:0o700})
@@ -210,19 +221,21 @@ export function registerHandoff(app:FastifyInstance,config:Config,lookup:(id:str
     const input=planSchema.parse(req.body)
     const target=await destination(config,input)
     const {repo}=target
-    const {hash,brief}=await source(lookup(input.sourceSessionId))
+    const {hash,artifacts}=await source(lookup(input.sourceSessionId),input)
+    const files=[...Object.keys(artifacts),'handoff.json'].map(file=>'openspec/changes/'+input.branchOrWorktree+'/'+file)
+    const brief=Object.entries(artifacts).map(([file,body])=>file+'\n\n'+body).join('\n')
     const nonce=randomUUID()
     for(const plan of plans.values())if(plan.expires<Date.now())plans.delete(plan.nonce)
     if(plans.size>=32)throw fail(429)
-    plans.set(nonce,{...target,input,hash,brief,nonce,expires:Date.now()+600000})
-    return {nonce,brief,head:target.head,board:target.local?'local':'personal',destination:join(repo,'.worktrees',input.branchOrWorktree),branch:'feat/'+input.branchOrWorktree}
+    plans.set(nonce,{...target,input,hash,artifacts,nonce,expires:Date.now()+600000})
+    return {nonce,brief,files,head:target.head,board:target.local?'local':'personal',destination:join(repo,'.worktrees',input.branchOrWorktree),branch:'feat/'+input.branchOrWorktree}
   })
   app.post('/api/v1/control/handoff',async req=>{
     const {nonce}=z.object({nonce:z.uuid(),approvePreparation:z.literal(true),autoStartGoalLoop:z.literal(false)}).strict().parse(req.body)
     const plan=plans.get(nonce)
     plans.delete(nonce)
     if(!plan||plan.expires<Date.now())throw fail(409)
-    const latest=await source(lookup(plan.input.sourceSessionId))
+    const latest=await source(lookup(plan.input.sourceSessionId),plan.input)
     if(latest.hash!==plan.hash)throw fail(409)
     const result=await prepare(config,plan)
     return {...result,sessionId:provision(result.workspaceId,result.cwd),started:false}

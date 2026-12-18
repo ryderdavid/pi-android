@@ -14,6 +14,9 @@ dependencies {
     // against types it cannot name.
     api(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)
+    // A2UI v1.0 messages, data model and functions (app.pi.protocol.a2ui). `api`: the
+    // session fold hands its RendererState and parsed messages to :app's renderer.
+    api(libs.a2ui.core)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.core)
 }
