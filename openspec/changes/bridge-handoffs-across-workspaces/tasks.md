@@ -26,10 +26,10 @@
 
 ## 4. Android: presentation
 
-- [ ] 4.1 Add the Continue mode to the handoff sheet (project picker, change list with progress, preview with warnings and "creates nothing") and verify with state-holder unit tests for selection, back, expiry and busy
-- [ ] 4.2 Add the Code entry point and relax the source rule to any Studio session for continue only; verify with unit tests that new-change mode still requires Chat (spec: Code session as source)
-- [ ] 4.3 Gate the Continue mode on advertised capability and show the limitation with a "Copy note" action otherwise; verify with a unit test using a health payload without capabilities (spec: Older host)
-- [ ] 4.4 Guard confirm against double taps and repeat the same nonce after a transport failure; verify with a fake API that drops the first response (spec: Double tap, Connection lost during confirmation)
+- [x] 4.1 Add the Continue mode to the handoff sheet (project picker, change list with progress, preview with warnings and "creates nothing") and verify with state-holder unit tests for selection, back, expiry and busy
+- [x] 4.2 Add the Code entry point and relax the source rule to any Studio session for continue only; verify with unit tests that new-change mode still requires Chat (spec: Code session as source)
+- [x] 4.3 Gate the Continue mode on advertised capability and show the limitation with a "Copy note" action otherwise; verify with a unit test using a health payload without capabilities (spec: Older host)
+- [x] 4.4 Guard confirm against double taps and repeat the same nonce after a transport failure; verify with a fake API that drops the first response (spec: Double tap, Connection lost during confirmation)
 
 ## 5. Android: opening
 

@@ -88,6 +88,8 @@ internal class StudioHandoffState(val brief: GenBlock.Brief) {
     var preview by mutableStateOf<HandoffPreview?>(null)
     var busy by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
+    /** Set when the Mac answered that the change already exists (412): offer to continue it. */
+    var existing by mutableStateOf<ContinueRequest?>(null)
     var reload by mutableIntStateOf(0)
     /** The [reload] generation already fetched; a layout switch must not refetch. */
     var loaded by mutableIntStateOf(-1)
@@ -212,7 +214,9 @@ internal fun ColumnScope.StudioHandoffFlow(
                 state.stage = HandoffStage.Preview
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                state.error = handoffError(failureOf(e), creating = false, change = change)
+                val failure = failureOf(e)
+                state.error = handoffError(failure, creating = false, change = change)
+                state.existing = if (failure == StudioControlFailure.Exists && !newRepo) ContinueRequest("repo:$repoName", change) else null
             } finally {
                 state.busy = false
             }
@@ -325,6 +329,12 @@ internal fun ColumnScope.StudioHandoffFlow(
                 style = PiType.body,
                 color = palette.error,
             )
+        }
+        state.existing?.let { request ->
+            PiTextAction(tr("继续这个变更", "Continue it instead"), {
+                StudioContinueRequests.open(request)
+                onDismiss()
+            }, leadingIcon = PiIcons.Code)
         }
     }
     Row(
