@@ -51,10 +51,11 @@ class SessionLibraryRepository(
             // SDK commands own these remote paths. No JSONL files or cached rows
             // are read from or copied to a local runtime.
             val raw = engine?.commands?.stateStore?.state?.value?.raw
-            val agent = (raw?.get("agentDir") as? JsonPrimitive)?.content ?: "/unavailable"
+            val agent = (raw?.get("agentDir") as? JsonPrimitive)?.content ?: SessionLibrary.UNKNOWN_AGENT_DIR
             return SessionLibrary(
                 File(app.noBackupFilesDir, "studio-session-refs/" + (link?.sessionId ?: "pending")),
                 agent, null, commandsProvider, currentFolderOnly = true,
+                extraSessionDirs = listOf("knowledge-sessions"),
             )
         }
         return cache ?: SessionLibrary(
