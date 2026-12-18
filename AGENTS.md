@@ -112,4 +112,4 @@ Node 宿主 sdk-host（app/src/main/assets/guest/sdk-host/host.bundle.mjs）  �
 
 - **No pull requests.** This is a solo project. Work on a branch if useful, rebase it onto `origin/main`, merge it into `main` and push `main` with a plain `git push` (never force). Never open a pull request or wait for a review. If one is ever needed, approve and merge it yourself.
 - **Beads board.** This repository's issues live on its own board in `.beads/` (prefix `pia`). Commit `.beads/` changes with the work they describe, then run `bd dolt push`. The board syncs to `refs/dolt/data` on `origin`.
-- **npm in Studio sessions.** Studio sessions run with `NODE_ENV=production`, which makes npm remove dev packages. Run npm in `pi-remote-daemon` with `--include=dev`.
+- **npm in Studio sessions.** Until the daemon is redeployed with pia-ya7 (pia-1cq), Studio sessions inherit `NODE_ENV=production`, which makes npm remove dev packages. Run npm in `pi-remote-daemon` with `--include=dev`. After the redeploy, sessions no longer inherit it; the daemon keeps it for itself.
