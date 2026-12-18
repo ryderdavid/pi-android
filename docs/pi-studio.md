@@ -98,7 +98,7 @@ The daemon that carries the Chat folder setting (`/api/v1/control/chat`, open Ch
 
 ### Open Chat reload and handoff upgrade (2026-12-17)
 
-`com.pi.remote-daemon.roll27` on 4177 added Open Chat reload and forwarding for `sess_knowledge_` session IDs. `com.pi.remote-daemon.roll28` on 4178 adds structured OpenSpec handoffs. The tailnet 8455 listener now targets 4178. Earlier processes remain available through the relay chain for existing sessions. Start a fresh Chat on the latest process for the new handoff flow. At the next normal login the permanent LaunchAgent reads port 4178 directly; do not bootstrap the temporary jobs again. Keep `config.before27.json` and `config.before28.json` owner-only.
+`com.pi.remote-daemon.roll27` on 4177 added Open Chat reload and forwarding for `sess_knowledge_` session IDs. `com.pi.remote-daemon.roll28` on 4178 adds structured OpenSpec handoffs. `com.pi.remote-daemon.roll29` on 4179 (2026-12-17, build 41) adds the A2UI chat surface policy and catalog and relays to 4178. The tailnet 8455 listener now targets 4179. Earlier processes remain available through the relay chain for existing sessions. Start a fresh Chat on the latest process for the new handoff flow. At the next normal login the permanent LaunchAgent reads port 4179 directly; do not bootstrap the temporary jobs again. Keep `config.before27.json`, `config.before28.json` and `config.before29.json` owner-only.
 
 Before reverting the 8455 destination, verify the earlier listener's owner and that no new work relies on the current listener. Changing it back strands new sessions. Avoid a global Tailscale reset. Do not uninstall Pi Studio to undo an update. Uninstalling removes its Keystore pairing and local installations.
 
