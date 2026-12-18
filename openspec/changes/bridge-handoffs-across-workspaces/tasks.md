@@ -8,15 +8,15 @@
 
 ## 2. Daemon: continue intent
 
-- [ ] 2.1 Add the strict `continue_change` request schema beside the existing one and verify with tests that each schema rejects the other's shape and that the existing `handoff.test.ts` and `promotion.test.ts` pass unmodified (spec: New-change flow is preserved, Older client)
-- [ ] 2.2 Implement source checks by ownership and idleness with distinct statuses; verify with tests for a Code source, a Chat source, a busy source, an unknown ID and an ID owned by a fake previous listener (spec: Any owned session can be a source)
-- [ ] 2.3 Implement destination and change resolution through `workspace()` plus the strict OpenSpec status check; verify with tests for hidden names, a symlink escaping the root, a missing change and empty CLI output (spec: Wrong workspace, Continue names a missing change)
-- [ ] 2.4 Implement the read-only continue preview and verify with a temp-repository test that asserts the acceptance fields and an identical repository and board snapshot afterwards (spec: Acceptance preview from Chat, Preview writes nothing)
-- [ ] 2.5 Implement idempotent confirmation with the freshness recheck and a per-workspace reservation queue; verify with tests for stale, expired, repeated and concurrent double confirmation, and for two pending handoffs into one workspace (spec: Stale preview, Expired preview, Connection lost during confirmation, Double tap, Same project)
-- [ ] 2.6 Add the non-mutation snapshot assertion (tree, refs, status, board listing) around a full continue flow and verify it passes (spec: Unchanged after continue)
-- [ ] 2.7 Return the distinct collision status from the new-change path and verify with a test that creates the change first (spec: Creation collides with an existing change)
-- [ ] 2.8 Add `capabilities.handoff` to health and a read-only `control/changes` listing for a workspace; verify with tests, including that a build without the continue route answers a continue request with a rejection and an unchanged fixture (spec: Continue sent to a host that cannot do it)
-- [ ] 2.9 Update the Start in Code section of `docs/pi-studio.md` for both intents, the statuses and the retry behavior; verify the documented test commands run
+- [x] 2.1 Add the strict `continue_change` request schema beside the existing one and verify with tests that each schema rejects the other's shape and that the existing `handoff.test.ts` and `promotion.test.ts` pass unmodified (spec: New-change flow is preserved, Older client)
+- [x] 2.2 Implement source checks by ownership and idleness with distinct statuses; verify with tests for a Code source, a Chat source, a busy source, an unknown ID and an ID owned by a fake previous listener (spec: Any owned session can be a source)
+- [x] 2.3 Implement destination and change resolution through `workspace()` plus the strict OpenSpec status check; verify with tests for hidden names, a symlink escaping the root, a missing change and empty CLI output (spec: Wrong workspace, Continue names a missing change)
+- [x] 2.4 Implement the read-only continue preview and verify with a temp-repository test that asserts the acceptance fields and an identical repository and board snapshot afterwards (spec: Acceptance preview from Chat, Preview writes nothing)
+- [x] 2.5 Implement idempotent confirmation with the freshness recheck and a per-workspace reservation queue; verify with tests for stale, expired, repeated and concurrent double confirmation, and for two pending handoffs into one workspace (spec: Stale preview, Expired preview, Connection lost during confirmation, Double tap, Same project)
+- [x] 2.6 Add the non-mutation snapshot assertion (tree, refs, status, board listing) around a full continue flow and verify it passes (spec: Unchanged after continue)
+- [x] 2.7 Return the distinct collision status from the new-change path and verify with a test that creates the change first (spec: Creation collides with an existing change)
+- [x] 2.8 Add `capabilities.handoff` to health and a read-only `control/changes` listing for a workspace; verify with tests, including that a build without the continue route answers a continue request with a rejection and an unchanged fixture (spec: Continue sent to a host that cannot do it)
+- [x] 2.9 Update the Start in Code section of `docs/pi-studio.md` for both intents, the statuses and the retry behavior; verify the documented test commands run
 
 ## 3. Android: contract and state
 
