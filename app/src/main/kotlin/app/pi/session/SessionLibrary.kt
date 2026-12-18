@@ -85,16 +85,36 @@ class SessionLibrary(
     private val cacheFile: File?,
     private val commands: () -> HostCommands?,
     private val currentFolderOnly: Boolean = false,
+    /**
+     * Session folders besides `sessions`, as names under the agent directory. Studio's Chat
+     * keeps its conversations in `knowledge-sessions` on the Mac; a row there that could not
+     * be mapped used to be dropped, so every earlier Chat vanished from the lists as soon as
+     * a new one started (only the synthetic "current" row was left).
+     */
+    private val extraSessionDirs: List<String> = emptyList(),
 ) {
+    companion object {
+        /** The agent directory a Studio library uses until its engine has reported the real one. */
+        const val UNKNOWN_AGENT_DIR = "/unavailable"
+    }
+
     private val hostRoot: String get() = File(hostAgentDir, "sessions").absolutePath
     private val guestRoot: String get() = "$guestAgentDir/sessions"
 
-    private val rootCanonLazy: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        runCatching { File(hostRoot).canonicalPath }.getOrDefault(hostRoot)
+    /** One session folder, spelled both ways: on this device ([host]) and as the SDK sees it ([guest]). */
+    private class Root(val host: String, val guest: String) {
+        val canon: String by lazy(LazyThreadSafetyMode.PUBLICATION) { runCatching { File(host).canonicalPath }.getOrDefault(host) }
+    }
+
+    private val roots: List<Root> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        (listOf("sessions") + extraSessionDirs).distinct().map { Root(File(hostAgentDir, it).absolutePath, "$guestAgentDir/$it") }
     }
 
     /** @param refresh true = 宿主重读磁盘（官方 `refreshSessionsAfterMutation` / 首次进入）；false = 用宿主缓存重算视图。 */
     suspend fun list(q: SessionListQuery, refresh: Boolean): SessionListPage {
+        // A Studio engine that has not reported its agent directory yet cannot map a single row;
+        // failing keeps the rows already on screen instead of replacing them with nothing.
+        check(guestAgentDir != UNKNOWN_AGENT_DIR) { "Studio engine has not reported its agent directory yet" }
         val data = requireCommands().call(
             "session.list",
             obj(
@@ -200,18 +220,17 @@ class SessionLibrary(
     // ---- 路径换算 ----
 
     fun guestPathOf(file: File): String? {
-        val rootCanon = rootCanonLazy
         val p = runCatching { file.canonicalPath }.getOrNull() ?: return null
-        if (p != rootCanon && !p.startsWith("$rootCanon/")) return null
-        return guestRoot + p.removePrefix(rootCanon)
+        val root = roots.firstOrNull { p == it.canon || p.startsWith("${it.canon}/") } ?: return null
+        return root.guest + p.removePrefix(root.canon)
     }
 
     fun hostFileOf(guestPath: String, parentCanonCache: MutableMap<String, String?>? = null): File? {
-        if (guestPath != guestRoot && !guestPath.startsWith("$guestRoot/")) return null
-        val rel = guestPath.removePrefix(guestRoot).trimStart('/')
+        val root = roots.firstOrNull { guestPath == it.guest || guestPath.startsWith("${it.guest}/") } ?: return null
+        val rel = guestPath.removePrefix(root.guest).trimStart('/')
         if (rel.contains('\\') || rel.contains('\u0000') || rel.split('/').any { it == ".." || it == "." }) return null
-        val candidate = File(hostRoot, rel)
-        val rootCanon = rootCanonLazy
+        val candidate = File(root.host, rel)
+        val rootCanon = root.canon
         val parent = candidate.parentFile
         if (parent != null && parentCanonCache != null) {
             val parentCanon = parentCanonCache.getOrPut(parent.path) {
