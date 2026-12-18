@@ -105,6 +105,8 @@ internal fun ChatTopBar(
     chat: Boolean = false,
     onOpenSources: () -> Unit = {},
     showNewSession: Boolean = false,
+    /** Paired with a Mac Studio: offers "Continue a change in a new session". */
+    studio: Boolean = false,
 ) {
     var commandCenterOpen by remember { mutableStateOf(false) }
     // A swipe up from the composer opens the same sheet as the ⋯ button.
@@ -307,6 +309,7 @@ internal fun ChatTopBar(
             toolsExpanded = toolsExpanded,
             toolDisplayMode = toolDisplayMode,
             chat = chat,
+            studio = studio,
             onDismiss = { commandCenterOpen = false },
             onOpenWorkspace = {
                 commandCenterOpen = false
@@ -521,6 +524,7 @@ private fun ChatCommandCenterSheet(
     toolsExpanded: Boolean,
     toolDisplayMode: String,
     chat: Boolean,
+    studio: Boolean = false,
     onDismiss: () -> Unit,
     onOpenWorkspace: () -> Unit,
     onToggleSearch: () -> Unit,
@@ -751,6 +755,16 @@ private fun ChatCommandCenterSheet(
                         icon = PiIcons.Copy,
                         label = tr("克隆当前会话", "Clone session"),
                         onClick = { onAction(ChatAction.CloneSession) },
+                    )
+                }
+                if (studio) {
+                    SheetHairline()
+                    SheetActionRow(
+                        icon = PiIcons.Code,
+                        label = tr("在新会话里继续变更", "Continue a change in a new session"),
+                        subtitle = tr("选择项目和 OpenSpec 变更，不会创建任何东西", "Pick a project and an OpenSpec change; nothing is created"),
+                        showChevron = true,
+                        onClick = { onAction(ChatAction.ContinueChange) },
                     )
                 }
                 SheetHairline()

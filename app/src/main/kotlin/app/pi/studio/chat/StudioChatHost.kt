@@ -195,6 +195,10 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
             }
         }
         if (!wide.value) StudioCanvasSheets(session, canvas, handoff, view)
+        val continueRequest by StudioContinueRequests.request.collectAsStateWithLifecycle()
+        continueRequest?.let { request ->
+            StudioContinueSheet(session, request) { StudioContinueRequests.request.value = null }
+        }
         if (session.a2uiStarted) app.pi.ui.a2ui.A2uiLinkConfirm(session.a2ui)
     }
 }

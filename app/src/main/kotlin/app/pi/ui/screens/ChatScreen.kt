@@ -1357,6 +1357,7 @@ internal fun ChatBody(
             }
             ChatAction.Unsupported ->
                 session.notifyUser(unsupportedReason(command?.name.orEmpty()), warning = true)
+            ChatAction.ContinueChange -> app.pi.studio.chat.StudioContinueRequests.open()
         }
     }
 
@@ -1887,6 +1888,7 @@ internal fun ChatBody(
                     chat = studioChat,
                     onOpenSources = stableOnOpenSources,
                     showNewSession = !emptyTranscript,
+                    studio = with(app.pi.studio.chat.StudioContinueEntry) { session.paired() },
                 )
 
                 androidx.compose.animation.AnimatedVisibility(
