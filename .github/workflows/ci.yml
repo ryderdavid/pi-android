@@ -139,6 +139,34 @@ jobs:
           name: libtawcroot
           path: ${{ runner.temp }}/tawcroot-out/libtawcroot.so
 
+  # Keeps our copy of every pinned runtime download complete (release `runtime-mirror`), so a
+  # pin stays buildable after its upstream deletes it. fetch-runtime.mjs falls back to that
+  # copy and still checks every byte against runtime.lock.json. See tools/mirror-runtime.mjs.
+  runtime-mirror:
+    name: Runtime mirror
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Cache upstream artifacts
+        uses: actions/cache@v4
+        with:
+          path: build/downloads
+          key: pi-runtime-downloads-${{ hashFiles('runtime.lock.json') }}
+          restore-keys: pi-runtime-downloads-
+      - name: Fetch and verify every pinned artifact
+        run: node tools/fetch-runtime.mjs --fetch-only
+      - name: Upload the ones the mirror lacks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PI_RUNTIME_MIRROR_REPO: ${{ github.repository }}
+        run: node tools/mirror-runtime.mjs
+
   apk:
     name: APK (${{ matrix.variant }})
     runs-on: ubuntu-latest
