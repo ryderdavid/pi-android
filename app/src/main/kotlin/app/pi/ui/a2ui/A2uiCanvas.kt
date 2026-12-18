@@ -1,6 +1,17 @@
 package app.pi.ui.a2ui
 
 import android.annotation.SuppressLint
+import android.view.View
+import android.webkit.WebResourceError
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import app.pi.ui.components.PiSpinner
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
@@ -74,14 +85,39 @@ internal object A2uiCanvas {
     /** `default-src 'none'` plus inline script and style; data: images and fonts only. */
     const val CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:"
 
-    /** The document as loaded: CSP first, then the bridge, then the model's HTML. */
-    fun document(html: String): String {
+    /**
+     * The document as loaded: CSP first, then the bridge, then the theme's base colours,
+     * then the model's HTML. The base style comes before the model's own CSS, so a canvas
+     * that styles itself wins; one that doesn't still matches the app instead of white.
+     */
+    fun document(html: String, colors: CanvasColors? = null): String {
+        val base = colors?.let {
+            "<style>:root{color-scheme:${if (it.dark) "dark" else "light"}}" +
+                "html,body{margin:0;background:${it.background};color:${it.text};" +
+                "font-family:system-ui,sans-serif;-webkit-text-size-adjust:100%}</style>"
+        }.orEmpty()
         val head = "<meta http-equiv=\"Content-Security-Policy\" content=\"$CSP\">" +
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">" +
-            "<script>window.pi=window.pi||{};window.pi.canvas={submit:function(p){try{PiCanvasBridge.submit(JSON.stringify(p===undefined?null:p))}catch(e){}}};</script>"
+            "<script>window.pi=window.pi||{};window.pi.canvas={submit:function(p){try{PiCanvasBridge.submit(JSON.stringify(p===undefined?null:p))}catch(e){}}};</script>" +
+            base
         return "<!DOCTYPE html><html><head>$head</head><body>$html</body></html>"
     }
+
+    /**
+     * The one request the locked-down WebView lets through: its own top-level document.
+     * `loadDataWithBaseURL(null, …)` loads the canvas as a `data:` main-frame request, and
+     * WebView offers that to `shouldInterceptRequest` like any other; refusing it is what
+     * showed "Webpage not available · ERR_HTTP_RESPONSE_CODE_FAILURE". Everything else
+     * (subframes, images, scripts, any scheme) is still refused, and the page cannot
+     * navigate the top frame anywhere ([lockedDownWebView] overrides every navigation).
+     */
+    fun admits(scheme: String?, mainFrame: Boolean): Boolean = mainFrame && scheme.equals("data", ignoreCase = true)
 }
+
+/** The theme colours a canvas starts from, as CSS hex. */
+internal data class CanvasColors(val background: String, val text: String, val dark: Boolean)
+
+internal fun cssHex(argb: Int): String = "#%06X".format(argb and 0xFFFFFF)
 
 @Composable
 private fun A2CanvasCard(scope: A2uiComponentScope, modifier: Modifier) {
@@ -114,6 +150,7 @@ private fun A2CanvasCard(scope: A2uiComponentScope, modifier: Modifier) {
     if (open) {
         A2uiCanvasSheet(
             title = title,
+            kind = kind,
             html = html,
             onDismiss = { open = false },
             onSubmit = if (submit == null || env == null) null else { payload ->
@@ -128,31 +165,90 @@ internal fun canvasSummary(title: String, payload: JsonElement): String {
     return if (keys.isNullOrBlank()) tr("$title：已提交", "$title: submitted") else tr("$title：$keys", "$title: $keys")
 }
 
-/** The open canvas. [onSubmit] is null for a display-only canvas: it never asks anything. */
+private enum class CanvasPhase { Loading, Ready, Failed }
+
+/**
+ * The open canvas, in a native frame: header (glyph, title, kind, Close), the page on the
+ * theme's card surface, and a footer that says what the canvas can do. The WebView stays
+ * invisible until its page has loaded, so neither a white flash nor Android's own error
+ * page is ever shown; the frame draws its own loading and error states instead.
+ * [onSubmit] is null for a display-only canvas: it never asks anything.
+ */
 @Composable
-private fun A2uiCanvasSheet(title: String, html: String, onDismiss: () -> Unit, onSubmit: ((JsonElement) -> Unit)?) {
+private fun A2uiCanvasSheet(title: String, kind: String?, html: String, onDismiss: () -> Unit, onSubmit: ((JsonElement) -> Unit)?) {
     // Per open: approval is forgotten when the sheet closes (D8).
     var approved by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<JsonElement?>(null) }
+    var phase by remember { mutableStateOf(CanvasPhase.Loading) }
     val submitRef = rememberUpdatedState(onSubmit)
     val approvedRef = rememberUpdatedState(approved)
+    val palette = PiTheme.palette
+    val surface = palette.cardBg
+    val colors = remember(surface, palette.text) {
+        CanvasColors(background = cssHex(surface.toArgb()), text = cssHex(palette.text.toArgb()), dark = surface.luminance() < 0.5f)
+    }
     PiSheet(onDismiss = onDismiss, fullHeight = true) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = PiSpacing.pageHorizontal, vertical = PiSpacing.inline), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = PiType.sectionTitle, color = PiTheme.palette.text, modifier = Modifier.weight(1f))
-            PiTextAction(label = tr("关闭", "Close"), onClick = onDismiss, tone = PiTheme.palette.muted)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = PiSpacing.pageHorizontal, vertical = PiSpacing.inline),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
+        ) {
+            Icon(Lucide.AppWindow, contentDescription = null, tint = palette.accent, modifier = Modifier.size(20.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = PiType.sectionTitle, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                kind?.takeIf { it.isNotBlank() }?.let { Text(it, style = PiType.caption, color = palette.muted, maxLines = 1) }
+            }
+            PiTextAction(label = tr("关闭", "Close"), onClick = onDismiss, tone = palette.muted)
         }
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().weight(1f).clip(PiShapes.cardInner),
-            factory = { context ->
-                PiWebViewBootstrap.ensureWholeDocumentDraw()
-                lockedDownWebView(context) { raw ->
-                    val payload = runCatching { Json.parseToJsonElement(raw) }.getOrNull() ?: return@lockedDownWebView
-                    if (raw.length > A2uiCanvas.MAX_PAYLOAD) return@lockedDownWebView
-                    val send = submitRef.value ?: return@lockedDownWebView
-                    if (approvedRef.value) send(payload) else pending = payload
-                }.also { it.loadDataWithBaseURL(null, A2uiCanvas.document(html), "text/html", "utf-8", null) }
-            },
-            onRelease = { it.destroy() },
+        Box(
+            Modifier.fillMaxWidth().weight(1f).padding(horizontal = PiSpacing.pageHorizontal)
+                .clip(PiShapes.cardInner).background(surface),
+        ) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { context ->
+                    PiWebViewBootstrap.ensureWholeDocumentDraw()
+                    lockedDownWebView(
+                        context,
+                        onSubmit = { raw ->
+                            val payload = runCatching { Json.parseToJsonElement(raw) }.getOrNull() ?: return@lockedDownWebView
+                            if (raw.length > A2uiCanvas.MAX_PAYLOAD) return@lockedDownWebView
+                            val send = submitRef.value ?: return@lockedDownWebView
+                            if (approvedRef.value) send(payload) else pending = payload
+                        },
+                        onLoaded = { if (phase == CanvasPhase.Loading) phase = CanvasPhase.Ready },
+                        onFailed = { phase = CanvasPhase.Failed },
+                    ).also {
+                        it.setBackgroundColor(surface.toArgb())
+                        it.visibility = View.INVISIBLE
+                        it.loadDataWithBaseURL(null, A2uiCanvas.document(html, colors), "text/html", "utf-8", null)
+                    }
+                },
+                update = { it.visibility = if (phase == CanvasPhase.Ready) View.VISIBLE else View.INVISIBLE },
+                onRelease = { it.destroy() },
+            )
+            when (phase) {
+                CanvasPhase.Loading -> PiSpinner(modifier = Modifier.align(Alignment.Center), size = 24.dp)
+                CanvasPhase.Failed -> Column(
+                    Modifier.align(Alignment.Center).padding(PiSpacing.cardPadding),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(PiSpacing.inline),
+                ) {
+                    Text(tr("这个画布打不开", "This canvas couldn't open"), style = PiType.sectionTitle, color = palette.text)
+                    Text(
+                        tr("页面没有加载出来。关闭后可以让 Pi 重新生成。", "The page didn't load. Close it and ask Pi to make it again."),
+                        style = PiType.caption, color = palette.muted, textAlign = TextAlign.Center,
+                    )
+                }
+                CanvasPhase.Ready -> Unit
+            }
+        }
+        Text(
+            text = if (onSubmit == null) tr("离线运行，不联网 · 只显示", "Runs offline, no network · Display only")
+            else tr("离线运行，不联网 · 发给 Pi 前会先问你", "Runs offline, no network · Asks before sending anything to Pi"),
+            style = PiType.caption,
+            color = palette.muted,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = PiSpacing.pageHorizontal, vertical = PiSpacing.inline),
         )
     }
     val waiting = pending
@@ -201,7 +297,12 @@ private fun A2uiCanvasConfirm(payload: JsonElement, onApprove: () -> Unit, onDen
  * storage. Exposed for its unit of truth: [refuses].
  */
 @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
-internal fun lockedDownWebView(context: android.content.Context, onSubmit: (String) -> Unit): WebView {
+internal fun lockedDownWebView(
+    context: android.content.Context,
+    onSubmit: (String) -> Unit,
+    onLoaded: () -> Unit = {},
+    onFailed: () -> Unit = {},
+): WebView {
     val main = Handler(Looper.getMainLooper())
     return WebView(context).apply {
         settings.apply {
@@ -219,10 +320,23 @@ internal fun lockedDownWebView(context: android.content.Context, onSubmit: (Stri
             mediaPlaybackRequiresUserGesture = true
         }
         webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse =
-                WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? =
+                if (A2uiCanvas.admits(request?.url?.scheme, request?.isForMainFrame == true)) null
+                else WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
+
+            // The native frame shows its own loading and error states; Android's error page
+            // never becomes visible because the view stays hidden until onLoaded.
+            override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                if (request?.isForMainFrame == true) onFailed()
+            }
+
+            override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, errorResponse: WebResourceResponse?) {
+                if (request?.isForMainFrame == true) onFailed()
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) = onLoaded()
         }
         addJavascriptInterface(
             object {
