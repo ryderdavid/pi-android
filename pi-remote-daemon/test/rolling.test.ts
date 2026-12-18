@@ -71,6 +71,12 @@ test('rolling update keeps authenticated old SDK, shell, history and cursor, sta
     const h=await (await fetch(host+'/api/v1/health',{headers})).json() as any
     assert.equal(h.sessions,1)
   }
+  const chat=(host:string,sessionId?:string)=>fetch(host+'/api/v1/sessions',{method:'POST',headers,
+    body:JSON.stringify({workspaceId:'knowledge',sessionId})})
+  const priorChat=await (await chat(old)).json() as {sessionId:string}
+  assert.match(priorChat.sessionId,/^sess_knowledge_/)
+  assert.equal((await chat(next,priorChat.sessionId)).status,200)
+  assert.equal((await post(next,priorChat.sessionId)).status,409)
   assert.equal((await post(next,'sess_'+randomUUID())).status,404)
   assert.equal((await fetch(next+'/api/v1/sessions/'+sessionId,{headers:{authorization:headers.authorization},method:'DELETE'})).status,204)
 })

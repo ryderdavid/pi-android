@@ -113,11 +113,12 @@ const rules:Record<string,Rule>={
 
 // Open Chat (the owner chose a Chat folder): an ordinary Pi session with its normal tools, skills and
 // connectors. The command whitelist above still applies, so settings, credentials, packages and
-// resource files stay out of reach of the app client; only these three rules are relaxed.
+// resource files stay out of reach of the app client.
 const openPrompt={...prompt,message:z.string().max(32768).refine(s=>!s.trim().startsWith('!'),'Shell lines are unavailable in Chat')}
 const openRules:Record<string,Rule>={
   'chat.send':literal({...openPrompt,behavior:z.enum(['steer','followUp']).optional()}),
   'session.prompt':literal({...openPrompt,streamingBehavior:z.enum(['steer','followUp']).optional()}),
+  'session.reload':empty,
   'session.steer':literal(openPrompt),
   'session.followUp':literal(openPrompt),
   'render.tool':anyArgs,

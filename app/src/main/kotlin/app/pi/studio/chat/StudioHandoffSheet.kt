@@ -95,7 +95,13 @@ internal class StudioHandoffState(val brief: GenBlock.Brief) {
 
 /** The first message offered (never sent) in the new Code session. */
 internal fun codeStarter(change: String): String =
-    "Implement the brief in openspec/changes/$change. Start by reading the proposal and tasks."
+    tr(
+        "请先阅读 openspec/changes/$change 中的提案和 handoff.json，并检查仓库。如果只有提案或计划不完整，请先补齐设计、包含验收场景的增量规范和带复选框的任务清单。验证 OpenSpec 并确认可执行，完成 Beads 审核后再实现约定范围并测试。仅在范围或权限不明确时询问。",
+        "Read the proposal and handoff.json in openspec/changes/$change and inspect the repository. " +
+            "If this is proposal-only or incomplete, finish the design, delta specs with acceptance scenarios, and tasks.md checkboxes first. " +
+            "Validate OpenSpec, check apply readiness and resolve the Beads review before implementing and testing the agreed scope. " +
+            "Ask only about unclear scope or permissions.",
+    )
 
 private fun handoffError(failure: StudioControlFailure, creating: Boolean): String = when (failure) {
     StudioControlFailure.Busy -> tr("请等当前回答结束后再试。", "Wait for the current answer to finish, then try again.")
@@ -531,7 +537,7 @@ private fun PreviewDetails(plan: HandoffPreview, repo: String, newRepo: Boolean,
     if (plan.brief.isNotBlank()) {
         var open by remember(plan.nonce) { mutableStateOf(false) }
         PiTextAction(
-            if (open) tr("收起提案原文", "Hide the proposal text") else tr("查看写入提案的原文", "Show the text that goes into the proposal"),
+            if (open) tr("收起计划", "Hide the plan") else tr("查看将写入的计划", "Show the plan to be written"),
             { open = !open },
             leadingIcon = if (open) PiIcons.ExpandLess else PiIcons.ExpandMore,
         )

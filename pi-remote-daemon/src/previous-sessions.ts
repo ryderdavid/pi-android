@@ -4,7 +4,7 @@ import { WebSocket } from 'ws'
 import type { Config } from './config.ts'
 
 const run=promisify(execFile)
-const original=/^sess_[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
+const original=/^sess_(?:knowledge_)?[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
 const missing=()=>Object.assign(Error('Previous session unavailable'),{statusCode:404})
 
 // Only for a rolling upgrade on this Mac. Accept no destination from a client.

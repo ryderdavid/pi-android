@@ -1,4 +1,4 @@
-import { test } from 'node:test'
+import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
@@ -97,11 +97,12 @@ test('session paths are confined to the Chat session directory',async t=>{
   assert.throws(()=>req('session.delete',{path:file}),'no session directory')
 })
 
-test('real SDK opens a dedicated read-only session and rejects coding requests',{timeout:60000},async t=>{
+async function startChat(t:TestContext,open=false) {
   const root=await mkdtemp(join(tmpdir(),'pi-knowledge-'))
   const knowledgeRoot=join(root,'knowledge'),agentDir=join(root,'agent')
   await mkdir(knowledgeRoot)
   await mkdir(agentDir)
+  if(open) await writeFile(join(agentDir,'pi-studio-chat.json'),JSON.stringify({folder:'knowledge'}))
   const config=schema.parse({knowledgeRoot,agentDir,codeRoot:root,bearerToken:randomBytes(32).toString('hex')})
   const app=await buildServer(config)
   t.after(async()=>{await app.close();await rm(root,{recursive:true,force:true})})
@@ -125,11 +126,18 @@ test('real SDK opens a dedicated read-only session and rejects coding requests',
     }
     throw Error('SDK response timed out')
   }
+  let seq=0
   const request=async(cmd:string,args={})=>{
-    ws.send(JSON.stringify({kind:'pi_frame',payload:JSON.stringify({cmd,id:cmd,args})}))
-    return wait(f=>f.id===cmd)
+    const id=String(++seq)
+    ws.send(JSON.stringify({kind:'pi_frame',payload:JSON.stringify({cmd,id,args})}))
+    return wait(f=>f.id===id)
   }
   await wait(f=>f.name==='host.ready')
+  return {request,frames,knowledgeRoot,agentDir}
+}
+
+test('real SDK opens a dedicated read-only session and rejects coding requests',{timeout:60000},async t=>{
+  const {request,frames,knowledgeRoot}=await startChat(t)
   const opened=await request('session.open',{tools:['bash']})
   assert.equal(opened.ok,true,opened.error?.message)
   const denied=await request('chat.send',{message:'!pwd'})
@@ -145,7 +153,7 @@ test('real SDK opens a dedicated read-only session and rejects coding requests',
   }
   const tools=await request('catalog.tools')
   assert.deepEqual(tools.data.active,['knowledge_search'])
-  for(const cmd of ['settings.set','session.bash','resources.file.read','sdk.call']) {
+  for(const cmd of ['settings.set','session.bash','session.reload','resources.file.read','sdk.call']) {
     const reply=await request(cmd,{method:'setTheme',params:['x'],command:'id',path:'/etc/hosts'})
     assert.equal(reply.error?.code,'DENIED',cmd)
   }
@@ -155,15 +163,43 @@ test('real SDK opens a dedicated read-only session and rejects coding requests',
   assert.ok(!frames.some(f=>f.name==='host.log' && f.data.level==='error'))
 })
 
+test('Open Chat reload discovers a new MCP tool in the same SDK session',{timeout:60000},async t=>{
+  const {request,agentDir,frames}=await startChat(t,true)
+  const opened=await request('session.open')
+  assert.equal(opened.ok,true,opened.error?.message)
+  const tool='mcp__fixture__echo'
+  assert.ok(!opened.data.state.tools.active.includes(tool))
+  const fixture=join(import.meta.dirname,'../../tools/sdk-host/fixtures/mcp-echo.mjs')
+  await writeFile(join(agentDir,'mcp.json'),JSON.stringify({
+    mcpServers:{fixture:{command:process.execPath,args:[fixture],exposure:'direct'}}
+  }))
+  const reload=await request('session.reload')
+  assert.equal(reload.ok,true,reload.error?.message)
+  assert.equal(reload.data.state.sessionId,opened.data.state.sessionId)
+  // Exercise the SDK login command without opening a browser: stdio has no OAuth.
+  const login=await request('chat.send',{message:'/mcp login fixture'})
+  assert.equal(login.ok,true,login.error?.message)
+  assert.ok(frames.some(f=>f.name==='ui.notify' && /OAuth/.test(f.data.message)))
+  // MCP connects asynchronously after the SDK rebinds extensions.
+  for(let i=0;i<100;i++) {
+    const snapshot=await request('session.snapshot')
+    if(snapshot.data.tools.active.includes(tool))return
+    await delay(50)
+  }
+  assert.fail('MCP tool did not become active after reload')
+})
+
 test('open Chat keeps the command whitelist but drops the tool lock',()=>{
   const open=(cmd:string,args?:unknown)=>JSON.parse(knowledgeRequest({cmd,id:'x',args},undefined,true)).args
   // The caller still cannot pick the folder, tools or session directory.
   assert.deepEqual(open('session.open',{cwd:'/',tools:['bash'],sessionDir:'/tmp',session:{continue:true}}),
     {trust:true,session:{continue:true}})
+  assert.deepEqual(open('session.reload'),{})
+  assert.deepEqual(open('session.reload',{cwd:'/',tools:['bash']}),{})
   assert.equal(open('chat.send',{message:'/skill:x'}).message,'/skill:x')
   assert.equal(open('render.tool',{toolName:'write'}).toolName,'write')
   assert.throws(()=>open('chat.send',{message:'!id'}))
-  for(const cmd of ['settings.set','auth.setApiKey','packages.install','resources.file.write','tools.set'])
+  for(const cmd of ['settings.set','auth.setApiKey','packages.install','resources.file.write','tools.set','mcp.add','mcp.login','session.bash'])
     assert.throws(()=>open(cmd,{}))
   assert.throws(()=>open('model.set',{provider:'p',modelId:'m',persist:true}))
 })
