@@ -40,6 +40,18 @@ export class Replay {
   }
 }
 
+/**
+ * The environment for anything a session starts: the SDK host and terminals. The LaunchAgent runs
+ * the daemon with NODE_ENV=production, which nothing in the daemon or Pi relies on. In a session it
+ * makes npm omit and remove devDependencies and switches build tools to production mode, so it stays
+ * with the daemon.
+ */
+export function sessionEnv(env:NodeJS.ProcessEnv=process.env):NodeJS.ProcessEnv {
+  const copy={...env}
+  delete copy.NODE_ENV
+  return copy
+}
+
 export class Session {
   id = 'sess_' + randomUUID()
   replay: Replay
@@ -69,7 +81,7 @@ export class Session {
       extra.push('--extension',resolve(import.meta.dirname,'knowledge-extension.mjs'))
     }
     const child = this.child = spawn(process.execPath,[bundle,...extra,'--cwd',cwd,'--pi-dir',config.piDir,
-      '--agent-dir',config.agentDir],{cwd,env:{...process.env,PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,PI_CHAT_WEB:config.chatWebSearch,PI_CHAT_OPEN:openChat?'1':'',PI_CHAT_CONFIRM:JSON.stringify(config.chatConfirmTools)}})
+      '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,PI_CHAT_WEB:config.chatWebSearch,PI_CHAT_OPEN:openChat?'1':'',PI_CHAT_CONFIRM:JSON.stringify(config.chatConfirmTools)}})
     child.stderr.resume() // SDK diagnostics can contain private prompts and configuration.
     child.stdin.on('error',()=>this.stop())
     child.on('error',()=>this.stop())
@@ -145,7 +157,7 @@ export class Session {
         if (msg.kind==='pty_open') {
           if (term) return
           if (this.terminals.size>=8) throw Error()
-          const shell = pty.spawn('/bin/zsh',['-f'],{cwd:this.cwd,name:'xterm-256color',cols:80,rows:24,env:{...process.env,TERM:'xterm-256color'}})
+          const shell = pty.spawn('/bin/zsh',['-f'],{cwd:this.cwd,name:'xterm-256color',cols:80,rows:24,env:{...sessionEnv(),TERM:'xterm-256color'}})
           this.terminals.set(tab,shell)
           shell.onData(chunk=>this.emit('pty_output',chunk,tab))
           shell.onExit(({exitCode})=>{this.terminals.delete(tab);this.emit('pty_exit',String(exitCode),tab)})
