@@ -52,3 +52,9 @@ Additive. Ship daemon first (old clients unaffected), then the client. Rollback 
 ## Open Questions
 
 - Should the Code entry point also appear as a suggestion chip when the agent mentions an existing change? Presentation only.
+
+## Implementation notes
+
+- **Planning home (task 1.1):** moved here from pi-studio-extensions on 2026-12-18; issues on this repository's board (`pia-2jz`).
+- **Baseline (task 1.2), on `pi-studio-loop` after pia-anz.1, pia-ya7 and pia-9ty:** `pi-remote-daemon` `npm run check` clean; `npm test` 38 pass, 5 skipped (live provider checks), 0 fail. App Studio unit tests (`app.pi.studio.*`) 25 pass, 0 fail. On this Mac Gradle needs `JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home`, `ANDROID_HOME=~/Library/Android/sdk`, and larger heaps than `gradle.properties` sets: `./gradlew "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g" "-Pkotlin.daemon.jvmargs=-Xmx6g" :app:testDebugUnitTest --tests 'app.pi.studio.*'` (with the committed 1280 MB heap the Kotlin compile fails with OutOfMemoryError). Run npm in `pi-remote-daemon` with `--include=dev`.
+- **Switching (task 1.3):** `switchStudio` (`app/src/main/kotlin/app/pi/ui/PiSessionEngineOps.kt`) calls `host.shutdown(park = true)` for a computer target. `PiEngineHost.shutdown` parks the live connection (up to two) or closes the WebSocket; `RemoteTailscaleTransport.close()` only cancels the socket. Nothing sends `DELETE /api/v1/sessions/:id`, so the source session stays live on the daemon and in the session list. No extra task is needed for decision 12; spec "Original remains" holds as long as the daemon keeps the session.

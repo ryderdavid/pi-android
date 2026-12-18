@@ -3,8 +3,8 @@
 ## 1. Planning home and baseline
 
 - [x] 1.1 With the owner's approval, move this change directory to `~/Code/pi-android/openspec/changes/` (move, not copy) and verify `openspec validate bridge-handoffs-across-workspaces --strict` passes there and the directory no longer exists here
-- [ ] 1.2 Run `npm run check` and `npm test` in `pi-remote-daemon` and the `app/src/test/kotlin/app/pi/studio` unit tests before any edit; record the baseline results in the change's `design.md`
-- [ ] 1.3 Read `switchStudio`/`switchStudioAwait` and record in `design.md` whether switching deletes the previous daemon session; if it does, add a task in group 5 to keep it and verify with a unit test
+- [x] 1.2 Run `npm run check` and `npm test` in `pi-remote-daemon` and the `app/src/test/kotlin/app/pi/studio` unit tests before any edit; record the baseline results in the change's `design.md`
+- [x] 1.3 Read `switchStudio`/`switchStudioAwait` and record in `design.md` whether switching deletes the previous daemon session; if it does, add a task in group 5 to keep it and verify with a unit test
 
 ## 2. Daemon: continue intent
 
