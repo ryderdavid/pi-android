@@ -1,0 +1,123 @@
+// A daemon on loopback with a scripted OpenAI-compatible model, for tests that drive real SDK hosts.
+// No account files, no network: the agent directory, Scratch folder and projects are temporary.
+import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { createServer } from 'node:http'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { WebSocket } from 'ws'
+import { schema } from '../src/config.ts'
+import { buildServer } from '../src/server.ts'
+
+process.env.PI_OFFLINE = '1'
+
+const model = (id: string, reasoning: boolean) => ({ id, name: id, reasoning, input: ['text'], contextWindow: 100000, maxTokens: 4096, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } })
+
+export type Frame = { t?: string, id?: string, name?: string, ok?: boolean, data?: any, error?: any }
+
+export async function studio(t: { after: (fn: () => unknown) => void }, { persona = 'persona' as string | null } = {}) {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'pi-idea-')))
+  const code = join(root, 'code'), agentDir = join(root, 'agent'), knowledgeRoot = join(root, 'knowledge')
+  const scratch = join(code, 'Notes', 'Scratch')
+  for (const d of [join(code, 'demo'), join(code, 'other'), scratch, agentDir, knowledgeRoot]) await mkdir(d, { recursive: true })
+  // The scripted model: records every request, answers "done", optionally slowly.
+  const requests: any[] = []
+  let slowMs = 0
+  const server = createServer((req, res) => {
+    let body = ''
+    req.on('data', c => body += c)
+    req.on('end', async () => {
+      requests.push(JSON.parse(body || '{}'))
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      const send = (o: object) => res.write('data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 0, model: 's', ...o }) + '\n\n')
+      send({ choices: [{ index: 0, delta: { content: 'do' }, finish_reason: null }] })
+      if (slowMs) await delay(slowMs)
+      send({ choices: [{ index: 0, delta: { content: 'ne' }, finish_reason: null }] })
+      send({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })
+      res.end('data: [DONE]\n\n')
+    })
+  })
+  await new Promise<void>(done => server.listen(0, '127.0.0.1', done))
+  const port = (server.address() as any).port
+  await writeFile(join(agentDir, 'models.json'), JSON.stringify({ providers: { lab: {
+    baseUrl: `http://127.0.0.1:${port}/v1`, api: 'openai-completions', apiKey: 'x',
+    models: [model('s', true), model('persona', true)],
+  } } }))
+  await writeFile(join(agentDir, 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 's', defaultThinkingLevel: 'medium' }))
+  await writeFile(join(agentDir, 'pi-studio-chat.json'), JSON.stringify({ folder: 'Notes/Scratch' }))
+  if (persona) {
+    await mkdir(join(scratch, '.pi'))
+    await writeFile(join(scratch, '.pi', 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: persona, defaultThinkingLevel: 'high' }))
+  }
+  const config = schema.parse({ codeRoot: code, agentDir, knowledgeRoot, watchedProjects: [], adoptSessions: false, bearerToken: randomBytes(32).toString('hex') })
+  const app = await buildServer(config)
+  const base = await app.listen({ host: '127.0.0.1', port: 0 })
+  const headers = { authorization: 'Bearer ' + config.bearerToken, 'content-type': 'application/json' }
+  const sockets: WebSocket[] = []
+  t.after(async () => { for (const s of sockets) s.terminate(); await app.close(); server.close(); await rm(root, { recursive: true, force: true }) })
+
+  const api = async (path: string, payload?: object, method = payload ? 'POST' : 'GET') => {
+    const r = await fetch(base + '/api/v1/' + path, { method, headers: payload ? headers : { authorization: headers.authorization }, body: payload ? JSON.stringify(payload) : undefined })
+    const text = await r.text()
+    return { status: r.status, json: text ? JSON.parse(text) : undefined }
+  }
+
+  /** Opens a session the way the app does: POST, then a socket, then `session.open` (unless the daemon opened a file). */
+  async function open(workspaceId: string, sessionFile?: string) {
+    const created = await api('sessions', { workspaceId, ...(sessionFile ? { sessionFile } : {}) })
+    assert.equal(created.status, 200, JSON.stringify(created.json))
+    const id: string = created.json.sessionId
+    const frames: Frame[] = []
+    const terminal: string[] = []
+    const ws = new WebSocket(base.replace('http:', 'ws:') + '/ws/v1/sessions/' + id + '?afterSeq=0', { headers })
+    sockets.push(ws)
+    ws.on('message', raw => {
+      const m = JSON.parse(raw.toString())
+      if (m.kind === 'pi_frame') frames.push(JSON.parse(m.payload))
+      if (m.kind === 'pty_output') terminal.push(m.payload)
+    })
+    await new Promise(done => ws.once('open', done))
+    const wait = async (match: (f: Frame) => boolean, after = 0, ms = 30000) => {
+      for (const end = Date.now() + ms; Date.now() < end;) {
+        const f = frames.slice(after).find(match)
+        if (f) return f
+        await delay(25)
+      }
+      throw Error('timed out; last frames ' + JSON.stringify(frames.slice(-4)).slice(0, 800))
+    }
+    let seq = 0
+    const send = (cmd: string, args: object = {}) => {
+      const rid = 'c' + (++seq)
+      ws.send(JSON.stringify({ kind: 'pi_frame', payload: JSON.stringify({ cmd, id: rid, args }) }))
+      return rid
+    }
+    const call = async (cmd: string, args: object = {}) => {
+      const rid = send(cmd, args)
+      return wait(f => f.t === 'res' && f.id === rid)
+    }
+    await wait(f => f.name === 'host.ready')
+    if (!sessionFile) {
+      const opened = await call('session.open', {})
+      assert.equal(opened.ok, true, JSON.stringify(opened.error))
+    }
+    await wait(f => f.name === 'ext.bound')
+    /** The latest `idea` status the host published. */
+    const idea = () => frames.filter(f => f.name === 'ui.status' && f.data?.key === 'idea').at(-1)?.data?.text ?? null
+    /** Sends a message and waits for the turn to settle. */
+    const turn = async (message: string) => {
+      const from = frames.length
+      const r = await call('chat.send', { message })
+      assert.equal(r.ok, true, JSON.stringify(r.error))
+      await wait(f => f.name === 'agent' && f.data?.type === 'agent_settled', from)
+    }
+    return { id, frames, terminal, ws, call, send, wait, idea, turn }
+  }
+
+  return { root, code, scratch, agentDir, config, api, open, requests, slow: (ms: number) => { slowMs = ms } }
+}
+
+/** The system prompt of a recorded model request. */
+export const systemOf = (request: any) => (request?.messages ?? []).filter((m: any) => m.role === 'system' || m.role === 'developer')
+  .map((m: any) => typeof m.content === 'string' ? m.content : (m.content ?? []).map((c: any) => c.text ?? '').join('')).join('\n')

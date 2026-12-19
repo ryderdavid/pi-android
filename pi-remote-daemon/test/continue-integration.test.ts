@@ -14,7 +14,8 @@ import { buildServer } from '../src/server.ts'
 // daemon on loopback, from a Code session and from a Chat session. Nothing in the destination changes.
 const run=promisify(execFile)
 const CHANGE='redesign-sessions-bottom-dock'
-const source=resolve(import.meta.dirname,'../../openspec/changes',CHANGE)
+// The real change, as archived after it shipped: its 13 tasks are a fixed, realistic fixture.
+const source=resolve(import.meta.dirname,'../../openspec/changes/archive/2026-12-19-'+CHANGE)
 const git=async(cwd:string,...args:string[])=>(await run('/usr/bin/git',['-c','core.hooksPath=/dev/null','-c','user.name=Lab','-c','user.email=lab@localhost','-c','commit.gpgsign=false',...args],{cwd,env:{...process.env,GIT_CONFIG_GLOBAL:'/dev/null'}})).stdout.trim()
 
 async function snapshot(repo:string){
@@ -27,7 +28,7 @@ async function snapshot(repo:string){
   return [files.join('\n'),await g('for-each-ref'),await g('status','--porcelain=v1','--untracked-files=all','--ignored'),await g('stash','list'),await g('worktree','list','--porcelain')].join('\n---\n')
 }
 
-test('continue redesign-sessions-bottom-dock from Code and from Chat on an isolated daemon',{timeout:180000},async t=>{
+test('continue redesign-sessions-bottom-dock from a project and from Scratch on an isolated daemon',{timeout:180000},async t=>{
   const root=await realpath(await mkdtemp(join(tmpdir(),'pi-continue-it-')))
   const code=join(root,'code'), repo=join(code,'pi-android'), remote=join(root,'remote.git')
   const agentDir=join(root,'agent'), knowledgeRoot=join(root,'knowledge'), sessionRoot=join(root,'sessions')
@@ -41,6 +42,9 @@ test('continue redesign-sessions-bottom-dock from Code and from Chat on an isola
   await git(repo,'remote','add','origin',remote);await git(repo,'push','-q','-u','origin','main')
   // Like the checkout at handover: the change exists in one local commit that is not on the upstream.
   await cp(source,join(repo,'openspec','changes',CHANGE),{recursive:true})
+  // As it was at handover: planned, nothing done yet.
+  const tasks=join(repo,'openspec','changes',CHANGE,'tasks.md')
+  await writeFile(tasks,(await readFile(tasks,'utf8')).replaceAll('- [x] ','- [ ] '))
   await git(repo,'add','-A');await git(repo,'commit','-qm','Specify a native bottom search and new-session dock for Sessions')
   const head=await git(repo,'rev-parse','HEAD')
   const config=schema.parse({codeRoot:code,agentDir,knowledgeRoot,sessionRoot,watchedProjects:[],bearerToken:randomBytes(32).toString('hex')})

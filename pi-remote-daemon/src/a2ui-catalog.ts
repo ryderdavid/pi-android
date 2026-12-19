@@ -1,4 +1,4 @@
-// The `pi.chat/v1` A2UI catalog as the Chat model is taught it (openspec add-a2ui-chat-surfaces D4, D9).
+// The `pi.chat/v1` A2UI catalog as Idea mode teaches it (openspec add-a2ui-chat-surfaces D4, D9).
 //
 // The component list mirrors the app's `PiChatCatalog.CUSTOM` (protocol/.../a2ui/PiChatCatalog.kt);
 // `test/a2ui.test.ts` fails if the two drift, so the model is never taught a component the app cannot
@@ -56,9 +56,12 @@ const OWN: Record<string, Pick<Entry, 'purpose' | 'props' | 'actions'>> = {
   },
 }
 
+/** Components that need an agent function to be useful; left out where none are registered (on-device). */
+const NEEDS_AGENT_FUNCTIONS = new Set(['PeoplePick'])
+
 /** One line per custom component: name, purpose, props, actions. */
-export function componentLines(entries = loadCatalog()): string[] {
-  return A2UI_COMPONENTS.map(name => {
+export function componentLines(entries = loadCatalog(), { agentFunctions = true }: { agentFunctions?: boolean } = {}): string[] {
+  return A2UI_COMPONENTS.filter(name => agentFunctions || !NEEDS_AGENT_FUNCTIONS.has(name)).map(name => {
     const e = OWN[name] ?? entryFor(entries, name)
     if (!e) return `- ${name}`
     const actions = clean(e.actions)
@@ -68,8 +71,11 @@ export function componentLines(entries = loadCatalog()): string[] {
 
 const fence = '```'
 
-/** The instructions appended to Chat's system prompt next to the `pi-ui` rules (D9). */
-export function a2uiInstructions(entries = loadCatalog()): string {
+/**
+ * The surface instructions Idea mode teaches next to the `pi-ui` rules (D9). With `agentFunctions: false`
+ * (on-device sessions) components that depend on one are left out and the model is told there are none.
+ */
+export function a2uiInstructions(entries = loadCatalog(), { agentFunctions = true }: { agentFunctions?: boolean } = {}): string {
   return `
 ## Interactive surfaces (a2ui)
 Use a pi-ui block to show something. Use an a2ui surface when the user has to give you something back: pick, rank, approve, fill in a date or a number, or tweak values; or to show progress you will update while you work. Lead with prose, put prose around the surface, and draw at most one surface per answer unless asked. Prefer one composite from pi.chat/v1 over many basic components.
@@ -91,6 +97,6 @@ Rules:
 Basic components: Text (text, variant caption|body; "# " for a heading), Image (url, description), Icon (name), Row and Column (children, justify, align; weight on children), List (children, direction), Card (child), Tabs (tabs [{title, child}]), Modal (trigger, content), Divider, Button (child, variant default|primary|borderless, action, checks), TextField (label, value, placeholder, variant shortText|longText|number|obscured, checks), CheckBox (label, value), ChoicePicker (label, options [{label, value}], value, variant mutuallyExclusive|multipleSelection, displayStyle checkbox|chips), Slider (label, min, max, steps, value), DateTimeInput (label, value, enableDate, enableTime, min, max).
 
 pi.chat/v1 components (catalogId "pi.chat/v1"); each takes the props listed, literal or bound with @path. An action is a property named after the part of the action name after the dot: plan.approve goes in "approve":{"event":{"name":"plan.approve","context":{}}}. The component adds the values it collects (listed in braces) to the context itself; add your own ids in context if you need them:
-${componentLines(entries).join('\n')}
-`
+${componentLines(entries, { agentFunctions }).join('\n')}
+${agentFunctions ? '' : 'There are no agent functions in this session: never use callAgentFunction, and do not offer slot revalidation.\n'}`
 }

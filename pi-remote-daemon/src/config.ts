@@ -25,17 +25,17 @@ export const schema = z.object({
     mailQueries:z.array(z.string().trim().min(1).max(160)).max(6).default([]),
     research:z.array(z.object({source:z.enum(['notes','web']),query:z.string().trim().min(1).max(160)}).strict()).max(8).default([])
   }).strict().prefault({}),
-  // Web search the Chat model may call. local: the owner's MCP in web-search.json.
+  // Web search knowledge_search may offer (every session). local: the owner's MCP in web-search.json.
   // exa: the public Exa MCP; the model's query text leaves the Mac. Default off.
   chatWebSearch:z.enum(['off','local','exa']).default('off'),
-  // D14: Chat tools that run only after the owner confirms a card built from the real call (name globs).
+  // D14: tools that run in Scratch only after the owner confirms a card built from the real call (name globs).
   chatConfirmTools:z.array(z.string().min(1).max(128)).max(64).default([...DEFAULT_CONFIRM_TOOLS]),
   allowedTailscaleUsers:z.array(z.string().min(1)).default([]),
   maxConcurrentSessions:z.int().min(1).max(32).default(8),
   // OpenSpec CLI for continue handoffs: a binary or an openspec.js run with this Node. Default: the pinned
   // @fission-ai/openspec dependency shipped with the daemon.
   openspecCli:absolutePath.optional(),
-  // Chat implementation: the built-in extension (default) or the portable pi-chat package at chatPackagePath.
+  // Retired with the Chat mode (unify-chat-into-idea-mode): still accepted so existing configs load, ignored.
   chatImplementation:z.enum(['builtin','package']).default('builtin'),
   chatPackagePath:absolutePath.optional(),
   ringBufferSize:z.int().min(1).max(2000).default(2000),
