@@ -37,7 +37,7 @@ Sessions SHALL be grouped by project folder. The current project's group SHALL b
 - **THEN** matching sessions from every project are shown under their project groups
 
 ### Requirement: Open a session in its own workspace
-Opening a session from a project other than the current workspace SHALL switch the Studio connection to that project's workspace and then open the session there. A session MUST NOT be opened inside an engine running in a different workspace.
+Opening a session SHALL attach the phone to a Mac process running that conversation, in that conversation's own workspace. A session MUST NOT be opened inside an engine running in a different workspace.
 
 #### Scenario: Open from another project
 - **WHEN** the current workspace is `pi-android` and the owner taps a `thought-catalog` session
@@ -47,13 +47,40 @@ Opening a session from a project other than the current workspace SHALL switch t
 - **WHEN** the owner taps another session in the current project
 - **THEN** it opens with the existing in-place switch, without reconnecting
 
-#### Scenario: Turn in progress
-- **WHEN** a turn is running in the current session and the owner taps a session from another project
-- **THEN** the switch is refused with a message to wait or stop the turn, and nothing is lost
 
 #### Scenario: Switch fails
 - **WHEN** the workspace switch or the session open fails
 - **THEN** the owner sees an error, stays in a working session, and the list remains intact
+
+### Requirement: Switching never interrupts a conversation
+Switching SHALL only change which conversation the phone shows. A conversation that is already live in a Mac process SHALL be reattached, not reloaded. A conversation that is not live SHALL be opened in a fresh process. A process holding one conversation MUST NOT be made to load another. Switching MUST NOT be refused because a turn is running.
+
+#### Scenario: Switch away mid-reply
+- **WHEN** Pi is replying in session A and the owner opens session B in another project
+- **THEN** B opens without a refusal or busy notice, and A's turn keeps running on the Mac to completion
+
+#### Scenario: Come back
+- **WHEN** the owner later opens session A again
+- **THEN** the phone reattaches to A's process and shows the finished reply, or the reply still streaming, with nothing aborted or reloaded
+
+#### Scenario: Same project, two conversations
+- **WHEN** the owner opens a different session in the project whose process is running a turn in another conversation
+- **THEN** a fresh process opens the chosen session, and the running turn is unaffected
+
+#### Scenario: Idle session in place
+- **WHEN** the owner opens a session in the current project while the current process is idle
+- **THEN** the current process may switch to it in place, as a fast path
+
+### Requirement: Live session listing
+The daemon SHALL report, to authenticated clients, each live session process with its workspace, its current conversation file, and whether a turn is running.
+
+#### Scenario: Listing
+- **WHEN** two processes are live, one replying and one idle
+- **THEN** the listing names both, with their conversation files, and marks only the first as running
+
+#### Scenario: Conversation changes in a process
+- **WHEN** a process starts a new conversation or switches to another file
+- **THEN** the listing reflects the new file
 
 ### Requirement: Unavailable project folders
 A group whose folder does not correspond to an available Studio workspace SHALL remain visible, SHALL be labeled unavailable, and its sessions SHALL NOT be opened from the drawer.
