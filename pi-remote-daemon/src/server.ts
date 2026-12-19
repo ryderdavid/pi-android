@@ -346,7 +346,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     if(!file)throw fail(422)
     const real=await realpath(file).catch(()=>{throw fail(422)})
     const sdk=await import(pathToFileURL(join(config.piDir,'dist','index.js')).href)
-    const dir=sessionDirFor(config,workspaceId,cwd)??defaultSessionDir(config.agentDir,cwd)
+    const dir=sessionDirFor(config,workspaceId,cwd)??defaultSessionDir(config.agentDir)
     let target:string
     try {
       const copy=sdk.SessionManager.forkFrom(real,cwd,dir)

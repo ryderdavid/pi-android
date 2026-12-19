@@ -230,6 +230,10 @@ test('4.3 moving a Scratch conversation into a project', { timeout: 180000 }, as
   const state = (await opened.call('session.snapshot', { messages: true })).data
   assert.equal(state.cwd, join(s.code, 'demo'))
   assert.ok(state.messages.some((m: any) => JSON.stringify(m.content).includes('plan the demo search')))
+  // The copy appears in the project's own session list (not hidden in a per-cwd subdirectory).
+  const listed = (await demo.call('session.list', { scope: 'current', refresh: true })).data
+  assert.ok(listed.rows.some((r: any) => r.path === moved.json.sessionFile),
+    `moved session ${moved.json.sessionFile} missing from session.list: ${JSON.stringify(listed.rows.map((r: any) => r.path))}`)
   // The original is still in Scratch.
   assert.ok((await readdir(join(s.agentDir, 'knowledge-sessions'))).length >= 1)
 })
