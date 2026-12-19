@@ -111,13 +111,15 @@ internal fun PiSessionViewModel.openSessionRow(
             fail(app.pi.i18n.tr("无法连接电脑。", "Couldn't reach your computer."))
             return@launch
         }
-        val route = app.pi.studio.sessionOpenRoute(transport.workspace, transport.sessionId, targetWorkspace, file, live.getOrNull())
+        // Add the connections this phone holds: an older daemon in the chain cannot list them itself.
+        val known = live.getOrNull()?.let { listed -> listed + host.studioConnections().filter { c -> listed.none { it.id == c.id } } }
+        val route = app.pi.studio.sessionOpenRoute(transport.workspace, transport.sessionId, targetWorkspace, file, known)
         val warn = { text: String -> pushNotice(text, app.pi.protocol.Notice.Tone.Warning) }
         when (route) {
             app.pi.studio.SessionOpenRoute.AlreadyOpen -> onOpened()
             app.pi.studio.SessionOpenRoute.InPlace -> {
                 // Only an older daemon reaches here with a turn running: reloading would stop it.
-                if (!isActive && live.getOrNull() == null && isTurnRunning()) {
+                if (!isActive && known == null && isTurnRunning()) {
                     return@launch warn(app.pi.i18n.tr("Pi 正在工作。请等它结束后再试。", "Pi is still working. Wait for it to finish, then try again."))
                 }
                 if (!isActive) switchSession(summary)
