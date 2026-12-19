@@ -1,7 +1,9 @@
 package app.pi.ui
 
+import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.viewModelScope
+import app.pi.bridge.DeviceLocationProvider
 import app.pi.host.ExtUiState
 import app.pi.host.HostRequest
 import app.pi.host.HostSignal
@@ -17,19 +19,45 @@ import app.pi.ui.extension.ExtensionDialogQueue
 import app.pi.ui.extension.chromeText
 import app.pi.ui.extension.noticeToneOf
 import app.pi.ui.extension.toExtensionDialog
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+
+private val pendingDeviceRequests = ConcurrentHashMap<String, Job>()
+
+internal fun cancelPendingDeviceRequest(id: String) {
+    pendingDeviceRequests.remove(id)?.cancel()
+}
 
 /**
- * Route one blocking SDK Host dialog request (`ui.select` / `ui.confirm` / `ui.input` / `ui.editor`).
+ * Route one blocking SDK Host request (`device.location`, `ui.select` / `ui.confirm` / `ui.input` / `ui.editor`).
  *
  * Non-dialog requests (such as `auth.prompt`, handled by `AuthPromptHost`) are ignored here.
  */
 internal fun PiSessionViewModel.onExtensionHostRequest(request: HostRequest) {
+    if (request.method == "device.location") {
+        if (request.id.isEmpty()) return
+        val engine = session ?: return
+        val precise = (request.params["precise"] as? JsonPrimitive)?.booleanOrNull == true
+        val job = viewModelScope.launch {
+            try {
+                val result = DeviceLocationProvider.getLocation(getApplication<Application>(), precise = precise)
+                engine.respondJson(request.id, value = result)
+            } catch (_: Throwable) {
+                engine.respondJson(request.id, cancelled = true)
+            } finally {
+                pendingDeviceRequests.remove(request.id)
+            }
+        }
+        pendingDeviceRequests.put(request.id, job)?.cancel()
+        return
+    }
     val dialog = request.toExtensionDialog() ?: return
 
     // Every reply is addressed by the request's id, so a request without one

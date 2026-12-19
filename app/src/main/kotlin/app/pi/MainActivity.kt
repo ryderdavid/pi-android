@@ -10,6 +10,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import app.pi.bridge.PiLocationPermissionBridge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -37,9 +39,24 @@ import app.pi.ui.theme.ProvidePiUiScale
 
 class MainActivity : ComponentActivity() {
 
+    private var pendingLocationPermissionCallback: ((Map<String, Boolean>) -> Unit)? = null
+    private val locationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        val cb = pendingLocationPermissionCallback
+        pendingLocationPermissionCallback = null
+        cb?.invoke(grants)
+    }
+
     override fun onStart() {
         super.onStart()
         ViewModelProvider(this)[PiSessionViewModel::class.java].ensureKeepAliveRunning()
+    }
+
+    override fun onDestroy() {
+        PiLocationPermissionBridge.detach()
+        pendingLocationPermissionCallback = null
+        super.onDestroy()
     }
 
     override fun onTrimMemory(level: Int) {
@@ -91,6 +108,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+
+        PiLocationPermissionBridge.attach { permissions, onResult ->
+            if (isFinishing || isDestroyed || !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                return@attach false
+            }
+            pendingLocationPermissionCallback = onResult
+            locationPermissionLauncher.launch(permissions)
+            true
+        }
 
         // 在 Compose 首次组合前即触发引擎冷启动（`boot()` 有幂等守卫，PiRoot 重复调用为零开销），
         // 让引擎进程拉起与首帧 UI 布局完全并行。

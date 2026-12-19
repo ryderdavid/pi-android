@@ -871,10 +871,13 @@ internal fun PiSessionViewModel.attach(engine: PiEngineSession) {
         engine.hostEvents.collect { ev ->
             onExtensionHostEvent(ev)
             if (ev.name == "ui.cancel") {
-                // 宿主收回一个挂起对话框（超时 / AbortSignal / 会话替换）：立刻移出队列，避免死弹窗滞留屏幕。
+                // 宿主收回一个挂起对话框或设备请求（超时 / AbortSignal / 会话替换）：立刻移出队列，避免死弹窗滞留屏幕。
                 val cancelId = ((ev.data as? JsonObject)?.get("id") as? JsonPrimitive)?.takeIf { it.isString }?.content
-                if (cancelId != null && dialogs.remove(cancelId) != null) {
-                    publishDialogs()
+                if (cancelId != null) {
+                    cancelPendingDeviceRequest(cancelId)
+                    if (dialogs.remove(cancelId) != null) {
+                        publishDialogs()
+                    }
                 }
             }
             if (ev.name == "ext.bound") {

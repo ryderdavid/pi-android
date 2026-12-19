@@ -1150,6 +1150,13 @@ class PiEngineSession(
         return true
     }
 
+    /** Sends an arbitrary JSON response (e.g. for `device.location`) to a blocking host request. */
+    fun respondJson(uiId: String, value: JsonElement? = null, cancelled: Boolean = false): Boolean {
+        if (uiId.isEmpty() || client.isClosed) return false
+        scope.launch { runCatching { client.respond(uiId, value, cancelled) } }
+        return true
+    }
+
     /**
      * 发后不管的宿主命令（`session.steer` / `session.followUp` / 不回显的 `session.prompt` 等）。
      * 失败**不是**吞掉：变成一条 `PiEvent.Response(success=false)` 事件，界面沿用原来的 `lastError` 路径。

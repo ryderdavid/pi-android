@@ -80,4 +80,17 @@ export function register(reg, { controller, hub, surfaces, ui, themeHandle }) {
     }
     surfaces.repaintAll();
   });
+
+  // On-demand phone device queries (e.g. `device:location` from `get_location` tool) bridged over `hub.ask`.
+  controller.onDeviceBus = (bus) => {
+    bus.on("device:location", (req) => {
+      if (!req || typeof req !== "object" || typeof req.requestId !== "string") return;
+      req.claimed = true;
+      const timeout = Number.isFinite(Number(req.timeoutMs)) && Number(req.timeoutMs) > 0 ? Number(req.timeoutMs) : 30_000;
+      hub
+        .ask("device.location", { precise: req.precise === true }, null, { signal: req.signal, timeout })
+        .then((value) => bus.emit("device:location:result", { requestId: req.requestId, value }))
+        .catch(() => bus.emit("device:location:result", { requestId: req.requestId, value: null }));
+    });
+  };
 }
