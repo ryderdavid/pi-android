@@ -7,8 +7,6 @@ import app.pi.studio.StudioProfile
 import app.pi.studio.StudioSettings
 import app.pi.ui.Boot
 import app.pi.ui.PiSessionViewModel
-import app.pi.ui.afterSessionReplaced
-import app.pi.ui.call
 import app.pi.ui.switchStudio
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
@@ -63,50 +61,74 @@ internal suspend fun PiSessionViewModel.awaitAttached(
 }
 
 /**
- * Opens a session that belongs to another Mac workspace: attach to [workspaceId] first, then
- * switch to the session's file in that engine. A session never runs in another workspace's engine.
+ * Shows a conversation that is live in another Mac process ([sessionId]), or asks the daemon to
+ * open [sessionFile] in a fresh process first. The phone only changes which process it watches: the
+ * one it leaves keeps running, turn included (openspec list-all-studio-projects-in-sessions D3).
  */
-internal fun PiSessionViewModel.openSessionInWorkspace(summary: app.pi.session.SessionSummary, workspaceId: String) {
-    // The file's Mac path, read through this engine's library before the switch replaces it.
-    val path = guestSessionPath(summary.file)
-    if (path == null) {
-        fail(app.pi.i18n.tr("找不到会话文件：${summary.file.name}", "Session file not found: ${summary.file.name}"))
-        return
-    }
-    if (isTurnRunning()) {
-        pushNotice(
-            app.pi.i18n.tr("Pi 正在工作。请等待或停止当前回合后再试。", "Pi is still working. Stop or wait for it to finish, then try again."),
-            app.pi.protocol.Notice.Tone.Warning,
-        )
-        return
-    }
+internal fun PiSessionViewModel.openStudioConversation(workspaceId: String, sessionId: String?, sessionFile: String?) {
     val generation = ++sessionOpenGeneration
-    val couldNotOpen = app.pi.i18n.tr("无法在该项目中打开会话。", "Couldn't open the session in that project.")
+    val couldNotOpen = app.pi.i18n.tr("无法打开这个会话。", "Couldn't open that session.")
     viewModelScope.launch {
         val saved = loadStudioProfile(getApplication())
         if (saved == null) { fail(couldNotOpen); return@launch }
-        android.util.Log.i("PiStudio", "open session in another workspace")
-        if (!switchStudioAwait(StudioProfile(saved.endpoint, saved.token, workspaceId))) {
+        val profile = StudioProfile(saved.endpoint, saved.token, workspaceId)
+        val id = sessionId ?: runCatching {
+            withContext(Dispatchers.IO) { profile.api().openFile(workspaceId, requireNotNull(sessionFile)).id }
+        }.getOrNull()
+        if (id == null || generation != sessionOpenGeneration) {
+            if (id == null) fail(couldNotOpen)
+            return@launch
+        }
+        android.util.Log.i("PiStudio", "open conversation " + (if (sessionId != null) "live" else "from file"))
+        withContext(Dispatchers.IO) { StudioSettings(getApplication()).rememberSession(profile, id) }
+        if (!switchStudioAwait(profile) || awaitAttached(workspaceId, null, timeoutMs = 30_000L) == null) {
             if (generation == sessionOpenGeneration) fail(couldNotOpen)
             return@launch
         }
-        if (awaitAttached(workspaceId, null, timeoutMs = 30_000L) == null) {
-            if (generation == sessionOpenGeneration) fail(couldNotOpen)
+        requestNav(app.pi.ui.NavRequest.Chat)
+    }
+}
+
+/**
+ * Opens a session row from the drawer. On the computer, asks the daemon which conversations are
+ * live first, so the choice never loads a file into a process that holds another conversation.
+ */
+internal fun PiSessionViewModel.openSessionRow(
+    summary: app.pi.session.SessionSummary,
+    targetWorkspace: String?,
+    isActive: Boolean,
+    onOpened: () -> Unit,
+) {
+    val transport = studioTransport()
+    if (transport == null) {
+        if (!isActive) switchSession(summary)
+        return onOpened()
+    }
+    val file = guestSessionPath(summary.file)
+    viewModelScope.launch {
+        val live = withContext(Dispatchers.IO) { runCatching { transport.api.liveSessions() } }
+        if (live.isFailure) {
+            fail(app.pi.i18n.tr("无法连接电脑。", "Couldn't reach your computer."))
             return@launch
         }
-        // Let the new session's extensions finish starting before its session is replaced.
-        if (!host.lastBootReusedConnection) kotlinx.coroutines.delay(600)
-        if (generation != sessionOpenGeneration) return@launch
-        call(app.pi.i18n.tr("切换会话", "Switch session")) { api ->
-            withInternalSessionTransition {
-                val result = api.switchSession(path)
-                if (result.cancelled) {
-                    pushNotice(app.pi.i18n.tr("扩展取消了切换会话", "An extension cancelled switching sessions"), app.pi.protocol.Notice.Tone.Warning)
-                    return@withInternalSessionTransition
+        val route = app.pi.studio.sessionOpenRoute(transport.workspace, transport.sessionId, targetWorkspace, file, live.getOrNull())
+        val warn = { text: String -> pushNotice(text, app.pi.protocol.Notice.Tone.Warning) }
+        when (route) {
+            app.pi.studio.SessionOpenRoute.AlreadyOpen -> onOpened()
+            app.pi.studio.SessionOpenRoute.InPlace -> {
+                // Only an older daemon reaches here with a turn running: reloading would stop it.
+                if (!isActive && live.getOrNull() == null && isTurnRunning()) {
+                    return@launch warn(app.pi.i18n.tr("Pi 正在工作。请等它结束后再试。", "Pi is still working. Wait for it to finish, then try again."))
                 }
-                afterSessionReplaced()
-                requestNav(app.pi.ui.NavRequest.Chat)
+                if (!isActive) switchSession(summary)
+                onOpened()
             }
+            is app.pi.studio.SessionOpenRoute.Attach -> { openStudioConversation(route.workspaceId, route.sessionId, null); onOpened() }
+            is app.pi.studio.SessionOpenRoute.OpenFile -> { openStudioConversation(route.workspaceId, null, route.sessionFile); onOpened() }
+            app.pi.studio.SessionOpenRoute.Unavailable ->
+                warn(app.pi.i18n.tr("这个文件夹在电脑上已不可用，无法在这里打开该会话。", "This folder is no longer available on your computer, so the session can't be opened here."))
+            app.pi.studio.SessionOpenRoute.NeedsNewerDaemon ->
+                warn(app.pi.i18n.tr("请先更新电脑上的 Pi Studio，再打开其他项目的会话。", "Update Pi Studio on your computer to open sessions from other projects."))
         }
     }
 }

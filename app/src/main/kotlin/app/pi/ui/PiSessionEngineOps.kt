@@ -575,7 +575,10 @@ internal fun parseRuntimeDiagnostics(arr: JsonArray?): List<RuntimeDiagnostic> {
 internal const val STUDIO_DENIED = "DENIED"
 
 internal fun PiSessionViewModel.switchStudio(profile: app.pi.studio.StudioProfile?, result: (Boolean) -> Unit) {
-    if (bootInFlight || engineTransition || isTurnRunning()) {
+    // Leaving a computer session never stops its turn (the phone only detaches), so only a turn
+    // running on the phone itself holds a switch back.
+    val localTurn = isTurnRunning() && host.session.value?.process !is app.pi.remote.RemoteTailscaleTransport
+    if (bootInFlight || engineTransition || localTurn) {
         android.util.Log.w("PiStudio", "switch refused: boot=$bootInFlight transition=$engineTransition")
         return result(false)
     }

@@ -787,7 +787,9 @@ class PiEngineHost(private val appContext: Context) {
         profile.endpoint + "\u0000" + profile.workspace + "\u0000" + profile.token.hashCode()
     private fun usable(engine: PiEngineSession): Boolean {
         val transport = engine.process as? app.pi.remote.RemoteTailscaleTransport ?: return false
-        return transport.status.value == app.pi.remote.Link.LIVE && engine.state.value == PiEngineSession.EngineState.Ready
+        // A busy one is fine to keep: its turn runs on the Mac whether or not the phone listens.
+        return transport.status.value == app.pi.remote.Link.LIVE &&
+            (engine.state.value == PiEngineSession.EngineState.Ready || engine.state.value == PiEngineSession.EngineState.Busy)
     }
     /** Closes every parked connection: leaving the computer, or unpairing. */
     fun closeParked() {
@@ -881,7 +883,9 @@ class PiEngineHost(private val appContext: Context) {
             val key = studioKey(profile)
             val kept = synchronized(parked) { parked.remove(key) }
             if (kept != null) {
-                val ok = usable(kept) && runCatching {
+                // Only the session the phone is going to: a project can have several live conversations.
+                val wanted = settings.sessionId(profile)
+                val ok = (kept.process as? app.pi.remote.RemoteTailscaleTransport)?.sessionId == wanted && usable(kept) && runCatching {
                     (kept.process as app.pi.remote.RemoteTailscaleTransport).refresh()
                 }.isSuccess && usable(kept)
                 if (ok) {
@@ -921,10 +925,11 @@ class PiEngineHost(private val appContext: Context) {
             if (park && key != null && usable(current)) {
                 // Keep it connected; `_session` is cleared without `publish`, which would close it.
                 val evicted = synchronized(parked) {
-                    parked[key] = current
-                    if (parked.size > 2) parked.remove(parked.keys.first()) else null
+                    val replaced = parked.put(key, current)
+                    listOfNotNull(replaced, if (parked.size > 2) parked.remove(parked.keys.first()) else null)
                 }
-                evicted?.let { runCatching { it.close() } }
+                // Closing only drops the phone's connection; the session keeps running on the Mac.
+                evicted.forEach { runCatching { it.close() } }
                 activeEngine = null
                 _session.value = null
                 return@withLock true

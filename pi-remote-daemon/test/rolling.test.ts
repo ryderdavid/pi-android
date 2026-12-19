@@ -14,7 +14,7 @@ test('rolling update keeps authenticated old SDK, shell, history and cursor, sta
   {timeout:60000},async t=>{
   const root=await mkdtemp(join(tmpdir(),'pi-roll-'))
   const config=schema.parse({codeRoot:root,knowledgeRoot:join(root,'.knowledge'),agentDir:join(root,'.agent'),
-    watchedProjects:[],bearerToken:randomBytes(32).toString('hex')})
+    watchedProjects:[],adoptSessions:false,bearerToken:randomBytes(32).toString('hex')})
   for(const dir of [config.knowledgeRoot,config.agentDir,join(root,'reader')])await mkdir(dir)
   const before=await buildServer(config)
   const old=await before.listen({host:'127.0.0.1',port:0})

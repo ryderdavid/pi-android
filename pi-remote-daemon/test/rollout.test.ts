@@ -1,0 +1,42 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {mkdtempSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {LOGIN_AGENT, nextRoll, retirable, rollingPlist, type Daemon} from '../src/rollout.ts'
+
+const d = (port: number, o: Partial<Daemon> = {}): Daemon =>
+  ({label: `${LOGIN_AGENT}.roll${port - 4150}`, pid: port, port, sessions: 0, handover: true, connections: 0, ...o})
+
+test('only a run of empty daemons at the old end retires', () => {
+  const chain = [d(4173, {label: LOGIN_AGENT}), d(4174), d(4175, {sessions: 1}), d(4176), d(4177)]
+  assert.deepEqual(retirable(chain, 4177, false).map(x => x.port), [4174], 'stops at the first daemon still holding a session')
+  assert.deepEqual(retirable(chain, 4177, false).find(x => x.label === LOGIN_AGENT), undefined, 'never the login agent')
+  assert.deepEqual(retirable([d(4174), d(4175, {connections: 2}), d(4176)], 4176, false).map(x => x.port), [4174], 'a relayed connection keeps it')
+  assert.deepEqual(retirable([d(4174), d(4175)], 4175, false).map(x => x.port), [4174], 'never the current daemon')
+})
+
+test('daemons without handover retire only with approval', () => {
+  const chain = [d(4174, {handover: false, sessions: 3}), d(4175, {handover: false}), d(4176, {handover: false, connections: 1}), d(4177)]
+  assert.deepEqual(retirable(chain, 4177, false), [])
+  assert.deepEqual(retirable(chain, 4177, true).map(x => x.port), [4174, 4175], 'idle legacy sessions end; an attached one stops the run')
+})
+
+test('next job and port skip what is in use', () => {
+  assert.deepEqual(nextRoll([`${LOGIN_AGENT}.roll30`, `${LOGIN_AGENT}.roll31`, LOGIN_AGENT], 4181, [4181, 4182]),
+    {label: `${LOGIN_AGENT}.roll32`, n: 32, port: 4183})
+})
+
+test('the job runs the release rolling script linked to the previous daemon', () => {
+  const xml = rollingPlist({label: `${LOGIN_AGENT}.roll32`, node: '/n/node', release: '/r/abc', previousPid: 73211,
+    previousPort: 4181, logDir: '/c', n: 32, env: {HOME: '/h', PATH: '/a&b'}})
+  const file = join(mkdtempSync(join(tmpdir(), 'plist-')), 'roll32.plist')
+  writeFileSync(file, xml)
+  const json = JSON.parse(execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', file], {encoding: 'utf8'}))
+  assert.deepEqual(json.ProgramArguments, ['/n/node', '/r/abc/pi-remote-daemon/scripts/rolling.ts', '73211', '4181'])
+  assert.equal(json.WorkingDirectory, '/r/abc/pi-remote-daemon')
+  assert.equal(json.EnvironmentVariables.PATH, '/a&b')
+  assert.equal(json.KeepAlive, true)
+  assert.equal(json.StandardErrorPath, '/c/roll32.err.log')
+})

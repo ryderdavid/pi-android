@@ -106,6 +106,26 @@ Before reverting the 8455 destination, verify the earlier listener's owner and t
 
 `com.pi.remote-daemon.roll31` on 4181 runs the release `~/.local/share/pi-remote-daemon/releases/c9674b3c9b6a` (continue handoffs, the packaged-Chat switch, sessions without `NODE_ENV`, terminals that start, and the pinned OpenSpec CLI). It relays earlier session identifiers to roll30 on 4180, which keeps the rest of the chain. The tailnet 8455 listener now targets 4181; no other Serve route changed. The private configuration specifies 4181; its backup is `config.before31.json` and must remain owner-only. `~/.local/share/pi-remote-daemon/current` points to this release, and `~/Library/LaunchAgents/com.pi.remote-daemon.plist` was reinstalled from `install-agent.sh` (its only script is `current/pi-remote-daemon/src/main.ts`; the earlier file is kept as `agent.before31.plist`). At the next normal login the LaunchAgent serves 4181 from the release; do not bootstrap the temporary jobs again. The original LaunchAgent process and roll24 to roll29 still run from `~/Code/pi-android` until that logout; do not move or switch that checkout before then.
 
+### Roll out a daemon release (rollout.sh)
+
+From 2026-12-18, use the rollout script instead of writing a `rollN.plist` by hand. Run it from `pi-remote-daemon` with Node 24:
+
+```sh
+PI_DAEMON_NODE=/Users/ryder/mcp-runtime/node-current/bin/node bash scripts/rollout.sh status
+PI_DAEMON_NODE=/Users/ryder/mcp-runtime/node-current/bin/node bash scripts/rollout.sh deploy <commit-or-tag> [--dry-run]
+PI_DAEMON_NODE=/Users/ryder/mcp-runtime/node-current/bin/node bash scripts/rollout.sh retire [--legacy] [--dry-run]
+```
+
+`status` lists every daemon job with its port, live sessions, attached connections and whether it supports handover (`*` marks the configured port).
+
+`deploy` builds the release with `release.sh` (or reuses an existing one), writes the next `rollN.plist` linked to the running daemon, backs up `config.json` to `config.beforeN.json` and sets the next port, starts the job, checks it on loopback (health and the live-session listing), then points the tailnet listener 8455 and the `current` link at it. If the checks fail, it stops the new job and restores the config; the listener is untouched.
+
+After a deploy, the new daemon moves each session off the earlier daemons when it is idle: no turn running, no terminal open, and no frames for 20 seconds. The move keeps the session ID and conversation file. The phone reconnects by itself (close code 4009) and shows the same conversation. A busy session moves after it finishes.
+
+`retire` stops old daemons from the old end of the chain once they hold nothing and nothing is connected, and moves their plists to `~/.config/pi-remote-daemon/retired/`. It never stops the configured daemon or the login agent's job. Daemons from before handover (`legacy` in `status`) cannot give their sessions up; `retire --legacy` stops them only when nothing is attached, ending their idle sessions. Those conversations stay on disk and reopen in a fresh process from the drawer.
+
+Rollback: `tailscale serve --bg --https=8455 http://127.0.0.1:<previous port>`, restore `config.beforeN.json`, and `launchctl bootout gui/$UID/com.pi.remote-daemon.rollN`. Sessions already moved run on the newer daemon until it stops; their conversations are on disk.
+
 ### Deploy the daemon from a release
 
 The daemon reads files from its own tree every time it starts a Pi session: `app/src/main/assets/guest/sdk-host/host.bundle.mjs`, `pi-remote-daemon/src/knowledge-extension.mjs`, `docs/design/genui-library/catalog.json` and `pi-remote-daemon/scripts/fastmail-connect.py`. A daemon that runs from a working checkout therefore changes behaviour when someone switches branch or pulls, and every process in the relay chain picks up the same new files. Run launchd jobs from a release instead.

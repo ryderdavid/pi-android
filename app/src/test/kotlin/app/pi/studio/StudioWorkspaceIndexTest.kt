@@ -1,5 +1,6 @@
 package app.pi.studio
 
+import app.pi.remote.LiveSession
 import app.pi.remote.Workspace
 import app.pi.session.SessionLibrary
 import app.pi.session.SessionListQuery
@@ -46,11 +47,33 @@ class StudioWorkspaceIndexTest {
         assertNull(index.nameFor("/Users/r/Code/old-experiment"))
     }
 
-    @Test fun routing() {
-        assertEquals(SessionOpenRoute.InPlace, sessionOpenRoute(null, null))
-        assertEquals(SessionOpenRoute.InPlace, sessionOpenRoute("repo:pi-android", "repo:pi-android"))
-        assertEquals(SessionOpenRoute.SwitchWorkspace("repo:thought-catalog"), sessionOpenRoute("repo:pi-android", "repo:thought-catalog"))
-        assertEquals(SessionOpenRoute.Unavailable, sessionOpenRoute("repo:pi-android", null))
+    private val a = "/m/sessions/a.jsonl"
+    private val b = "/m/sessions/b.jsonl"
+    private val c = "/m/sessions/c.jsonl"
+
+    @Test fun onThePhoneEverythingSwitchesInPlace() {
+        assertEquals(SessionOpenRoute.InPlace, sessionOpenRoute(null, null, null, null, null))
+    }
+
+    @Test fun aLiveConversationIsAttachedNeverReloaded() {
+        val live = listOf(LiveSession("s1", "repo:pi-android", a, running = true), LiveSession("s2", "repo:other", b, running = true))
+        assertEquals(SessionOpenRoute.Attach("s2", "repo:other"), sessionOpenRoute("repo:pi-android", "s1", "repo:other", b, live))
+        assertEquals(SessionOpenRoute.AlreadyOpen, sessionOpenRoute("repo:pi-android", "s1", "repo:pi-android", a, live))
+    }
+
+    @Test fun aBusyProcessIsNeverGivenAnotherConversation() {
+        val busy = listOf(LiveSession("s1", "repo:pi-android", a, running = true))
+        assertEquals(SessionOpenRoute.OpenFile("repo:pi-android", c), sessionOpenRoute("repo:pi-android", "s1", "repo:pi-android", c, busy))
+        val idle = listOf(LiveSession("s1", "repo:pi-android", a, running = false))
+        assertEquals(SessionOpenRoute.InPlace, sessionOpenRoute("repo:pi-android", "s1", "repo:pi-android", c, idle))
+        assertEquals(SessionOpenRoute.OpenFile("repo:other", c), sessionOpenRoute("repo:pi-android", "s1", "repo:other", c, idle))
+    }
+
+    @Test fun unavailableFoldersAndOlderDaemons() {
+        assertEquals(SessionOpenRoute.Unavailable, sessionOpenRoute("repo:pi-android", "s1", null, a, emptyList()))
+        assertEquals(SessionOpenRoute.Unavailable, sessionOpenRoute("repo:pi-android", "s1", "repo:other", null, emptyList()))
+        assertEquals(SessionOpenRoute.InPlace, sessionOpenRoute("repo:pi-android", "s1", "repo:pi-android", a, null))
+        assertEquals(SessionOpenRoute.NeedsNewerDaemon, sessionOpenRoute("repo:pi-android", "s1", "repo:other", a, null))
     }
 
     @Test fun studioListsHonourTheQueryScope() {
