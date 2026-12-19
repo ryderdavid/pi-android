@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -95,6 +94,8 @@ internal fun PiThemeStudioSheet(
     onSaved: (PiImportedTheme) -> Unit,
     onSavedPair: ((light: PiImportedTheme, dark: PiImportedTheme) -> Unit)? = null,
     onDismiss: () -> Unit,
+    /** Appearance's Auto-Switch: a saved theme then fills the Day or Night slot instead of applying outright. */
+    autoSwitch: Boolean = false,
 ) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -193,7 +194,8 @@ internal fun PiThemeStudioSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 390.dp)
+                    // Takes what is left after the header, preview and actions, so the actions always fit.
+                    .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -601,8 +603,7 @@ internal fun PiThemeStudioSheet(
                 PiPrimaryButton(
                     label = when {
                         saving -> tr("保存中…", "Saving…")
-                        saveDualPair && onSavedPair != null -> tr("保存双版并应用", "Save Pair & Apply")
-                        else -> tr("保存并应用", "Save & Apply")
+                        else -> studioSaveLabel(pair = saveDualPair && onSavedPair != null, autoSwitch = autoSwitch, dark = selectedCanvas.dark)
                     },
                     enabled = canSave,
                     onClick = {
@@ -823,4 +824,12 @@ private fun StudioPreviewCard(
             }
         }
     }
+}
+
+/** What the save action does (openspec fix-theme-studio-actions D2): apply now, or fill an Auto-Switch slot. */
+internal fun studioSaveLabel(pair: Boolean, autoSwitch: Boolean, dark: Boolean): String = when {
+    pair -> tr("保存双版并应用", "Save Pair & Apply")
+    autoSwitch && dark -> tr("保存为夜间主题", "Save as Night theme")
+    autoSwitch -> tr("保存为白天主题", "Save as Day theme")
+    else -> tr("保存并应用", "Save & Apply")
 }

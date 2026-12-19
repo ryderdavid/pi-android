@@ -7,11 +7,15 @@ Give Sessions list users one reachable place to search history and start a sessi
 ## ADDED Requirements
 
 ### Requirement: Persistent list-only controls
-Sessions list mode SHALL expose exactly one search field and one new-session action in a fixed bottom row. The search field SHALL occupy the available space before the trailing plus. Neither control SHALL scroll with the list or cover session content.
+Sessions list mode SHALL expose exactly one search field and one new-session action in a fixed bottom row, with the filter row (filter pills and the session count) directly above it. The search field SHALL occupy the available space before the trailing plus. None of these controls SHALL scroll with the list or cover session content, and none SHALL remain at the top of the drawer.
 
 #### Scenario: Browse a long history
 - **WHEN** the user scrolls from the first to the last session
-- **THEN** search and plus stay in the same bottom row, the last row can be fully revealed and tapped, and there is no top search field, header plus or full-width New chat button.
+- **THEN** the filter row, search and plus stay at the bottom, the last row can be fully revealed and tapped, and there is no top search field, top filter row, header plus or full-width New chat button.
+
+#### Scenario: Filters above search
+- **WHEN** the owner taps a filter pill
+- **THEN** it is in the row directly above the search field, the filter applies as before, and the count beside the pills updates
 
 #### Scenario: Empty and transitional states
 - **WHEN** the list is loading, has no sessions, shows no matches, or reports an error

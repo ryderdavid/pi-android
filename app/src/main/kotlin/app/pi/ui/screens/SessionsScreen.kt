@@ -179,6 +179,7 @@ fun SessionsScreen(
 ) {
     val list by session.sessionList.collectAsStateWithLifecycle()
     val hostView = LocalView.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     // 仅订阅会话列表/会话树所需字段，避免后台流式生成逐 token 触发整张覆盖层重组。
     val sessionSlice by remember(session) {
         session.state.map { it.toSessionsOverlaySlice() }.distinctUntilChanged()
@@ -336,16 +337,7 @@ fun SessionsScreen(
                 )
             },
             actions = {
-                if (view == SessionsView.List) {
-                    PiTopBarIcon(
-                        onClick = {
-                            session.newSession()
-                            onOpenChat()
-                        },
-                        contentDescription = tr("新建会话", "New session"),
-                        icon = PiIcons.Add,
-                    )
-                } else {
+                if (view == SessionsView.Tree) {
                     PiTopBarIcon(
                         onClick = { treeJumpCurrentTick++ },
                         contentDescription = tr("定位当前位置", "Jump to current position"),
@@ -413,22 +405,6 @@ fun SessionsScreen(
                 }
             },
         )
-        if (view == SessionsView.List) {
-            app.pi.ui.components.PiPrimaryButton(
-                label = tr("新对话", "New chat"),
-                glossy = true,
-                onClick = {
-                    PiTactile.click(hostView)
-                    session.newSession()
-                    onOpenChat()
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                leadingIcon = PiIcons.Add,
-            )
-        }
-
         AnimatedContent(
             targetState = view,
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -483,94 +459,6 @@ fun SessionsScreen(
                 Column(Modifier.fillMaxSize()) {
                     val searching = list.query.query.isNotBlank()
 
-                    // 常驻极简陶瓷搜索框：零多余点击直接检索名字、内容与目录
-                    SessionSearchField(
-                        query = list.query.query,
-                        loading = list.loading && searching,
-                        onChange = session::setSessionQuery,
-                        error = list.queryError,
-                    )
-
-                    // 轻量单行筛选胶囊 + 右端等宽计数
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = PiSettingsMetrics.pageHorizontal,
-                                end = PiSettingsMetrics.pageHorizontal,
-                                top = 2.dp,
-                                bottom = 10.dp,
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .horizontalScroll(rememberScrollState()),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        ) {
-                            if (allGroups.size > 1 || currentProjectOnly) {
-                                SessionFilterPill(
-                                    text = if (currentProjectOnly) tr("当前项目", "Current") else tr("全部项目", "All projects"),
-                                    icon = PiIcons.FolderOpen,
-                                    active = currentProjectOnly,
-                                    onClick = { currentProjectOnly = !currentProjectOnly },
-                                )
-                            }
-                            val effectiveSort = if (!searching && list.query.sort == SessionSort.Relevance) {
-                                SessionSort.Threaded
-                            } else {
-                                list.query.sort
-                            }
-                            SessionFilterPill(
-                                text = when (effectiveSort) {
-                                    SessionSort.Threaded -> if (searching) tr("按时间", "Recent") else tr("按分支", "Threaded")
-                                    SessionSort.Recent -> tr("按时间", "Recent")
-                                    SessionSort.Relevance -> tr("最相关", "Relevance")
-                                },
-                                icon = when (effectiveSort) {
-                                    SessionSort.Threaded -> if (searching) PiIcons.Schedule else PiIcons.Tree
-                                    SessionSort.Recent -> PiIcons.Schedule
-                                    SessionSort.Relevance -> PiIcons.Sort
-                                },
-                                active = false,
-                                onClick = {
-                                    val next = if (searching) {
-                                        if (effectiveSort == SessionSort.Relevance) SessionSort.Recent else SessionSort.Relevance
-                                    } else {
-                                        if (effectiveSort == SessionSort.Threaded) SessionSort.Recent else SessionSort.Threaded
-                                    }
-                                    session.setSessionSort(next)
-                                },
-                            )
-                            SessionFilterPill(
-                                text = tr("已命名", "Named"),
-                                icon = PiIcons.Bookmark,
-                                active = list.query.namedOnly,
-                                onClick = { session.setSessionNamedOnly(!list.query.namedOnly) },
-                            )
-                        }
-                        Spacer(Modifier.width(PiSpacing.inline))
-                        val searchFilteredRows = remember(uniqueRows, currentProjectOnly, currentCwds) {
-                            if (!currentProjectOnly) uniqueRows
-                            else uniqueRows.filter { it.cwd.trimEnd('/') in currentCwds }
-                        }
-                        Text(
-                            text = sessionCountText(
-                                list = list,
-                                visibleCount = when {
-                                    searching -> searchFilteredRows.size
-                                    currentProjectOnly -> visibleRowCount
-                                    else -> uniqueRows.size
-                                },
-                            ),
-                            style = PiType.monoSmall.copy(fontFeatureSettings = "tnum"),
-                            color = if (list.loading) PiTheme.palette.accent else PiTheme.palette.dim,
-                            maxLines = 1,
-                        )
-                    }
-
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         val rows = remember(uniqueRows, currentProjectOnly, currentCwds) {
                             if (!currentProjectOnly) uniqueRows
@@ -606,12 +494,6 @@ fun SessionsScreen(
                                 illustration = PiIllustrationScene.Sessions,
                                 title = tr("还没有会话", "No sessions yet"),
                                 body = "",
-                                actionLabel = tr("新建会话", "New Session"),
-                                actionIcon = PiIcons.Add,
-                                onAction = {
-                                    session.newSession()
-                                    onOpenChat()
-                                },
                             )
                             searching && rows.isEmpty() -> SessionsEmpty(
                                 illustration = PiIllustrationScene.Search,
@@ -640,7 +522,7 @@ fun SessionsScreen(
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(
                                     top = 2.dp,
-                                    bottom = contentPadding.calculateBottomPadding() + PiSpacing.scrollBottom,
+                                    bottom = PiSpacing.scrollBottom,
                                 ),
                             ) {
                                 if (searching) {
@@ -719,7 +601,7 @@ fun SessionsScreen(
                                                         .padding(horizontal = 16.dp, vertical = 14.dp),
                                                 ) {
                                                     Text(
-                                                        tr("这个项目还没有会话，点右上角 + 开始新对话", "No sessions in this project yet — tap + above to start one"),
+                                                        tr("这个项目还没有会话，点下方的 + 开始新对话", "No sessions in this project yet — tap + below to start one"),
                                                         style = PiTheme.text.meta,
                                                         color = PiTheme.palette.muted,
                                                     )
@@ -748,6 +630,117 @@ fun SessionsScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                    // 轻量单行筛选胶囊 + 右端等宽计数
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = PiSettingsMetrics.pageHorizontal,
+                                end = PiSettingsMetrics.pageHorizontal,
+                                top = 8.dp,
+                                bottom = 6.dp,
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            if (allGroups.size > 1 || currentProjectOnly) {
+                                SessionFilterPill(
+                                    text = if (currentProjectOnly) tr("当前项目", "Current") else tr("全部项目", "All projects"),
+                                    icon = PiIcons.FolderOpen,
+                                    active = currentProjectOnly,
+                                    onClick = { currentProjectOnly = !currentProjectOnly },
+                                )
+                            }
+                            val effectiveSort = if (!searching && list.query.sort == SessionSort.Relevance) {
+                                SessionSort.Threaded
+                            } else {
+                                list.query.sort
+                            }
+                            SessionFilterPill(
+                                text = when (effectiveSort) {
+                                    SessionSort.Threaded -> if (searching) tr("按时间", "Recent") else tr("按分支", "Threaded")
+                                    SessionSort.Recent -> tr("按时间", "Recent")
+                                    SessionSort.Relevance -> tr("最相关", "Relevance")
+                                },
+                                icon = when (effectiveSort) {
+                                    SessionSort.Threaded -> if (searching) PiIcons.Schedule else PiIcons.Tree
+                                    SessionSort.Recent -> PiIcons.Schedule
+                                    SessionSort.Relevance -> PiIcons.Sort
+                                },
+                                active = false,
+                                onClick = {
+                                    val next = if (searching) {
+                                        if (effectiveSort == SessionSort.Relevance) SessionSort.Recent else SessionSort.Relevance
+                                    } else {
+                                        if (effectiveSort == SessionSort.Threaded) SessionSort.Recent else SessionSort.Threaded
+                                    }
+                                    session.setSessionSort(next)
+                                },
+                            )
+                            SessionFilterPill(
+                                text = tr("已命名", "Named"),
+                                icon = PiIcons.Bookmark,
+                                active = list.query.namedOnly,
+                                onClick = { session.setSessionNamedOnly(!list.query.namedOnly) },
+                            )
+                        }
+                        Spacer(Modifier.width(PiSpacing.inline))
+                        val searchFilteredRows = remember(uniqueRows, currentProjectOnly, currentCwds) {
+                            if (!currentProjectOnly) uniqueRows
+                            else uniqueRows.filter { it.cwd.trimEnd('/') in currentCwds }
+                        }
+                        Text(
+                            text = sessionCountText(
+                                list = list,
+                                visibleCount = when {
+                                    searching -> searchFilteredRows.size
+                                    currentProjectOnly -> visibleRowCount
+                                    else -> uniqueRows.size
+                                },
+                            ),
+                            style = PiType.monoSmall.copy(fontFeatureSettings = "tnum"),
+                            color = if (list.loading) PiTheme.palette.accent else PiTheme.palette.dim,
+                            maxLines = 1,
+                        )
+                    }
+
+
+                    // Every list control sits at the bottom, within thumb reach: filters, then search and +.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = PiSettingsMetrics.pageHorizontal,
+                                end = PiSettingsMetrics.pageHorizontal,
+                                top = 2.dp,
+                                bottom = 8.dp + contentPadding.calculateBottomPadding(),
+                            ),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        SessionSearchField(
+                            query = list.query.query,
+                            loading = list.loading && searching,
+                            onChange = session::setSessionQuery,
+                            error = list.queryError,
+                            modifier = Modifier.weight(1f),
+                        )
+                        // The chat header's own + (48 dp target around the 42 dp orb), aligned with the field.
+                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                            app.pi.ui.components.PiNewSessionOrb(onClick = {
+                                PiTactile.click(hostView)
+                                keyboard?.hide()
+                                session.newSession()
+                                onOpenChat()
+                            })
                         }
                     }
                 }
@@ -996,7 +989,7 @@ private fun SessionsEmpty(
 }
 
 @Composable
-private fun SessionSearchField(query: String, loading: Boolean, onChange: (String) -> Unit, error: String?) {
+private fun SessionSearchField(query: String, loading: Boolean, onChange: (String) -> Unit, error: String?, modifier: Modifier = Modifier) {
     // 本地独立状态：避免后台全文索引回流触发重组时打断中文拼音 IME 组合态。
     var localInput by remember { mutableStateOf(query) }
     LaunchedEffect(query) {
@@ -1008,12 +1001,7 @@ private fun SessionSearchField(query: String, loading: Boolean, onChange: (Strin
             localInput = next
             onChange(next)
         },
-        modifier = Modifier.padding(
-            start = PiSettingsMetrics.pageHorizontal,
-            end = PiSettingsMetrics.pageHorizontal,
-            top = 6.dp,
-            bottom = 8.dp,
-        ),
+        modifier = modifier,
         placeholder = tr("搜索会话、内容或目录…", "Search sessions, content, or folder…"),
         supporting = error,
         isError = error != null,

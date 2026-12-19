@@ -2,14 +2,14 @@
 
 ## 1. Share native controls
 
-- [ ] 1.1 Extract the existing ChatTopBar new-session orb without changing its visual size, visibility policy, material, press animation or chat callback. Verify the chat header with both empty and populated conversations.
-- [ ] 1.2 Make SessionSearchField accept the dock's sizing and margins while retaining PiTextField, IME composition, query synchronization and clear/indexing/error behavior. Check that changing results does not reset active input.
+- [x] 1.1 Extract the existing ChatTopBar new-session orb without changing its visual size, visibility policy, material, press animation or chat callback. Verify the chat header with both empty and populated conversations.
+- [x] 1.2 Make SessionSearchField accept the dock's sizing and margins while retaining PiTextField, IME composition, query synchronization and clear/indexing/error behavior. Check that changing results does not reset active input.
 
 ## 2. Reorganize the Sessions list
 
-- [ ] 2.1 Remove the drawer's header plus, full-width New chat and unfiltered empty-state create action. Verify More, Tree actions and all non-create recovery actions still appear when applicable.
-- [ ] 2.2 Place a fixed bottom row after weighted list content in the List branch, with flexible search and the shared trailing plus. Verify one search field and one new-session action for populated, empty, loading and error states.
-- [ ] 2.3 Wire the plus to the existing session and navigation callbacks and dismiss the IME appropriately. Verify a single tap requests one session on the active target and opens chat once, including when search has focus.
+- [x] 2.1 Remove the drawer's header plus, full-width New chat and unfiltered empty-state create action. Verify More, Tree actions and all non-create recovery actions still appear when applicable.
+- [ ] 2.2 Place the filter row and then a fixed bottom row after weighted list content in the List branch, with flexible search and the shared trailing plus. Verify one filter row, one search field and one new-session action at the bottom for populated, empty, loading and error states.
+- [x] 2.3 Wire the plus to the existing session and navigation callbacks and dismiss the IME appropriately. Verify a single tap requests one session on the active target and opens chat once, including when search has focus.
 - [ ] 2.4 Reconcile list spacing and dock padding with PiRoot insets without changing Tree's bottom padding. Verify the final row is reachable and there is no double gap above the IME or system navigation.
 
 ## 3. Regression coverage
@@ -21,6 +21,6 @@
 
 ## 4. Build and report
 
-- [ ] 4.1 Run `python3 tools/check-nested-comments.py && bash tools/check-android-apis.sh && node tools/check-i18n.mjs && node tools/check-startup-perf.mjs` and record results.
+- [x] 4.1 Run `python3 tools/check-nested-comments.py && bash tools/check-android-apis.sh && node tools/check-i18n.mjs && node tools/check-startup-perf.mjs` and record results.
 - [ ] 4.2 Run `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest :protocol:test` and assemble a debug APK with `./gradlew :app:assembleDebug`. Report artifact path and any dependency blockers.
 - [ ] 4.3 Validate `openspec validate redesign-sessions-bottom-dock --strict`, map each scenario to test evidence, and report outstanding device checks and the six CI job statuses if available. Do not mark unverified checks complete.

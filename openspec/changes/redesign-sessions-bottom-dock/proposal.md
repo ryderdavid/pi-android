@@ -6,7 +6,7 @@ The Sessions drawer puts search and new chat above the list, outside easy thumb 
 
 ## What Changes
 
-- In Sessions list mode, place the existing search field and a single circular blue **+** side by side in a fixed bottom row. The field takes the remaining width; the button sits at the trailing edge.
+- In Sessions list mode, move every list control to the bottom: the filter row (project, sort and Named pills with the count) sits directly above a fixed row holding the existing search field and a single circular blue **+**. The field takes the remaining width; the button sits at the trailing edge. The top of the drawer keeps only back, the Sessions/Tree switch and More.
 - Reuse the actual chat header plus and its shared glossy accent surface. Remove the drawer header plus, full-width New chat button and redundant create action in the no-sessions illustration.
 - Keep list content clear of the dock, keyboard and system navigation. Preserve the list's search, filters, grouping, row actions, and return gesture across folded and unfolded sizes.
 - Leave the main chat header, Tree mode, engine commands and session semantics unchanged.

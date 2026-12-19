@@ -18,7 +18,7 @@ Baseline: Pi Android build 44, commit `caa8eb3f`. Paths below are relative to `a
 
 ### D1. Reserve space in the list branch
 
-Keep the common top bar with back, Sessions/Tree switch and More. Delete only the list-specific header create action and full-width button. In the List branch of AnimatedContent keep the filter/count row, a weighted result area covering every loading, empty, error and populated state, then an unweighted bottom dock. Remove only the create action arguments from the no-sessions SessionsEmpty call; those parameters are optional. Leave recovery actions, Studio rows and Tree layout intact.
+Keep the common top bar with back, Sessions/Tree switch and More. Delete only the list-specific header create action and full-width button. In the List branch of AnimatedContent: a weighted result area covering every loading, empty, error and populated state, then the existing filter/count row moved down unchanged, then an unweighted bottom dock (search and plus). The filter row stays horizontally scrollable; on Studio its project pill keeps its current visibility rule. Remove only the create action arguments from the no-sessions SessionsEmpty call; those parameters are optional. Leave recovery actions, Studio rows and Tree layout intact.
 
 A measured sibling, rather than an overlay or sticky list item, keeps the last row reachable without a hard-coded spacer. Keep existing list state, row keys and project grouping. Do not put controls inside a LazyColumn item or introduce subcomposition.
 

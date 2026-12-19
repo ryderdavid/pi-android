@@ -281,22 +281,13 @@ internal fun ChatTopBar(
         // The one accent control in the header: start a new session. Hidden on an empty
         // conversation, which already is the new-session screen.
         if (showNewSession) {
-            val newInteraction = remember { MutableInteractionSource() }
-            Box(
-                modifier = Modifier
-                    .padding(start = 8.dp)
-                    .size(42.dp)
-                    .piPressScale(newInteraction, pressedScale = PiMotion.pressScale)
-                    // The send button's own surface, so the two round blue actions match.
-                    .piAccentOrb(palette.accent, PiTheme.isDark)
-                    .clickable(interactionSource = newInteraction, indication = null, role = Role.Button) {
-                        hideIme()
-                        onAction(ChatAction.NewSession)
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                PiIcon(icon = PiIcons.Add, size = PiIconSize.Control, tint = MaterialTheme.colorScheme.onPrimary, contentDescription = tr("新建会话", "New session"))
-            }
+            app.pi.ui.components.PiNewSessionOrb(
+                onClick = {
+                    hideIme()
+                    onAction(ChatAction.NewSession)
+                },
+                modifier = Modifier.padding(start = 8.dp),
+            )
         }
     }
 
