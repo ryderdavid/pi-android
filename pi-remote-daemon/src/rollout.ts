@@ -28,8 +28,9 @@ export function retirable(daemons: Daemon[], currentPort: number, legacyApproved
   const older = daemons.filter(d => d.port !== currentPort).sort((a, b) => a.port - b.port)
   const out: Daemon[] = []
   for (const d of older) {
-    if (d.connections > 0) break
-    if (d.handover ? d.sessions > 0 : !legacyApproved) break
+    // A daemon with handover reports its sessions itself; its connections include the newer
+    // daemon polling it, so they say nothing. An older daemon is judged by its connections.
+    if (d.handover ? d.sessions !== 0 : !legacyApproved || d.connections > 0) break
     if (d.label !== LOGIN_AGENT) out.push(d)
   }
   return out

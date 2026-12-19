@@ -262,20 +262,10 @@ fun SessionsScreen(
             labels = workspaceLabels,
             activeFile = activeFile,
             withEmptyCurrent = list.query.query.isBlank() && !list.query.namedOnly,
-        ).map { group ->
-            val index = studioIndex
-            if (studio == null || index == null) group else group.copy(
-                label = index.nameFor(group.cwd) ?: group.label,
-                available = group.current || index.workspaceFor(group.cwd, chatEngine) != null,
-            )
-        }
+        ).let { groups -> if (studio == null) groups else withStudioWorkspaces(groups, studioIndex, chatEngine) }
     }
-    val visibleGroups = remember(allGroups, currentProjectOnly) {
-        if (currentProjectOnly) allGroups.filter { it.current } else allGroups
-    }
-    val visibleRowCount = remember(visibleGroups) {
-        visibleGroups.sumOf { it.rows.size }
-    }
+    val visibleGroups = remember(allGroups, currentProjectOnly) { visibleSessionGroups(allGroups, currentProjectOnly) }
+    val visibleRowCount = remember(visibleGroups) { visibleGroups.sumOf { it.rows.size } }
 
     fun openSummary(summary: SessionSummary, isActive: Boolean, groupCurrent: Boolean) {
         PiTactile.click(hostView)
@@ -1303,49 +1293,6 @@ private fun SessionCardItem(
             }
         }
     }
-}
-
-private data class SessionGroup(
-    val cwd: String,
-    val label: String,
-    val rows: List<SessionSummary>,
-    val current: Boolean,
-    /** False when, on Studio, the folder is not an available workspace on the Mac. */
-    val available: Boolean = true,
-)
-
-/** Which project groups are folded. Kept for the app process, so it survives closing the drawer. */
-internal object SessionGroupCollapse {
-    var collapsed by mutableStateOf(emptySet<String>())
-}
-
-private fun buildSessionGroups(
-    rows: List<SessionSummary>,
-    currentCwds: List<String>,
-    workspacesRoot: String,
-    labels: Map<String, String>,
-    activeFile: String?,
-    withEmptyCurrent: Boolean,
-): List<SessionGroup> {
-    val byCwd = LinkedHashMap<String, MutableList<SessionSummary>>()
-    for (row in rows) byCwd.getOrPut(WorkspaceChoice.canonicalSessionCwd(row.cwd)) { mutableListOf() }.add(row)
-    val groups = byCwd.map { (cwd, list) ->
-        SessionGroup(
-            cwd = cwd,
-            label = WorkspaceChoice.sessionGroupLabel(cwd, workspacesRoot, labels),
-            rows = list,
-            current = cwd in currentCwds || list.any { it.isCurrent || (activeFile != null && it.file.name == activeFile) },
-        )
-    }.toMutableList()
-    if (withEmptyCurrent && groups.none { it.current }) {
-        currentCwds.firstOrNull()?.let { cwd ->
-            groups += SessionGroup(cwd, WorkspaceChoice.sessionGroupLabel(cwd, workspacesRoot, labels), emptyList(), current = true)
-        }
-    }
-    return groups.sortedWith(
-        compareByDescending<SessionGroup> { it.current }
-            .thenByDescending { g -> g.rows.maxOfOrNull { it.lastActivityAt } ?: 0L },
-    )
 }
 
 /**

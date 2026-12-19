@@ -137,3 +137,36 @@ test('frames sent while a session is frozen wait, and are delivered once', {time
   assert.equal(replies.length,1,'delivered exactly once after the freeze')
   assert.equal((await step('commit')).status,409,'nothing to commit after an abort')
 })
+
+test('a handover passes through a chain of three daemons, and a live ID is never taken twice', {timeout:90000}, async t=>{
+  const {root,config,conversation,headers,cleanup}=await setup(t)
+  const listen=async(app:any)=>{cleanup.push(()=>app.close());return await app.listen({host:'127.0.0.1',port:0}) as string}
+  const oldest=await listen(await buildServer(config))
+  const link=(host:string)=>new PreviousSessions(config,process.pid,Number(new URL(host).port))
+  const middle=await listen(await buildServer(config,link(oldest)))
+  const open=(host:string,file:string)=>fetch(host+'/api/v1/sessions',{method:'POST',headers,
+    body:JSON.stringify({workspaceId:'repo:reader',sessionFile:file})}).then(r=>r.json()) as Promise<any>
+  const {sessionId}=await open(oldest,await conversation(join(root,'reader')))
+  const health=async(host:string)=>(await (await fetch(host+'/api/v1/health',{headers})).json() as any).sessions
+  // The middle daemon lists what the oldest one runs, and forwards handover steps for it.
+  const viaMiddle=await (await fetch(middle+'/api/v1/sessions',{headers})).json() as any
+  assert.deepEqual(viaMiddle.sessions.map((s:any)=>s.sessionId),[sessionId])
+  await new Promise(r=>setTimeout(r,300))
+  const step=(host:string,name:string)=>fetch(host+'/api/v1/sessions/'+sessionId+'/handover/'+name,{method:'POST',headers,body:'{}'})
+  assert.equal((await step(middle,'begin')).status,200,'begin forwarded to the owner')
+  assert.equal((await step(middle,'begin')).status,409,'a frozen session cannot be begun twice')
+  assert.equal((await step(middle,'abort')).status,200)
+  // The newest daemon adopts it through the middle one.
+  const newest=await listen(await buildServer({...config,adoptSessions:true},link(middle)))
+  for(let i=0;i<200&&await health(newest)<1;i++)await new Promise(r=>setTimeout(r,100))
+  assert.equal(await health(newest),1)
+  for(let i=0;i<100&&await health(oldest)>0;i++)await new Promise(r=>setTimeout(r,100))
+  assert.equal(await health(oldest),0,'the oldest daemon released it')
+  assert.equal(await health(middle),0)
+  // Later rounds see the ID live locally and never begin a second handover for it.
+  await new Promise(r=>setTimeout(r,600))
+  const listing=await (await fetch(newest+'/api/v1/sessions',{headers})).json() as any
+  assert.deepEqual(listing.sessions.map((s:any)=>s.sessionId),[sessionId],'listed once')
+  assert.equal(await health(newest),1)
+  assert.equal((await fetch(newest+'/api/v1/sessions/'+sessionId+'/history',{headers})).status,200)
+})

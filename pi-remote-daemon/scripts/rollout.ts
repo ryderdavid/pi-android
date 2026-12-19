@@ -20,7 +20,10 @@ const args = process.argv.slice(2)
 const dry = args.includes('--dry-run')
 const [command, target] = args.filter(a => !a.startsWith('--'))
 const configDir = resolve(configPath, '..')
-const agents = join(homedir(), 'Library/LaunchAgents')
+// Overridable for the fixture test; the defaults are this Mac's.
+const agents = process.env.PI_ROLLOUT_AGENTS ?? join(homedir(), 'Library/LaunchAgents')
+const launchctl = process.env.PI_ROLLOUT_LAUNCHCTL ?? '/bin/launchctl'
+const tailscale = process.env.PI_ROLLOUT_TAILSCALE ?? '/opt/homebrew/bin/tailscale'
 const uid = process.getuid!()
 const here = resolve(import.meta.dirname, '..')
 const sh = (cmd: string, argv: string[], opts: object = {}) => execFileSync(cmd, argv, {encoding: 'utf8', ...opts}).trim()
@@ -35,7 +38,7 @@ function plistOf(label: string) {
 async function discover(): Promise<Daemon[]> {
   const config = loadConfig()
   const headers = {authorization: 'Bearer ' + config.bearerToken}
-  const jobs = sh('/bin/launchctl', ['list']).split('\n').map(l => l.split('\t'))
+  const jobs = sh(launchctl, ['list']).split('\n').map(l => l.split('\t'))
     .filter(c => c[2] === LOGIN_AGENT || c[2]?.startsWith(LOGIN_AGENT + '.roll'))
     .map(c => ({pid: Number(c[0]), label: c[2]})).filter(j => j.pid > 0)
   const out: Daemon[] = []
@@ -96,10 +99,10 @@ async function deploy(ref: string) {
     renameSync(configPath + '.tmp', configPath)
   })
   const undo = () => {
-    try { sh('/bin/launchctl', ['bootout', `gui/${uid}/${label}`]) } catch {}
+    try { sh(launchctl, ['bootout', `gui/${uid}/${label}`]) } catch {}
     copyFileSync(backup, configPath)
   }
-  step(`Start ${label}`, () => sh('/bin/launchctl', ['bootstrap', `gui/${uid}`, plist]))
+  step(`Start ${label}`, () => sh(launchctl, ['bootstrap', `gui/${uid}`, plist]))
   if (!dry) {
     const headers = {authorization: 'Bearer ' + config.bearerToken}
     let ok = false
@@ -112,7 +115,7 @@ async function deploy(ref: string) {
     if (!ok) { undo(); throw Error(`${label} did not pass its checks on port ${port}; the listener and config are unchanged`) }
     console.log(`${label} answers on loopback with the live-session listing.`)
   }
-  step(`Point the tailnet listener 8455 at ${port}`, () => sh('/opt/homebrew/bin/tailscale', ['serve', '--bg', '--https=8455', `http://127.0.0.1:${port}`]))
+  step(`Point the tailnet listener 8455 at ${port}`, () => sh(tailscale, ['serve', '--bg', '--https=8455', `http://127.0.0.1:${port}`]))
   step(`Point the login link at ${release}`, () => sh('/bin/bash', [join(here, 'scripts/activate.sh'), release]))
   console.log('Idle sessions now move to the new daemon by themselves. Check with: rollout.ts status, then rollout.ts retire.')
 }
@@ -125,7 +128,7 @@ async function retire(legacy: boolean) {
   const held = daemons.filter(d => d.port !== config.port && !going.includes(d) && d.label !== LOGIN_AGENT)
   if (!going.length) console.log('Nothing to retire yet.')
   for (const d of going) step(`Stop ${d.label} on ${d.port}`, () => {
-    sh('/bin/launchctl', ['bootout', `gui/${uid}/${d.label}`])
+    sh(launchctl, ['bootout', `gui/${uid}/${d.label}`])
     const p = plistOf(d.label)
     if (p && p.startsWith(configDir)) {
       mkdirSync(join(configDir, 'retired'), {recursive: true, mode: 0o700})

@@ -13,7 +13,8 @@ test('only a run of empty daemons at the old end retires', () => {
   const chain = [d(4173, {label: LOGIN_AGENT}), d(4174), d(4175, {sessions: 1}), d(4176), d(4177)]
   assert.deepEqual(retirable(chain, 4177, false).map(x => x.port), [4174], 'stops at the first daemon still holding a session')
   assert.deepEqual(retirable(chain, 4177, false).find(x => x.label === LOGIN_AGENT), undefined, 'never the login agent')
-  assert.deepEqual(retirable([d(4174), d(4175, {connections: 2}), d(4176)], 4176, false).map(x => x.port), [4174], 'a relayed connection keeps it')
+  assert.deepEqual(retirable([d(4174, {connections: 2}), d(4175)], 4175, false).map(x => x.port), [4174], 'a newer daemon polling it does not keep a handover daemon')
+  assert.deepEqual(retirable([d(4174, {sessions: -1}), d(4175)], 4175, false), [], 'unknown health keeps it')
   assert.deepEqual(retirable([d(4174), d(4175)], 4175, false).map(x => x.port), [4174], 'never the current daemon')
 })
 

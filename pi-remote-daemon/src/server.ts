@@ -279,6 +279,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       let session:Session|undefined
       try {
         const cwd=await workspace(config,begun.workspaceId)
+        // An ID already live here is never given to a second process.
+        if(sessions.has(item.sessionId))throw Error('Session already live')
         session=start(begun.workspaceId,cwd)
         session.id=item.sessionId
         sessions.set(session.id,session)
@@ -286,7 +288,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
         const {queued}=await previous!.call(path+'commit','POST',{}) as {queued:string[]}
         for(const payload of queued??[])session.deliver(payload)
       } catch {
-        if(session){session.stop();sessions.delete(item.sessionId)}
+        if(session&&sessions.get(item.sessionId)===session){session.stop();sessions.delete(item.sessionId)}
         await previous!.call(path+'abort','POST',{}).catch(()=>{})
       }
     }
