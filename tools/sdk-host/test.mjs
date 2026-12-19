@@ -2174,6 +2174,14 @@ try {
     const bundleEntry = join(hostDir, "host.bundle.mjs");
     expect("host.bundle.mjs 存在", existsSync(bundleEntry));
     const bundleText = existsSync(bundleEntry) ? readFileSync(bundleEntry, "utf8") : "";
+    {
+      const { onDeviceIdeaPrompt, ideaPromptFile } = await import(pathToFileURL(join(repo, "tools/sdk-host/build-bundle.mjs")).href);
+      expect(
+        "pi-android-bridge/idea-prompt.generated.ts 与 pi-remote-daemon/src/idea-prompt.mjs 同步（否则运行 build-bundle.mjs）",
+        existsSync(ideaPromptFile) && readFileSync(ideaPromptFile, "utf8") === (await onDeviceIdeaPrompt()),
+      );
+      expect("host.bundle.mjs 内嵌了当前的 Idea mode 提示", bundleText.includes("The owner turned on Idea mode"));
+    }
     expect(
       'host.bundle.mjs 以 mode:"tui" 绑定扩展（与官方 interactive-mode 一致，且不再读取已删除的 cfg.mode）',
       bundleText.includes('mode:"tui"') && !bundleText.includes("cfg.mode"),
@@ -2254,6 +2262,26 @@ try {
           !listPaths.includes("builtin:pi-android-permission-gate") &&
           !listPaths.includes("builtin:pi-highlight"),
         JSON.stringify(listPaths.filter((p) => p.includes("android") || p.includes("highlight"))),
+      );
+      // Idea mode on the device (unify-chat-into-idea-mode §8): off by default, /idea toggles it from the
+      // prompt path without a message, the snapshot carries the status, and it is restored on reopen.
+      const ideaStatus = (text) => b.evt("ui.status", (d) => d.key === "idea" && d.text === text);
+      const ideaOff = await b.waitFor(ideaStatus("off"), 5000).catch(() => null);
+      expect("bundle Idea mode 默认关闭并发布 idea 状态", !!ideaOff);
+      const ideaOn = await b.call("session.prompt", { message: "/idea on" }, 15000);
+      expect("bundle /idea on 由扩展命令消费（不产生消息）", ideaOn.ok === true && ideaOn.data?.disposition === "handled", JSON.stringify(ideaOn));
+      const lit = await b.waitFor(ideaStatus("on"), 5000).catch(() => null);
+      const ideaSnap = await b.call("session.snapshot", { messages: true }, 15000);
+      expect(
+        "bundle Idea mode 打开后状态与快照一致，且会话里没有 /idea 消息",
+        !!lit && ideaSnap.data?.extensionStatuses?.idea === "on" && (ideaSnap.data?.messages ?? []).length === 0,
+        JSON.stringify({ statuses: ideaSnap.data?.extensionStatuses, messages: ideaSnap.data?.messages?.length }),
+      );
+      const ideaEntries = await b.call("session.entries", {}, 15000);
+      expect(
+        "bundle Idea mode 以 idea.mode 会话条目保存",
+        JSON.stringify(ideaEntries.data ?? {}).includes('"customType":"idea.mode"'),
+        JSON.stringify(ideaEntries.data).slice(0, 300),
       );
       const auditLines = readFileSync(bundleAuditFile, "utf8").split("\n").filter(Boolean);
       const forbidden = auditLines.filter(

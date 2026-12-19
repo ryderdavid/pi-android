@@ -55,9 +55,9 @@
 
 ## 8. On-device Idea mode
 
-- [ ] 8.1 Generate the on-device Idea prompt in `tools/sdk-host/build-bundle.mjs` (no research, no agent functions)
-- [ ] 8.2 Add the `/idea` command, entry, status and prompt hook to `pi-android-bridge`; rebuild `host.bundle.mjs`
-- [ ] 8.3 Extend `tools/sdk-host/test.mjs` for the command and confirm `import-audit` and `check-startup-perf.mjs` still pass
+- [x] 8.1 Generate the on-device Idea prompt in `tools/sdk-host/build-bundle.mjs` (no research, no agent functions)
+- [x] 8.2 Add the `/idea` command, entry, status and prompt hook to `pi-android-bridge`; rebuild `host.bundle.mjs`
+- [x] 8.3 Extend `tools/sdk-host/test.mjs` for the command and confirm `import-audit` and `check-startup-perf.mjs` still pass
 
 ## 9. Documents and verification
 
