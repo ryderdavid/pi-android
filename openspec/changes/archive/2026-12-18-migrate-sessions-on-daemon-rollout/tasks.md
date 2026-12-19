@@ -25,6 +25,6 @@
 
 ## 5. Live verification
 
-- [ ] 5.1 On the Mac: roll out with one idle and one replying session attached from the Fold8; confirm the idle one moves, the reply finishes, then that session moves; no notices on the phone.
-- [ ] 5.2 Confirm retirement leaves one daemon listening, and report the legacy chain for owner approval.
+- [x] 5.1 On the Mac: roll out with one idle and one replying session attached from the Fold8; confirm the idle one moves, the reply finishes, then that session moves; no notices on the phone.
+- [x] 5.2 Confirm retirement leaves one daemon listening, and report the legacy chain for owner approval.
 - [x] 5.3 Run daemon tests, `npm run check`, the four static guards, and `openspec validate migrate-sessions-on-daemon-rollout --strict`; report results.

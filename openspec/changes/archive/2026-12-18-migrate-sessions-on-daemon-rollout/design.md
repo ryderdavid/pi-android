@@ -58,6 +58,8 @@ Daemons from before this change lack the listing and the handover route. The new
 - First live move (roll32 → roll33, 2026-12-18): an idle session moved 6 s after the deploy; the same ID answered through the tailnet with its conversation open. The phone-attached part of task 5.1 (a replying session that moves after finishing, seen from the Fold8) is still to be checked.
 - Retirement counts sessions, not connections, for daemons with handover: the newer daemon's polling holds keep-alive connections to them, which would otherwise block retirement forever.
 
+- Task 5.1: the idle move was seen live (roll32 → roll33); switching with a reply running was confirmed by the owner on the Fold8. Task 5.2: after the legacy chain was retired, roll33 is the only rolling daemon; the login agent on 4173 stays until logout by design.
+
 ## Risks / Trade-offs
 
 - A session that never goes idle (always busy) stays on the old release → the script reports it; it moves when the owner next pauses.
