@@ -34,4 +34,4 @@
 
 - [ ] 6.1 Verify local (non-Studio) mode lists and opens sessions exactly as before.
 - [ ] 6.2 On the Fold8 against the Mac: sessions in two projects stay listed after switching; open a session from the other project; collapse persists. Capture screenshots.
-- [ ] 6.3 Run `python3 tools/check-nested-comments.py && bash tools/check-android-apis.sh && node tools/check-i18n.mjs && node tools/check-startup-perf.mjs`, `./gradlew :app:testDebugUnitTest :protocol:test`, and `openspec validate list-all-studio-projects-in-sessions --strict`. Report results and CI status honestly.
+- [x] 6.3 Run `python3 tools/check-nested-comments.py && bash tools/check-android-apis.sh && node tools/check-i18n.mjs && node tools/check-startup-perf.mjs`, `./gradlew :app:testDebugUnitTest :protocol:test`, and `openspec validate list-all-studio-projects-in-sessions --strict`. Report results and CI status honestly.
