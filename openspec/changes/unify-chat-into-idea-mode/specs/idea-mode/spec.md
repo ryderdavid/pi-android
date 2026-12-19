@@ -12,11 +12,11 @@ The app SHALL offer a single kind of session. There SHALL be no Chat | Code swit
 - **THEN** the top bar shows Terminal and Files and the composer shows the shell button, as in any project session
 
 ### Requirement: Idea mode control
-The composer SHALL show a light bulb control immediately after the model and thinking capsule whenever the session supports Idea mode. A tap SHALL toggle Idea mode for the current session with haptic feedback; a long press SHALL open a sheet that explains the mode and states its prompt cost. Off SHALL be an outline icon; on SHALL be a lit chip labelled "Idea", in a colour that is neither the accent nor a thinking-level colour.
+The composer SHALL show a light bulb control immediately after the model and thinking capsule whenever the session supports Idea mode. A tap SHALL toggle Idea mode for the current session with haptic feedback; a long press SHALL open a sheet that explains the mode and states its prompt cost. The control SHALL show only the bulb, with no text label: off muted, on lit in a colour that is neither the accent nor a thinking-level colour.
 
 #### Scenario: Turn on
 - **WHEN** Idea mode is off and the owner taps the bulb
-- **THEN** the chip lights and shows "Idea", and the next turn runs with Idea mode on
+- **THEN** the bulb lights, and the next turn runs with Idea mode on
 
 #### Scenario: Toggle while a turn is running
 - **WHEN** the owner taps the bulb while Pi is replying

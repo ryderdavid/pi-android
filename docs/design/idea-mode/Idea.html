@@ -21,7 +21,7 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.2px;color:#16181C}
 /* the new control */
 .idea{height:28px;min-width:28px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:5px;color:var(--muted);border:.5px solid rgba(0,0,0,.09);background:rgba(0,0,0,.045);font-size:13px;font-weight:500;flex:none;padding:0 6px}
 .dark .idea{background:rgba(255,255,255,.065);border-color:rgba(255,255,255,.11)}
-.idea.on{color:var(--warn);background:var(--info);border-color:color-mix(in srgb,var(--warn) 38%,transparent);padding:0 10px 0 7px}
+.idea.on{color:var(--warn);background:var(--info);border-color:color-mix(in srgb,var(--warn) 38%,transparent)}
 .idea.on .ic{fill:color-mix(in srgb,var(--warn) 22%,transparent)}
 .pct{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;margin-left:5px}
 .r1{gap:6px!important}
@@ -92,7 +92,7 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.2px;color:#16181C}
 </div>
 </div>
 <div class="cmp">
-<div class="r1 row" style="position:relative"><span class="caps"><span class="m">fable-5.2<i data-i="down" class="xs muted"></i></span><span class="sep"></span><span class="t"><span class="d"></span>high</span></span><button class="idea on" aria-label="Idea mode, on"><i data-i="bulb" class="s"></i>Idea</button><span class="grow"></span><span class="ring" style="width:16px;height:16px"></span><span class="pct">33%</span></div>
+<div class="r1 row" style="position:relative"><span class="caps"><span class="m">fable-5.2<i data-i="down" class="xs muted"></i></span><span class="sep"></span><span class="t"><span class="d"></span>high</span></span><button class="idea on" aria-label="Idea mode, on"><i data-i="bulb" class="s"></i></button><span class="grow"></span><span class="ring" style="width:16px;height:16px"></span><span class="pct">33%</span></div>
 <div class="ph">Type to steer or queue…</div>
 <div class="r3"><span class="tb"><i data-i="plus"></i></span><span class="tb"><i data-i="at"></i></span><span class="tb">/</span><span class="tb" style="color:var(--bash)">!</span><span class="grow"></span><span class="send off"><i data-i="arrowup"></i></span></div>
 </div>
@@ -112,7 +112,7 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.2px;color:#16181C}
 <div style="display:flex;align-items:center;gap:6px;margin-top:10px"><span class="chip" style="border-radius:999px"><i data-i="folder" class="xs"></i>Scratch<i data-i="down" class="xs muted"></i></span></div>
 </div>
 <div class="cmp">
-<div class="r1 row"><span class="caps"><span class="m">fable-5.2<i data-i="down" class="xs muted"></i></span><span class="sep"></span><span class="t"><span class="d"></span>high</span></span><button class="idea on"><i data-i="bulb" class="s"></i>Idea</button><span class="grow"></span><span class="ring" style="width:16px;height:16px;border-top-color:var(--bm);border-right-color:var(--bm)"></span></div>
+<div class="r1 row"><span class="caps"><span class="m">fable-5.2<i data-i="down" class="xs muted"></i></span><span class="sep"></span><span class="t"><span class="d"></span>high</span></span><button class="idea on"><i data-i="bulb" class="s"></i></button><span class="grow"></span><span class="ring" style="width:16px;height:16px;border-top-color:var(--bm);border-right-color:var(--bm)"></span></div>
 <div class="ph">Ask, explore, sketch…</div>
 <div class="r3"><span class="tb"><i data-i="plus"></i></span><span class="tb"><i data-i="at"></i></span><span class="tb">/</span><span class="tb" style="color:var(--bash)">!</span><span class="grow"></span><span class="send off"><i data-i="arrowup"></i></span></div>
 </div>
@@ -141,7 +141,7 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.2px;color:#16181C}
 </div>
 
 <div class="strip">
-<div class="opt2"><div class="scr pickd" style="width:392px"><div class="cmp"><div class="r1 row"><span class="caps"><span class="m">fable-5.2<i data-i="down" class="xs muted"></i></span><span class="sep"></span><span class="t"><span class="d"></span>high</span></span><button class="idea on"><i data-i="bulb" class="s"></i>Idea</button><span class="grow"></span><span class="ring" style="width:16px;height:16px"></span><span class="pct">33%</span></div></div></div>
+<div class="opt2"><div class="scr pickd" style="width:392px"><div class="cmp"><div class="r1 row"><span class="caps"><span class="m">fable-5.2<i data-i="down" class="xs muted"></i></span><span class="sep"></span><span class="t"><span class="d"></span>high</span></span><button class="idea on"><i data-i="bulb" class="s"></i></button><span class="grow"></span><span class="ring" style="width:16px;height:16px"></span><span class="pct">33%</span></div></div></div>
 <div class="lab"><b>A · Beside the model capsule (recommended).</b> Own chip, own tap target. Reads as a third "how to answer" setting. Collapses to the icon when off, so it costs 34 dp of a row that already scrolls.</div></div>
 
 <div class="opt2"><div class="scr" style="width:392px"><div class="cmp"><div class="r1 row"><span class="caps"><span class="m">fable-5.2<i data-i="down" class="xs muted"></i></span><span class="sep"></span><span class="t"><span class="d"></span>high</span><span class="sep"></span><span class="t" style="color:var(--warn);padding-left:7px"><i data-i="bulb" class="s" style="fill:color-mix(in srgb,var(--warn) 22%,transparent)"></i></span></span><span class="grow"></span><span class="ring" style="width:16px;height:16px"></span><span class="pct">33%</span></div></div></div>
