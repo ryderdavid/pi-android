@@ -1047,9 +1047,10 @@ private fun UnifiedModelThinkingCapsule(
 
 /**
  * Idea mode bulb (openspec unify-chat-into-idea-mode, mockup `docs/design/idea-mode/Idea.html`): a
- * 28 dp chip after the model capsule, the same height and hairline. Off: an outline bulb. On: lit in
- * the warning ramp (neither the accent nor a thinking colour) with an "Idea" label. Tap toggles with a
- * tick; long-press explains the mode. The lit state shows at once and follows the host's status.
+ * 28 dp round chip after the model capsule, the same height and hairline, with only the bulb in it.
+ * Off: a muted bulb. On: lit in the warning ramp (neither the accent nor a thinking colour). Tap
+ * toggles with a tick; long-press explains the mode. The lit state shows at once and follows the
+ * host's status.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -1068,8 +1069,7 @@ internal fun IdeaModeChip(on: Boolean, onToggle: () -> Unit, onInfo: () -> Unit)
     Row(
         modifier = Modifier
             .testTag("idea-mode")
-            .height(28.dp)
-            .widthIn(min = 28.dp)
+            .size(28.dp)
             .clip(shape)
             .background(background)
             .border(PiSpacing.hairlineThin, border, shape)
@@ -1089,10 +1089,9 @@ internal fun IdeaModeChip(on: Boolean, onToggle: () -> Unit, onInfo: () -> Unit)
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onInfo()
                 },
-            )
-            .padding(start = if (lit) 7.dp else 6.dp, end = if (lit) 10.dp else 6.dp),
+            ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.Center,
     ) {
         PiIcon(
             icon = PiIcons.Lightbulb,
@@ -1100,14 +1099,6 @@ internal fun IdeaModeChip(on: Boolean, onToggle: () -> Unit, onInfo: () -> Unit)
             tint = tint,
             contentDescription = tr("创意模式", "Idea mode"),
         )
-        if (lit) {
-            Text(
-                text = tr("创意", "Idea"),
-                style = PiType.chipLabel,
-                color = tint,
-                maxLines = 1,
-            )
-        }
     }
 }
 
