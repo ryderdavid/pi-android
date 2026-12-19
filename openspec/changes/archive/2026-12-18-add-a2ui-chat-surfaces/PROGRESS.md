@@ -119,3 +119,7 @@ the request is refused; a display-only canvas never asks.
 | Network attempt / First canvas result / Later results / Display-only canvas | `A2uiCanvasTest` (CSP first); manual on device |
 | Scrolling past a reorder list / Accessible alternative | manual (grip-only drag, long-press placement, arrows and accessibility actions) |
 | Mixed history | by construction (pi-ui path unchanged; Gen components reuse `GenBlockView`); manual |
+
+## Task 5.3 follow-up (2026-12-19)
+
+`A2uiGalleryScreenshotTest` (app androidTest, opt-in with `-e gallery yes`) renders all 32 golden fixtures interactively in light and dark at the window width; run on the Galaxy A35 at 412 dp and 840 dp (64 screenshots each). Review found and fixed: Tabs drew nothing (pia-occ, a2ui-compose files nested `tabs[].child` references under their own paths) and a Timer far in the future read "1596526:40" (now h:mm:ss under a day, the end date beyond). PeoplePick shows its search field only where agent functions are reachable, which the standalone preview is not; that is by design.
