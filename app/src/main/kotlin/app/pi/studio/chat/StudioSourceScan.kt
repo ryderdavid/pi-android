@@ -57,6 +57,16 @@ internal object StudioSourceScan {
         return renumberIfClashing(dedupe(blocks.flatMap { it.items }))
     }
 
+    /**
+     * Cheap check for the composer's Sources chip: some answer has a `pi-ui` sources block. A false
+     * positive only shows a chip that opens an empty list; [conversationSources] does the real parse.
+     */
+    fun mayHaveSources(transcript: List<TranscriptItem>): Boolean = transcript.any {
+        it is AssistantText && it.text.contains(GEN_UI_FENCE_LANGUAGE) && SOURCES_TYPE.containsMatchIn(it.text)
+    }
+
+    private val SOURCES_TYPE = Regex("\"type\"\\s*:\\s*\"sources\"")
+
     fun renumberIfClashing(sources: List<GenSource>): List<GenSource> =
         if (sources.map { it.n }.distinct().size == sources.size) sources
         else sources.mapIndexed { index, source -> source.copy(n = index + 1) }

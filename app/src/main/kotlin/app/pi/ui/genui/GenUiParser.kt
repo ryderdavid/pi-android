@@ -40,7 +40,7 @@ fun parseGenBlock(body: String, closed: Boolean): GenParse {
 
 /** Every `type` the grammar knows. */
 val GEN_BLOCK_TYPES: Set<String> =
-    setOf("comparison", "steps", "choice", "chart", "flow", "sketch", "brief", "sources")
+    setOf("comparison", "steps", "choice", "chart", "flow", "sketch", "brief", "sources", "move")
 
 /** The limits of the contract, plus bounds for the lists it does not name. */
 object GenLimits {
@@ -108,6 +108,7 @@ private fun parseClosed(body: String): GenParse {
             "sketch" -> sketch(obj)
             "brief" -> brief(obj)
             "sources" -> sources(obj)
+            "move" -> move(obj)
             else -> return GenParse.Failed("Unknown type \"${clip(type, 40)}\"")
         }
         GenParse.Ok(block)
@@ -289,6 +290,16 @@ private fun sources(o: JsonObject): GenBlock.Sources {
     }
     if (items.isEmpty()) fail("\"items\" is empty")
     return GenBlock.Sources(optTitle(o), items)
+}
+
+private fun move(o: JsonObject): GenBlock.Move {
+    val project = requireString(o, "project", "project").let { clean(it, GenLimits.TITLE_CHARS) }.trim()
+    if (project.isEmpty()) fail("\"project\" is empty")
+    return GenBlock.Move(
+        title = optTitle(o),
+        project = project,
+        reason = optString(o, "reason")?.let { clean(it, GenLimits.TEXT_CHARS) }?.takeIf { it.isNotBlank() },
+    )
 }
 
 // ------------------------------------------------------------------ field readers

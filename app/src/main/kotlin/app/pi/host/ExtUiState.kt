@@ -60,6 +60,9 @@ data class ExtWorking(
     val intervalMs: Long? = null,
 )
 
+/** The status key of Idea mode (`pi-android-bridge/idea.ts` IDEA_STATUS). */
+const val IDEA_STATUS_KEY = "idea"
+
 data class ExtUiState(
     val statuses: List<ExtStatus> = emptyList(),
     val widgets: List<ExtPanel> = emptyList(),
@@ -82,6 +85,15 @@ data class ExtUiState(
     /** 终端响铃（BEL `\x07` / OSC 通知）单调计数，用于触发原生提示音。 */
     val bellSeq: Long = 0L,
 ) {
+    /**
+     * Idea mode (openspec unify-chat-into-idea-mode): the `idea` status Idea mode's extension publishes,
+     * `on` or `off`. Null when the host has no Idea mode, which hides the composer's bulb.
+     */
+    val ideaMode: Boolean? get() = statuses.firstOrNull { it.key == IDEA_STATUS_KEY }?.text?.let { it == "on" }
+
+    /** The statuses the status strip shows: Idea mode has its own control in the composer. */
+    val visibleStatuses: List<ExtStatus> get() = statuses.filterNot { it.key == IDEA_STATUS_KEY }
+
     /** 当前最顶层、可见、且为拦截型（非 nonCapturing）的 custom 表面。 */
     val custom: ExtCustom? get() = customStack.lastOrNull { !it.hidden && !it.nonCapturing }
 
@@ -122,7 +134,22 @@ class ExtUiReducer {
     private val widgetPlacement = HashMap<String, String?>()
     private val slotSurface = HashMap<String, String>()
 
+    /**
+     * Replaces the statuses with those of a host snapshot (`state.extensionStatuses`). A client that
+     * resynchronises from a snapshot missed the `ui.status` events; without this Idea mode would vanish.
+     * Returns the new state, or null when nothing changed or the snapshot predates the field.
+     */
+    @Synchronized
+    fun restoreStatuses(snapshot: JsonElement?): ExtUiState? {
+        val map = snapshot as? JsonObject ?: return null
+        val restored = map.mapNotNull { (key, value) -> str(value)?.takeIf { it.isNotBlank() }?.let { ExtStatus(key, it) } }
+        if (restored == state.statuses) return null
+        state = state.copy(statuses = restored)
+        return state
+    }
+
     /** 返回应用后的状态；这条事件与扩展 UI 无关或没有可见变化时返回 null。 */
+    @Synchronized
     fun apply(name: String, data: JsonElement?): ExtUiState? {
         val d = data as? JsonObject ?: return null
         val before = state

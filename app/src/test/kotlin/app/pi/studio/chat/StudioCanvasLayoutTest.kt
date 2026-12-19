@@ -7,13 +7,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StudioCanvasLayoutTest {
-    /** Fold 8: cover 392 dp keeps the sheets, unfolded 756 dp gets the pane, Code never does. */
-    @Test fun paneOnlyWhenUnfoldedInChat() {
-        assertFalse(StudioCanvasLayout.wide(392, chat = true))
-        assertFalse(StudioCanvasLayout.wide(600, chat = true))
-        assertTrue(StudioCanvasLayout.wide(640, chat = true))
-        assertTrue(StudioCanvasLayout.wide(756, chat = true))
-        assertFalse(StudioCanvasLayout.wide(756, chat = false))
+    /** Fold 8: cover 392 dp keeps the sheets, unfolded 756 dp gets the pane, only with Idea mode on. */
+    @Test fun paneOnlyWhenUnfoldedWithIdeaMode() {
+        assertFalse(StudioCanvasLayout.wide(392, idea = true))
+        assertFalse(StudioCanvasLayout.wide(600, idea = true))
+        assertTrue(StudioCanvasLayout.wide(640, idea = true))
+        assertTrue(StudioCanvasLayout.wide(756, idea = true))
+        assertFalse(StudioCanvasLayout.wide(756, idea = false))
     }
 
     /** `O-Canvas`: 756 wide leaves the 378 conversation column and a 366 pane after its 12 gap. */

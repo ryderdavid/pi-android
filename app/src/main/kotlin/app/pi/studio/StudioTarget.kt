@@ -19,6 +19,7 @@ import app.pi.i18n.tr
 import app.pi.remote.Workspace
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.switchStudio
+import app.pi.studio.chat.inStudioScratch
 import kotlinx.coroutines.*
 
 @Composable
@@ -65,17 +66,19 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
             if(ok) onDismiss() else error=true
         }
     }
-    fun connect(chat: Boolean) {
-        if (chat && vm.isTurnRunning()) { error = true; return }
+    fun connect(scratch: Boolean) {
+        if (scratch && vm.isTurnRunning()) { error = true; return }
         busy = true
         error = false
-        val profile = StudioProfile(origin, token(), CHAT_WORKSPACE)
+        val profile = StudioProfile(origin, token(), SCRATCH_WORKSPACE)
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val api = profile.api()
                     api.health()
-                    if (chat) null else api.workspaces().filter { it.id != CHAT_WORKSPACE }
+                    // Scratch first, then the projects; an older daemon still calls Scratch "Knowledge".
+                    if (scratch) null else api.workspaces().map { if (it.id == SCRATCH_WORKSPACE) it.copy(name = projectLabel(it.id)) else it }
+                        .sortedBy { if (it.id == SCRATCH_WORKSPACE) 0 else 1 }
                 }
             }
             busy = false
@@ -83,11 +86,11 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
             // Class name only: the message can carry the endpoint.
             result.exceptionOrNull()?.let { android.util.Log.w("PiStudio", "connect failed: " + it.javaClass.simpleName) }
             if (result.isSuccess) {
-                if (chat) switch(profile) else options = result.getOrNull()
+                if (scratch) switch(profile) else options = result.getOrNull()
             }
         }
     }
-    // Chat's folder on the computer, relative to its code folder. Empty keeps Chat read-only.
+    // Scratch's folder on the computer, relative to its code folder. Empty uses the daemon's default.
     var chatFolder by remember { mutableStateOf("") }
     var savedChatFolder by remember { mutableStateOf<String?>(null) }
     fun saveChatFolder() {
@@ -109,8 +112,8 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
             if (result.isFailure) { error = true; return@launch }
             savedChatFolder = folder
             chatFolder = folder
-            // The computer ended the old Chat session; attach to the new one right away.
-            if (active && settings.chat) switch(StudioProfile(profile.endpoint, profile.token, CHAT_WORKSPACE))
+            // The computer ended the old Scratch session; attach to the new one right away.
+            if (active && vm.inStudioScratch()) switch(StudioProfile(profile.endpoint, profile.token, SCRATCH_WORKSPACE))
         }
     }
     LaunchedEffect(Unit) {
@@ -133,12 +136,12 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
     val palette = PiTheme.palette
     PiDialog(onDismissRequest = { if (!busy) onDismiss() }) {
         val folders = options
-        PiDialogTitle(if (folders == null) tr("本地电脑", "Local computer") else tr("选择项目文件夹", "Choose a project folder"))
+        PiDialogTitle(if (folders == null) tr("本地电脑", "Local computer") else tr("选择文件夹", "Choose a folder"))
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
             if (folders == null) {
-                PiDialogBody(tr("通过 Tailscale 连接。聊天无需选择文件夹。",
-                    "Connect over Tailscale. Chat needs no project folder."))
+                PiDialogBody(tr("通过 Tailscale 连接。Scratch 无需选择项目文件夹。",
+                    "Connect over Tailscale. Scratch needs no project folder."))
                 PiTextField(origin, { origin = it.trim(); error = false }, Modifier.fillMaxWidth(),
                     label = tr("Studio 网址", "Studio URL"), enabled = !busy,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
@@ -147,25 +150,25 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
                     placeholder = if (stored?.endpoint == origin) tr("已保存密钥", "Saved token") else "",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     visualTransformation = PasswordVisualTransformation())
-                if (!settings.chat) PiPrimaryButton(tr("连接并开始聊天", "Connect and start chatting"), { connect(true) },
+                if (!(active && vm.inStudioScratch())) PiPrimaryButton(tr("连接并打开 Scratch", "Connect and open Scratch"), { connect(true) },
                     Modifier.fillMaxWidth(), enabled = canConnect, leadingIcon = PiIcons.Lightbulb)
-                PiSecondaryButton(tr("选择项目文件夹", "Choose project folder"), { connect(false) },
+                PiSecondaryButton(tr("选择文件夹", "Choose a folder"), { connect(false) },
                     Modifier.fillMaxWidth(), enabled = canConnect, leadingIcon = PiIcons.Folder)
                 if (stored != null) PiSecondaryButton(
-                    tr("代码默认文件夹：", "Code opens in: ") + (defaultCode?.let { projectLabel(it) } ?: tr("上次使用的项目", "last project used")),
+                    tr("首选项目：", "Suggested project: ") + (defaultCode?.let { projectLabel(it) } ?: tr("上次使用的项目", "last project used")),
                     { pickingDefault = true; connect(false) }, Modifier.fillMaxWidth(), enabled = canConnect)
                 if (savedChatFolder != null) {
                     PiTextField(chatFolder, { chatFolder = it; error = false }, Modifier.fillMaxWidth(),
-                        label = tr("聊天文件夹", "Chat folder"), enabled = !busy,
-                        placeholder = tr("留空：聊天只读", "Empty: Chat is read-only"),
+                        label = tr("Scratch 文件夹", "Scratch folder"), enabled = !busy,
+                        placeholder = tr("留空：使用默认文件夹", "Empty: the default folder"),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                    PiDialogBody(tr("位于电脑代码文件夹内。设置后，聊天可以使用工具、写笔记和保存文件。",
-                        "Inside the code folder on your computer. With a folder set, Chat can use tools, write notes and save files there."))
-                    if (chatFolder.trim().trim('/') != savedChatFolder) PiSecondaryButton(tr("保存聊天文件夹", "Save Chat folder"),
+                    PiDialogBody(tr("位于电脑代码文件夹内。Scratch 会话在这里运行；其中的 .pi/settings.json 决定 Scratch 使用的模型。",
+                        "Inside the code folder on your computer. Scratch conversations run here, and its .pi/settings.json sets the model Scratch starts with."))
+                    if (chatFolder.trim().trim('/') != savedChatFolder) PiSecondaryButton(tr("保存 Scratch 文件夹", "Save Scratch folder"),
                         { saveChatFolder() }, Modifier.fillMaxWidth(), enabled = !busy)
                 }
             } else {
-                PiDialogBody(if (pickingDefault) tr("切换到代码模式时在此文件夹中打开。","Code will open in this folder when you switch to it.")
+                PiDialogBody(if (pickingDefault) tr("选择文件夹时首先推荐这个项目。","This project is suggested first when you choose a folder.")
                     else tr("Pi 将在所选的电脑文件夹中运行。","Pi will start in this folder on your computer."))
                 if (pickingDefault) PiCardGroupRow(PiCardGroupPosition.of(0, 1), Modifier.fillMaxWidth(), enabled = !busy,
                     onClick = { settings.defaultCodeWorkspace = null; defaultCode = null; pickingDefault = false; options = null }) {
@@ -173,7 +176,7 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
                         color = if (defaultCode == null) palette.accent else palette.text)
                 }
                 PiSearchField(filter, { filter = it }, tr("查找文件夹", "Find a folder"), Modifier.fillMaxWidth())
-                val matches = folders.filter { it.name.contains(filter, ignoreCase = true) }
+                val matches = folders.filter { it.name.contains(filter, ignoreCase = true) && !(pickingDefault && it.id == SCRATCH_WORKSPACE) }
                 if (matches.isEmpty()) PiDialogBody(tr("没有匹配的文件夹","No matching folders"))
                 Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.composerChipGap)) {
                     matches.forEachIndexed { index, workspace ->

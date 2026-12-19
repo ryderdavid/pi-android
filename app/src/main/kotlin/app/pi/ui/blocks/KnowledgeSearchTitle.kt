@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** The Chat workspace's one tool (`pi-remote-daemon/src/knowledge-extension.mjs`). */
+/** The research tool every Mac Studio session has (`pi-remote-daemon/src/idea-extension.mjs`). */
 internal const val KNOWLEDGE_SEARCH_TOOL = "knowledge_search"
 
 /**

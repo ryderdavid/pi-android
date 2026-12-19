@@ -75,7 +75,7 @@ sealed interface GenBlock {
         )
     }
 
-    /** The only block that can leave Chat: a build brief the user may start in Code. */
+    /** A build brief the owner may set up as an OpenSpec change. */
     data class Brief(
         override val title: String?,
         val repo: String?,
@@ -87,6 +87,12 @@ sealed interface GenBlock {
     ) : GenBlock
 
     data class Sources(override val title: String?, val items: List<GenSource>) : GenBlock
+
+    /**
+     * Scratch only (openspec unify-chat-into-idea-mode D6): an offer to continue this conversation
+     * in [project], one of the Mac's project folders. Nothing moves until the owner taps.
+     */
+    data class Move(override val title: String?, val project: String, val reason: String?) : GenBlock
 }
 
 @Immutable
@@ -128,8 +134,19 @@ interface GenUiHost {
     fun openCitation(n: Int) {}
     /** Show every source of the current answer (bottom sheet on the cover screen, side pane unfolded). */
     fun showSources(sources: List<GenSource>) {}
-    /** Begin the consent flow that turns [brief] into a Code session. Must never write anything by itself. */
+    /** Begin the consent flow that sets [brief] up as an OpenSpec change. Must never write anything by itself. */
     fun startInCode(brief: GenBlock.Brief) {}
+    /**
+     * The workspace a move block for [project] continues in: an available project of the Mac while this
+     * conversation is in Scratch. Null otherwise, and the block is then read-only.
+     */
+    fun moveTarget(project: String): String? = null
+    /** True while this conversation is in Scratch and the Mac's projects are known: move blocks can act. */
+    val canMove: Boolean get() = false
+    /** Copy this Scratch conversation into [workspaceId] and open the copy there. Only a tap calls this. */
+    fun moveToProject(workspaceId: String) {}
+    /** Open the copy a move made ([sessionFile] in [workspaceId]), from the note left in the original. */
+    fun openMovedCopy(workspaceId: String, sessionFile: String) {}
     /** True when a side canvas exists (unfolded). Blocks then show an "in canvas" affordance. */
     val hasCanvas: Boolean get() = false
     /** Open [block] large: side canvas unfolded, full-height sheet otherwise. */

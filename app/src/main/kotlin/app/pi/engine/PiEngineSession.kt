@@ -484,6 +484,7 @@ class PiEngineSession(
             process.onSnapshot = { state ->
                 client.failPending("Studio replay expired")
                 commands.stateStore.offer(state)
+                extUiReducer.restoreStatuses(state["extensionStatuses"])?.let { _extUi.value = it }
                 val entries = (state["messages"] as? JsonArray).orEmpty().map { message ->
                     JsonObject(mapOf("type" to JsonPrimitive("message"), "message" to message))
                 }

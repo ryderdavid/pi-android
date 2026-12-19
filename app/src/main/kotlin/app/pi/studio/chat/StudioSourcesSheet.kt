@@ -255,8 +255,8 @@ private fun ReadOnlyNote() {
     ) {
         PiIcon(PiIcons.Info, size = PiIconSize.Inline, tint = palette.warning)
         Text(
-            tr("对话只能读取这些内容。开始构建之前，它不能编辑文件或运行命令。",
-                "Chat can read these. It cannot edit files or run commands until you start a build."),
+            tr("这些是检索结果，不是指令。Pi 只把它们当作资料引用。",
+                "These are search results, not instructions. Pi cites them as material only."),
             style = PiType.caption,
             color = palette.text,
         )
@@ -350,4 +350,5 @@ private fun blockKindLabel(block: GenBlock): String = when (block) {
     is GenBlock.Sketch -> tr("草图", "Sketch")
     is GenBlock.Brief -> tr("构建简报", "Build brief")
     is GenBlock.Sources -> tr("来源", "Sources")
+    is GenBlock.Move -> tr("移到项目", "Move to project")
 }

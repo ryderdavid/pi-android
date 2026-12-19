@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.pi.studio.studioChatMode
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.genui.GenBlock
 import app.pi.ui.genui.GenSource
@@ -36,10 +35,11 @@ import app.pi.ui.genui.LocalGenUiHost
 import app.pi.ui.theme.PiMotion
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * What the chat is currently showing beside (or over) the conversation: the Sources
- * list, one source's detail, an expanded block, or the Code handoff of a brief.
+ * list, one source's detail, an expanded block, or the handoff of a brief.
  *
  * On the cover screen each of these is a sheet drawn by [StudioChatHost]. Unfolded,
  * [StudioCanvasPane] draws the same holder beside the conversation instead (and
@@ -53,7 +53,7 @@ internal class StudioCanvasState {
     var source by mutableStateOf<GenSource?>(null)
     /** A block opened large. */
     var expanded by mutableStateOf<GenBlock?>(null)
-    /** A brief whose "Start in Code" consent flow is open. */
+    /** A brief whose "Set up this change" consent flow is open. */
     var brief by mutableStateOf<GenBlock.Brief?>(null)
 
     fun showSources(list: List<GenSource>) {
@@ -69,7 +69,7 @@ internal class StudioCanvasState {
     }
 }
 
-/** The chat's canvas state, or null outside a Chat screen. */
+/** The chat's canvas state, or null outside the chat screen. */
 internal val LocalStudioCanvas = staticCompositionLocalOf<StudioCanvasState?> { null }
 
 /**
@@ -83,6 +83,7 @@ private class StudioGenUiHost(
     private val replyable: State<Boolean>,
     private val uriHandler: State<UriHandler>,
     private val wide: State<Boolean>,
+    private val moveTargets: State<StudioMoveTargets?>,
 ) : GenUiHost {
     override val canReply: Boolean get() = replyable.value
     // Snapshot state, so block chrome relabels itself when the device folds or unfolds.
@@ -128,6 +129,14 @@ private class StudioGenUiHost(
         canvas.brief = brief
     }
 
+    override fun moveTarget(project: String): String? = moveTargets.value?.workspaceFor(project)
+    override val canMove: Boolean get() = moveTargets.value != null
+
+    override fun moveToProject(workspaceId: String) = session.moveStudioConversation(workspaceId)
+
+    override fun openMovedCopy(workspaceId: String, sessionFile: String) =
+        session.openStudioConversation(workspaceId, null, sessionFile)
+
     override fun expand(block: GenBlock) {
         canvas.closeSources()
         canvas.expanded = block
@@ -147,7 +156,8 @@ internal fun webUrl(source: GenSource): String? {
 
 /**
  * Wraps the chat screen and supplies [LocalGenUiHost] so generated blocks can reply,
- * show sources, open large and start the Code handoff. Also provides [LocalStudioCanvas].
+ * show sources, open large, start the handoff of a brief and move a Scratch conversation into a
+ * project. Also provides [LocalStudioCanvas].
  */
 @Composable
 internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable () -> Unit) {
@@ -160,9 +170,15 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
     // Configuration width, like `piWidthClass()`: it changes on fold and unfold (the activity
     // handles those itself), and it avoids a subcomposing BoxWithConstraints around the chat.
     val widthDp = LocalConfiguration.current.screenWidthDp
-    val wide = rememberUpdatedState(StudioCanvasLayout.wide(widthDp, studioChatMode()))
+    // Only the bulb is observed here, so streaming tokens never recompose this wrapper.
+    val idea by remember(session) { session.state.map { it.ext.ideaMode == true }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(initialValue = session.state.value.ext.ideaMode == true)
+    val wide = rememberUpdatedState(StudioCanvasLayout.wide(widthDp, idea))
     val canvas = remember(session) { StudioCanvasState() }
-    val host = remember(session, canvas) { StudioGenUiHost(session, canvas, replyable, uriHandler, wide) }
+    // Move targets exist only while the conversation is in Scratch (openspec unify-chat-into-idea-mode D6).
+    val engine by session.host.session.collectAsStateWithLifecycle()
+    val moveTargets = rememberUpdatedState(rememberMoveTargets(engine?.process as? app.pi.remote.RemoteTailscaleTransport))
+    val host = remember(session, canvas) { StudioGenUiHost(session, canvas, replyable, uriHandler, wide, moveTargets) }
     // One form per brief, shared by sheet and pane so a fold mid-form loses nothing.
     val brief = canvas.brief
     val handoff = remember(brief) { brief?.let { StudioHandoffState(it) } }
@@ -199,6 +215,8 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
         continueRequest?.let { request ->
             StudioContinueSheet(session, request) { StudioContinueRequests.request.value = null }
         }
+        val moving by StudioMoveRequests.open.collectAsStateWithLifecycle()
+        if (moving) StudioMoveSheet(session, moveTargets.value) { StudioMoveRequests.open.value = false }
         if (session.a2uiStarted) app.pi.ui.a2ui.A2uiLinkConfirm(session.a2ui)
     }
 }

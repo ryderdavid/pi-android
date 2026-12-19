@@ -5,7 +5,6 @@ import app.pi.remote.Workspace
 import app.pi.session.SessionLibrary
 import app.pi.session.SessionListQuery
 import app.pi.session.SessionScope
-import app.pi.studio.chat.CHAT_WORKSPACE
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -15,7 +14,7 @@ import java.io.File
 class StudioWorkspaceIndexTest {
     private val index = StudioWorkspaceIndex(
         listOf(
-            Workspace(CHAT_WORKSPACE, "Knowledge", "/Users/r/.pi/knowledge"),
+            Workspace(SCRATCH_WORKSPACE, "Knowledge", "/Users/r/.pi/knowledge"),
             Workspace("repo:pi-android", "pi-android", "/Users/r/Code/pi-android"),
             Workspace("repo:thought-catalog", "thought-catalog", "/Users/r/Code/thought-catalog/"),
             Workspace("worktree:pi-android:dock", "pi-android / dock", "/Users/r/Code/pi-android/.worktrees/dock"),
@@ -23,23 +22,23 @@ class StudioWorkspaceIndexTest {
     )
 
     @Test fun exactFolderMatches() {
-        assertEquals("repo:pi-android", index.workspaceFor("/Users/r/Code/pi-android", chatEngine = false))
-        assertEquals("worktree:pi-android:dock", index.workspaceFor("/Users/r/Code/pi-android/.worktrees/dock", chatEngine = false))
+        assertEquals("repo:pi-android", index.workspaceFor("/Users/r/Code/pi-android", scratchEngine = false))
+        assertEquals("worktree:pi-android:dock", index.workspaceFor("/Users/r/Code/pi-android/.worktrees/dock", scratchEngine = false))
     }
 
     @Test fun trailingSlashesDoNotMatter() {
-        assertEquals("repo:thought-catalog", index.workspaceFor("/Users/r/Code/thought-catalog", chatEngine = false))
-        assertEquals("repo:pi-android", index.workspaceFor("/Users/r/Code/pi-android/", chatEngine = false))
+        assertEquals("repo:thought-catalog", index.workspaceFor("/Users/r/Code/thought-catalog", scratchEngine = false))
+        assertEquals("repo:pi-android", index.workspaceFor("/Users/r/Code/pi-android/", scratchEngine = false))
     }
 
     @Test fun subFoldersAndUnknownFoldersAreUnavailable() {
-        assertNull(index.workspaceFor("/Users/r/Code/pi-android/app", chatEngine = false))
-        assertNull(index.workspaceFor("/Users/r/Code/old-experiment", chatEngine = false))
+        assertNull(index.workspaceFor("/Users/r/Code/pi-android/app", scratchEngine = false))
+        assertNull(index.workspaceFor("/Users/r/Code/old-experiment", scratchEngine = false))
     }
 
     @Test fun everyChatEngineRowIsChat() {
-        assertEquals(CHAT_WORKSPACE, index.workspaceFor("/Users/r/Code/HomeAgentic/PiChat", chatEngine = true))
-        assertEquals(CHAT_WORKSPACE, index.workspaceFor("/Users/r/.pi/knowledge", chatEngine = true))
+        assertEquals(SCRATCH_WORKSPACE, index.workspaceFor("/Users/r/Code/HomeAgentic/PiChat", scratchEngine = true))
+        assertEquals(SCRATCH_WORKSPACE, index.workspaceFor("/Users/r/.pi/knowledge", scratchEngine = true))
     }
 
     @Test fun namesComeFromTheDaemon() {

@@ -685,13 +685,14 @@ internal fun PiSessionViewModel.bootImpl(
             is PiEngineHost.Boot.Ready -> {
                 if (useStudio) {
                     attach(boot.session)
-                    // Have the other mode's session connected and waiting, so the first switch is instant too.
+                    // Have Scratch (from a project) or the last project (from Scratch) connected and waiting,
+                    // so the first switch between them is instant too.
                     withContext(Dispatchers.IO) {
                         runCatching {
                             val studio = app.pi.studio.StudioSettings(getApplication<Application>())
                             val current = studio.load() ?: return@runCatching
-                            val other = if (current.workspace == app.pi.studio.chat.CHAT_WORKSPACE) studio.codeStartWorkspace
-                                else app.pi.studio.chat.CHAT_WORKSPACE
+                            val other = if (current.workspace == app.pi.studio.SCRATCH_WORKSPACE) studio.codeStartWorkspace
+                                else app.pi.studio.SCRATCH_WORKSPACE
                             if (other != null) host.preloadStudio(app.pi.studio.StudioProfile(current.endpoint, current.token, other))
                         }
                     }

@@ -350,4 +350,21 @@ class GenUiParserTest {
         assertEquals("-1.05", formatGenNumber(-1.05))
         assertEquals("40", formatGenNumber(40.0))
     }
+
+    // ------------------------------------------------------------ move (unify-chat-into-idea-mode 7.4)
+
+    @Test fun moveOffer() {
+        val b = ok<GenBlock.Move>("""{"type":"move","project":"  reader ","reason":"We are planning its search screen."}""")
+        assertEquals("reader", b.project)
+        assertEquals("We are planning its search screen.", b.reason)
+        assertNull(b.title)
+        assertNull(ok<GenBlock.Move>("""{"type":"move","project":"reader","reason":"  "}""").reason)
+        assertEquals("move", sniffGenType("""{"type":"move","pro"""))
+    }
+
+    @Test fun moveNeedsAProject() {
+        assertTrue(failed("""{"type":"move"}""").contains("project"))
+        assertTrue(failed("""{"type":"move","project":"   "}""").contains("empty"))
+        assertTrue(failed("""{"type":"move","project":3}""").contains("project"))
+    }
 }

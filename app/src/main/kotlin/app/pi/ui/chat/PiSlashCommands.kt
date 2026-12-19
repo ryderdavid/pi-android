@@ -70,8 +70,11 @@ enum class ChatAction {
     /** pi 有这个命令，这个客户端做不了：点一下说明原因（[UNSUPPORTED_BUILTIN_REASONS]），不假装。 */
     Unsupported,
 
-    /** Mac Studio: continue an existing OpenSpec change in a fresh session (Chat or Code). */
+    /** Mac Studio: continue an existing OpenSpec change in a fresh session. */
     ContinueChange,
+
+    /** Mac Studio, in Scratch: copy this conversation into a project and continue there. */
+    MoveToProject,
 }
 
 /** Palette grouping. Mirrors the `source` field of `RpcSlashCommand`. */

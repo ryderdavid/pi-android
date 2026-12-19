@@ -138,6 +138,14 @@ class StudioApi internal constructor(
         }.toString().toRequestBody("application/json".toMediaType())
         return StudioSession(execute(request("api","v1","sessions").post(body)).text("sessionId"), Long.MAX_VALUE)
     }
+    /**
+     * Copies the Scratch conversation in [session] into [workspace] (unify-chat-into-idea-mode D6) and
+     * returns the copy's file there; the original stays in Scratch. 409 while a turn runs.
+     */
+    fun move(session: String, workspace: String): String {
+        val body = buildJsonObject { put("workspaceId",workspace) }.toString().toRequestBody("application/json".toMediaType())
+        return execute(request("api","v1","sessions",session,"move").post(body)).text("sessionFile")
+    }
     internal fun history(session: String) = execute(request("api","v1","sessions",session,"history"))
     internal fun socket(session: String, cursor: Long) =
         request("ws","v1","sessions",session,query=mapOf("afterSeq" to cursor.toString())).build()

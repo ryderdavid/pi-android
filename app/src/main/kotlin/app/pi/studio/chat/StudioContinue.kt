@@ -190,8 +190,8 @@ internal fun handoffMessage(failure: StudioControlFailure, change: String, creat
     StudioControlFailure.Conflict -> when {
         continuing -> tr("预览之后这个变更或仓库有变化。请重新预览。", "The change or the repository changed after the preview. Preview again.")
         creating -> tr("预览之后对话或仓库有变化。请重新预览。", "The conversation or the repository changed after the preview. Preview again.")
-        else -> tr("这个仓库里已有同名的变更或文件夹，或者对话还在回答。换一个变更名称，或稍后再试。",
-            "A change or folder with that name already exists, or Chat is still answering. Pick another change name, or wait.")
+        else -> tr("这个仓库里已有同名的变更或文件夹，或者 Pi 还在回答。换一个变更名称，或稍后再试。",
+            "A change or folder with that name already exists, or Pi is still answering. Pick another change name, or wait.")
     }
     StudioControlFailure.Exists -> tr("这个仓库里已有变更 $change。请继续它，而不是新建。", "The change $change already exists here. Continue it instead.")
     StudioControlFailure.NoChange -> tr("这个项目里没有变更 $change。", "This project has no change named $change.")
@@ -202,7 +202,7 @@ internal fun handoffMessage(failure: StudioControlFailure, change: String, creat
     StudioControlFailure.Missing -> if (continuing) {
         tr("电脑上已找不到这个会话。请重新打开它再试。", "Your computer no longer has this session open. Reopen it and try again.")
     } else {
-        tr("电脑上已找不到这段对话。请重新打开对话再试。", "Your computer no longer has this chat open. Reopen Chat and try again.")
+        tr("电脑上已找不到这段对话。请重新打开对话再试。", "Your computer no longer has this conversation open. Reopen it and try again.")
     }
     StudioControlFailure.TooMany -> tr("等待中的预览太多。请十分钟后再试。", "Too many previews are waiting. Try again in ten minutes.")
     StudioControlFailure.Invalid -> tr("请检查项目和变更名称。", "Check the project and the change name.")

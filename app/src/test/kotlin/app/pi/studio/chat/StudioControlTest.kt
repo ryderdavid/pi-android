@@ -123,8 +123,10 @@ class StudioControlTest {
         assertFalse(StudioControlJson.validRepo("a..b"))
         assertFalse(StudioControlJson.validRepo("x.git"))
         assertFalse(StudioControlJson.validRepo(".hidden"))
-        assertTrue(StudioControlJson.validChatSession("sess_knowledge_abc-1"))
-        assertFalse(StudioControlJson.validChatSession("sess_repo_abc"))
+        assertTrue(StudioControlJson.validSourceSession("sess_knowledge_abc-1"))
+        assertTrue(StudioControlJson.validSourceSession("sess_1f2e"))
+        assertFalse(StudioControlJson.validSourceSession("sess_../x"))
+        assertFalse(StudioControlJson.validSourceSession("knowledge"))
         assertTrue(StudioControlJson.validBriefingId(id1))
         assertFalse(StudioControlJson.validBriefingId("hb_../x"))
     }
