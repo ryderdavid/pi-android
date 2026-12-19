@@ -130,6 +130,10 @@ Rollback: `tailscale serve --bg --https=8455 http://127.0.0.1:<previous port>`, 
 
 The first rollout with `rollout.sh`: `com.pi.remote-daemon.roll32` on 4182 runs `~/.local/share/pi-remote-daemon/releases/bb608722c85c` (live-session listing, open-on-file, handover, adoption). It relays to roll31 on 4181, which keeps the chain down to the login agent on 4173. The tailnet 8455 listener targets 4182 and `current` points at the release. roll24 to roll31 predate handover, so nothing moved automatically; they are listed by `rollout.sh status` as `legacy` and are retired only with the owner's approval (`retire --legacy`). Backup: `config.before32.json`.
 
+### Release a2fcc453 rollout (2026-12-18)
+
+`com.pi.remote-daemon.roll33` on 4183 runs `releases/a2fcc453c1a0`. It is the first rollout whose previous daemon (roll32) supports handover: an idle test session opened on roll32 moved to roll33 6 seconds after the deploy and kept its session ID through the tailnet. roll32 stays up because it relays to roll31 and the older chain. The tailnet 8455 listener targets 4183. Backup: `config.before33.json`.
+
 ### Deploy the daemon from a release
 
 The daemon reads files from its own tree every time it starts a Pi session: `app/src/main/assets/guest/sdk-host/host.bundle.mjs`, `pi-remote-daemon/src/knowledge-extension.mjs`, `docs/design/genui-library/catalog.json` and `pi-remote-daemon/scripts/fastmail-connect.py`. A daemon that runs from a working checkout therefore changes behaviour when someone switches branch or pulls, and every process in the relay chain picks up the same new files. Run launchd jobs from a release instead.
