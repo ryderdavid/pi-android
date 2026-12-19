@@ -55,6 +55,9 @@ Daemons from before this change lack the listing and the handover route. The new
 - D7 legacy rule as built: with `--legacy`, an old daemon stops when nothing is attached, even with idle sessions, because it can never hand them over. Their conversations stay on disk.
 - A request a client sent during the freeze is delivered once afterwards, but its reply is emitted before the client's resync snapshot, so the phone may report that one command as failed even though it ran. Rare; accepted.
 
+- First live move (roll32 → roll33, 2026-12-18): an idle session moved 6 s after the deploy; the same ID answered through the tailnet with its conversation open. The phone-attached part of task 5.1 (a replying session that moves after finishing, seen from the Fold8) is still to be checked.
+- Retirement counts sessions, not connections, for daemons with handover: the newer daemon's polling holds keep-alive connections to them, which would otherwise block retirement forever.
+
 ## Risks / Trade-offs
 
 - A session that never goes idle (always busy) stays on the old release → the script reports it; it moves when the owner next pauses.
