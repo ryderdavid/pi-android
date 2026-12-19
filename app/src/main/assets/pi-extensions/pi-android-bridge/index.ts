@@ -32,6 +32,7 @@ import {
 } from "./client.ts";
 import { registerIdeaMode } from "./idea.ts";
 import { IDEA_PROMPT } from "./idea-prompt.generated.ts";
+import { registerLocationTool } from "./location.ts";
 
 // Zero-dependency JSON Schema 7 builder (0 `anyOf` nodes, 0 typebox bundle overhead).
 const OPTIONAL_SCHEMA = Symbol("pi.optional");
@@ -503,6 +504,7 @@ async function usableCapabilitySet(): Promise<Set<string> | null> {
 export default async function (pi: ExtensionAPI) {
 	// Registered first and synchronously: no I/O, the prompt string is only read while Idea mode is on.
 	registerIdeaMode(pi, { defaultOn: false, prompt: () => IDEA_PROMPT });
+	registerLocationTool(pi);
 
 	const initial = (await loadInitialUsableCapabilities()) ?? (await usableCapabilitySet()) ?? new Set<string>();
 	let lastKnownUsable = new Set<string>(initial);

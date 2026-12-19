@@ -11,6 +11,7 @@ import { readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import { Type } from 'typebox'
 import { registerIdeaMode } from '../../app/src/main/assets/pi-extensions/pi-android-bridge/idea.ts'
+import { registerLocationTool } from '../../app/src/main/assets/pi-extensions/pi-android-bridge/location.ts'
 import { ideaPrompt } from './idea-prompt.mjs'
 import { a2uiInstructions } from './a2ui-catalog.ts'
 import { registerA2uiFunctions } from './a2ui-functions.ts'
@@ -99,6 +100,7 @@ export default function idea(pi) {
     defaultOn: inScratch,
     prompt: () => ideaPrompt({ surfaces: surfaceText(), research: true, web: webSetting, projects: inScratch ? projectNames() : null }),
   })
+  registerLocationTool(pi)
 
   const namespace = { name: 'knowledge', description: "The owner's notes, mail, calendar and web search" }
   const setup = Promise.resolve().then(() => {
