@@ -4,8 +4,8 @@
 
 - [x] 1.1 Idle detection per D2 (running, queued steer/follow-up, open PTY, 20 s quiet). Unit-test each condition and the prompt-just-sent race.
 - [x] 1.2 `POST /api/v1/sessions/:id/handover` and `/abort` on the owning daemon per D3, with freeze, recheck, stop and restart-on-abort. Test frozen frames are queued and replayed exactly once.
-- [ ] 1.3 Forward handover for relayed IDs to the previous daemon, with the existing PID/port check. Test a three-daemon chain.
-- [ ] 1.4 Start a session on a given file with an explicit session ID (extends D7 of the drawer change). Test ID reuse is refused while the ID is live elsewhere.
+- [x] 1.3 Forward handover for relayed IDs to the previous daemon, with the existing PID/port check. Test a three-daemon chain.
+- [x] 1.4 Start a session on a given file with an explicit session ID (extends D7 of the drawer change). Test ID reuse is refused while the ID is live elsewhere.
 
 ## 2. Migration and retirement
 
@@ -19,7 +19,7 @@
 
 ## 4. Rollout script and docs
 
-- [ ] 4.1 `scripts/rollout.sh` per D6, with a dry-run mode. Test in an isolated agent dir and ports against fixture daemons.
+- [x] 4.1 `scripts/rollout.sh` per D6, with a dry-run mode. Test in an isolated agent dir and ports against fixture daemons.
 - [x] 4.2 `--legacy` listing and approved retirement of pre-handover daemons per D7; never stops one with an attached client.
 - [x] 4.3 Replace the hand-run rolling steps in `docs/pi-studio.md` with the script, including rollback.
 

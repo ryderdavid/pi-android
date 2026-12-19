@@ -9,7 +9,7 @@
 
 - [x] 2.1 Remove the forced `currentFolderOnly` for Studio in `SessionLibraryRepository.library()` (delete the parameter if unused). Update `StudioSessionsTest`; verify Studio sends the query's scope.
 - [x] 2.2 Fetch and cache the Studio workspace list per drawer open; map row `cwd` to workspace id per D2. Unit-test exact match, trailing slash, `knowledge-sessions`, and unmatched folders.
-- [ ] 2.3 Label groups with workspace names, mark unavailable groups, order Current first then by recent activity, and count across groups. Verify with a fixture of three projects plus one unavailable folder.
+- [x] 2.3 Label groups with workspace names, mark unavailable groups, order Current first then by recent activity, and count across groups. Verify with a fixture of three projects plus one unavailable folder.
 
 ## 3. Daemon: live sessions (D6, D7)
 
@@ -27,11 +27,11 @@
 
 ## 5. Collapse state and filters
 
-- [ ] 5.1 Hoist collapse state to process lifetime keyed by `cwd`; verify it survives drawer close/reopen and Sessions↔Tree.
-- [ ] 5.2 Verify the Current/All pill, search and Named filter work across groups.
+- [x] 5.1 Hoist collapse state to process lifetime keyed by `cwd`; verify it survives drawer close/reopen and Sessions↔Tree.
+- [x] 5.2 Verify the Current/All pill, search and Named filter work across groups.
 
 ## 6. Verify and report
 
-- [ ] 6.1 Verify local (non-Studio) mode lists and opens sessions exactly as before.
+- [x] 6.1 Verify local (non-Studio) mode lists and opens sessions exactly as before.
 - [ ] 6.2 On the Fold8 against the Mac: sessions in two projects stay listed after switching; open a session from the other project; collapse persists. Capture screenshots.
 - [x] 6.3 Run `python3 tools/check-nested-comments.py && bash tools/check-android-apis.sh && node tools/check-i18n.mjs && node tools/check-startup-perf.mjs`, `./gradlew :app:testDebugUnitTest :protocol:test`, and `openspec validate list-all-studio-projects-in-sessions --strict`. Report results and CI status honestly.

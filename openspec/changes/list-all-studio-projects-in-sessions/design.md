@@ -70,6 +70,10 @@ The daemon already relays every frame between a client and its session process. 
 - Folder-to-workspace mapping and routing live in `studio/StudioWorkspaceIndex.kt` (pure, unit-tested). The Mac path of the session file is read through the current engine's library before the switch, because each Studio library maps paths privately.
 - Cross-workspace opening is `openSessionInWorkspace` in `studio/chat/StudioSessionSteps.kt`, reusing `switchStudioAwait`, `awaitAttached` and the same 600 ms settle as the Chat/Code switch.
 
+- Groups, labels, availability, ordering, counts, the Current filter, search grouping and the folding state are pure functions in `ui/screens/SessionGroups.kt`, tested on a four-project fixture (`SessionGroupsTest`). Search and Named are applied by the host; the drawer groups what comes back.
+- Task 6.1 (on-device mode unchanged) is verified by tests and review, not on a device: the local library sends the same `session.list` arguments as before (tested), local taps take the unchanged in-place path, the `session.abort` on leaving and the turn guard on switching still apply to local engines, and groups default to available.
+- Task 1.2 is superseded by D3: the app no longer loads a file into an existing process. The daemon's open-on-file was confirmed against roll32 on the Mac (one process per conversation, reused on a second open).
+
 ## Migration Plan
 
 None. Reverting restores current-folder-only listing.

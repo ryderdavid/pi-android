@@ -5,7 +5,8 @@ import { z } from 'zod'
 import { DEFAULT_CONFIRM_TOOLS } from './confirm-gate.ts'
 
 const home = homedir()
-export const configPath = join(home,'.config/pi-remote-daemon/config.json')
+// PI_DAEMON_CONFIG points a daemon at another config (tests of the rollout script).
+export const configPath = process.env.PI_DAEMON_CONFIG ?? join(home,'.config/pi-remote-daemon/config.json')
 const absolutePath = z.string().refine(value=>isAbsolute(value))
 export const schema = z.object({
   bindHost:z.literal('127.0.0.1').default('127.0.0.1'),

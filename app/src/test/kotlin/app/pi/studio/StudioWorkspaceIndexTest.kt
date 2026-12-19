@@ -76,6 +76,16 @@ class StudioWorkspaceIndexTest {
         assertEquals(SessionOpenRoute.NeedsNewerDaemon, sessionOpenRoute("repo:pi-android", "s1", "repo:other", a, null))
     }
 
+    @Test fun localListsSendTheSameRequestAsBefore() {
+        val local = SessionLibrary(File("/data/pi/agent"), "/root/.pi/agent", null, { null })
+        val args = local.listArgs(SessionListQuery(), refresh = false)
+        assertEquals(setOf("scope", "sortMode", "nameFilter", "query", "refresh", "groupByCwd"), args.keys)
+        assertEquals(JsonPrimitive("all"), args["scope"])
+        assertEquals(JsonPrimitive("threaded"), args["sortMode"])
+        assertEquals(JsonPrimitive("all"), args["nameFilter"])
+        assertEquals(JsonPrimitive(true), args["groupByCwd"])
+    }
+
     @Test fun studioListsHonourTheQueryScope() {
         val studio = SessionLibrary(File("unused"), "/studio/agent", null, { null }, listOf("knowledge-sessions"))
         assertEquals(JsonPrimitive("all"), studio.listArgs(SessionListQuery(), refresh = true)["scope"])
