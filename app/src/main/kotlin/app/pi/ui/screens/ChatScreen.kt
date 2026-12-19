@@ -1869,7 +1869,11 @@ internal fun ChatBody(
                 val stableOnJumpQuestion = remember { { forward: Boolean -> latestJumpPrompt.value(forward) } }
                 ChatTopBar(
                     engineLabel = session.engineLabel(state),
-                    sessionTitle = state.meta.sessionName?.takeIf { it.isNotBlank() },
+                    // Until Pi names the session, the first prompt stands in for "New Chat".
+                    sessionTitle = SessionTitles.header(
+                        state.meta.sessionName,
+                        if (state.meta.sessionName.isNullOrBlank()) state.transcript.firstNotNullOfOrNull { (it as? UserMessage)?.text } else null,
+                    ),
                     workspaceName = app.pi.studio.targetSubtitle(state.workspace.displayName.takeIf { it.isNotBlank() }),
                     extensionTitle = state.ext.title,
                     searchOpen = searchOpen,
