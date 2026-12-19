@@ -26,16 +26,17 @@ Remove `currentFolderOnly` from the Studio library construction (keep the parame
 
 On Studio, fetch the workspace list once per drawer open (off the main thread, cached for the drawer's lifetime, refreshed on pull/refresh) and build `canonical path → workspace id`. Map each row's `cwd`: exact path match first; `knowledge-sessions` rows map to `knowledge`. A `cwd` with no match marks its group unavailable. Paths are compared after normalising trailing slashes; no prefix guessing, so a sub-folder session is not attributed to a parent repo it was not started in. Group label prefers the workspace name, falling back to the existing short path.
 
-### D3. Route opening by workspace
+### D3. Switching attaches to a conversation, never reloads a busy process
 
-In `switchSessionImpl` (or a Studio-specific wrapper it delegates to): if not on Studio, or the row's workspace equals the current transport workspace, keep today's in-place `switchSession`. Otherwise:
+Revised after build 47. That build reused the phone's current or parked connection and called `switchSession` on it. Loading a file into a process that is replying aborts the reply (seen on the Fold8 at 22:26:35 to 22:26:53), and when the host refused instead, the owner saw "Pi is busy". `host.turnRunning` also misses turns that started before the app reattached, so a client-side guard is not reliable either.
 
-1. Refuse while a turn runs (`isTurnRunning()`), with the existing busy message.
-2. `switchStudioAwait` to the target workspace (new daemon session), then `awaitAttached`.
-3. In the newly attached engine, call `switchSession(path)` for the chosen file, then navigate to chat.
-4. On any failure, show an error; if the old session is gone, remain in the newly attached empty session rather than a dead one. The list is not cleared.
+Rule, evaluated by the app on tap:
 
-Reuse the generation counter already in `switchSessionImpl` so a second tap during the switch cancels the first. Unavailable groups never reach this path.
+1. Ask the daemon for its live sessions (D6). If one holds the tapped conversation file, attach to that session ID. No `switchSession`.
+2. Else, if the tapped file is in the current workspace and the current process reports idle in the same listing, `switchSession` in place (fast path).
+3. Else, start a new daemon session in the file's workspace with that conversation file (D7) and attach to it.
+
+The phone keeps at most one attached connection plus the existing parked one, and it parks or drops connections but never reuses them by loading another file. The build 47 "Pi is still working" guard and the parked-connection `switchSession` are removed. Unavailable folders keep their explanation. Failures leave the previous session attached and the list intact.
 
 ### D4. Collapse state
 
@@ -45,10 +46,20 @@ Hoist `collapsedGroups` into the session-list state holder (process lifetime, ke
 
 Current workspace group first, then by the newest `lastActivityAt` in each group; this matches local mode. The header count uses the filtered row total, not just the current group.
 
+### D6. Daemon tracks each process's conversation and turn state
+
+The daemon already relays every frame between a client and its session process. `Session` records `sessionFile` and `running` from the frames it sees: the host's initial state (`sessionFile`, `isStreaming`), session-switch and new-session results, and `agent_start` / `agent_end` / `agent_settled` events. It does not inject frames. `GET /api/v1/sessions` (authenticated, same policy as the other routes) returns `[{sessionId, workspaceId, sessionFile, running}]` for live sessions, including those answered by the previous-daemon relay where the previous process supports the route. Knowledge sessions keep their existing policy; the listing exposes no transcript content.
+
+### D7. Start a session process on a given conversation file
+
+`POST /api/v1/sessions` accepts an optional `sessionFile`. The daemon resolves it to a real path inside the agent's session folders for that workspace kind (`sessions` for Code, `knowledge-sessions` for Chat), refuses anything else, and refuses a file whose recorded cwd does not equal the workspace path. The host opens it through its existing `session.open` file selection. If a live process already holds the file, the daemon returns that session instead of starting a second one.
+
 ## Risks / Trade-offs
 
+- More live processes on the Mac → the existing `maxConcurrentSessions` cap applies; idle processes beyond it are closed oldest-first, never one that is running. A follow-up may add an idle timeout.
+
 - Larger first load on Macs with many sessions → `session.list` already streams progress and the drawer shows partial rows; keep the existing cancel-on-close.
-- Cross-workspace open costs a reconnect (seconds) → show the existing switching indicator; same-workspace opens stay instant.
+- Opening a conversation that is not live costs a process start (about a second on the Mac) → show "Opening…" during it; reattaching to a live one is immediate.
 - A session's `cwd` may differ from any workspace path (e.g. started in a sub-folder) → shown as unavailable rather than guessed; revisit if common.
 - `SessionsScreen.kt` overlaps `redesign-sessions-bottom-dock` → land one, rebase the other; no shared behavior conflicts.
 
