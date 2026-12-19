@@ -46,11 +46,15 @@ internal fun buildSessionGroups(
             groups += SessionGroup(cwd, WorkspaceChoice.sessionGroupLabel(cwd, workspacesRoot, labels), emptyList(), current = true)
         }
     }
+    val currentRoots = groups.filter { it.current }.mapTo(HashSet()) { repoRootOf(it.cwd) }
     return groups.sortedWith(
         compareByDescending<SessionGroup> { it.current }
+            .thenByDescending { it.cwd.isNotEmpty() && repoRootOf(it.cwd) in currentRoots }
             .thenByDescending { g -> g.rows.maxOfOrNull { it.lastActivityAt } ?: 0L },
     )
 }
+
+private fun repoRootOf(cwd: String): String = cwd.substringBefore("/.worktrees/")
 
 /**
  * On the computer: each group takes the Mac's own name for its workspace, and a folder that is no
@@ -65,6 +69,9 @@ internal fun withStudioWorkspaces(groups: List<SessionGroup>, index: StudioWorks
         )
     }
 
-/** The "Current project" filter: only the current group. */
-internal fun visibleSessionGroups(groups: List<SessionGroup>, currentProjectOnly: Boolean): List<SessionGroup> =
-    if (currentProjectOnly) groups.filter { it.current } else groups
+/** The "Current project" filter: the current group and any worktrees/parent sharing its repo root. */
+internal fun visibleSessionGroups(groups: List<SessionGroup>, currentProjectOnly: Boolean): List<SessionGroup> {
+    if (!currentProjectOnly) return groups
+    val currentRoots = groups.filter { it.current }.mapTo(HashSet()) { repoRootOf(it.cwd) }
+    return groups.filter { it.current || (it.cwd.isNotEmpty() && repoRootOf(it.cwd) in currentRoots) }
+}

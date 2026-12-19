@@ -62,6 +62,29 @@ class SessionGroupsTest {
         assertEquals(g, visibleSessionGroups(g, currentProjectOnly = false))
     }
 
+    @Test fun worktreesOfCurrentRepoStayAdjacentAndVisibleInCurrentProjectFilter() {
+        val worktreeCwd = "$code/pi-android/.worktrees/working-strip-fill-wash-progress"
+        val withWorktree = rows + row(worktreeCwd, "worktree task", 200)
+        val idx = StudioWorkspaceIndex(listOf(
+            Workspace("repo:pi-android", "pi-android", "$code/pi-android"),
+            Workspace("repo:thought-catalog", "thought-catalog", "$code/thought-catalog"),
+            Workspace("repo:BubbleKeyboard", "BubbleKeyboard", "$code/BubbleKeyboard"),
+            Workspace("worktree:pi-android:working-strip-fill-wash-progress", "pi-android / working-strip-fill-wash-progress", worktreeCwd),
+        ))
+        val g = withStudioWorkspaces(
+            buildSessionGroups(withWorktree, listOf("$code/pi-android"), "/guest/projects", emptyMap(), activeFile = null, withEmptyCurrent = true),
+            idx, scratchEngine = false,
+        )
+        assertEquals(
+            listOf("pi-android", "pi-android / working-strip-fill-wash-progress", "BubbleKeyboard", "thought-catalog", "old-experiment"),
+            g.map { it.label },
+        )
+        assertEquals(
+            listOf("pi-android", "pi-android / working-strip-fill-wash-progress"),
+            visibleSessionGroups(g, currentProjectOnly = true).map { it.label },
+        )
+    }
+
     @Test fun searchResultsStayUnderTheirProjects() {
         // The host filters by query (and by Named); the drawer groups whatever comes back.
         val hits = rows.filter { it.name in setOf("tokens audit", "haptics", "prototype sync") }
