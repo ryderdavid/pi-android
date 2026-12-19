@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { schema } from '../src/config.ts'
 import { buildServer } from '../src/server.ts'
+import { Heartbeat } from '../src/heartbeat.ts'
 
 process.env.PI_OFFLINE = '1'
 const port = Number(process.argv[2] ?? 4199)
@@ -50,6 +51,8 @@ await writeFile(join(agentDir, 'settings.json'), JSON.stringify({ defaultProvide
 await writeFile(join(agentDir, 'pi-studio-chat.json'), JSON.stringify({ folder: 'Notes/Scratch' }))
 await writeFile(join(scratch, '.pi', 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 'scratch-persona', defaultThinkingLevel: 'high' }))
 const config = schema.parse({ codeRoot: code, agentDir, knowledgeRoot: join(root, 'knowledge'), port, watchedProjects: [], adoptSessions: false, bearerToken: randomBytes(32).toString('hex') })
+// One "For you" briefing, which opens in Scratch.
+await new Heartbeat(config).publish('repo', 'lab-briefing', 'reader: search proposal changed', 'The offline search proposal gained two tasks.', join(code, 'reader'), 'What changed in the reader search proposal?')
 const app = await buildServer(config)
 await app.listen({ host: '127.0.0.1', port })
 console.log(JSON.stringify({ endpoint: `http://127.0.0.1:${port}`, token: config.bearerToken, root }))
