@@ -52,6 +52,13 @@ Current workspace group first, then by the newest `lastActivityAt` in each group
 - A session's `cwd` may differ from any workspace path (e.g. started in a sub-folder) → shown as unavailable rather than guessed; revisit if common.
 - `SessionsScreen.kt` overlaps `redesign-sessions-bottom-dock` → land one, rebase the other; no shared behavior conflicts.
 
+## Implementation Notes
+
+- **Task 1.1 (2026-12-18):** The SDK call a Code engine makes for `scope: all` (`SessionManager.listAll` on `~/.pi/agent/sessions`) returned 8 sessions across `pi-android` (5), `pi-studio-extensions` (2) and the `enable-open-chat-resource-reload` worktree (1). Chat sessions live in `~/.pi/agent/knowledge-sessions`, which only a Chat engine lists (5 sessions, cwds `~/.pi/knowledge` and the Open Chat folder). So the Code drawer lists every Code project and the Chat drawer lists Chat, as before; neither lists the other's folder. Showing both in one drawer would need the host to list a second folder and is not part of this change.
+- The forced scope is removed outright (`currentFolderOnly` deleted); `SessionLibrary.listArgs` carries the query's scope and is unit-tested.
+- Folder-to-workspace mapping and routing live in `studio/StudioWorkspaceIndex.kt` (pure, unit-tested). The Mac path of the session file is read through the current engine's library before the switch, because each Studio library maps paths privately.
+- Cross-workspace opening is `openSessionInWorkspace` in `studio/chat/StudioSessionSteps.kt`, reusing `switchStudioAwait`, `awaitAttached` and the same 600 ms settle as the Chat/Code switch.
+
 ## Migration Plan
 
 None. Reverting restores current-folder-only listing.

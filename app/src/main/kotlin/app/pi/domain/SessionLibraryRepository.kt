@@ -54,7 +54,7 @@ class SessionLibraryRepository(
             val agent = (raw?.get("agentDir") as? JsonPrimitive)?.content ?: SessionLibrary.UNKNOWN_AGENT_DIR
             return SessionLibrary(
                 File(app.noBackupFilesDir, "studio-session-refs/" + (link?.sessionId ?: "pending")),
-                agent, null, commandsProvider, currentFolderOnly = true,
+                agent, null, commandsProvider,
                 extraSessionDirs = listOf("knowledge-sessions"),
             )
         }
