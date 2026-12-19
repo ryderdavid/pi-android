@@ -44,3 +44,5 @@ Prepare pi-android for the reviewed scope on feat/enable-open-chat-resource-relo
 ## Impact
 
 Only the isolated checkout is in scope.
+
+> Superseded by `unify-chat-into-idea-mode` (2026-12-19): Chat is no longer a separate mode, so this change's requirements are retired rather than synced into the main specs.
