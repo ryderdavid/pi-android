@@ -55,14 +55,21 @@ data class TermuxCapability(
             if (!hasArm64) {
                 return TermuxCapability(
                     supported = false,
-                    reason = "内置 Termux 仅支持 arm64-v8a 架构（当前 ABI：${supportedAbis.joinToString()}）",
+                    reason = app.pi.i18n.tr(
+                        "内置 Termux 仅支持 arm64-v8a 架构（当前 ABI：${supportedAbis.joinToString()}）",
+                        "Built-in Termux needs an arm64-v8a device (this one: ${supportedAbis.joinToString()}).",
+                    ),
                 )
             }
             if (targetSdkVersion > MAX_NATIVE_EXEC_TARGET_SDK) {
                 return TermuxCapability(
                     supported = false,
-                    reason = "当前安装包为 targetSdk $targetSdkVersion（受 Android W^X 限制无法直接执行私有目录二进制）；" +
-                        "请安装 sideload28（targetSdk 28）构建以启用内置 Termux 第二系统。",
+                    reason = app.pi.i18n.tr(
+                        "当前安装包为 targetSdk $targetSdkVersion（受 Android W^X 限制无法直接执行私有目录二进制）；" +
+                            "请安装 sideload28（targetSdk 28）构建以启用内置 Termux 第二系统。",
+                        "This build targets Android SDK $targetSdkVersion, which blocks running programs from app storage (W^X). " +
+                            "Install the sideload28 (target 28) build to use built-in Termux.",
+                    ),
                 )
             }
             return TermuxCapability(supported = true, reason = null)
