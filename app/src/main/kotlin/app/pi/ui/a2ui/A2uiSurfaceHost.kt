@@ -338,9 +338,13 @@ private fun piPlaceholder(streaming: Boolean) = A2uiPlaceholder { reason, modifi
     }
 }
 
-/** A fence drawn outside a live chat (previews, search results): folded alone, read-only. */
+/**
+ * A fence drawn outside a live chat (previews, search results): folded alone, read-only.
+ * [interactive] draws it as a live chat would, with actions shown (the on-device golden gallery);
+ * actions then go nowhere.
+ */
 @Composable
-private fun A2uiStandaloneFence(body: String, closed: Boolean, modifier: Modifier) {
+internal fun A2uiStandaloneFence(body: String, closed: Boolean, modifier: Modifier, interactive: Boolean = false) {
     val folded = remember(body, closed) {
         val fold = A2uiSessionFold()
         val delta = fold.feed(listOf(A2uiFenceSource("standalone#0", body, closed)))
@@ -349,7 +353,7 @@ private fun A2uiStandaloneFence(body: String, closed: Boolean, modifier: Modifie
         renderer to delta.view
     }
     val (renderer, view) = folded
-    val env = remember { A2uiSurfaceEnv("", interactive = false, connected = false, sending = false, sendFailed = null, toolUrls = emptySet()) { _, _, _ -> } }
+    val env = remember(interactive) { A2uiSurfaceEnv("", interactive = interactive, connected = interactive, sending = false, sendFailed = null, toolUrls = emptySet()) { _, _, _ -> } }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(PiSpacing.blockGap)) {
         val drawn = view.drawn["standalone#0"].orEmpty()
         val problems = view.problems["standalone#0"].orEmpty()

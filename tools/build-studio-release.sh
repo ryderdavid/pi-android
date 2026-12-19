@@ -1,5 +1,6 @@
 #!/bin/bash
-# Produce a privately signed target-28 build. The stable key stays outside the checkout.
+# Produce a privately signed build (target 28 by default; PI_TARGET_SDK=36 for the modern target).
+# The stable key stays outside the checkout.
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
@@ -29,7 +30,9 @@ export PI_KEYSTORE_PASSWORD
 export PI_KEY_PASSWORD="$PI_KEYSTORE_PASSWORD"
 openssl pkcs12 -export -in "$signing/cert.pem" -inkey "$signing/key.pem" \
   -name "$PI_KEY_ALIAS" -out "$PI_KEYSTORE" -passout env:PI_KEYSTORE_PASSWORD
-./gradlew :app:assembleRelease -Ppi.targetSdk=28 --no-daemon \
+target="${PI_TARGET_SDK:-28}"
+[[ "$target" == 28 || "$target" == 36 ]] || { echo "PI_TARGET_SDK must be 28 or 36" >&2; exit 1; }
+./gradlew :app:assembleRelease -Ppi.targetSdk="$target" --no-daemon \
   -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
   -Dorg.gradle.workers.max=4 -Pkotlin.compiler.execution.strategy=in-process \
   -Pkotlin.incremental=true --console=plain
@@ -41,6 +44,6 @@ signatures="$("$tools/apksigner" verify --print-certs "$apk")"
 actual="$(awk '/certificate SHA-256 digest:/ {print $NF}' <<< "$signatures" | sort -u)"
 [[ "$actual" == "$digest" ]] || { echo "Unrecognized signing identity" >&2; exit 1; }
 echo "Verified Studio certificate SHA-256 $digest"
-"$tools/aapt" dump badging "$apk" | grep -E "^package: name='pi.mac'|^targetSdkVersion:'28'" | awk 'END { if (NR != 2) exit 1 }'
+"$tools/aapt" dump badging "$apk" | grep -E "^package: name='pi.mac'|^targetSdkVersion:'$target'" | awk 'END { if (NR != 2) exit 1 }'
 unzip -Z1 "$apk" | grep -E '^(assets/runtime/(pi-engine|ubuntu-base|node).tgz|lib/arm64-v8a/libstudio-pty.so)$' | awk 'END { if (NR != 4) exit 1 }'
 shasum -a 256 "$apk"

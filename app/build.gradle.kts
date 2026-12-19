@@ -40,8 +40,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 26
         targetSdk = piTargetSdk
-        versionCode = 50
-        versionName = "0.4.3-studio.28"
+        versionCode = 51
+        versionName = "0.4.3-studio.29"
 
         // The bundled runtime is aarch64-only: proot loader, glibc rootfs, Node.
         // One ABI, no `splits`: the APK carries hundreds of prebuilt binaries and
@@ -218,6 +218,10 @@ dependencies {
     implementation(project(":remote-transport"))
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation("androidx.test:runner:1.7.0")
+    // Compose UI tests on a test device (drawer dock, A2UI golden gallery screenshots).
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
@@ -293,4 +297,6 @@ val studioPty = tasks.register<Exec>("compileStudioPty") {
         "-o", output.absolutePath, source.absolutePath)
 }
 android.sourceSets.getByName("main").jniLibs.srcDir(relayOutput.get().asFile)
+// The A2UI golden gallery fixtures, shared with :protocol's JVM tests, for the on-device screenshots.
+android.sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("protocol/src/test/resources"))
 tasks.named("preBuild").configure { dependsOn(studioPty) }

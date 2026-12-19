@@ -396,7 +396,10 @@ private fun A2Card(scope: A2uiComponentScope, modifier: Modifier) {
 
 @Composable
 private fun A2Tabs(scope: A2uiComponentScope, modifier: Modifier) {
-    val children = scope.rememberChildren("tabs")
+    // a2ui-compose 0.3.0 files the nested `tabs[].child` references under their own paths, so
+    // `children("tabs")` finds none (pia-occ). Every child of a Tabs component is a tab pane, in order.
+    val resolved = scope.rememberChildren("tabs")
+    val children = resolved.ifEmpty { remember(scope) { scope.allChildren() } }
     val titles = remember(scope) {
         (scope.property("tabs") as? JsonArray)?.map { tab ->
             ((tab as? JsonObject)?.get("title"))?.let { scope.dynamicString(it) }.orEmpty()
