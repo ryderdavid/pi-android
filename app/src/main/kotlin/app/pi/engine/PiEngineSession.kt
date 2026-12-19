@@ -1485,7 +1485,8 @@ class PiEngineSession(
             cachedState != null &&
             !cachedState.isStreaming &&
             !cachedState.isCompacting
-        if (!knownIdle) {
+        // A session on the computer is never aborted by the phone leaving it: its turn keeps running.
+        if (!knownIdle && process !is app.pi.remote.RemoteTailscaleTransport) {
             runCatching {
                 val snapshot = withTimeout(minOf(timeoutMs, 5_000L)) { commands.snapshot() }
                 val streaming = (snapshot["isStreaming"] as? JsonPrimitive)?.content == "true"

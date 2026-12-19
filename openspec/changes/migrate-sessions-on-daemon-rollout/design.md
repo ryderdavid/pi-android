@@ -47,6 +47,14 @@ A daemon whose own sessions are empty, whose previous is gone or empty, and whic
 
 Daemons from before this change lack the listing and the handover route. The new daemon detects that (404) and keeps relaying. `rollout.sh --legacy` lists them with their PIDs, ports and attached-connection counts, and with the owner's approval stops those with no attached connections. It never stops a legacy daemon with an attached client.
 
+## Implementation Notes (2026-12-18)
+
+- Handover is `POST /api/v1/sessions/:id/handover/{begin,commit,abort}`. `begin` freezes after the idle check (no turn, no terminal, `handoverQuietMs` without frames, default 20 s); a freeze not committed or aborted within 60 s lifts itself. The new daemon opens the file itself (`session.open` with `daemon:` IDs), then commits and delivers the queued frames.
+- D4 needed no app change: `RemoteTailscaleTransport` already treats 4009 as "fetch a snapshot and reconnect to the same ID", and the tailnet listener now leads to the newer daemon.
+- D5 changed: the rollout script, not the daemon, stops retired daemons (`rollout.ts retire`). A daemon stopping itself under `KeepAlive` would be restarted by launchd; the script can boot the job out. The retirement rule is a tested pure function (`src/rollout.ts`).
+- D7 legacy rule as built: with `--legacy`, an old daemon stops when nothing is attached, even with idle sessions, because it can never hand them over. Their conversations stay on disk.
+- A request a client sent during the freeze is delivered once afterwards, but its reply is emitted before the client's resync snapshot, so the phone may report that one command as failed even though it ran. Rare; accepted.
+
 ## Risks / Trade-offs
 
 - A session that never goes idle (always busy) stays on the old release → the script reports it; it moves when the owner next pauses.

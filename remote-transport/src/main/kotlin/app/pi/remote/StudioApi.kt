@@ -16,6 +16,9 @@ import okhttp3.MediaType.Companion.toMediaType
 
 internal fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
 data class Workspace(val id: String, val name: String, val path: String)
+
+/** A session process live on the Mac, from `GET /api/v1/sessions`. */
+data class LiveSession(val id: String, val workspace: String, val sessionFile: String?, val running: Boolean)
 enum class StudioSourceProblem {
     MAIL_AUTH, CALENDAR_SETUP, CALENDAR_AUTH, UNAVAILABLE;
     companion object {
@@ -110,6 +113,30 @@ class StudioApi internal constructor(
         }.toString().toRequestBody("application/json".toMediaType())
         val reply = execute(request("api","v1","sessions").post(body))
         return StudioSession(reply.text("sessionId"), reply["headSeq"]?.jsonPrimitive?.longOrNull ?: Long.MAX_VALUE)
+    }
+    /**
+     * The daemon's live session processes, including those a previous daemon still runs, or null
+     * when the daemon is a release from before the listing.
+     */
+    fun liveSessions(): List<LiveSession>? = try {
+        execute(request("api","v1","sessions")).getValue("sessions").jsonArray.map {
+            val row = it.jsonObject
+            LiveSession(row.text("sessionId"), row.text("workspaceId"),
+                row["sessionFile"]?.jsonPrimitive?.contentOrNull, row["running"]?.jsonPrimitive?.booleanOrNull == true)
+        }
+    } catch (e: StudioHttpException) {
+        if (e.status == 404) null else throw e
+    }
+    /**
+     * A session process holding [sessionFile] in [workspace]: the live one if there is one, else a
+     * fresh one the daemon opens on that file. The client attaches to it and never opens it again.
+     */
+    fun openFile(workspace: String, sessionFile: String): StudioSession {
+        val body = buildJsonObject {
+            put("workspaceId",workspace)
+            put("sessionFile",sessionFile)
+        }.toString().toRequestBody("application/json".toMediaType())
+        return StudioSession(execute(request("api","v1","sessions").post(body)).text("sessionId"), Long.MAX_VALUE)
     }
     internal fun history(session: String) = execute(request("api","v1","sessions",session,"history"))
     internal fun socket(session: String, cursor: Long) =

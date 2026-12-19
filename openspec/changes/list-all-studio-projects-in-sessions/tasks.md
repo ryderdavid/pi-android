@@ -13,15 +13,15 @@
 
 ## 3. Daemon: live sessions (D6, D7)
 
-- [ ] 3.1 Track `sessionFile` and `running` per session from relayed frames, including a turn already running when a client attaches. Unit-test with recorded frame sequences.
-- [ ] 3.2 Add authenticated `GET /api/v1/sessions` returning live sessions, relaying the previous daemon's list when it supports the route. Test auth, content and the relay.
-- [ ] 3.3 Accept `sessionFile` on `POST /api/v1/sessions` with path, folder-kind and cwd checks; return the live session already holding the file. Test refusal of outside paths, wrong workspace, and dedupe.
+- [x] 3.1 Track `sessionFile` and `running` per session from relayed frames, including a turn already running when a client attaches. Unit-test with recorded frame sequences.
+- [x] 3.2 Add authenticated `GET /api/v1/sessions` returning live sessions, relaying the previous daemon's list when it supports the route. Test auth, content and the relay.
+- [x] 3.3 Accept `sessionFile` on `POST /api/v1/sessions` with path, folder-kind and cwd checks; return the live session already holding the file. Test refusal of outside paths, wrong workspace, and dedupe.
 - [ ] 3.4 Release and roll out the daemon alongside the running one without ending live sessions; record ports and release in `docs/pi-studio.md`.
 
 ## 4. App: open in the right workspace (D3)
 
-- [ ] 4.1 Route opening per D3 (reattach live, idle in-place fast path, fresh process) as a pure, tested function over the live listing; remove the build 47 guard and parked-connection `switchSession`.
-- [ ] 4.2 Handle a second tap, an older daemon without the listing (fall back to a fresh process, never `switchSession` on a busy one), start failure and attach failure without clearing the list. Cover with tests.
+- [x] 4.1 Route opening per D3 (reattach live, idle in-place fast path, fresh process) as a pure, tested function over the live listing; remove the build 47 guard and parked-connection `switchSession`.
+- [x] 4.2 Handle a second tap, an older daemon without the listing (fall back to a fresh process, never `switchSession` on a busy one), start failure and attach failure without clearing the list. Cover with tests.
 - [ ] 4.3 On the Fold8: switch away mid-reply, confirm no notice and the reply finishes; switch back and see it; open a second conversation in a project whose process is replying.
 - [x] 4.4 Tapping a session in an unavailable group shows an explanation and starts no switch.
 

@@ -9,6 +9,8 @@ const missing=()=>Object.assign(Error('Previous session unavailable'),{statusCod
 
 // Only for a rolling upgrade on this Mac. Accept no destination from a client.
 // Already-authenticated callers may reattach but cannot spawn old hosts.
+export type LiveSession = {sessionId:string,workspaceId:string,sessionFile:string|null,running:boolean,terminals:number,attached:boolean,idleMs:number}
+
 export class PreviousSessions {
   private readonly pid:number
   private readonly port:number
@@ -39,6 +41,31 @@ export class PreviousSessions {
       throw Object.assign(Error('Session rejected'),{statusCode:response.status})
     }
     return method==='DELETE'?undefined:await response.json()
+  }
+  /** The listening address, after checking the expected process still owns it. Not tied to a session ID. */
+  private async address() {
+    const result=await run('/usr/sbin/lsof',['-nP','-a','-p',String(this.pid),
+      '-iTCP@127.0.0.1:'+this.port,'-sTCP:LISTEN','-t'],{timeout:4000}).catch(()=>null)
+    if(result?.stdout.trim()!==String(this.pid))throw missing()
+    return '127.0.0.1:'+this.port
+  }
+  /** Calls a control route on the previous daemon. Null when it does not have the route (an older release). */
+  async call(path:string,method:'GET'|'POST'='GET',body?:object):Promise<any|null> {
+    const host=await this.address()
+    const response=await fetch('http://'+host+path,{
+      method,headers:body?{...this.headers,'content-type':'application/json'}:this.headers,redirect:'error',signal:AbortSignal.timeout(60000),
+      body:body?JSON.stringify(body):undefined
+    })
+    if(response.status===404&&path==='/api/v1/sessions'){await response.body?.cancel();return null}
+    if(!response.ok){
+      await response.body?.cancel()
+      throw Object.assign(Error('Previous daemon refused'),{statusCode:response.status})
+    }
+    return await response.json()
+  }
+  /** The previous daemon's live sessions (and those it relays), or null for a release without the listing. */
+  async list():Promise<LiveSession[]|null> {
+    try { return (await this.call('/api/v1/sessions'))?.sessions ?? null } catch { return null }
   }
   /** True when the previous process answers for this session. */
   async owns(id:string) {

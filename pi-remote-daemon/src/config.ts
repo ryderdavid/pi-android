@@ -37,7 +37,12 @@ export const schema = z.object({
   // Chat implementation: the built-in extension (default) or the portable pi-chat package at chatPackagePath.
   chatImplementation:z.enum(['builtin','package']).default('builtin'),
   chatPackagePath:absolutePath.optional(),
-  ringBufferSize:z.int().min(1).max(2000).default(2000)
+  ringBufferSize:z.int().min(1).max(2000).default(2000),
+  // A newer daemon moves idle sessions off the previous one (migrate-sessions-on-daemon-rollout).
+  adoptSessions:z.boolean().default(true),
+  adoptIntervalMs:z.int().min(50).max(600000).default(10000),
+  // A session moves only after this long with no turn, terminal or frame.
+  handoverQuietMs:z.int().min(0).max(600000).default(20000)
 }).strict()
 export type Config = z.infer<typeof schema>
 export function loadConfig(path=configPath) {

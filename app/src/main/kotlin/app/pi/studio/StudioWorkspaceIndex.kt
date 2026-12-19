@@ -24,23 +24,50 @@ internal class StudioWorkspaceIndex(workspaces: List<Workspace>) {
     fun nameFor(cwd: String): String? = byPath[WorkspaceChoice.canonicalSessionCwd(cwd)]?.name
 }
 
-/** Where tapping a session row should take it. */
+/** Where tapping a session row should take it (openspec list-all-studio-projects-in-sessions D3). */
 internal sealed interface SessionOpenRoute {
-    /** Same engine: switch session files in place. */
+    /** Same engine and it is idle (or the engine runs on the phone): switch session files in place. */
     data object InPlace : SessionOpenRoute
-    /** Another Mac workspace: attach there first, then open the file. */
-    data class SwitchWorkspace(val workspaceId: String) : SessionOpenRoute
+    /** The conversation is the one on screen. */
+    data object AlreadyOpen : SessionOpenRoute
+    /** The conversation is live in another Mac process: attach to it, never reload it. */
+    data class Attach(val sessionId: String, val workspaceId: String) : SessionOpenRoute
+    /** Not live anywhere: the daemon opens it in a fresh process, then the phone attaches. */
+    data class OpenFile(val workspaceId: String, val sessionFile: String) : SessionOpenRoute
     /** The folder is not an available workspace on the Mac. */
     data object Unavailable : SessionOpenRoute
+    /** The daemon predates the live listing, and the session is in another project. */
+    data object NeedsNewerDaemon : SessionOpenRoute
 }
 
 /**
+ * A process that holds one conversation is never made to load another, so a turn in progress
+ * keeps running wherever the phone goes.
+ *
  * @param currentWorkspace the attached Mac workspace, or null when the engine runs on the phone.
+ * @param currentSessionId the attached daemon session.
  * @param targetWorkspace the row's workspace from [StudioWorkspaceIndex.workspaceFor].
+ * @param sessionFile the row's conversation file as the Mac names it.
+ * @param live the daemon's live sessions, or null for a daemon without the listing.
  */
-internal fun sessionOpenRoute(currentWorkspace: String?, targetWorkspace: String?): SessionOpenRoute = when {
-    currentWorkspace == null -> SessionOpenRoute.InPlace
-    targetWorkspace == null -> SessionOpenRoute.Unavailable
-    targetWorkspace == currentWorkspace -> SessionOpenRoute.InPlace
-    else -> SessionOpenRoute.SwitchWorkspace(targetWorkspace)
+internal fun sessionOpenRoute(
+    currentWorkspace: String?,
+    currentSessionId: String?,
+    targetWorkspace: String?,
+    sessionFile: String?,
+    live: List<app.pi.remote.LiveSession>?,
+): SessionOpenRoute {
+    if (currentWorkspace == null) return SessionOpenRoute.InPlace
+    if (targetWorkspace == null || sessionFile == null) return SessionOpenRoute.Unavailable
+    if (live == null) {
+        return if (targetWorkspace == currentWorkspace) SessionOpenRoute.InPlace else SessionOpenRoute.NeedsNewerDaemon
+    }
+    val holder = live.firstOrNull { it.workspace == targetWorkspace && it.sessionFile == sessionFile }
+    if (holder != null) {
+        return if (holder.id == currentSessionId) SessionOpenRoute.AlreadyOpen
+        else SessionOpenRoute.Attach(holder.id, targetWorkspace)
+    }
+    val current = live.firstOrNull { it.id == currentSessionId }
+    if (targetWorkspace == currentWorkspace && current != null && !current.running) return SessionOpenRoute.InPlace
+    return SessionOpenRoute.OpenFile(targetWorkspace, sessionFile)
 }

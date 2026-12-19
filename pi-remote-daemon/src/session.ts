@@ -66,6 +66,14 @@ export class Session {
   ready?: string
   sessionDir?: string
   openChat=false
+  /** The conversation file the host has open, from its `session.bound` events. */
+  sessionFile?: string
+  /** True from `agent_start` until `agent_end` / `agent_settled`. The daemon spawned the host, so it saw every turn. */
+  running=false
+  /** Last frame in either direction, for the idle check before a handover. */
+  lastActivity=Date.now()
+  /** While a handover is in progress, client frames wait here instead of reaching the host. */
+  frozen?: string[]
   constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void, openChat=false) {
     this.openChat=openChat
     this.replay = new Replay(config.ringBufferSize)
@@ -97,12 +105,14 @@ export class Session {
         if (!line) continue
         let frame
         try { frame = JSON.parse(line) } catch { return this.stop() }
+        this.lastActivity = Date.now()
+        if (frame.t === 'evt') this.track(frame)
         if (frame.t === 'evt' && frame.name === 'host.ready') this.ready = line
         if (frame.t === 'res' && String(frame.id).startsWith('daemon:')) {
           const request = this.pending.get(frame.id)
           this.pending.delete(frame.id)
-          if (frame.ok) request?.resolve({headSeq:this.replay.head,ready:this.ready,state:frame.data,history:frame.data.messages ?? []})
-          else request?.reject(new Error('Snapshot unavailable'))
+          if (frame.ok) request?.resolve(frame.data ?? {})
+          else request?.reject(new Error(String(frame.error?.message ?? 'Host refused')))
           continue
         }
         this.emit('pi_frame',line)
@@ -116,13 +126,50 @@ export class Session {
       else this.socket.send(line)
     }
   }
-  snapshot() {
-    return new Promise<object>((resolve,reject)=>{
+  /** Turn state and the open conversation, from the host's own events. Never injects frames. */
+  track(frame:{name?:string,data?:any}) {
+    if (frame.name === 'session.bound' && typeof frame.data?.sessionFile === 'string') this.sessionFile = frame.data.sessionFile
+    if (frame.name === 'agent') {
+      if (frame.data?.type === 'agent_start') this.running = true
+      else if (frame.data?.type === 'agent_end' || frame.data?.type === 'agent_settled') this.running = false
+    }
+  }
+  /** Idle enough to hand over: no turn, no terminal, and nothing moving for [quietMs]. */
+  idle(quietMs:number, now=Date.now()) {
+    return !this.closed && !this.running && this.terminals.size===0 && now-this.lastActivity>=quietMs
+  }
+  /** One host command issued by the daemon itself (`daemon:` IDs never reach a client). */
+  request(cmd:string, args:object, timeoutMs=15000) {
+    return new Promise<any>((resolve,reject)=>{
       const id = 'daemon:'+randomUUID()
-      const timer = setTimeout(()=>{this.pending.delete(id);reject(new Error('Snapshot timeout'))},15000)
+      const timer = setTimeout(()=>{this.pending.delete(id);reject(new Error(cmd+' timeout'))},timeoutMs)
       this.pending.set(id,{resolve:r=>{clearTimeout(timer);resolve(r)},reject:e=>{clearTimeout(timer);reject(e)}})
-      this.child.stdin.write(JSON.stringify({id,cmd:'session.snapshot',args:{messages:true}})+'\n')
+      this.child.stdin.write(JSON.stringify({id,cmd,args})+'\n')
     })
+  }
+  async snapshot() {
+    const state = await this.request('session.snapshot',{messages:true})
+    return {headSeq:this.replay.head,ready:this.ready,state,history:state.messages ?? []}
+  }
+  /** Opens [file] in this host, as the client's own `session.open` would. Waits for `host.ready` first. */
+  async openFile(file:string, timeoutMs=30000) {
+    const deadline = Date.now()+timeoutMs
+    while (!this.ready) {
+      if (this.closed || Date.now()>deadline) throw new Error('Host did not start')
+      await new Promise(r=>setTimeout(r,50))
+    }
+    await this.request('session.open',{session:{file}},Math.max(1000,deadline-Date.now()))
+  }
+  /** Writes one client frame to the host, or queues it while frozen. */
+  deliver(payload:string) {
+    if (this.frozen) { this.frozen.push(payload); return }
+    this.child.stdin.write(payload+'\n')
+  }
+  /** Ends this session after a handover: clients reconnect to the same ID, now on the newer daemon. */
+  moved() {
+    this.socket?.close(4009,'Moved')
+    this.socket=undefined
+    this.stop()
   }
   attach(socket:WebSocket, cursor:number) {
     const missed = this.replay.after(cursor)
@@ -145,14 +192,16 @@ export class Session {
           if (typeof frame.cmd!=='string'||typeof frame.id!=='string'||frame.id.startsWith('daemon:'))
             throw Error()
           if (this.child.stdin.writableLength > 8*1024*1024) return socket.close(1013,'Host busy')
+          this.lastActivity = Date.now()
           if(this.workspace==='knowledge') {
-            try { this.child.stdin.write(knowledgeRequest(frame,this.sessionDir,this.openChat)+'\n') }
+            try { this.deliver(knowledgeRequest(frame,this.sessionDir,this.openChat)) }
             catch { this.emit('pi_frame',JSON.stringify({t:'res',id:frame.id,ok:false,
               error:{code:'DENIED',message:this.openChat?'Unavailable in Chat':'Unavailable in read-only Chat'}})) }
-          } else this.child.stdin.write(msg.payload+'\n')
+          } else this.deliver(msg.payload)
           return
         }
         if(this.workspace==='knowledge') throw Error('No Knowledge PTY')
+        if(this.frozen && msg.kind==='pty_open') throw Error('Moving')
         const tab = msg.tab
         const term = this.terminals.get(tab)
         if (msg.kind==='pty_open') {

@@ -1,4 +1,4 @@
-import type { PreviousSessions } from './previous-sessions.ts'
+import type { PreviousSessions, LiveSession } from './previous-sessions.ts'
 import Fastify from 'fastify'
 import websocket from '@fastify/websocket'
 import { registerHandoff, worktreeRoot, preparedProjects, projectRecord } from './handoff.ts'
@@ -151,22 +151,75 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     if (!session || session.closed) throw fail(404)
     return session
   }
+  /** Live sessions on this daemon, for the listing and the handover. */
+  const live=(session:Session,now=Date.now()):LiveSession=>({sessionId:session.id,workspaceId:session.workspace,
+    sessionFile:session.sessionFile??null,running:session.running,terminals:session.terminals.size,
+    attached:!!session.socket,idleMs:now-session.lastActivity})
+  /** Starts a session process, making room by ending the longest-idle unattached one when at the cap. */
+  const start=(workspaceId:string,cwd:string)=>{
+    if(sessions.size>=config.maxConcurrentSessions){
+      const spare=[...sessions.values()].filter(s=>!s.socket&&!s.running&&!s.terminals.size&&!s.frozen)
+        .sort((a,b)=>a.lastActivity-b.lastActivity)[0]
+      if(!spare)throw fail(429)
+      spare.stop(); sessions.delete(spare.id)
+    }
+    // Refuse before spawning when Chat would load twice or has no usable package.
+    if(workspaceId==='knowledge')chatExtensions(config,chatFolders.has(config))
+    const session:Session=new Session(config,workspaceId,cwd,()=>{if(sessions.get(session.id)===session)sessions.delete(session.id)},workspaceId==='knowledge'&&chatFolders.has(config))
+    return session
+  }
+  /** A conversation file the client may name: inside this agent's session folders, of the workspace's kind, started in its folder. */
+  const sessionFileFor=async(workspaceId:string,cwd:string,file:string)=>{
+    const real=await realpath(file).catch(()=>{throw fail(404)})
+    const roots=workspaceId==='knowledge'?[join(config.agentDir,'knowledge-sessions')]
+      :[join(config.agentDir,'sessions'),...(config.sessionRoot?[config.sessionRoot]:[])]
+    let inside=false
+    for(const root of roots){
+      const base=await realpath(root).catch(()=>null)
+      if(!base)continue
+      const rel=relative(base,real)
+      if(rel&&!rel.startsWith('..')&&!isAbsolute(rel)&&real.endsWith('.jsonl'))inside=true
+    }
+    if(!inside)throw fail(403)
+    if(workspaceId!=='knowledge'){
+      const handle=await open(real,constants.O_RDONLY)
+      try {
+        const head=Buffer.alloc(8192)
+        const {bytesRead}=await handle.read(head,0,8192,0)
+        const header=JSON.parse(head.subarray(0,bytesRead).toString('utf8').split('\n')[0])
+        if(typeof header.cwd!=='string'||await realpath(header.cwd).catch(()=>header.cwd)!==cwd)throw fail(409)
+      } finally { await handle.close() }
+    }
+    return real
+  }
+  const sameFile=async(a:string|undefined|null,b:string)=>!!a&&(a===b||await realpath(a).catch(()=>a)===b)
   app.post('/api/v1/sessions',async req=>{
-    const {workspaceId,sessionId}=z.object({workspaceId:z.string(),sessionId:z.string().optional()}).strict().parse(req.body)
+    const {workspaceId,sessionId,sessionFile}=z.object({workspaceId:z.string(),sessionId:z.string().optional(),
+      sessionFile:z.string().min(1).max(4096).optional()}).strict().parse(req.body)
     const cwd=await workspace(config,workspaceId)
     let session: Session
     const queue=reservations.get(workspaceId)??[]
     // A client opening a reserved session names it, so two handoffs into one workspace never swap.
     const reserved=sessionId&&!sessions.has(sessionId)&&queue.includes(sessionId)?sessionId:undefined
+    if(sessionFile){
+      if(sessionId)throw fail(400)
+      const file=await sessionFileFor(workspaceId,cwd,sessionFile)
+      // A conversation already live in a process is attached, never opened a second time.
+      for(const s of sessions.values())
+        if(!s.closed&&s.workspace===workspaceId&&await sameFile(s.sessionFile,file))return {sessionId:s.id,active:true,headSeq:s.replay.head}
+      for(const s of (previous?await previous.list():null)??[])
+        if(s.workspaceId===workspaceId&&await sameFile(s.sessionFile,file))return {sessionId:s.sessionId,active:true,headSeq:Number.MAX_SAFE_INTEGER}
+      session=start(workspaceId,cwd)
+      sessions.set(session.id,session)
+      try { await session.openFile(file) } catch { session.stop(); sessions.delete(session.id); throw fail(502) }
+      return {sessionId:session.id,active:true,headSeq:session.replay.head}
+    }
     if(sessionId&&!reserved){
       if(previous&&!sessions.has(sessionId))return previous.request(sessionId,'POST',workspaceId)
       session=requireSession(sessionId)
       if(session.cwd!==cwd || session.workspace!==workspaceId)throw fail(409)
     } else {
-      if(sessions.size>=config.maxConcurrentSessions)throw fail(429)
-      // Refuse before spawning when Chat would load twice or has no usable package.
-      if(workspaceId==='knowledge')chatExtensions(config,chatFolders.has(config))
-      session=new Session(config,workspaceId,cwd,()=>sessions.delete(session.id),workspaceId==='knowledge'&&chatFolders.has(config))
+      session=start(workspaceId,cwd)
       // Older clients open without a session ID and get the earliest reservation.
       const id=reserved??queue[0]
       if(id){ session.id=id; queue.splice(queue.indexOf(id),1); if(!queue.length)reservations.delete(workspaceId) }
@@ -174,6 +227,81 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     }
     return {sessionId:session.id,active:true,headSeq:session.replay.head}
   })
+  app.get('/api/v1/sessions',async()=>{
+    const now=Date.now()
+    const own=[...sessions.values()].filter(s=>!s.closed).map(s=>live(s,now))
+    const older=(previous?await previous.list():null)??[]
+    return {sessions:[...own,...older.filter(o=>!sessions.has(o.sessionId))]}
+  })
+  // Handover to a newer daemon (openspec migrate-sessions-on-daemon-rollout D3). Only an idle
+  // session moves; while it moves, its client frames wait and are delivered once, afterwards.
+  const handoverQuietMs=config.handoverQuietMs
+  const frozenTimers=new Map<string,NodeJS.Timeout>()
+  const unfreeze=(session:Session)=>{
+    clearTimeout(frozenTimers.get(session.id)); frozenTimers.delete(session.id)
+    const queued=session.frozen??[]
+    session.frozen=undefined
+    for(const payload of queued)session.deliver(payload)
+  }
+  app.post('/api/v1/sessions/:id/handover/:step',async req=>{
+    const {id,step}=z.object({id:z.string().min(1).max(255),step:z.enum(['begin','commit','abort'])}).parse(req.params)
+    const session=sessions.get(id)
+    if(!session||session.closed){
+      if(previous)return previous.call('/api/v1/sessions/'+encodeURIComponent(id)+'/handover/'+step,'POST',{})
+      throw fail(404)
+    }
+    if(step==='begin'){
+      if(session.frozen||!session.sessionFile||!session.idle(handoverQuietMs))throw fail(409)
+      session.frozen=[]
+      // A handover that is never finished must not leave the session frozen.
+      frozenTimers.set(id,setTimeout(()=>{if(session.frozen)unfreeze(session)},60000))
+      return {sessionFile:session.sessionFile,workspaceId:session.workspace}
+    }
+    if(!session.frozen)throw fail(409)
+    if(step==='abort'){ unfreeze(session); return {} }
+    clearTimeout(frozenTimers.get(id)); frozenTimers.delete(id)
+    const queued=session.frozen
+    session.frozen=undefined
+    sessions.delete(id)
+    session.moved()
+    return {queued}
+  })
+  /** Moves idle sessions from the previous daemons onto this one, one at a time (D1). */
+  const adopt=async()=>{
+    const older=previous?await previous.list():null
+    if(!older)return false
+    for(const item of older){
+      if(sessions.has(item.sessionId)||item.running||item.terminals||!item.sessionFile||item.idleMs<handoverQuietMs)continue
+      if(sessions.size>=config.maxConcurrentSessions)break
+      const path='/api/v1/sessions/'+encodeURIComponent(item.sessionId)+'/handover/'
+      let begun:{sessionFile:string,workspaceId:string}
+      try { begun=await previous!.call(path+'begin','POST',{}) } catch { continue }
+      let session:Session|undefined
+      try {
+        const cwd=await workspace(config,begun.workspaceId)
+        session=start(begun.workspaceId,cwd)
+        session.id=item.sessionId
+        sessions.set(session.id,session)
+        await session.openFile(begun.sessionFile)
+        const {queued}=await previous!.call(path+'commit','POST',{}) as {queued:string[]}
+        for(const payload of queued??[])session.deliver(payload)
+      } catch {
+        if(session){session.stop();sessions.delete(item.sessionId)}
+        await previous!.call(path+'abort','POST',{}).catch(()=>{})
+      }
+    }
+    return true
+  }
+  if(previous&&config.adoptSessions){
+    let busy=false
+    const tick=async()=>{
+      if(busy)return
+      busy=true
+      try { await adopt() } catch {} finally { busy=false }
+    }
+    const timer=setInterval(()=>void tick(),config.adoptIntervalMs)
+    app.addHook('onClose',async()=>clearInterval(timer))
+  }
   app.get('/api/v1/sessions/:id/history',async req=>{
     const {id}=idSchema.parse(req.params)
     if(previous&&!sessions.has(id))return previous.request(id,'GET')

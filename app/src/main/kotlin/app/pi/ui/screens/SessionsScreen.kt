@@ -1,6 +1,6 @@
 package app.pi.ui.screens
 
-import app.pi.studio.chat.openSessionInWorkspace
+import app.pi.studio.chat.openSessionRow
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.input.pointer.pointerInput
@@ -280,30 +280,18 @@ fun SessionsScreen(
     fun openSummary(summary: SessionSummary, isActive: Boolean, groupCurrent: Boolean) {
         PiTactile.click(hostView)
         val index = studioIndex
-        val target = when {
-            studio == null || groupCurrent -> studio?.workspace
-            index == null -> null
-            else -> index.workspaceFor(summary.cwd, chatEngine)
-        }
-        when (val route = app.pi.studio.sessionOpenRoute(studio?.workspace, target)) {
-            app.pi.studio.SessionOpenRoute.InPlace -> {
-                if (!isActive) session.switchSession(summary)
-                onOpenChat()
-            }
-            is app.pi.studio.SessionOpenRoute.SwitchWorkspace -> {
-                val running = session.isTurnRunning()
-                session.openSessionInWorkspace(summary, route.workspaceId)
-                if (!running) onOpenChat()
-            }
-            app.pi.studio.SessionOpenRoute.Unavailable -> session.pushNotice(
-                if (index == null) {
-                    tr("正在读取电脑上的项目，请稍后再试。", "Still loading the projects on your computer. Try again in a moment.")
-                } else {
-                    tr("这个文件夹在电脑上已不可用，无法在这里打开该会话。", "This folder is no longer available on your computer, so the session can't be opened here.")
-                },
+        if (studio != null && index == null && !groupCurrent) {
+            return session.pushNotice(
+                tr("正在读取电脑上的项目，请稍后再试。", "Still loading the projects on your computer. Try again in a moment."),
                 app.pi.protocol.Notice.Tone.Warning,
             )
         }
+        val target = when {
+            studio == null -> null
+            groupCurrent -> studio.workspace
+            else -> index?.workspaceFor(summary.cwd, chatEngine)
+        }
+        session.openSessionRow(summary, target, isActive, onOpenChat)
     }
 
     val tree = list.query.sort == SessionSort.Threaded && list.query.query.isBlank()
