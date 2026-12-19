@@ -37,6 +37,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.pi.studio.chat.openFreshStudioSession
+import app.pi.studio.chat.studioTransport
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.coroutines.flow.update
@@ -65,6 +67,11 @@ internal fun PiSessionViewModel.newSessionImpl(quiet: Boolean = false) {
         // `quiet`: the Chat | Code switch asks for a fresh session itself; the user did not tap "new".
         if (!quiet) pushNotice(tr("引擎还在启动：新建会话已经排队，启动完成后会立刻执行。", "Engine is starting: new session queued and will open once ready."), Notice.Tone.Info)
         requestNav(NavRequest.Chat)
+        return
+    }
+    val transport = studioTransport()
+    if (transport != null && (isTurnRunning() || turnRunning())) {
+        openFreshStudioSession(transport.workspace)
         return
     }
     call(tr("新建会话", "New session")) { api ->

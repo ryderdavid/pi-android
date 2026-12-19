@@ -16,9 +16,9 @@ export function sessionDirFor(config:Config, workspace:string, cwd:string) {
   return workspace===SCRATCH?resolve(config.agentDir,'knowledge-sessions'):undefined
 }
 
-/** The SDK's default session directory for [cwd] (`session-manager.js` getDefaultSessionDirPath, not exported). */
-export function defaultSessionDir(agentDir:string, cwd:string) {
-  return resolve(agentDir,'sessions',`--${resolve(cwd).replace(/^[/\\]/,'').replace(/[/\\:]/g,'-')}--`)
+/** The host's default session directory when `--session-dir` is omitted (`sdk-host/controller.mjs`). */
+export function defaultSessionDir(agentDir:string) {
+  return resolve(agentDir,'sessions')
 }
 
 /**

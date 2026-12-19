@@ -88,6 +88,40 @@ internal fun PiSessionViewModel.openStudioConversation(workspaceId: String, sess
 }
 
 /**
+ * Opens a brand-new conversation in [workspaceId] in a fresh Mac daemon process, leaving the
+ * currently attached process running its turn uninterrupted.
+ */
+internal fun PiSessionViewModel.openFreshStudioSession(workspaceId: String) {
+    val generation = ++sessionOpenGeneration
+    val couldNotOpen = app.pi.i18n.tr("无法新建会话。", "Couldn't start a new session.")
+    viewModelScope.launch {
+        val saved = loadStudioProfile(getApplication())
+        if (saved == null) { fail(couldNotOpen); return@launch }
+        val profile = StudioProfile(saved.endpoint, saved.token, workspaceId)
+        val id = runCatching {
+            withContext(Dispatchers.IO) { profile.api().open(workspaceId, existing = null).id }
+        }.getOrNull()
+        if (id == null || generation != sessionOpenGeneration) {
+            if (id == null) fail(couldNotOpen)
+            return@launch
+        }
+        android.util.Log.i("PiStudio", "open fresh conversation (leaving busy process running)")
+        withContext(Dispatchers.IO) { StudioSettings(getApplication()).rememberSession(profile, id) }
+        if (!switchStudioAwait(profile) || awaitAttached(workspaceId, null, timeoutMs = 30_000L) == null) {
+            if (generation == sessionOpenGeneration) fail(couldNotOpen)
+            return@launch
+        }
+        // Scratch's `scratchFrame` rewrites `session.open` to `continue: true`, so the new idle
+        // process initially loads the latest Scratch file; replace it in-place with an empty one.
+        if (workspaceId == SCRATCH_WORKSPACE && !isTurnRunning() && !turnRunning()) {
+            newSession(quiet = true)
+        } else {
+            requestNav(app.pi.ui.NavRequest.Chat)
+        }
+    }
+}
+
+/**
  * Opens a session row from the drawer. On the computer, asks the daemon which conversations are
  * live first, so the choice never loads a file into a process that holds another conversation.
  */
