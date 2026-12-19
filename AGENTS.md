@@ -110,6 +110,8 @@ Node 宿主 sdk-host（app/src/main/assets/guest/sdk-host/host.bundle.mjs）  �
 
 ## Owner workflow (English)
 
+- **Communicate in prose.** The owner expects brief, clear prose updates — especially before starting multi-step work and when hitting snags or changing direction. Do not run long chains of tool-only turns in silence without explaining what you found and what you are doing next.
+- **Always commit finished work.** Commit completed, verified changes (and push `main` after syncing `origin/main`) rather than leaving them uncommitted in the working tree, unless the owner explicitly asks not to commit.
 - **No pull requests.** This is a solo project. Work on a branch if useful, rebase it onto `origin/main`, merge it into `main` and push `main` with a plain `git push` (never force). Never open a pull request or wait for a review. If one is ever needed, approve and merge it yourself.
 - **Beads board.** This repository's issues live on its own board in `.beads/` (prefix `pia`). Commit `.beads/` changes with the work they describe, then run `bd dolt push`. The board syncs to `refs/dolt/data` on `origin`.
 - **npm in Studio sessions.** Sessions started by the 2026-12-18 release (roll31 and later) no longer inherit the daemon's `NODE_ENV=production`. Sessions still running on older daemon processes do, and there npm removes dev packages, so run npm in `pi-remote-daemon` with `--include=dev` when in doubt.
