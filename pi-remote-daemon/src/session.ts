@@ -4,9 +4,34 @@ import { resolve } from 'node:path'
 import * as pty from 'node-pty'
 import { WebSocket } from 'ws'
 import { z } from 'zod'
-import { knowledgeRequest } from './knowledge-policy.ts'
-import { chatExtensions } from './chat-switch.ts'
 import type { Config } from './config.ts'
+
+/** The Scratch workspace (the former Chat). Its id stays `knowledge`, so older clients and session files keep working. */
+export const SCRATCH='knowledge'
+const ideaExtension=resolve(import.meta.dirname,'idea-extension.mjs')
+
+/** Where a workspace's conversations are stored: undefined means the SDK default under the agent directory. */
+export function sessionDirFor(config:Config, workspace:string, cwd:string) {
+  if(config.sessionRoot)return resolve(config.sessionRoot,createHash('sha256').update(cwd).digest('hex'))
+  return workspace===SCRATCH?resolve(config.agentDir,'knowledge-sessions'):undefined
+}
+
+/** The SDK's default session directory for [cwd] (`session-manager.js` getDefaultSessionDirPath, not exported). */
+export function defaultSessionDir(agentDir:string, cwd:string) {
+  return resolve(agentDir,'sessions',`--${resolve(cwd).replace(/^[/\\]/,'').replace(/[/\\:]/g,'-')}--`)
+}
+
+/**
+ * Rewrites a client frame for a Scratch host. Scratch is an ordinary session; the only changes are that its
+ * folder is trusted, so the folder's own `.pi/settings.json` (the Scratch persona) applies with no prompt, and
+ * that an open naming no conversation continues the latest one, as Chat always did.
+ */
+export function scratchFrame(payload:string) {
+  const frame=JSON.parse(payload)
+  if(frame.cmd!=='session.open')return payload
+  const args=frame.args&&typeof frame.args==='object'&&!Array.isArray(frame.args)?frame.args:{}
+  return JSON.stringify({...frame,args:{session:{continue:true},...args,trust:true}})
+}
 
 export const clientFrame = z.discriminatedUnion('kind', [
   z.object({kind:z.literal('pi_frame'), payload:z.string().regex(/^[^\r\n]+$/)}),
@@ -65,7 +90,6 @@ export class Session {
   closed = false
   ready?: string
   sessionDir?: string
-  openChat=false
   /** The conversation file the host has open, from its `session.bound` events. */
   sessionFile?: string
   /** True from `agent_start` until `agent_end` / `agent_settled`. The daemon spawned the host, so it saw every turn. */
@@ -74,23 +98,19 @@ export class Session {
   lastActivity=Date.now()
   /** While a handover is in progress, client frames wait here instead of reaching the host. */
   frozen?: string[]
-  constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void, openChat=false) {
-    this.openChat=openChat
+  constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void) {
     this.replay = new Replay(config.ringBufferSize)
     this.cwd = cwd
     this.workspace = workspace
     const bundle = resolve(import.meta.dirname,'../../app/src/main/assets/guest/sdk-host/host.bundle.mjs')
-    const extra:string[]=[]
-    const sessionDir=config.sessionRoot?resolve(config.sessionRoot,createHash('sha256').update(cwd).digest('hex'))
-      :workspace==='knowledge'?resolve(config.agentDir,'knowledge-sessions'):undefined
+    const extra:string[]=['--extension',ideaExtension]
+    const sessionDir=this.sessionDir=sessionDirFor(config,workspace,cwd)
     if(sessionDir)extra.push('--session-dir',sessionDir)
-    if(workspace==='knowledge'){
-      this.id='sess_knowledge_'+randomUUID()
-      this.sessionDir=sessionDir
-      extra.push(...chatExtensions(config,openChat))
-    }
+    if(workspace===SCRATCH)this.id='sess_knowledge_'+randomUUID()
     const child = this.child = spawn(process.execPath,[bundle,...extra,'--cwd',cwd,'--pi-dir',config.piDir,
-      '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,PI_CHAT_WEB:config.chatWebSearch,PI_CHAT_OPEN:openChat?'1':'',PI_CHAT_CONFIRM:JSON.stringify(config.chatConfirmTools)}})
+      '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,
+        PI_CHAT_WEB:config.chatWebSearch,PI_CHAT_CONFIRM:JSON.stringify(config.chatConfirmTools),
+        PI_STUDIO_SCRATCH:workspace===SCRATCH?'1':'',PI_STUDIO_CODE_ROOT:config.codeRoot}})
     child.stderr.resume() // SDK diagnostics can contain private prompts and configuration.
     child.stdin.on('error',()=>this.stop())
     child.on('error',()=>this.stop())
@@ -193,14 +213,9 @@ export class Session {
             throw Error()
           if (this.child.stdin.writableLength > 8*1024*1024) return socket.close(1013,'Host busy')
           this.lastActivity = Date.now()
-          if(this.workspace==='knowledge') {
-            try { this.deliver(knowledgeRequest(frame,this.sessionDir,this.openChat)) }
-            catch { this.emit('pi_frame',JSON.stringify({t:'res',id:frame.id,ok:false,
-              error:{code:'DENIED',message:this.openChat?'Unavailable in Chat':'Unavailable in read-only Chat'}})) }
-          } else this.deliver(msg.payload)
+          this.deliver(this.workspace===SCRATCH?scratchFrame(msg.payload):msg.payload)
           return
         }
-        if(this.workspace==='knowledge') throw Error('No Knowledge PTY')
         if(this.frozen && msg.kind==='pty_open') throw Error('Moving')
         const tab = msg.tab
         const term = this.terminals.get(tab)

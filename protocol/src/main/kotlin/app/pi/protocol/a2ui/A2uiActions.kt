@@ -24,7 +24,7 @@ object A2uiActions {
     /** The data-model key an agent sets to mark an answer final (D6: Change is then hidden). */
     const val FINAL_POINTER = "/final"
 
-    /** Size limits shared with the daemon's policy (`knowledge-policy.ts`). */
+    /** Size limits shared with the host (`sdk-host/commands/a2ui.mjs`). */
     const val MAX_CONTEXT_BYTES = 16 * 1024
     const val MAX_NAME = 128
     const val MAX_ID = 256

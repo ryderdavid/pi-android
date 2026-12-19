@@ -32,7 +32,7 @@ A new session SHALL start with the model and thinking level set in the Pi settin
 
 #### Scenario: Persona model unavailable
 - **WHEN** the model named in a folder's settings is not available
-- **THEN** the session starts with the general default and the owner sees a notice naming the missing model
+- **THEN** the session starts with a model Pi can use, and the owner sees a notice naming the missing model and the one in use
 
 #### Scenario: Moved conversation
 - **WHEN** a Scratch conversation is moved to a project

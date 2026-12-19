@@ -14,7 +14,7 @@ const run=promisify(execFile)
 const repoName=z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,90}$/).refine(s=>!s.includes('..')&&!s.endsWith('.git'))
 const slug=z.string().regex(/^[a-z][a-z0-9-]{1,47}$/)
 export const planSchema=z.object({
-  sourceSessionId:z.string().regex(/^sess_knowledge_[a-zA-Z0-9_-]+$/),
+  sourceSessionId:z.string().regex(/^sess_[a-zA-Z0-9_-]+$/),
   targetMode:z.enum(['existing_repo','new_repo']),targetRepo:repoName,
   branchOrWorktree:slug,createOpenSpecSeed:z.literal(true),initBeadsGraph:z.literal(true),
   autoStartGoalLoop:z.literal(false)
@@ -23,8 +23,8 @@ type Input=z.infer<typeof planSchema>
 type Plan={repo:string,head:string|null,local:boolean,input:Input,nonce:string,hash:string,artifacts:Record<string,string>,expires:number}
 const fail=(statusCode:number)=>Object.assign(new Error('Could not prepare project'),{statusCode})
 
+// Any owned session can be the source of a new change (unify-chat-into-idea-mode: there is no Chat-only path).
 async function source(session:Session,input:Input){
-  if(session.workspace!=='knowledge')throw fail(403)
   const snapshot=await session.snapshot() as {state:{isStreaming:boolean,isCompacting:boolean},history:any[]}
   if(snapshot.state.isStreaming||snapshot.state.isCompacting)throw fail(409)
   const messages=snapshot.history.filter(row=>['assistant','user'].includes(row.role)).map(row=>{

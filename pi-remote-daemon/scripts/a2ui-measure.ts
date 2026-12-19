@@ -1,5 +1,5 @@
 // Task 0.3 (openspec add-a2ui-chat-surfaces): token cost and first-try validity of a2ui vs pi-ui
-// on the configured Chat model. Run on the Mac that hosts Chat:
+// with the Idea mode prompt. Run on the Mac that hosts Studio:
 //
 //   node scripts/a2ui-measure.ts [--model provider/id] [--pi /path/to/pi/dist/cli.js] [--runs 1]
 //
@@ -11,8 +11,8 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-// @ts-expect-error: a plain .mjs module (the Chat extension), loaded as-is
-import { CHAT_PROMPT } from '../src/knowledge-extension.mjs'
+// @ts-expect-error: a plain .mjs module, loaded as-is
+import { ideaPrompt } from '../src/idea-prompt.mjs'
 import { A2UI_COMPONENTS, a2uiInstructions } from '../src/a2ui-catalog.ts'
 
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : undefined }
@@ -24,7 +24,7 @@ const BASIC = ['Text', 'Image', 'Icon', 'Row', 'Column', 'List', 'Card', 'Tabs',
 const KNOWN = new Set<string>([...BASIC, ...A2UI_COMPONENTS])
 
 function ask(prompt: string) {
-  const args = [pi, '-p', '--mode', 'json', '--no-session', '--no-tools', '--append-system-prompt', CHAT_PROMPT + a2uiInstructions()]
+  const args = [pi, '-p', '--mode', 'json', '--no-session', '--no-tools', '--append-system-prompt', ideaPrompt({ surfaces: a2uiInstructions(), research: true })]
   if (model) args.push('--model', model)
   args.push(prompt)
   const out = spawnSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })

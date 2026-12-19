@@ -2,40 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { knowledgeRequest } from '../src/knowledge-policy.ts'
 import { A2UI_COMPONENTS, A2UI_FUNCTIONS, a2uiInstructions, componentLines } from '../src/a2ui-catalog.ts'
 import { confirmCard, confirmGate, confirmMatcher, DEFAULT_CONFIRM_TOOLS, parseConfirmList } from '../src/confirm-gate.ts'
 import { schema } from '../src/config.ts'
 
-const req=(cmd:string,args?:unknown,open=false)=>JSON.parse(knowledgeRequest({cmd,id:'x',args},undefined,open)).args
-
-test('policy accepts the A2UI commands with declared context only',()=>{
-  const action=req('a2ui.action',{name:'trip.submit',surfaceId:'trip',sourceComponentId:'go',context:{name:'Ada'},
-    summary:'Sent Ada',supersedes:'r1',steer:false,timestamp:'2026-12-17T00:00:00Z',dataModel:{secret:'x'}})
-  assert.equal(action.name,'trip.submit')
-  assert.deepEqual(action.context,{name:'Ada'})
-  assert.equal(action.dataModel,undefined,'a whole data model never passes')
-  const error=req('a2ui.error',{surfaceId:'trip',fence:'m1#0',attempt:2,errors:['Unknown component "Marquee"'],source:'{}'})
-  assert.equal(error.attempt,2)
-  const call=req('a2ui.call',{surfaceId:'people',callId:'c1',name:'searchContacts',args:{q:'ann'}})
-  assert.deepEqual(call.args,{q:'ann'})
-  assert.deepEqual(req('a2ui.cancel',{callId:'c1'}),{callId:'c1'})
-  // Same in open Chat: the whitelist is shared.
-  assert.equal(req('a2ui.action',{name:'x',surfaceId:'s',sourceComponentId:'b'},true).name,'x')
-})
-
-test('policy denies oversize, malformed and undeclared A2UI commands',()=>{
-  const base={name:'x',surfaceId:'s',sourceComponentId:'b'}
-  assert.throws(()=>req('a2ui.action',{...base,context:{blob:'x'.repeat(17*1024)}}))
-  assert.throws(()=>req('a2ui.action',{...base,name:'bad name with spaces'}))
-  assert.throws(()=>req('a2ui.action',{...base,surfaceId:''}))
-  assert.throws(()=>req('a2ui.action',{...base,userMessage:'x'.repeat(3000)}))
-  assert.throws(()=>req('a2ui.error',{surfaceId:'s',errors:[]}))
-  assert.throws(()=>req('a2ui.error',{surfaceId:'s',errors:['x'],source:'x'.repeat(13*1024)}))
-  assert.throws(()=>req('a2ui.call',{surfaceId:'s',callId:'c',name:'deleteEverything',args:{}}),'only catalog-declared functions')
-  assert.throws(()=>req('a2ui.call',{surfaceId:'s',callId:'c',name:'searchContacts',args:{q:'x'.repeat(5000)}}))
-  assert.throws(()=>req('a2ui.cancel',{}))
-})
+// The A2UI command limits are enforced by the host itself (sdk-host/commands/a2ui.mjs, covered by
+// tools/sdk-host/test.mjs); the daemon no longer filters client commands.
 
 test('D14 confirm list matches send, calendar, spend and delete tools only',()=>{
   const m=confirmMatcher(DEFAULT_CONFIRM_TOOLS)

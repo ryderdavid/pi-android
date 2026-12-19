@@ -234,6 +234,9 @@ export function snapshotOf(controller, { messages = false } = {}) {
       bound: controller.extensionsBound,
       overriddenNativeTools: detectOverriddenNativeTools(s),
     },
+    // `ctx.ui.setStatus` values. Also sent as `ui.status` events; carried here so a client that
+    // resynchronises from a snapshot (replay expired, process restart) still has them, e.g. Idea mode.
+    extensionStatuses: Object.fromEntries(controller.ui?.state?.statuses ?? []),
     ...(messages ? { messages: s.messages } : {}),
   };
 }

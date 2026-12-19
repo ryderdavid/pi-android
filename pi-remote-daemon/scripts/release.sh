@@ -40,6 +40,7 @@ trap 'chmod -R u+w "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
 runtime=(
   pi-remote-daemon
   app/src/main/assets/guest/sdk-host/host.bundle.mjs
+  app/src/main/assets/pi-extensions/pi-android-bridge/idea.ts
   docs/design/genui-library/catalog.json
 )
 git -C "$repo" archive --format=tar "$commit" -- "${runtime[@]}" | tar -x -C "$tmp"
@@ -61,10 +62,12 @@ rm -rf "$tmp/pi-remote-daemon/test"
   "$node_path" --input-type=module -e '
     import { existsSync } from "node:fs"
     for (const f of ["../app/src/main/assets/guest/sdk-host/host.bundle.mjs",
-                     "src/knowledge-extension.mjs", "scripts/fastmail-connect.py",
+                     "src/idea-extension.mjs", "scripts/fastmail-connect.py",
                      "scripts/rolling.ts", "src/main.ts"])
       if (!existsSync(f)) throw Error("missing " + f)
     await import("./src/server.ts")
+    // The extension every session loads, with the Idea mode core it shares with the app.
+    if (typeof (await import("./src/idea-extension.mjs")).default !== "function") throw Error("idea extension")
     const pty = await import("node-pty")
     await new Promise((ok, fail) => {
       const shell = pty.spawn("/bin/sh", ["-c", "exit 0"], {})

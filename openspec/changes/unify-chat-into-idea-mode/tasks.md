@@ -6,28 +6,28 @@
 
 ## 2. Daemon: Idea extension
 
-- [ ] 2.1 Move the prompt text into `pi-remote-daemon/src/idea-prompt.mjs`: Idea intro, research guidance, `pi-ui` grammar, Mermaid and maths line, `a2ui` instructions; drop the "Chat mode" intros
-- [ ] 2.2 Write `idea-extension.mjs`: `/idea on|off` command, `idea.mode` session entry, `idea` status, restore on `session_start`, default from `PI_STUDIO_SCRATCH`, prompt appended in `before_agent_start` only when on
-- [ ] 2.3 Register `knowledge_search` and the A2UI agent functions from the idea extension in every workspace; keep the web-off notice
-- [ ] 2.4 Run the confirm gate only when `PI_STUDIO_SCRATCH=1`
-- [ ] 2.5 Warn through a status, without refusing to start, when a pi-chat package is installed in the agent settings
-- [ ] 2.6 Tests: prompt present only when on; state restored from the entry after reopen and after `forkFrom`; `/idea on` during a streaming turn leaves the turn running; defaults for Scratch and project sessions
+- [x] 2.1 Move the prompt text into `pi-remote-daemon/src/idea-prompt.mjs`: Idea intro, research guidance, `pi-ui` grammar, Mermaid and maths line, `a2ui` instructions; drop the "Chat mode" intros
+- [x] 2.2 Write `idea-extension.mjs`: `/idea on|off` command, `idea.mode` session entry, `idea` status, restore on `session_start`, default from `PI_STUDIO_SCRATCH`, prompt appended in `before_agent_start` only when on
+- [x] 2.3 Register `knowledge_search` and the A2UI agent functions from the idea extension in every workspace; keep the web-off notice
+- [x] 2.4 Run the confirm gate only when `PI_STUDIO_SCRATCH=1`
+- [x] 2.5 Warn through a status, without refusing to start, when a pi-chat package is installed in the agent settings
+- [x] 2.6 Tests: prompt present only when on; state restored from the entry after reopen and after `forkFrom`; `/idea on` during a streaming turn leaves the turn running; defaults for Scratch and project sessions
 
 ## 3. Daemon: Scratch and removal of Chat
 
-- [ ] 3.1 `session.ts`: load the idea extension for every workspace, always start `knowledge` as an ordinary session, allow its PTY, set `PI_STUDIO_SCRATCH`
-- [ ] 3.2 Delete `knowledge-policy.ts`, `chat-switch.ts`, `chat-host-extension.mjs`, `knowledge-extension.mjs` and their tests; fold what remains of `chat-host.mjs` into the idea extension
-- [ ] 3.3 `server.ts`: label the workspace "Scratch", keep folder and session-directory resolution, stop restarting sessions as read-only when the folder is cleared
-- [ ] 3.4 `config.ts`: keep `chatImplementation` and `chatPackagePath` parsing, ignore them, log once
-- [ ] 3.5 Pass `trust: true` on `session.open` for Scratch from `session.ts`; write the Scratch persona (`google-ai-ultra` / `gemini-helium` / `high`) to the Scratch folder's `.pi/settings.json` at rollout
-- [ ] 3.6 Tests: a new Scratch session starts on the folder's model and thinking level; a model change in the session leaves the file untouched; an unavailable model falls back with a notice
-- [ ] 3.7 Tests: an older-client command set against `knowledge` is no longer refused; Scratch sessions list and reopen from `knowledge-sessions`
+- [x] 3.1 `session.ts`: load the idea extension for every workspace, always start `knowledge` as an ordinary session, allow its PTY, set `PI_STUDIO_SCRATCH`
+- [x] 3.2 Delete `knowledge-policy.ts`, `chat-switch.ts`, `chat-host-extension.mjs`, `knowledge-extension.mjs` and their tests; fold what remains of `chat-host.mjs` into the idea extension
+- [x] 3.3 `server.ts`: label the workspace "Scratch", keep folder and session-directory resolution, stop restarting sessions as read-only when the folder is cleared
+- [x] 3.4 `config.ts`: keep `chatImplementation` and `chatPackagePath` parsing, ignore them, log once
+- [x] 3.5 Pass `trust: true` on `session.open` for Scratch from `session.ts`; write the Scratch persona (`google-ai-ultra` / `gemini-helium` / `high`) to the Scratch folder's `.pi/settings.json` at rollout
+- [x] 3.6 Tests: a new Scratch session starts on the folder's model and thinking level; a model change in the session leaves the file untouched; an unavailable model falls back with a notice
+- [x] 3.7 Tests: an older-client command set against `knowledge` is no longer refused; Scratch sessions list and reopen from `knowledge-sessions`
 
 ## 4. Daemon: move to project
 
-- [ ] 4.1 `POST /api/v1/sessions/:id/move`: owned and idle check, destination through `workspace()`, `SessionManager.forkFrom`, note entry in the source, `{workspaceId, sessionFile}` result
-- [ ] 4.2 Teach the `move` block and the current project names in Scratch sessions only
-- [ ] 4.3 Tests: successful move keeps history and Idea state; busy source refused; destination outside the root refused; failure leaves the source untouched
+- [x] 4.1 `POST /api/v1/sessions/:id/move`: owned and idle check, destination through `workspace()`, `SessionManager.forkFrom`, note entry in the source, `{workspaceId, sessionFile}` result
+- [x] 4.2 Teach the `move` block and the current project names in Scratch sessions only
+- [x] 4.3 Tests: successful move keeps history and Idea state; busy source refused; destination outside the root refused; failure leaves the source untouched
 
 ## 5. App: Idea control
 

@@ -3,16 +3,16 @@ import Fastify from 'fastify'
 import websocket from '@fastify/websocket'
 import { registerHandoff, worktreeRoot, preparedProjects, projectRecord } from './handoff.ts'
 import { ContinueHandoffs, listChanges, changesSchema } from './continue.ts'
-import { chatExtensions } from './chat-switch.ts'
 import { timingSafeEqual, randomUUID } from 'node:crypto'
 import { open, readdir, realpath, stat, readFile, writeFile, mkdir, rename } from 'node:fs/promises'
 import { constants } from 'node:fs'
-import { resolve, relative, isAbsolute, join, sep } from 'node:path'
+import { resolve, relative, isAbsolute, join, sep, basename } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { z } from 'zod'
 import type { Config } from './config.ts'
-import { Session } from './session.ts'
+import { Session, SCRATCH, sessionDirFor, defaultSessionDir } from './session.ts'
 import { inspectProject } from './project.ts'
 import { registerControl } from './heartbeat.ts'
 
@@ -34,8 +34,8 @@ export async function confined(root:string, path:string) {
   return target
 }
 
-// The Chat folder the owner chose in the app, relative to codeRoot. While one is set, Chat is an
-// ordinary Pi session there; with none, Chat stays the read-only knowledge session.
+// The Scratch folder (formerly the Chat folder) the owner chose in the app, relative to codeRoot. With
+// none, Scratch runs in knowledgeRoot. Either way it is an ordinary Pi session (unify-chat-into-idea-mode D4).
 const chatFolders=new WeakMap<Config,string>()
 const chatFolderFile=(config:Config)=>join(config.agentDir,'pi-studio-chat.json')
 const chatFolderSchema=z.string().max(512).regex(/^[A-Za-z0-9_-][A-Za-z0-9 _.-]*(\/[A-Za-z0-9_-][A-Za-z0-9 _.-]*)*$/)
@@ -62,7 +62,7 @@ async function saveChatFolder(config:Config,folder:string) {
 
 async function workspace(config:Config,id:string) {
   if(id.startsWith('worktree:'))return worktreeRoot(config,id)
-  if(id==='knowledge') {
+  if(id===SCRATCH) {
     const folder=chatFolders.get(config)
     return folder?confined(config.codeRoot,folder):realpath(config.knowledgeRoot)
   }
@@ -90,6 +90,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   const version = JSON.parse(await readFile(join(config.piDir,'package.json'),'utf8')).version
   if (version!=='1.10.0') throw Error('Expected Pi SDK 1.10.0')
   const app = Fastify({logger:false,bodyLimit:65536})
+  if(config.chatImplementation!=='builtin'||config.chatPackagePath)
+    console.warn('chatImplementation and chatPackagePath are retired and ignored: every session loads Idea mode')
   await loadChatFolder(config)
   const sessions = new Map<string,Session>()
   // Session IDs reserved by a handoff, per workspace, in the order they were confirmed.
@@ -116,7 +118,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const workspaces=dirs.filter(d=>d.isDirectory()&&!d.name.startsWith('.')).map(d=>({
       name:d.name,id:'repo:'+d.name,path:join(config.codeRoot,d.name)
     }))
-    workspaces.unshift({name:'Knowledge',id:'knowledge',path:config.knowledgeRoot})
+    workspaces.unshift({name:'Scratch',id:SCRATCH,path:await workspace(config,SCRATCH).catch(()=>config.knowledgeRoot)})
     workspaces.push(...await preparedProjects(config))
     return {workspaces}
   })
@@ -163,15 +165,13 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       if(!spare)throw fail(429)
       spare.stop(); sessions.delete(spare.id)
     }
-    // Refuse before spawning when Chat would load twice or has no usable package.
-    if(workspaceId==='knowledge')chatExtensions(config,chatFolders.has(config))
-    const session:Session=new Session(config,workspaceId,cwd,()=>{if(sessions.get(session.id)===session)sessions.delete(session.id)},workspaceId==='knowledge'&&chatFolders.has(config))
+    const session:Session=new Session(config,workspaceId,cwd,()=>{if(sessions.get(session.id)===session)sessions.delete(session.id)})
     return session
   }
   /** A conversation file the client may name: inside this agent's session folders, of the workspace's kind, started in its folder. */
   const sessionFileFor=async(workspaceId:string,cwd:string,file:string)=>{
     const real=await realpath(file).catch(()=>{throw fail(404)})
-    const roots=workspaceId==='knowledge'?[join(config.agentDir,'knowledge-sessions')]
+    const roots=workspaceId===SCRATCH?[join(config.agentDir,'knowledge-sessions')]
       :[join(config.agentDir,'sessions'),...(config.sessionRoot?[config.sessionRoot]:[])]
     let inside=false
     for(const root of roots){
@@ -181,7 +181,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       if(rel&&!rel.startsWith('..')&&!isAbsolute(rel)&&real.endsWith('.jsonl'))inside=true
     }
     if(!inside)throw fail(403)
-    if(workspaceId!=='knowledge'){
+    if(workspaceId!==SCRATCH){
       const handle=await open(real,constants.O_RDONLY)
       try {
         const head=Buffer.alloc(8192)
@@ -327,6 +327,41 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     if(!parsed.success) return socket.close(1008,'Invalid cursor')
     session.attach(socket,parsed.data.afterSeq)
   })
+  // Move a Scratch conversation into a project (unify-chat-into-idea-mode D6). A copy, never a move: the
+  // original stays in Scratch with a note naming where it continued. Nothing happens unless the source is an
+  // idle Scratch session this daemon owns, with a saved conversation, and the project is an available workspace.
+  app.post('/api/v1/sessions/:id/move',async req=>{
+    const {id}=idSchema.parse(req.params)
+    const {workspaceId}=z.object({workspaceId:z.string().min(1).max(255)}).strict().parse(req.body)
+    const source=sessions.get(id)
+    if(!source||source.closed)throw fail(previous&&await previous.owns(id)?409:404)
+    if(source.workspace!==SCRATCH)throw fail(403)
+    if(workspaceId===SCRATCH||(!workspaceId.startsWith('repo:')&&!workspaceId.startsWith('worktree:')))throw fail(403)
+    const cwd=await workspace(config,workspaceId).catch(()=>{throw fail(403)})
+    if(!(await stat(cwd)).isDirectory())throw fail(404)
+    if(source.running||source.frozen)throw fail(409)
+    const state=await source.request('session.snapshot',{messages:false}) as {isStreaming?:boolean,isCompacting?:boolean,sessionFile?:string|null,extensionStatuses?:Record<string,string>}
+    if(state.isStreaming||state.isCompacting)throw fail(409)
+    const file=state.sessionFile??source.sessionFile
+    if(!file)throw fail(422)
+    const real=await realpath(file).catch(()=>{throw fail(422)})
+    const sdk=await import(pathToFileURL(join(config.piDir,'dist','index.js')).href)
+    const dir=sessionDirFor(config,workspaceId,cwd)??defaultSessionDir(config.agentDir,cwd)
+    let target:string
+    try {
+      const copy=sdk.SessionManager.forkFrom(real,cwd,dir)
+      // The Idea mode the conversation had: a Scratch conversation that never toggled was on by default,
+      // and the project's default is off, so the copy records it explicitly.
+      const idea=state.extensionStatuses?.idea
+      if(idea==='on'||idea==='off')copy.appendCustomEntry('idea.mode',{on:idea==='on'})
+      target=copy.getSessionFile()
+      if(!target)throw Error('No session file')
+    } catch { throw fail(422) }
+    const project=workspaceId.startsWith('repo:')?workspaceId.slice(5):basename(cwd)
+    await source.request('sdk.call',{target:'session',method:'sendCustomMessage',params:[{customType:'studio.moved',
+      content:'Continued in '+project+'.',display:true,details:{workspaceId,sessionFile:target}},{}]}).catch(()=>{})
+    return {workspaceId,sessionFile:target}
+  })
   app.post('/api/v1/control/project',async req=>{
     const {id}=idSchema.strict().parse(req.body)
     if(!id.startsWith('repo:')&&!id.startsWith('worktree:'))throw fail(400)
@@ -366,8 +401,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const parsed=z.object({folder:z.union([z.literal(''),chatFolderSchema])}).strict().safeParse(req.body)
     if(!parsed.success)throw fail(400)
     try { await saveChatFolder(config,parsed.data.folder) } catch { throw fail(400) }
-    // The live Chat host was started for the old folder and tool set; the next attach starts a new one.
-    for(const session of [...sessions.values()]) if(session.workspace==='knowledge'){session.stop();sessions.delete(session.id)}
+    // A live Scratch host runs in the old folder; the next attach starts one in the new folder.
+    for(const session of [...sessions.values()]) if(session.workspace===SCRATCH){session.stop();sessions.delete(session.id)}
     return {folder:chatFolders.get(config)??''}
   })
   registerControl(app,config)
