@@ -16,7 +16,7 @@
 - [x] 3.1 Track `sessionFile` and `running` per session from relayed frames, including a turn already running when a client attaches. Unit-test with recorded frame sequences.
 - [x] 3.2 Add authenticated `GET /api/v1/sessions` returning live sessions, relaying the previous daemon's list when it supports the route. Test auth, content and the relay.
 - [x] 3.3 Accept `sessionFile` on `POST /api/v1/sessions` with path, folder-kind and cwd checks; return the live session already holding the file. Test refusal of outside paths, wrong workspace, and dedupe.
-- [ ] 3.4 Release and roll out the daemon alongside the running one without ending live sessions; record ports and release in `docs/pi-studio.md`.
+- [x] 3.4 Release and roll out the daemon alongside the running one without ending live sessions; record ports and release in `docs/pi-studio.md`.
 
 ## 4. App: open in the right workspace (D3)
 
