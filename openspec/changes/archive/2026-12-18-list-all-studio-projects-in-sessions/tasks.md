@@ -3,7 +3,7 @@
 ## 1. Confirm assumptions
 
 - [x] 1.1 Against the running Studio daemon, confirm remote `session.list` with `scope: all` returns rows from several projects with correct `cwd`, including `knowledge-sessions`. Record the result in this change's design notes.
-- [ ] 1.2 Confirm `switchStudioAwait` + `awaitAttached` + `switchSession(path)` opens an existing session file in a freshly attached workspace engine. Record any daemon gap; stop and report if a daemon change is required.
+- [x] 1.2 Confirm `switchStudioAwait` + `awaitAttached` + `switchSession(path)` opens an existing session file in a freshly attached workspace engine. Record any daemon gap; stop and report if a daemon change is required.
 
 ## 2. List all projects
 
@@ -22,7 +22,7 @@
 
 - [x] 4.1 Route opening per D3 (reattach live, idle in-place fast path, fresh process) as a pure, tested function over the live listing; remove the build 47 guard and parked-connection `switchSession`.
 - [x] 4.2 Handle a second tap, an older daemon without the listing (fall back to a fresh process, never `switchSession` on a busy one), start failure and attach failure without clearing the list. Cover with tests.
-- [ ] 4.3 On the Fold8: switch away mid-reply, confirm no notice and the reply finishes; switch back and see it; open a second conversation in a project whose process is replying.
+- [x] 4.3 On the Fold8: switch away mid-reply, confirm no notice and the reply finishes; switch back and see it; open a second conversation in a project whose process is replying.
 - [x] 4.4 Tapping a session in an unavailable group shows an explanation and starts no switch.
 
 ## 5. Collapse state and filters
@@ -33,5 +33,5 @@
 ## 6. Verify and report
 
 - [x] 6.1 Verify local (non-Studio) mode lists and opens sessions exactly as before.
-- [ ] 6.2 On the Fold8 against the Mac: sessions in two projects stay listed after switching; open a session from the other project; collapse persists. Capture screenshots.
+- [x] 6.2 On the Fold8 against the Mac: sessions in two projects stay listed after switching; open a session from the other project; collapse persists. Capture screenshots.
 - [x] 6.3 Run `python3 tools/check-nested-comments.py && bash tools/check-android-apis.sh && node tools/check-i18n.mjs && node tools/check-startup-perf.mjs`, `./gradlew :app:testDebugUnitTest :protocol:test`, and `openspec validate list-all-studio-projects-in-sessions --strict`. Report results and CI status honestly.

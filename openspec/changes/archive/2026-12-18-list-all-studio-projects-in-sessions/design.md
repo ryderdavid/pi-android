@@ -74,6 +74,8 @@ The daemon already relays every frame between a client and its session process. 
 - Task 6.1 (on-device mode unchanged) is verified by tests and review, not on a device: the local library sends the same `session.list` arguments as before (tested), local taps take the unchanged in-place path, the `session.abort` on leaving and the turn guard on switching still apply to local engines, and groups default to available.
 - Task 1.2 is superseded by D3: the app no longer loads a file into an existing process. The daemon's open-on-file was confirmed against roll32 on the Mac (one process per conversation, reused on a second open).
 
+- Tasks 4.3 and 6.2 confirmed by the owner on the Fold8 (2026-12-18): switching sessions across projects, including while a reply was running, worked with no notice and the reply intact.
+
 ## Migration Plan
 
 None. Reverting restores current-folder-only listing.
