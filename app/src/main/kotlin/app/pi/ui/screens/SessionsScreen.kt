@@ -723,7 +723,8 @@ fun SessionsScreen(
                                 top = 2.dp,
                                 bottom = 8.dp + contentPadding.calculateBottomPadding(),
                             ),
-                        verticalAlignment = Alignment.Top,
+                        // Centred on the 42 dp field; with an error line under it, level with the input instead.
+                        verticalAlignment = if (list.queryError == null) Alignment.CenterVertically else Alignment.Top,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         SessionSearchField(
@@ -733,7 +734,7 @@ fun SessionsScreen(
                             error = list.queryError,
                             modifier = Modifier.weight(1f),
                         )
-                        // The chat header's own + (48 dp target around the 42 dp orb), aligned with the field.
+                        // The chat header's own 42 dp + (the field's height) in a 48 dp target; the row centres both.
                         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                             app.pi.ui.components.PiNewSessionOrb(onClick = {
                                 PiTactile.click(hostView)
