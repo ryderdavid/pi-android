@@ -837,6 +837,7 @@ fun AppearanceScreen(
                 onSettingWritten("theme")
             },
             onDismiss = { showStudioSheet = false },
+            autoSwitch = followSystem,
         )
     }
 

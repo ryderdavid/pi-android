@@ -157,7 +157,11 @@ internal fun PiSessionViewModel.onSettingWrittenImpl(key: String) {
     val isCleared = settingsStore.read(key) == null
     if (key == "theme") {
         refreshTheme()
-        syncEngineSetting(key, forceReload = inProject || isCleared)
+        // On the Mac the theme is the phone's appearance only: the theme file lives on the phone,
+        // so the Mac's Pi must not be pointed at it (openspec fix-theme-studio-actions D3).
+        if (themeSyncsToEngine(remoteEngine = session?.process is app.pi.remote.RemoteTailscaleTransport)) {
+            syncEngineSetting(key, forceReload = inProject || isCleared)
+        }
         return
     }
     var syncedViaDirectRpc = false
@@ -443,3 +447,6 @@ internal fun PiSessionViewModel.selectRuntimeEngineImpl(engine: GuestEngine) {
 internal fun PiSessionViewModel.invalidateSettingsCacheImpl() {
     (settingsStore as? PiSettingsFileStore)?.invalidate()
 }
+
+/** Whether a theme change is sent to the attached engine: only one running on the phone. */
+internal fun themeSyncsToEngine(remoteEngine: Boolean): Boolean = !remoteEngine
