@@ -84,7 +84,6 @@ class SessionLibrary(
     private val guestAgentDir: String,
     private val cacheFile: File?,
     private val commands: () -> HostCommands?,
-    private val currentFolderOnly: Boolean = false,
     /**
      * Session folders besides `sessions`, as names under the agent directory. Studio's Chat
      * keeps its conversations in `knowledge-sessions` on the Mac; a row there that could not
@@ -115,18 +114,7 @@ class SessionLibrary(
         // A Studio engine that has not reported its agent directory yet cannot map a single row;
         // failing keeps the rows already on screen instead of replacing them with nothing.
         check(guestAgentDir != UNKNOWN_AGENT_DIR) { "Studio engine has not reported its agent directory yet" }
-        val data = requireCommands().call(
-            "session.list",
-            obj(
-                "scope" to JsonPrimitive(if (currentFolderOnly) SessionScope.Current.wire else q.scope.wire),
-                "sortMode" to JsonPrimitive(q.sort.wire),
-                "nameFilter" to JsonPrimitive(if (q.namedOnly) "named" else "all"),
-                "query" to JsonPrimitive(q.query),
-                "refresh" to JsonPrimitive(refresh),
-                // 手机上按工作目录分组展示（App 呈现，非 pi 概念）：threaded 视图每个目录各自成树。
-                "groupByCwd" to JsonPrimitive(true),
-            ),
-        ).data
+        val data = requireCommands().call("session.list", listArgs(q, refresh)).data
         val dirCache = HashMap<String, String?>()
         return SessionListPage(
             rows = rows(data["rows"]).mapNotNull { summaryOf(it, dirCache) },
@@ -135,6 +123,17 @@ class SessionLibrary(
             raw = data["rows"] as? JsonArray,
         )
     }
+
+    /** The `session.list` arguments for [q]. Studio and local lists both honour the query's scope. */
+    internal fun listArgs(q: SessionListQuery, refresh: Boolean): JsonObject = obj(
+        "scope" to JsonPrimitive(q.scope.wire),
+        "sortMode" to JsonPrimitive(q.sort.wire),
+        "nameFilter" to JsonPrimitive(if (q.namedOnly) "named" else "all"),
+        "query" to JsonPrimitive(q.query),
+        "refresh" to JsonPrimitive(refresh),
+        // 手机上按工作目录分组展示（App 呈现，非 pi 概念）：threaded 视图每个目录各自成树。
+        "groupByCwd" to JsonPrimitive(true),
+    )
 
     /** 通知宿主中止正在进行的 `session.list` 磁盘扫描（关闭抽屉或被新查询覆盖时）。 */
     suspend fun cancelList() {

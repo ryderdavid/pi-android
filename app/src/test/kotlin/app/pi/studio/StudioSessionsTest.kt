@@ -17,8 +17,8 @@ class StudioSessionsTest {
 
     @Test fun mapRemoteNamesWithoutTouchingTheLocalStore() {
         val privateRoot = File(System.getProperty("java.io.tmpdir"), "studio-session-refs")
-        val studio = SessionLibrary(File(privateRoot, "a"), "/studio/agent", null, { null }, true)
-        val another = SessionLibrary(File(privateRoot, "b"), "/studio/agent", null, { null }, true)
+        val studio = SessionLibrary(File(privateRoot, "a"), "/studio/agent", null, { null })
+        val another = SessionLibrary(File(privateRoot, "b"), "/studio/agent", null, { null })
         val path = "/studio/agent/sessions/workspace/example.jsonl"
         val ref = requireNotNull(studio.hostFileOf(path))
         assertEquals(path, studio.guestPathOf(ref))
@@ -31,7 +31,7 @@ class StudioSessionsTest {
 
     @Test fun chatSessionsInKnowledgeSessionsStayListed() {
         val privateRoot = File(System.getProperty("java.io.tmpdir"), "studio-session-refs")
-        val studio = SessionLibrary(File(privateRoot, "c"), "/studio/agent", null, { null }, true, listOf("knowledge-sessions"))
+        val studio = SessionLibrary(File(privateRoot, "c"), "/studio/agent", null, { null }, listOf("knowledge-sessions"))
         val chat = "/studio/agent/knowledge-sessions/2026-12-17T23-10-39-197Z_a.jsonl"
         val code = "/studio/agent/sessions/2026-12-18T01-41-33-462Z_b.jsonl"
         for (path in listOf(chat, code)) assertEquals(path, studio.guestPathOf(requireNotNull(studio.hostFileOf(path)) { path }))
@@ -39,12 +39,12 @@ class StudioSessionsTest {
         assertNull(studio.hostFileOf("/studio/agent/knowledge-sessions/../auth.json"))
         assertNull(studio.hostFileOf("/studio/agent/knowledge-sessionsX/a.jsonl"))
         assertNull(studio.hostFileOf("/studio/agent/auth.json"))
-        val without = SessionLibrary(File(privateRoot, "d"), "/studio/agent", null, { null }, true)
+        val without = SessionLibrary(File(privateRoot, "d"), "/studio/agent", null, { null })
         assertNull("only listed folders map", without.hostFileOf(chat))
     }
 
     @Test fun anUnknownAgentDirectoryFailsInsteadOfEmptyingTheList() {
-        val studio = SessionLibrary(File("unused"), SessionLibrary.UNKNOWN_AGENT_DIR, null, { null }, true)
+        val studio = SessionLibrary(File("unused"), SessionLibrary.UNKNOWN_AGENT_DIR, null, { null })
         val failure = runCatching { kotlinx.coroutines.runBlocking { studio.list(SessionListQuery(), refresh = true) } }.exceptionOrNull()
         assertTrue(failure is IllegalStateException)
     }

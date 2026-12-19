@@ -1,5 +1,6 @@
 package app.pi.ui.screens
 
+import app.pi.studio.chat.openSessionInWorkspace
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.input.pointer.pointerInput
@@ -242,8 +243,18 @@ fun SessionsScreen(
             }
         }.distinct()
     }
-    var collapsedGroups by remember { mutableStateOf(emptySet<String>()) }
-    val allGroups = remember(uniqueRows, currentCwds, workspaceLabels, activeFile, list.query.query, list.query.namedOnly) {
+    var collapsedGroups by SessionGroupCollapse::collapsed
+    // Studio: every project on the Mac is listed; each group opens in its own workspace.
+    val studio = app.pi.studio.activeStudio()
+    val studioIndex by produceState<app.pi.studio.StudioWorkspaceIndex?>(null, studio) {
+        value = studio?.let { link ->
+            withContext(Dispatchers.IO) {
+                runCatching { app.pi.studio.StudioWorkspaceIndex(link.api.workspaces()) }.getOrNull()
+            }
+        }
+    }
+    val chatEngine = studio?.workspace == app.pi.studio.chat.CHAT_WORKSPACE
+    val allGroups = remember(uniqueRows, currentCwds, workspaceLabels, activeFile, list.query.query, list.query.namedOnly, studioIndex, chatEngine) {
         buildSessionGroups(
             rows = uniqueRows,
             currentCwds = currentCwds,
@@ -251,13 +262,48 @@ fun SessionsScreen(
             labels = workspaceLabels,
             activeFile = activeFile,
             withEmptyCurrent = list.query.query.isBlank() && !list.query.namedOnly,
-        )
+        ).map { group ->
+            val index = studioIndex
+            if (studio == null || index == null) group else group.copy(
+                label = index.nameFor(group.cwd) ?: group.label,
+                available = group.current || index.workspaceFor(group.cwd, chatEngine) != null,
+            )
+        }
     }
     val visibleGroups = remember(allGroups, currentProjectOnly) {
         if (currentProjectOnly) allGroups.filter { it.current } else allGroups
     }
     val visibleRowCount = remember(visibleGroups) {
         visibleGroups.sumOf { it.rows.size }
+    }
+
+    fun openSummary(summary: SessionSummary, isActive: Boolean, groupCurrent: Boolean) {
+        PiTactile.click(hostView)
+        val index = studioIndex
+        val target = when {
+            studio == null || groupCurrent -> studio?.workspace
+            index == null -> null
+            else -> index.workspaceFor(summary.cwd, chatEngine)
+        }
+        when (val route = app.pi.studio.sessionOpenRoute(studio?.workspace, target)) {
+            app.pi.studio.SessionOpenRoute.InPlace -> {
+                if (!isActive) session.switchSession(summary)
+                onOpenChat()
+            }
+            is app.pi.studio.SessionOpenRoute.SwitchWorkspace -> {
+                val running = session.isTurnRunning()
+                session.openSessionInWorkspace(summary, route.workspaceId)
+                if (!running) onOpenChat()
+            }
+            app.pi.studio.SessionOpenRoute.Unavailable -> session.pushNotice(
+                if (index == null) {
+                    tr("正在读取电脑上的项目，请稍后再试。", "Still loading the projects on your computer. Try again in a moment.")
+                } else {
+                    tr("这个文件夹在电脑上已不可用，无法在这里打开该会话。", "This folder is no longer available on your computer, so the session can't be opened here.")
+                },
+                app.pi.protocol.Notice.Tone.Warning,
+            )
+        }
     }
 
     val tree = list.query.sort == SessionSort.Threaded && list.query.query.isBlank()
@@ -639,9 +685,7 @@ fun SessionsScreen(
                                             forkedFrom = forkParentNames[summary.file.absolutePath],
                                             workspaceTag = wsLabel,
                                             onOpen = {
-                                                PiTactile.click(hostView)
-                                                if (!isActive) session.switchSession(summary)
-                                                onOpenChat()
+                                                openSummary(summary, isActive, WorkspaceChoice.canonicalSessionCwd(summary.cwd) in currentCwds)
                                             },
                                             onLongPress = {
                                                 PiTactile.longPress(hostView)
@@ -661,6 +705,7 @@ fun SessionsScreen(
                                                 label = group.label,
                                                 count = group.rows.size,
                                                 current = group.current,
+                                                unavailable = !group.available,
                                                 collapsed = collapsed,
                                                 onToggle = {
                                                     PiTactile.tick(hostView)
@@ -712,11 +757,7 @@ fun SessionsScreen(
                                                 tree = tree,
                                                 showPath = list.showPath,
                                                 forkedFrom = if (tree) null else forkParentNames[summary.file.absolutePath],
-                                                onOpen = {
-                                                    PiTactile.click(hostView)
-                                                    if (!isActive) session.switchSession(summary)
-                                                    onOpenChat()
-                                                },
+                                                onOpen = { openSummary(summary, isActive, group.current) },
                                                 onLongPress = {
                                                     PiTactile.longPress(hostView)
                                                     actions = summary
@@ -1281,7 +1322,14 @@ private data class SessionGroup(
     val label: String,
     val rows: List<SessionSummary>,
     val current: Boolean,
+    /** False when, on Studio, the folder is not an available workspace on the Mac. */
+    val available: Boolean = true,
 )
+
+/** Which project groups are folded. Kept for the app process, so it survives closing the drawer. */
+internal object SessionGroupCollapse {
+    var collapsed by mutableStateOf(emptySet<String>())
+}
 
 private fun buildSessionGroups(
     rows: List<SessionSummary>,
@@ -1320,6 +1368,7 @@ private fun WorkspaceGroupHeader(
     label: String,
     count: Int,
     current: Boolean,
+    unavailable: Boolean,
     collapsed: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1388,6 +1437,18 @@ private fun WorkspaceGroupHeader(
                         .padding(horizontal = 6.dp, vertical = 1.5.dp),
                     style = PiType.label,
                     color = accent,
+                    maxLines = 1,
+                )
+            }
+            if (unavailable) {
+                Text(
+                    text = tr("不可用", "Unavailable"),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .padding(horizontal = 6.dp, vertical = 1.5.dp),
+                    style = PiType.label,
+                    color = palette.muted,
                     maxLines = 1,
                 )
             }
