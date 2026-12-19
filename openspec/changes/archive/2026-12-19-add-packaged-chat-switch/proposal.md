@@ -27,3 +27,5 @@ None.
 ## Impact
 
 - `pi-remote-daemon/src/knowledge-extension.mjs`, new `src/chat-host.mjs` and `src/chat-host-extension.mjs`, `src/config.ts`, `src/session.ts`, `src/server.ts`; new tests. Existing `knowledge.test.ts` and `a2ui.test.ts` pass unmodified.
+
+> Superseded by `unify-chat-into-idea-mode` (2026-12-19): Chat is no longer a separate mode, so this change's requirements are retired rather than synced into the main specs.
