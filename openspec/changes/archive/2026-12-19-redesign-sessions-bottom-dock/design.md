@@ -47,6 +47,7 @@ Verify on compact and expanded devices in both themes. Compare native plus surfa
 - The filter row moved to the bottom with the dock, above the search field (owner request). The + is the chat header's own control, now `PiNewSessionOrb`, shared by both. The dock row centres the 42 dp field and the 42 dp + inside a 48 dp target; on the Fold8 both measure 117 px with the same top and bottom edges (build 50).
 - Verified on the Fold8 by the owner and by screenshot: controls at the bottom, nothing redundant at the top, alignment, keyboard behaviour. Builds 49 and 50.
 - Not done as written: 3.1 (no Compose UI test harness exists in the JVM tests), 3.2 (the full manual input matrix, including Chinese composition) and 3.3 (unfolded, split-screen and three-button navigation). Archived at the owner's request with these open.
+- Follow-up on the Galaxy A35 test phone (builds 51–52): 3.1 is now covered by `SessionsDockTest` (instrumented: one +, centred on the field within 0.5 dp, same height, one callback per tap, level with the input when an error line shows), passing on device. From 3.3: three-button navigation, the keyboard and a 604 dp-tall window were checked in on-device mode. Still not done: the unfolded and split-screen layouts and Chinese composition (adb cannot type CJK).
 
 ## Risks / Trade-offs
 
