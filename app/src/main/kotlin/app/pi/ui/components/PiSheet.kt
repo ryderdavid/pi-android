@@ -96,6 +96,8 @@ fun PiSheet(
     fullHeight: Boolean = false,
     /** 内容切换键（如排队扩展弹窗切换 `dialog.id`）：变化时立刻归零拖拽位移。 */
     resetKey: Any? = Unit,
+    /** 是否允许在弹层内容区下拉关闭；内嵌 WebView / 自由交互画布时关闭以避免拦截滚动与滑块手势。 */
+    dragToDismiss: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val currentOnDismiss by rememberUpdatedState(onDismiss)
@@ -306,16 +308,23 @@ fun PiSheet(
                             translationY = (entrySlide + dragOffsetPx).coerceAtLeast(0f)
                             alpha = (0.45f + 0.55f * enter.value).coerceIn(0f, 1f)
                         }
-                        .nestedScroll(sheetNestedScroll)
-                        .draggable(
-                            orientation = Orientation.Vertical,
-                            state = rememberDraggableState { delta ->
-                                if (dismissing) return@rememberDraggableState
-                                if (dragOffsetPx <= 0f && delta < 0f) return@rememberDraggableState
-                                settleJob?.cancel()
-                                dragOffsetPx = (dragOffsetPx + delta).coerceAtLeast(0f)
+                        .then(
+                            if (dragToDismiss) {
+                                Modifier
+                                    .nestedScroll(sheetNestedScroll)
+                                    .draggable(
+                                        orientation = Orientation.Vertical,
+                                        state = rememberDraggableState { delta ->
+                                            if (dismissing) return@rememberDraggableState
+                                            if (dragOffsetPx <= 0f && delta < 0f) return@rememberDraggableState
+                                            settleJob?.cancel()
+                                            dragOffsetPx = (dragOffsetPx + delta).coerceAtLeast(0f)
+                                        },
+                                        onDragStopped = { velocity -> settleDrag(velocity) },
+                                    )
+                            } else {
+                                Modifier
                             },
-                            onDragStopped = { velocity -> settleDrag(velocity) },
                         )
                         .pointerInput(Unit) {
                             awaitPointerEventScope {
