@@ -519,7 +519,9 @@ private fun A2Timer(scope: A2uiComponentScope, modifier: Modifier) {
         while (end != null && state == "running" && now < end.toEpochMilli()) { delay(1000L - (System.currentTimeMillis() % 1000L)); now = System.currentTimeMillis() }
     }
     val left = end?.let { Duration.ofMillis((it.toEpochMilli() - now).coerceAtLeast(0)) }
-    val shown = left?.let { "%d:%02d".format(it.toMinutes(), it.seconds % 60) } ?: localTime(endsAt, withDate = false).orEmpty()
+    // A countdown up to a day; beyond that, when it ends (a 3-year countdown read "1596526:40").
+    val shown = left?.let { timerCountdown(it.seconds) }
+        ?: localTime(endsAt, withDate = (left?.seconds ?: 0L) >= 86_400L).orEmpty()
     val id = scope.text("id") ?: scope.component.id
     GenBlockCard(glyph = Lucide.Timer, name = scope.text("label") ?: tr("计时器", "Timer"), meta = if (state == "paused") tr("已暂停", "paused") else null, modifier = modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
@@ -627,4 +629,11 @@ private fun A2Briefing(scope: A2uiComponentScope, modifier: Modifier) {
             }
         }
     }
+}
+
+/** The countdown text: m:ss under an hour, h:mm:ss under a day, null beyond (show the end time instead). */
+internal fun timerCountdown(seconds: Long): String? = when {
+    seconds >= 86_400L -> null
+    seconds >= 3_600L -> "%d:%02d:%02d".format(seconds / 3600, seconds % 3600 / 60, seconds % 60)
+    else -> "%d:%02d".format(seconds / 60, seconds % 60)
 }

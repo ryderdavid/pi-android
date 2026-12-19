@@ -1,6 +1,7 @@
 package app.pi.ui.screens
 
 import app.pi.studio.chat.openSessionRow
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.input.pointer.pointerInput
@@ -714,36 +715,19 @@ fun SessionsScreen(
 
 
                     // Every list control sits at the bottom, within thumb reach: filters, then search and +.
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = PiSettingsMetrics.pageHorizontal,
-                                end = PiSettingsMetrics.pageHorizontal,
-                                top = 2.dp,
-                                bottom = 8.dp + contentPadding.calculateBottomPadding(),
-                            ),
-                        // Centred on the 42 dp field; with an error line under it, level with the input instead.
-                        verticalAlignment = if (list.queryError == null) Alignment.CenterVertically else Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        SessionSearchField(
-                            query = list.query.query,
-                            loading = list.loading && searching,
-                            onChange = session::setSessionQuery,
-                            error = list.queryError,
-                            modifier = Modifier.weight(1f),
-                        )
-                        // The chat header's own 42 dp + (the field's height) in a 48 dp target; the row centres both.
-                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                            app.pi.ui.components.PiNewSessionOrb(onClick = {
-                                PiTactile.click(hostView)
-                                keyboard?.hide()
-                                session.newSession()
-                                onOpenChat()
-                            })
-                        }
-                    }
+                    SessionsDock(
+                        query = list.query.query,
+                        loading = list.loading && searching,
+                        error = list.queryError,
+                        onQueryChange = session::setSessionQuery,
+                        onNewSession = {
+                            PiTactile.click(hostView)
+                            keyboard?.hide()
+                            session.newSession()
+                            onOpenChat()
+                        },
+                        bottomInset = contentPadding.calculateBottomPadding(),
+                    )
                 }
             }
         }
@@ -1541,3 +1525,43 @@ private fun SessionActionRow(
 
 private val SESSION_CARD_SHAPE = RoundedCornerShape(14.dp)
 private val SESSIONS_TREE_UNIT = 16.dp
+
+/**
+ * The drawer's bottom row (openspec redesign-sessions-bottom-dock): the search field and the chat
+ * header's own + in a 48 dp target. The row centres both 42 dp controls; with an error line under
+ * the field, the + stays level with the input instead.
+ */
+@Composable
+internal fun SessionsDock(
+    query: String,
+    loading: Boolean,
+    error: String?,
+    onQueryChange: (String) -> Unit,
+    onNewSession: () -> Unit,
+    bottomInset: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(
+                start = PiSettingsMetrics.pageHorizontal,
+                end = PiSettingsMetrics.pageHorizontal,
+                top = 2.dp,
+                bottom = 8.dp + bottomInset,
+            ),
+        verticalAlignment = if (error == null) Alignment.CenterVertically else Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        SessionSearchField(
+            query = query,
+            loading = loading,
+            onChange = onQueryChange,
+            error = error,
+            modifier = Modifier.weight(1f).testTag("sessions-search"),
+        )
+        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            app.pi.ui.components.PiNewSessionOrb(onClick = onNewSession, modifier = Modifier.testTag("sessions-new"))
+        }
+    }
+}
