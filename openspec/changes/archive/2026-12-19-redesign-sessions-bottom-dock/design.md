@@ -42,6 +42,12 @@ Continue to rely on the root for IME handling. Apply the effective remaining Sca
 
 Verify on compact and expanded devices in both themes. Compare native plus surfaces against the chat header at identical density and theme. Record the list at end of scroll, with IME open, with no sessions, and after switching to Tree. Use a non-production test profile for session creation. Report unavailable test targets honestly. A mockup screenshot is not proof of implementation.
 
+## Implementation Notes (2026-12-18)
+
+- The filter row moved to the bottom with the dock, above the search field (owner request). The + is the chat header's own control, now `PiNewSessionOrb`, shared by both. The dock row centres the 42 dp field and the 42 dp + inside a 48 dp target; on the Fold8 both measure 117 px with the same top and bottom edges (build 50).
+- Verified on the Fold8 by the owner and by screenshot: controls at the bottom, nothing redundant at the top, alignment, keyboard behaviour. Builds 49 and 50.
+- Not done as written: 3.1 (no Compose UI test harness exists in the JVM tests), 3.2 (the full manual input matrix, including Chinese composition) and 3.3 (unfolded, split-screen and three-button navigation). Archived at the owner's request with these open.
+
 ## Risks / Trade-offs
 
 - An extra fixed bottom row reduces the scrolled viewport. Removing the original top controls and measuring the dock as a sibling avoids obscuring results.

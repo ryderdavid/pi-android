@@ -33,6 +33,10 @@ In `onSettingWrittenImpl`, do not call `syncEngineSetting` for `theme` when the 
 - A Mac theme previously overwritten by the phone stays as it is → the owner can reset it on the Mac; the app no longer changes it.
 - A very short window could leave little room for the settings area → it still scrolls; the preview card keeps its size so the owner sees the result.
 
+## Implementation Notes (2026-12-18)
+
+Implemented as D1 to D3 in build 49. The owner confirmed on the Fold8 that both actions are visible and saving works. The save label and the Studio-mode sync decision are unit-tested (`ThemeStudioActionsTest`).
+
 ## Migration Plan
 
 None.
