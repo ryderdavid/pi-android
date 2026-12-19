@@ -80,8 +80,8 @@ internal object StudioCanvasLayout {
      */
     const val WIDE_MIN_DP = 320 + PANE_MIN_DP
 
-    /** True when Chat should open its canvas beside the conversation instead of in a sheet. */
-    fun wide(widthDp: Int, chat: Boolean): Boolean = chat && widthDp >= WIDE_MIN_DP
+    /** True when the canvas opens beside the conversation instead of in a sheet: unfolded, with Idea mode on. */
+    fun wide(widthDp: Int, idea: Boolean): Boolean = idea && widthDp >= WIDE_MIN_DP
 
     /** The pane's own width (without its end gap) for a window [widthDp] wide. */
     fun paneWidthDp(widthDp: Int): Int =

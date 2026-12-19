@@ -36,8 +36,8 @@ import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 
 /**
- * `C-Handoff`'s build brief: the one block that can leave Chat, so it wears an accent
- * outline. Its single primary action, "Start in Code", only asks the host to begin the
+ * `C-Handoff`'s build brief: the one block that can create something, so it wears an accent
+ * outline. Its single primary action, "Set up change", only asks the host to begin the
  * consent flow ([GenUiHost.startInCode]); nothing is created from here.
  */
 @Composable
@@ -48,7 +48,7 @@ internal fun GenBriefBlock(block: GenBlock.Brief, modifier: Modifier, expanded: 
         GenCitations(block.sources)
         Spacer(Modifier.weight(1f))
         PiPrimaryButton(
-            label = tr("在 Code 中开始", "Start in Code"),
+            label = tr("设置变更", "Set up change"),
             onClick = { host.startInCode(block) },
             enabled = host.canReply,
             compact = true,
@@ -71,7 +71,7 @@ internal fun GenBriefBlock(block: GenBlock.Brief, modifier: Modifier, expanded: 
             }
             if (block.decisions.isNotEmpty()) {
                 GenBriefList(
-                    heading = tr("本次对话已决定", "Decided in this chat"),
+                    heading = tr("本次对话已决定", "Decided in this conversation"),
                     items = block.decisions,
                     icon = PiIcons.CheckCircle,
                     tint = palette.success,

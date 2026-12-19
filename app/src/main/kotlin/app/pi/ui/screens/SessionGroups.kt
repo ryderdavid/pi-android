@@ -57,11 +57,11 @@ internal fun buildSessionGroups(
  * longer an available workspace is marked unavailable. Until the workspace list arrives, groups are
  * shown as listed.
  */
-internal fun withStudioWorkspaces(groups: List<SessionGroup>, index: StudioWorkspaceIndex?, chatEngine: Boolean): List<SessionGroup> =
+internal fun withStudioWorkspaces(groups: List<SessionGroup>, index: StudioWorkspaceIndex?, scratchEngine: Boolean): List<SessionGroup> =
     if (index == null) groups else groups.map { group ->
         group.copy(
             label = index.nameFor(group.cwd) ?: group.label,
-            available = group.current || index.workspaceFor(group.cwd, chatEngine) != null,
+            available = group.current || index.workspaceFor(group.cwd, scratchEngine) != null,
         )
     }
 

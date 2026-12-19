@@ -87,7 +87,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -183,16 +186,22 @@ internal fun Composer(
     onOpenPromptHistory: (() -> Unit)? = null,
     onHistoryUp: (() -> Unit)? = null,
     onHistoryDown: (() -> Unit)? = null,
-    /** Mac Studio 聊天模式：只读工作区，没有 `!` 终端；工具行多一枚「来源」。 */
-    chat: Boolean = false,
+    /**
+     * Idea mode of this session (openspec unify-chat-into-idea-mode): the bulb after the model capsule.
+     * Null hides it: the host has no Idea mode.
+     */
+    ideaMode: Boolean? = null,
+    onToggleIdea: () -> Unit = {},
+    onIdeaInfo: () -> Unit = {},
     transcriptEmpty: Boolean = true,
+    /** Non-null when the conversation cites sources: a "Sources" chip in the tool row opens them. */
     onOpenSources: (() -> Unit)? = null,
 ) {
     val palette = PiTheme.palette
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val isBash = !chat && bashModeOf(draft)
+    val isBash = bashModeOf(draft)
     val isBashExcluded = isBash && bashExcludedOf(draft)
 
     val composerCornerRadius = 26.dp
@@ -394,6 +403,9 @@ internal fun Composer(
                     onCycleThinking = onCycleThinking,
                     onPickThinking = onPickThinking,
                 )
+                if (ideaMode != null) {
+                    IdeaModeChip(on = ideaMode, onToggle = onToggleIdea, onInfo = onIdeaInfo)
+                }
                 if (extensionChip != null && onOpenExtensions != null) {
                     ComposerExtensionChip(
                         chip = extensionChip,
@@ -562,10 +574,10 @@ internal fun Composer(
                     ) {
                         if (draft.isEmpty()) {
                             Text(
-                                text = when {
-                                    !chat -> tr("发消息给 pi，/ 命令 · @ 文件 · ! 终端", "Message pi · / commands · @ files · ! bash")
-                                    transcriptEmpty -> tr("提问、探索、画草图…", "Ask, explore, sketch…")
-                                    else -> tr("回复…", "Reply…")
+                                text = if (ideaMode == true && transcriptEmpty) {
+                                    tr("提问、探索、画草图…", "Ask, explore, sketch…")
+                                } else {
+                                    tr("发消息给 pi，/ 命令 · @ 文件 · ! 终端", "Message pi · / commands · @ files · ! bash")
                                 },
                                 style = composerTextStyle,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.64f),
@@ -629,7 +641,7 @@ internal fun Composer(
                 activeColor = palette.accent,
                 onClick = onOpenMention,
             )
-            if (!showDeliveryPills && !chat) {
+            if (!showDeliveryPills) {
                 ComposerQuickKey(
                     label = "!",
                     contentDescription = tr("终端命令（长按不进上下文）", "Bash command (long-press for local only)"),
@@ -667,7 +679,7 @@ internal fun Composer(
                     contentDescription = tr("附件", "Attach"),
                 )
             }
-            if (chat && onOpenSources != null && !showDeliveryPills) {
+            if (onOpenSources != null && !showDeliveryPills) {
                 Spacer(Modifier.width(4.dp))
                 app.pi.ui.components.PiChip(tr("来源", "Sources"), onOpenSources, leadingIcon = PiIcons.Bookmark)
             }
@@ -1029,6 +1041,72 @@ private fun UnifiedModelThinkingCapsule(
                     maxLines = 1,
                 )
             }
+        }
+    }
+}
+
+/**
+ * Idea mode bulb (openspec unify-chat-into-idea-mode, mockup `docs/design/idea-mode/Idea.html`): a
+ * 28 dp chip after the model capsule, the same height and hairline. Off: an outline bulb. On: lit in
+ * the warning ramp (neither the accent nor a thinking colour) with an "Idea" label. Tap toggles with a
+ * tick; long-press explains the mode. The lit state shows at once and follows the host's status.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun IdeaModeChip(on: Boolean, onToggle: () -> Unit, onInfo: () -> Unit) {
+    val palette = PiTheme.palette
+    val isDark = PiTheme.isDark
+    val haptic = LocalHapticFeedback.current
+    // Shown at once; dropped when the host's status catches up (or disagrees).
+    var optimistic by remember(on) { mutableStateOf<Boolean?>(null) }
+    val lit = optimistic ?: on
+    val shape = PiShapes.chip
+    val tint = if (lit) palette.warning else palette.muted
+    val background = if (lit) palette.infoBg else if (isDark) Color.White.copy(alpha = 0.065f) else Color.Black.copy(alpha = 0.045f)
+    val border = if (lit) palette.warning.copy(alpha = 0.38f) else if (isDark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.09f)
+    val state = if (lit) tr("已开启", "on") else tr("已关闭", "off")
+    Row(
+        modifier = Modifier
+            .testTag("idea-mode")
+            .height(28.dp)
+            .widthIn(min = 28.dp)
+            .clip(shape)
+            .background(background)
+            .border(PiSpacing.hairlineThin, border, shape)
+            .semantics { stateDescription = state }
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = LocalIndication.current,
+                role = Role.Switch,
+                onClickLabel = if (lit) tr("关闭创意模式", "Turn Idea mode off") else tr("开启创意模式", "Turn Idea mode on"),
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    optimistic = !lit
+                    onToggle()
+                },
+                onLongClickLabel = tr("关于创意模式", "About Idea mode"),
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onInfo()
+                },
+            )
+            .padding(start = if (lit) 7.dp else 6.dp, end = if (lit) 10.dp else 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        PiIcon(
+            icon = PiIcons.Lightbulb,
+            size = PiIconSize.Inline,
+            tint = tint,
+            contentDescription = tr("创意模式", "Idea mode"),
+        )
+        if (lit) {
+            Text(
+                text = tr("创意", "Idea"),
+                style = PiType.chipLabel,
+                color = tint,
+                maxLines = 1,
+            )
         }
     }
 }

@@ -31,6 +31,7 @@ import app.pi.i18n.PiLocale
 import app.pi.i18n.tr
 import app.pi.protocol.Notice
 import app.pi.session.list.sessionAgeLabel
+import app.pi.studio.SCRATCH_WORKSPACE
 import app.pi.studio.StudioProfile
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.components.PiCardGroupMetrics
@@ -120,8 +121,9 @@ private fun categoryLabel(category: String): String = when (category) {
 }
 
 /**
- * Opens a briefing: marks it opened on the Mac, moves the session to Chat if it is in
- * Code, starts a new chat and offers the briefing's seed in the composer (never sent).
+ * Opens a briefing: marks it opened on the Mac, moves the session to Scratch if it is in a
+ * project, starts a new session there (Idea mode on by default) and offers the briefing's seed in
+ * the composer (never sent).
  * Runs in the view model's scope because the Sessions overlay closes right away.
  */
 internal fun openBriefing(session: PiSessionViewModel, card: StudioBriefing) {
@@ -142,17 +144,17 @@ internal fun openBriefing(session: PiSessionViewModel, card: StudioBriefing) {
             return@launch
         }
         val draft = BRIEFING_PREFIX + (seed ?: listOf(card.title, card.summary).filter { it.isNotBlank() }.joinToString("\n\n"))
-        if (!session.inStudioChat()) {
+        if (!session.inStudioScratch()) {
             val before = session.state.value.meta.sessionId
-            if (!session.switchStudioAwait(StudioProfile(profile.endpoint, profile.token, CHAT_WORKSPACE))) {
-                session.pushNotice(tr("现在无法切换到对话。", "Couldn’t switch to Chat right now."), Notice.Tone.Warning)
+            if (!session.switchStudioAwait(StudioProfile(profile.endpoint, profile.token, SCRATCH_WORKSPACE))) {
+                session.pushNotice(tr("现在无法切换到 Scratch。", "Couldn’t switch to Scratch right now."), Notice.Tone.Warning)
                 return@launch
             }
-            if (session.awaitAttached(CHAT_WORKSPACE, before) == null) return@launch
+            if (session.awaitAttached(SCRATCH_WORKSPACE, before) == null) return@launch
         }
         val current = session.state.value.meta.sessionId
         session.newSession()
-        if (session.awaitAttached(CHAT_WORKSPACE, current) != null) StudioPendingDraft.text.value = draft
+        if (session.awaitAttached(SCRATCH_WORKSPACE, current) != null) StudioPendingDraft.text.value = draft
     }
 }
 

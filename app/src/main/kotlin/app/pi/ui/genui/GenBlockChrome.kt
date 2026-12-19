@@ -44,6 +44,7 @@ import app.pi.ui.theme.PiTheme
 import com.composables.icons.lucide.BookOpen
 import com.composables.icons.lucide.Calendar
 import com.composables.icons.lucide.ChartColumn
+import com.composables.icons.lucide.FolderInput
 import com.composables.icons.lucide.Circle
 import com.composables.icons.lucide.CircleDot
 import com.composables.icons.lucide.GitBranch
@@ -340,6 +341,7 @@ internal object GenGlyphs {
     val Flow: ImageVector get() = Lucide.Workflow
     val Sketch: ImageVector get() = Lucide.PanelsTopLeft
     val Brief: ImageVector get() = Lucide.ListChecks
+    val Move: ImageVector get() = Lucide.FolderInput
     val StepTodo: ImageVector get() = Lucide.Circle
     val StepActive: ImageVector get() = Lucide.CircleDot
     val No: ImageVector get() = Lucide.X

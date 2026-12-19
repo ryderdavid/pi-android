@@ -23,7 +23,7 @@ class StudioModeTest {
     @Test fun onlyRepoAndWorktreeTargetsAreRememberedForCode() {
         assertTrue(isCodeWorkspace("repo:reader"))
         assertTrue(isCodeWorkspace("worktree:reader:add-search"))
-        assertFalse(isCodeWorkspace(CHAT_WORKSPACE))
+        assertFalse(isCodeWorkspace(SCRATCH_WORKSPACE))
     }
 
     @Test fun namesDoNotExposeWorkspaceProtocol() {

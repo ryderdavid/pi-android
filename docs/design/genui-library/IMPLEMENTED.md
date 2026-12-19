@@ -20,7 +20,7 @@ pickers in Pi colours). Video and AudioPlayer are left out until they play (D4).
 | bar-chart, line-area, scatter | Chart | Gen block reused; `select` by label |
 | flow | Flow | Gen block reused; `select` by node |
 | sketch | Sketch | Gen block reused; display only |
-| brief | Brief | Gen block reused; Start in Code keeps its consent flow |
+| brief | Brief | Gen block reused; "Set up change" keeps its consent flow |
 | sources | Sources | Gen block reused |
 | plan-approval | PlanReview | toggle, reorder (arrows), note; approve / revise |
 | text-diff | TextDiff | accept or reject per hunk |

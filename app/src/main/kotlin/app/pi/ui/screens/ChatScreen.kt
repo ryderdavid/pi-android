@@ -20,6 +20,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import app.pi.engine.PiEngineSession
 import app.pi.i18n.tr
 import app.pi.ui.components.PiDepth
+import app.pi.ui.setIdeaMode
 import app.pi.ui.components.PiEdgeScrim
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcons
@@ -660,10 +661,20 @@ internal fun ChatBody(
         handlePickedUris(uris)
     }
 
-    // Mac Studio 聊天模式：同一个会话，挂在只读聊天工作区上；「来源」交给 StudioChatHost 的面板。
-    val studioChat = app.pi.studio.studioChatMode()
+    // Idea mode (unify-chat-into-idea-mode): the host's `idea` status drives the composer's bulb.
+    val ideaMode = state.ext.ideaMode
+    var ideaSheet by remember { mutableStateOf(false) }
+    val stableOnToggleIdea = remember(session) { { session.setIdeaMode(session.state.value.ext.ideaMode != true) } }
+    val stableOnIdeaInfo = remember { { ideaSheet = true } }
+    if (ideaSheet && ideaMode != null) {
+        IdeaModeSheet(on = ideaMode, onToggle = { session.setIdeaMode(it) }, onDismiss = { ideaSheet = false })
+    }
+    // Sources of the conversation (cited by `pi-ui` sources blocks) open in StudioChatHost's panel.
     val genUiHost = app.pi.ui.genui.LocalGenUiHost.current
     val stableOnOpenSources = remember(genUiHost) { { genUiHost.showSources(emptyList()) } }
+    val hasSources = remember(state.transcript.size, state.streaming) {
+        app.pi.studio.chat.StudioSourceScan.mayHaveSources(state.transcript)
+    }
 
     // 聊天模式的起始提示与「为你准备」种子：只放进草稿，从不自动发送。
     val studioDraft by app.pi.studio.chat.StudioPendingDraft.text.collectAsStateWithLifecycle()
@@ -1358,6 +1369,7 @@ internal fun ChatBody(
             ChatAction.Unsupported ->
                 session.notifyUser(unsupportedReason(command?.name.orEmpty()), warning = true)
             ChatAction.ContinueChange -> app.pi.studio.chat.StudioContinueRequests.open()
+            ChatAction.MoveToProject -> app.pi.studio.chat.StudioMoveRequests.open()
         }
     }
 
@@ -1889,8 +1901,7 @@ internal fun ChatBody(
                     onToggleTools = stableOnToggleTools,
                     onSelectToolDisplayMode = stableOnSelectToolDisplayMode,
                     onAction = stableOnTopBarAction,
-                    chat = studioChat,
-                    onOpenSources = stableOnOpenSources,
+                    scratch = app.pi.studio.studioScratch(),
                     showNewSession = !emptyTranscript,
                     studio = with(app.pi.studio.chat.StudioContinueEntry) { session.paired() },
                 )
@@ -2007,12 +2018,12 @@ internal fun ChatBody(
                         .firstOrNull { it.interactive && it.surfaceId != null }
                 }
                 val showFooterStatuses = state.ext.footer == null &&
-                    state.ext.statuses.isNotEmpty() &&
+                    state.ext.visibleStatuses.isNotEmpty() &&
                     app.pi.ui.extension.HIDE_KEY_STATUSES !in hiddenWidgetSet
                 val extDefaultLabel = tr("扩展", "Ext")
                 val keysDefaultLabel = tr("快捷", "Keys")
                 val extensionChip = remember(
-                    state.ext.statuses,
+                    state.ext.visibleStatuses,
                     state.ext.widgets,
                     state.ext.header,
                     state.ext.footer,
@@ -2024,14 +2035,14 @@ internal fun ChatBody(
                     extDefaultLabel,
                     keysDefaultLabel,
                 ) {
-                    val statusCount = state.ext.statuses.size
+                    val statusCount = state.ext.visibleStatuses.size
                     val panelCount = state.ext.widgets.size +
                         (if (state.ext.header != null) 1 else 0) +
                         (if (state.ext.footer != null) 1 else 0)
                     val totalCount = statusCount + panelCount + (if (state.ext.editorTakeover) 1 else 0)
                     when {
                         totalCount > 0 -> {
-                            val firstStatus = state.ext.statuses.firstOrNull()?.let { st ->
+                            val firstStatus = state.ext.visibleStatuses.firstOrNull()?.let { st ->
                                 stripAnsiControls(st.text).trim().ifEmpty { widgetCaption(st.key) ?: st.key }
                             }
                             val hiddenPanel = (state.ext.widgets + listOfNotNull(state.ext.header, state.ext.footer))
@@ -2446,9 +2457,11 @@ internal fun ChatBody(
                         onOpenPromptHistory = stableOnOpenPromptHistory,
                         onHistoryUp = stableOnHistoryUp,
                         onHistoryDown = stableOnHistoryDown,
-                        chat = studioChat,
+                        ideaMode = ideaMode,
+                        onToggleIdea = stableOnToggleIdea,
+                        onIdeaInfo = stableOnIdeaInfo,
                         transcriptEmpty = emptyTranscript,
-                        onOpenSources = stableOnOpenSources,
+                        onOpenSources = if (hasSources) stableOnOpenSources else null,
                     )
                     }
                 }
@@ -2500,7 +2513,7 @@ internal fun ChatBody(
                     exit = androidx.compose.animation.shrinkVertically(tween(130)) + fadeOut(tween(110)),
                 ) {
                     app.pi.ui.extension.ExtensionFooterStatusStrip(
-                        statuses = state.ext.statuses,
+                        statuses = state.ext.visibleStatuses,
                         onHide = {
                             if (app.pi.ui.extension.HIDE_KEY_STATUSES !in hiddenWidgetKeys) {
                                 hiddenWidgetKeys = hiddenWidgetKeys + app.pi.ui.extension.HIDE_KEY_STATUSES
@@ -2574,7 +2587,7 @@ internal fun ChatBody(
         ExtensionWidgetsSheet(
             header = state.ext.header,
             footer = state.ext.footer,
-            statuses = state.ext.statuses,
+            statuses = state.ext.visibleStatuses,
             widgets = state.ext.widgets,
             editorTakeover = state.ext.editorTakeover,
             onOpenCustomEditor = {

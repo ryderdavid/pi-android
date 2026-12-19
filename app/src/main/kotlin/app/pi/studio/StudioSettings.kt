@@ -12,8 +12,11 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
 
-/** The daemon's read-only workspace. A session attached to it is Chat; any other workspace is Code. */
-const val CHAT_WORKSPACE = "knowledge"
+/**
+ * Scratch, the daemon's folder for conversations that belong to no project (openspec
+ * unify-chat-into-idea-mode D4). It was Chat; the id stays `knowledge` so old sessions and daemons agree.
+ */
+const val SCRATCH_WORKSPACE = "knowledge"
 
 class StudioProfile(val endpoint: String, val token: String, val workspace: String) {
     fun api(): StudioApi {
@@ -23,13 +26,13 @@ class StudioProfile(val endpoint: String, val token: String, val workspace: Stri
     }
 }
 
-/** Flags derived from the pre-Chat `studio.v1` preferences (`remote`, `shell`, `knowledge`). */
+/** Flags derived from the pre-Chat `studio.v1` preferences (`remote`, `shell`, `knowledge`). `chat` means Scratch now. */
 internal data class StudioFlags(val remote: Boolean, val chat: Boolean, val adoptChat: Boolean)
 
 /**
- * Old installs kept the mode in two booleans beside the profile. Knowledge on → Chat on the same
- * pairing (the saved workspace is rewritten to [CHAT_WORKSPACE] on the next [StudioSettings.load]);
- * a repo or worktree target → Code; anything else stays on this device.
+ * Old installs kept the mode in two booleans beside the profile. Knowledge on → Scratch on the same
+ * pairing (the saved workspace is rewritten to [SCRATCH_WORKSPACE] on the next [StudioSettings.load]);
+ * a repo or worktree target → that project; anything else stays on this device.
  */
 internal fun migrateStudioFlags(paired: Boolean, remote: Boolean, shell: Boolean, knowledge: Boolean): StudioFlags = when {
     paired && shell && knowledge -> StudioFlags(remote = true, chat = true, adoptChat = true)
@@ -47,27 +50,25 @@ class StudioSettings(context: Context) {
         if (prefs.getInt("mode.v",1) < 2) {
             val flags = migrateStudioFlags(prefs.contains("profile"), prefs.getBoolean("remote",false),
                 prefs.getBoolean("shell",prefs.getBoolean("remote",false)), prefs.getBoolean("knowledge",false))
-            prefs.edit().putBoolean("remote",flags.remote).putBoolean("chat",flags.chat)
+            prefs.edit().putBoolean("remote",flags.remote)
                 .putBoolean("adoptChat",flags.adoptChat).remove("shell").remove("knowledge")
                 .putInt("mode.v",2).apply()
         }
     }
 
-    /** A Mac Studio profile is the active target (Chat or Code). */
+    /** A Mac Studio profile is the active target. */
     val remote get() = prefs.getBoolean("remote",false)
-    /** The active target is the Chat workspace. */
-    val chat get() = remote && prefs.getBoolean("chat",false)
     /** A pairing is saved, whether or not it is the active target. */
     val paired get() = prefs.contains("profile")
-    /** The last repo or worktree workspace chosen for Code. */
+    /** The last project (repo or worktree workspace) used. */
     val lastCodeWorkspace: String? get() = prefs.getString("lastCode",null)
-    /** The project Code opens in when the owner fixed one; null means the last one used. */
+    /** The project the folder picker suggests first when the owner fixed one; null means the last one used. */
     var defaultCodeWorkspace: String?
         get() = prefs.getString("defaultCode",null)
         set(value) { prefs.edit().apply { if (value == null) remove("defaultCode") else putString("defaultCode",value) }.apply() }
-    /** Where switching to Code lands: the fixed default, else the last project used. */
+    /** The project to suggest: the fixed default, else the last project used. */
     val codeStartWorkspace: String? get() = defaultCodeWorkspace ?: lastCodeWorkspace
-    /** Code projects, most recently used first. */
+    /** Projects, most recently used first. */
     val recentCodeWorkspaces: List<String>
         get() = prefs.getString("recentCode",null)?.split('\n')?.filter { it.isNotBlank() }
             ?: listOfNotNull(lastCodeWorkspace)
@@ -82,7 +83,7 @@ class StudioSettings(context: Context) {
         check(prefs.edit().putString(sessionKey(profile), id).commit())
     }
     fun selectLocal() {
-        check(prefs.edit().putBoolean("remote",false).putBoolean("chat",false).remove("adoptChat").commit())
+        check(prefs.edit().putBoolean("remote",false).remove("chat").remove("adoptChat").commit())
     }
     private fun key(): SecretKey = synchronized(StudioSettings::class.java) {
         val alias="pi.mac-studio.pairing.v1"
@@ -105,9 +106,8 @@ class StudioSettings(context: Context) {
         return Base64.getEncoder().encodeToString(cipher.iv+cipher.doFinal(data))
     }
     fun selectRemote(profile:StudioProfile) {
-        val chat = profile.workspace == CHAT_WORKSPACE
         val edit = prefs.edit().putString("profile",seal(profile)).putBoolean("remote",true)
-            .putBoolean("chat",chat).remove("adoptChat")
+            .remove("chat").remove("adoptChat")
         if (isCodeWorkspace(profile.workspace)) {
             edit.putString("lastCode",profile.workspace)
             edit.putString("recentCode",(listOf(profile.workspace) + recentCodeWorkspaces).distinct().take(6).joinToString("\n"))
@@ -123,12 +123,12 @@ class StudioSettings(context: Context) {
         if (isCodeWorkspace(saved.workspace) && lastCodeWorkspace == null)
             prefs.edit().putString("lastCode",saved.workspace).apply()
         if (!prefs.getBoolean("adoptChat",false)) return saved
-        if (saved.workspace == CHAT_WORKSPACE) {
+        if (saved.workspace == SCRATCH_WORKSPACE) {
             check(prefs.edit().remove("adoptChat").commit())
             return saved
         }
-        val chat = StudioProfile(saved.endpoint,saved.token,CHAT_WORKSPACE)
-        selectRemote(chat)
-        return chat
+        val scratch = StudioProfile(saved.endpoint,saved.token,SCRATCH_WORKSPACE)
+        selectRemote(scratch)
+        return scratch
     }
 }

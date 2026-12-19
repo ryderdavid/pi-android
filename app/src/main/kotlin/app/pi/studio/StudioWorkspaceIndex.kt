@@ -2,14 +2,13 @@ package app.pi.studio
 
 import app.pi.remote.Workspace
 import app.pi.runtime.WorkspaceChoice
-import app.pi.studio.chat.CHAT_WORKSPACE
 
 /**
  * Which Mac workspace a listed session belongs to, so the drawer can open it there.
  *
  * Built from the daemon's workspace list. A session's folder must equal a workspace's path
  * exactly: a session started in a sub-folder is not attributed to the repository above it.
- * A Chat engine lists only Chat's own session folder, so every row it lists is Chat's.
+ * A Scratch engine lists only Scratch's own session folder, so every row it lists is Scratch's.
  */
 internal class StudioWorkspaceIndex(workspaces: List<Workspace>) {
     private val byPath: Map<String, Workspace> = workspaces
@@ -17,8 +16,8 @@ internal class StudioWorkspaceIndex(workspaces: List<Workspace>) {
         .associateBy { WorkspaceChoice.canonicalSessionCwd(it.path) }
 
     /** The workspace id for a session in [cwd], or null when no available workspace holds it. */
-    fun workspaceFor(cwd: String, chatEngine: Boolean): String? =
-        if (chatEngine) CHAT_WORKSPACE else byPath[WorkspaceChoice.canonicalSessionCwd(cwd)]?.id
+    fun workspaceFor(cwd: String, scratchEngine: Boolean): String? =
+        if (scratchEngine) SCRATCH_WORKSPACE else byPath[WorkspaceChoice.canonicalSessionCwd(cwd)]?.id
 
     /** The workspace's own name for a folder, for group labels. */
     fun nameFor(cwd: String): String? = byPath[WorkspaceChoice.canonicalSessionCwd(cwd)]?.name

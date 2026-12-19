@@ -79,13 +79,13 @@ internal object StudioControlJson {
     /** `handoff.ts` `repoName`. */
     private val REPO = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,90}$")
     private val WORKSPACE_ID = Regex("^[A-Za-z0-9:._-]{1,200}$")
-    /** The daemon only accepts the Chat session as a handoff source (`planSchema.sourceSessionId`). */
-    private val CHAT_SESSION = Regex("^sess_knowledge_[a-zA-Z0-9_-]+$")
+    /** Any daemon session may be the source of a new change (`planSchema.sourceSessionId`). */
+    private val SOURCE_SESSION = Regex("^sess_[a-zA-Z0-9_-]+$")
 
     fun validBriefingId(id: String) = BRIEFING_ID.matches(id)
     fun validChange(name: String) = CHANGE.matches(name)
     fun validRepo(name: String) = REPO.matches(name) && ".." !in name && !name.endsWith(".git")
-    fun validChatSession(id: String) = CHAT_SESSION.matches(id)
+    fun validSourceSession(id: String) = SOURCE_SESSION.matches(id)
 
     /** Turns a model-written change name ("Add Offline Search!") into the daemon's kebab form. */
     fun suggestChange(raw: String?): String {
@@ -220,7 +220,7 @@ internal class StudioControl(private val api: StudioApi) {
 
     /** Asks what a handoff would create. Writes nothing on the Mac. */
     suspend fun preview(sourceSessionId: String, repo: String, change: String, newRepo: Boolean): HandoffPreview = call {
-        if (!StudioControlJson.validChatSession(sourceSessionId) || !StudioControlJson.validRepo(repo) ||
+        if (!StudioControlJson.validSourceSession(sourceSessionId) || !StudioControlJson.validRepo(repo) ||
             !StudioControlJson.validChange(change)
         ) throw StudioControlException(StudioControlFailure.Invalid)
         val response = api.control("handoff/preview", buildJsonObject {

@@ -33,7 +33,7 @@ class SessionGroupsTest {
 
     private fun groups(rows: List<SessionSummary> = this.rows, searching: Boolean = false) = withStudioWorkspaces(
         buildSessionGroups(rows, listOf("$code/pi-android"), "/guest/projects", emptyMap(), activeFile = null, withEmptyCurrent = !searching),
-        index, chatEngine = false,
+        index, scratchEngine = false,
     )
 
     @Test fun everyProjectIsAGroupCurrentFirstThenByRecentActivity() {

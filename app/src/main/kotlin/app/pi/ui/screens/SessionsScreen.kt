@@ -255,8 +255,8 @@ fun SessionsScreen(
             }
         }
     }
-    val chatEngine = studio?.workspace == app.pi.studio.chat.CHAT_WORKSPACE
-    val allGroups = remember(uniqueRows, currentCwds, workspaceLabels, activeFile, list.query.query, list.query.namedOnly, studioIndex, chatEngine) {
+    val scratchEngine = studio?.workspace == app.pi.studio.SCRATCH_WORKSPACE
+    val allGroups = remember(uniqueRows, currentCwds, workspaceLabels, activeFile, list.query.query, list.query.namedOnly, studioIndex, scratchEngine) {
         buildSessionGroups(
             rows = uniqueRows,
             currentCwds = currentCwds,
@@ -264,7 +264,7 @@ fun SessionsScreen(
             labels = workspaceLabels,
             activeFile = activeFile,
             withEmptyCurrent = list.query.query.isBlank() && !list.query.namedOnly,
-        ).let { groups -> if (studio == null) groups else withStudioWorkspaces(groups, studioIndex, chatEngine) }
+        ).let { groups -> if (studio == null) groups else withStudioWorkspaces(groups, studioIndex, scratchEngine) }
     }
     val visibleGroups = remember(allGroups, currentProjectOnly) { visibleSessionGroups(allGroups, currentProjectOnly) }
     val visibleRowCount = remember(visibleGroups) { visibleGroups.sumOf { it.rows.size } }
@@ -281,7 +281,7 @@ fun SessionsScreen(
         val target = when {
             studio == null -> null
             groupCurrent -> studio.workspace
-            else -> index?.workspaceFor(summary.cwd, chatEngine)
+            else -> index?.workspaceFor(summary.cwd, scratchEngine)
         }
         session.openSessionRow(summary, target, isActive, onOpenChat)
     }

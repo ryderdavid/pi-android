@@ -256,7 +256,7 @@ internal fun ChatEmptyWelcome(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        app.pi.studio.StudioWelcomeMode()
+        app.pi.studio.StudioWelcomeFolder()
     }
 }
 

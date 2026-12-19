@@ -112,7 +112,7 @@ private fun failureOf(e: Throwable): StudioControlFailure =
     (e as? StudioControlException)?.failure ?: StudioControlFailure.Offline
 
 /**
- * "Start in Code" consent flow (boards `C-Handoff`, `O-Handoff`, contract item 8).
+ * "Set up this change" consent flow (boards `C-Handoff`, `O-Handoff`, contract item 8).
  *
  * Choose a repository and a change name, Preview (asks the computer what it would create
  * and writes nothing), then Create and open (the only step that writes), which switches the
@@ -198,9 +198,9 @@ internal fun ColumnScope.StudioHandoffFlow(
         val saved = state.profile ?: return
         state.error = null
         if (session.isTurnRunning()) { state.error = handoffError(StudioControlFailure.Busy, false); return }
-        val source = session.studioTransport()?.takeIf { it.workspace == CHAT_WORKSPACE }?.sessionId
-        if (source == null || !StudioControlJson.validChatSession(source)) {
-            state.error = tr("只能从电脑上的对话开始。", "Start in Code works from a Chat on your computer.")
+        val source = session.studioTransport()?.sessionId
+        if (source == null || !StudioControlJson.validSourceSession(source)) {
+            state.error = tr("只能从电脑上的会话开始。", "Setting up a change works from a session on your computer.")
             return
         }
         state.busy = true
@@ -265,7 +265,7 @@ internal fun ColumnScope.StudioHandoffFlow(
     val palette = PiTheme.palette
     val stage = state.stage
     StudioCanvasHeader(
-        title = if (stage == HandoffStage.Form) tr("在代码中开始", "Start in Code") else tr("检查将要创建的内容", "Check what will be created"),
+        title = if (stage == HandoffStage.Form) tr("设置这个变更", "Set up this change") else tr("检查将要创建的内容", "Check what will be created"),
         subtitle = tr("点“创建并打开”之前，什么都不会写入。", "Nothing is written until you tap Create and open."),
         onBack = if (stage == HandoffStage.Preview) ({ state.stage = HandoffStage.Form; state.error = null }) else null,
         backLabel = tr("返回修改", "Back to edit"),

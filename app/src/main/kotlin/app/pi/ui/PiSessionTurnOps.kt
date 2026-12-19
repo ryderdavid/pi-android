@@ -403,8 +403,7 @@ internal fun PiSessionViewModel.restoreQueueImpl(onRestored: (List<String>) -> U
  */
 internal fun PiSessionViewModel.setThinkingLevelImpl(level: String, persist: Boolean = false) {
     call(tr("切换思考等级", "Change thinking level")) { api ->
-        // Chat runs on the Mac's read-only workspace, which refuses to write Pi's global defaults.
-        api.setThinkingLevel(level, persist && !app.pi.studio.StudioSettings(getApplication()).chat)
+        api.setThinkingLevel(level, persist)
         val applied = session?.commands?.stateStore?.state?.value?.thinkingLevel?.takeIf { it.isNotBlank() } ?: level
         _state.update { s -> s.copy(meta = s.meta.copy(thinkingLevel = applied)) }
     }
@@ -475,7 +474,7 @@ internal fun PiSessionViewModel.setModelImpl(model: PiResponses.ModelInfo, persi
         return
     }
     call(tr("切换模型", "Switch model")) { api ->
-        val applied = api.setModel(provider, model.id, persist = persist && !app.pi.studio.StudioSettings(getApplication()).chat)
+        val applied = api.setModel(provider, model.id, persist = persist)
         _state.update { s -> s.copy(meta = s.meta.copy(model = applied)) }
         applyLatestHostState()
     }

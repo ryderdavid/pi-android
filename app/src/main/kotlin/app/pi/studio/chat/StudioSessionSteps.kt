@@ -3,6 +3,7 @@ package app.pi.studio.chat
 import android.app.Application
 import app.pi.engine.PiEngineSession
 import app.pi.remote.RemoteTailscaleTransport
+import app.pi.studio.SCRATCH_WORKSPACE
 import app.pi.studio.StudioProfile
 import app.pi.studio.StudioSettings
 import app.pi.ui.Boot
@@ -18,15 +19,12 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** The workspace id of Chat on the Mac daemon. */
-internal const val CHAT_WORKSPACE = "knowledge"
-
 /** The live Mac transport, or null when the session runs on the phone or is between engines. */
 internal fun PiSessionViewModel.studioTransport(): RemoteTailscaleTransport? =
     host.session.value?.process as? RemoteTailscaleTransport
 
-/** True when the attached engine is the Mac's Chat workspace. */
-internal fun PiSessionViewModel.inStudioChat(): Boolean = studioTransport()?.workspace == CHAT_WORKSPACE
+/** True when the attached engine is the Mac's Scratch workspace. */
+internal fun PiSessionViewModel.inStudioScratch(): Boolean = studioTransport()?.workspace == SCRATCH_WORKSPACE
 
 /** The saved Mac pairing, or null when the phone was never paired (or the key store refused). */
 internal suspend fun loadStudioProfile(app: Application): StudioProfile? = withContext(Dispatchers.IO) {

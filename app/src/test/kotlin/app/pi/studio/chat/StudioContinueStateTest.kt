@@ -102,12 +102,12 @@ class StudioContinueStateTest {
         assertEquals(handoffMessage(StudioControlFailure.Elsewhere, "add-dock", false, true), s.error)
     }
 
-    // 4.2 any Studio session may continue; creating a new change still needs Chat
-    @Test fun continueAcceptsCodeAndChatSessionsButNewChangeNeedsChat() = runBlocking {
+    // 4.2 any Studio session may continue, and (unify-chat-into-idea-mode) create a new change
+    @Test fun continueAndNewChangeAcceptProjectAndScratchSessions() = runBlocking {
         assertTrue(StudioContinueJson.validSession("sess_code_1"))
         assertTrue(StudioContinueJson.validSession("sess_knowledge_1"))
-        assertFalse(StudioControlJson.validChatSession("sess_code_1"))
-        assertTrue(StudioControlJson.validChatSession("sess_knowledge_1"))
+        assertTrue(StudioControlJson.validSourceSession("sess_code_1"))
+        assertTrue(StudioControlJson.validSourceSession("sess_knowledge_1"))
         val local = flow(FakePorts(), source = null)
         local.load()
         assertEquals(ContinueStage.Unsupported, local.stage)

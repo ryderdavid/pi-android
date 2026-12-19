@@ -176,6 +176,9 @@ fun BlockRenderer(
         // An `a2ui.action` entry is the answer's receipt, drawn natively (D6).
         is HookMessage -> if (item.customType == app.pi.protocol.a2ui.A2uiActions.ACTION_TYPE) {
             app.pi.ui.a2ui.A2uiReceiptRow(item, modifier)
+        } else if (item.customType == app.pi.ui.genui.STUDIO_MOVED_TYPE) {
+            // The note a move to a project leaves in the Scratch original (unify-chat-into-idea-mode D6).
+            app.pi.ui.genui.GenMovedNote(item, modifier)
         } else {
             HookMessageBlock(item, modifier, defaultExpanded = toolsDefaultExpanded)
         }

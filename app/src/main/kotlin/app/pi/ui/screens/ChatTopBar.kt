@@ -101,9 +101,8 @@ internal fun ChatTopBar(
     onToggleTools: () -> Unit,
     onSelectToolDisplayMode: (String) -> Unit = {},
     onAction: (ChatAction) -> Unit,
-    /** Mac Studio 聊天模式：没有项目、终端与文件，换成「来源」。 */
-    chat: Boolean = false,
-    onOpenSources: () -> Unit = {},
+    /** Mac Studio, in Scratch: the command center offers "Move to project". */
+    scratch: Boolean = false,
     showNewSession: Boolean = false,
     /** Paired with a Mac Studio: offers "Continue a change in a new session". */
     studio: Boolean = false,
@@ -209,16 +208,7 @@ internal fun ChatTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(1.dp),
             ) {
-                if (chat) {
-                    FloatingCapsuleIcon(
-                        onClick = {
-                            hideIme()
-                            onOpenSources()
-                        },
-                        contentDescription = tr("来源", "Sources"),
-                        icon = PiIcons.Bookmark,
-                    )
-                } else Box {
+                Box {
                     FloatingCapsuleAction(
                         onClick = {
                             hideIme()
@@ -245,7 +235,7 @@ internal fun ChatTopBar(
                         )
                     }
                 }
-                if (!chat) FloatingCapsuleIcon(
+                FloatingCapsuleIcon(
                     onClick = {
                         hideIme()
                         onOpenWorkspace()
@@ -299,7 +289,7 @@ internal fun ChatTopBar(
             searchOpen = searchOpen,
             toolsExpanded = toolsExpanded,
             toolDisplayMode = toolDisplayMode,
-            chat = chat,
+            scratch = scratch,
             studio = studio,
             onDismiss = { commandCenterOpen = false },
             onOpenWorkspace = {
@@ -514,7 +504,7 @@ private fun ChatCommandCenterSheet(
     searchOpen: Boolean,
     toolsExpanded: Boolean,
     toolDisplayMode: String,
-    chat: Boolean,
+    scratch: Boolean = false,
     studio: Boolean = false,
     onDismiss: () -> Unit,
     onOpenWorkspace: () -> Unit,
@@ -551,7 +541,7 @@ private fun ChatCommandCenterSheet(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (!workspaceName.isNullOrBlank() && !chat) {
+                    if (!workspaceName.isNullOrBlank()) {
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -627,7 +617,7 @@ private fun ChatCommandCenterSheet(
                         modifier = Modifier.weight(1f),
                         onClick = { onAction(ChatAction.ViewSystemPrompt) },
                     )
-                    if (!chat) QuickTile(
+                    QuickTile(
                         icon = PiIcons.Refresh,
                         label = tr("重载扩展", "Reload"),
                         modifier = Modifier.weight(1f),
@@ -638,7 +628,7 @@ private fun ChatCommandCenterSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (!chat) QuickTile(
+                    QuickTile(
                         icon = PiIcons.Share,
                         label = tr("导出会话", "Export"),
                         modifier = Modifier.weight(1f),
@@ -732,7 +722,7 @@ private fun ChatCommandCenterSheet(
                     showChevron = true,
                     onClick = { onAction(ChatAction.RenameSession) },
                 )
-                if (!chat) {
+                run {
                     SheetHairline()
                     SheetActionRow(
                         icon = PiIcons.Tree,
@@ -746,6 +736,16 @@ private fun ChatCommandCenterSheet(
                         icon = PiIcons.Copy,
                         label = tr("克隆当前会话", "Clone session"),
                         onClick = { onAction(ChatAction.CloneSession) },
+                    )
+                }
+                if (studio && scratch) {
+                    SheetHairline()
+                    SheetActionRow(
+                        icon = PiIcons.FolderOpen,
+                        label = tr("移到项目", "Move to project"),
+                        subtitle = tr("复制到项目里继续，原对话保留", "Copy it into a project; the original stays"),
+                        showChevron = true,
+                        onClick = { onAction(ChatAction.MoveToProject) },
                     )
                 }
                 if (studio) {
@@ -765,7 +765,7 @@ private fun ChatCommandCenterSheet(
                     subtitle = tr("总结较早轮次释放上下文窗口", "Summarize earlier turns to free context window"),
                     onClick = { onAction(ChatAction.Compact) },
                 )
-                if (!chat) {
+                run {
                     SheetHairline()
                     SheetActionRow(
                         icon = PiIcons.Tune,

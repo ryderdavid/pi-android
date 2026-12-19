@@ -44,15 +44,6 @@ internal fun StudioFiles(padding: PaddingValues, model: PiSessionViewModel, onBa
         }
         return
     }
-    if (transport.workspace == CHAT_WORKSPACE) {
-        Column(Modifier.padding(padding).padding(PiSpacing.pageHorizontal),
-            verticalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
-            PiTextAction(tr("返回","Back"), onBack, leadingIcon = PiIcons.ArrowBack)
-            Text(tr("聊天没有项目文件夹。切换到代码即可浏览文件。",
-                "Chat has no project folder. Switch to Code to browse files."), style = PiType.body)
-        }
-        return
-    }
     key(transport) { WorkspaceBrowser(transport, model, padding, onBack) }
 }
 
