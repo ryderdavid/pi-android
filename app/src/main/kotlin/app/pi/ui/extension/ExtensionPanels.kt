@@ -1,5 +1,8 @@
 package app.pi.ui.extension
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -669,6 +674,13 @@ fun ExtensionWorkingStrip(
 
     val palette = PiTheme.palette
     val pillShape = PiShapes.card
+    val progress = remember(message) { parseWorkingProgress(message) }
+    val animatedFraction by animateFloatAsState(
+        targetValue = progress?.fraction ?: 0f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "workingProgressWash",
+    )
+    val washColor = palette.accent.copy(alpha = if (PiTheme.isDark) 0.14f else 0.11f)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -678,6 +690,19 @@ fun ExtensionWorkingStrip(
                 shape = pillShape,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 borderColor = palette.borderMuted.copy(alpha = 0.55f),
+            )
+            .clip(pillShape)
+            .then(
+                if (progress != null) {
+                    Modifier.drawBehind {
+                        val fillWidth = size.width * animatedFraction.coerceIn(0f, 1f)
+                        if (fillWidth > 0f) {
+                            drawRect(color = washColor, size = Size(fillWidth, size.height))
+                        }
+                    }
+                } else {
+                    Modifier
+                },
             )
             .padding(horizontal = 11.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -693,7 +718,7 @@ fun ExtensionWorkingStrip(
                 richStyle = true,
             )
         }
-        val displayMessage = message ?: tr("处理中…", "Working…")
+        val displayMessage = progress?.cleanMessage?.takeIf { it.isNotBlank() } ?: message ?: tr("处理中…", "Working…")
         ExtensionSpans(
             spans = remember(displayMessage) { chromeSpans(displayMessage) },
             defaultColor = if (message != null) palette.text else palette.muted,
@@ -703,6 +728,14 @@ fun ExtensionWorkingStrip(
             overflow = TextOverflow.Ellipsis,
             richStyle = true,
         )
+        if (progress != null) {
+            Text(
+                text = progress.percentLabel,
+                style = PiTheme.text.monoSmall.copy(fontFeatureSettings = "tnum"),
+                color = palette.muted,
+                maxLines = 1,
+            )
+        }
     }
 }
 
