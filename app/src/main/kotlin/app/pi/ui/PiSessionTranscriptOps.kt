@@ -338,9 +338,17 @@ internal fun PiSessionViewModel.onEvent(event: PiEvent) {
 
         // pi's rename path: `set_session_name` emits this, and it also fires
         // when an extension renames the session (`agent-session.ts:159`).
-        is PiEvent.SessionInfoChanged -> _state.update { s -> s.copy(
-            meta = s.meta.copy(sessionName = event.name?.takeIf { it.isNotBlank() }),
-        ) }
+        // A rename of a session that already had a name (the `pi-session-naming`
+        // package following the topic) gets a brief notice; a first name does not.
+        is PiEvent.SessionInfoChanged -> {
+            val previous = _state.value.meta.sessionName
+            _state.update { s -> s.copy(
+                meta = s.meta.copy(sessionName = event.name?.takeIf { it.isNotBlank() }),
+            ) }
+            app.pi.ui.screens.SessionTitles.renamedTo(previous, event.name)?.let { name ->
+                pushNotice(tr("已重命名为「$name」", "Renamed to \"$name\""), Notice.Tone.Info)
+            }
+        }
 
         // An extension's own entry (`pi.appendEntry`) — the documented way to
         // keep extension state across restarts. Nothing to do here: the engine
