@@ -791,6 +791,21 @@ class PiEngineHost(private val appContext: Context) {
         return transport.status.value == app.pi.remote.Link.LIVE &&
             (engine.state.value == PiEngineSession.EngineState.Ready || engine.state.value == PiEngineSession.EngineState.Busy)
     }
+    /**
+     * The computer sessions this phone is connected to (on screen and parked), with the conversation
+     * each holds. Daemons from before the live listing cannot report theirs; this fills that gap for
+     * the ones the phone knows, so a conversation is never opened in a second process.
+     */
+    fun studioConnections(): List<app.pi.remote.LiveSession> {
+        val engines = synchronized(parked) { listOfNotNull(_session.value) + parked.values }
+        return engines.mapNotNull { engine ->
+            val transport = engine.process as? app.pi.remote.RemoteTailscaleTransport ?: return@mapNotNull null
+            val state = engine.commands.stateStore.state.value
+            app.pi.remote.LiveSession(transport.sessionId, transport.workspace, state?.sessionFile,
+                state?.isStreaming == true || engine.state.value == PiEngineSession.EngineState.Busy)
+        }
+    }
+
     /** Closes every parked connection: leaving the computer, or unpairing. */
     fun closeParked() {
         val all = synchronized(parked) { parked.values.toList().also { parked.clear() } }
