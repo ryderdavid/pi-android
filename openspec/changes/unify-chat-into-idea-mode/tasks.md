@@ -63,5 +63,5 @@
 
 - [x] 9.1 Replace `docs/design/chat-mode/IMPLEMENTATION.md` with a short pointer to this change and keep the `pi-ui` grammar section, adding `move`
 - [x] 9.2 Run the daemon tests, `contract.mjs`, `test.mjs`, `:protocol:test`, the four static guards and the i18n check
-- [ ] 9.3 On the A35 (target-36 build): toggle in a project session and in Scratch, a new Scratch session starting on Gemini Helium high, a For you briefing, a move, an old Chat conversation reopened
-- [ ] 9.4 Roll out the daemon, push `main`, confirm the six CI jobs, `bd dolt push`
+- [x] 9.3 On the A35 (target-36 build): toggle in a project session and in Scratch, a new Scratch session starting on Gemini Helium high, a For you briefing, a move, an old Chat conversation reopened
+- [x] 9.4 Roll out the daemon, push `main`, confirm the six CI jobs, `bd dolt push`
