@@ -41,6 +41,7 @@ runtime=(
   pi-remote-daemon
   app/src/main/assets/guest/sdk-host/host.bundle.mjs
   app/src/main/assets/pi-extensions/pi-android-bridge/idea.ts
+  app/src/main/assets/pi-extensions/pi-android-bridge/location.ts
   docs/design/genui-library/catalog.json
 )
 git -C "$repo" archive --format=tar "$commit" -- "${runtime[@]}" | tar -x -C "$tmp"
