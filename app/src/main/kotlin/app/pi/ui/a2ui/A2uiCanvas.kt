@@ -1,6 +1,7 @@
 package app.pi.ui.a2ui
 
 import android.annotation.SuppressLint
+import android.view.MotionEvent
 import android.view.View
 import android.webkit.WebResourceError
 import androidx.compose.foundation.layout.Box
@@ -193,7 +194,7 @@ private fun A2uiCanvasSheet(title: String, kind: String?, html: String, onDismis
     val colors = remember(surface, palette.text) {
         CanvasColors(background = cssHex(surface.toArgb()), text = cssHex(palette.text.toArgb()), dark = surface.luminance() < 0.5f)
     }
-    PiSheet(onDismiss = onDismiss, fullHeight = true) {
+    PiSheet(onDismiss = onDismiss, fullHeight = true, dragToDismiss = false) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = PiSpacing.pageHorizontal, vertical = PiSpacing.inline),
             verticalAlignment = Alignment.CenterVertically,
@@ -310,7 +311,15 @@ internal fun lockedDownWebView(
     onFailed: () -> Unit = {},
 ): WebView {
     val main = Handler(Looper.getMainLooper())
-    return WebView(context).apply {
+    return object : WebView(context) {
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> parent?.requestDisallowInterceptTouchEvent(true)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> parent?.requestDisallowInterceptTouchEvent(false)
+            }
+            return super.onTouchEvent(event)
+        }
+    }.apply {
         settings.apply {
             javaScriptEnabled = true
             allowFileAccess = false

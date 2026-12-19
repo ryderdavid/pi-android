@@ -216,18 +216,13 @@ internal fun Composer(
     val fieldMaxHeight = lineHeightDp * COMPOSER_MAX_LINES
 
     var focused by remember { mutableStateOf(false) }
-    // 对齐官方 Pi 的 7 档思考色边框，并通过与 borderMuted 柔化混色保持克制不刺眼：
-    // Bash 语义绿 > 流式柔和思考色呼吸 > 聚焦柔和思考色 > 静止淡色温提示；off 或不支持思考时回归中性灰边。
-    val hasThinkingTint = thinkingSupported && !thinkingLevel.equals("off", ignoreCase = true)
-    val thinkingColor = palette.thinking(thinkingLevel)
+    // 边框遵循当前主题的 border / borderMuted（Bash 模式下切为语义绿 bashMode），
+    // 避免非 off 思考档位的固定色相覆盖用户在主题工坊或自定义主题中选定的配色。
     val targetBorderColor = when {
         isBash -> palette.bashMode
-        streaming && hasThinkingTint -> lerp(palette.borderMuted, thinkingColor, 0.82f)
-        streaming -> palette.border
-        focused && hasThinkingTint -> lerp(palette.borderMuted, thinkingColor, 0.72f)
-        focused -> palette.border
-        hasThinkingTint -> lerp(palette.borderMuted, thinkingColor, 0.42f)
-        else -> palette.borderMuted
+        streaming -> lerp(palette.borderMuted, palette.border, 0.82f)
+        focused -> lerp(palette.borderMuted, palette.border, 0.72f)
+        else -> lerp(palette.borderMuted, palette.border, 0.35f)
     }
     val borderColor by animateColorAsState(
         targetValue = targetBorderColor,
@@ -238,8 +233,7 @@ internal fun Composer(
         targetValue = when {
             isBash -> 1.25.dp
             focused || streaming -> 1.dp
-            hasThinkingTint -> 0.75.dp
-            else -> 0.5.dp
+            else -> 0.75.dp
         },
         animationSpec = PiMotion.quick(),
         label = "composerBorderWidth",
@@ -262,8 +256,8 @@ internal fun Composer(
     }
     val idleAlpha = when {
         isBash -> 0.85f
-        streaming -> if (hasThinkingTint) 0.84f else 0.78f
-        focused -> if (hasThinkingTint) 0.88f else 0.85f
+        streaming -> 0.82f
+        focused -> 0.86f
         else -> 1f
     }
 
@@ -271,9 +265,7 @@ internal fun Composer(
     val elevatedBase = MaterialTheme.colorScheme.surfaceContainerHigh
     val activeGlowTint: Color? = when {
         isBash -> palette.bashMode
-        focused && hasThinkingTint -> thinkingColor
-        focused -> palette.accent
-        streaming && hasThinkingTint -> thinkingColor
+        focused || streaming -> palette.accent
         else -> null
     }
     val dockShadowIntensity = when {
@@ -292,7 +284,6 @@ internal fun Composer(
 
     val crownTint = when {
         isBash -> palette.bashMode.copy(alpha = if (isDark) 0.09f else 0.06f)
-        focused && hasThinkingTint -> thinkingColor.copy(alpha = if (isDark) 0.08f else 0.05f)
         focused -> palette.accent.copy(alpha = if (isDark) 0.07f else 0.045f)
         isDark -> Color.White.copy(alpha = 0.045f)
         else -> Color.White.copy(alpha = 0.55f)
