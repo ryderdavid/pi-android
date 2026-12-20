@@ -30,6 +30,18 @@ internal class StudioWorkspaceIndex(workspaces: List<Workspace>) {
 
     /** The workspace's own name for a folder, for group labels. */
     fun nameFor(cwd: String): String? = byPath[WorkspaceChoice.canonicalSessionCwd(cwd)]?.name
+
+    private val scratch: Workspace? = workspaces.firstOrNull { it.id == SCRATCH_WORKSPACE && it.path.isNotBlank() }
+
+    /** Canonical folder of the [SCRATCH_WORKSPACE] entry, or null when the Mac lists no Scratch workspace. */
+    val scratchCwd: String? = scratch?.let { WorkspaceChoice.canonicalSessionCwd(it.path) }
+
+    /** The Mac's own name for Scratch, or null when the Mac lists no Scratch workspace. */
+    val scratchName: String? = scratch?.name?.takeIf { it.isNotBlank() }
+
+    /** True when [cwd] is the Scratch workspace's own folder. */
+    fun isScratchCwd(cwd: String): Boolean =
+        scratchCwd != null && WorkspaceChoice.canonicalSessionCwd(cwd) == scratchCwd
 }
 
 /** Where tapping a session row should take it (openspec list-all-studio-projects-in-sessions D3). */
