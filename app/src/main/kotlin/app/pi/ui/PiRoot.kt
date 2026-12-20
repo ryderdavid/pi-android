@@ -936,6 +936,13 @@ fun PiRoot() {
                             onRunCompaction = { session.compact() },
                             runtimeDiagnostics = runtimeDiagnostics,
                             onDismissRuntimeDiagnostics = { session.dismissRuntimeDiagnostics() },
+                            archivedSessionCounts = { app.pi.ui.screens.rememberArchivedFooterCounts(session) },
+                            // The drawer raises over Settings and opens straight on its Archived sheet,
+                            // so open / unarchive / delete use the drawer's own wiring.
+                            onManageArchived = {
+                                app.pi.ui.screens.ArchivedSessionsSheetRequest.request()
+                                session.requestNav(NavRequest.SessionList)
+                            },
                         )
                         }
                     }

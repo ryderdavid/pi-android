@@ -182,6 +182,13 @@ fun PiSettingsStack(
     onRunCompaction: (() -> Unit)? = null,
     runtimeDiagnostics: List<app.pi.ui.RuntimeDiagnostic> = emptyList(),
     onDismissRuntimeDiagnostics: () -> Unit = {},
+    /**
+     * Messages → `Manage archived (N)`: the Sessions drawer's live `Archived` counts. Composable and
+     * only invoked while that page is shown, so the session list and stores load lazily.
+     */
+    archivedSessionCounts: @Composable () -> app.pi.ui.screens.ArchivedFooterCounts? = { null },
+    /** Opens the Sessions drawer on its Archived sheet; null hides the `Manage archived` row. */
+    onManageArchived: (() -> Unit)? = null,
 ) {
     val activeStore = store ?: rememberInMemoryPiSettingsStore()
     // Single source of truth for the Settings sub-graph: Navigation 3 persistent back stack.
@@ -355,6 +362,7 @@ fun PiSettingsStack(
             key == "hub:terminal" -> onOpenTerminal?.invoke()
             key == "hub:prompts" -> replaceFromHome(PiSettingsRoute.Group("prompts"))
             key == "hub:tools" -> replaceFromHome(PiSettingsRoute.Group("tools"))
+            key == SESSION_ARCHIVE_SEARCH_KEY -> replaceFromHome(PiSettingsRoute.Group("messages", highlightKey = key))
             setting != null && setting.group == G_MODELS_SCREEN -> replaceFromHome(PiSettingsRoute.Models())
             setting != null -> replaceFromHome(PiSettingsRoute.Group(setting.group, highlightKey = key))
         }
@@ -509,6 +517,8 @@ fun PiSettingsStack(
                         onSettingWritten = handleSettingWritten,
                         onBack = ::popRoute,
                         highlightKey = route.highlightKey,
+                        archivedCounts = archivedSessionCounts(),
+                        onManageArchived = onManageArchived,
                     )
 
                     "compaction" -> CompactionScreen(

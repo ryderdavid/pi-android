@@ -14,7 +14,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.PiLocale
 import app.pi.i18n.tr
@@ -24,12 +27,24 @@ import app.pi.ui.theme.PiTheme
 import kotlinx.serialization.json.JsonPrimitive
 import androidx.compose.foundation.layout.padding
 import app.pi.ui.components.PiCardGroup
+import app.pi.ui.screens.ArchivedFooterCounts
+import app.pi.ui.screens.ArchivedSessionsStore
+import app.pi.ui.screens.AUTO_ARCHIVE_OFF
+import app.pi.ui.screens.autoArchiveDayChoices
+import app.pi.ui.screens.autoArchiveDaysLabel
+import app.pi.ui.screens.manageArchivedSupporting
+import app.pi.ui.screens.manageArchivedTitle
 
 /**
  * 现代「对话与消息」专页（100% 对齐 Pi 1.6.0 `AgentSession` / `SettingsManager`）：
  * - 消息队列：`steeringMode`、`followUpMode` 全部改为卡片内 1-tap 分段切换，实时同步至当前会话；
  * - 会话与树：`treeFilterMode` 内联 1-tap 快捷选择 + `app.sessions.resumeLast` 启动续接开关；
+ * - 会话归档：自动归档旧会话阈值、保留已命名会话开关、「管理已归档（N）」入口（仅本机 SharedPreferences，
+ *   见 openspec sessions-archive-and-chat-pin D5）；
  * - 图片处理：`images.autoResize` / `images.blockImages` 开关，屏蔽图片时给出温和醒目提示防止遗忘。
+ *
+ * @param archivedCounts the Sessions drawer's live `Archived` counts, for `Manage archived (N)`.
+ * @param onManageArchived opens the drawer's Archived sheet; null hides that row.
  */
 @Composable
 internal fun ChatMessagesScreen(
@@ -39,13 +54,22 @@ internal fun ChatMessagesScreen(
     onSettingWritten: (String) -> Unit,
     onBack: () -> Unit,
     highlightKey: String? = null,
+    archivedCounts: ArchivedFooterCounts? = null,
+    onManageArchived: (() -> Unit)? = null,
 ) {
     val palette = PiTheme.palette
+    val context = LocalContext.current
     val listState = rememberLazyListState()
     val scrolled by remember(listState) {
         computedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
     }
     var explaining by remember { mutableStateOf<PiSetting?>(null) }
+    var autoArchivePicker by remember { mutableStateOf(false) }
+
+    // Local drawer state, loaded the first time this page is shown (never at cold start).
+    LaunchedEffect(context) { ArchivedSessionsStore.ensureLoaded(context) }
+    val autoArchiveDays = ArchivedSessionsStore.autoArchiveDays
+    val autoArchiveKeepNamed = ArchivedSessionsStore.autoArchiveKeepNamed
 
     val byKey = remember(freshness, PiLocale.isZh) { PiSettingsCatalog.byKey }
     val steeringSetting = byKey["steeringMode"]
@@ -66,7 +90,8 @@ internal fun ChatMessagesScreen(
         val targetIndex = when (highlightKey) {
             "steeringMode", "followUpMode" -> 0
             "treeFilterMode", "app.sessions.resumeLast" -> 1
-            "images.autoResize", "images.blockImages" -> 2
+            SESSION_ARCHIVE_SEARCH_KEY -> 2
+            "images.autoResize", "images.blockImages" -> 3
             else -> -1
         }
         if (targetIndex >= 0) listState.animateScrollToItem(targetIndex)
@@ -189,7 +214,59 @@ internal fun ChatMessagesScreen(
                 }
             }
 
-            // 3. 图片处理
+            // 3. 会话归档（本机抽屉状态，不写 settings.json）
+            item(key = "session-archive", contentType = "settings_section") {
+                Column(verticalArrangement = Arrangement.spacedBy(PiSettingsMetrics.groupHeaderGap)) {
+                    PiSettingsSectionHeader(tr("会话归档", "Session archive"))
+                    PiCardGroup(
+                        modifier = Modifier.padding(horizontal = PiSettingsMetrics.pageHorizontal),
+                    ) {
+                        item(key = "autoArchiveDays", contentPadding = PaddingValues(0.dp)) {
+                            PiSettingsEntryRow(
+                                title = tr("自动归档旧会话", "Auto-archive old sessions"),
+                                supporting = tr(
+                                    "超过这段时间没有活动的会话收进抽屉底部的「已归档」，不会删除。",
+                                    "Sessions idle longer than this move to Archived at the bottom of the drawer. Nothing is deleted.",
+                                ),
+                                onClick = { autoArchivePicker = true },
+                                trailingBadge = {
+                                    Text(
+                                        autoArchiveDaysLabel(autoArchiveDays),
+                                        style = PiTheme.text.mono,
+                                        color = if (autoArchiveDays == AUTO_ARCHIVE_OFF) palette.muted else palette.accent,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                            )
+                        }
+                        item(key = "autoArchiveKeepNamed", contentPadding = PaddingValues(0.dp)) {
+                            PiSettingsToggleRow(
+                                title = tr("保留已命名会话", "Keep named sessions visible"),
+                                supporting = if (autoArchiveDays == AUTO_ARCHIVE_OFF) {
+                                    tr("自动归档开启后生效。", "Applies when auto-archive is on.")
+                                } else {
+                                    tr("命名过的会话不会被自动归档。", "Named sessions are never auto-archived.")
+                                },
+                                checked = autoArchiveKeepNamed,
+                                enabled = autoArchiveDays != AUTO_ARCHIVE_OFF,
+                                onCheckedChange = { ArchivedSessionsStore.setKeepNamed(context, it) },
+                            )
+                        }
+                        if (onManageArchived != null) {
+                            item(key = "manageArchived", contentPadding = PaddingValues(0.dp)) {
+                                PiSettingsEntryRow(
+                                    title = manageArchivedTitle(archivedCounts),
+                                    supporting = manageArchivedSupporting(archivedCounts),
+                                    onClick = onManageArchived,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. 图片处理
             item(key = "images", contentType = "settings_section") {
                 Column(verticalArrangement = Arrangement.spacedBy(PiSettingsMetrics.groupHeaderGap)) {
                     PiSettingsSectionHeader(tr("图片处理", "Images"))
@@ -236,6 +313,22 @@ internal fun ChatMessagesScreen(
                 }
             }
         }
+    }
+
+    if (autoArchivePicker) {
+        val choices = remember(PiLocale.isZh) { autoArchiveDayChoices() }
+        PiOptionPickerSheet(
+            title = tr("自动归档旧会话", "Auto-archive old sessions"),
+            description = tr(
+                "按最后活动时间计算，随时可改回关闭。当前打开、正在回复和置顶的会话不会被归档。",
+                "Based on last activity; switch back to Off anytime. Open, replying and pinned sessions are never archived.",
+            ),
+            options = choices.map { (days, label) -> PiOption(wire = days.toString(), label = label) },
+            currentWire = autoArchiveDays.toString(),
+            allowCustom = false,
+            onPick = { wire -> wire.toIntOrNull()?.let { ArchivedSessionsStore.setAutoArchiveDays(context, it) } },
+            onDismiss = { autoArchivePicker = false },
+        )
     }
 
     explaining?.let { setting ->
