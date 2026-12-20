@@ -687,6 +687,21 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
     private var sessionListReconcileJob: kotlinx.coroutines.Job? = null
 
     /**
+     * The open session's key in `PinnedSessionsStore` / `ArchivedSessionsStore`: the drawer's
+     * `summary.file.absolutePath`, on local engines and Mac Studio alike. Null for an unsaved
+     * new session that has neither a mapped file nor a current row yet.
+     */
+    internal fun activeSessionPinKey(): String? = app.pi.ui.screens.resolveActiveSessionPinKey(
+        sessionFile = _state.value.meta.sessionFile,
+        hostFileOf = { sessionLibrary.hostFileOf(it) },
+        rows = _sessionList.value.rows,
+    )
+
+    /** The open session's row `cwd` as the drawer groups it (for the project-archive check); null without a current row. */
+    internal fun activeSessionRowCwd(): String? =
+        _sessionList.value.rows.firstOrNull { it.isCurrent }?.cwd?.takeIf { it.isNotBlank() }
+
+    /**
      * 把当前会话反映到手上的行里：重算 `isCurrent` 与实时标题/消息数；
      * 即使刚点击「新建会话」尚无消息（官方懒落盘，磁盘上还没有 `.jsonl` 文件），也立刻在当前工作区置顶展示，
      * 避免出现「点了新建对话，列表里却找不到，重启 App 才能看见」的问题。

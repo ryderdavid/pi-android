@@ -15,8 +15,8 @@
 - [x] 3.2 Add settings search keywords (`archive`, `auto-archive`, `old sessions`, `归档`, `自动归档`) in `SettingsHome.kt` and verify bilingual `tr()` alignment
 
 ## 4. Pin / Unpin from the chat detail menu
-- [ ] 4.1 Add `PiSessionViewModel.activeSessionPinKey()` reusing `sessionLibrary.hostFileOf(sessionFile)` with fallback to `sessionList.value.rows.firstOrNull { it.isCurrent }`, plus unit test coverage
-- [ ] 4.2 Add `ChatAction.TogglePinSession` in `PiSlashCommands.kt` and wire `Pin to top` / `Unpin` into the **Session & Policy** card of `ChatCommandCenterSheet` (`ChatTopBar.kt`) and `ChatScreen.kt` (also show live pinned state from `PinnedSessionsStore.keys`)
+- [x] 4.1 Add `PiSessionViewModel.activeSessionPinKey()` reusing `sessionLibrary.hostFileOf(sessionFile)` with fallback to `sessionList.value.rows.firstOrNull { it.isCurrent }`, plus unit test coverage
+- [x] 4.2 Add `ChatAction.TogglePinSession` in `PiSlashCommands.kt` and wire `Pin to top` / `Unpin` into the **Session & Policy** card of `ChatCommandCenterSheet` (`ChatTopBar.kt`) and `ChatScreen.kt` (also show live pinned state from `PinnedSessionsStore.keys`)
 
 ## 5. Recent chats view & slim 2-line rows
 - [ ] 5.1 Persist `drawerViewMode` (`Recent` | `ByProject`) in `ArchivedSessionsStore` (same prefs file) and add a pure helper to flatten/sort active sessions by `lastActivityAt` with unit tests
