@@ -182,3 +182,142 @@ internal fun visibleSessionGroups(groups: List<SessionGroup>, currentProjectOnly
     val currentRoots = groups.filter { it.current && !it.scratch }.mapTo(HashSet()) { repoRootOf(it.cwd) }
     return groups.filter { it.current || (!it.scratch && it.cwd.isNotEmpty() && repoRootOf(it.cwd) in currentRoots) }
 }
+
+// ------------------------------------------------- archive partition (sessions-archive-and-chat-pin) --
+
+/** Everything [partitionArchivedGroups] needs besides the groups. All session keys are `summary.file.absolutePath`. */
+internal data class SessionArchiveInputs(
+    val archivedProjectCwds: Set<String> = emptySet(),
+    val archivedSessionKeys: Set<String> = emptySet(),
+    val pinnedKeys: Set<String> = emptySet(),
+    /** Sessions live and replying on Studio, by session key. */
+    val runningSessionKeys: Set<String> = emptySet(),
+    val autoArchiveDays: Int = AUTO_ARCHIVE_OFF,
+    val keepNamed: Boolean = true,
+    val nowMs: Long,
+    /** File name of the open session, matched the same way the drawer marks the active row. */
+    val activeFile: String? = null,
+)
+
+/** One hidden session and why it is hidden. */
+internal data class ArchivedSessionRow(val summary: SessionSummary, val reason: ArchiveReason)
+
+/**
+ * One project's share of the Archived sheet.
+ *
+ * @property group the original group with [SessionGroup.rows] narrowed to its archived rows.
+ * @property projectArchived the owner archived this folder (header shows `Project archived` + Unarchive).
+ * @property rolledUp the folder header is omitted from the default drawer.
+ */
+internal data class ArchivedSessionGroup(
+    val group: SessionGroup,
+    val rows: List<ArchivedSessionRow>,
+    val projectArchived: Boolean,
+    val rolledUp: Boolean,
+)
+
+/**
+ * The drawer split into what is shown and what sits behind the bottom `Archived` row.
+ *
+ * @property active groups for the default drawer, in input order, with archived rows removed.
+ * @property archived groups for the Archived sheet, in input order.
+ * @property reasons archive reason per session key, for badges on search hits.
+ */
+internal data class ArchivePartition(
+    val active: List<SessionGroup>,
+    val archived: List<ArchivedSessionGroup>,
+    val reasons: Map<String, ArchiveReason>,
+) {
+    /** Folders hidden from the drawer as a whole. */
+    val archivedProjectCount: Int get() = archived.count { it.rolledUp }
+
+    /** Sessions hidden from the drawer. */
+    val archivedSessionCount: Int get() = reasons.size
+
+    /** Nothing archived: the drawer renders no `Archived` row. */
+    val isEmpty: Boolean get() = archived.isEmpty()
+
+    fun reasonFor(summary: SessionSummary): ArchiveReason? = reasons[summary.file.absolutePath]
+}
+
+/**
+ * Splits [groups] into active and archived parts (openspec sessions-archive-and-chat-pin D2, D3).
+ *
+ * Each row is classified by [classifySessionArchive]: the current, running and pinned sessions are
+ * never archived. The project rule never applies to Scratch, whose old sessions move individually
+ * and whose header always stays. A non-Scratch, non-current folder is rolled up (its header leaves
+ * the drawer) when it is archived or has at least one archived session, and none of its sessions
+ * is still visible apart from pinned ones, which the top Pinned section shows. A running session keeps
+ * its folder visible. The current folder always stays.
+ *
+ * Resolve the Pinned section against the groups passed in here, not [ArchivePartition.active], so
+ * pinned sessions in rolled-up folders remain reachable.
+ */
+internal fun partitionArchivedGroups(groups: List<SessionGroup>, inputs: SessionArchiveInputs): ArchivePartition {
+    val active = ArrayList<SessionGroup>(groups.size)
+    val archived = ArrayList<ArchivedSessionGroup>()
+    val reasons = LinkedHashMap<String, ArchiveReason>()
+    val archivedProjects = inputs.archivedProjectCwds.mapTo(HashSet(), WorkspaceChoice::canonicalSessionCwd)
+    for (group in groups) {
+        val projectArchived = !group.scratch && WorkspaceChoice.canonicalSessionCwd(group.cwd) in archivedProjects
+        val visible = ArrayList<SessionSummary>(group.rows.size)
+        val hidden = ArrayList<ArchivedSessionRow>()
+        for (row in group.rows) {
+            val key = row.file.absolutePath
+            val reason = classifySessionArchive(
+                summary = row,
+                isCurrent = row.isCurrent || (inputs.activeFile != null && row.file.name == inputs.activeFile),
+                isRunning = key in inputs.runningSessionKeys,
+                isPinned = key in inputs.pinnedKeys,
+                projectArchived = projectArchived,
+                archivedSessionKeys = inputs.archivedSessionKeys,
+                autoArchiveDays = inputs.autoArchiveDays,
+                keepNamed = inputs.keepNamed,
+                nowMs = inputs.nowMs,
+            )
+            if (reason == null) visible += row else {
+                hidden += ArchivedSessionRow(row, reason)
+                reasons[key] = reason
+            }
+        }
+        val rolledUp = !group.scratch && !group.current &&
+            (projectArchived || hidden.isNotEmpty()) &&
+            visible.all { it.file.absolutePath in inputs.pinnedKeys }
+        if (!rolledUp) active += if (hidden.isEmpty()) group else group.copy(rows = visible)
+        if (rolledUp || hidden.isNotEmpty() || projectArchived) {
+            archived += ArchivedSessionGroup(
+                group = group.copy(rows = hidden.map { it.summary }),
+                rows = hidden,
+                projectArchived = projectArchived,
+                rolledUp = rolledUp,
+            )
+        }
+    }
+    return ArchivePartition(active, archived, reasons)
+}
+
+/** What the long-press sheet of an archived search hit offers (openspec sessions-archive-and-chat-pin D4). */
+internal enum class ArchiveBadgeAction {
+    /** Hidden with its folder: unarchive the project. */
+    UnarchiveProject,
+
+    /** Archived on its own: unarchive the session. */
+    UnarchiveSession,
+
+    /** Auto-archived by age: pinning keeps it visible. */
+    KeepPinned,
+}
+
+/** The muted pill on an archived row and its matching action. */
+internal data class SessionArchiveBadge(val reason: ArchiveReason, val action: ArchiveBadgeAction)
+
+internal fun sessionArchiveBadge(reason: ArchiveReason?): SessionArchiveBadge? = when (reason) {
+    null -> null
+    ArchiveReason.ProjectArchived -> SessionArchiveBadge(reason, ArchiveBadgeAction.UnarchiveProject)
+    ArchiveReason.ManualSession -> SessionArchiveBadge(reason, ArchiveBadgeAction.UnarchiveSession)
+    is ArchiveReason.AutoAged -> SessionArchiveBadge(reason, ArchiveBadgeAction.KeepPinned)
+}
+
+/** Badge for a search hit, or null when [summary] is not archived. */
+internal fun searchArchiveBadge(summary: SessionSummary, partition: ArchivePartition): SessionArchiveBadge? =
+    sessionArchiveBadge(partition.reasonFor(summary))

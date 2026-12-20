@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.composables.icons.lucide.Activity
+import com.composables.icons.lucide.Archive
+import com.composables.icons.lucide.ArchiveRestore
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.ArrowLeftRight
 import com.composables.icons.lucide.ArrowRight
@@ -255,6 +257,10 @@ object PiIcons {
     val FolderZip: ImageVector get() = Lucide.FolderArchive
     val CreateNewFolder: ImageVector get() = Lucide.FolderPlus
     val Unarchive: ImageVector get() = Lucide.PackageOpen
+    /** Sessions drawer: archive a project or session (openspec sessions-archive-and-chat-pin). */
+    val Archive: ImageVector get() = Lucide.Archive
+    /** Sessions drawer: bring an archived project or session back. */
+    val ArchiveRestore: ImageVector get() = Lucide.ArchiveRestore
     val Package: ImageVector get() = Lucide.Package
     val Tree: ImageVector get() = Lucide.GitFork
 

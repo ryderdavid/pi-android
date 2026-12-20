@@ -1,0 +1,220 @@
+package app.pi.ui.screens
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.pi.runtime.WorkspaceChoice
+import app.pi.session.SessionSummary
+
+/**
+ * Local archive state for the Sessions drawer (openspec sessions-archive-and-chat-pin D1).
+ *
+ * Mirrors [PinnedSessionsStore]: a SharedPreferences-backed singleton with Compose state and pure,
+ * JVM-testable helpers. It only records which project folders and session files the owner hid and
+ * the auto-archive policy; session `.jsonl` files, `settings.json` and the Mac daemon are never
+ * touched. Loaded lazily by the screens that need it, so cold start pays nothing.
+ *
+ * Keys:
+ * - `archived_project_cwds`: newline-delimited canonical folder paths ([WorkspaceChoice.canonicalSessionCwd]).
+ * - `archived_session_keys`: newline-delimited session keys (`summary.file.absolutePath`).
+ * - `auto_archive_days`: `0` (Off, default), `7`, `14`, `30` or `90`.
+ * - `auto_archive_keep_named`: named sessions stay visible under auto-archive (default `true`).
+ *
+ * The drawer view mode (Recent / By project, task 5.1) will live in this same prefs file.
+ */
+internal object ArchivedSessionsStore {
+    internal const val PREFS_NAME = "pi_archived_sessions.v1"
+    private const val KEY_PROJECTS = "archived_project_cwds"
+    private const val KEY_SESSIONS = "archived_session_keys"
+    private const val KEY_AUTO_DAYS = "auto_archive_days"
+    private const val KEY_KEEP_NAMED = "auto_archive_keep_named"
+
+    @Volatile
+    private var loaded = false
+
+    var archivedProjectCwds by mutableStateOf<Set<String>>(emptySet())
+        private set
+    var archivedSessionKeys by mutableStateOf<Set<String>>(emptySet())
+        private set
+    var autoArchiveDays by mutableStateOf(AUTO_ARCHIVE_OFF)
+        private set
+    var autoArchiveKeepNamed by mutableStateOf(true)
+        private set
+
+    fun ensureLoaded(context: Context) {
+        if (loaded) return
+        synchronized(this) {
+            if (loaded) return
+            val prefs = prefs(context)
+            archivedProjectCwds = decodeArchivedProjectCwds(prefs.getString(KEY_PROJECTS, null))
+            archivedSessionKeys = decodeArchivedSessionKeys(prefs.getString(KEY_SESSIONS, null))
+            autoArchiveDays = normalizeAutoArchiveDays(prefs.getInt(KEY_AUTO_DAYS, AUTO_ARCHIVE_OFF))
+            autoArchiveKeepNamed = prefs.getBoolean(KEY_KEEP_NAMED, true)
+            loaded = true
+        }
+    }
+
+    fun isProjectArchived(cwd: String): Boolean = WorkspaceChoice.canonicalSessionCwd(cwd) in archivedProjectCwds
+
+    fun isSessionArchived(key: String): Boolean = key.trim() in archivedSessionKeys
+
+    fun archiveProject(context: Context, cwd: String) {
+        ensureLoaded(context)
+        val next = withArchivedProject(archivedProjectCwds, cwd)
+        if (next != archivedProjectCwds) persistProjects(context, next)
+    }
+
+    fun unarchiveProject(context: Context, cwd: String) {
+        ensureLoaded(context)
+        val next = withoutArchivedProject(archivedProjectCwds, cwd)
+        if (next != archivedProjectCwds) persistProjects(context, next)
+    }
+
+    fun archiveSession(context: Context, key: String) {
+        ensureLoaded(context)
+        val next = withArchivedSession(archivedSessionKeys, key)
+        if (next != archivedSessionKeys) persistSessions(context, next)
+    }
+
+    /** Also called when a session is deleted, matching [PinnedSessionsStore.unpin]. */
+    fun unarchiveSession(context: Context, key: String) {
+        ensureLoaded(context)
+        val next = withoutArchivedSession(archivedSessionKeys, key)
+        if (next != archivedSessionKeys) persistSessions(context, next)
+    }
+
+    fun setAutoArchiveDays(context: Context, days: Int) {
+        ensureLoaded(context)
+        val clean = normalizeAutoArchiveDays(days)
+        autoArchiveDays = clean
+        prefs(context).edit().putInt(KEY_AUTO_DAYS, clean).apply()
+    }
+
+    fun setKeepNamed(context: Context, keep: Boolean) {
+        ensureLoaded(context)
+        autoArchiveKeepNamed = keep
+        prefs(context).edit().putBoolean(KEY_KEEP_NAMED, keep).apply()
+    }
+
+    private fun persistProjects(context: Context, next: Set<String>) {
+        archivedProjectCwds = next
+        prefs(context).edit().putString(KEY_PROJECTS, encodeArchivedEntries(next)).apply()
+    }
+
+    private fun persistSessions(context: Context, next: Set<String>) {
+        archivedSessionKeys = next
+        prefs(context).edit().putString(KEY_SESSIONS, encodeArchivedEntries(next)).apply()
+    }
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+}
+
+internal const val AUTO_ARCHIVE_OFF = 0
+
+/** The auto-archive choices offered in Settings, Off first. */
+internal val AUTO_ARCHIVE_DAY_OPTIONS: List<Int> = listOf(AUTO_ARCHIVE_OFF, 7, 14, 30, 90)
+
+internal const val ARCHIVE_DAY_MS: Long = 86_400_000L
+
+/** Any value outside [AUTO_ARCHIVE_DAY_OPTIONS] reads as Off. */
+internal fun normalizeAutoArchiveDays(days: Int): Int = if (days in AUTO_ARCHIVE_DAY_OPTIONS) days else AUTO_ARCHIVE_OFF
+
+// ------------------------------------------------------------------ codec --
+
+internal fun encodeArchivedEntries(entries: Collection<String>): String =
+    entries.asSequence().map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("\n")
+
+private fun decodeLines(raw: String?, map: (String) -> String): Set<String> {
+    if (raw.isNullOrBlank()) return emptySet()
+    return raw.lineSequence()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .map(map)
+        .filter { it.isNotEmpty() }
+        .toCollection(LinkedHashSet())
+}
+
+/** Decodes project folders, canonicalizing each so `/data/user/0` and `/data/data` aliases match. */
+internal fun decodeArchivedProjectCwds(raw: String?): Set<String> = decodeLines(raw, WorkspaceChoice::canonicalSessionCwd)
+
+internal fun decodeArchivedSessionKeys(raw: String?): Set<String> = decodeLines(raw) { it }
+
+internal fun withArchivedProject(current: Set<String>, cwd: String): Set<String> {
+    val clean = WorkspaceChoice.canonicalSessionCwd(cwd)
+    return if (clean.isEmpty() || clean in current) current else current + clean
+}
+
+internal fun withoutArchivedProject(current: Set<String>, cwd: String): Set<String> =
+    current - WorkspaceChoice.canonicalSessionCwd(cwd)
+
+internal fun withArchivedSession(current: Set<String>, key: String): Set<String> {
+    val clean = key.trim()
+    return if (clean.isEmpty() || clean in current) current else current + clean
+}
+
+internal fun withoutArchivedSession(current: Set<String>, key: String): Set<String> = current - key.trim()
+
+// -------------------------------------------------------- classification --
+
+/** Why a session is hidden from the default drawer (openspec sessions-archive-and-chat-pin D2). */
+internal sealed interface ArchiveReason {
+    /** Its project folder was archived by the owner. */
+    data object ProjectArchived : ArchiveReason
+
+    /** The owner archived this session. */
+    data object ManualSession : ArchiveReason
+
+    /** No activity for longer than the auto-archive threshold of [days]. */
+    data class AutoAged(val days: Int) : ArchiveReason
+}
+
+/**
+ * Classifies one session (openspec sessions-archive-and-chat-pin D2), in this order:
+ * current → visible; live/running → visible; pinned → visible; project archived →
+ * [ArchiveReason.ProjectArchived]; manually archived → [ArchiveReason.ManualSession]; then, when
+ * auto-archive is on, named sessions stay visible if [keepNamed], and sessions idle for more than
+ * [autoArchiveDays] are [ArchiveReason.AutoAged]. A session with no recorded activity time
+ * (`lastActivityAt <= 0`) is never auto-archived, because its age is unknown.
+ *
+ * @param projectArchived the session's canonical folder is archived (always false for Scratch).
+ * @return null when the session stays in the default drawer.
+ */
+internal fun classifySessionArchive(
+    summary: SessionSummary,
+    isCurrent: Boolean,
+    isRunning: Boolean,
+    isPinned: Boolean,
+    projectArchived: Boolean,
+    archivedSessionKeys: Set<String>,
+    autoArchiveDays: Int,
+    keepNamed: Boolean,
+    nowMs: Long,
+): ArchiveReason? {
+    if (isCurrent) return null
+    if (isRunning) return null
+    if (isPinned) return null
+    if (projectArchived) return ArchiveReason.ProjectArchived
+    if (summary.file.absolutePath in archivedSessionKeys) return ArchiveReason.ManualSession
+    val days = normalizeAutoArchiveDays(autoArchiveDays)
+    if (days > 0) {
+        if (keepNamed && !summary.name.isNullOrBlank()) return null
+        if (summary.lastActivityAt <= 0L) return null
+        if (nowMs - summary.lastActivityAt > days * ARCHIVE_DAY_MS) return ArchiveReason.AutoAged(days)
+    }
+    return null
+}
+
+/** Why a project folder cannot be archived from its header (openspec sessions-archive-and-chat-pin D2 guardrails). */
+internal enum class ProjectArchiveBlock { Scratch, Current, NoFolder }
+
+/** Null when [group] may be archived; otherwise why not. */
+internal fun projectArchiveBlock(group: SessionGroup): ProjectArchiveBlock? = when {
+    group.scratch -> ProjectArchiveBlock.Scratch
+    group.current -> ProjectArchiveBlock.Current
+    group.cwd.isBlank() -> ProjectArchiveBlock.NoFolder
+    else -> null
+}
+
+internal fun canArchiveProject(group: SessionGroup): Boolean = projectArchiveBlock(group) == null
