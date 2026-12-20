@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import app.pi.runtime.WorkspaceChoice
 import app.pi.session.SessionSummary
 import app.pi.studio.StudioWorkspaceIndex
+import app.pi.studio.isScratchSessionFile
 
 // The Sessions drawer's project groups, kept apart from the screen so they can be tested on rows.
 
@@ -61,11 +62,14 @@ private fun repoRootOf(cwd: String): String = cwd.substringBefore("/.worktrees/"
  * longer an available workspace is marked unavailable. Until the workspace list arrives, groups are
  * shown as listed.
  */
-internal fun withStudioWorkspaces(groups: List<SessionGroup>, index: StudioWorkspaceIndex?, scratchEngine: Boolean): List<SessionGroup> =
+internal fun withStudioWorkspaces(groups: List<SessionGroup>, index: StudioWorkspaceIndex?): List<SessionGroup> =
     if (index == null) groups else groups.map { group ->
+        val hasAvailableRow = group.rows.any {
+            index.workspaceFor(group.cwd, scratchFile = isScratchSessionFile(it.file)) != null
+        }
         group.copy(
             label = index.nameFor(group.cwd) ?: group.label,
-            available = group.current || index.workspaceFor(group.cwd, scratchEngine) != null,
+            available = group.current || hasAvailableRow || index.workspaceFor(group.cwd) != null,
         )
     }
 

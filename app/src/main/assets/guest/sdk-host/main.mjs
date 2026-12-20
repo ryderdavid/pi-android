@@ -3,7 +3,7 @@
  * Pi SDK Host —— App 与官方 pi SDK 之间的宿主进程。入口只做「装配」，逻辑在各模块里。
  *
  *   node main.mjs --cwd <工作区> --agent-dir <agentDir> --pi-dir <引擎包目录> [--session-dir <dir>]
- *                 [--extension <path>]... [--android-extensions]
+ *                 [--extra-session-dir <dir>]... [--extension <path>]... [--android-extensions]
  *
  * 启动顺序（改之前先读 docs/sdk-host/architecture.md §启动）：
  *   1. 接管 stdout            —— 之后任何 console.log 都去 stderr，协议流不会被污染
@@ -61,6 +61,7 @@ const cfg = {
   cwd: resolve(arg("cwd", process.cwd())),
   agentDir: resolve(arg("agent-dir", `${process.env.HOME}/.pi/agent`)),
   sessionDir: arg("session-dir", undefined),
+  extraSessionDirs: multi("extra-session-dir").map((d) => resolve(d)),
   // 引擎包目录（含 dist/）。必须由启动方给，见 sdk.mjs。
   piDir: arg("pi-dir", undefined),
   extensions: multi("extension"),

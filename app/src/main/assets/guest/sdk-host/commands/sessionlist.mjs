@@ -29,14 +29,14 @@ import { createReadStream, existsSync } from "node:fs";
 import { readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
-import { basename, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { ERR, HostError, bad, bool, optStr } from "../protocol.mjs";
 
 const SORT_MODES = new Set(["threaded", "recent", "relevance"]);
 const NAME_FILTERS = new Set(["all", "named"]);
 const SCOPES = new Set(["current", "all"]);
-const INDEX_VERSION = 1;
+const INDEX_VERSION = 2;
 const MAX_INCREMENTAL_DIRTY = 16;
 const STAT_CONCURRENCY = 32;
 
@@ -352,9 +352,13 @@ export function register(reg, { controller }) {
     return controller.sdk;
   };
   const dirOf = () => controller.sessionDir ?? controller.cfg.sessionDir;
+  const allDirsOf = () => {
+    const raw = [dirOf(), ...(controller.extraSessionDirs ?? [])].filter(Boolean);
+    return [...new Set(raw.map((d) => resolve(d)))];
+  };
   const indexFileOf = () => (controller.cfg.agentDir ? join(controller.cfg.agentDir, ".session-list-index.json") : null);
-  /** 缓存的有效范围：会话目录 + cwd（cwd 变了「当前文件夹」就是另一批）。 */
-  const keyOf = () => `${dirOf()}\n${controller.cwd}`;
+  /** 缓存的有效范围：会话目录集 + cwd（cwd 变了「当前文件夹」就是另一批）。 */
+  const keyOf = () => `${allDirsOf().join("\n")}\n::${controller.cwd}`;
   const syncKey = () => {
     const k = keyOf();
     if (state.key !== k) {
@@ -387,18 +391,18 @@ export function register(reg, { controller }) {
   };
 
   let diskIndexMem = null;
-  async function readDiskIndex(dir) {
+  async function readDiskIndexMap() {
     const file = indexFileOf();
     if (!file) return null;
     const piVersion = controller.sdk?.VERSION ?? "";
-    if (diskIndexMem && diskIndexMem.dir === dir && diskIndexMem.piVersion === piVersion) {
-      return diskIndexMem.entries;
+    if (diskIndexMem && diskIndexMem.piVersion === piVersion) {
+      return diskIndexMem.byDir;
     }
     try {
       const raw = JSON.parse(await readFile(file, "utf8"));
-      if (raw?.v === INDEX_VERSION && raw.dir === dir && raw.piVersion === piVersion && raw.entries && typeof raw.entries === "object") {
-        diskIndexMem = { dir, piVersion, entries: raw.entries };
-        return raw.entries;
+      if (raw?.v === INDEX_VERSION && raw.piVersion === piVersion && raw.byDir && typeof raw.byDir === "object") {
+        diskIndexMem = { piVersion, byDir: raw.byDir };
+        return raw.byDir;
       }
     } catch {
       // 索引不存在或损坏：静默回落全量扫描。
@@ -406,14 +410,16 @@ export function register(reg, { controller }) {
     return null;
   }
 
-  async function writeDiskIndex(dir, entries) {
+  async function writeDiskIndexDirs(updates) {
     const file = indexFileOf();
     if (!file) return;
     const piVersion = controller.sdk?.VERSION ?? "";
-    diskIndexMem = { dir, piVersion, entries };
+    const existing = (await readDiskIndexMap()) ?? {};
+    const byDir = { ...existing, ...updates };
+    diskIndexMem = { piVersion, byDir };
     try {
-      const tmp = `${file}.tmp`;
-      await writeFile(tmp, JSON.stringify({ v: INDEX_VERSION, dir, piVersion, entries }), "utf8");
+      const tmp = `${file}.tmp-${process.pid}`;
+      await writeFile(tmp, JSON.stringify({ v: INDEX_VERSION, piVersion, byDir }), "utf8");
       await rename(tmp, file);
     } catch {
       // 写索引失败不影响列表正确性。
@@ -426,91 +432,157 @@ export function register(reg, { controller }) {
    *  - 1..16 文件变更 → 仅流式解析变更文件，其余复用索引；
    *  - 无索引或 >16 文件变更 → 返回 null，回落官方 `SessionManager.list`/`listAll` 并在完成后保存索引。
    */
-  async function tryIncrementalLoad(scope, dir, o, signal) {
-    if (!dir || !existsSync(dir)) return null;
-    const existing = await readDiskIndex(dir);
-    if (!existing) return null;
-    const dirEntries = await readdir(dir, { withFileTypes: true });
-    // 若存在子目录（例如内置终端运行官方 pi CLI 生成的 --cwd--/ 目录），回落官方 SessionManager.listAll 确保 100% 不漏会话。
-    if (dirEntries.some((d) => d.isDirectory())) return null;
-    const jsonlNames = dirEntries.filter((d) => d.isFile() && d.name.endsWith(".jsonl")).map((d) => d.name);
-    const statList = await mapWithConcurrency(
-      jsonlNames,
-      STAT_CONCURRENCY,
-      async (name) => {
-        const path = join(dir, name);
-        try {
-          return { name, path, stats: await stat(path) };
-        } catch {
-          return null;
+  async function tryIncrementalLoad(scope, dirs, o, signal) {
+    if (!dirs.length) return null;
+    const indexMap = await readDiskIndexMap();
+    if (!indexMap) return null;
+    const allHits = [];
+    const updates = {};
+    let anyChanged = false;
+    let totalDirty = 0;
+    for (const dir of dirs) {
+      if (!existsSync(dir)) {
+        if (indexMap[dir] && Object.keys(indexMap[dir]).length > 0) {
+          updates[dir] = {};
+          anyChanged = true;
         }
-      },
-      signal,
-    );
-    const files = statList.filter(Boolean);
-    const hits = [];
-    const dirty = [];
-    const nextEntries = {};
-    for (const f of files) {
-      const prev = existing[f.name];
-      if (prev && prev.size === f.stats.size && prev.mtimeMs === f.stats.mtimeMs) {
-        hits.push(hydrateIndexEntry(f.path, prev));
-        nextEntries[f.name] = prev;
-      } else {
-        dirty.push(f);
+        continue;
       }
-    }
-    if (dirty.length > MAX_INCREMENTAL_DIRTY) return null;
-    if (dirty.length > 0) {
-      const parsed = await mapWithConcurrency(
-        dirty,
-        10,
-        async (f) => ({ f, info: await parseSessionMetaFile(f.path, f.stats, signal) }),
+      const existing = indexMap[dir];
+      if (!existing) return null;
+      const dirEntries = await readdir(dir, { withFileTypes: true });
+      // 若存在子目录（例如内置终端运行官方 pi CLI 生成的 --cwd--/ 目录），回落官方 SessionManager.listAll 确保 100% 不漏会话。
+      if (dirEntries.some((d) => d.isDirectory())) return null;
+      const jsonlNames = dirEntries.filter((d) => d.isFile() && d.name.endsWith(".jsonl")).map((d) => d.name);
+      const statList = await mapWithConcurrency(
+        jsonlNames,
+        STAT_CONCURRENCY,
+        async (name) => {
+          const path = join(dir, name);
+          try {
+            return { name, path, stats: await stat(path) };
+          } catch {
+            return null;
+          }
+        },
         signal,
       );
-      for (const { f, info } of parsed) {
-        if (info) {
-          hits.push(info);
-          nextEntries[f.name] = serializeIndexEntry(info, f.stats);
+      const files = statList.filter(Boolean);
+      const dirty = [];
+      const nextEntries = {};
+      for (const f of files) {
+        const prev = existing[f.name];
+        if (prev && prev.size === f.stats.size && prev.mtimeMs === f.stats.mtimeMs) {
+          allHits.push(hydrateIndexEntry(f.path, prev));
+          nextEntries[f.name] = prev;
+        } else {
+          dirty.push(f);
         }
       }
+      totalDirty += dirty.length;
+      if (totalDirty > MAX_INCREMENTAL_DIRTY) return null;
+      if (dirty.length > 0) {
+        const parsed = await mapWithConcurrency(
+          dirty,
+          10,
+          async (f) => ({ f, info: await parseSessionMetaFile(f.path, f.stats, signal) }),
+          signal,
+        );
+        for (const { f, info } of parsed) {
+          if (info) {
+            allHits.push(info);
+            nextEntries[f.name] = serializeIndexEntry(info, f.stats);
+          }
+        }
+      }
+      if (dirty.length > 0 || Object.keys(existing).length !== Object.keys(nextEntries).length) {
+        updates[dir] = nextEntries;
+        anyChanged = true;
+      }
     }
-    if (dirty.length > 0 || Object.keys(existing).length !== Object.keys(nextEntries).length) {
-      void writeDiskIndex(dir, nextEntries);
+    if (anyChanged) {
+      void writeDiskIndexDirs(updates);
     }
-    hits.sort((a, b) => b.modified.getTime() - a.modified.getTime());
+    allHits.sort((a, b) => b.modified.getTime() - a.modified.getTime());
     if (scope === "current") {
       const resolvedCwd = o.resolvePath(controller.cwd);
-      return hits.filter((s) => s.cwd && o.pathsEqual(o.resolvePath(s.cwd), resolvedCwd));
+      return allHits.filter((s) => s.cwd && o.pathsEqual(o.resolvePath(s.cwd), resolvedCwd));
     }
-    return hits;
+    return allHits;
   }
 
   /** 官方全量加载完成后把目录元数据刷入持久化索引（异步，不阻塞应答）。 */
-  async function saveIndexFromSessions(dir, sessions) {
-    if (!dir || !sessions) return;
+  async function saveIndexFromSessions(dirs, sessions) {
+    if (!dirs.length || !sessions) return;
     try {
-      const nextEntries = {};
+      const updates = Object.fromEntries(dirs.map((d) => [d, {}]));
       await mapWithConcurrency(sessions, STAT_CONCURRENCY, async (s) => {
         if (!s?.path) return;
+        const parent = resolve(dirname(s.path));
+        if (!(parent in updates)) return;
         try {
           const st = await stat(s.path);
-          nextEntries[basename(s.path)] = serializeIndexEntry(s, st);
+          updates[parent][basename(s.path)] = serializeIndexEntry(s, st);
         } catch {
           // ignore disappeared file
         }
       });
-      await writeDiskIndex(dir, nextEntries);
+      await writeDiskIndexDirs(updates);
     } catch {
       // ignore
     }
   }
 
-  const officialLoader = (scope, onProgress, signal) => {
+  const officialLoader = async (scope, o, onProgress, signal) => {
     const s = sdk();
-    return scope === "current"
-      ? s.SessionManager.list(controller.cwd, dirOf(), onProgress, signal)
-      : s.SessionManager.listAll(dirOf(), onProgress, signal);
+    if (scope === "current") {
+      return s.SessionManager.list(controller.cwd, dirOf(), onProgress, signal);
+    }
+    const dirs = allDirsOf();
+    if (dirs.length <= 1) {
+      return s.SessionManager.listAll(dirs[0], onProgress, signal);
+    }
+    const pathKey = makePathKeyMemo(o, new Map());
+    const progressByDir = dirs.map(() => ({ loaded: 0, total: 0, partial: [] }));
+    const mergeSessions = (lists) => {
+      const seen = new Set();
+      const merged = [];
+      for (const list of lists) {
+        for (const item of list) {
+          const k = pathKey(item.path);
+          if (seen.has(k)) continue;
+          seen.add(k);
+          merged.push(item);
+        }
+      }
+      merged.sort((a, b) => b.modified.getTime() - a.modified.getTime());
+      return merged;
+    };
+    const emitCombinedProgress = (withPartial) => {
+      if (!onProgress) return;
+      let loaded = 0;
+      let total = 0;
+      for (const p of progressByDir) {
+        loaded += p.loaded;
+        total += p.total;
+      }
+      onProgress(loaded, total, withPartial ? mergeSessions(progressByDir.map((p) => p.partial)) : undefined);
+    };
+    const lists = await Promise.all(
+      dirs.map((d, i) =>
+        s.SessionManager.listAll(
+          d,
+          (loaded, total, partial) => {
+            progressByDir[i].loaded = loaded;
+            progressByDir[i].total = total;
+            if (partial) progressByDir[i].partial = partial;
+            emitCombinedProgress(Boolean(partial));
+          },
+          signal,
+        ),
+      ),
+    );
+    return mergeSessions(lists);
   };
 
   reg.add("session.list.cancel", () => {
@@ -533,22 +605,22 @@ export function register(reg, { controller }) {
       controller.hub.emit("sessions.progress", { scope, loaded, total, rows: partial ? mine.render(partial) : undefined });
     };
     mine.promise = (async () => {
-      const dir = dirOf();
+      const dirs = scope === "current" ? [dirOf()].filter(Boolean).map((d) => resolve(d)) : allDirsOf();
       let sessions = null;
       let hasText = false;
-      if (!fullText && dir) {
+      if (!fullText && dirs.length > 0) {
         try {
-          sessions = await tryIncrementalLoad(scope, dir, o, ctl.signal);
+          sessions = await tryIncrementalLoad(scope, dirs, o, ctl.signal);
         } catch (err) {
           if (ctl.signal.aborted) throw err;
           sessions = null;
         }
       }
       if (!sessions) {
-        sessions = await officialLoader(scope, onProgress, ctl.signal);
+        sessions = await officialLoader(scope, o, onProgress, ctl.signal);
         hasText = true;
-        if (scope === "all" && dir && state.load === mine) {
-          void saveIndexFromSessions(dir, sessions);
+        if (scope === "all" && dirs.length > 0 && state.load === mine) {
+          void saveIndexFromSessions(dirs, sessions);
         }
       }
       if (state.load !== mine) throw new HostError(ERR.BUSY, "加载已被新的请求取代");

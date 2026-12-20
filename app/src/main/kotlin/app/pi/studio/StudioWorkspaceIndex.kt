@@ -2,13 +2,22 @@ package app.pi.studio
 
 import app.pi.remote.Workspace
 import app.pi.runtime.WorkspaceChoice
+import java.io.File
+
+/**
+ * True when [file] lives in the Mac's `knowledge-sessions` folder (Scratch conversations, including
+ * legacy `knowledge` sessions whose recorded cwd predates a configured Scratch folder).
+ */
+internal fun isScratchSessionFile(file: File): Boolean =
+    file.parentFile?.name == "knowledge-sessions"
 
 /**
  * Which Mac workspace a listed session belongs to, so the drawer can open it there.
  *
- * Built from the daemon's workspace list. A session's folder must equal a workspace's path
+ * Built from the daemon's workspace list. A project session's folder must equal a workspace's path
  * exactly: a session started in a sub-folder is not attributed to the repository above it.
- * A Scratch engine lists only Scratch's own session folder, so every row it lists is Scratch's.
+ * Sessions stored in `knowledge-sessions` always belong to [SCRATCH_WORKSPACE], regardless of
+ * whether the currently attached engine is Scratch or a project.
  */
 internal class StudioWorkspaceIndex(workspaces: List<Workspace>) {
     private val byPath: Map<String, Workspace> = workspaces
@@ -16,8 +25,8 @@ internal class StudioWorkspaceIndex(workspaces: List<Workspace>) {
         .associateBy { WorkspaceChoice.canonicalSessionCwd(it.path) }
 
     /** The workspace id for a session in [cwd], or null when no available workspace holds it. */
-    fun workspaceFor(cwd: String, scratchEngine: Boolean): String? =
-        if (scratchEngine) SCRATCH_WORKSPACE else byPath[WorkspaceChoice.canonicalSessionCwd(cwd)]?.id
+    fun workspaceFor(cwd: String, scratchFile: Boolean = false): String? =
+        if (scratchFile) SCRATCH_WORKSPACE else byPath[WorkspaceChoice.canonicalSessionCwd(cwd)]?.id
 
     /** The workspace's own name for a folder, for group labels. */
     fun nameFor(cwd: String): String? = byPath[WorkspaceChoice.canonicalSessionCwd(cwd)]?.name
