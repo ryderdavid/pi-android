@@ -3,6 +3,7 @@ package app.pi.ui.a2ui
 import android.annotation.SuppressLint
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.WebResourceError
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -320,6 +321,13 @@ internal fun lockedDownWebView(
             return super.onTouchEvent(event)
         }
     }.apply {
+        // Compose's AndroidView gives a view with unset layoutParams WRAP_CONTENT, so
+        // Chromium measures the page at 0 px and 100vh / flex canvases collapse. MATCH_PARENT
+        // lets the AndroidView's fillMaxSize constraints pass through as EXACTLY.
+        layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
         settings.apply {
             javaScriptEnabled = true
             allowFileAccess = false
