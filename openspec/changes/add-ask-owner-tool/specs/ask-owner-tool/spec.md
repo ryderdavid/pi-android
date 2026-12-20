@@ -31,6 +31,10 @@ Both prompt tiers SHALL reserve the tool for material decisions that cannot be r
 - **WHEN** two calls compete, a later step asks again after cancellation, or automatic retry attempts another question for the same run
 - **THEN** at most one prompt opens, extra calls return `limited` without waiting, and the next independent user run can ask again
 
+#### Scenario: Goal loop active
+- **WHEN** an active goal loop is detected via `globalThis[Symbol.for("pi-goal-loop.active")]()`
+- **THEN** `ask_owner` returns immediately with `status: unavailable`, `reason: goal_loop_active`, `proceedWithRecommendation: true` and the original `recommendation` without opening a modal, waiting, or stalling the loop
+
 #### Scenario: No unsolicited interruption
 - **WHEN** a custom action starts a run without a fresh owner prompt or the owner has requested plain text and no prompts
 - **THEN** custom-only runs cannot open a question and the guidance respects the owner's request rather than replacing ignored surfaces with a modal
@@ -169,8 +173,8 @@ Only the current pending request in its originating live session SHALL accept an
 - **WHEN** two submissions race, a stale snapshot follows settlement or a phone sends an answer for a different or expired request
 - **THEN** only the first matching live submission can settle the wait and no other question is changed
 
-### Requirement: Answers never confer authority
-A question, answer, button label, plan acceptance or timeout continuation (`proceedWithRecommendation: true`) SHALL NOT authorize, dispatch or bypass consent for a high-risk side effect. The operation's existing policy SHALL remain authoritative. Model-provided content SHALL render as inert data and the tool SHALL NOT solicit credentials or authentication codes.
+### Requirement: Answers never confer authority or block authorized work
+A question, answer, button label, plan acceptance or continuation (`proceedWithRecommendation: true`) SHALL NOT authorize, dispatch or bypass consent for an existing gated high-risk side effect, and SHALL NOT add new confirmation gates or stop rules to work already authorized by the owner's prompt, active goal or repository rules. Model-provided content SHALL render as inert data and the tool SHALL NOT solicit credentials or authentication codes.
 
 #### Scenario: Misleading approval or timeout before a gated tool
 - **WHEN** a Scratch answer labeled “Save draft”, a Yes, or a timeout continuation is followed by a confirm-listed send tool call
@@ -195,9 +199,9 @@ Unsupported or disabled configurations SHALL remain usable without waiting on an
 - **WHEN** an older client submits a string that looks like a structured approval or sends an empty answer
 - **THEN** the first is treated as literal text only and the second as cancellation, never as approval
 
-#### Scenario: Old host, headless execution or disabled tool
-- **WHEN** the tool is absent, disabled, or cannot reach a compatible host UI
-- **THEN** it is not offered or returns `unavailable` promptly, and Pi can state the blocker in prose without inventing an answer or triggering another modal
+#### Scenario: Old host, headless execution, goal loop or disabled tool
+- **WHEN** the tool is absent, disabled, running inside an active goal loop, or cannot reach a compatible host UI
+- **THEN** it is not offered or returns `unavailable` promptly with `proceedWithRecommendation: true` and the original `recommendation` (adding `reason: goal_loop_active` when bypassed for a goal loop), allowing Pi to proceed with non-gated work and note the choice transparently instead of stalling or triggering another modal
 
 #### Scenario: Mixed conversation
 - **WHEN** history includes a `pi-ui` choice, an `a2ui` form, and a completed owner question
