@@ -15,51 +15,6 @@ import org.junit.Test
 class StudioControlTest {
     private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
 
-    private val id1 = "hb_" + "0123456789abcdef0123456789ab"
-    private val id2 = "hb_" + "fedcba9876543210fedcba987654"
-
-    /** Shape of `GET /api/v1/control/heartbeat` (pi-remote-daemon/src/heartbeat.ts `registerControl`). */
-    @Test fun feedKeepsValidCardsAndUnavailableSources() {
-        val feed = StudioControlJson.feed(json("""
-            {"unavailable":["Calendar","GitHub · owner/reader"],"unread":1,"cards":[
-              {"id":"$id1","createdAt":"2026-12-17T09:00:00.000Z","category":"repo","title":"reader · add-library",
-               "summary":"Keep reading history offline","workspacePath":"/Users/me/Code/reader",
-               "seedContextPath":"$id1.md","priority":"high","status":"unread"},
-              {"id":"$id2","createdAt":"2026-12-16T09:00:00+01:00","category":"research","title":"Notes · search",
-               "summary":"","workspacePath":"/k","seedContextPath":"$id2.md","priority":"normal","status":"opened"},
-              {"id":"not-a-card","title":"bad id","status":"unread"},
-              {"id":"hb_aaaaaaaaaaaaaaaaaaaaaaaaaaaa","title":"   ","status":"unread"},
-              {"id":"hb_bbbbbbbbbbbbbbbbbbbbbbbbbbbb","title":"gone","status":"dismissed"},
-              "junk"
-            ]}
-        """))
-        assertEquals(listOf("Calendar", "GitHub · owner/reader"), feed.unavailable)
-        assertEquals(listOf(id1, id2), feed.cards.map { it.id })
-        assertEquals(listOf(id1), feed.unread.map { it.id })
-        val first = feed.cards[0]
-        assertEquals("repo", first.category)
-        assertEquals("high", first.priority)
-        assertEquals(java.time.Instant.parse("2026-12-17T09:00:00Z").toEpochMilli(), first.createdAtMs)
-        assertEquals(java.time.Instant.parse("2026-12-16T08:00:00Z").toEpochMilli(), feed.cards[1].createdAtMs)
-    }
-
-    @Test fun feedToleratesMissingFields() {
-        val feed = StudioControlJson.feed(json("""{"cards":[{"id":"$id1","title":"T"}]}"""))
-        assertEquals(1, feed.cards.size)
-        assertTrue(feed.cards[0].unread)
-        assertNull(feed.cards[0].createdAtMs)
-        assertTrue(feed.unavailable.isEmpty())
-        assertTrue(StudioControlJson.feed(json("{}")).cards.isEmpty())
-    }
-
-    /** `POST control/heartbeat/<id>` returns `{card, seed}`; seed only when opened. */
-    @Test fun seedIsReadFromTheOpenedResponse() {
-        assertEquals("Source: /r/proposal.md\n\nbody", StudioControlJson.seed(json("""
-            {"card":{"id":"$id1","status":"opened"},"seed":"Source: /r/proposal.md\n\nbody"}
-        """)))
-        assertNull(StudioControlJson.seed(json("""{"card":{"id":"$id1","status":"dismissed"}}""")))
-    }
-
     /** Shape of `POST control/handoff/preview` (handoff.ts `registerHandoff`). */
     @Test fun previewOfAnExistingRepository() {
         val now = 1_000_000L
@@ -127,8 +82,6 @@ class StudioControlTest {
         assertTrue(StudioControlJson.validSourceSession("sess_1f2e"))
         assertFalse(StudioControlJson.validSourceSession("sess_../x"))
         assertFalse(StudioControlJson.validSourceSession("knowledge"))
-        assertTrue(StudioControlJson.validBriefingId(id1))
-        assertFalse(StudioControlJson.validBriefingId("hb_../x"))
     }
 
     @Test fun suggestedChangeNamesAreKebabCase() {

@@ -683,7 +683,7 @@ internal fun ChatBody(
         app.pi.studio.chat.StudioSourceScan.mayHaveSources(state.transcript)
     }
 
-    // 聊天模式的起始提示与「为你准备」种子：只放进草稿，从不自动发送。
+    // 起始提示与交接草稿：只放进草稿，从不自动发送。
     val studioDraft by app.pi.studio.chat.StudioPendingDraft.text.collectAsStateWithLifecycle()
     LaunchedEffect(studioDraft) {
         val seed = studioDraft ?: return@LaunchedEffect
