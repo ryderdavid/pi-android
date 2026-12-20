@@ -284,15 +284,15 @@ object PiFontFeatures {
 }
 
 /**
- * Primary whole-app CJK + Latin sans: IBM Plex Sans SC 1.1.0 (OFL-1.1), 4 complete static weights
- * (`Regular 400`, `Medium 500`, `SemiBold 600`, `Bold 700`) subsetted to GB2312 + everyday hanzi +
- * full ASCII/Latin/punctuation via `tools/build-cjk-fonts.py` (OFL §3 renamed to "Pi Studio Sans").
+ * Standard IBM Plex Sans 3.006 (OFL-1.1). Android supplies missing CJK glyphs.
+ * Unmodified IBMPlexSans-{Regular,Medium,SemiBold,Bold}.ttf from IBM/plex
+ * ba3013d72a8419a22c758cc51c44e04ac7ea565b, packages/plex-sans/fonts/complete/ttf.
  */
 val PiPlexSansFamily: FontFamily = FontFamily(
-    Font(R.font.plex_sans_sc_regular, FontWeight.Normal, FontStyle.Normal),
-    Font(R.font.plex_sans_sc_medium, FontWeight.Medium, FontStyle.Normal),
-    Font(R.font.plex_sans_sc_semibold, FontWeight.SemiBold, FontStyle.Normal),
-    Font(R.font.plex_sans_sc_bold, FontWeight.Bold, FontStyle.Normal),
+    Font(R.font.plex_sans_regular, FontWeight.Normal, FontStyle.Normal),
+    Font(R.font.plex_sans_medium, FontWeight.Medium, FontStyle.Normal),
+    Font(R.font.plex_sans_semibold, FontWeight.SemiBold, FontStyle.Normal),
+    Font(R.font.plex_sans_bold, FontWeight.Bold, FontStyle.Normal),
 )
 
 /**

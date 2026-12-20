@@ -1,29 +1,29 @@
 /* Pi for Android — Reproducible README Asset Design System
- * Uses the repository's real bundled fonts (IBM Plex Sans SC, JetBrains Mono)
+ * Uses the repository's real bundled fonts (IBM Plex Sans, JetBrains Mono)
  * and exact PiThemeStudio.kt color palettes.
  */
 
 @font-face {
   font-family: "PiSans";
-  src: url("/app/src/main/res/font/plex_sans_sc_regular.ttf") format("truetype");
+  src: url("/app/src/main/res/font/plex_sans_regular.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
 }
 @font-face {
   font-family: "PiSans";
-  src: url("/app/src/main/res/font/plex_sans_sc_medium.ttf") format("truetype");
+  src: url("/app/src/main/res/font/plex_sans_medium.ttf") format("truetype");
   font-weight: 500;
   font-style: normal;
 }
 @font-face {
   font-family: "PiSans";
-  src: url("/app/src/main/res/font/plex_sans_sc_semibold.ttf") format("truetype");
+  src: url("/app/src/main/res/font/plex_sans_semibold.ttf") format("truetype");
   font-weight: 600;
   font-style: normal;
 }
 @font-face {
   font-family: "PiSans";
-  src: url("/app/src/main/res/font/plex_sans_sc_bold.ttf") format("truetype");
+  src: url("/app/src/main/res/font/plex_sans_bold.ttf") format("truetype");
   font-weight: 700;
   font-style: normal;
 }

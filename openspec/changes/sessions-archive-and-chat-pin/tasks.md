@@ -28,8 +28,9 @@
 - [ ] 5A.2 Add visual regression coverage and compare A35 target-36 captures at normal and enlarged scale with default and alternate fonts. Check Égjpqy 中文, ellipsis, caret and transition from one line to wrapped input.
 
 ## 5B. Plex apostrophe spacing (pia-64f.8)
-- [ ] 5B.1 Reproduce “I’ll check” in Plex Sans SC and correct Latin contraction spacing without rewriting text.
-- [ ] 5B.2 Test split streaming, final rendering, copy fidelity, straight quotes, Chinese punctuation and code; compare A35 screenshots for all bundled Plex weights.
+- [x] 5B.1 Replace SC resources with standard IBM Plex Sans, update labels, license and tooling, and verify all four weights and contraction metrics.
+- [x] 5B.2 Verify split and completed contractions in Compose on the A35 with all four weights, checking rendered apostrophe advance and unchanged Unicode text including straight quotes and Chinese.
+- [ ] 5B.3 During final drawer verification, visually check mixed Chinese punctuation, code and copying in an actual chat.
 
 ## 6. Verification
 - [ ] 6.1 Run `./gradlew :app:testDebugUnitTest :protocol:test`
