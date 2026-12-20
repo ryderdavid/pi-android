@@ -19,9 +19,9 @@
 - [x] 4.2 Add `ChatAction.TogglePinSession` in `PiSlashCommands.kt` and wire `Pin to top` / `Unpin` into the **Session & Policy** card of `ChatCommandCenterSheet` (`ChatTopBar.kt`) and `ChatScreen.kt` (also show live pinned state from `PinnedSessionsStore.keys`)
 
 ## 5. Recent chats view & slim 2-line rows
-- [ ] 5.1 Persist `drawerViewMode` (`Recent` | `ByProject`) in `ArchivedSessionsStore` (same prefs file) and add a pure helper to flatten/sort active sessions by `lastActivityAt` with unit tests
-- [ ] 5.2 Add the **Recent / By project** toggle pill in `SessionsScreen.kt` and render the flat recency-sorted list with project chips (Scratch lightbulb/tint), hiding `Projects: Recent/A–Z` while flat
-- [ ] 5.3 Refactor session rows to the slim 2-line hairline-divided grouped card layout (~56dp, no left accent bar on rows) across **Recent**, **By project**, **Pinned**, **Search**, and **Archived**
+- [x] 5.1 Persist `drawerViewMode` (`Recent` | `ByProject`) in `ArchivedSessionsStore` (same prefs file) and add a pure helper to flatten/sort active sessions by `lastActivityAt` with unit tests
+- [x] 5.2 Add the **Recent / By project** toggle pill in `SessionsScreen.kt` and render the flat recency-sorted list with project chips (Scratch lightbulb/tint), hiding `Projects: Recent/A–Z` while flat
+- [x] 5.3 Refactor session rows to the slim 2-line hairline-divided grouped card layout (~56dp, no left accent bar on rows) across **Recent**, **By project**, **Pinned**, **Search**, and **Archived**
 
 ## 5A. Single-line clipping (pia-64f.7)
 - [ ] 5A.1 Reproduce the screenshot in the header and composer; isolate and fix vertical clipping in affected controls including chips and slim rows without changing transcript metrics.
