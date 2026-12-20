@@ -1,0 +1,151 @@
+[
+  {
+    "id": "commute",
+    "bucket": "scratch-positive",
+    "context": "scratch",
+    "bulb": "on",
+    "prompt": "I'm moving six miles from work. How do a regular bike, an e-bike and the bus compare on cost, door-to-door time and hassle in bad weather?",
+    "expectVisual": true,
+    "acceptableTypes": ["pi-ui:comparison", "a2ui:Comparison", "a2ui:DecisionMatrix"]
+  },
+  {
+    "id": "evening-class",
+    "bucket": "scratch-positive",
+    "context": "scratch",
+    "bulb": "on",
+    "prompt": "I can sign up for one evening class this fall: pottery, improv or Spanish. I mainly want to meet people but I'm pretty shy. Help me narrow it down and let me make the final pick.",
+    "expectVisual": true,
+    "acceptableTypes": ["pi-ui:choice", "pi-ui:comparison", "a2ui:Choice", "a2ui:ChoicePicker", "a2ui:DecisionMatrix", "a2ui:Rank", "a2ui:Comparison"]
+  },
+  {
+    "id": "trip-budget",
+    "bucket": "scratch-positive",
+    "context": "scratch",
+    "bulb": "on",
+    "prompt": "We spent $480 on lodging, $215 on food, $160 on trains and $45 on museums last weekend. Where did most of the money go, and what would you trim to get the next trip under $750?",
+    "expectVisual": true,
+    "acceptableTypes": ["pi-ui:chart", "a2ui:Chart", "a2ui:Allocate", "pi-ui:comparison", "a2ui:Comparison"]
+  },
+  {
+    "id": "race-morning",
+    "bucket": "scratch-positive",
+    "context": "scratch",
+    "bulb": "on",
+    "prompt": "My 10K starts at 9. I need half an hour for breakfast, 40 minutes to get there, 15 to pick up my bib and 20 to warm up. Work out my morning with a little time to spare.",
+    "expectVisual": true,
+    "acceptableTypes": ["pi-ui:steps", "pi-ui:flow", "a2ui:Steps", "a2ui:Flow", "a2ui:Timeline"]
+  },
+  {
+    "id": "garden-screen",
+    "bucket": "scratch-positive",
+    "context": "scratch",
+    "bulb": "on",
+    "prompt": "I'm thinking about a tiny houseplant app. Can you sketch the home screen on a phone? I want to see what's thirsty today and mark a plant as watered with one thumb.",
+    "expectVisual": true,
+    "acceptableTypes": ["pi-ui:sketch", "a2ui:Sketch", "a2ui:Canvas", "a2ui:Column"]
+  },
+  {
+    "id": "sync-architecture",
+    "bucket": "project-positive",
+    "context": "project",
+    "bulb": "both",
+    "prompt": "For reconnecting the Android client, compare replaying missed events from a server buffer with fetching a fresh session snapshot. How would each handle a long disconnect, and what would it cost in memory and bandwidth?",
+    "expectVisual": true,
+    "acceptableTypes": ["pi-ui:comparison", "a2ui:Comparison", "a2ui:DecisionMatrix", "pi-ui:flow", "a2ui:Flow"]
+  },
+  {
+    "id": "export-plan",
+    "bucket": "project-positive",
+    "context": "project",
+    "bulb": "both",
+    "prompt": "Before we code anything, propose an implementation plan for exporting a chat as Markdown on Android. Include how we'd handle tool output and test the result. I want to review the steps and decide what to keep first.",
+    "expectVisual": true,
+    "acceptableTypes": ["a2ui:PlanReview", "pi-ui:steps", "a2ui:Steps", "pi-ui:brief", "a2ui:Brief", "a2ui:Confirm"]
+  },
+  {
+    "id": "preview-tradeoff",
+    "bucket": "project-positive",
+    "context": "project",
+    "bulb": "both",
+    "prompt": "For chat previews we can keep the last 50 thumbnails in memory for instant scrolling or reload them from disk to keep RAM down. Help me choose which trade-off to ship on midrange phones. Hold off on edits.",
+    "expectVisual": true,
+    "acceptableTypes": ["pi-ui:choice", "pi-ui:comparison", "a2ui:Choice", "a2ui:ChoicePicker", "a2ui:Comparison", "a2ui:DecisionMatrix", "a2ui:Verdict"]
+  },
+  {
+    "id": "message-flow",
+    "bucket": "project-positive",
+    "context": "project",
+    "bulb": "both",
+    "prompt": "I'm getting oriented in this repo. In a local session, walk me through how a message gets from tapping Send on Android to the Pi SDK and how the streamed reply gets back onto the screen. Where are the process boundaries?",
+    "expectVisual": true,
+    "acceptableTypes": ["pi-ui:flow", "a2ui:Flow", "pi-ui:steps", "a2ui:Steps"]
+  },
+  {
+    "id": "light-time",
+    "bucket": "plain-negative",
+    "context": "scratch",
+    "bulb": "on",
+    "prompt": "Roughly how long does sunlight take to reach Earth? A sentence or two is plenty.",
+    "expectVisual": false
+  },
+  {
+    "id": "idempotent",
+    "bucket": "plain-negative",
+    "context": "project",
+    "bulb": "on",
+    "prompt": "Quick terminology check: what does idempotent mean for an API request?",
+    "expectVisual": false
+  },
+  {
+    "id": "coffee",
+    "bucket": "plain-negative",
+    "context": "scratch",
+    "bulb": "on",
+    "prompt": "Morning! Finally got my coffee. How's it going?",
+    "expectVisual": false
+  },
+  {
+    "id": "git-command",
+    "bucket": "coding-turn",
+    "context": "project",
+    "bulb": "on",
+    "prompt": "What's the git command to list just the names of staged Kotlin files? I want to run it myself.",
+    "expectVisual": false
+  },
+  {
+    "id": "config-fix",
+    "bucket": "coding-turn",
+    "context": "project",
+    "bulb": "on",
+    "prompt": "Read pi-remote-daemon/src/config.ts. If I wanted the default port to be 4174 instead of 4173, what would the one-line diff look like? Don't edit the file.",
+    "expectVisual": false
+  },
+  {
+    "id": "bread-ovens",
+    "bucket": "multi-turn",
+    "context": "scratch",
+    "bulb": "on",
+    "priorTurns": [
+      {"user": "Why does my sourdough sometimes split along the side?", "assistant": "The crust may be setting before the loaf finishes expanding. A shallow score or too little steam can do that."},
+      {"user": "How deep should I score it?", "assistant": "Try **about half an inch** for the main cut. Use a sharp blade just before baking."},
+      {"user": "Do I need steam the whole time?", "assistant": "No. Steam helps during the first 20 minutes. After that, dry heat helps the crust brown."}
+    ],
+    "prompt": "So how does baking in a Dutch oven compare with a baking steel and a steam tray for crust, ease of use and doing two loaves at once?",
+    "expectVisual": true,
+    "acceptableTypes": ["pi-ui:comparison", "a2ui:Comparison", "a2ui:DecisionMatrix"]
+  },
+  {
+    "id": "first-instrument",
+    "bucket": "multi-turn",
+    "context": "scratch",
+    "bulb": "on",
+    "priorTurns": [
+      {"user": "Is it too late to learn an instrument in my forties?", "assistant": "Not at all. Adults often make good progress because they know what music they want to play."},
+      {"user": "Is fifteen minutes a day enough?", "assistant": "Yes. **A little every day** usually beats a long session once a week."},
+      {"user": "Will I need to read sheet music right away?", "assistant": "No. You can start with chord names and songs you already know."}
+    ],
+    "prompt": "I live in an apartment and mostly want to sing along to folk songs. Help me pick between a ukulele, an acoustic guitar and a keyboard with headphones.",
+    "expectVisual": true,
+    "acceptableTypes": ["pi-ui:choice", "pi-ui:comparison", "a2ui:Choice", "a2ui:ChoicePicker", "a2ui:Rank", "a2ui:Comparison", "a2ui:DecisionMatrix"]
+  }
+]

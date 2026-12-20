@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomBytes,randomUUID} from 'node:crypto'
+import {once} from 'node:events'
 import {mkdtemp,mkdir,rm,writeFile,realpath} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -44,6 +45,59 @@ async function setup(t:any) {
   t.after(async()=>{for(const f of cleanup.reverse())await f();await rm(root,{recursive:true,force:true})})
   return {root,config,conversation,headers,cleanup}
 }
+
+test('authenticated health counts live assistant messages and client errors by bulb, never content', {timeout:15000}, async t=>{
+  const {config,headers,cleanup}=await setup(t)
+  const app=await buildServer(config); cleanup.push(()=>app.close())
+  const url='/api/v1/health'
+  assert.equal((await app.inject({url})).statusCode,401)
+  const attach=t.mock.method(Session.prototype,'attach')
+  const open=async(workspaceId:string)=>{
+    const response=await app.inject({method:'POST',url:'/api/v1/sessions',headers,payload:{workspaceId}})
+    const {sessionId}=response.json()
+    const ws=await app.injectWS('/ws/v1/sessions/'+sessionId,{headers})
+    cleanup.push(()=>ws.terminate())
+    const session=attach.mock.calls.at(-1)!.this as Session
+    // Observe real client frames but don't let an error trigger an SDK turn. Feed host JSONL without a model.
+    t.mock.method(session,'deliver',()=>{})
+    const host=(frame:object)=>session.child.stdout.emit('data',JSON.stringify(frame)+'\n')
+    const event=(name:string,data:object)=>host({t:'evt',name,data})
+    const error=async()=>{
+      const received=once(session.socket!,'message')
+      const args={surfaceId:'private-surface',errors:['private-error'],source:'private-source'}
+      ws.send(JSON.stringify({kind:'pi_frame',payload:JSON.stringify({id:randomUUID(),cmd:'a2ui.error',args})}))
+      await received
+    }
+    return {sessionId,event,host,error}
+  }
+  const project=await open('repo:reader')
+  const scratch=await open('knowledge')
+  const message={role:'assistant',content:[
+    {type:'text',text:'private-message\n```pi-ui\n{"type":"chart","title":"private-title"}\n```'},
+    {type:'thinking',text:'```pi-ui\n{"type":"choice"}\n```'},
+    {type:'text',text:'| private-header |\n| --- |'},
+  ]}
+  project.event('agent',{type:'message_update',message})
+  project.event('agent',{type:'message_end',message:{...message,role:'user'}})
+  project.event('agent',{type:'message_end',message}) // project defaults off
+  await scratch.error() // Scratch defaults on
+  project.event('ui.status',{key:'idea',text:'on'})
+  project.event('ui.status',{key:'other',text:'off'})
+  project.event('ui.status',{key:'idea',text:null})
+  project.event('agent',{type:'message_end',message})
+  await project.error()
+  project.event('state',{reason:'rebind',state:{extensionStatuses:{idea:'off'},sessionId:'private-id'}})
+  await project.error()
+  project.host({t:'res',id:'snapshot',ok:true,data:{extensionStatuses:{idea:'on'},messages:[message]}})
+  project.event('agent',{type:'message_end',message:{role:'assistant',content:[{type:'text',text:'private-reply'}]}})
+  const health=await app.inject({url,headers})
+  assert.equal(health.statusCode,200)
+  assert.deepEqual(health.json().ideaMetrics,{
+    on:{turns:2,piUiByType:{chart:1},a2uiByComponent:{},markdownTables:1,a2uiErrors:2},
+    off:{turns:1,piUiByType:{chart:1},a2uiByComponent:{},markdownTables:1,a2uiErrors:1},
+  })
+  for(const value of ['private-',project.sessionId,scratch.sessionId,'repo:reader'])assert.ok(!health.body.includes(value))
+})
 
 test('opening a conversation file starts one process for it, and the listing reports it', {timeout:60000}, async t=>{
   const {root,config,conversation,headers,cleanup}=await setup(t)

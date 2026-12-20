@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { A2UI_COMPONENTS, A2UI_FUNCTIONS, a2uiInstructions, componentLines } from '../src/a2ui-catalog.ts'
+import { A2UI_COMPONENTS, A2UI_FUNCTIONS, a2uiInstructions, componentLines, loadCatalog } from '../src/a2ui-catalog.ts'
 import { confirmCard, confirmGate, confirmMatcher, DEFAULT_CONFIRM_TOOLS, parseConfirmList } from '../src/confirm-gate.ts'
 import { schema } from '../src/config.ts'
 
@@ -51,27 +51,130 @@ test('D14 gate asks once, runs only on approval, blocks on denial, and never ask
   assert.equal(thrown.block,true)
 })
 
+const kotlin = readFileSync(resolve(import.meta.dirname, '../../protocol/src/main/kotlin/app/pi/protocol/a2ui/PiChatCatalog.kt'), 'utf8')
+const appActions = new Map<string, string[]>()
+for (const [, name, actions] of kotlin.matchAll(/Spec\("(\w+)".*?actions = listOf\(([^)]*)\)/g)) {
+  appActions.set(name, [...actions.matchAll(/"([\w.]+)"/g)].map(match => match[1]))
+}
+
 test('taught catalog matches what the app draws',()=>{
-  const kotlin=readFileSync(resolve(import.meta.dirname,'../../protocol/src/main/kotlin/app/pi/protocol/a2ui/PiChatCatalog.kt'),'utf8')
   const appNames=[...kotlin.matchAll(/Spec\("([A-Za-z]+)"/g)].map(m=>m[1])
   assert.deepEqual([...A2UI_COMPONENTS],appNames,'daemon A2UI_COMPONENTS must equal PiChatCatalog.CUSTOM')
   const appFunctions=new Set([...kotlin.matchAll(/functions = listOf\(([^)]*)\)/g)].flatMap(m=>[...m[1].matchAll(/"([A-Za-z]+)"/g)].map(x=>x[1])))
   for(const name of appFunctions) assert.ok((A2UI_FUNCTIONS as readonly string[]).includes(name),`app function ${name} is not declared to the daemon`)
 })
 
-test('instructions teach every component and a valid example',()=>{
-  const text=a2uiInstructions()
-  for(const name of A2UI_COMPONENTS) assert.ok(text.includes(`- ${name}`),name)
-  assert.ok(componentLines().every(line=>line.includes('Props:')),'every component has its props from catalog.json')
-  const example=text.split('```a2ui\n')[1].split('\n```')[0]
-  for(const line of example.split('\n')) {
-    const msg=JSON.parse(line)
-    assert.equal(msg.version,'1.0')
+test('the full catalog keeps clean useWhen triggers, props and app actions in catalog order', () => {
+  const lines = componentLines()
+  assert.deepEqual(lines.map(line => line.match(/^- (\w+):/)?.[1]), A2UI_COMPONENTS)
+  for (const line of lines) {
+    assert.match(line, /When: \S.+ Props: \S/)
+    assert.doesNotMatch(line, /existing (steps )?block|gains column pick/i)
   }
+  assert.match(lines[0], /When: 2 to 4 options on shared criteria\. Props:/)
+  for (const [name, actions] of appActions) {
+    const line = lines.find(line => line.startsWith(`- ${name}:`))!
+    for (const action of actions) assert.ok(line.includes(action), action)
+  }
+  const entries = loadCatalog()
+  entries.find(e => e.component === 'pi.Rank')!.useWhen = 'Sort priorities. Existing block; old notes.'
+  assert.match(a2uiInstructions(entries), /When: Sort priorities\. Props:/)
+})
+
+test('instructions group by intent and teach the eight shared blocks only in one note', () => {
+  const text = a2uiInstructions()
+  const shared = ['Comparison', 'Steps', 'Choice', 'Chart', 'Flow', 'Sketch', 'Brief', 'Sources']
+  assert.ok(text.includes(shared.join(', ')))
+  assert.match(text, /Chart kinds: bar\|line\|area\|scatter\|stack/)
+  assert.doesNotMatch(text, /Use a pi-ui block to show something|existing (steps )?block/i)
+  const groups = [...text.matchAll(/^### (.+)\n((?:- \w+: .*\n)+)/gm)]
+  assert.deepEqual(groups.map(([, title]) => title), [
+    'Decide & compare', 'Collect input', 'Plan, review & approve', 'Evidence & timelines', 'Tasks & daily life', 'Custom artifacts',
+  ])
+  const listed = groups.flatMap(([, , body]) => body.trim().split('\n'))
+  assert.deepEqual(listed.sort(), componentLines().filter(line => !shared.some(name => line.startsWith(`- ${name}:`))).sort())
+  for (const name of shared) assert.ok(!text.includes(`- ${name}:`), name)
   assert.ok(text.includes('"/final"'))
-  // Composite-first and the visuals rules (D9).
   assert.ok(text.includes('at most one surface per answer'))
-  assert.ok(text.length<24_000,`instructions are ${text.length} chars`)
+  assert.ok(text.length < 24_000, `instructions are ${text.length} chars`)
+})
+
+test('variant props and triggers stay with their Entity, Chart and Quadrant variants', () => {
+  const lines = componentLines()
+  const text = a2uiInstructions()
+  const entries = loadCatalog()
+  for (const [name, variants] of Object.entries({
+    Entity: ['kind=person', 'kind=org', 'kind=place', 'kind=product'],
+    Chart: ['kind=bar', 'kind=line|area', 'kind=scatter', 'kind=stack'],
+    Quadrant: ['input=true', 'input=false'],
+  })) {
+    const line = lines.find(line => line.startsWith(`- ${name}:`))!
+    if (name !== 'Chart') assert.ok(text.includes(line), name)
+    for (const variant of variants) {
+      const component = variant === 'input=false' ? 'pi.Quadrant' : `pi.${name} ${variant}`
+      const entry = entries.find(e => e.component === component)!
+      assert.ok(line.includes(`${variant}: When: ${entry.useWhen.split(' Existing block')[0]} Props: ${entry.props}`), component)
+    }
+  }
+  assert.match(text, /^- Quadrant: .*input=true.*positions \(@path\).*quadrant\.submit \{positions\}/m)
+})
+
+test('on-device instructions omit only PeoplePick and retain the no-agent guidance', () => {
+  const device = { agentFunctions: false }
+  const text = a2uiInstructions(undefined, device)
+  assert.doesNotMatch(text, /PeoplePick|searchContacts|checkSlot/)
+  assert.match(text, /There are no agent functions/)
+  assert.deepEqual(componentLines(undefined, device), componentLines().filter(line => !line.startsWith('- PeoplePick:')))
+  assert.match(text, /^- Slots: .*slot\.book/m)
+})
+
+test('each composite example is a self-contained v1.0 surface with wired actions', () => {
+  const basic = kotlin.match(/val BASIC: .*?linkedSetOf\(([^)]*)\)/)![1]
+  const known = new Set(A2UI_COMPONENTS)
+  for (const [, name] of basic.matchAll(/"(\w+)"/g)) known.add(name)
+  const entries = loadCatalog()
+  const sketchProps: Record<string, string[]> = {
+    Rank: ['items', 'order'], DecisionMatrix: ['options', 'criteria', 'scores'], PlanReview: ['steps'],
+    Confirm: ['title', 'facts'], Timeline: ['events'], DateRange: ['start', 'end'],
+  }
+  const seen = new Set<string>()
+  const surfaces = new Set<string>()
+  for (const [, body] of a2uiInstructions().matchAll(/```a2ui\n([\s\S]*?)\n```/g)) {
+    assert.ok(!body.includes('\n'), 'one JSONL message per example')
+    const { version, createSurface } = JSON.parse(body)
+    assert.equal(version, '1.0')
+    const { surfaceId, catalogId, components } = createSurface
+    assert.equal(catalogId, 'pi.chat/v1')
+    assert.ok(surfaceId && !surfaces.has(surfaceId))
+    surfaces.add(surfaceId)
+    const ids = new Set(components.map((c: { id: string }) => c.id))
+    assert.equal(ids.size, components.length, 'unique component ids')
+    assert.ok(ids.has('root'))
+    for (const c of components) {
+      assert.ok(c.id && known.has(c.component), c.component)
+      for (const ref of c.children ?? (c.child ? [c.child] : [])) assert.ok(ids.has(ref), `missing child ${ref}`)
+      if (!sketchProps[c.component]) continue
+      seen.add(c.component)
+      const sketch = JSON.parse(entries.find(e => e.component === `pi.${c.component}`)!.a2uiSketch)
+      for (const prop of sketchProps[c.component]) {
+        assert.ok(prop in sketch && prop in c, `${c.component}.${prop}`)
+        if (c[prop]['@path']) assert.deepEqual(c[prop], sketch[prop])
+      }
+      for (const event of appActions.get(c.component) ?? []) {
+        const wire = c[event.split('.')[1]]?.event
+        assert.equal(wire?.name, event)
+        assert.ok(wire.context && typeof wire.context === 'object' && !Array.isArray(wire.context))
+      }
+      if (c.component === 'DateRange') {
+        const button = components.find((item: { component: string }) => item.component === 'Button')
+        assert.equal(button.action.event.name, 'trip.dates')
+        assert.deepEqual(button.action.event.context, { start: c.start, end: c.end })
+        assert.deepEqual([c.start, c.end], [sketch.start, sketch.end])
+      }
+    }
+  }
+  assert.equal(surfaces.size, 6)
+  assert.deepEqual(seen, new Set(Object.keys(sketchProps)))
 })
 
 test('D11 handlers: claim declared names, answer on a2ui:result, honour cancel, never invent',async()=>{

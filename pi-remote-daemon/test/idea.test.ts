@@ -1,14 +1,15 @@
-// openspec unify-chat-into-idea-mode, tasks 2.6, 3.6, 3.7 and 4.3, on real SDK hosts.
+// openspec unify-chat-into-idea-mode and improve-rich-ui-adoption, on real SDK hosts.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { studio, systemOf } from './studio-harness.ts'
 // @ts-expect-error: plain .mjs modules, loaded as-is
-import { ideaPrompt } from '../src/idea-prompt.mjs'
+import { baselinePrompt, ideaPrompt } from '../src/idea-prompt.mjs'
+import { a2uiInstructions } from '../src/a2ui-catalog.ts'
 // @ts-expect-error: plain .mjs modules, loaded as-is
 import { installedPiChat, projectNames } from '../src/idea-extension.mjs'
-import { parseIdeaArgs, storedIdea } from '../../app/src/main/assets/pi-extensions/pi-android-bridge/idea.ts'
+import { IDEA_SECTION, parseIdeaArgs, registerIdeaMode, storedIdea } from '../../app/src/main/assets/pi-extensions/pi-android-bridge/idea.ts'
 import { scratchFrame } from '../src/session.ts'
 
 test('Idea mode arguments and stored state', () => {
@@ -22,6 +23,26 @@ test('Idea mode arguments and stored state', () => {
   assert.equal(storedIdea([entry(true), { type: 'message' }, entry(false)]), false)
   assert.equal(storedIdea([entry(true), { type: 'custom', customType: 'other', data: { on: false } }]), true)
   assert.equal(storedIdea([entry('yes')]), undefined, 'a malformed entry is ignored')
+})
+
+test('hosts without a baseline clear only idea_mode; flat events still work', () => {
+  assert.equal(IDEA_SECTION, 'idea_mode')
+  function handler(defaultOn: boolean, baselinePrompt?: () => string) {
+    let before!: (event: object) => unknown
+    registerIdeaMode({
+      on(name: string, fn: typeof before) { if (name === 'before_agent_start') before = fn },
+      registerCommand() {},
+    } as unknown as Parameters<typeof registerIdeaMode>[0], { defaultOn, prompt: () => 'full', baselinePrompt })
+    return before
+  }
+  const sections = { other: 'keep', idea_mode: 'stale' }
+  const off = handler(false)
+  assert.equal(off({ systemPromptOptions: { sections } }), undefined)
+  assert.deepEqual(sections, { other: 'keep' })
+  const flat = { systemPrompt: 'base' }
+  assert.equal(off(flat), undefined)
+  assert.deepEqual(handler(false, () => 'compact')(flat), { systemPrompt: 'base\n\ncompact' })
+  assert.deepEqual(handler(true)(flat), { systemPrompt: 'base\n\nfull' })
 })
 
 test('the prompt teaches research, blocks, diagrams, surfaces, and the move offer only in Scratch', () => {
@@ -62,13 +83,15 @@ test('project names and pi-chat detection', async t => {
   assert.deepEqual(installedPiChat(s.agentDir), ['npm:pi-chat@0.1.0'])
 })
 
-test('2.6 defaults, prompt only when on, and research everywhere', { timeout: 120000 }, async t => {
+test('Idea mode defaults, section-only toggles, and research everywhere', { timeout: 120000 }, async t => {
   const s = await studio(t)
   const scratch = await s.open('knowledge')
   assert.equal(scratch.idea(), 'on', 'Scratch starts on')
   await scratch.turn('hello')
   let system = systemOf(s.requests.at(-1))
-  assert.match(system, /# Idea mode/)
+  assert.match(system, /<idea_mode>\n# Idea mode/)
+  assert.match(system, /Scratch is where the owner comes to think/)
+  assert.match(system, /## Interactive surfaces \(a2ui\)/)
   assert.match(system, /Moving to a project/)
   assert.match(system, /demo/)
   const snap = await scratch.call('session.snapshot')
@@ -79,7 +102,12 @@ test('2.6 defaults, prompt only when on, and research everywhere', { timeout: 12
   assert.equal(demo.idea(), 'off', 'a project starts off')
   await demo.turn('hello')
   system = systemOf(s.requests.at(-1))
-  assert.doesNotMatch(system, /# Idea mode|pi-ui|a2ui/)
+  const baseline = `<idea_mode>\n${baselinePrompt({ research: true })}\n</idea_mode>`
+  assert.ok(system.includes(baseline))
+  assert.match(baseline, /pi-ui.*Mermaid.*LaTeX/)
+  for (const block of ['comparison', 'choice', 'steps', 'flow', 'chart', 'sketch', 'brief', 'sources'])
+    assert.ok(baseline.includes(`\n- ${block}:`), block)
+  assert.doesNotMatch(baseline, /# Idea mode|a2ui|pi\.chat\/v1|Moving to a project/)
   const tools = await demo.call('session.snapshot')
   assert.ok(tools.data.tools.active.includes('knowledge_search'), 'research in a project')
   assert.ok(tools.data.tools.active.includes('bash'), 'and its ordinary tools')
@@ -89,9 +117,25 @@ test('2.6 defaults, prompt only when on, and research everywhere', { timeout: 12
   await demo.wait(f => f.name === 'ui.status' && f.data?.key === 'idea' && f.data?.text === 'on')
   await demo.turn('again')
   system = systemOf(s.requests.at(-1))
-  assert.match(system, /# Idea mode/)
+  const full = `<idea_mode>\n${ideaPrompt({ research: true, surfaces: a2uiInstructions() })}\n</idea_mode>`
+  assert.ok(system.includes(full))
+  assert.match(full, /In a project, do the requested work/)
+  assert.match(full, /## Worked answers/)
+  assert.match(full, /## Interactive surfaces \(a2ui\)/)
+  assert.match(full, /### Decide & compare/)
   assert.doesNotMatch(system, /Moving to a project/, 'the move offer is Scratch only')
+
+  assert.equal((await demo.call('session.prompt', { message: '/idea off' })).ok, true)
+  await demo.turn('back to baseline')
+  assert.equal(demo.idea(), 'off')
+  system = systemOf(s.requests.at(-1))
+  assert.ok(system.includes(baseline))
+  assert.doesNotMatch(system, /# Idea mode|## Interactive surfaces \(a2ui\)/)
   const messages = (await demo.call('session.snapshot', { messages: true })).data.messages
+  const patches = messages.filter((m: any) => m.role === 'system').map((m: any) => m.sections)
+  assert.equal(patches[0].idea_mode, baseline)
+  assert.ok(patches[0].tools && patches[0].rules)
+  assert.deepEqual(patches.slice(1), [{ idea_mode: full }, { idea_mode: baseline }], 'only the Idea section changes')
   assert.ok(!messages.some((m: any) => JSON.stringify(m.content).includes('/idea')), 'the command is not a message')
 })
 

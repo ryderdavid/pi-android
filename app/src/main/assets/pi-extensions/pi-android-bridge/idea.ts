@@ -1,7 +1,6 @@
 /**
- * Idea mode (openspec unify-chat-into-idea-mode D1): a per-conversation switch that only changes what the
- * model is taught. On: the visuals guidance (`pi-ui` blocks, `a2ui` surfaces, Mermaid, maths) is appended to
- * the system prompt. Off: nothing is added. No tool is added, removed or restricted here.
+ * Idea mode changes only the idea_mode prompt section: full visual and interactive guidance when on,
+ * compact guidance (if provided) when off. No tool is added, removed or restricted here.
  *
  * Shared by the two hosts that teach it: `pi-android-bridge` on the device and the Mac Studio daemon's
  * `idea-extension.mjs`. Only erasable TypeScript, so Node can import it without a build step.
@@ -17,12 +16,15 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 
 export const IDEA_ENTRY = "idea.mode";
 export const IDEA_STATUS = "idea";
+export const IDEA_SECTION = "idea_mode";
 
 export interface IdeaOptions {
 	/** The mode of a conversation that has never been toggled. */
 	defaultOn: boolean;
-	/** The text appended to the system prompt while the mode is on. Called once per turn. */
+	/** Full guidance for turns with the lightbulb on. */
 	prompt: () => string;
+	/** Compact guidance when off. Omit to remove the section instead. */
+	baselinePrompt?: () => string;
 }
 
 type EntryLike = { type?: string; customType?: string; data?: unknown };
@@ -74,5 +76,13 @@ export function registerIdeaMode(pi: ExtensionAPI, options: IdeaOptions): void {
 		},
 	});
 
-	pi.on("before_agent_start", (event) => (on ? { systemPrompt: `${event.systemPrompt}\n\n${options.prompt()}` } : undefined));
+	pi.on("before_agent_start", (event) => {
+		const text = on ? options.prompt() : options.baselinePrompt?.();
+		const sections = event.systemPromptOptions?.sections;
+		if (!sections) return text === undefined ? undefined : { systemPrompt: `${event.systemPrompt}\n\n${text}` };
+
+		// SDK 1.10 renders these in place. Returning systemPrompt would force a flat prompt instead.
+		if (text === undefined) delete sections[IDEA_SECTION];
+		else sections[IDEA_SECTION] = text;
+	});
 }

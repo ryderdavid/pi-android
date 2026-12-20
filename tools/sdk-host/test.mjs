@@ -77,12 +77,12 @@ const probeServer = createServer((req, res) => {
 });
 await new Promise((done) => probeServer.listen(0, "127.0.0.1", done));
 const probePort = probeServer.address().port;
-writeFileSync(join(h.agentDir, "settings.json"), JSON.stringify({
+const probeSettings = JSON.stringify({
   defaultProvider: "probe-local",
   defaultModel: "probe-model",
   retry: { enabled: false },
-}));
-writeFileSync(join(h.agentDir, "models.json"), JSON.stringify({
+});
+const probeModels = JSON.stringify({
   providers: {
     "probe-local": {
       baseUrl: `http://127.0.0.1:${probePort}/v1`,
@@ -91,7 +91,9 @@ writeFileSync(join(h.agentDir, "models.json"), JSON.stringify({
       models: [{ id: "probe-model", contextWindow: 8000 }, { id: "probe-model-2", contextWindow: 8000 }],
     },
   },
-}));
+});
+writeFileSync(join(h.agentDir, "settings.json"), probeSettings);
+writeFileSync(join(h.agentDir, "models.json"), probeModels);
 
 try {
   // ---- 1. 握手：不等 SDK ------------------------------------------------
@@ -2174,14 +2176,17 @@ try {
     const bundleEntry = join(hostDir, "host.bundle.mjs");
     expect("host.bundle.mjs 存在", existsSync(bundleEntry));
     const bundleText = existsSync(bundleEntry) ? readFileSync(bundleEntry, "utf8") : "";
-    {
-      const { onDeviceIdeaPrompt, ideaPromptFile } = await import(pathToFileURL(join(repo, "tools/sdk-host/build-bundle.mjs")).href);
-      expect(
-        "pi-android-bridge/idea-prompt.generated.ts 与 pi-remote-daemon/src/idea-prompt.mjs 同步（否则运行 build-bundle.mjs）",
-        existsSync(ideaPromptFile) && readFileSync(ideaPromptFile, "utf8") === (await onDeviceIdeaPrompt()),
-      );
-      expect("host.bundle.mjs 内嵌了当前的 Idea mode 提示", bundleText.includes("The owner turned on Idea mode"));
-    }
+    const { onDeviceIdeaPrompt, ideaPromptFile } = await import("./build-bundle.mjs");
+    expect(
+      "idea-prompt.generated.ts 的基线与完整提示均与守护进程源码同步（否则运行 build-bundle.mjs）",
+      existsSync(ideaPromptFile) && readFileSync(ideaPromptFile, "utf8") === (await onDeviceIdeaPrompt()),
+    );
+    const { IDEA_BASELINE_PROMPT, IDEA_PROMPT } = await import(pathToFileURL(ideaPromptFile).href);
+    expect(
+      "host.bundle.mjs 内嵌了两档 Idea mode 提示",
+      bundleText.includes("The owner reads on a phone. pi-ui blocks render as clean native cards") &&
+        bundleText.includes("The owner reads on a phone. pi-ui blocks and a2ui surfaces render as native cards"),
+    );
     expect(
       'host.bundle.mjs 以 mode:"tui" 绑定扩展（与官方 interactive-mode 一致，且不再读取已删除的 cfg.mode）',
       bundleText.includes('mode:"tui"') && !bundleText.includes("cfg.mode"),
@@ -2199,6 +2204,8 @@ try {
       extraArgs: ["--pi-dir", pi, "--android-extensions"],
     });
     try {
+      writeFileSync(join(b.agentDir, "settings.json"), probeSettings);
+      writeFileSync(join(b.agentDir, "models.json"), probeModels);
       // 模拟 DeviceBridgeController 写入带 usableCapabilities 快照的 device-bridge.json（无 HTTP 桥运行，验证 0 HTTP 冷启动）
       writeFileSync(
         join(b.agentDir, "device-bridge.json"),
@@ -2298,6 +2305,16 @@ try {
         forbidden.length === 0,
         forbidden.slice(0, 5).join(", "),
       );
+      // 冷启动审计后才发起模型请求，逐字校验打包后的两个提示，而非依赖 esbuild 的字符串转义方式。
+      for (const [mode, prompt] of [["on", IDEA_PROMPT], ["off", IDEA_BASELINE_PROMPT]]) {
+        if (mode === "off") await b.call("session.prompt", { message: "/idea off" });
+        const mark = b.frames.length;
+        await b.call("session.prompt", { message: `probe ${mode}` });
+        await b.waitFor(b.evt("agent", (d, f) => d.type === "agent_settled" && b.frames.indexOf(f) >= mark));
+        const messages = (await b.call("session.messages")).data.messages;
+        const patch = messages.findLast((m) => m.role === "system");
+        expect(`bundle Idea mode ${mode} 的 idea_mode 与生成提示同步`, patch?.sections?.idea_mode === `<idea_mode>\n${prompt}\n</idea_mode>`);
+      }
       await b.call("host.shutdown");
     } finally {
       b.stop();
