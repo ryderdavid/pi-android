@@ -97,6 +97,8 @@ import com.composables.icons.lucide.Palette
 import com.composables.icons.lucide.Paperclip
 import com.composables.icons.lucide.Pause
 import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Pin
+import com.composables.icons.lucide.PinOff
 import com.composables.icons.lucide.Play
 import com.composables.icons.lucide.Plug
 import com.composables.icons.lucide.Plus
@@ -218,6 +220,8 @@ object PiIcons {
     val Logout: ImageVector get() = Lucide.LogOut
     val Flag: ImageVector get() = Lucide.Flag
     val Bookmark: ImageVector get() = Lucide.Bookmark
+    val Pin: ImageVector get() = Lucide.Pin
+    val PinOff: ImageVector get() = Lucide.PinOff
     val Touch: ImageVector get() = Lucide.Hand
 
     // ------------------------------------------------------------- disclosure --

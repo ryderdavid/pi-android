@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -250,8 +251,12 @@ fun SessionsScreen(
     }
     // Fold and project-sort state live for the app process (openspec sessions-drawer-folder-layout D2/D3).
     val collapsedGroups = SessionGroupCollapse.collapsed
+    val pinnedCollapsed = SessionGroupCollapse.pinnedCollapsed
     val scratchExpanded = SessionGroupCollapse.scratchExpanded
     val projectSort = SessionGroupCollapse.projectSort
+    LaunchedEffect(context) { PinnedSessionsStore.ensureLoaded(context) }
+    val pinnedKeys = PinnedSessionsStore.keys
+    val pinnedKeySet = remember(pinnedKeys) { pinnedKeys.toSet() }
     // Studio: every project on the Mac is listed; each group opens in its own workspace.
     val studio = app.pi.studio.activeStudio()
     val studioIndex by produceState<app.pi.studio.StudioWorkspaceIndex?>(null, studio) {
@@ -260,6 +265,18 @@ fun SessionsScreen(
                 runCatching { app.pi.studio.StudioWorkspaceIndex(link.api.workspaces()) }.getOrNull()
             }
         }
+    }
+    val liveRunningFiles by produceState<Set<String>>(emptySet(), studio, uniqueRows.size) {
+        value = studio?.let { link ->
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    link.api.liveSessions().orEmpty()
+                        .filter { it.running }
+                        .mapNotNull { it.sessionFile?.takeIf(String::isNotBlank) }
+                        .toSet()
+                }.getOrDefault(emptySet())
+            }
+        }.orEmpty()
     }
     val currentIsScratch = studio?.workspace == app.pi.studio.SCRATCH_WORKSPACE
     val allGroups = remember(uniqueRows, currentCwds, workspaceLabels, activeFile, list.query.query, list.query.namedOnly, studioIndex, projectSort, currentIsScratch) {
@@ -296,6 +313,7 @@ fun SessionsScreen(
     }
     val visibleGroups = remember(allGroups, currentProjectOnly) { visibleSessionGroups(allGroups, currentProjectOnly) }
     val visibleRowCount = remember(visibleGroups) { visibleGroups.sumOf { it.rows.size } }
+    val pinnedEntries = remember(pinnedKeys, visibleGroups) { resolvePinnedSessions(pinnedKeys, visibleGroups) }
     // Folder guide rail tints (D5), read here because the LazyColumn builder is not composable.
     val folderRailCurrent = PiTheme.palette.accent.copy(alpha = if (PiTheme.isDark) 0.36f else 0.28f)
     val folderRailOther = PiTheme.palette.borderMuted.copy(alpha = if (PiTheme.isDark) 0.55f else 0.65f)
@@ -602,6 +620,7 @@ fun SessionsScreen(
                                                 .padding(bottom = 8.dp),
                                             summary = summary,
                                             active = isActive,
+                                            pinned = summary.file.absolutePath in pinnedKeySet,
                                             tree = false,
                                             showPath = list.showPath,
                                             forkedFrom = forkParentNames[summary.file.absolutePath],
@@ -616,6 +635,33 @@ fun SessionsScreen(
                                         )
                                     }
                                 } else {
+                                    if (pinnedEntries.isNotEmpty()) {
+                                        item(key = "pinned-section", contentType = "pinned_section") {
+                                            PinnedSessionsSection(
+                                                entries = pinnedEntries,
+                                                activeFile = activeFile,
+                                                activeTurnRunning = session.isTurnRunning(),
+                                                liveRunningFiles = liveRunningFiles,
+                                                guestPathOf = session::guestSessionPath,
+                                                collapsed = pinnedCollapsed,
+                                                onToggle = {
+                                                    PiTactile.tick(hostView)
+                                                    SessionGroupCollapse.pinnedCollapsed = !SessionGroupCollapse.pinnedCollapsed
+                                                },
+                                                onOpen = { entry, isActive ->
+                                                    openSummary(entry.summary, isActive, entry.group.current)
+                                                },
+                                                onLongPress = { entry ->
+                                                    PiTactile.longPress(hostView)
+                                                    actions = entry.summary
+                                                },
+                                                onUnpin = { entry ->
+                                                    PiTactile.tick(hostView)
+                                                    PinnedSessionsStore.unpin(context, entry.summary.file.absolutePath)
+                                                },
+                                            )
+                                        }
+                                    }
                                     visibleGroups.forEachIndexed { groupIndex, group ->
                                         val collapsed = isGroupCollapsed(group, collapsedGroups, scratchExpanded)
                                         val onNewInGroup = newSessionAction(group)
@@ -681,6 +727,7 @@ fun SessionsScreen(
                                                 modifier = Modifier.piStagger(index = index, key = summary.file.absolutePath, played = played),
                                                 summary = summary,
                                                 active = isActive,
+                                                pinned = summary.file.absolutePath in pinnedKeySet,
                                                 tree = tree,
                                                 folderRail = railColor,
                                                 folderRailLast = index == group.rows.lastIndex,
@@ -873,12 +920,34 @@ fun SessionsScreen(
                 )
             }
             val sheetCardBg = PiSheetChromeMetrics.sheetCardBg
+            val actingKey = acting.file.absolutePath
+            val actingPinned = actingKey in pinnedKeySet
             PiCardGroup(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = PiSettingsMetrics.pageHorizontal)
                     .padding(bottom = 16.dp),
             ) {
+                item(
+                    key = "session-pin",
+                    containerColor = sheetCardBg,
+                    contentPadding = PaddingValues(0.dp),
+                ) {
+                    SessionActionRow(
+                        icon = if (actingPinned) PiIcons.PinOff else PiIcons.Pin,
+                        label = if (actingPinned) tr("取消置顶", "Unpin") else tr("置顶到顶部", "Pin to top"),
+                        subtitle = if (actingPinned) {
+                            tr("从顶部置顶区移除，仍保留在所属项目中", "Remove from the top Pinned section; stays in its project")
+                        } else {
+                            tr("固定到会话列表最上方，方便快速切换", "Keep at the top of the Sessions drawer for quick access")
+                        },
+                        destructive = false,
+                    ) {
+                        actions = null
+                        PiTactile.tick(hostView)
+                        PinnedSessionsStore.toggle(context, actingKey)
+                    }
+                }
                 item(
                     key = "session-rename",
                     containerColor = sheetCardBg,
@@ -977,6 +1046,7 @@ fun SessionsScreen(
                     primary = true,
                     tone = PiTheme.palette.error,
                     onClick = {
+                        PinnedSessionsStore.unpin(context, pending.file.absolutePath)
                         session.deleteSession(pending)
                         confirming = null
                     },
@@ -1144,6 +1214,7 @@ private fun SessionCardItem(
     onOpen: () -> Unit,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
+    pinned: Boolean = false,
     /** Inside a project folder: the folder guide rail's color (null for flat search rows). */
     folderRail: Color? = null,
     /** The last row of its folder, where the rail stops at the card's bottom edge. */
@@ -1253,6 +1324,14 @@ private fun SessionCardItem(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (pinned) {
+                        PiIcon(
+                            icon = PiIcons.Pin,
+                            size = PiIconSize.Inline,
+                            tint = if (active) accent else palette.muted,
+                            contentDescription = tr("已置顶", "Pinned"),
+                        )
+                    }
                     if (named) {
                         PiIcon(
                             icon = PiIcons.Bookmark,
@@ -1352,6 +1431,220 @@ private fun SessionCardItem(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+        }
+    }
+}
+
+/**
+ * Compact 1-line Pinned sessions section at the very top of the drawer (openspec
+ * sessions-drawer-pinned-section). Uses one grouped card with hairline dividers, inline project
+ * and Active/Replying chips, a dedicated trailing unpin target, and no left vertical accent bar.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PinnedSessionsSection(
+    entries: List<PinnedSessionEntry>,
+    activeFile: String?,
+    activeTurnRunning: Boolean,
+    liveRunningFiles: Set<String>,
+    guestPathOf: (java.io.File) -> String?,
+    collapsed: Boolean,
+    onToggle: () -> Unit,
+    onOpen: (PinnedSessionEntry, Boolean) -> Unit,
+    onLongPress: (PinnedSessionEntry) -> Unit,
+    onUnpin: (PinnedSessionEntry) -> Unit,
+) {
+    val angle by animateFloatAsState(if (collapsed) 0f else 90f, PiMotion.tweenQuick(), label = "pinned-chevron")
+    val palette = PiTheme.palette
+    val accent = palette.accent
+    val isDark = PiTheme.isDark
+    val baseSurface = MaterialTheme.colorScheme.surfaceContainerLow
+    val cardBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.42f else 0.62f)
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.34f else 0.48f)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PiSettingsMetrics.pageHorizontal)
+            .padding(bottom = 10.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .piClickable(
+                    onClickLabel = if (collapsed) tr("展开置顶", "Expand pinned") else tr("收起置顶", "Collapse pinned"),
+                    pressedScale = PiMotion.pressScaleSubtle,
+                    haptic = PiHaptic.Tick,
+                    onClick = onToggle,
+                )
+                .padding(horizontal = 4.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            PiIcon(
+                icon = PiIcons.Pin,
+                size = PiIconSize.Inline,
+                tint = palette.muted,
+                contentDescription = null,
+            )
+            Text(
+                text = tr("置顶会话 · ${entries.size}", "Pinned · ${entries.size}"),
+                modifier = Modifier.weight(1f),
+                style = PiType.label.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp),
+                color = palette.muted,
+                maxLines = 1,
+            )
+            PiIcon(
+                icon = PiIcons.ChevronRight,
+                modifier = Modifier.graphicsLayer { rotationZ = angle },
+                size = PiIconSize.Inline,
+                tint = palette.muted,
+                contentDescription = null,
+            )
+        }
+        if (!collapsed) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+                    .piSurface(
+                        depth = PiDepth.Card,
+                        shape = SESSION_CARD_SHAPE,
+                        containerColor = baseSurface,
+                        borderColor = cardBorder,
+                        borderWidth = PiSpacing.hairlineThin,
+                    ),
+            ) {
+                entries.forEachIndexed { index, entry ->
+                    if (index > 0) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .height(PiSpacing.hairlineThin)
+                                .background(dividerColor),
+                        )
+                    }
+                    val summary = entry.summary
+                    val isActive = summary.isCurrent || (activeFile != null && summary.file.name == activeFile)
+                    val guestPath = remember(summary.file) { guestPathOf(summary.file) }
+                    val isRunning = (isActive && activeTurnRunning) || (guestPath != null && guestPath in liveRunningFiles)
+                    val rowBg = if (isActive) {
+                        lerp(baseSurface, accent, if (isDark) 0.11f else 0.065f)
+                    } else {
+                        Color.Transparent
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(rowBg)
+                            .combinedClickable(
+                                onClick = { onOpen(entry, isActive) },
+                                onLongClick = { onLongPress(entry) },
+                            )
+                            .padding(start = 12.dp, top = 7.dp, bottom = 7.dp, end = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (isActive) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(accent),
+                            )
+                        }
+                        Text(
+                            text = sessionTitleOf(summary),
+                            modifier = Modifier.weight(1f),
+                            style = PiType.rowTitle.copy(
+                                fontSize = 13.5.sp,
+                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Row(
+                            modifier = Modifier
+                                .widthIn(max = 108.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.5.dp),
+                        ) {
+                            PiIcon(
+                                icon = if (entry.group.scratch) PiIcons.Lightbulb else PiIcons.FolderOpen,
+                                size = PiIconSize.Inline,
+                                tint = palette.muted,
+                                contentDescription = null,
+                            )
+                            Text(
+                                text = entry.group.label,
+                                style = PiType.label,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (isRunning) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(palette.success.copy(alpha = if (isDark) 0.18f else 0.12f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(5.5.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.success),
+                                )
+                                Text(
+                                    text = tr("回复中", "Replying"),
+                                    style = PiType.label.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.success,
+                                    maxLines = 1,
+                                )
+                            }
+                        } else if (isActive) {
+                            Text(
+                                text = tr("当前", "Active"),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(accent.copy(alpha = if (isDark) 0.18f else 0.13f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = PiType.label.copy(fontWeight = FontWeight.SemiBold),
+                                color = accent,
+                                maxLines = 1,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .piClickable(
+                                    onClickLabel = tr("取消置顶", "Unpin"),
+                                    pressedScale = PiMotion.pressScaleStrong,
+                                    haptic = PiHaptic.None,
+                                    onClick = { onUnpin(entry) },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            PiIcon(
+                                icon = PiIcons.Close,
+                                size = PiIconSize.Inline,
+                                tint = palette.dim,
+                                contentDescription = tr("取消置顶", "Unpin"),
+                            )
+                        }
+                    }
+                }
             }
         }
     }
