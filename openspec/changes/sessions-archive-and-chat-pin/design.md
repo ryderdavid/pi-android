@@ -111,6 +111,9 @@ Also register search keywords in `SettingsHome.kt` (`archive`, `auto-archive`, `
   - Active row uses subtle accent tint + dot + `Active` pill, with **no left vertical accent bar** on individual rows (keeping the existing vertical folder guide rail under expanded project headers in **By project** mode).
 - Apply slim 2-line rows consistently across **Recent**, **By project**, **Pinned**, **Search**, and **Archived** (removing the visual mismatch between the 1-line Pinned rows and tall standalone cards).
 
+### D10. Preserve glyph bounds in compact text
+Reproduce the reported clipping in ChatTopBar.kt and ChatComposer.kt. Compare the same font and size against unconstrained text to distinguish line trimming from parent clipping or field scrolling. Inspect PiTheme.piPrecise's centered Trim.Both metrics and actual height constraints; do not assume either is the cause. Adjust only affected styles or containers. Treat 56dp as a target, not a hard cap. Preserve transcript metrics, cursor visibility, wrapping and horizontal ellipsis.
+
 ## Verification Plan
 - Unit tests: `ArchivedSessionsStoreTest.kt` (pure helpers + persistence encoding/decoding + cutoff & exemptions + roll-up) and active-session key resolver tests.
 - Manual / A35 test phone checks (target-36 debug build):

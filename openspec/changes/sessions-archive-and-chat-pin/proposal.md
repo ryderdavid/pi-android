@@ -6,6 +6,8 @@ Separately, pinning a session currently only works from the Sessions drawer's ac
 
 ## What Changes
 
+- **Single-line text clipping:** Preserve the full height of letters in the chat title, subtitle, composer, compact chips and slim session rows, including the bottom of “g” in “archiving” and “thing”. Keep horizontal ellipsis for long labels.
+
 - **Local archive store (`ArchivedSessionsStore`)**: Add a `SharedPreferences`-backed store (mirroring `PinnedSessionsStore`) holding:
   - `archivedProjectCwds`: canonical project folder paths manually archived by the owner.
   - `archivedSessionKeys`: individual session file keys (`summary.file.absolutePath`) manually archived by the owner.
