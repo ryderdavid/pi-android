@@ -29,8 +29,8 @@ Store pinned session keys in `SharedPreferences("pi_pinned_sessions.v1")` as a n
 
 ### D2. Narrower row chrome & chips (no left accent bar)
 Render the Pinned section inside `SessionsScreen`'s grouped `LazyColumn` (above `visibleGroups`, skipped while searching or when `pinnedItems.isEmpty()`):
-- Section header: compact collapsible row with `PiIcons.Pin`, `"Pinned · N"` (`tr("置顶会话 · $n", "Pinned · $n")`), and a rotating chevron (`SessionGroupCollapse.pinnedCollapsed`, default `false`).
-- Container: a single rounded `14 dp` card (`surfaceContainerLow`, `0.75 dp` subtle outline) containing all pinned rows separated by `0.5 dp` inset hairline dividers (`padding(horizontal = 12.dp)`), avoiding per-card outer margins and saving vertical space.
+- Section header: matches `WorkspaceGroupHeader` geometry (`24 dp` rounded-`7 dp` pin icon tile, `"Pinned"`, count pill, rotating chevron) so its icon center aligns at `SESSION_FOLDER_RAIL_X`.
+- Container: when unfolded, wrapped with `.sessionFolderRail(railColor, last = true)` and `SESSION_FOLDER_CARD_START` start indent so it shares the exact vertical rail and indent grid as Scratch and project folders below; a single rounded `14 dp` card (`surfaceContainerLow`, `0.75 dp` subtle outline) contains all pinned rows separated by `0.5 dp` inset hairline dividers (`padding(horizontal = 12.dp)`).
 - Each pinned row (`~42–44 dp` height, single horizontal line, `padding(start = 12.dp, top = 7.dp, bottom = 7.dp, end = 6.dp)`):
   - Active styling: subtle accent-tinted row background (`lerp(baseSurface, accent, if (isDark) 0.11f else 0.065f)`) + `7 dp` accent dot beside the title + `Active` chip. **No left vertical accent bar.**
   - Left: optional `7 dp` active dot + single-line title (`Modifier.weight(1f)`, `maxLines = 1`, `TextOverflow.Ellipsis`, `13.5 sp`, SemiBold when active).
