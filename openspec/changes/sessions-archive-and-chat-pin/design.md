@@ -95,11 +95,28 @@ Also register search keywords in `SettingsHome.kt` (`archive`, `auto-archive`, `
 - **Session counts in the drawer footer:** When not searching, the right-aligned tabular count reflects **visible active** sessions (matching what the user sees above the fold), while the bottom Archived row displays the archived count. When searching, the count reflects all search hits (including archived).
 - **Icons:** Check `PiIcons.kt` and add `Lucide.Archive` / `Lucide.ArchiveRestore` if missing.
 
+### D8. Flat Recent chats view with project chips
+- Add a persisted `drawerViewMode` (`Recent` | `ByProject`) preference in `ArchivedSessionsStore` (or a companion `SessionDrawerPrefs` inside the same file/prefs so there's only one small prefs file for drawer layout/archive state). Default: keep `ByProject` unless the owner flips the pill (or make `Recent` easy to pick in one tap — persisted across restarts).
+- Expose a **Recent / By project** toggle in the bottom thumb-reach pill row of `SessionsScreen`.
+- In **Recent** mode:
+  - Skip project group headers and collapse state (except **Pinned** stays at the top and **Archived** stays as the compact bottom footer row).
+  - Flatten all active sessions from `visibleGroups` (still honoring the `Current` / `All projects` and `Named` pills), sort descending by `lastActivityAt`, and display a compact project chip on every row (Scratch uses a lightbulb icon + warm subtle tint).
+  - Hide the `Projects: Recent / A–Z` sort pill (not relevant when flat) and the `Threaded / Recent` ambiguity by keeping **Recent** mode strictly flat and recency-sorted.
+
+### D9. Slim 2-line grouped session rows
+- Replace the taller standalone `SessionCardItem` (~88dp with 2-line title, 8dp gaps, and card-per-row spacing) with a compact ~56dp **slim 2-line row** rendered inside a single hairline-divided rounded container card (`surfaceContainerLow` + `outlineVariant` border, matching `PinnedSessionsSection`'s polish):
+  - **Line 1:** optional active dot + single-line `TextOverflow.Ellipsis` title + tiny pin/named indicators + right-aligned tabular age (`2m`, `3h`, `2d`).
+  - **Line 2:** compact single-row inline chips — project chip (shown in **Recent**, **Pinned**, **Search**, and **Archived**; omitted inside **By project** headers), `Replying` (green dot) or `Active` accent pill, optional `Archived` / `Auto > Nd` pill, optional fork chip, and compact tabular message count.
+  - **Trailing control:** compact `…` action button (or `×` unpin button in **Pinned**).
+  - Active row uses subtle accent tint + dot + `Active` pill, with **no left vertical accent bar** on individual rows (keeping the existing vertical folder guide rail under expanded project headers in **By project** mode).
+- Apply slim 2-line rows consistently across **Recent**, **By project**, **Pinned**, **Search**, and **Archived** (removing the visual mismatch between the 1-line Pinned rows and tall standalone cards).
+
 ## Verification Plan
 - Unit tests: `ArchivedSessionsStoreTest.kt` (pure helpers + persistence encoding/decoding + cutoff & exemptions + roll-up) and active-session key resolver tests.
 - Manual / A35 test phone checks (target-36 debug build):
   - Long-press project header → Archive project → Undo → re-archive → verify hidden in drawer, visible in Archived sheet, hits appear in search with `Archived` badge.
   - Long-press single session → Archive → verify hidden in drawer, searchable, unarchivable.
   - Set Auto-archive to 7 days → verify old unnamed sessions move to Archived while current, running, pinned, and named sessions stay visible; set back to Off → all return instantly.
+  - Toggle **Recent** / **By project** pill → verify flat recency order with project chips on every row, Scratch tint, Pinned above, Archived footer below, and slim ~56dp grouped rows without vertical left accent bars.
   - Open a chat → tap top bar detail menu → toggle **Pin to top** / **Unpin** → open drawer and verify Pinned section updates immediately.
 - CI & local guards: `./gradlew :app:testDebugUnitTest :protocol:test`, `check-nested-comments.py`, `check-android-apis.sh`, `check-i18n.mjs`, `check-startup-perf.mjs`.
