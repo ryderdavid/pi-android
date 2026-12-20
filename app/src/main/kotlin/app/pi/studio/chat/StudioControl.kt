@@ -13,33 +13,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 
-/**
- * One heartbeat briefing from `GET /api/v1/control/heartbeat` (pi-remote-daemon/src/heartbeat.ts,
- * `cardSchema`). Only the fields the phone shows are kept; paths on the Mac are not.
- */
-internal data class StudioBriefing(
-    val id: String,
-    /** research, repo, calendar or digest. */
-    val category: String,
-    val title: String,
-    val summary: String,
-    val createdAtMs: Long?,
-    /** low, normal or high. */
-    val priority: String,
-    /** unread or opened (dismissed cards never reach the phone). */
-    val status: String,
-) {
-    val unread: Boolean get() = status == "unread"
-}
-
-internal data class StudioFeed(
-    val cards: List<StudioBriefing>,
-    /** Sources the daemon could not read on its last scan, e.g. "Calendar". */
-    val unavailable: List<String>,
-) {
-    val unread: List<StudioBriefing> get() = cards.filter { it.unread }
-}
-
 /** What `POST control/handoff/preview` says it will create. Nothing exists yet. */
 internal data class HandoffPreview(
     val nonce: String,
@@ -69,10 +42,9 @@ internal data class HandoffResult(
 
 /** Pure parsing and validation, kept apart from the network so it can be unit-tested. */
 internal object StudioControlJson {
-    /** `heartbeat.ts` keeps a preview for 10 minutes (`expires:Date.now()+600000`). */
+    /** The daemon keeps a handoff preview for 10 minutes (`expires:Date.now()+600000`). */
     const val PREVIEW_LIFETIME_MS = 600_000L
 
-    private val BRIEFING_ID = Regex("^hb_[0-9a-z]{24,32}$")
     private val NONCE = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
     /** `handoff.ts` `slug`. */
     private val CHANGE = Regex("^[a-z][a-z0-9-]{1,47}$")
@@ -82,7 +54,6 @@ internal object StudioControlJson {
     /** Any daemon session may be the source of a new change (`planSchema.sourceSessionId`). */
     private val SOURCE_SESSION = Regex("^sess_[a-zA-Z0-9_-]+$")
 
-    fun validBriefingId(id: String) = BRIEFING_ID.matches(id)
     fun validChange(name: String) = CHANGE.matches(name)
     fun validRepo(name: String) = REPO.matches(name) && ".." !in name && !name.endsWith(".git")
     fun validSourceSession(id: String) = SOURCE_SESSION.matches(id)
@@ -97,31 +68,6 @@ internal object StudioControlJson {
             .trim('-')
         return if (validChange(kebab)) kebab else ""
     }
-
-    fun feed(obj: JsonObject): StudioFeed {
-        val cards = obj.objects("cards").mapNotNull(::briefing).filter { it.status != "dismissed" }
-        val unavailable = (obj["unavailable"] as? JsonArray).orEmpty()
-            .mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) }
-        return StudioFeed(cards.distinctBy { it.id }, unavailable)
-    }
-
-    fun briefing(obj: JsonObject): StudioBriefing? {
-        val id = obj.string("id") ?: return null
-        if (!validBriefingId(id)) return null
-        val title = obj.string("title")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        return StudioBriefing(
-            id = id,
-            category = obj.string("category") ?: "digest",
-            title = title,
-            summary = obj.string("summary")?.trim().orEmpty(),
-            createdAtMs = obj.string("createdAt")?.let(::isoMillis),
-            priority = obj.string("priority") ?: "normal",
-            status = obj.string("status") ?: "unread",
-        )
-    }
-
-    /** `POST control/heartbeat/<id>` answers `{card, seed}`; seed is only present for "opened". */
-    fun seed(obj: JsonObject): String? = obj.string("seed")?.takeIf { it.isNotBlank() }
 
     fun preview(obj: JsonObject, change: String, receivedAtMs: Long): HandoffPreview? {
         val nonce = obj.string("nonce")?.takeIf { NONCE.matches(it) } ?: return null
@@ -173,9 +119,6 @@ internal object StudioControlJson {
 
     private fun JsonObject.string(key: String): String? =
         (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
-
-    private fun JsonObject.objects(key: String): List<JsonObject> =
-        (get(key) as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
 }
 
 /** Why a control call failed, in terms the UI can word plainly. */
@@ -197,26 +140,10 @@ internal class StudioControlException(val failure: StudioControlFailure, cause: 
     Exception(failure.name, cause)
 
 /**
- * Typed wrappers over [StudioApi.control] for Chat mode: the "For you" feed and the
- * Chat-to-Code handoff. Every call runs on [Dispatchers.IO] and throws
- * [StudioControlException]; nothing here holds state.
+ * Typed wrappers over [StudioApi.control] for cross-workspace handoffs.
+ * Every call runs on [Dispatchers.IO] and throws [StudioControlException]; nothing here holds state.
  */
 internal class StudioControl(private val api: StudioApi) {
-
-    suspend fun feed(): StudioFeed = call { StudioControlJson.feed(api.control("heartbeat")) }
-
-    /** Marks a briefing opened and returns its seed text (the source the chat should start from). */
-    suspend fun open(id: String): String? = call {
-        if (!StudioControlJson.validBriefingId(id)) throw StudioControlException(StudioControlFailure.Invalid)
-        StudioControlJson.seed(api.control("heartbeat/$id", buildJsonObject { put("status", "opened") }))
-    }
-
-    suspend fun dismiss(id: String) {
-        call {
-            if (!StudioControlJson.validBriefingId(id)) throw StudioControlException(StudioControlFailure.Invalid)
-            api.control("heartbeat/$id", buildJsonObject { put("status", "dismissed") })
-        }
-    }
 
     /** Asks what a handoff would create. Writes nothing on the Mac. */
     suspend fun preview(sourceSessionId: String, repo: String, change: String, newRepo: Boolean): HandoffPreview = call {
