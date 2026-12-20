@@ -92,6 +92,31 @@ internal fun decodePinnedKeys(raw: String?, maxPinned: Int = PinnedSessionsStore
         .toList()
 }
 
+/** The open session's drawer keys, resolved when the chat command center opens. */
+internal data class ChatSessionKeys(val pinKey: String?, val rowCwd: String?)
+
+/**
+ * The pin key of the session open in chat (openspec sessions-archive-and-chat-pin D6): the same
+ * `summary.file.absolutePath` the Sessions drawer keys on, so pinning from the chat menu and
+ * from the drawer stay in sync on both local engines and Mac Studio.
+ *
+ * 1. A non-blank [sessionFile] (the SDK's guest path) is mapped with [hostFileOf], which is
+ *    `SessionLibrary.hostFileOf`, the very mapping that builds every drawer row's `file`.
+ * 2. Otherwise (or if it does not map) the row the list marks `isCurrent` is used.
+ * 3. Null when neither resolves, e.g. an unsaved brand-new session.
+ */
+internal fun resolveActiveSessionPinKey(
+    sessionFile: String?,
+    hostFileOf: (String) -> java.io.File?,
+    rows: List<SessionSummary>,
+): String? {
+    val guest = sessionFile?.trim().orEmpty()
+    if (guest.isNotEmpty()) {
+        runCatching { hostFileOf(guest) }.getOrNull()?.absolutePath?.let { return it }
+    }
+    return rows.firstOrNull { it.isCurrent }?.file?.absolutePath
+}
+
 /**
  * Resolves [pinnedKeys] against [groups] in pin order (most recently pinned first).
  * Missing or filtered-out sessions are omitted without mutating the stored list.

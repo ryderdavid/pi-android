@@ -106,6 +106,11 @@ internal fun ChatTopBar(
     showNewSession: Boolean = false,
     /** Paired with a Mac Studio: offers "Continue a change in a new session". */
     studio: Boolean = false,
+    /**
+     * Resolves the open session's drawer keys (pin key + row cwd) when the command center opens;
+     * a null pin key hides the Pin / Unarchive rows (an unsaved new session).
+     */
+    sessionKeys: () -> ChatSessionKeys = { ChatSessionKeys(null, null) },
 ) {
     var commandCenterOpen by remember { mutableStateOf(false) }
     // A swipe up from the composer opens the same sheet as the ⋯ button.
@@ -291,6 +296,7 @@ internal fun ChatTopBar(
             toolDisplayMode = toolDisplayMode,
             scratch = scratch,
             studio = studio,
+            sessionKeys = remember { sessionKeys() },
             onDismiss = { commandCenterOpen = false },
             onOpenWorkspace = {
                 commandCenterOpen = false
@@ -506,6 +512,7 @@ private fun ChatCommandCenterSheet(
     toolDisplayMode: String,
     scratch: Boolean = false,
     studio: Boolean = false,
+    sessionKeys: ChatSessionKeys = ChatSessionKeys(null, null),
     onDismiss: () -> Unit,
     onOpenWorkspace: () -> Unit,
     onToggleSearch: () -> Unit,
@@ -517,6 +524,20 @@ private fun ChatCommandCenterSheet(
     val palette = PiTheme.palette
     val isDark = PiTheme.isDark
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(context) {
+        PinnedSessionsStore.ensureLoaded(context)
+        ArchivedSessionsStore.ensureLoaded(context)
+    }
+    val pinKey = sessionKeys.pinKey
+    // Snapshot reads: the label flips live when the drawer (or this row) changes the stores.
+    val pinned = pinKey != null && pinKey in PinnedSessionsStore.keys
+    val archived = pinKey != null && chatSessionArchived(
+        pinKey,
+        sessionKeys.rowCwd,
+        ArchivedSessionsStore.archivedSessionKeys,
+        ArchivedSessionsStore.archivedProjectCwds,
+    )
     PiSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
@@ -722,6 +743,28 @@ private fun ChatCommandCenterSheet(
                     showChevron = true,
                     onClick = { onAction(ChatAction.RenameSession) },
                 )
+                if (pinKey != null) {
+                    SheetHairline()
+                    SheetActionRow(
+                        icon = if (pinned) PiIcons.PinOff else PiIcons.Pin,
+                        label = if (pinned) tr("取消置顶", "Unpin") else tr("置顶到顶部", "Pin to top"),
+                        subtitle = if (pinned) {
+                            tr("从顶部置顶区移除，仍保留在所属项目中", "Remove from the top Pinned section; stays in its project")
+                        } else {
+                            tr("固定到会话列表最上方，方便快速切换", "Keep at the top of the Sessions drawer for quick access")
+                        },
+                        onClick = { onAction(ChatAction.TogglePinSession) },
+                    )
+                    if (archived) {
+                        SheetHairline()
+                        SheetActionRow(
+                            icon = PiIcons.ArchiveRestore,
+                            label = tr("取消归档", "Unarchive session"),
+                            subtitle = tr("放回会话列表", "Return it to the drawer"),
+                            onClick = { onAction(ChatAction.UnarchiveSession) },
+                        )
+                    }
+                }
                 run {
                     SheetHairline()
                     SheetActionRow(

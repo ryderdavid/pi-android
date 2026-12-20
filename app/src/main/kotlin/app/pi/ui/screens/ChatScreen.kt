@@ -1377,6 +1377,21 @@ internal fun ChatBody(
                 session.notifyUser(unsupportedReason(command?.name.orEmpty()), warning = true)
             ChatAction.ContinueChange -> app.pi.studio.chat.StudioContinueRequests.open()
             ChatAction.MoveToProject -> app.pi.studio.chat.StudioMoveRequests.open()
+            // ⋯ menu only: same store and key as the Sessions drawer's Pinned section (D6).
+            ChatAction.TogglePinSession -> session.activeSessionPinKey()?.let { key ->
+                val pinned = PinnedSessionsStore.toggle(context, key)
+                session.notifyUser(
+                    if (pinned) tr("已置顶到会话列表顶部", "Pinned to the top of Sessions") else tr("已取消置顶", "Unpinned"),
+                )
+            }
+            ChatAction.UnarchiveSession -> session.activeSessionPinKey()?.let { key ->
+                ArchivedSessionsStore.ensureLoaded(context)
+                session.activeSessionRowCwd()?.let { cwd ->
+                    if (ArchivedSessionsStore.isProjectArchived(cwd)) ArchivedSessionsStore.unarchiveProject(context, cwd)
+                }
+                ArchivedSessionsStore.unarchiveSession(context, key)
+                session.notifyUser(tr("已放回会话列表", "Returned to the Sessions drawer"))
+            }
         }
     }
 
@@ -1929,6 +1944,9 @@ internal fun ChatBody(
                     }
                 }
                 val stableOnTopBarAction = remember { { action: ChatAction -> latestPerform.value(action) } }
+                val stableSessionKeys = remember(session) {
+                    { ChatSessionKeys(session.activeSessionPinKey(), session.activeSessionRowCwd()) }
+                }
                 val latestJumpPrompt = rememberUpdatedState(jumpPrompt)
                 val stableOnJumpQuestion = remember { { forward: Boolean -> latestJumpPrompt.value(forward) } }
                 ChatTopBar(
@@ -1956,6 +1974,7 @@ internal fun ChatBody(
                     scratch = app.pi.studio.studioScratch(),
                     showNewSession = !emptyTranscript,
                     studio = with(app.pi.studio.chat.StudioContinueEntry) { session.paired() },
+                    sessionKeys = stableSessionKeys,
                 )
 
                 androidx.compose.animation.AnimatedVisibility(

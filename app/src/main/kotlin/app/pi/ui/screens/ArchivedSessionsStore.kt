@@ -156,6 +156,22 @@ internal fun withArchivedSession(current: Set<String>, key: String): Set<String>
 
 internal fun withoutArchivedSession(current: Set<String>, key: String): Set<String> = current - key.trim()
 
+/**
+ * Whether the session open in chat is hidden from the drawer by a stored archive entry: its own
+ * key was archived, or its project folder ([rowCwd], the drawer row's `cwd`) was. Drives the chat
+ * menu's optional Unarchive row (openspec sessions-archive-and-chat-pin D6).
+ */
+internal fun chatSessionArchived(
+    pinKey: String,
+    rowCwd: String?,
+    archivedSessionKeys: Set<String>,
+    archivedProjectCwds: Set<String>,
+): Boolean {
+    if (pinKey.trim() in archivedSessionKeys) return true
+    val cwd = rowCwd?.takeIf { it.isNotBlank() } ?: return false
+    return WorkspaceChoice.canonicalSessionCwd(cwd) in archivedProjectCwds
+}
+
 // -------------------------------------------------------- classification --
 
 /** Why a session is hidden from the default drawer (openspec sessions-archive-and-chat-pin D2). */

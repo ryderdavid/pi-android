@@ -75,6 +75,12 @@ enum class ChatAction {
 
     /** Mac Studio, in Scratch: copy this conversation into a project and continue there. */
     MoveToProject,
+
+    /** 菜单用（非斜杠命令）：把当前会话置顶 / 取消置顶（与会话抽屉的「置顶」区同一份 `PinnedSessionsStore`）。 */
+    TogglePinSession,
+
+    /** 菜单用（非斜杠命令）：当前会话（或其项目）在会话抽屉里已归档时，放回列表。 */
+    UnarchiveSession,
 }
 
 /** Palette grouping. Mirrors the `source` field of `RpcSlashCommand`. */
