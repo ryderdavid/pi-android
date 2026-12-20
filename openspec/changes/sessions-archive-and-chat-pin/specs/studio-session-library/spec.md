@@ -1,5 +1,16 @@
 ## ADDED Requirements
 
+### Requirement: Natural apostrophe spacing in Plex chat text
+IBM Plex Sans SC chat prose SHALL render English contractions with proportional apostrophe spacing without changing the underlying text.
+
+#### Scenario: A contraction streams into the reply
+- **WHEN** “I’” is followed by “ll check” in a later update
+- **THEN** “I’ll” reads as one word during and after streaming, and copying retains U+2019
+
+#### Scenario: Mixed punctuation
+- **WHEN** a reply contains “don’t”, a straight apostrophe, Chinese quotations and inline code
+- **THEN** the contraction has no word-sized gap and the other punctuation and code retain their original rendering
+
 ### Requirement: Complete glyphs in compact chat and session text
 The chat header, composer, chips and slim session rows SHALL display single-line text without vertically cropping accents or descenders across supported fonts and text sizes.
 

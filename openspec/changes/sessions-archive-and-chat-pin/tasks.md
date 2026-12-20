@@ -27,6 +27,10 @@
 - [ ] 5A.1 Reproduce the screenshot in the header and composer; isolate and fix vertical clipping in affected controls including chips and slim rows without changing transcript metrics.
 - [ ] 5A.2 Add visual regression coverage and compare A35 target-36 captures at normal and enlarged scale with default and alternate fonts. Check Égjpqy 中文, ellipsis, caret and transition from one line to wrapped input.
 
+## 5B. Plex apostrophe spacing (pia-64f.8)
+- [ ] 5B.1 Reproduce “I’ll check” in Plex Sans SC and correct Latin contraction spacing without rewriting text.
+- [ ] 5B.2 Test split streaming, final rendering, copy fidelity, straight quotes, Chinese punctuation and code; compare A35 screenshots for all bundled Plex weights.
+
 ## 6. Verification
 - [ ] 6.1 Run `./gradlew :app:testDebugUnitTest :protocol:test`
 - [ ] 6.2 Run static guards: `python3 tools/check-nested-comments.py && bash tools/check-android-apis.sh && node tools/check-i18n.mjs && node tools/check-startup-perf.mjs`
