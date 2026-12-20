@@ -250,7 +250,8 @@ fun PiMathView(
                 } else {
                     naturalHeight * aspect
                 }
-                val availableWidth = (configuration.screenWidthDp - 32).coerceAtLeast(120).dp
+                val proseMarginDp = app.pi.ui.theme.LocalChatTextMarginDp.current
+                val availableWidth = (configuration.screenWidthDp.dp - proseMarginDp * 2 - 4.dp).coerceAtLeast(120.dp)
                 val formulaWidth = minOf(naturalWidth, availableWidth).coerceAtLeast(1.dp)
                 val formulaHeight = if (naturalWidth > availableWidth && naturalWidth.value > 0f) {
                     (naturalHeight * (availableWidth.value / naturalWidth.value)).coerceAtLeast(14.dp)

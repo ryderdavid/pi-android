@@ -1,8 +1,11 @@
 package app.pi.ui.screens
 
 import android.animation.ValueAnimator
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -89,6 +92,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
@@ -196,6 +200,13 @@ internal fun Composer(
     transcriptEmpty: Boolean = true,
     /** Non-null when the conversation cites sources: a "Sources" chip in the tool row opens them. */
     onOpenSources: (() -> Unit)? = null,
+    /**
+     * When true, folds the multi-row composer into a single-row compact pill during
+     * transcript scroll (openspec chat-composer-fold-and-margins D2). Tapping re-expands.
+     */
+    folded: Boolean = false,
+    stagedAttachmentCount: Int = 0,
+    onExpand: () -> Unit = {},
 ) {
     val palette = PiTheme.palette
     val haptic = LocalHapticFeedback.current
@@ -306,9 +317,156 @@ internal fun Composer(
                 surfaceAlpha = if (isDark) 0.99f else 0.995f,
             ),
     ) {
+        AnimatedContent(
+            targetState = folded,
+            transitionSpec = {
+                (fadeIn(tween(150)) togetherWith fadeOut(tween(110)))
+                    .using(SizeTransform(clip = true) { _, _ -> tween(180, easing = PiMotion.emphasized) })
+            },
+            label = "composerFold",
+        ) { isFolded ->
+            if (isFolded) {
+                val foldedInteraction = remember { MutableInteractionSource() }
+                val foldedPreview = remember(draft) { draft.replace('\n', ' ').trim() }
+                val placeholder = if (ideaMode == true && transcriptEmpty) {
+                    tr("提问、探索、画草图…", "Ask, explore, sketch…")
+                } else {
+                    tr("发消息给 pi…", "Message pi…")
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("composer-folded-bar")
+                        .drawWithCache {
+                            val crownBrush = Brush.verticalGradient(
+                                0.00f to crownTint,
+                                0.45f to Color.Transparent,
+                                startY = 0f,
+                                endY = size.height.coerceAtLeast(1f),
+                            )
+                            onDrawBehind {
+                                drawRect(brush = crownBrush)
+                            }
+                        }
+                        .clickable(
+                            interactionSource = foldedInteraction,
+                            indication = LocalIndication.current,
+                            onClickLabel = tr("展开输入框", "Expand composer"),
+                            onClick = {
+                                PiTactile.click(view)
+                                onExpand()
+                            },
+                        )
+                        .padding(start = 16.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (isBash) {
+                        Text(
+                            text = if (isBashExcluded) "!!" else "!",
+                            style = PiTheme.text.monoSmall.copy(fontWeight = FontWeight.Bold),
+                            color = palette.bashMode,
+                        )
+                    } else if (ideaMode == true) {
+                        PiIcon(
+                            icon = PiIcons.Lightbulb,
+                            size = PiIconSize.Inline,
+                            tint = palette.accent,
+                            contentDescription = null,
+                        )
+                    }
+                    Text(
+                        text = foldedPreview.ifEmpty { placeholder },
+                        modifier = Modifier.weight(1f),
+                        style = composerTextStyle,
+                        color = if (foldedPreview.isNotEmpty()) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.68f)
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (stagedAttachmentCount > 0) {
+                        Row(
+                            modifier = Modifier
+                                .clip(PiShapes.chip)
+                                .background(palette.accent.copy(alpha = if (isDark) 0.18f else 0.12f))
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            PiIcon(
+                                icon = PiIcons.Attach,
+                                size = PiIconSize.Inline,
+                                tint = palette.accent,
+                                contentDescription = null,
+                            )
+                            Text(
+                                text = stagedAttachmentCount.toString(),
+                                style = PiType.monoSmall,
+                                color = palette.accent,
+                            )
+                        }
+                    }
+                    if (streaming) {
+                        val stopFoldedInteraction = remember { MutableInteractionSource() }
+                        val stopDesc = tr("停止生成", "Stop generating")
+                        val stopCoreBg = palette.text
+                        val stopCoreFg = palette.pageBg
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .testTag("composer-folded-stop")
+                                .semantics { contentDescription = stopDesc }
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = stopFoldedInteraction,
+                                    indication = LocalIndication.current,
+                                    role = Role.Button,
+                                    onClickLabel = stopDesc,
+                                    onClick = {
+                                        PiTactile.reject(view)
+                                        onStop()
+                                    },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            app.pi.ui.components.PiSpinner(
+                                size = 34.dp,
+                                strokeWidth = 1.5.dp,
+                                color = palette.thinking(thinkingLevel).copy(alpha = 0.72f),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(stopCoreBg),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                PiStopSquareGlyph(color = stopCoreFg)
+                            }
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier.size(30.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            PiIcon(
+                                icon = PiIcons.ChevronUp,
+                                size = PiIconSize.Inline,
+                                tint = palette.muted.copy(alpha = 0.72f),
+                                contentDescription = tr("展开输入框", "Expand composer"),
+                            )
+                        }
+                    }
+                }
+            } else {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .testTag("composer-expanded")
                 .drawWithCache {
                     // 柔和顶部釉面天光反射：缓存在 drawWithCache 中，零逐帧对象分配
                     val crownBrush = Brush.verticalGradient(
@@ -861,6 +1019,8 @@ internal fun Composer(
                 }
             }
         }
+        }
+            }
         }
         // 独立边框叠加层：将 60/120Hz 流式呼吸动画与外层阴影、BasicTextField 完全隔离，且零逐帧 Brush 分配。
         val baseRimAlpha = (borderColor.alpha * idleAlpha).coerceIn(0.24f, 1f)

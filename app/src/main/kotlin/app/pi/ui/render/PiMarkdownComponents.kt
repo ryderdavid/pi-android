@@ -1644,7 +1644,8 @@ private fun PiTable(
     }
 
     val nestedInsetDp = (quoteDepth * 26 + listDepth * 22 + detailsDepth * 28).dp
-    val available = (LocalConfiguration.current.screenWidthDp.dp - 32.dp - nestedInsetDp).coerceAtLeast(180.dp)
+    val proseMarginDp = app.pi.ui.theme.LocalChatTextMarginDp.current
+    val available = (LocalConfiguration.current.screenWidthDp.dp - proseMarginDp * 2 - 4.dp - nestedInsetDp).coerceAtLeast(180.dp)
 
     val tableFontSp = typography.table.fontSize.value.takeIf { it.isFinite() && it > 0f } ?: 14f
     val charWidthDp = (tableFontSp * 0.58f).coerceIn(6.8f, 11.5f)

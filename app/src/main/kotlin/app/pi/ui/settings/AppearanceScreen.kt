@@ -152,6 +152,11 @@ fun AppearanceScreen(
     val codeLigatures = remember(store, freshness) { readBool("app.appearance.codeLigatures", true) }
     val textSizeSp = remember(store, freshness) { PiTypographyProfile.textSizeOf(readStr("app.appearance.fontSize", "16")) }
     val density = remember(store, freshness) { PiTypographyProfile.densityOf(readStr("app.appearance.typography", PiTypographyProfile.COMFORTABLE)) }
+    val chatTextMarginDp = remember(store, freshness) {
+        app.pi.ui.theme.ChatTextMargins.marginDpIntOf(
+            readStr(app.pi.ui.theme.ChatTextMargins.SETTING_KEY, app.pi.ui.theme.ChatTextMargins.DEFAULT_DP.toString()),
+        )
+    }
     val showTimestamps = remember(store, freshness) { readBool("app.appearance.showTimestamps", false) }
     val thinkingCollapsed = remember(store, freshness) { readBool("app.appearance.thinkingCollapsedByDefault", true) }
     val hideThinking = remember(store, freshness) { readBool("hideThinkingBlock", false) }
@@ -268,6 +273,7 @@ fun AppearanceScreen(
                     showTimestamps = showTimestamps,
                     hideThinking = hideThinking,
                     thinkingCollapsed = thinkingCollapsed,
+                    chatTextMarginDp = chatTextMarginDp,
                     modifier = Modifier.padding(horizontal = PiSettingsMetrics.pageHorizontal),
                 )
             }
@@ -692,6 +698,20 @@ fun AppearanceScreen(
                                 ),
                                 selected = density,
                                 onSelect = { writeStr("app.appearance.typography", it) },
+                            )
+                        }
+                        item(key = "typo:chatTextMargin", contentPadding = PaddingValues(0.dp)) {
+                            InlineSegmentRow(
+                                title = tr("正文边距", "Text Margins"),
+                                subtitle = tr(
+                                    "正文两侧 ${chatTextMarginDp}dp · 气泡与输入框保持不变",
+                                    "${chatTextMarginDp}dp on prose text · bubbles unchanged",
+                                ),
+                                options = app.pi.ui.theme.ChatTextMargins.STOPS_DP.map { dpVal ->
+                                    dpVal.toString() to dpVal.toString()
+                                },
+                                selected = chatTextMarginDp.toString(),
+                                onSelect = { writeStr(app.pi.ui.theme.ChatTextMargins.SETTING_KEY, it) },
                             )
                         }
                         item(key = "typo:uiScale", contentPadding = PaddingValues(0.dp)) {
@@ -1161,6 +1181,7 @@ private fun LiveAppearancePreviewCard(
     showTimestamps: Boolean,
     hideThinking: Boolean,
     thinkingCollapsed: Boolean,
+    chatTextMarginDp: Int = app.pi.ui.theme.ChatTextMargins.DEFAULT_DP,
     modifier: Modifier = Modifier,
 ) {
     val palette = PiTheme.palette
@@ -1183,7 +1204,7 @@ private fun LiveAppearancePreviewCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(profile.blockSpacing.coerceAtMost(12.dp)),
         ) {
             // Header badges: active theme + active font pair & resolved prose metrics
@@ -1198,7 +1219,7 @@ private fun LiveAppearancePreviewCard(
                 String.format(java.util.Locale.US, "%.2f×", profile.proseLineRatio)
             }
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1231,9 +1252,9 @@ private fun LiveAppearancePreviewCard(
                 )
             }
 
-            // User bubble
+            // User bubble (keeps standard 14 dp margin regardless of text margin setting)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.Bottom,
             ) {
@@ -1263,7 +1284,7 @@ private fun LiveAppearancePreviewCard(
             // Thinking block preview (reacts live to hideThinking & thinkingCollapsed)
             if (!hideThinking) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -1321,13 +1342,14 @@ private fun LiveAppearancePreviewCard(
             }
             Text(
                 text = sampleProse,
+                modifier = Modifier.padding(horizontal = chatTextMarginDp.dp),
                 style = proseStyle,
                 color = palette.text,
             )
 
             // Mini syntax-highlighted code snippet (demonstrates italic comment, Medium keyword, & ligatures)
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = chatTextMarginDp.dp),
                 shape = RoundedCornerShape(10.dp),
                 color = palette.cardBg,
                 border = BorderStroke(PiSpacing.hairlineThin, palette.mdCodeBlockBorder.copy(alpha = 0.5f)),

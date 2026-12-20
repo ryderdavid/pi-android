@@ -307,7 +307,8 @@ fun PiMermaidView(
                 val diagramDesc = tr("Mermaid 渲染图：$source", "Mermaid diagram: $source")
                 // Deterministic canvas height without SubcomposeLayout/BoxWithConstraints inside LazyColumn,
                 // eliminating mid-scroll height jumps while respecting small diagrams' natural CSS dimensions.
-                val estimatedWidthDp = (configuration.screenWidthDp - 48).coerceAtLeast(220).dp
+                val proseMarginDp = app.pi.ui.theme.LocalChatTextMarginDp.current
+                val estimatedWidthDp = (configuration.screenWidthDp.dp - proseMarginDp * 2 - 20.dp).coerceAtLeast(220.dp)
                 val heightCap = maxOf(
                     PI_MERMAID_MAX_IMAGE_HEIGHT,
                     (configuration.screenHeightDp * 0.68f).dp,
