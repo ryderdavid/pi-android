@@ -1,14 +1,15 @@
 ## Why
 
-`improve-rich-ui-adoption` (`24c72240`) made rich answers more likely, but a tappable answer still cannot return a decision to a tool that is waiting **in the current run**. When work genuinely depends on the owner's preference, Pi needs one bounded way to ask on the phone, accept an answer outside the offered choices, and continue without a second prompt or a lost question after reconnect.
+`improve-rich-ui-adoption` (`24c72240`) encouraged tappable answers, but a card reply sends another message; it cannot release a waiting tool. Pi should be able to offer the owner one chance to steer a material choice on the phone without making authorized work depend on a reply.
 
 ## What Changes
 
-- Add one shared, model-facing SDK tool, `ask_owner`, for on-device, Mac Studio project and Scratch sessions. Support `choice`, `confirm`, `rank`, `plan` and `input` with stable identifiers, a required `recommendation` for every question, validated results and explicit non-answer outcomes.
-- Present one native, accessible EN/ZH question through the existing extension dialog queue, highlighting the recommended course of action and using **Use this plan / 采用此计划** for edited plans. Reuse Pi controls; keep **Answer in my own words** and **Cancel** distinct from a negative answer and from timeout. Do not consume the chat draft.
-- Extend the existing `ctx.ui.input` → `req` → `ui.respond` path additively with a 15-minute host-controlled deadline. Project the live host request into snapshots so an attached phone can recover it even after replay expires. Never automatically send an offline draft or revive a tool from history.
-- Teach both Idea prompt tiers when to wait, to always state a recommendation, and to carry on with that recommendation if no reply arrives before timeout (while keeping explicit Cancel as stop). Never block active goal loops (`globalThis[Symbol.for("pi-goal-loop.active")]`) or add friction to pre-approved scope. Limit interruptions independently of bulb state. Treat every result and timeout continuation as preference information, never as a grant to bypass an existing `confirmGate` or explicit consent rule for unlisted external side effects.
-- Measure unnecessary asks, valid completion and cancellation separately from rich-answer adoption. Extend authenticated Studio `ideaMetrics` with bounded, content-free counters; add scripted reconnect tests and unforced prompt evaluation.
+- Add one shared model-facing SDK tool, `ask_owner`, for on-device, Studio project and Scratch sessions. Every `choice`, `confirm`, `rank`, `plan` or `input` requires a nonblank plain-text `recommendation`: the course Pi will take without a reply. It can name an option or describe another approach; it is not a preselection or an answer.
+- Show the question, recommendation and 15-minute auto-continue notice in one accessible EN/ZH sheet or a readable legacy text prompt. Keep **Answer in my own words**, No and **Cancel** distinct. For plans, **Use this plan / 采用此计划** and Revise return feedback; neither starts execution. Leave the chat draft alone.
+- Extend `ctx.ui.input` → `req` → `ui.respond` and live snapshots additively. The host owns one fixed **15-minute (900000 ms)** deadline, including queueing and disconnects. Recover a live wait without resetting it, sending offline drafts or reviving read-only history.
+- On `timeout` (no reply), `unavailable` (no compatible UI or loop bypass) or `limited` (no interruption slot), return the original recommendation and `proceedWithRecommendation:true`. Pi carries on within existing scope and briefly says what it chose and why. Explicit `cancelled` stops dependent work; a later call cannot undo that or an owner answer. Stop or abort withdraws the wait without a continuation.
+- Align both Idea tiers and tool guidance: inspect first, ask at most once per eligible run, never re-confirm authorized work or interrupt goal/spec loops. Check `globalThis[Symbol.for("pi-goal-loop.active")]` in the executing host, not the daemon. A positive probe returns `unavailable` with `reason:"goal_loop_active"` immediately. Preserve real gates (including Scratch's configured `confirmGate`), scope and stop rules; add none.
+- Separate unnecessary asks, actual answers, cancellation and automatic continuation from rich-answer adoption. Use scripted recovery tests, unforced prompt evaluation and bounded, content-free Studio `ideaMetrics` counts, including the active-loop subset of `unavailable`.
 
 ## Capabilities
 
@@ -26,8 +27,9 @@
 | --- | --- |
 | Explain trade-offs or offer an optional quick reply at the end of an answer | Prose or `pi-ui`, including `choice` |
 | Leave an editable surface, live artifact or form to answer later, with an action receipt | `a2ui` |
-| The next material step cannot be chosen responsibly without the owner now | `ask_owner`, alone |
-| Authorize a consequential operation | The real operation's existing consent or permission flow, never this tool |
+| A material preference would change the next step now, but there is a concrete course if unanswered | One `ask_owner` call alone, if eligible |
+| Routine, already-decided or unattended work | Proceed in scope; no question or substitute card |
+| An operation requires authorization | Its existing policy or consent flow, never this tool |
 
 No new fence, RPC mode, general form language, parallel conversation store, background notification service, durable job resumption or general permission gate. Do not replace ordinary clarification in prose, require a question before coding, or show the same decision twice.
 
