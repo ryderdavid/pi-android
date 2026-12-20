@@ -184,6 +184,45 @@ internal fun visibleSessionGroups(groups: List<SessionGroup>, currentProjectOnly
     return groups.filter { it.current || (!it.scratch && it.cwd.isNotEmpty() && repoRootOf(it.cwd) in currentRoots) }
 }
 
+// ------------------------------------------------------ Recent view (sessions-archive-and-chat-pin D8) --
+
+/** One row of the flat Recent view with the folder it came from (project chip, Scratch tint, current folder). */
+internal data class FlatSessionRow(val summary: SessionSummary, val group: SessionGroup)
+
+/**
+ * The flat Recent view: every row of [groups] in one list, newest `lastActivityAt` first.
+ *
+ * Pass the groups the By-project view would show, i.e. already archive-partitioned and narrowed by
+ * the Current filter (Named is applied by the session list query), so both views list the same
+ * sessions. Pinned rows are kept, exactly as By project keeps them under their folder with a pin
+ * marker; pinned rows in rolled-up folders are already gone from the active groups and only show in
+ * the top Pinned section. Archived rows are never here: they stay behind the bottom `Archived` row.
+ *
+ * Ties fall back to the newer `startedAt`, then the file path, so the order does not depend on how
+ * folders were sorted. A row listed twice keeps its first folder. Fork-tree data is dropped
+ * (depth 0), since the flat list draws no tree.
+ */
+internal fun flattenRecentSessions(groups: List<SessionGroup>): List<FlatSessionRow> {
+    val seen = HashSet<String>()
+    val rows = ArrayList<FlatSessionRow>()
+    for (group in groups) {
+        for (row in group.rows) {
+            if (!seen.add(row.file.absolutePath)) continue
+            val flat = if (row.depth == 0 && row.isLast && row.ancestorContinues.isEmpty()) {
+                row
+            } else {
+                row.copy(depth = 0, isLast = true, ancestorContinues = emptyList())
+            }
+            rows += FlatSessionRow(flat, group)
+        }
+    }
+    return rows.sortedWith(
+        compareByDescending<FlatSessionRow> { it.summary.lastActivityAt }
+            .thenByDescending { it.summary.startedAt }
+            .thenBy { it.summary.file.absolutePath },
+    )
+}
+
 // ------------------------------------------------- archive partition (sessions-archive-and-chat-pin) --
 
 /** Everything [partitionArchivedGroups] needs besides the groups. All session keys are `summary.file.absolutePath`. */

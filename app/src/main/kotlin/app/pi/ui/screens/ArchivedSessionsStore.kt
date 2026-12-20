@@ -21,7 +21,7 @@ import app.pi.session.SessionSummary
  * - `auto_archive_days`: `0` (Off, default), `7`, `14`, `30` or `90`.
  * - `auto_archive_keep_named`: named sessions stay visible under auto-archive (default `true`).
  *
- * The drawer view mode (Recent / By project, task 5.1) will live in this same prefs file.
+ * - `drawer_view_mode`: the drawer's `Recent` / `By project` view ([DrawerViewMode], D8; default By project).
  */
 internal object ArchivedSessionsStore {
     internal const val PREFS_NAME = "pi_archived_sessions.v1"
@@ -29,6 +29,7 @@ internal object ArchivedSessionsStore {
     private const val KEY_SESSIONS = "archived_session_keys"
     private const val KEY_AUTO_DAYS = "auto_archive_days"
     private const val KEY_KEEP_NAMED = "auto_archive_keep_named"
+    private const val KEY_VIEW_MODE = "drawer_view_mode"
 
     @Volatile
     private var loaded = false
@@ -41,6 +42,8 @@ internal object ArchivedSessionsStore {
         private set
     var autoArchiveKeepNamed by mutableStateOf(true)
         private set
+    var drawerViewMode by mutableStateOf(DrawerViewMode.ByProject)
+        private set
 
     fun ensureLoaded(context: Context) {
         if (loaded) return
@@ -51,6 +54,7 @@ internal object ArchivedSessionsStore {
             archivedSessionKeys = decodeArchivedSessionKeys(prefs.getString(KEY_SESSIONS, null))
             autoArchiveDays = normalizeAutoArchiveDays(prefs.getInt(KEY_AUTO_DAYS, AUTO_ARCHIVE_OFF))
             autoArchiveKeepNamed = prefs.getBoolean(KEY_KEEP_NAMED, true)
+            drawerViewMode = decodeDrawerViewMode(prefs.getString(KEY_VIEW_MODE, null))
             loaded = true
         }
     }
@@ -97,6 +101,12 @@ internal object ArchivedSessionsStore {
         prefs(context).edit().putBoolean(KEY_KEEP_NAMED, keep).apply()
     }
 
+    fun setDrawerViewMode(context: Context, mode: DrawerViewMode) {
+        ensureLoaded(context)
+        drawerViewMode = mode
+        prefs(context).edit().putString(KEY_VIEW_MODE, encodeDrawerViewMode(mode)).apply()
+    }
+
     private fun persistProjects(context: Context, next: Set<String>) {
         archivedProjectCwds = next
         prefs(context).edit().putString(KEY_PROJECTS, encodeArchivedEntries(next)).apply()
@@ -112,6 +122,23 @@ internal object ArchivedSessionsStore {
 }
 
 internal const val AUTO_ARCHIVE_OFF = 0
+
+/** The Sessions drawer's list layout (openspec sessions-archive-and-chat-pin D8). */
+internal enum class DrawerViewMode(val wire: String) {
+    /** One flat list of active sessions, newest first, each with a project chip. */
+    Recent("recent"),
+
+    /** Collapsible project folders (the long-standing layout). */
+    ByProject("by_project"),
+}
+
+internal fun encodeDrawerViewMode(mode: DrawerViewMode): String = mode.wire
+
+/** Anything unknown or missing reads as [DrawerViewMode.ByProject]. */
+internal fun decodeDrawerViewMode(raw: String?): DrawerViewMode {
+    val clean = raw?.trim().orEmpty()
+    return DrawerViewMode.entries.firstOrNull { it.wire == clean } ?: DrawerViewMode.ByProject
+}
 
 /** The auto-archive choices offered in Settings, Off first. */
 internal val AUTO_ARCHIVE_DAY_OPTIONS: List<Int> = listOf(AUTO_ARCHIVE_OFF, 7, 14, 30, 90)

@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,9 +32,11 @@ import androidx.compose.ui.unit.sp
 import app.pi.i18n.PiLocale
 import app.pi.i18n.tr
 import app.pi.session.SessionSummary
-import app.pi.session.list.sessionAgeLabel
 import app.pi.ui.components.PiCardGroupPosition
-import app.pi.ui.components.PiCardGroupRow
+import app.pi.ui.components.PiMenu
+import app.pi.ui.components.PiMenuItem
+import app.pi.ui.components.PiMenuPlacement
+import app.pi.ui.components.PiTactile
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
@@ -62,8 +65,9 @@ internal object ArchivedSessionsSheetRequest {
 /**
  * The Archived browser (openspec sessions-archive-and-chat-pin D3): archived items grouped by
  * project. A project the owner archived shows a `Project archived` pill and `Unarchive`; each
- * session row shows its title, age, message count and reason pill, opens on tap, and has a restore
- * action (Unarchive, Unarchive project, or Keep pinned for auto-archived rows) and Delete.
+ * session is a slim 2-line row (D9) with its project chip, age, message count and reason pill; it
+ * opens on tap, and its trailing `…` (or a long press) offers the restore action (Unarchive,
+ * Unarchive project, or Keep pinned for auto-archived rows) and Delete.
  *
  * Pure presentation: pass [ArchivePartition.archived] and wire the callbacks to the stores, so the
  * drawer and Settings share one sheet.
@@ -129,21 +133,15 @@ internal fun ArchivedSessionsSheet(
                     key = { _, r -> "arow:" + r.summary.file.absolutePath },
                     contentType = { _, _ -> "archived_row" },
                 ) { index, row ->
-                    PiCardGroupRow(
+                    ArchivedSlimRow(
+                        row = row,
+                        entry = entry,
                         position = PiCardGroupPosition.of(index, entry.rows.size),
-                        modifier = Modifier.padding(bottom = 2.dp),
-                        onClick = { onOpen(row.summary, group) },
-                        lightweight = true,
-                        haptic = PiHaptic.Click,
-                        contentPadding = PaddingValues(start = 14.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
-                    ) {
-                        ArchivedSessionRowContent(
-                            row = row,
-                            ageText = sessionAgeLabel(now - row.summary.lastActivityAt, zh),
-                            onRestore = { onRestoreSession(row, entry) },
-                            onDelete = { onDelete(row.summary) },
-                        )
-                    }
+                        ageText = slimAgeLabel(now - row.summary.lastActivityAt, zh),
+                        onOpen = { onOpen(row.summary, group) },
+                        onRestore = { onRestoreSession(row, entry) },
+                        onDelete = { onDelete(row.summary) },
+                    )
                 }
             }
         }
@@ -229,68 +227,76 @@ private fun ArchivedGroupHeader(entry: ArchivedSessionGroup, onUnarchive: () -> 
     }
 }
 
+/**
+ * An archived session as a slim 2-line row (D9): project chip and reason pill on line 2; tap opens
+ * it, and the trailing `…` (or a long press) offers the restore action and Delete.
+ */
 @Composable
-private fun ArchivedSessionRowContent(
+private fun ArchivedSlimRow(
     row: ArchivedSessionRow,
+    entry: ArchivedSessionGroup,
+    position: PiCardGroupPosition,
     ageText: String,
+    onOpen: () -> Unit,
     onRestore: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val palette = PiTheme.palette
+    val view = LocalView.current
     val summary = row.summary
-    val restore = when (sessionArchiveBadge(row.reason)?.action) {
-        ArchiveBadgeAction.UnarchiveProject -> PiIcons.ArchiveRestore to tr("取消归档项目", "Unarchive project")
-        ArchiveBadgeAction.KeepPinned -> PiIcons.Pin to tr("置顶保留", "Keep pinned")
-        else -> PiIcons.ArchiveRestore to tr("取消归档", "Unarchive")
+    val group = entry.group
+    var menuOpen by remember { mutableStateOf(false) }
+    val restoreLabel = when (sessionArchiveBadge(row.reason)?.action) {
+        ArchiveBadgeAction.UnarchiveProject -> tr("取消归档项目", "Unarchive project")
+        ArchiveBadgeAction.KeepPinned -> tr("置顶保留", "Keep pinned")
+        else -> tr("取消归档", "Unarchive")
     }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = summary.displayName,
-                style = PiType.rowTitle.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    SlimSessionRow(
+        modifier = Modifier.padding(
+            bottom = if (position == PiCardGroupPosition.Bottom || position == PiCardGroupPosition.Single) 6.dp else 0.dp,
+        ),
+        title = summary.displayName,
+        ageText = ageText,
+        countText = slimMessageCountLabel(summary.messageCount, PiLocale.isZh),
+        chips = slimRowChips(
+            context = SlimRowContext.Archived,
+            // The folder header above already carries the Unavailable pill.
+            project = SlimRowProject(group.label, scratch = group.scratch),
+            active = false,
+            running = false,
+            archiveLabel = archiveReasonLabel(row.reason),
+        ),
+        trailing = slimRowTrailing(SlimRowContext.Archived),
+        onOpen = {
+            PiTactile.click(view)
+            onOpen()
+        },
+        onLongPress = {
+            PiTactile.longPress(view)
+            menuOpen = true
+        },
+        onTrailing = { menuOpen = true },
+        position = position,
+        named = !summary.name.isNullOrBlank(),
+        trailingMenu = {
+            PiMenu(
+                expanded = menuOpen,
+                onDismiss = { menuOpen = false },
+                placement = PiMenuPlacement.Below,
+                alignEnd = true,
+                items = listOf(
+                    PiMenuItem(restoreLabel) {
+                        menuOpen = false
+                        PiTactile.tick(view)
+                        onRestore()
+                    },
+                    PiMenuItem(tr("删除会话", "Delete session"), dividerBefore = true) {
+                        menuOpen = false
+                        onDelete()
+                    },
+                ),
             )
-            Row(
-                modifier = Modifier.padding(top = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = ageText + " · " + summary.messageCount + tr(" 条", if (summary.messageCount == 1) " msg" else " msgs"),
-                    style = PiType.monoSmall.copy(fontFeatureSettings = "tnum"),
-                    color = palette.muted,
-                    maxLines = 1,
-                )
-                SessionArchivePill(archiveReasonLabel(row.reason))
-            }
-        }
-        ArchivedRowIconButton(icon = restore.first, label = restore.second, onClick = onRestore)
-        ArchivedRowIconButton(icon = PiIcons.Delete, label = tr("删除会话", "Delete session"), onClick = onDelete)
-    }
-}
-
-@Composable
-private fun ArchivedRowIconButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(34.dp)
-            .clip(RoundedCornerShape(9.dp))
-            .piClickable(
-                onClickLabel = label,
-                pressedScale = PiMotion.pressScaleStrong,
-                haptic = PiHaptic.Tick,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        PiIcon(icon = icon, size = PiIconSize.Inline, tint = PiTheme.palette.muted, contentDescription = label)
-    }
+        },
+    )
 }
 
 /**
