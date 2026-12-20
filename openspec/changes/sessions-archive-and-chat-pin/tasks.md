@@ -11,8 +11,8 @@
 - [x] 2.4 Keep search querying active + archived sessions, render a muted `Archived` pill on archived search hits, and offer Unarchive / Keep pinned in search-hit long-press sheets
 
 ## 3. Auto-archive settings UI
-- [ ] 3.1 Add a **Session archive** `PiCardGroup` under the **Session** section in `ChatMessagesScreen.kt` (auto-archive picker `Off / 7d / 14d / 30d / 90d`, `Keep named sessions visible` switch, and `Manage archived (N)` row opening the Archived sheet)
-- [ ] 3.2 Add settings search keywords (`archive`, `auto-archive`, `old sessions`, `归档`, `自动归档`) in `SettingsHome.kt` and verify bilingual `tr()` alignment
+- [x] 3.1 Add a **Session archive** `PiCardGroup` under the **Session** section in `ChatMessagesScreen.kt` (auto-archive picker `Off / 7d / 14d / 30d / 90d`, `Keep named sessions visible` switch, and `Manage archived (N)` row opening the Archived sheet)
+- [x] 3.2 Add settings search keywords (`archive`, `auto-archive`, `old sessions`, `归档`, `自动归档`) in `SettingsHome.kt` and verify bilingual `tr()` alignment
 
 ## 4. Pin / Unpin from the chat detail menu
 - [ ] 4.1 Add `PiSessionViewModel.activeSessionPinKey()` reusing `sessionLibrary.hostFileOf(sessionFile)` with fallback to `sessionList.value.rows.firstOrNull { it.isCurrent }`, plus unit test coverage

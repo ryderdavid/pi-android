@@ -249,12 +249,7 @@ fun SessionsScreen(
     val workspacesRoot = remember(sessionSlice.workspaceGuestPath) { session.guestProjectsRoot() }
     val activeGuestHome = remember(sessionSlice.workspaceGuestPath) { session.guestHome() }
     val currentCwds = remember(sessionSlice.workspaceGuestPath, sessionSlice.workspaceHostPath) {
-        buildList {
-            add(WorkspaceChoice.canonicalSessionCwd(sessionSlice.workspaceGuestPath))
-            sessionSlice.workspaceHostPath?.let { host ->
-                add(WorkspaceChoice.canonicalSessionCwd(host))
-            }
-        }.distinct()
+        drawerCurrentCwds(sessionSlice.workspaceGuestPath, sessionSlice.workspaceHostPath)
     }
     // Fold and project-sort state live for the app process (openspec sessions-drawer-folder-layout D2/D3).
     val collapsedGroups = SessionGroupCollapse.collapsed
@@ -266,34 +261,12 @@ fun SessionsScreen(
     val pinnedKeySet = remember(pinnedKeys) { pinnedKeys.toSet() }
     // Studio: every project on the Mac is listed; each group opens in its own workspace.
     val studio = app.pi.studio.activeStudio()
-    val studioIndex by produceState<app.pi.studio.StudioWorkspaceIndex?>(null, studio) {
-        value = studio?.let { link ->
-            withContext(Dispatchers.IO) {
-                runCatching { app.pi.studio.StudioWorkspaceIndex(link.api.workspaces()) }.getOrNull()
-            }
-        }
-    }
-    val liveRunningFiles by produceState<Set<String>>(emptySet(), studio, uniqueRows.size) {
-        value = studio?.let { link ->
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    link.api.liveSessions().orEmpty()
-                        .filter { it.running }
-                        .mapNotNull { it.sessionFile?.takeIf(String::isNotBlank) }
-                        .toSet()
-                }.getOrDefault(emptySet())
-            }
-        }.orEmpty()
-    }
+    // Shared with Settings → Messages so `Manage archived (N)` matches this drawer (SessionArchiveSource.kt).
+    val studioIndex = rememberStudioWorkspaceIndex(studio)
+    val liveRunningFiles = rememberLiveRunningFiles(studio, uniqueRows.size)
     // Running Studio sessions, by drawer key, so auto-archive never hides a reply in flight.
     val runningSessionKeys = remember(uniqueRows, liveRunningFiles) {
-        if (liveRunningFiles.isEmpty()) {
-            emptySet()
-        } else {
-            uniqueRows.mapNotNullTo(HashSet()) { r ->
-                r.file.absolutePath.takeIf { session.guestSessionPath(r.file) in liveRunningFiles }
-            }
-        }
+        runningSessionKeysOf(uniqueRows, liveRunningFiles, session::guestSessionPath)
     }
     LaunchedEffect(context) { ArchivedSessionsStore.ensureLoaded(context) }
     val archivedProjectCwds = ArchivedSessionsStore.archivedProjectCwds
@@ -309,28 +282,18 @@ fun SessionsScreen(
     }
     val currentIsScratch = studio?.workspace == app.pi.studio.SCRATCH_WORKSPACE
     val allGroups = remember(uniqueRows, currentCwds, workspaceLabels, activeFile, list.query.query, list.query.namedOnly, studioIndex, projectSort, currentIsScratch) {
-        val unfiltered = list.query.query.isBlank() && !list.query.namedOnly
-        buildSessionGroups(
+        drawerSessionGroups(
             rows = uniqueRows,
             currentCwds = currentCwds,
             workspacesRoot = workspacesRoot,
             labels = workspaceLabels,
             activeFile = activeFile,
-            withEmptyCurrent = unfiltered,
+            unfiltered = list.query.query.isBlank() && !list.query.namedOnly,
             projectSort = projectSort,
-        ).let { groups ->
-            if (studio == null) {
-                groups
-            } else {
-                withStudioWorkspaces(
-                    groups,
-                    studioIndex,
-                    projectSort = projectSort,
-                    withEmptyScratch = unfiltered,
-                    currentIsScratch = currentIsScratch,
-                )
-            }
-        }
+            studioActive = studio != null,
+            studioIndex = studioIndex,
+            currentIsScratch = currentIsScratch,
+        )
     }
     // The current project opens unfolded whenever it becomes current (D3); Scratch has its own rule.
     val currentProjectCwds = remember(allGroups, currentCwds) {

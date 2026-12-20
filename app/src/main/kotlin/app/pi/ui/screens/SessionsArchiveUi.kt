@@ -9,8 +9,8 @@ import app.pi.session.SessionSummary
 
 // ------------------------------------------------------------------ footer --
 
-/** What the bottom `Archived` row counts (D3). */
-internal data class ArchivedFooterCounts(val projects: Int, val sessions: Int)
+/** What the bottom `Archived` row counts (D3). Public because Settings passes it through `PiSettingsStack`. */
+data class ArchivedFooterCounts(val projects: Int, val sessions: Int)
 
 /**
  * The bottom `Archived` row's counts, or null when nothing is archived and the row is omitted.
@@ -37,6 +37,34 @@ internal fun archivedFooterLabel(counts: ArchivedFooterCounts): String {
         else -> tr("已归档 · $s", "Archived · $s")
     }
 }
+
+// --------------------------------------------------------- settings card (3.1) --
+
+/** An auto-archive threshold as Settings shows it: `Off` or `30 days`. */
+internal fun autoArchiveDaysLabel(days: Int): String {
+    val clean = normalizeAutoArchiveDays(days)
+    return if (clean == AUTO_ARCHIVE_OFF) tr("关闭", "Off") else tr("$clean 天", "$clean days")
+}
+
+/** The picker's rows, in [AUTO_ARCHIVE_DAY_OPTIONS] order: day value to label. */
+internal fun autoArchiveDayChoices(): List<Pair<Int, String>> = AUTO_ARCHIVE_DAY_OPTIONS.map { it to autoArchiveDaysLabel(it) }
+
+/**
+ * `Manage archived (18)`: the count is the drawer footer's session count, omitted when no session
+ * is hidden (nothing archived, or only folders whose sessions all stay visible).
+ */
+internal fun manageArchivedTitle(counts: ArchivedFooterCounts?): String {
+    val n = counts?.sessions ?: 0
+    return if (n > 0) tr("管理已归档（$n）", "Manage archived ($n)") else tr("管理已归档", "Manage archived")
+}
+
+/** The `Manage archived` row's supporting line: the drawer footer's own label, or an empty state. */
+internal fun manageArchivedSupporting(counts: ArchivedFooterCounts?): String =
+    if (counts == null) {
+        tr("暂无归档。归档只会隐藏会话，不会删除，搜索仍可找到。", "Nothing archived. Archiving only hides sessions; search still finds them.")
+    } else {
+        archivedFooterLabel(counts)
+    }
 
 /** The muted pill on an archived row: `Project archived`, `Archived` or `Auto > 30d`. */
 internal fun archiveReasonLabel(reason: ArchiveReason): String = when (reason) {

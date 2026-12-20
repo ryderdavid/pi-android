@@ -84,13 +84,7 @@ fun SettingsHome(
 ) {
     var query by remember { mutableStateOf("") }
     val q = query.trim()
-    val customHits = remember(q, PiLocale.isZh) {
-        if (q.isEmpty()) emptyList() else buildCustomSearchEntries().filter { entry ->
-            entry.title.contains(q, ignoreCase = true) ||
-                entry.subtitle.contains(q, ignoreCase = true) ||
-                entry.keywords.contains(q, ignoreCase = true)
-        }
-    }
+    val customHits = remember(q, PiLocale.isZh) { customSearchHits(q) }
     val settingHits = remember(q, PiLocale.isZh) {
         if (q.isEmpty()) emptyList() else PiSettingsCatalog.settings.filter {
             it.title.contains(q, ignoreCase = true) ||
@@ -369,12 +363,26 @@ fun SettingsHome(
     }
 }
 
-private class CustomSearchEntry(
+internal class CustomSearchEntry(
     val routeKey: String,
     val title: String,
     val subtitle: String,
     val keywords: String,
 )
+
+/** Settings search key of the Messages page's Session archive card (openspec sessions-archive-and-chat-pin 3.2). */
+internal const val SESSION_ARCHIVE_SEARCH_KEY = "app.sessions.archive"
+
+/** App-side entries whose title, subtitle or keywords contain [query]; empty for a blank query. */
+internal fun customSearchHits(query: String): List<CustomSearchEntry> {
+    val q = query.trim()
+    if (q.isEmpty()) return emptyList()
+    return buildCustomSearchEntries().filter { entry ->
+        entry.title.contains(q, ignoreCase = true) ||
+            entry.subtitle.contains(q, ignoreCase = true) ||
+            entry.keywords.contains(q, ignoreCase = true)
+    }
+}
 
 private fun buildCustomSearchEntries(): List<CustomSearchEntry> = listOf(
     CustomSearchEntry(
@@ -430,6 +438,12 @@ private fun buildCustomSearchEntries(): List<CustomSearchEntry> = listOf(
         title = tr("内置终端", "Built-in Terminal"),
         subtitle = tr("打开容器全屏 Shell 终端", "Open the full-screen guest shell terminal"),
         keywords = "terminal shell pty bash console",
+    ),
+    CustomSearchEntry(
+        routeKey = SESSION_ARCHIVE_SEARCH_KEY,
+        title = tr("会话归档", "Session archive"),
+        subtitle = tr("自动归档旧会话、保留已命名会话、管理已归档", "Auto-archive old sessions, keep named sessions, manage archived"),
+        keywords = "archive archived unarchive auto-archive autoarchive old sessions hide drawer 归档 自动归档 已归档 取消归档 旧会话 隐藏",
     ),
     CustomSearchEntry(
         routeKey = "hub:licenses",
