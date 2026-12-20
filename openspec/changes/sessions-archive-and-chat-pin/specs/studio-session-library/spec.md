@@ -60,6 +60,28 @@ Archived projects and sessions SHALL be hidden by default in the Sessions drawer
 - **WHEN** the owner opens an archived session from search or the `Archived` sheet
 - **THEN** the session opens normally in its own workspace and remains visible while it is the active session
 
+### Requirement: Flat Recent chats view with project chips
+The Sessions drawer SHALL provide a **Recent / By project** toggle that switches between the existing collapsible project folders and a flat list of active sessions sorted by most recent activity. The selected view mode SHALL persist across app restarts.
+
+#### Scenario: Switch to Recent chats view
+- **WHEN** the owner selects the `Recent` view in the Sessions drawer
+- **THEN** active sessions from all projects (respecting `Current` and `Named` filters) appear in one flat list sorted newest-first without project folder headers, and each row shows its project name in a chip
+
+#### Scenario: Pinned and Archived stay separated
+- **WHEN** the drawer is in `Recent` view with pinned and archived sessions
+- **THEN** pinned sessions remain in the top `Pinned` section and archived sessions remain hidden behind the bottom `Archived` row
+
+### Requirement: Slim 2-line grouped session rows
+Session rows across **Recent**, **By project**, **Pinned**, **Search**, and **Archived** views SHALL use a compact 2-line layout inside a hairline-divided grouped card container with no left vertical accent bar on individual rows.
+
+#### Scenario: Slim row anatomy in flat vs grouped views
+- **WHEN** a session row is rendered in `Recent`, `Pinned`, `Search`, or `Archived`
+- **THEN** line 1 displays the optional active dot, single-line title, subtle pin/named markers, and tabular relative age; line 2 displays the project chip, optional `Replying`/`Active`/`Archived`/fork chips, and compact message count; and a trailing `…` (or `×` for Pinned) button provides quick actions
+
+#### Scenario: No redundant project chip inside project folders
+- **WHEN** a session row is rendered under its own project header in `By project` view
+- **THEN** line 2 omits the project chip while keeping the same compact 2-line height and hairline-divided grouped card styling
+
 ### Requirement: Pin and unpin from the chat detail menu
 The chat detail menu (`ChatCommandCenterSheet`) SHALL allow the owner to pin or unpin the currently open session directly inside the chat, synchronized with the Sessions drawer's **Pinned** section and persisted across app restarts.
 

@@ -32,6 +32,15 @@ Separately, pinning a session currently only works from the Sessions drawer's ac
     - **Auto-archive old sessions** picker (`Off`, `7 days`, `14 days`, `30 days`, `90 days`).
     - **Keep named sessions visible** toggle (default `On`).
     - **Manage archived (N)** row opening the same Archived view/sheet.
+- **Flat Recent chats view in the drawer**:
+  - Add a **Recent / By project** view toggle in the drawer's bottom pill strip (persisted locally alongside archive state).
+  - In **Recent** view, active sessions appear in a single flat list sorted by most recent activity (not folded into project groups), while **Pinned** stays above it and **Archived** stays collapsed below it.
+  - Every row in **Recent** view displays its project in a compact inline chip (with Scratch distinguished by lightbulb/warm tint).
+- **Slim 2-line grouped session rows**:
+  - Replace the taller standalone per-session cards (~88dp) with compact ~56dp 2-line rows inside a single hairline-divided rounded card container across **Recent**, **By project** (under the existing folder guide rail), **Pinned**, **Search**, and **Archived**:
+    - Line 1: optional active dot + single-line ellipsized title + subtle pin/named markers + tabular relative age.
+    - Line 2: compact chips — project chip (when not already under a project header), `Replying` / `Active` status pill, optional `Archived` reason pill, optional fork chip, and compact message count.
+    - Trailing compact `…` action button (or `×` unpin button in Pinned); no left vertical accent bar on individual rows.
 - **Pin / Unpin from the chat detail menu**:
   - Add **Pin to top** / **Unpin** to the **Session & Policy** card inside `ChatCommandCenterSheet` (`ChatTopBar.kt`), alongside **Rename session**.
   - Add a shared active-session key resolver helper reusing `SessionLibrary.hostFileOf(guestPath)` (falling back to the matching `isCurrent` row in `sessionList`) so local and Mac Studio sessions resolve to the exact same key used by `PinnedSessionsStore` and `SessionsScreen`.
@@ -40,14 +49,14 @@ Separately, pinning a session currently only works from the Sessions drawer's ac
 ## Capabilities
 
 ### Modified Capabilities
-- `studio-session-library`: Project archiving, individual session archiving, age-based auto-archiving with safety exemptions, bottom Archived browser, full-scope search including archived hits with badges, and chat detail menu Pin/Unpin.
+- `studio-session-library`: Project archiving, individual session archiving, age-based auto-archiving with safety exemptions, bottom Archived browser, full-scope search including archived hits with badges, flat Recent chats view with project chips, slim 2-line grouped session rows, and chat detail menu Pin/Unpin.
 
 ## Impact
 
 - **App**:
   - `app/src/main/kotlin/app/pi/ui/components/PiIcons.kt`: add `Archive` (`Lucide.Archive`) and `ArchiveRestore` (`Lucide.ArchiveRestore`) icons if absent (keep existing `FolderZip` untouched).
   - `app/src/main/kotlin/app/pi/ui/screens/ArchivedSessionsStore.kt`: new pure + `SharedPreferences`-backed store for archived project cwds, archived session keys, auto-archive threshold, `keepNamed`, and pure classification/partition helpers.
-  - `app/src/main/kotlin/app/pi/ui/screens/SessionsScreen.kt`: project header long-press `PiSheet`, session action sheet Archive/Unarchive, Undo snackbar, bottom **Archived** row + Archived browser sheet, and `Archived` pill on search hits.
+  - `app/src/main/kotlin/app/pi/ui/screens/SessionsScreen.kt`: project header long-press `PiSheet`, session action sheet Archive/Unarchive, Undo snackbar, bottom **Archived** row + Archived browser sheet, `Archived` pill on search hits, **Recent / By project** toggle pill + flat recency list, and slim 2-line grouped session rows across drawer views.
   - `app/src/main/kotlin/app/pi/ui/screens/SessionGroups.kt`: partition helper separating active vs archived `SessionGroup`s / rows while honoring current, running, pinned, and named exemptions.
   - `app/src/main/kotlin/app/pi/ui/PiSessionViewModel.kt`: expose active-session pin key resolver reusing `sessionLibrary.hostFileOf`.
   - `app/src/main/kotlin/app/pi/ui/chat/PiSlashCommands.kt`, `ChatTopBar.kt`, `ChatScreen.kt`: add `ChatAction.TogglePinSession` (and hook `PinnedSessionsStore.toggle` into `ChatCommandCenterSheet`).

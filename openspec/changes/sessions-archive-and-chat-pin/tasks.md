@@ -18,8 +18,13 @@
 - [ ] 4.1 Add `PiSessionViewModel.activeSessionPinKey()` reusing `sessionLibrary.hostFileOf(sessionFile)` with fallback to `sessionList.value.rows.firstOrNull { it.isCurrent }`, plus unit test coverage
 - [ ] 4.2 Add `ChatAction.TogglePinSession` in `PiSlashCommands.kt` and wire `Pin to top` / `Unpin` into the **Session & Policy** card of `ChatCommandCenterSheet` (`ChatTopBar.kt`) and `ChatScreen.kt` (also show live pinned state from `PinnedSessionsStore.keys`)
 
-## 5. Verification
-- [ ] 5.1 Run `./gradlew :app:testDebugUnitTest :protocol:test`
-- [ ] 5.2 Run static guards: `python3 tools/check-nested-comments.py && bash tools/check-android-apis.sh && node tools/check-i18n.mjs && node tools/check-startup-perf.mjs`
-- [ ] 5.3 Verify on Galaxy A35 test phone (target-36 debug build): project archive + Undo, single-session archive, auto-archive 7d/Off toggle + exemptions, search hit badge, and pinning from chat detail menu
-- [ ] 5.4 Update OpenSpec/Beads, commit, push `main`, and run `bd dolt push`
+## 5. Recent chats view & slim 2-line rows
+- [ ] 5.1 Persist `drawerViewMode` (`Recent` | `ByProject`) in `ArchivedSessionsStore` (same prefs file) and add a pure helper to flatten/sort active sessions by `lastActivityAt` with unit tests
+- [ ] 5.2 Add the **Recent / By project** toggle pill in `SessionsScreen.kt` and render the flat recency-sorted list with project chips (Scratch lightbulb/tint), hiding `Projects: Recent/A–Z` while flat
+- [ ] 5.3 Refactor session rows to the slim 2-line hairline-divided grouped card layout (~56dp, no left accent bar on rows) across **Recent**, **By project**, **Pinned**, **Search**, and **Archived**
+
+## 6. Verification
+- [ ] 6.1 Run `./gradlew :app:testDebugUnitTest :protocol:test`
+- [ ] 6.2 Run static guards: `python3 tools/check-nested-comments.py && bash tools/check-android-apis.sh && node tools/check-i18n.mjs && node tools/check-startup-perf.mjs`
+- [ ] 6.3 Verify on Galaxy A35 test phone (target-36 debug build): project archive + Undo, single-session archive, auto-archive 7d/Off toggle + exemptions, search hit badge, Recent flat view + slim 2-line rows, and pinning from chat detail menu
+- [ ] 6.4 Update OpenSpec/Beads, commit, push `main`, and run `bd dolt push`
