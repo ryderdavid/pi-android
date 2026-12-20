@@ -115,6 +115,7 @@ import app.pi.ui.components.PiSkeletonCard
 import app.pi.ui.components.PiTactile
 import app.pi.ui.components.PiType
 import app.pi.ui.components.piClickable
+import app.pi.ui.components.piPressScale
 import app.pi.ui.components.piSurface
 import app.pi.ui.components.rememberPiShimmerPhase
 import app.pi.ui.settings.PiSettingsMetrics
@@ -123,9 +124,11 @@ import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
+import app.pi.ui.theme.StateTone
 import app.pi.ui.theme.piStagger
 import app.pi.ui.tree.SessionTreeView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -194,6 +197,10 @@ fun SessionsScreen(
     var confirming by remember { mutableStateOf<SessionSummary?>(null) }
     var actions by remember { mutableStateOf<SessionSummary?>(null) }
     var renaming by remember { mutableStateOf<SessionSummary?>(null) }
+    // Archive UI (openspec sessions-archive-and-chat-pin 2.1–2.4).
+    var projectSheet by remember { mutableStateOf<SessionGroup?>(null) }
+    var archivedSheetOpen by remember { mutableStateOf(false) }
+    var archiveUndo by remember { mutableStateOf<ArchiveUndo?>(null) }
     var viewIndex by rememberSaveable { mutableIntStateOf(initialView.ordinal) }
     var menuOpen by remember { mutableStateOf(false) }
 
@@ -278,6 +285,28 @@ fun SessionsScreen(
             }
         }.orEmpty()
     }
+    // Running Studio sessions, by drawer key, so auto-archive never hides a reply in flight.
+    val runningSessionKeys = remember(uniqueRows, liveRunningFiles) {
+        if (liveRunningFiles.isEmpty()) {
+            emptySet()
+        } else {
+            uniqueRows.mapNotNullTo(HashSet()) { r ->
+                r.file.absolutePath.takeIf { session.guestSessionPath(r.file) in liveRunningFiles }
+            }
+        }
+    }
+    LaunchedEffect(context) { ArchivedSessionsStore.ensureLoaded(context) }
+    val archivedProjectCwds = ArchivedSessionsStore.archivedProjectCwds
+    val archivedSessionKeys = ArchivedSessionsStore.archivedSessionKeys
+    val autoArchiveDays = ArchivedSessionsStore.autoArchiveDays
+    val autoArchiveKeepNamed = ArchivedSessionsStore.autoArchiveKeepNamed
+    LaunchedEffect(ArchivedSessionsSheetRequest.pending) {
+        if (ArchivedSessionsSheetRequest.pending) {
+            ArchivedSessionsSheetRequest.pending = false
+            viewIndex = SessionsView.List.ordinal
+            archivedSheetOpen = true
+        }
+    }
     val currentIsScratch = studio?.workspace == app.pi.studio.SCRATCH_WORKSPACE
     val allGroups = remember(uniqueRows, currentCwds, workspaceLabels, activeFile, list.query.query, list.query.namedOnly, studioIndex, projectSort, currentIsScratch) {
         val unfiltered = list.query.query.isBlank() && !list.query.namedOnly
@@ -312,8 +341,44 @@ fun SessionsScreen(
         if (folded.any { it in currentProjectCwds }) SessionGroupCollapse.collapsed = folded - currentProjectCwds
     }
     val visibleGroups = remember(allGroups, currentProjectOnly) { visibleSessionGroups(allGroups, currentProjectOnly) }
-    val visibleRowCount = remember(visibleGroups) { visibleGroups.sumOf { it.rows.size } }
+    // Pinned resolves before the archive partition, so pins inside rolled-up folders stay reachable.
     val pinnedEntries = remember(pinnedKeys, visibleGroups) { resolvePinnedSessions(pinnedKeys, visibleGroups) }
+    // Archive partition over every folder (D2/D3); auto-archive is evaluated against now at render.
+    // While searching it only supplies badges: search keeps showing active and archived hits (D4).
+    val archivePartition = remember(
+        allGroups, archivedProjectCwds, archivedSessionKeys, pinnedKeySet, runningSessionKeys,
+        autoArchiveDays, autoArchiveKeepNamed, activeFile,
+    ) {
+        partitionArchivedGroups(
+            allGroups,
+            SessionArchiveInputs(
+                archivedProjectCwds = archivedProjectCwds,
+                archivedSessionKeys = archivedSessionKeys,
+                pinnedKeys = pinnedKeySet,
+                runningSessionKeys = runningSessionKeys,
+                autoArchiveDays = autoArchiveDays,
+                keepNamed = autoArchiveKeepNamed,
+                nowMs = System.currentTimeMillis(),
+                activeFile = activeFile,
+            ),
+        )
+    }
+    val activeVisibleGroups = remember(archivePartition, currentProjectOnly) {
+        visibleSessionGroups(archivePartition.active, currentProjectOnly)
+    }
+    val activeVisibleRowCount = remember(activeVisibleGroups) { activeVisibleGroups.sumOf { it.rows.size } }
+    val archivedFooter = remember(archivePartition) { archivedFooterCounts(archivePartition) }
+    val groupOfKey = remember(allGroups) {
+        HashMap<String, SessionGroup>().also { map ->
+            for (g in allGroups) for (r in g.rows) map.putIfAbsent(r.file.absolutePath, g)
+        }
+    }
+    LaunchedEffect(archiveUndo) {
+        if (archiveUndo != null) {
+            delay(ARCHIVE_UNDO_MS)
+            archiveUndo = null
+        }
+    }
     // Folder guide rail tints (D5), read here because the LazyColumn builder is not composable.
     val folderRailCurrent = PiTheme.palette.accent.copy(alpha = if (PiTheme.isDark) 0.36f else 0.28f)
     val folderRailOther = PiTheme.palette.borderMuted.copy(alpha = if (PiTheme.isDark) 0.55f else 0.65f)
@@ -625,6 +690,8 @@ fun SessionsScreen(
                                             showPath = list.showPath,
                                             forkedFrom = forkParentNames[summary.file.absolutePath],
                                             workspaceTag = wsLabel,
+                                            // Archived hits stay in search with a muted pill (D4).
+                                            archiveLabel = archivePartition.reasonFor(summary)?.let(::archiveReasonLabel),
                                             onOpen = {
                                                 openSummary(summary, isActive, WorkspaceChoice.canonicalSessionCwd(summary.cwd) in currentCwds)
                                             },
@@ -662,7 +729,7 @@ fun SessionsScreen(
                                             )
                                         }
                                     }
-                                    visibleGroups.forEachIndexed { groupIndex, group ->
+                                    activeVisibleGroups.forEachIndexed { groupIndex, group ->
                                         val collapsed = isGroupCollapsed(group, collapsedGroups, scratchExpanded)
                                         val onNewInGroup = newSessionAction(group)
                                         val railColor = if (group.current) folderRailCurrent else folderRailOther
@@ -681,6 +748,10 @@ fun SessionsScreen(
                                                     PiTactile.tick(hostView)
                                                     // Current Scratch always stays unfolded (D3).
                                                     if (!(group.scratch && group.current)) SessionGroupCollapse.toggle(group)
+                                                },
+                                                onLongPress = {
+                                                    PiTactile.longPress(hostView)
+                                                    projectSheet = group
                                                 },
                                                 onNewSession = onNewInGroup,
                                             )
@@ -744,8 +815,30 @@ fun SessionsScreen(
                                             Spacer(Modifier.height(6.dp))
                                         }
                                     }
+                                    val footer = archivedFooter
+                                    if (footer != null) {
+                                        item(key = "archived-footer", contentType = "archived_footer") {
+                                            ArchivedFooterRow(
+                                                label = archivedFooterLabel(footer),
+                                                onClick = {
+                                                    PiTactile.tick(hostView)
+                                                    archivedSheetOpen = true
+                                                },
+                                            )
+                                        }
+                                    }
                                 }
                             }
+                        }
+                        archiveUndo?.let { undo ->
+                            WorkspaceSnackBar(
+                                message = WorkspaceSnack(undo.message, StateTone.Muted),
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                                action = WorkspaceSnackAction(tr("撤销", "Undo")) {
+                                    undo.undo()
+                                    archiveUndo = null
+                                },
+                            )
                         }
                     }
                     // 轻量单行筛选胶囊 + 右端等宽计数
@@ -828,11 +921,8 @@ fun SessionsScreen(
                         Text(
                             text = sessionCountText(
                                 list = list,
-                                visibleCount = when {
-                                    searching -> searchFilteredRows.size
-                                    currentProjectOnly -> visibleRowCount
-                                    else -> uniqueRows.size
-                                },
+                                // Not searching: the active sessions shown above; archived ones sit behind the footer row (D7).
+                                visibleCount = if (searching) searchFilteredRows.size else activeVisibleRowCount,
                             ),
                             style = PiType.monoSmall.copy(fontFeatureSettings = "tnum"),
                             color = if (list.loading) PiTheme.palette.accent else PiTheme.palette.dim,
@@ -922,13 +1012,24 @@ fun SessionsScreen(
             val sheetCardBg = PiSheetChromeMetrics.sheetCardBg
             val actingKey = acting.file.absolutePath
             val actingPinned = actingKey in pinnedKeySet
+            val actingGroup = groupOfKey[actingKey]
+            val actingReason = archivePartition.reasons[actingKey]
+            val actingProjectArchived = actingGroup != null && !actingGroup.scratch &&
+                WorkspaceChoice.canonicalSessionCwd(actingGroup.cwd) in archivedProjectCwds
+            val archiveAction = sessionArchiveAction(
+                isCurrent = actingIsCurrent,
+                reason = actingReason,
+                projectArchived = actingProjectArchived,
+                manuallyArchived = actingKey in archivedSessionKeys,
+            )
             PiCardGroup(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = PiSettingsMetrics.pageHorizontal)
                     .padding(bottom = 16.dp),
             ) {
-                item(
+                // Auto-archived rows offer Keep pinned in the archive slot instead of a second pin row.
+                if (archiveAction != SessionArchiveAction.KeepPinned) item(
                     key = "session-pin",
                     containerColor = sheetCardBg,
                     contentPadding = PaddingValues(0.dp),
@@ -946,6 +1047,69 @@ fun SessionsScreen(
                         actions = null
                         PiTactile.tick(hostView)
                         PinnedSessionsStore.toggle(context, actingKey)
+                    }
+                }
+                item(
+                    key = "session-archive",
+                    containerColor = sheetCardBg,
+                    contentPadding = PaddingValues(0.dp),
+                ) {
+                    val projectLabel = actingGroup?.label.orEmpty()
+                    when (archiveAction) {
+                        SessionArchiveAction.Archive -> SessionActionRow(
+                            icon = PiIcons.Archive,
+                            label = tr("归档", "Archive"),
+                            subtitle = tr("从列表隐藏，不删除；搜索仍能找到", "Hide from the drawer without deleting; search still finds it"),
+                        ) {
+                            actions = null
+                            PiTactile.tick(hostView)
+                            ArchivedSessionsStore.archiveSession(context, actingKey)
+                            archiveUndo = ArchiveUndo(tr("会话已归档", "Session archived")) {
+                                ArchivedSessionsStore.unarchiveSession(context, actingKey)
+                            }
+                        }
+                        SessionArchiveAction.UnarchiveSession -> SessionActionRow(
+                            icon = PiIcons.ArchiveRestore,
+                            label = tr("取消归档", "Unarchive"),
+                            subtitle = tr("放回会话列表", "Return it to the drawer"),
+                        ) {
+                            actions = null
+                            PiTactile.tick(hostView)
+                            ArchivedSessionsStore.unarchiveSession(context, actingKey)
+                        }
+                        SessionArchiveAction.UnarchiveProject -> SessionActionRow(
+                            icon = PiIcons.ArchiveRestore,
+                            label = tr("取消归档项目", "Unarchive project"),
+                            subtitle = tr(
+                                "它随项目「$projectLabel」一起归档，将整个项目放回列表",
+                                "Archived with its project \"$projectLabel\"; returns the whole project to the drawer",
+                            ),
+                        ) {
+                            actions = null
+                            PiTactile.tick(hostView)
+                            actingGroup?.let { ArchivedSessionsStore.unarchiveProject(context, it.cwd) }
+                            ArchivedSessionsStore.unarchiveSession(context, actingKey)
+                        }
+                        SessionArchiveAction.KeepPinned -> SessionActionRow(
+                            icon = PiIcons.Pin,
+                            label = tr("置顶保留", "Keep pinned"),
+                            subtitle = (actingReason as? ArchiveReason.AutoAged)?.let { aged ->
+                                tr(
+                                    "超过 ${aged.days} 天未活动已自动归档；置顶后一直显示",
+                                    "Auto-archived after ${aged.days} days idle; pinning keeps it visible",
+                                )
+                            },
+                        ) {
+                            actions = null
+                            PiTactile.tick(hostView)
+                            if (!actingPinned) PinnedSessionsStore.toggle(context, actingKey)
+                        }
+                        SessionArchiveAction.BlockedCurrent -> SessionActionRow(
+                            icon = PiIcons.Archive,
+                            label = tr("归档", "Archive"),
+                            subtitle = tr("这是当前打开的会话，先切换到别的会话再归档", "This session is open. Switch to another one to archive it"),
+                            enabled = false,
+                        ) {}
                     }
                 }
                 item(
@@ -1004,6 +1168,65 @@ fun SessionsScreen(
         }
     }
 
+    // Project folder long-press sheet (2.1): Archive / Unarchive project, guardrails, repo & worktrees.
+    val projectTarget = projectSheet
+    if (projectTarget != null) {
+        val options = projectArchiveOptions(projectTarget, allGroups, archivedProjectCwds)
+        ProjectArchiveSheet(
+            group = projectTarget,
+            options = options,
+            onDismiss = { projectSheet = null },
+            onArchive = {
+                projectSheet = null
+                PiTactile.tick(hostView)
+                ArchivedSessionsStore.archiveProject(context, projectTarget.cwd)
+                archiveUndo = ArchiveUndo(tr("已归档「${projectTarget.label}」", "Archived \"${projectTarget.label}\"")) {
+                    ArchivedSessionsStore.unarchiveProject(context, projectTarget.cwd)
+                }
+            },
+            onArchiveFamily = {
+                projectSheet = null
+                PiTactile.tick(hostView)
+                val cwds = options.familyCwds
+                cwds.forEach { ArchivedSessionsStore.archiveProject(context, it) }
+                archiveUndo = ArchiveUndo(tr("已归档 ${cwds.size} 个文件夹", "Archived ${cwds.size} folders")) {
+                    cwds.forEach { ArchivedSessionsStore.unarchiveProject(context, it) }
+                }
+            },
+            onUnarchive = {
+                projectSheet = null
+                PiTactile.tick(hostView)
+                ArchivedSessionsStore.unarchiveProject(context, projectTarget.cwd)
+            },
+        )
+    }
+
+    // The Archived browser (2.3), behind the bottom `Archived · …` row.
+    if (archivedSheetOpen) {
+        ArchivedSessionsSheet(
+            archived = archivePartition.archived,
+            onDismiss = { archivedSheetOpen = false },
+            onOpen = { summary, group ->
+                archivedSheetOpen = false
+                val isActive = summary.isCurrent || (activeFile != null && summary.file.name == activeFile)
+                openSummary(summary, isActive, group.current)
+            },
+            onUnarchiveProject = { group -> ArchivedSessionsStore.unarchiveProject(context, group.cwd) },
+            onRestoreSession = { row, entry ->
+                val key = row.summary.file.absolutePath
+                when (sessionArchiveBadge(row.reason)?.action) {
+                    ArchiveBadgeAction.UnarchiveProject -> {
+                        ArchivedSessionsStore.unarchiveProject(context, entry.group.cwd)
+                        ArchivedSessionsStore.unarchiveSession(context, key)
+                    }
+                    ArchiveBadgeAction.KeepPinned -> if (key !in pinnedKeySet) PinnedSessionsStore.toggle(context, key)
+                    else -> ArchivedSessionsStore.unarchiveSession(context, key)
+                }
+            },
+            onDelete = { summary -> confirming = summary },
+        )
+    }
+
     val renameTarget = renaming
     if (renameTarget != null) {
         RenameSessionDialog(
@@ -1047,6 +1270,7 @@ fun SessionsScreen(
                     tone = PiTheme.palette.error,
                     onClick = {
                         PinnedSessionsStore.unpin(context, pending.file.absolutePath)
+                        ArchivedSessionsStore.unarchiveSession(context, pending.file.absolutePath)
                         session.deleteSession(pending)
                         confirming = null
                     },
@@ -1219,6 +1443,8 @@ private fun SessionCardItem(
     folderRail: Color? = null,
     /** The last row of its folder, where the rail stops at the card's bottom edge. */
     folderRailLast: Boolean = false,
+    /** Muted archive pill (`Archived`, `Auto > 30d`) on archived search hits; null when not archived. */
+    archiveLabel: String? = null,
 ) {
     val isDark = PiTheme.isDark
     val palette = PiTheme.palette
@@ -1379,6 +1605,7 @@ private fun SessionCardItem(
                         color = palette.muted,
                         maxLines = 1,
                     )
+                    if (archiveLabel != null) SessionArchivePill(archiveLabel)
                     if (!workspaceTag.isNullOrBlank()) {
                         SessionTag(
                             text = workspaceTag,
@@ -1696,6 +1923,7 @@ private fun PinnedSessionsSection(
  * 项目分组头：柔和文件夹图标槽 + 清晰项目名 + 当前/置顶标记 + 等宽数量胶囊 + GPU 旋转箭头 + 独立的素净 `+`。
  * The fold toggle covers everything except `+`, so tapping `+` never folds or unfolds the group.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun WorkspaceGroupHeader(
     label: String,
@@ -1707,8 +1935,11 @@ private fun WorkspaceGroupHeader(
     onToggle: () -> Unit,
     onNewSession: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** Opens the folder's archive sheet (openspec sessions-archive-and-chat-pin 2.1). */
+    onLongPress: (() -> Unit)? = null,
 ) {
     val angle by animateFloatAsState(if (collapsed) 0f else 90f, PiMotion.tweenQuick(), label = "group-chevron")
+    val pressInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val palette = PiTheme.palette
     val accent = palette.accent
     val isDark = PiTheme.isDark
@@ -1724,11 +1955,27 @@ private fun WorkspaceGroupHeader(
             modifier = Modifier
                 .weight(1f)
                 .clip(RoundedCornerShape(10.dp))
-                .piClickable(
-                    onClickLabel = if (collapsed) tr("展开", "Expand") else tr("收起", "Collapse"),
-                    pressedScale = PiMotion.pressScaleSubtle,
-                    haptic = PiHaptic.Tick,
-                    onClick = onToggle,
+                .then(
+                    if (onLongPress == null) {
+                        Modifier.piClickable(
+                            onClickLabel = if (collapsed) tr("展开", "Expand") else tr("收起", "Collapse"),
+                            pressedScale = PiMotion.pressScaleSubtle,
+                            haptic = PiHaptic.Tick,
+                            onClick = onToggle,
+                        )
+                    } else {
+                        // onToggle ticks itself; the long press opens the archive sheet.
+                        Modifier
+                            .piPressScale(pressInteraction, pressedScale = PiMotion.pressScaleSubtle)
+                            .combinedClickable(
+                                interactionSource = pressInteraction,
+                                indication = androidx.compose.foundation.LocalIndication.current,
+                                onClickLabel = if (collapsed) tr("展开", "Expand") else tr("收起", "Collapse"),
+                                onLongClickLabel = tr("项目操作", "Project actions"),
+                                onLongClick = onLongPress,
+                                onClick = onToggle,
+                            )
+                    },
                 )
                 .padding(horizontal = 4.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1982,12 +2229,13 @@ private fun SessionActionRow(
             tone = if (destructive) PiTheme.palette.error else null,
             containerColor = iconWellBg,
             shape = RoundedCornerShape(9.dp),
+            modifier = if (enabled) Modifier else Modifier.graphicsLayer { alpha = 0.45f },
         )
         Column(Modifier.weight(1f)) {
             Text(
                 text = label,
                 style = PiType.rowTitle,
-                color = tone,
+                color = if (enabled) tone else tone.copy(alpha = 0.45f),
             )
             if (subtitle != null) {
                 Text(
@@ -1995,6 +2243,148 @@ private fun SessionActionRow(
                     style = PiTheme.text.meta,
                     color = PiTheme.palette.muted,
                 )
+            }
+        }
+    }
+}
+
+/** An archive the owner can take back from the snackbar for [ARCHIVE_UNDO_MS]. */
+private class ArchiveUndo(val message: String, val undo: () -> Unit)
+
+private const val ARCHIVE_UNDO_MS = 5_000L
+
+/**
+ * The quiet bottom `Archived · …` row (openspec sessions-archive-and-chat-pin D3): a muted archive
+ * icon, the counts and a chevron. Only rendered when something is archived.
+ */
+@Composable
+private fun ArchivedFooterRow(label: String, onClick: () -> Unit) {
+    val palette = PiTheme.palette
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PiSettingsMetrics.pageHorizontal)
+            .padding(top = 4.dp, bottom = 6.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .piClickable(
+                onClickLabel = tr("查看已归档", "Show archived"),
+                pressedScale = PiMotion.pressScaleSubtle,
+                haptic = PiHaptic.None,
+                onClick = onClick,
+            )
+            .testTag("sessions-archived-footer")
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            PiIcon(icon = PiIcons.Archive, size = PiIconSize.Inline, tint = palette.dim, contentDescription = null)
+        }
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            style = PiType.rowTitle.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+            color = palette.muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        PiIcon(icon = PiIcons.ChevronRight, size = PiIconSize.Inline, tint = palette.dim, contentDescription = null)
+    }
+}
+
+/**
+ * A project folder's long-press sheet (openspec sessions-archive-and-chat-pin 2.1): Archive or
+ * Unarchive project. Scratch and the current project show Archive disabled with the reason;
+ * `Archive repo & worktrees` appears only when sibling worktrees can be archived too.
+ */
+@Composable
+private fun ProjectArchiveSheet(
+    group: SessionGroup,
+    options: ProjectArchiveOptions,
+    onDismiss: () -> Unit,
+    onArchive: () -> Unit,
+    onArchiveFamily: () -> Unit,
+    onUnarchive: () -> Unit,
+) {
+    PiSheet(onDismiss = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = PiSettingsMetrics.pageHorizontal,
+                    end = PiSettingsMetrics.pageHorizontal,
+                    top = PiSettingsMetrics.sheetHeadTop,
+                    bottom = PiSettingsMetrics.sheetHeadBottom,
+                ),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PiIcon(
+                    icon = if (group.scratch) PiIcons.Lightbulb else PiIcons.FolderOpen,
+                    size = PiIconSize.Control,
+                    tint = PiTheme.palette.muted,
+                    contentDescription = null,
+                )
+                Text(
+                    group.label,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = PiType.title,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                buildString {
+                    append(tr("${group.rows.size} 个会话", if (group.rows.size == 1) "1 session" else "${group.rows.size} sessions"))
+                    if (group.cwd.isNotBlank()) append(" · ").append(group.cwd)
+                },
+                modifier = Modifier.padding(top = PiSettingsMetrics.supportingGap),
+                style = PiTheme.text.monoSmall,
+                color = PiTheme.palette.muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        val sheetCardBg = PiSheetChromeMetrics.sheetCardBg
+        PiCardGroup(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PiSettingsMetrics.pageHorizontal)
+                .padding(bottom = 16.dp),
+        ) {
+            item(key = "project-archive", containerColor = sheetCardBg, contentPadding = PaddingValues(0.dp)) {
+                if (options.archived) {
+                    SessionActionRow(
+                        icon = PiIcons.ArchiveRestore,
+                        label = tr("取消归档项目", "Unarchive project"),
+                        subtitle = tr("把项目和它的会话放回列表", "Return the project and its sessions to the drawer"),
+                        onClick = onUnarchive,
+                    )
+                } else {
+                    SessionActionRow(
+                        icon = PiIcons.Archive,
+                        label = tr("归档项目", "Archive project"),
+                        subtitle = when (options.block) {
+                            ProjectArchiveBlock.Scratch -> tr("草稿区不能归档，可以逐个归档其中的旧会话", "Scratch can't be archived. Archive its old sessions one by one")
+                            ProjectArchiveBlock.Current -> tr("这是当前项目，先切换到别的项目再归档", "This is the current project. Switch to another one first")
+                            ProjectArchiveBlock.NoFolder -> tr("这组会话没有项目文件夹", "These sessions have no project folder")
+                            null -> tr("从列表隐藏，不删除任何会话；搜索仍能找到", "Hide from the drawer without deleting anything; search still finds it")
+                        },
+                        enabled = options.canArchive,
+                        onClick = onArchive,
+                    )
+                }
+            }
+            if (options.familyCwds.isNotEmpty()) {
+                item(key = "project-archive-family", containerColor = sheetCardBg, contentPadding = PaddingValues(0.dp)) {
+                    val n = options.familyCwds.size
+                    SessionActionRow(
+                        icon = PiIcons.FolderZip,
+                        label = tr("归档仓库和工作树", "Archive repo & worktrees"),
+                        subtitle = tr("归档同一仓库下的全部 $n 个文件夹", "Archive all $n folders that share this repo"),
+                        onClick = onArchiveFamily,
+                    )
+                }
             }
         }
     }
