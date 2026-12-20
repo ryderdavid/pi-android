@@ -38,27 +38,27 @@ Use `pi.registerTool` with `exposure:"model-only"` (SDK: visible while active, n
 
 ### D2. Small closed schema and one discriminated result
 
-Proposed v1 inputs: `{kind, question, …}`. `question` is required, 1–320 characters. Item = `{id,label,detail?}`; IDs match `^[A-Za-z][A-Za-z0-9_-]{0,31}$`, unique per list; label 1–80, detail 1–160. Use plain text in the owner's language, distinct visible options, no ANSI/control sequences or executable markup. Count Unicode code points; required strings must be nonblank. Cap the serialized request and reply independently at 16 KiB UTF-8. Use a flat object schema with required common fields and a `kind` enum plus explicit per-kind validation at execution, rather than provider-sensitive nested unions. Reject extraneous fields at every level; no implicit coercion, truncation, callbacks, shell commands, component trees, risk flags, default answer or model-supplied timeout.
+Proposed v1 inputs: `{kind, question, recommendation, …}`. `question` is required, 1–320 characters. `recommendation` is required on every call, 1–240 characters, stating the concrete course of action Pi recommends and will follow if the owner does not reply before the 15-minute deadline. Item = `{id,label,detail?}`; IDs match `^[A-Za-z][A-Za-z0-9_-]{0,31}$`, unique per list; label 1–80, detail 1–160. Use plain text in the owner's language, distinct visible options, no ANSI/control sequences or executable markup. Count Unicode code points; required strings must be nonblank. Cap the serialized request and reply independently at 16 KiB UTF-8. Use a flat object schema with required common fields and a `kind` enum plus explicit per-kind validation at execution, rather than provider-sensitive nested unions. Reject extraneous fields at every level; no implicit coercion, truncation, callbacks, shell commands, component trees, risk flags, arbitrary default-answer payload or model-supplied timeout.
 
 | `kind` | Additional request fields | Explicit `answered` fields | Native control to reuse |
 | --- | --- | --- | --- |
 | `choice` | `options:Item[2..8]`, `multi?:boolean` (false) | `ids:string[]`, nonempty subset in original order; exactly one unless multi | `Choice` option rows; map selected indices to IDs, not its usual `labels` |
 | `confirm` | none | `confirmed:boolean` (No is **false**, not cancellation) | `Confirm` layout with fixed localized Yes/No; no permission styling, risk phrase or model button labels |
 | `rank` | `items:Item[2..8]` | `order:string[]`, full permutation, highest first | `Rank` grip and arrows; the current renderer takes eight items |
-| `plan` | `steps:(Item & {enabled?:boolean})[1..8]`, default enabled | `decision:"approve"`, `steps:[{id,enabled}]` in edited order, at least one enabled; **or** `decision:"revise"` without steps. Both allow `note?` (1–512). | `PlanReview` toggles, arrows and note; derive order from the list, not a second conflicting array |
+| `plan` | `steps:(Item & {enabled?:boolean})[1..8]`, default enabled | `decision:"approve"`, `steps:[{id,enabled}]` in edited order, at least one enabled; **or** `decision:"revise"` without steps. Both allow `note?` (1–512). | `PlanReview` toggles, arrows and note with **Use this plan / 采用此计划**; derive order from the list, not a second conflicting array |
 | `input` | `placeholder?:string` (1–120) | `text:string` (1–2,048) | Existing `PiTextField` with explicit submit, not a password field |
 
-Return `content:[{type:"text",text:JSON.stringify(outcome)}]` for the model and `details:{kind,status}` for classification. `outcome` is `{kind,status:"answered",…}` as above, `{kind,status:"override",text}` for any structured kind, or `{kind,status:"cancelled"|"timeout"|"unavailable"|"limited"}` without answer fields. Overrides use the input bound, **replace** structured edits and are never interpreted as JSON or a command. Preserve intentional whitespace after nonblank validation. A note supplements a plan decision; an override replaces it. Example:
+Return `content:[{type:"text",text:JSON.stringify(outcome)}]` for the model and `details:{kind,status}` for classification. `outcome` is `{kind,status:"answered",…}` as above, `{kind,status:"override",text}` for any structured kind, `{kind,status:"timeout",proceedWithRecommendation:true,recommendation}` when the 15-minute host deadline expires with no reply, or `{kind,status:"cancelled"|"unavailable"|"limited"}` without answer fields. Overrides use the input bound, **replace** structured edits and are never interpreted as JSON or a command. Preserve intentional whitespace after nonblank validation. A note supplements a plan decision; an override replaces it. Example:
 
 ```json
-{"kind":"choice","question":"Which format must the importer preserve?","options":[{"id":"v1","label":"Legacy CSV"},{"id":"v2","label":"New CSV"}]}
+{"kind":"choice","question":"Which format must the importer preserve?","recommendation":"Use New CSV and keep a small header check for legacy files.","options":[{"id":"v1","label":"Legacy CSV"},{"id":"v2","label":"New CSV"}]}
 ```
 
 ```json
 {"kind":"choice","status":"override","text":"Both — detect the header."}
 ```
 
-Malformed tool arguments are validation errors before display, not owner cancellations. A live SDK abort remains an abort, not a successful answer. Timeouts and cancellations tell the model the dependency remains unresolved: stop the dependent work, do not assume Yes or No and do not re-prompt. The SDK records normal `toolResult` content/details (`sdk/../node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js`); `protocol/src/main/kotlin/app/pi/protocol/{Events,Messages,Transcript}.kt` already handle live and historical results. Render a compact localized, read-only outcome using the normal tool row, expandable for details. Do not append a custom entry. Explain that submitted text becomes session content; this is **not** a secret input.
+Malformed tool arguments are validation errors before display, not owner cancellations. A live SDK abort remains an abort, not a successful answer. **Cancellation stops** dependent work without assuming Yes or No or re-prompting. **Timeout proceeds with the stated `recommendation`** for non-consequential preference/design choices within existing authority; it still never bypasses `confirmGate`, permissions or separate approval for consequential side effects (send, spend, schedule, delete, trust change or handoff). Show the recommendation clearly in the UI along with the 15-minute auto-continue note, and record any timeout continuation transparently in the reply. The SDK records normal `toolResult` content/details (`sdk/../node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js`); `protocol/src/main/kotlin/app/pi/protocol/{Events,Messages,Transcript}.kt` already handle live and historical results. Render a compact localized, read-only outcome using the normal tool row, expandable for details. Do not append a custom entry. Explain that submitted text becomes session content; this is **not** a secret input.
 
 ### D3. Enrich `ui.input`, not the frame vocabulary
 
@@ -67,7 +67,7 @@ Use `ctx.ui.input(question, placeholder, opts)` for **one** logical wait for eve
 For a marked call only, `host/ui/context.mjs` validates the metadata and projects a bounded `ui.input` through **the existing `Hub.ask`**. Ordinary methods and `ui.input` without the marker are unchanged. The following are proposed JSONL examples; `c9` belongs to the command, `r7` stands for a Hub UUID, and `toolCallId` is SDK correlation, never an answer address.
 
 ```json
-{"t":"req","id":"r7","method":"ui.input","params":{"title":"Keep the alias?","timeout":900000,"blockedKind":"question","askOwner":{"v":1,"epoch":2,"revision":7,"toolCallId":"call_3","request":{"kind":"confirm","question":"Keep the alias?"}}}}
+{"t":"req","id":"r7","method":"ui.input","params":{"title":"Keep the alias?","timeout":900000,"blockedKind":"question","askOwner":{"v":1,"epoch":2,"revision":7,"toolCallId":"call_3","request":{"kind":"confirm","question":"Keep the alias?","recommendation":"Keep the alias for one release and note the deprecation."}}}}
 {"id":"c9","cmd":"ui.respond","args":{"id":"r7","value":{"kind":"confirm","status":"answered","confirmed":false}}}
 {"t":"res","id":"c9","ok":true,"data":{"matched":true}}
 ```
@@ -84,7 +84,7 @@ For a marked call only, `host/ui/context.mjs` validates the metadata and project
 Keep the descriptor, deadline and validator **on the marked `Hub.pending` entry**, not a second map of questions. At most one live owner request per bound session. Project just this sanitized descriptor via `snapshotOf` (including `messages:false`), never the pending map, callbacks, draft values, auth prompts, location or other extension dialogs. Proposed field:
 
 ```json
-{"epoch":2,"seq":51,"askOwner":{"revision":7,"pending":{"id":"r7","method":"ui.input","params":{"title":"Keep the alias?","timeout":840000,"blockedKind":"question","askOwner":{"v":1,"epoch":2,"revision":7,"toolCallId":"call_3","request":{"kind":"confirm","question":"Keep the alias?"}}}}}}
+{"epoch":2,"seq":51,"askOwner":{"revision":7,"pending":{"id":"r7","method":"ui.input","params":{"title":"Keep the alias?","timeout":840000,"blockedKind":"question","askOwner":{"v":1,"epoch":2,"revision":7,"toolCallId":"call_3","request":{"kind":"confirm","question":"Keep the alias?","recommendation":"Keep the alias for one release and note the deprecation."}}}}}}
 ```
 
 Increment the host's owner revision on open and settlement; publish existing `state` on both transitions, including `{revision:8,pending:null}` on close. Compute remaining `timeout` from the original host deadline for each snapshot; never extend it from a replayed frame or the phone clock. A present null is authoritative; an absent field means an older host. The example shows the full pending field within a partial snapshot, not new top-level fields on `req`. The revision is needed because `req`/`res` do **not** increment event `seq` and `HostStateStore.offer` currently accepts equal `(epoch,seq)`. Merge the owner projection monotonically for the same engine/SDK session and epoch, using revision to break ties; reject stale epochs and lower revisions, and never let the same revision reopen a dismissed ID. Clear on reset/replacement. No app-side reconstruction from `tool_execution_start` or history.
@@ -107,7 +107,7 @@ Increment the host's owner revision on open and settlement; publish existing `st
 
 ### D6. Native question, not a generated form
 
-Use a single `PiSheet` in `android/ui/extension/ExtensionDialogs.kt`, reachable from `ExtensionUiHost.kt`, keyed by request ID. Show the question, an app-owned “Pi is asking / Pi 提问” heading and a reminder that answers go into the conversation, not a permission badge. Keep the explicit action, Cancel and “Answer in my own words / 自己填写” reachable with IME and system insets. Back/swipe dismissal online means cancel; losing composition or connectivity never does. Preserve the normal Stop affordance. Do not steal focus from an existing prompt or write to the chat composer.
+Use a single `PiSheet` in `android/ui/extension/ExtensionDialogs.kt`, reachable from `ExtensionUiHost.kt`, keyed by request ID. Show the question, the required `recommendation` with a calm note that Pi will carry on with it after the 15-minute wait if unanswered, an app-owned “Pi is asking / Pi 提问” heading and a reminder that answers go into the conversation, not a permission badge. Keep the explicit action (**Use this plan / 采用此计划** for `plan`), Cancel and “Answer in my own words / 自己填写” reachable with IME and system insets. Back/swipe dismissal online means cancel; losing composition or connectivity never does. Preserve the normal Stop affordance. Do not steal focus from an existing prompt or write to the chat composer.
 
 Use `protocol/src/main/kotlin/app/pi/protocol/a2ui/PiChatCatalog.kt` (`pi.chat/v1`) and `android/ui/a2ui/{A2uiGenComposites,A2uiDecisions,A2uiInputs,A2uiBasic}.kt` as the limits and presentation reference. Extract state-hoisted controls from `A2Choice`, `A2Confirm`, `A2PlanReview`, `A2Rank` where needed; they currently bind to `A2uiComponentScope`/`LocalA2uiEnv` and `scope.fire`, not a drop-in tool API. Keep their existing surface adapters and tests. No model-supplied A2UI, data binding, agent function, `Canvas`, link fetch, action dispatch or receipt. Use `PiTheme`, `tr("中文", "English")`, matching XML keys if added, lifecycle-aware state, haptics, 48 dp targets, TalkBack reorder buttons and a drag gutter. Use scrollable content outside transcript measurement. No eager `A2uiSessionStore`, WebView or global cache.
 
@@ -119,7 +119,7 @@ Use `protocol/src/main/kotlin/app/pi/protocol/a2ui/PiChatCatalog.kt` (`pi.chat/v
 
 ### D8. Consent is independent
 
-A model-chosen label, `confirmed:true`, `decision:approve` and free text all communicate preferences only. Never emit an approval token, execute a step, change trust, invoke a handoff, pass a choice as a tool name, or store a reusable grant. Guidance requires separate, explicit authorization for consequential work; when authority is missing, stop and obtain it through the real operation's flow, not another `ask_owner`. Never use this as a login, secret or credential collector. Treat displayed strings as untrusted inert plain text; do not claim automatic detection of every sensitive question.
+A model-chosen label, `confirmed:true`, `decision:approve`, free text and a timeout continuation (`proceedWithRecommendation:true`) all communicate preferences or defaults only. Never emit an approval token, execute a step, change trust, invoke a handoff, pass a choice as a tool name, or store a reusable grant. Guidance requires separate, explicit authorization for consequential work; if a recommendation would require an operation needing independent consent, stop at that operation's real consent flow rather than proceeding silently on timeout. Never use this as a login, secret or credential collector. Treat displayed strings as untrusted inert plain text; do not claim automatic detection of every sensitive question.
 
 `openspec/specs/generative-ui/spec.md` requires real-argument confirmation for listed tools. The more specific `unify-chat-into-idea-mode` delta and `daemon/idea-extension.mjs` install `confirmGate(parseConfirmList(process.env.PI_CHAT_CONFIRM))` **only in Scratch**. `daemon/confirm-gate.ts` derives a card from the actual `tool_call` name and arguments, including nested calls, and fails closed on denial or no UI. Keep that independent check exactly once. A “Save draft” label cannot approve a subsequent send. Projects and local sessions retain their actual SDK/platform policies; no blanket gate exists there to promise, and this change neither adds one nor bypasses checks. This is not a sandbox against a model independently calling an otherwise available tool.
 
@@ -144,8 +144,12 @@ Extend each `ideaMetrics.on` / `.off` bucket with `askOwner:{byKind,byOutcome}`.
 3. Exercise both targets on the A35, including a forced replay gap and an unanswered parked session. Require zero duplicate settlements, consent bypasses and false asks on the fixed plain/coding controls. Compare positive blocker recall and existing rich-answer results across the same providers; review misses rather than optimizing for more invocations.
 4. Roll out the compatible APK and Studio release in stages via the existing idle-only daemon path. Monitor authenticated aggregate outcomes and cancellation/timeout rates. To roll back, disable registration and related guidance in the next build/release, let busy calls answer, abort or expire on the old host, then retire it normally. Historical tool results remain ordinary SDK messages.
 
-## Open Questions for Owner Review
+## Owner Decisions & Remaining Questions
 
-- Is 15 minutes a useful initial wait for phone interruptions, or should the first trial use a shorter or longer finite deadline? Keep it host-controlled, not a model option.
-- For an edited plan, is “Use this plan / 采用此计划” clearer than “Accept edits / 接受调整” given that neither starts work?
-- Which real project decisions should seed the blocker evaluation, and what cancellation/timeout rate would justify pausing rollout? The earlier draw-rate experiment cannot supply that threshold.
+Resolved by owner review:
+- **Wait deadline:** Fixed host-controlled **15 minutes** (`900000` ms).
+- **Plan acceptance copy:** **“Use this plan / 采用此计划”** (neither option starts execution).
+- **No-reply behavior:** Every `ask_owner` call MUST include a **`recommendation`**. If the owner does not reply before the 15-minute timeout, Pi **carries on with that recommendation** (subject to independent consent/permission gates). Explicit **Cancel** still stops dependent work.
+
+Open for implementation tuning:
+- Which real project decisions should seed the blocker evaluation, and what cancellation rate or timeout-override rate (where the owner later pushes back after a recommendation ran) would justify tuning the timeout or pausing rollout?

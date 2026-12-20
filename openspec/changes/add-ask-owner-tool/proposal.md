@@ -4,10 +4,10 @@
 
 ## What Changes
 
-- Add one shared, model-facing SDK tool, `ask_owner`, for on-device, Mac Studio project and Scratch sessions. Support `choice`, `confirm`, `rank`, `plan` and `input` with stable identifiers, validated results and explicit non-answer outcomes.
-- Present one native, accessible EN/ZH question through the existing extension dialog queue. Reuse Pi controls; keep **Answer in my own words** and **Cancel** distinct from a negative answer. Do not consume the chat draft.
-- Extend the existing `ctx.ui.input` → `req` → `ui.respond` path additively. Project the live host request into snapshots so an attached phone can recover it even after replay expires. Never automatically send an offline draft or revive a tool from history.
-- Teach both Idea prompt tiers when to wait and when not to interrupt. Limit interruptions independently of bulb state. Treat every result as information, never as a grant to send, spend, schedule, delete or start work.
+- Add one shared, model-facing SDK tool, `ask_owner`, for on-device, Mac Studio project and Scratch sessions. Support `choice`, `confirm`, `rank`, `plan` and `input` with stable identifiers, a required `recommendation` for every question, validated results and explicit non-answer outcomes.
+- Present one native, accessible EN/ZH question through the existing extension dialog queue, highlighting the recommended course of action and using **Use this plan / 采用此计划** for edited plans. Reuse Pi controls; keep **Answer in my own words** and **Cancel** distinct from a negative answer and from timeout. Do not consume the chat draft.
+- Extend the existing `ctx.ui.input` → `req` → `ui.respond` path additively with a 15-minute host-controlled deadline. Project the live host request into snapshots so an attached phone can recover it even after replay expires. Never automatically send an offline draft or revive a tool from history.
+- Teach both Idea prompt tiers when to wait, to always state a recommendation, and to carry on with that recommendation if no reply arrives before timeout (while keeping explicit Cancel as stop). Limit interruptions independently of bulb state. Treat every result and timeout continuation as preference information, never as a grant to send, spend, schedule, delete or bypass consent.
 - Measure unnecessary asks, valid completion and cancellation separately from rich-answer adoption. Extend authenticated Studio `ideaMetrics` with bounded, content-free counters; add scripted reconnect tests and unforced prompt evaluation.
 
 ## Capabilities

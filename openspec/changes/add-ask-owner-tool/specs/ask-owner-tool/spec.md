@@ -36,10 +36,10 @@ Both prompt tiers SHALL reserve the tool for material decisions that cannot be r
 - **THEN** custom-only runs cannot open a question and the guidance respects the owner's request rather than replacing ignored surfaces with a modal
 
 ### Requirement: Bounded question contract
-The tool SHALL accept a nonblank plain-text `question` and one of `choice`, `confirm`, `rank`, `plan` or `input`, with only that kind's declared fields. It SHALL reject invalid requests before showing UI and validate replies against the original request. Display labels SHALL NOT be used as identifiers.
+The tool SHALL accept a nonblank plain-text `question`, a nonblank plain-text `recommendation` stating what Pi will do if unanswered, and one of `choice`, `confirm`, `rank`, `plan` or `input`, with only that kind's declared fields. It SHALL reject invalid requests before showing UI and validate replies against the original request. Display labels SHALL NOT be used as identifiers.
 
 #### Scenario: Invalid model input
-- **WHEN** arguments contain an unknown kind, a blank question, duplicate item IDs, nine ranked items, an irrelevant field or a supplied callback or permission flag
+- **WHEN** arguments contain an unknown kind, a blank question, a missing or blank recommendation, duplicate item IDs, nine ranked items, an irrelevant field or a supplied callback or permission flag
 - **THEN** the call reports invalid arguments without showing a partial question or sending any action
 
 #### Scenario: Invalid client input
@@ -80,7 +80,7 @@ The tool SHALL accept a nonblank plain-text `question` and one of `choice`, `con
 - **THEN** the reply is refused rather than silently filling in the missing item
 
 ### Requirement: Plan feedback
-`plan` SHALL present one to eight steps with reorder and enable controls and an optional note. Accepting the plan SHALL return `answered`, `decision: approve`, the complete ordered `steps` with IDs and enabled flags, and the note if provided. Requesting changes SHALL return `decision: revise` and an optional note without approval.
+`plan` SHALL present one to eight steps with reorder and enable controls, an optional note and a primary **Use this plan / 采用此计划** action. Accepting the plan SHALL return `answered`, `decision: approve`, the complete ordered `steps` with IDs and enabled flags, and the note if provided. Requesting changes SHALL return `decision: revise` and an optional note without approval.
 
 #### Scenario: Adjust a plan
 - **WHEN** the owner reorders two steps, disables one, adds a note and accepts
@@ -105,23 +105,23 @@ The tool SHALL accept a nonblank plain-text `question` and one of `choice`, `con
 - **WHEN** the input or override is whitespace only or exceeds 2,048 Unicode code points
 - **THEN** submission is disabled with a localized explanation and no value is silently truncated
 
-### Requirement: Cancellation and bounded waits
-The owner SHALL be able to cancel without answering. A live question SHALL expire on a finite host-controlled deadline that does not restart on reattachment. Cancellation, expiry, abort and replacement SHALL NOT select a default, imply refusal or approval, or automatically re-ask.
+### Requirement: Cancellation, bounded waits, and timeout recommendation
+The owner SHALL be able to cancel without answering. A live question SHALL expire on a fixed 15-minute host-controlled deadline that does not restart on reattachment. Explicit cancellation, abort and replacement SHALL NOT select a default, imply refusal or approval, or automatically re-ask. Expiry with no reply SHALL return `status: timeout` with `proceedWithRecommendation: true` and the original `recommendation` so Pi can carry on with its stated recommendation for non-consequential work, without implying consent for gated side effects.
 
 #### Scenario: Back or Cancel
 - **WHEN** the owner explicitly cancels or dismisses an online question with Back
-- **THEN** the tool returns `cancelled` without answer fields, releases the wait and does not cancel unrelated dialogs
+- **THEN** the tool returns `cancelled` without answer or recommendation-continuation fields, releases the wait and does not cancel unrelated dialogs
 
 #### Scenario: Owner never returns
-- **WHEN** the deadline expires in the background or while disconnected
-- **THEN** the live tool returns `timeout` without an answer and no actionable question remains on reconnect
+- **WHEN** the 15-minute deadline expires in the background or while disconnected
+- **THEN** the live tool returns `timeout` with `proceedWithRecommendation: true` and the original `recommendation`, no actionable question remains on reconnect, and Pi may carry on with that recommendation within existing authority while transparently noting it
 
 #### Scenario: Stop or replace
 - **WHEN** the run is aborted, the host resets its UI, or the local SDK session is replaced
-- **THEN** the old request is withdrawn, any late reply is ignored and no successful result is invented for an aborted run
+- **THEN** the old request is withdrawn, any late reply is ignored and no successful result or timeout continuation is invented for an aborted run
 
 ### Requirement: Mobile presentation and local lifetime
-A supported phone SHALL show the current session's live questions in the existing single-dialog order with localized English and Chinese controls, accessible labels, reachable actions above the keyboard and a clear distinction from permission prompts. A live question and its in-memory edits SHALL survive backgrounding and configuration changes while the same engine and UI owner survive.
+A supported phone SHALL show the current session's live questions in the existing single-dialog order with the required recommendation, a note that Pi will carry on with it after 15 minutes if unanswered, localized English and Chinese controls, accessible labels, reachable actions above the keyboard and a clear distinction from permission prompts. A live question and its in-memory edits SHALL survive backgrounding and configuration changes while the same engine and UI owner survive.
 
 #### Scenario: Another dialog is active
 - **WHEN** a question arrives behind a normal extension dialog
@@ -170,10 +170,10 @@ Only the current pending request in its originating live session SHALL accept an
 - **THEN** only the first matching live submission can settle the wait and no other question is changed
 
 ### Requirement: Answers never confer authority
-A question, answer, button label or plan acceptance SHALL NOT authorize, dispatch or bypass consent for a high-risk side effect. The operation's existing policy SHALL remain authoritative. Model-provided content SHALL render as inert data and the tool SHALL NOT solicit credentials or authentication codes.
+A question, answer, button label, plan acceptance or timeout continuation (`proceedWithRecommendation: true`) SHALL NOT authorize, dispatch or bypass consent for a high-risk side effect. The operation's existing policy SHALL remain authoritative. Model-provided content SHALL render as inert data and the tool SHALL NOT solicit credentials or authentication codes.
 
-#### Scenario: Misleading approval
-- **WHEN** a Scratch answer labeled “Save draft” or a Yes is followed by a confirm-listed send tool call
+#### Scenario: Misleading approval or timeout before a gated tool
+- **WHEN** a Scratch answer labeled “Save draft”, a Yes, or a timeout continuation is followed by a confirm-listed send tool call
 - **THEN** the existing independent confirmation shows the actual tool arguments, and denial or lack of consent prevents the send
 
 #### Scenario: Project or on-device plan
