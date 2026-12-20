@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -342,6 +343,8 @@ internal fun ModelRow(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     showProvider: String? = null,
+    pinned: Boolean = false,
+    onTogglePin: (() -> Unit)? = null,
 ) {
     val palette = PiTheme.palette
     val bg = if (selected) palette.accent.copy(alpha = 0.08f) else Color.Transparent
@@ -356,9 +359,14 @@ internal fun ModelRow(
                     Modifier
                 },
             )
-            .padding(horizontal = ModelsCardPadding, vertical = 11.dp),
+            .padding(
+                start = ModelsCardPadding,
+                end = if (onTogglePin != null) 10.dp else ModelsCardPadding,
+                top = 11.dp,
+                bottom = 11.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(
             modifier = Modifier.weight(1f),
@@ -397,6 +405,32 @@ internal fun ModelRow(
                 tint = palette.accent,
                 modifier = Modifier.size(18.dp),
             )
+        }
+        if (onTogglePin != null) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .piInteractiveSurface(
+                        depth = PiDepth.Flat,
+                        shape = RoundedCornerShape(8.dp),
+                        containerColor = if (pinned) palette.accent.copy(alpha = 0.12f) else Color.Transparent,
+                        borderColor = if (pinned) palette.accent.copy(alpha = 0.30f) else Color.Transparent,
+                        borderWidth = if (pinned) 0.5.dp else 0.dp,
+                        role = Role.Button,
+                        onClickLabel = if (pinned) tr("取消置顶", "Unpin model") else tr("置顶模型", "Pin model"),
+                        pressedScale = PiMotion.pressScaleStrong,
+                        haptic = PiHaptic.Tick,
+                        onClick = onTogglePin,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = PiIcons.Pin,
+                    contentDescription = if (pinned) tr("取消置顶", "Unpin") else tr("置顶", "Pin"),
+                    tint = if (pinned) palette.accent else palette.dim,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
         }
     }
 }

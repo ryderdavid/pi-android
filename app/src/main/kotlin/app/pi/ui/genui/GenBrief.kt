@@ -45,8 +45,11 @@ internal fun GenBriefBlock(block: GenBlock.Brief, modifier: Modifier, expanded: 
     val palette = PiTheme.palette
     val host = LocalGenUiHost.current
     val footer: @Composable RowScope.() -> Unit = {
-        GenCitations(block.sources)
-        Spacer(Modifier.weight(1f))
+        if (block.sources.isNotEmpty()) {
+            GenCitations(block.sources, Modifier.weight(1f))
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
         PiPrimaryButton(
             label = tr("设置变更", "Set up change"),
             onClick = { host.startInCode(block) },

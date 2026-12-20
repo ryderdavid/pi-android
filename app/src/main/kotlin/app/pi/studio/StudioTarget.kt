@@ -11,9 +11,13 @@ import app.pi.ui.components.*
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pi.i18n.tr
 import app.pi.remote.Workspace
@@ -117,6 +121,7 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
         }
     }
     LaunchedEffect(Unit) {
+        PinnedFoldersStore.ensureLoaded(context)
         stored=withContext(Dispatchers.IO) { runCatching { settings.load() }.getOrNull() }
         origin=stored?.endpoint.orEmpty()
         stored?.let { profile ->
@@ -130,6 +135,8 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
 
     val canConnect = !busy && token().isNotBlank() && origin.isNotBlank()
     var filter by remember { mutableStateOf("") }
+    val pinnedKeys = PinnedFoldersStore.keys
+    val pinnedSet = remember(pinnedKeys) { pinnedKeys.toSet() }
     // Choosing the project Code opens in, not switching to it.
     var pickingDefault by remember { mutableStateOf(false) }
     var defaultCode by remember { mutableStateOf(settings.defaultCodeWorkspace) }
@@ -177,18 +184,99 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
                 }
                 PiSearchField(filter, { filter = it }, tr("查找文件夹", "Find a folder"), Modifier.fillMaxWidth())
                 val matches = folders.filter { it.name.contains(filter, ignoreCase = true) && !(pickingDefault && it.id == SCRATCH_WORKSPACE) }
+                val pinnedMatches = remember(pinnedKeys, matches, filter) {
+                    if (filter.isNotBlank()) emptyList()
+                    else resolvePinnedFolders(pinnedKeys, matches) { it.id }
+                }
                 if (matches.isEmpty()) PiDialogBody(tr("没有匹配的文件夹","No matching folders"))
+                val pickWorkspace: (Workspace) -> Unit = { workspace ->
+                    if (pickingDefault) {
+                        settings.defaultCodeWorkspace = workspace.id; defaultCode = workspace.id
+                        pickingDefault = false; options = null
+                    } else switch(StudioProfile(origin, token(), workspace.id))
+                }
+                val selectedId = if (pickingDefault) defaultCode else stored?.workspace
+                if (pinnedMatches.isNotEmpty()) {
+                    PinnedFolderHeader(pinnedMatches.size)
+                    Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.composerChipGap)) {
+                        pinnedMatches.forEachIndexed { index, workspace ->
+                            val isSelected = selectedId == workspace.id
+                            PiCardGroupRow(
+                                PiCardGroupPosition.of(index, pinnedMatches.size),
+                                Modifier.fillMaxWidth(),
+                                enabled = !busy,
+                                onClick = { pickWorkspace(workspace) },
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    PiIcon(
+                                        if (workspace.id == SCRATCH_WORKSPACE) PiIcons.Lightbulb else PiIcons.Folder,
+                                        size = PiIconSize.Inline,
+                                        tint = if (isSelected) palette.accent else palette.muted,
+                                        contentDescription = null,
+                                    )
+                                    Text(
+                                        workspace.name,
+                                        modifier = Modifier.weight(1f),
+                                        style = PiType.rowTitle,
+                                        color = if (isSelected) palette.accent else palette.text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    FolderPinButton(
+                                        pinned = true,
+                                        enabled = !busy,
+                                        onToggle = { PinnedFoldersStore.toggle(context, workspace.id) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Text(
+                        tr("所有文件夹", "All folders"),
+                        modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                        style = PiTheme.text.meta.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.muted,
+                    )
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.composerChipGap)) {
                     matches.forEachIndexed { index, workspace ->
-                        PiCardGroupRow(PiCardGroupPosition.of(index, matches.size), Modifier.fillMaxWidth(),
-                            enabled = !busy, onClick = {
-                                if (pickingDefault) {
-                                    settings.defaultCodeWorkspace = workspace.id; defaultCode = workspace.id
-                                    pickingDefault = false; options = null
-                                } else switch(StudioProfile(origin, token(), workspace.id))
-                            }) {
-                            Text(workspace.name, style = PiType.rowTitle,
-                                color = if ((if (pickingDefault) defaultCode else stored?.workspace) == workspace.id) palette.accent else palette.text)
+                        val isSelected = selectedId == workspace.id
+                        val isPinned = workspace.id in pinnedSet
+                        PiCardGroupRow(
+                            PiCardGroupPosition.of(index, matches.size),
+                            Modifier.fillMaxWidth(),
+                            enabled = !busy,
+                            onClick = { pickWorkspace(workspace) },
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                PiIcon(
+                                    if (workspace.id == SCRATCH_WORKSPACE) PiIcons.Lightbulb else PiIcons.Folder,
+                                    size = PiIconSize.Inline,
+                                    tint = if (isSelected) palette.accent else palette.muted,
+                                    contentDescription = null,
+                                )
+                                Text(
+                                    workspace.name,
+                                    modifier = Modifier.weight(1f),
+                                    style = PiType.rowTitle,
+                                    color = if (isSelected) palette.accent else palette.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                FolderPinButton(
+                                    pinned = isPinned,
+                                    enabled = !busy,
+                                    onToggle = { PinnedFoldersStore.toggle(context, workspace.id) },
+                                )
+                            }
                         }
                     }
                 }

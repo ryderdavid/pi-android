@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +56,9 @@ import app.pi.ui.components.PiType
 import app.pi.ui.components.piClickable
 import app.pi.ui.components.piInteractiveSurface
 import app.pi.ui.components.piSurface
+import app.pi.ui.models.PinnedModelsStore
+import app.pi.ui.models.modelPinKey
+import app.pi.ui.models.resolvePinnedModels
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
@@ -74,6 +79,10 @@ fun ModelPickerSheet(
     onManageScopedModels: (() -> Unit)? = null,
 ) {
     val palette = PiTheme.palette
+    val context = LocalContext.current
+    LaunchedEffect(context) { PinnedModelsStore.ensureLoaded(context) }
+    val pinnedKeys = PinnedModelsStore.keys
+    val pinnedSet = remember(pinnedKeys) { pinnedKeys.toSet() }
     var filter by remember(initialFilter) { mutableStateOf(initialFilter) }
     var persistAsDefault by remember { mutableStateOf(false) }
     val tokens = remember(filter) {
@@ -90,6 +99,10 @@ fun ModelPickerSheet(
             }
         }
         matched.sortedBy { it.rank }
+    }
+    val pinnedModels = remember(pinnedKeys, shown, query) {
+        if (query.isNotEmpty()) emptyList()
+        else resolvePinnedModels(pinnedKeys, shown) { modelPinKey(it.provider, it.id) }
     }
     PiSheet(onDismiss = onDismiss) {
         Column(
@@ -267,9 +280,56 @@ fun ModelPickerSheet(
                         .heightIn(max = 420.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    if (pinnedModels.isNotEmpty()) {
+                        item(key = "hdr:pinned", contentType = "provider_hdr") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp, bottom = 2.dp, start = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                PiIcon(
+                                    icon = PiIcons.Pin,
+                                    size = PiIconSize.Inline,
+                                    tint = palette.accent,
+                                    contentDescription = null,
+                                )
+                                Text(
+                                    tr("已置顶", "Pinned"),
+                                    style = PiTheme.text.meta.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.accent,
+                                )
+                                Text(
+                                    "${pinnedModels.size}",
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(PiSheetChromeMetrics.sheetControlBg)
+                                        .border(0.5.dp, palette.borderMuted.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                                    style = PiTheme.text.monoSmall,
+                                    color = palette.dim,
+                                )
+                            }
+                        }
+                        items(
+                            pinnedModels.size,
+                            key = { idx -> "pinned:${modelPinKey(pinnedModels[idx].provider, pinnedModels[idx].id)}" },
+                            contentType = { "model_row" },
+                        ) { idx ->
+                            val model = pinnedModels[idx]
+                            ModelRow(
+                                model = model,
+                                selected = model.id == current?.id && model.provider == current.provider,
+                                pinned = true,
+                                onTogglePin = { PinnedModelsStore.toggle(context, model.provider, model.id) },
+                                onClick = { onPick(model, persistAsDefault) },
+                            )
+                        }
+                    }
                     val groups = shown.groupBy { it.provider.orEmpty() }
                     groups.forEach { (provider, inGroup) ->
-                        if (groups.size > 1) {
+                        if (groups.size > 1 || pinnedModels.isNotEmpty()) {
                             item(key = "hdr:$provider", contentType = "provider_hdr") {
                                 Row(
                                     modifier = Modifier
@@ -298,9 +358,12 @@ fun ModelPickerSheet(
                         }
                         items(inGroup.size, key = { idx -> "$provider:$idx:${inGroup[idx].id}" }, contentType = { "model_row" }) { idx ->
                             val model = inGroup[idx]
+                            val pinKey = modelPinKey(model.provider, model.id)
                             ModelRow(
                                 model = model,
                                 selected = model.id == current?.id && model.provider == current.provider,
+                                pinned = pinKey in pinnedSet,
+                                onTogglePin = { PinnedModelsStore.toggle(context, model.provider, model.id) },
                                 onClick = { onPick(model, persistAsDefault) },
                             )
                         }
@@ -362,7 +425,13 @@ fun ModelPickerSheet(
 }
 
 @Composable
-private fun ModelRow(model: PiResponses.ModelInfo, selected: Boolean, onClick: () -> Unit) {
+private fun ModelRow(
+    model: PiResponses.ModelInfo,
+    selected: Boolean,
+    pinned: Boolean,
+    onTogglePin: () -> Unit,
+    onClick: () -> Unit,
+) {
     val palette = PiTheme.palette
     val baseBg = PiSheetChromeMetrics.sheetCardBg
     Row(
@@ -380,9 +449,9 @@ private fun ModelRow(model: PiResponses.ModelInfo, selected: Boolean, onClick: (
                 onClick = onClick,
             
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -432,6 +501,30 @@ private fun ModelRow(model: PiResponses.ModelInfo, selected: Boolean, onClick: (
                         contentDescription = null,
                     )
                 }
+            }
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .piInteractiveSurface(
+                        depth = PiDepth.Flat,
+                        shape = RoundedCornerShape(8.dp),
+                        containerColor = if (pinned) palette.accent.copy(alpha = 0.12f) else Color.Transparent,
+                        borderColor = if (pinned) palette.accent.copy(alpha = 0.30f) else Color.Transparent,
+                        borderWidth = if (pinned) 0.5.dp else 0.dp,
+                        role = Role.Button,
+                        onClickLabel = if (pinned) tr("取消置顶", "Unpin model") else tr("置顶模型", "Pin model"),
+                        pressedScale = PiMotion.pressScaleStrong,
+                        haptic = PiHaptic.Tick,
+                        onClick = onTogglePin,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                PiIcon(
+                    icon = PiIcons.Pin,
+                    size = PiIconSize.Inline,
+                    tint = if (pinned) palette.accent else palette.dim,
+                    contentDescription = if (pinned) tr("取消置顶", "Unpin") else tr("置顶", "Pin"),
+                )
             }
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -150,12 +151,20 @@ internal fun ModelPickerSheet(
     onSwitched: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    LaunchedEffect(context) { PinnedModelsStore.ensureLoaded(context) }
+    val pinnedKeys = PinnedModelsStore.keys
+    val pinnedSet = remember(pinnedKeys) { pinnedKeys.toSet() }
     var query by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf<ModelFacts?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var working by remember { mutableStateOf(false) }
 
     val groups = groupModels(searchModels(models, providerNames, query), providerNames, current?.first)
+    val pinnedModels = remember(pinnedKeys, models, query) {
+        if (query.isNotBlank()) emptyList()
+        else resolvePinnedModels(pinnedKeys, models) { modelPinKey(it.provider, it.id) }
+    }
 
     PiSheet(onDismiss = onDismiss, fullHeight = true) {
         Text(
@@ -174,17 +183,45 @@ internal fun ModelPickerSheet(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(bottom = 14.dp),
         ) {
+            if (pinnedModels.isNotEmpty()) {
+                item(key = "h:pinned", contentType = "provider_hdr") {
+                    ModelsSectionLabel(
+                        tr("已置顶", "Pinned") + " · ${pinnedModels.size}",
+                        Modifier.padding(top = 12.dp, bottom = 6.dp),
+                    )
+                }
+                itemsIndexed(
+                    pinnedModels,
+                    key = { _, m -> "pinned:${modelPinKey(m.provider, m.id)}" },
+                    contentType = { _, _ -> "model_row" },
+                ) { idx, m ->
+                    LazyCardSlice(isFirst = idx == 0, isLast = idx == pinnedModels.lastIndex) {
+                        ModelRow(
+                            model = m,
+                            current = current?.let { m.sameAs(it.first, it.second) } == true,
+                            selected = picked?.let { it.provider == m.provider && it.id == m.id } == true,
+                            onClick = { picked = m; error = null },
+                            showProvider = providerNames[m.provider] ?: m.provider,
+                            pinned = true,
+                            onTogglePin = { PinnedModelsStore.toggle(context, m.provider, m.id) },
+                        )
+                    }
+                }
+            }
             groups.forEach { g ->
                 item(key = "h:${g.providerId}", contentType = "provider_hdr") {
                     ModelsSectionLabel("${g.providerName} · ${g.models.size}", Modifier.padding(top = 12.dp, bottom = 6.dp))
                 }
                 itemsIndexed(g.models, key = { _, m -> "${m.provider}/${m.id}" }, contentType = { _, _ -> "model_row" }) { idx, m ->
+                    val pinKey = modelPinKey(m.provider, m.id)
                     LazyCardSlice(isFirst = idx == 0, isLast = idx == g.models.lastIndex) {
                         ModelRow(
                             model = m,
                             current = current?.let { m.sameAs(it.first, it.second) } == true,
                             selected = picked?.let { it.provider == m.provider && it.id == m.id } == true,
                             onClick = { picked = m; error = null },
+                            pinned = pinKey in pinnedSet,
+                            onTogglePin = { PinnedModelsStore.toggle(context, m.provider, m.id) },
                         )
                     }
                 }

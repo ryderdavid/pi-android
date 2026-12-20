@@ -40,7 +40,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import app.pi.i18n.tr
 import app.pi.remote.Workspace
+import app.pi.studio.FolderPinButton
+import app.pi.studio.PinnedFolderHeader
+import app.pi.studio.PinnedFoldersStore
 import app.pi.studio.StudioProfile
+import app.pi.studio.resolvePinnedFolders
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.components.PiCard
 import app.pi.ui.components.PiCardGroupMetrics
@@ -465,12 +469,58 @@ private fun RepositoryPicker(
             if (paired) PiTextAction(tr("重试", "Retry"), onRetry, leadingIcon = PiIcons.Refresh)
         }
         else -> {
+            val context = LocalContext.current
+            LaunchedEffect(context) { PinnedFoldersStore.ensureLoaded(context) }
+            val pinnedKeys = PinnedFoldersStore.keys
+            val pinnedSet = remember(pinnedKeys) { pinnedKeys.toSet() }
             if (repos.size > 6) {
                 PiSearchField(filter, onFilter, tr("查找仓库", "Find a repository"), Modifier.fillMaxWidth())
             }
             val matches = repos.filter { filter.isBlank() || it.name.contains(filter.trim(), ignoreCase = true) }
+            val pinnedMatches = remember(pinnedKeys, matches, filter) {
+                if (filter.isNotBlank()) emptyList()
+                else resolvePinnedFolders(pinnedKeys, matches) { it.id }
+            }
             if (matches.isEmpty()) {
                 Text(tr("没有匹配的仓库", "No matching repositories"), style = PiType.caption, color = palette.muted)
+            }
+            if (pinnedMatches.isNotEmpty()) {
+                PinnedFolderHeader(pinnedMatches.size)
+                Column(verticalArrangement = Arrangement.spacedBy(PiCardGroupMetrics.itemGap)) {
+                    pinnedMatches.forEachIndexed { index, repo ->
+                        val chosen = repo.name == selected
+                        PiCardGroupRow(
+                            position = PiCardGroupPosition.of(index, pinnedMatches.size),
+                            onClick = { onSelect(repo.name) },
+                            enabled = enabled,
+                            containerColor = if (chosen) palette.selectedBg else PiSheetChromeMetrics.sheetCardBg,
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 40.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                PiIconTile(PiIcons.Folder, size = 30.dp, iconSize = 16.dp,
+                                    tone = if (chosen) palette.accent else null,
+                                    containerColor = PiSheetChromeMetrics.sheetControlBg)
+                                Column(Modifier.weight(1f)) {
+                                    Text(repo.name, style = PiType.rowTitle, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(repo.path, style = PiType.monoSmall, color = palette.muted, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                                }
+                                if (chosen) {
+                                    PiIcon(PiIcons.Check, size = PiIconSize.Inline, tint = palette.accent,
+                                        contentDescription = tr("已选择", "Selected"))
+                                }
+                                FolderPinButton(
+                                    pinned = true,
+                                    enabled = enabled,
+                                    onToggle = { PinnedFoldersStore.toggle(context, repo.id) },
+                                )
+                            }
+                        }
+                    }
+                }
+                PiSectionHeader(tr("所有仓库", "All repositories"))
             }
             Column(verticalArrangement = Arrangement.spacedBy(PiCardGroupMetrics.itemGap)) {
                 matches.forEachIndexed { index, repo ->
@@ -484,7 +534,7 @@ private fun RepositoryPicker(
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 40.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             PiIconTile(PiIcons.Folder, size = 30.dp, iconSize = 16.dp,
                                 tone = if (chosen) palette.accent else null,
@@ -497,6 +547,11 @@ private fun RepositoryPicker(
                                 PiIcon(PiIcons.Check, size = PiIconSize.Inline, tint = palette.accent,
                                     contentDescription = tr("已选择", "Selected"))
                             }
+                            FolderPinButton(
+                                pinned = repo.id in pinnedSet,
+                                enabled = enabled,
+                                onToggle = { PinnedFoldersStore.toggle(context, repo.id) },
+                            )
                         }
                     }
                 }
