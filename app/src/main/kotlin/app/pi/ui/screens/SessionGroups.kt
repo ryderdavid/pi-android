@@ -88,7 +88,8 @@ internal fun buildSessionGroups(
     return sortSessionGroups(groups, projectSort)
 }
 
-private fun repoRootOf(cwd: String): String = cwd.substringBefore("/.worktrees/")
+/** The repo a worktree folder belongs to (`…/repo/.worktrees/x` → `…/repo`); other folders map to themselves. */
+internal fun repoRootOf(cwd: String): String = cwd.substringBefore("/.worktrees/")
 
 private fun lastActivityOf(group: SessionGroup): Long = group.rows.maxOfOrNull { it.lastActivityAt } ?: 0L
 
@@ -248,7 +249,8 @@ internal data class ArchivePartition(
  * and whose header always stays. A non-Scratch, non-current folder is rolled up (its header leaves
  * the drawer) when it is archived or has at least one archived session, and none of its sessions
  * is still visible apart from pinned ones, which the top Pinned section shows. A running session keeps
- * its folder visible. The current folder always stays.
+ * its folder visible. The current folder always stays. The rows left in an active folder have their
+ * fork-tree data recomputed by [relinkSessionTree].
  *
  * Resolve the Pinned section against the groups passed in here, not [ArchivePartition.active], so
  * pinned sessions in rolled-up folders remain reachable.
@@ -283,7 +285,8 @@ internal fun partitionArchivedGroups(groups: List<SessionGroup>, inputs: Session
         val rolledUp = !group.scratch && !group.current &&
             (projectArchived || hidden.isNotEmpty()) &&
             visible.all { it.file.absolutePath in inputs.pinnedKeys }
-        if (!rolledUp) active += if (hidden.isEmpty()) group else group.copy(rows = visible)
+        // Hidden forks must not leave dangling tree guide lines on the rows that stay.
+        if (!rolledUp) active += if (hidden.isEmpty()) group else group.copy(rows = relinkSessionTree(group.rows, visible))
         if (rolledUp || hidden.isNotEmpty() || projectArchived) {
             archived += ArchivedSessionGroup(
                 group = group.copy(rows = hidden.map { it.summary }),
