@@ -35,6 +35,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -96,6 +97,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
@@ -146,6 +148,12 @@ internal data class ComposerExtensionChipState(
     val label: String,
     val count: Int,
     val hasInteractive: Boolean,
+)
+
+/** The draft's text style: the transcript prose face at Normal weight with a 1.52× leading. */
+internal fun composerTextStyleOf(prose: TextStyle): TextStyle = prose.copy(
+    fontWeight = FontWeight.Normal,
+    lineHeight = (prose.fontSize.value * 1.52f).sp,
 )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -217,12 +225,8 @@ internal fun Composer(
 
     val composerCornerRadius = 26.dp
     val inputShape = RoundedCornerShape(composerCornerRadius)
-    val composerProse = PiTheme.text.prose
-    val composerLineHeight = (composerProse.fontSize.value * 1.52f).sp
-    val composerTextStyle = composerProse.copy(
-        fontWeight = FontWeight.Normal,
-        lineHeight = composerLineHeight,
-    )
+    val composerTextStyle = composerTextStyleOf(PiTheme.text.prose)
+    val composerLineHeight = composerTextStyle.lineHeight
     val lineHeightDp = with(LocalDensity.current) { composerLineHeight.toDp() }
     val fieldMaxHeight = lineHeightDp * COMPOSER_MAX_LINES
 
@@ -1119,9 +1123,12 @@ private fun UnifiedModelThinkingCapsule(
         Color.Black.copy(alpha = 0.09f)
     }
 
+    // 28 dp is a minimum: at a large font scale the label grows the capsule instead of being
+    // clipped by it (D10). IntrinsicSize.Min lets both segments fill the grown height.
     Row(
         modifier = Modifier
-            .height(28.dp)
+            .heightIn(min = 28.dp)
+            .height(IntrinsicSize.Min)
             .clip(shape)
             .background(capsuleBg)
             .border(PiSpacing.hairlineThin, hairline, shape),
@@ -1286,7 +1293,7 @@ private fun ContextUsageMeter(
     }
     Row(
         modifier = Modifier
-            .height(28.dp)
+            .heightIn(min = 28.dp)
             .clip(PiShapes.tag)
             .clickable(
                 onClickLabel = tr("查看上下文与用量", "View context and usage"),
@@ -1339,7 +1346,7 @@ private fun ComposerExtensionChip(
     Row(
         modifier = Modifier
             .piPressScale(chipInteraction, pressedScale = PiMotion.pressScale)
-            .height(28.dp)
+            .heightIn(min = 28.dp)
             .widthIn(max = 148.dp)
             .piSurface(
                 depth = PiDepth.Flat,
@@ -1598,7 +1605,7 @@ private fun UnifiedDeliveryCapsule(
     ) {
         Row(
             modifier = Modifier
-                .height(36.dp)
+                .heightIn(min = 36.dp)
                 .piInteractiveSurface(
                     depth = if (canSteer) PiDepth.Raised else PiDepth.Flat,
                     shape = shape,
@@ -1626,7 +1633,7 @@ private fun UnifiedDeliveryCapsule(
         }
         Row(
             modifier = Modifier
-                .height(36.dp)
+                .heightIn(min = 36.dp)
                 .piInteractiveSurface(
                     depth = if (canFollowUp) PiDepth.Card else PiDepth.Flat,
                     shape = shape,
