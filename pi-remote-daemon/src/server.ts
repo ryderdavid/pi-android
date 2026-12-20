@@ -13,6 +13,7 @@ import { promisify } from 'node:util'
 import { z } from 'zod'
 import type { Config } from './config.ts'
 import { Session, SCRATCH, sessionDirFor, defaultSessionDir } from './session.ts'
+import { IdeaMetricsTracker } from './idea-metrics.ts'
 import { inspectProject } from './project.ts'
 import { registerControl } from './heartbeat.ts'
 
@@ -94,6 +95,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     console.warn('chatImplementation and chatPackagePath are retired and ignored: every session loads Idea mode')
   await loadChatFolder(config)
   const sessions = new Map<string,Session>()
+  const metrics = new IdeaMetricsTracker()
   // Session IDs reserved by a handoff, per workspace, in the order they were confirmed.
   const reservations = new Map<string,string[]>()
   const expected=Buffer.from('Bearer '+config.bearerToken)
@@ -112,7 +114,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   })
   app.addHook('preClose',async()=>{for(const session of sessions.values())session.stop()})
   app.get('/api/v1/health',async()=>({status:'ok',version:'1.0.0',piVersion:version,uptime:process.uptime(),sessions:sessions.size,
-    capabilities:{handoff:['new_change','continue_change']}}))
+    ideaMetrics:metrics.snapshot(),capabilities:{handoff:['new_change','continue_change']}}))
   app.get('/api/v1/workspaces',async()=>{
     const dirs=await readdir(config.codeRoot,{withFileTypes:true})
     const workspaces=dirs.filter(d=>d.isDirectory()&&!d.name.startsWith('.')).map(d=>({
@@ -165,7 +167,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       if(!spare)throw fail(429)
       spare.stop(); sessions.delete(spare.id)
     }
-    const session:Session=new Session(config,workspaceId,cwd,()=>{if(sessions.get(session.id)===session)sessions.delete(session.id)})
+    const session:Session=new Session(config,workspaceId,cwd,()=>{if(sessions.get(session.id)===session)sessions.delete(session.id)},metrics)
     return session
   }
   /** A conversation file the client may name: inside this agent's session folders, of the workspace's kind, started in its folder. */

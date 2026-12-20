@@ -2,8 +2,8 @@
 //
 // The component list mirrors the app's `PiChatCatalog.CUSTOM` (protocol/.../a2ui/PiChatCatalog.kt);
 // `test/a2ui.test.ts` fails if the two drift, so the model is never taught a component the app cannot
-// draw. Each component's purpose, props and actions are read from the design library's catalog
-// (`docs/design/genui-library/catalog.json`), which is also what the app's renderers implement.
+// draw. The design library (`docs/design/genui-library/catalog.json`) supplies the triggers and
+// schemas; where its sketches differ from the shipped renderers, the app's contract wins.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -11,9 +11,11 @@ import { resolve } from 'node:path'
 export const A2UI_FUNCTIONS = ['searchContacts', 'freeBusy', 'revalidateSlot'] as const
 export type A2uiFunction = typeof A2UI_FUNCTIONS[number]
 
-/** Custom components the app draws, in the order the instructions list them. */
+const SHARED = ['Comparison', 'Steps', 'Choice', 'Chart', 'Flow', 'Sketch', 'Brief', 'Sources']
+
+/** Custom components in PiChatCatalog.CUSTOM order, independent of prompt grouping. */
 export const A2UI_COMPONENTS: readonly string[] = [
-  'Comparison', 'Steps', 'Choice', 'Chart', 'Flow', 'Sketch', 'Brief', 'Sources',
+  ...SHARED,
   'PlanReview', 'TextDiff', 'Confirm', 'Drafts',
   'Stepper', 'RangeSlider', 'Rating', 'Rank', 'Quadrant', 'Allocate', 'Recurrence', 'DateRange',
   'DecisionMatrix', 'Votes', 'Timeline', 'Entity', 'Verdict',
@@ -21,14 +23,17 @@ export const A2UI_COMPONENTS: readonly string[] = [
   'Canvas',
 ]
 
-type Entry = { id: string, component: string, purpose: string, useWhen: string, props: string, actions: string | null }
+type Entry = { id: string, component: string, purpose: string, useWhen: string, props: string, actions: string | null, a2uiSketch: string }
 
 const catalogPath = resolve(import.meta.dirname, '../../docs/design/genui-library/catalog.json')
 
-/** The library entry that documents component [name] (its `component` column starts with `pi.<name>`). */
-function entryFor(entries: Entry[], name: string): Entry | undefined {
-  const exact = entries.filter(e => e.component.split(/[\s·]/)[0] === `pi.${name}`)
-  return exact.find(e => !/\s/.test(e.component.trim())) ?? exact[0]
+const INTENTS = {
+  'Decide & compare': ['DecisionMatrix', 'Rank', 'Votes', 'Verdict', 'Quadrant', 'Allocate'],
+  'Collect input': ['Stepper', 'RangeSlider', 'Rating', 'DateRange', 'Recurrence', 'PeoplePick'],
+  'Plan, review & approve': ['PlanReview', 'Confirm', 'TextDiff', 'Drafts'],
+  'Evidence & timelines': ['Timeline', 'Entity', 'Briefing'],
+  'Tasks & daily life': ['Task', 'Triage', 'Slots', 'Reminder', 'Timer', 'Light', 'Scenes'],
+  'Custom artifacts': ['Canvas'],
 }
 
 export function loadCatalog(path = catalogPath): Entry[] {
@@ -37,8 +42,9 @@ export function loadCatalog(path = catalogPath): Entry[] {
 
 const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim()
 
-// Components the library documents under another name: the pi-ui `choice` block kept as a component (D4).
-const OWN: Record<string, Pick<Entry, 'purpose' | 'props' | 'actions'>> = {
+// Choice has no pi.Choice entry. Confirm and Canvas have app-specific contracts spanning
+// several design sketches; use the base entry's trigger but teach only the implemented props.
+const OWN: Partial<Record<string, Pick<Entry, 'purpose' | 'props' | 'actions'> & { useWhen?: string }>> = {
   Canvas: {
     purpose: 'A sandboxed, offline HTML artifact (simulation, custom visual, small game, configurator) opened full-screen from a summary card; never drawn inline.',
     props: 'title; kind: simulation|viz|map|story|game|configurator|explainer|document; summary (one line for the chat); html (the body of a self-contained page: inline script and style only, no network, no external URLs, data: images only)',
@@ -50,26 +56,97 @@ const OWN: Record<string, Pick<Entry, 'purpose' | 'props' | 'actions'>> = {
     actions: 'confirm.approve {} · confirm.deny {}',
   },
   Choice: {
-    purpose: 'The pi-ui choice block as a component: a short list of options and a Send button.',
+    purpose: 'A short list of options and a Send button.',
+    useWhen: 'Pick one or more options alongside other inputs.',
     props: 'title; options[] {label, detail?}; multi (bool)',
-    actions: 'submit {labels[]} (event choice.submit)',
+    actions: 'choice.submit {labels[]}',
   },
 }
 
-/** Components that need an agent function to be useful; left out where none are registered (on-device). */
-const NEEDS_AGENT_FUNCTIONS = new Set(['PeoplePick'])
+// Some design entries propose extra events or use draft names. Only teach actions wired
+// by PiChatCatalog and the Compose renderers, once per component across all variants.
+const ACTIONS: Partial<Record<string, string>> = {
+  Comparison: 'comparison.pick {column}', Chart: 'chart.select {label}', Sketch: '', Brief: '', Sources: '',
+  Rank: 'rank.submit {order}', Quadrant: 'quadrant.submit {positions}', Entity: 'entity.open {id}',
+  PlanReview: 'plan.approve {steps, order, note} · plan.revise {note}', Timeline: 'timeline.open {eventId}',
+  Rating: 'feedback.rate {stars} or {up} for thumbs', PeoplePick: 'people.done {ids}',
+  Verdict: 'verdict.dig {claim}', TextDiff: 'edit.apply {decisions}', Drafts: 'draft.use {draftId, editedText?}',
+  Task: 'task.pause · task.resume', Triage: 'triage.apply {decisions}', Slots: 'slot.book {slotId}',
+  Reminder: 'reminder.set {text, when}', Scenes: 'scene.run {sceneId}', Briefing: 'briefing.open {id}',
+}
 
-/** One line per custom component: name, purpose, props, actions. */
-export function componentLines(entries = loadCatalog(), { agentFunctions = true }: { agentFunctions?: boolean } = {}): string[] {
-  return A2UI_COMPONENTS.filter(name => agentFunctions || !NEEDS_AGENT_FUNCTIONS.has(name)).map(name => {
-    const e = OWN[name] ?? entryFor(entries, name)
-    if (!e) return `- ${name}`
-    const actions = clean(e.actions)
-    return `- ${name}: ${clean(e.purpose)} Props: ${clean(e.props)}.${actions && actions !== 'none' ? ` Actions: ${actions}.` : ''}`
+function entriesFor(entries: Entry[], name: string) {
+  const matches = entries.filter(e => e.component.split(/[\s·]/)[0] === `pi.${name}`)
+  const own = OWN[name]
+  if (!own) return matches
+  const base = matches.find(e => e.component === `pi.${name}`)
+  return [{ ...own, component: `pi.${name}`, useWhen: own.useWhen ?? base?.useWhen }]
+}
+
+function linesFor(names: readonly string[], entries: Entry[], agentFunctions: boolean): string[] {
+  return names.filter(name => agentFunctions || name !== 'PeoplePick').map(name => {
+    const variants = entriesFor(entries, name)
+    const descriptions = variants.map(e => {
+      const when = clean(e.useWhen).replace(/\s*\b(?:the )?existing (?:steps )?block\b.*$/i, '')
+      const qualifier = clean(e.component.slice(`pi.${name}`.length))
+      const label = qualifier || (name === 'Quadrant' ? 'input=false' : '')
+      const purpose = label ? `${label}:` : clean(e.purpose)
+      // Contact search is internal to PeoplePick, not a callAgentFunction prop.
+      const props = name === 'PeoplePick' ? 'query; value (@path, ids); multi' : clean(e.props)
+      return `${purpose} When: ${when} Props: ${props}.`
+    })
+    const actions = ACTIONS[name] ?? clean(variants[0]?.actions)
+    const hint = name === 'Entity' ? 'On Android put variant details in facts[] {label, value}. ' : ''
+    return `- ${name}: ${hint}${descriptions.join(' ')}${actions && !actions.startsWith('none') ? ` Actions: ${actions}.` : ''}`
   })
 }
 
+/** Full reference in app order, including the blocks shared with pi-ui. */
+export function componentLines(entries = loadCatalog(), { agentFunctions = true }: { agentFunctions?: boolean } = {}): string[] {
+  return linesFor(A2UI_COMPONENTS, entries, agentFunctions)
+}
+
 const fence = '```'
+
+// Adapted from catalog.json's a2uiSketch fragments. Inline sample data, put catalogId on
+// createSurface, and let composites supply their own event values (not stale @path copies).
+function example(surfaceId: string, components: object[], dataModel?: object): string {
+  const createSurface = { surfaceId, catalogId: 'pi.chat/v1', components, dataModel }
+  return `${fence}a2ui\n${JSON.stringify({ version: '1.0', createSurface })}\n${fence}`
+}
+
+const action = (name: string, context = {}) => ({ event: { name, context } })
+const start = { '@path': '/trip/in' }, end = { '@path': '/trip/out' }
+const EXAMPLES = [
+  example('goals', [{
+    id: 'root', component: 'Rank', items: [{ id: 'a', label: 'Speed' }, { id: 'b', label: 'Cost' }],
+    order: { '@path': '/goalOrder' }, submit: action('rank.submit'),
+  }], { goalOrder: ['a', 'b'] }),
+  example('travel', [{
+    id: 'root', component: 'DecisionMatrix', options: ['Train', 'Bus'],
+    criteria: [{ id: 't', label: 'Speed', weight: 3 }, { id: 'c', label: 'Affordability', weight: 2 }],
+    scores: [[5, 2], [2, 5]], commit: action('matrix.commit'),
+  }]),
+  example('plan', [{
+    id: 'root', component: 'PlanReview', steps: [{ id: 'a', label: 'Add search', enabled: true }, { id: 'b', label: 'Test filters', enabled: true }],
+    approve: action('plan.approve', { planId: 'search' }), revise: action('plan.revise', { planId: 'search' }),
+  }]),
+  example('event', [{
+    id: 'root', component: 'Confirm', title: 'Create calendar event?', facts: [{ label: 'Review', value: 'May 4, 10–11 AM' }],
+    approve: action('confirm.approve', { proposalId: 'review' }), deny: action('confirm.deny', { proposalId: 'review' }),
+  }]),
+  example('release', [{
+    id: 'root', component: 'Timeline', events: [{ id: 'a', date: 'May 1', title: 'Beta' }, { id: 'b', date: 'May 8', title: 'Launch' }],
+    open: action('timeline.open'),
+  }]),
+  example('trip_dates', [
+    { id: 'root', component: 'Column', children: ['dates', 'go'] },
+    { id: 'dates', component: 'DateRange', start, end },
+    { id: 'go', component: 'Button', child: 'label', action: action('trip.dates', { start, end }),
+      checks: [start, end].map(value => ({ condition: { '@call': 'required', args: { value } }, message: 'Pick both dates' })) },
+    { id: 'label', component: 'Text', text: 'Use these dates' },
+  ], { trip: { in: '', out: '' } }),
+].join('\n')
 
 /**
  * The surface instructions Idea mode teaches next to the `pi-ui` rules (D9). With `agentFunctions: false`
@@ -78,15 +155,14 @@ const fence = '```'
 export function a2uiInstructions(entries = loadCatalog(), { agentFunctions = true }: { agentFunctions?: boolean } = {}): string {
   return `
 ## Interactive surfaces (a2ui)
-Use a pi-ui block to show something. Use an a2ui surface when the user has to give you something back: pick, rank, approve, fill in a date or a number, or tweak values; or to show progress you will update while you work. Lead with prose, put prose around the surface, and draw at most one surface per answer unless asked. Prefer one composite from pi.chat/v1 over many basic components.
+Use pi-ui for the eight core display blocks or move (when available). Use a2ui when the owner needs to respond or adjust values through a surface, for live updates, or for a component only available in a2ui (even for display, e.g. Timeline, Verdict or Entity).
+The 8 pi-ui blocks — ${SHARED.join(', ')} — also work inside a2ui surfaces when combined with inputs or live updates. Chart kinds: bar|line|area|scatter|stack (on Android use bar|line|scatter with points).
+Lead with prose and draw at most one surface per answer unless asked. Prefer one composite from pi.chat/v1 over many basic components.
 
-Format: a fenced block with language a2ui, one A2UI v1.0 JSON message per line, each with "version":"1.0". Usually one createSurface line holds everything:
-${fence}a2ui
-{"version":"1.0","createSurface":{"surfaceId":"trip_dates","catalogId":"pi.chat/v1","components":[{"id":"root","component":"Column","children":["title","start","go"]},{"id":"title","component":"Text","text":"## When do you leave?"},{"id":"start","component":"DateTimeInput","label":"Departure","enableDate":true,"value":{"@path":"/trip/start"}},{"id":"go","component":"Button","variant":"primary","child":"go_t","action":{"event":{"name":"trip.dates","context":{"start":{"@path":"/trip/start"}}}},"checks":[{"condition":{"@call":"required","args":{"value":{"@path":"/trip/start"}}},"message":"Pick a start date"}]},{"id":"go_t","component":"Text","text":"Use these dates"}],"dataModel":{"trip":{"start":""}}}}
-${fence}
+Format: a fenced block with language a2ui, one A2UI v1.0 JSON message per line, each with "version":"1.0". Usually one createSurface line holds everything.
 Rules:
 - Components are a flat list; the one with id "root" is drawn. Children are ids: "child":"id", "children":["a","b"], or a template {"path":"/items","componentId":"row"} that repeats "row" for each item (inside it, relative paths like {"@path":"name"} read the item).
-- Bind values with {"@path":"/pointer"}; call functions with {"@call":"formatCurrency","args":{...}}. Inputs write to the data model; nothing leaves the phone until a button's action fires, and then only that action's context.
+- Bind values with {"@path":"/pointer"}; call functions with {"@call":"formatCurrency","args":{...}}. Inputs write to the data model. To submit an input with no built-in action, add a Button and bind its event context to the same paths. Only the action's context is sent, not the whole model.
 - checks on an input or Button: [{"condition":{"@call":"required"|"regex"|"length"|"numeric"|"email","args":{...}},"message":"..."}]. A failing check disables the button and shows the message. Never draw your own error text.
 - When the user acts you receive their next message as "A2UI action: {json}". Act on it. If they change an answer you receive a new action that replaces the earlier one.
 - To update a surface later (progress, a growing list), send updateDataModel {"surfaceId","path","value"} or updateComponents for the same surfaceId in a later answer; the original surface updates in place. After you have acted on an answer, mark it final: {"version":"1.0","updateDataModel":{"surfaceId":"…","path":"/final","value":true}}.
@@ -97,6 +173,9 @@ Rules:
 Basic components: Text (text, variant caption|body; "# " for a heading), Image (url, description), Icon (name), Row and Column (children, justify, align; weight on children), List (children, direction), Card (child), Tabs (tabs [{title, child}]), Modal (trigger, content), Divider, Button (child, variant default|primary|borderless, action, checks), TextField (label, value, placeholder, variant shortText|longText|number|obscured, checks), CheckBox (label, value), ChoicePicker (label, options [{label, value}], value, variant mutuallyExclusive|multipleSelection, displayStyle checkbox|chips), Slider (label, min, max, steps, value), DateTimeInput (label, value, enableDate, enableTime, min, max).
 
 pi.chat/v1 components (catalogId "pi.chat/v1"); each takes the props listed, literal or bound with @path. An action is a property named after the part of the action name after the dot: plan.approve goes in "approve":{"event":{"name":"plan.approve","context":{}}}. The component adds the values it collects (listed in braces) to the context itself; add your own ids in context if you need them:
-${componentLines(entries, { agentFunctions }).join('\n')}
-${agentFunctions ? '' : 'There are no agent functions in this session: never use callAgentFunction, and do not offer slot revalidation.\n'}`
+${Object.entries(INTENTS).map(([intent, names]) => `### ${intent}\n${linesFor(names, entries, agentFunctions).join('\n')}`).join('\n\n')}
+${agentFunctions ? '' : 'There are no agent functions in this session: never use callAgentFunction, and do not offer slot revalidation.\n'}
+### Composite examples (choose one)
+${EXAMPLES}
+`
 }

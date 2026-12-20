@@ -10,8 +10,8 @@
  * Also exposes the 5 bundled media skills via `resources_discover` (zero recursive PRoot crawl)
  * ONLY when at least one media/studio capability is active.
  *
- * And Idea mode (`/idea`, see ./idea.ts): off by default on the device; while on, the prompt generated
- * from the Mac daemon's source teaches pi-ui blocks and a2ui surfaces (no research, no agent functions).
+ * And Idea mode (`/idea`, see ./idea.ts): compact pi-ui guidance by default, full guidance with a2ui
+ * surfaces when on. Both prompts come from the daemon source without research or agent functions.
  */
 import {
 	DEFAULT_MAX_BYTES,
@@ -31,7 +31,7 @@ import {
 	waitForJob,
 } from "./client.ts";
 import { registerIdeaMode } from "./idea.ts";
-import { IDEA_PROMPT } from "./idea-prompt.generated.ts";
+import { IDEA_BASELINE_PROMPT, IDEA_PROMPT } from "./idea-prompt.generated.ts";
 import { registerLocationTool } from "./location.ts";
 
 // Zero-dependency JSON Schema 7 builder (0 `anyOf` nodes, 0 typebox bundle overhead).
@@ -502,8 +502,12 @@ async function usableCapabilitySet(): Promise<Set<string> | null> {
 // --------------------------------------------------------------- Extension ----
 
 export default async function (pi: ExtensionAPI) {
-	// Registered first and synchronously: no I/O, the prompt string is only read while Idea mode is on.
-	registerIdeaMode(pi, { defaultOn: false, prompt: () => IDEA_PROMPT });
+	// Both prompts are bundled at build time; registration needs no I/O.
+	registerIdeaMode(pi, {
+		defaultOn: false,
+		baselinePrompt: () => IDEA_BASELINE_PROMPT,
+		prompt: () => IDEA_PROMPT,
+	});
 	registerLocationTool(pi);
 
 	const initial = (await loadInitialUsableCapabilities()) ?? (await usableCapabilitySet()) ?? new Set<string>();

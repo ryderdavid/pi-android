@@ -5,6 +5,7 @@ import * as pty from 'node-pty'
 import { WebSocket } from 'ws'
 import { z } from 'zod'
 import type { Config } from './config.ts'
+import type { IdeaMetricsTracker } from './idea-metrics.ts'
 
 /** The Scratch workspace (the former Chat). Its id stays `knowledge`, so older clients and session files keep working. */
 export const SCRATCH='knowledge'
@@ -104,7 +105,11 @@ export class Session {
   lastActivity=Date.now()
   /** While a handover is in progress, client frames wait here instead of reaching the host. */
   frozen?: string[]
-  constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void) {
+  ideaOn: boolean
+  private readonly metrics?: IdeaMetricsTracker
+  constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void, metrics?:IdeaMetricsTracker) {
+    this.ideaOn = workspace === SCRATCH
+    this.metrics = metrics
     this.replay = new Replay(config.ringBufferSize)
     this.cwd = cwd
     this.workspace = workspace
@@ -133,7 +138,7 @@ export class Session {
         let frame
         try { frame = JSON.parse(line) } catch { return this.stop() }
         this.lastActivity = Date.now()
-        if (frame.t === 'evt') this.track(frame)
+        if (frame.t === 'evt' || (frame.t === 'res' && frame.ok)) this.track(frame)
         if (frame.t === 'evt' && frame.name === 'host.ready') this.ready = line
         if (frame.t === 'res' && String(frame.id).startsWith('daemon:')) {
           const request = this.pending.get(frame.id)
@@ -153,12 +158,25 @@ export class Session {
       else this.socket.send(line)
     }
   }
-  /** Turn state and the open conversation, from the host's own events. Never injects frames. */
-  track(frame:{name?:string,data?:any}) {
-    if (frame.name === 'session.bound' && typeof frame.data?.sessionFile === 'string') this.sessionFile = frame.data.sessionFile
-    if (frame.name === 'agent') {
-      if (frame.data?.type === 'agent_start') this.running = true
-      else if (frame.data?.type === 'agent_end' || frame.data?.type === 'agent_settled') this.running = false
+  /** Observe host frames once, before replay. Never count snapshot history or streaming deltas. */
+  track({t,name,data}:{t?:string,name?:string,data?:any}) {
+    if (name === 'session.bound' && typeof data?.sessionFile === 'string') this.sessionFile = data.sessionFile
+    let idea
+    if (name === 'ui.status' && data?.key === 'idea') idea = data.text
+    else if (t === 'res' || name === 'state' || name === 'state.snapshot' || name === 'session.bound' || name === 'session.state') {
+      // `state` events and mutation replies nest the snapshot; session.snapshot replies return it directly.
+      idea = data?.state?.extensionStatuses?.idea ?? data?.extensionStatuses?.idea
+    }
+    if (idea === 'on' || idea === 'off') this.ideaOn = idea === 'on'
+    if (name === 'agent') {
+      if (data?.type === 'agent_start') this.running = true
+      else if (data?.type === 'agent_end' || data?.type === 'agent_settled') this.running = false
+      else if (data?.type === 'message_end' && data.message?.role === 'assistant') {
+        const content = data.message.content
+        const text = Array.isArray(content) ? content.filter(b=>b?.type === 'text' && typeof b.text === 'string')
+          .map(b=>b.text).join('\n') : typeof content === 'string' ? content : ''
+        this.metrics?.recordAssistantText(this.ideaOn, text)
+      }
     }
   }
   /** Idle enough to hand over: no turn, no terminal, and nothing moving for [quietMs]. */
@@ -220,6 +238,7 @@ export class Session {
             throw Error()
           if (this.child.stdin.writableLength > 8*1024*1024) return socket.close(1013,'Host busy')
           this.lastActivity = Date.now()
+          if (frame.cmd === 'a2ui.error') this.metrics?.recordA2uiError(this.ideaOn)
           this.deliver(this.workspace===SCRATCH?scratchFrame(msg.payload):msg.payload)
           return
         }
