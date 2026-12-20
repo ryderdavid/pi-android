@@ -1,5 +1,16 @@
 ## ADDED Requirements
 
+### Requirement: Complete glyphs in compact chat and session text
+The chat header, composer, chips and slim session rows SHALL display single-line text without vertically cropping accents or descenders across supported fonts and text sizes.
+
+#### Scenario: Title and one-line draft
+- **WHEN** the title contains “Session archiving” and the owner types “one more thing.” on one line
+- **THEN** both g tails are fully visible, the caret remains visible and long titles still ellipsize horizontally
+
+#### Scenario: Larger text and fallback fonts
+- **WHEN** a chip or slim session row displays “Égjpqy 中文” at an enlarged text scale
+- **THEN** the glyphs fit vertically without overlapping adjacent lines or controls
+
 ### Requirement: Manual project archiving in the Sessions drawer
 The owner SHALL be able to archive and unarchive any non-Scratch, non-current project folder from the Sessions drawer via a long-press action sheet on the folder header. Archiving a project SHALL NOT delete or modify session files on disk or in the daemon.
 

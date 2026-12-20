@@ -23,6 +23,10 @@
 - [ ] 5.2 Add the **Recent / By project** toggle pill in `SessionsScreen.kt` and render the flat recency-sorted list with project chips (Scratch lightbulb/tint), hiding `Projects: Recent/A–Z` while flat
 - [ ] 5.3 Refactor session rows to the slim 2-line hairline-divided grouped card layout (~56dp, no left accent bar on rows) across **Recent**, **By project**, **Pinned**, **Search**, and **Archived**
 
+## 5A. Single-line clipping (pia-64f.7)
+- [ ] 5A.1 Reproduce the screenshot in the header and composer; isolate and fix vertical clipping in affected controls including chips and slim rows without changing transcript metrics.
+- [ ] 5A.2 Add visual regression coverage and compare A35 target-36 captures at normal and enlarged scale with default and alternate fonts. Check Égjpqy 中文, ellipsis, caret and transition from one line to wrapped input.
+
 ## 6. Verification
 - [ ] 6.1 Run `./gradlew :app:testDebugUnitTest :protocol:test`
 - [ ] 6.2 Run static guards: `python3 tools/check-nested-comments.py && bash tools/check-android-apis.sh && node tools/check-i18n.mjs && node tools/check-startup-perf.mjs`
