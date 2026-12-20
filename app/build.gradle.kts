@@ -40,8 +40,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 26
         targetSdk = piTargetSdk
-        versionCode = 56
-        versionName = "0.4.3-studio.34"
+        versionCode = 57
+        versionName = "0.4.3-studio.35"
 
         // The bundled runtime is aarch64-only: proot loader, glibc rootfs, Node.
         // One ABI, no `splits`: the APK carries hundreds of prebuilt binaries and

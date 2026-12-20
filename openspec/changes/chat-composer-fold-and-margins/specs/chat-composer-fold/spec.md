@@ -20,7 +20,7 @@ Tapping the folded compose bubble SHALL re-expand it to the full multi-row compo
 
 #### Scenario: Tap folded bar to expand
 - **WHEN** the compose bubble is folded to one row and the user taps it
-- **THEN** the full compose bubble smoothly re-expands with any existing draft and attachments intact
+- **THEN** the full compose bubble smoothly re-expands, immediately focuses the text input with an active cursor, opens the soft keyboard, and keeps any existing draft and attachments intact
 
 #### Scenario: Stop remains accessible while streaming
 - **WHEN** a turn is streaming and the compose bubble is folded

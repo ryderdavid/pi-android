@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -99,10 +100,11 @@ class ComposerFoldAndMarginsTest {
         assertEquals(1, stops)
         assertTrue(folded)
 
-        // Tapping the folded bar re-expands the full composer.
+        // Tapping the folded bar re-expands the full composer and immediately focuses the input.
         rule.onNodeWithTag("composer-folded-bar").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("composer-expanded").assertIsDisplayed()
+        rule.onNodeWithTag("composer-input").assertIsFocused()
     }
 
     @Test fun chatTextMarginInsetsAssistantProseWithoutMovingUserBubble() {

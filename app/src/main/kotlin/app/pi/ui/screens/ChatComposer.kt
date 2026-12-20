@@ -285,6 +285,7 @@ internal fun Composer(
         else -> if (isDark) 0.86f else 0.78f
     }
     val textFocusRequester = remember { FocusRequester() }
+    var focusAfterExpand by remember { mutableStateOf(false) }
     val monoblockBase = remember(elevatedBase, palette.cardBg, isDark) {
         if (isDark) {
             lerp(elevatedBase, Color.White, 0.025f)
@@ -355,6 +356,7 @@ internal fun Composer(
                             onClickLabel = tr("展开输入框", "Expand composer"),
                             onClick = {
                                 PiTactile.click(view)
+                                focusAfterExpand = true
                                 onExpand()
                             },
                         )
@@ -463,6 +465,15 @@ internal fun Composer(
                     }
                 }
             } else {
+        LaunchedEffect(focusAfterExpand) {
+            if (focusAfterExpand) {
+                focusAfterExpand = false
+                runCatching {
+                    textFocusRequester.requestFocus()
+                    keyboardController?.show()
+                }
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -665,6 +676,7 @@ internal fun Composer(
                 },
                 modifier = Modifier
                     .weight(1f)
+                    .testTag("composer-input")
                     .focusRequester(textFocusRequester)
                     .heightIn(min = (lineHeightDp + 22.dp).coerceAtLeast(46.dp), max = fieldMaxHeight + 20.dp)
                     .onFocusChanged { focused = it.isFocused }

@@ -40,7 +40,7 @@ Add `folded: Boolean` and `onExpand: () -> Unit` parameters to `Composer` in `Ch
   - Leading/main tappable area (`weight(1f)`): single-line `Text` showing the ellipsized draft preview if `draft.isNotBlank()`, or the standard placeholder (`"Ask, explore, sketch…"` / `"Message pi…"`), plus a compact attachment count badge when attachments are staged.
   - Trailing side: when `streaming`, keep the compact red Stop button tappable directly without forcing expansion; when idle, show a subtle expand/compose icon (`PiIcons.ChevronUp` or `PiIcons.Edit`).
 - Transition between folded and expanded using `AnimatedContent` (or `AnimatedVisibility` on the top control strip + bottom tool row + compact single-row padding) with `PiMotion.quick()` / `PiMotion.snappy()` so height animates smoothly without jitter.
-- Tapping the folded bar sets `composerFolded = false` (re-expands the full composer without yanking open the soft keyboard automatically, so the user can either tap model/thinking/Idea/attachments or tap into the text field to type).
+- Tapping the folded bar sets `composerFolded = false` and immediately requests focus on the composer's `BasicTextField` and shows the soft keyboard once the expanded input mounts, so the cursor is active right away.
 - `composerFolded` resets to `false` on `emptyTranscript`, session switch, `imeVisible == true`, Quote, Edit & fork, starter-chip tap, or pending draft arrival.
 - While folded, `dockHeightPx` naturally reports the smaller height to `listBottomPad`, immediately freeing vertical space at the bottom of the transcript.
 
@@ -69,5 +69,5 @@ No data migration. Existing users without `app.appearance.chatTextMargin` defaul
 
 ## Open Questions
 
-- Should tapping the folded compose bubble only re-expand the bubble (letting you choose between typing, switching model/Idea, or tapping tools), or should it also immediately open the soft keyboard? (Default in D2: expand only; easy to switch to expand + focus if preferred.)
+- Resolved: tapping the folded compose bubble immediately focuses the text input and opens the soft keyboard.
 - Are the 5 text margin stops (`8 / 14 / 20 / 26 / 32 dp`, default `14 dp`) the right range, or would you prefer a finer slider or different range?
