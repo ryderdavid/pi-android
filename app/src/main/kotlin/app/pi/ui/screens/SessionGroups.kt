@@ -32,6 +32,8 @@ internal enum class ProjectGroupSort { Recent, Alphabetical }
 internal object SessionGroupCollapse {
     /** Non-Scratch groups (by cwd) the owner has folded. */
     var collapsed by mutableStateOf(emptySet<String>())
+    /** The owner folded the top Pinned sessions section. */
+    var pinnedCollapsed by mutableStateOf(false)
     /** The owner unfolded Scratch while another project is current. */
     var scratchExpanded by mutableStateOf(false)
     var projectSort by mutableStateOf(ProjectGroupSort.Recent)
