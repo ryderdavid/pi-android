@@ -170,3 +170,74 @@ test('a handover passes through a chain of three daemons, and a live ID is never
   assert.equal(await health(newest),1)
   assert.equal((await fetch(newest+'/api/v1/sessions/'+sessionId+'/history',{headers})).status,200)
 })
+
+test('Scratch and project hosts both list sessions across sessions/ and knowledge-sessions/, and direct Scratch open trusts the folder', {timeout:60000}, async t=>{
+  const {root,config,conversation,headers,cleanup}=await setup(t)
+  const knowledgeDir=join(config.agentDir,'knowledge-sessions')
+  await mkdir(knowledgeDir,{recursive:true})
+  const projectFile=await conversation(join(root,'reader'))
+  const scratchFile=join(knowledgeDir,randomUUID()+'.jsonl')
+  const now=new Date().toISOString()
+  await writeFile(scratchFile,JSON.stringify({type:'session',version:3,id:randomUUID(),timestamp:now,cwd:config.knowledgeRoot})+'\n'+
+    JSON.stringify({type:'message',id:'m1',parentId:null,timestamp:now,message:{role:'user',content:[{type:'text',text:'scratch note'}],timestamp:Date.now()}})+'\n')
+
+  const app=await buildServer(config); cleanup.push(()=>app.close())
+  const host=await app.listen({host:'127.0.0.1',port:0})
+
+  const openWs=async(workspaceId:string,sessionFile?:string)=>{
+    const res=await fetch(host+'/api/v1/sessions',{method:'POST',headers,body:JSON.stringify(sessionFile?{workspaceId,sessionFile}:{workspaceId})})
+    assert.equal(res.status,200)
+    const {sessionId}=await res.json() as any
+    const ws=new WebSocket(host.replace('http:','ws:')+'/ws/v1/sessions/'+sessionId+'?afterSeq=0',{headers})
+    cleanup.push(()=>ws.terminate())
+    const pending=new Map<string,(f:any)=>void>()
+    let readyResolve:(()=>void)|undefined
+    const ready=new Promise<void>(r=>{readyResolve=r})
+    ws.on('message',raw=>{
+      const m=JSON.parse(raw.toString())
+      if(m.kind!=='pi_frame')return
+      const f=JSON.parse(m.payload)
+      if(f.t==='evt'&&f.name==='host.ready')readyResolve?.()
+      if(f.t==='res'&&pending.has(f.id)){const fn=pending.get(f.id)!;pending.delete(f.id);fn(f)}
+    })
+    await new Promise(resolve=>ws.once('open',resolve))
+    const call=(id:string,cmd:string,args:object={})=>new Promise<any>((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(new Error('timeout '+cmd)),20000)
+      pending.set(id,f=>{clearTimeout(timer);resolve(f)})
+      ws.send(JSON.stringify({kind:'pi_frame',payload:JSON.stringify({id,cmd,args})}))
+    })
+    return {sessionId,ready,call}
+  }
+
+  // 1. From Scratch: sees both Scratch and project sessions, and can rename a project session.
+  const scratch=await openWs('knowledge')
+  await scratch.ready
+  assert.equal((await scratch.call('s-open','session.open',{})).ok,true)
+  const scratchList=await scratch.call('s-list','session.list',{scope:'all',refresh:true})
+  assert.equal(scratchList.ok,true)
+  const scratchPaths=new Set<string>(await Promise.all((scratchList.data?.rows??[]).map((r:any)=>realpath(r.path))))
+  assert.ok(scratchPaths.has(await realpath(scratchFile)),'Scratch lists its own session')
+  assert.ok(scratchPaths.has(await realpath(projectFile)),'Scratch lists project sessions')
+  const renamed=await scratch.call('s-ren','session.rename',{path:projectFile,name:'Renamed from Scratch'})
+  assert.equal(renamed.ok,true,'Scratch host can rename a project session')
+
+  // 2. From a project: sees both project and Scratch sessions.
+  const proj=await openWs('repo:reader',projectFile)
+  const projList=await proj.call('p-list','session.list',{scope:'all',refresh:true})
+  assert.equal(projList.ok,true)
+  const projPaths=new Set<string>(await Promise.all((projList.data?.rows??[]).map((r:any)=>realpath(r.path))))
+  assert.ok(projPaths.has(await realpath(projectFile)),'Project lists its own session')
+  assert.ok(projPaths.has(await realpath(scratchFile)),'Project lists Scratch sessions')
+  assert.equal((projList.data?.rows??[]).find((r:any)=>r.path.endsWith(projectFile.split('/').pop()!))?.name,'Renamed from Scratch')
+
+  // 3. Direct openFile on a Scratch session opens in Scratch and preserves trust:true.
+  const scratchDirect=await openWs('knowledge',scratchFile)
+  assert.equal(scratchDirect.sessionId,scratch.sessionId,'reuses already-live Scratch process holding scratchFile')
+  const scratchFile2=join(knowledgeDir,randomUUID()+'.jsonl')
+  await writeFile(scratchFile2,JSON.stringify({type:'session',version:3,id:randomUUID(),timestamp:now,cwd:config.knowledgeRoot})+'\n'+
+    JSON.stringify({type:'message',id:'m1',parentId:null,timestamp:now,message:{role:'user',content:[{type:'text',text:'second scratch'}],timestamp:Date.now()}})+'\n')
+  const direct2=await openWs('knowledge',scratchFile2)
+  const trust=await direct2.call('t1','project.trustState',{})
+  assert.equal(trust.ok,true)
+  assert.equal(trust.data?.trusted,true,'direct Scratch openFile trusts the Scratch folder')
+})

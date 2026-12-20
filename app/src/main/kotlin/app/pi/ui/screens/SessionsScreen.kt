@@ -255,8 +255,7 @@ fun SessionsScreen(
             }
         }
     }
-    val scratchEngine = studio?.workspace == app.pi.studio.SCRATCH_WORKSPACE
-    val allGroups = remember(uniqueRows, currentCwds, workspaceLabels, activeFile, list.query.query, list.query.namedOnly, studioIndex, scratchEngine) {
+    val allGroups = remember(uniqueRows, currentCwds, workspaceLabels, activeFile, list.query.query, list.query.namedOnly, studioIndex) {
         buildSessionGroups(
             rows = uniqueRows,
             currentCwds = currentCwds,
@@ -264,7 +263,7 @@ fun SessionsScreen(
             labels = workspaceLabels,
             activeFile = activeFile,
             withEmptyCurrent = list.query.query.isBlank() && !list.query.namedOnly,
-        ).let { groups -> if (studio == null) groups else withStudioWorkspaces(groups, studioIndex, scratchEngine) }
+        ).let { groups -> if (studio == null) groups else withStudioWorkspaces(groups, studioIndex) }
     }
     val visibleGroups = remember(allGroups, currentProjectOnly) { visibleSessionGroups(allGroups, currentProjectOnly) }
     val visibleRowCount = remember(visibleGroups) { visibleGroups.sumOf { it.rows.size } }
@@ -272,7 +271,9 @@ fun SessionsScreen(
     fun openSummary(summary: SessionSummary, isActive: Boolean, groupCurrent: Boolean) {
         PiTactile.click(hostView)
         val index = studioIndex
-        if (studio != null && index == null && !groupCurrent) {
+        val scratchRow = app.pi.studio.isScratchSessionFile(summary.file)
+        val sameWorkspace = groupCurrent && (scratchRow == (studio?.workspace == app.pi.studio.SCRATCH_WORKSPACE))
+        if (studio != null && index == null && !sameWorkspace && !scratchRow) {
             return session.pushNotice(
                 tr("正在读取电脑上的项目，请稍后再试。", "Still loading the projects on your computer. Try again in a moment."),
                 app.pi.protocol.Notice.Tone.Warning,
@@ -280,8 +281,9 @@ fun SessionsScreen(
         }
         val target = when {
             studio == null -> null
-            groupCurrent -> studio.workspace
-            else -> index?.workspaceFor(summary.cwd, scratchEngine)
+            scratchRow -> app.pi.studio.SCRATCH_WORKSPACE
+            sameWorkspace -> studio.workspace
+            else -> index?.workspaceFor(summary.cwd, scratchFile = false)
         }
         session.openSessionRow(summary, target, isActive, onOpenChat)
     }
@@ -530,7 +532,7 @@ fun SessionsScreen(
                                     // 对照官方 SDK：搜索态严格保留相关度/时间平铺排序，不打散分组。
                                     itemsIndexed(rows, key = { _, r -> r.file.absolutePath }, contentType = { _, _ -> "session_row" }) { index, summary ->
                                         val isActive = summary.isCurrent || (activeFile != null && summary.file.name == activeFile)
-                                        val wsLabel = WorkspaceChoice.sessionGroupLabel(
+                                        val wsLabel = studioIndex?.nameFor(summary.cwd) ?: WorkspaceChoice.sessionGroupLabel(
                                             summary.cwd.trimEnd('/'),
                                             workspacesRoot,
                                             workspaceLabels,

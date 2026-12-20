@@ -29,13 +29,17 @@ export function register(reg, { controller, hub }) {
     if (!controller.sdk) throw new HostError(ERR.NOT_OPEN, "先 session.open");
     return controller.sdk;
   };
-  // 会话根：session.open 时定下的平铺目录。
-  const sessionDir = () => realPath(controller.sessionDir ?? join(controller.cfg.agentDir, "sessions"));
+  // 会话根：主 sessionDir 以及可选的 extraSessionDirs（如 Studio 同时看到 sessions 与 knowledge-sessions）。
+  const sessionDirs = () => {
+    const primary = realPath(controller.sessionDir ?? join(controller.cfg.agentDir, "sessions"));
+    const extras = (controller.extraSessionDirs ?? []).map((d) => realPath(d));
+    return [...new Set([primary, ...extras])];
+  };
   const inside = (path) => {
-    const root = sessionDir();
     const resolved = realPath(path);
-    if (!isInsideDir(resolved, root, true)) throw bad(`路径不在会话目录内：${path}`);
-    return resolved;
+    const root = sessionDirs().find((dir) => isInsideDir(resolved, dir, true));
+    if (!root) throw bad(`路径不在会话目录内：${path}`);
+    return { resolved, root };
   };
   const currentFile = () => {
     const f = controller.session?.sessionManager?.getSessionFile?.();
@@ -43,10 +47,10 @@ export function register(reg, { controller, hub }) {
   };
 
   reg.add("session.read", (args) => {
-    const path = inside(str(args, "path"));
+    const { resolved: path, root } = inside(str(args, "path"));
     const mode = optStr(args, "mode") ?? "summary";
     const s = sdk();
-    const sm = s.SessionManager.open(path, sessionDir());
+    const sm = s.SessionManager.open(path, root);
     const base = { path, id: sm.getSessionId(), name: sm.getSessionName() ?? null, header: sm.getHeader(), entryCount: sm.getEntryCount(), leafId: sm.getLeafId() };
     if (mode === "summary") return base;
     if (mode === "branch") return { ...base, entries: sm.getBranch(optStr(args, "fromId")) };
@@ -62,13 +66,13 @@ export function register(reg, { controller, hub }) {
   reg.add("session.rename", (args) => {
     if (typeof args?.name !== "string") throw bad("缺少字符串参数 name");
     const name = args.name.trim();
-    const path = inside(str(args, "path"));
+    const { resolved: path, root } = inside(str(args, "path"));
     if (path === currentFile()) {
       controller.requireSession().setSessionName(name);
       controller.invalidateSessionList?.();
       return withState(controller, { path });
     }
-    const sm = sdk().SessionManager.open(path, sessionDir());
+    const sm = sdk().SessionManager.open(path, root);
     sm.appendSessionInfo(name);
     controller.invalidateSessionList?.();
     return { path };
@@ -77,7 +81,7 @@ export function register(reg, { controller, hub }) {
   // 官方 `session-selector.js` 的 `deleteSessionFile`：先试 `trash` 命令；它成功、或文件已不在，算成功；
   // 否则 unlink。返回 method 让 App 说「已移到回收站」还是「已删除」（官方的两句提示）。
   reg.add("session.delete", async (args) => {
-    const path = inside(str(args, "path"));
+    const { resolved: path } = inside(str(args, "path"));
     if (path === currentFile()) throw new HostError(ERR.BUSY, "不能删除当前会话");
     if (!existsSync(path)) throw new HostError(ERR.NOT_FOUND, `会话文件不存在：${path}`);
     const trash = spawnSync("trash", path.startsWith("-") ? ["--", path] : [path], { encoding: "utf-8" });

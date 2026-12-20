@@ -348,6 +348,10 @@ export class Controller {
     const sessionDir = args.sessionDir ?? this.cfg.sessionDir ?? join(agentDir, "sessions");
     /** 实际生效的会话目录（平铺：会话文件直接放在里面）。列表、搜索、路径校验都以它为准。 */
     this.sessionDir = sessionDir;
+    const rawExtra = Array.isArray(args.extraSessionDirs) ? args.extraSessionDirs : (this.cfg.extraSessionDirs ?? []);
+    const primaryResolved = resolve(sessionDir);
+    /** 附加会话目录（如 Mac Studio 跨 Scratch / 项目统一展示与管理）。 */
+    this.extraSessionDirs = [...new Set(rawExtra.map((d) => resolve(String(d))).filter((d) => d !== primaryResolved))];
 
     this.bus = sdk.createEventBus();
     // A2UI agent functions (commands/a2ui.mjs) and device RPCs (commands/ui.mjs) attach once on this bus.

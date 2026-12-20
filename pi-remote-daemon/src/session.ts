@@ -21,6 +21,12 @@ export function defaultSessionDir(agentDir:string) {
   return resolve(agentDir,'sessions')
 }
 
+/** Other session folders on this Mac that `session.list` (scope: all) and rename/delete should also see. */
+export function extraSessionDirsFor(config:Config, workspace:string):string[] {
+  if(config.sessionRoot)return []
+  return workspace===SCRATCH?[defaultSessionDir(config.agentDir)]:[resolve(config.agentDir,'knowledge-sessions')]
+}
+
 /**
  * Rewrites a client frame for a Scratch host. Scratch is an ordinary session; the only changes are that its
  * folder is trusted, so the folder's own `.pi/settings.json` (the Scratch persona) applies with no prompt, and
@@ -106,6 +112,7 @@ export class Session {
     const extra:string[]=['--extension',ideaExtension]
     const sessionDir=this.sessionDir=sessionDirFor(config,workspace,cwd)
     if(sessionDir)extra.push('--session-dir',sessionDir)
+    for(const dir of extraSessionDirsFor(config,workspace))extra.push('--extra-session-dir',dir)
     if(workspace===SCRATCH)this.id='sess_knowledge_'+randomUUID()
     const child = this.child = spawn(process.execPath,[bundle,...extra,'--cwd',cwd,'--pi-dir',config.piDir,
       '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,
@@ -178,7 +185,7 @@ export class Session {
       if (this.closed || Date.now()>deadline) throw new Error('Host did not start')
       await new Promise(r=>setTimeout(r,50))
     }
-    await this.request('session.open',{session:{file}},Math.max(1000,deadline-Date.now()))
+    await this.request('session.open',{session:{file},...(this.workspace===SCRATCH?{trust:true}:{})},Math.max(1000,deadline-Date.now()))
   }
   /** Writes one client frame to the host, or queues it while frozen. */
   deliver(payload:string) {

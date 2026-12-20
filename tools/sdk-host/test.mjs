@@ -2565,6 +2565,59 @@ try {
     expect("空闲时 a2ui.action 用 triggerTurn 开一轮", sent[3]?.options?.triggerTurn === true && sent[3].options.deliverAs === undefined);
     expect("四条命令都只应答一次", replies2.length === 4 && replies2.every((r) => r.ok), JSON.stringify(replies2.map((r) => [r.id, r.ok])));
   }
+
+  // ---- --extra-session-dir 跨目录列表 / 搜索 / 读 / 改名 / 删 / 越界拒绝 ----
+  {
+    const xRoot = mkdtempSync(join(tmpdir(), "pi-extra-dir-"));
+    const xProjCwd = join(xRoot, "proj");
+    const xPrimary = join(xRoot, "knowledge-sessions");
+    const xExtra = join(xRoot, "sessions");
+    const xOutside = join(xRoot, "outside.jsonl");
+    mkdirSync(xProjCwd, { recursive: true });
+    mkdirSync(xPrimary, { recursive: true });
+    mkdirSync(xExtra, { recursive: true });
+    const hx = startHost({
+      hostEntry: join(hostDir, "host.bundle.mjs"),
+      extraArgs: ["--pi-dir", pi, "--session-dir", xPrimary, "--extra-session-dir", xExtra],
+    });
+    const ts = "2026-12-19T12:00:00.000Z";
+    const fScratch = join(xPrimary, "2026-12-19T12-00-00-000Z_scratch-1.jsonl");
+    const fProj = join(xExtra, "2026-12-19T12-01-00-000Z_proj-1.jsonl");
+    const makeJsonl = (id, cwd, text) =>
+      [
+        JSON.stringify({ type: "session", version: 3, id, timestamp: ts, cwd }),
+        JSON.stringify({ type: "message", id: "m1", parentId: null, timestamp: ts, message: { role: "user", content: [{ type: "text", text }], timestamp: 1700000001000 } }),
+      ].join("\n") + "\n";
+    writeFileSync(fScratch, makeJsonl("scratch-1", hx.work, "scratch-amber-token"));
+    writeFileSync(fProj, makeJsonl("proj-1", xProjCwd, "project-cobalt-token"));
+    writeFileSync(xOutside, makeJsonl("outside-1", xProjCwd, "outside-secret"));
+    try {
+      await hx.waitFor(hx.evt("host.ready"), 5000);
+      await hx.call("session.open", { session: { continue: true } });
+      const all = await hx.call("session.list", { scope: "all", refresh: true });
+      const ids = new Set((all.data?.rows ?? []).map((r) => r.id));
+      expect("--extra-session-dir: scope=all 同时列出主目录与附加目录会话", all.ok && ids.has("scratch-1") && ids.has("proj-1"), JSON.stringify([...ids]));
+      const curOnly = await hx.call("session.list", { scope: "current", refresh: true });
+      const curIds = new Set((curOnly.data?.rows ?? []).map((r) => r.id));
+      expect("--extra-session-dir: scope=current 仅列出当前目录会话", curOnly.ok && curIds.has("scratch-1") && !curIds.has("proj-1"), JSON.stringify([...curIds]));
+      const hit = await hx.call("session.list", { scope: "all", sortMode: "relevance", query: "project-cobalt-token" });
+      expect("--extra-session-dir: 全文搜索命中附加目录会话", hit.ok && hit.data?.rows?.some((r) => r.id === "proj-1"), JSON.stringify(hit.data?.rows));
+      const readExtra = await hx.call("session.read", { path: fProj, mode: "summary" });
+      expect("--extra-session-dir: session.read 可读附加目录会话", readExtra.ok && readExtra.data?.id === "proj-1", JSON.stringify(readExtra.error ?? readExtra.data));
+      const renExtra = await hx.call("session.rename", { path: fProj, name: "跨目录改名" });
+      const afterRen = await hx.call("session.list", { scope: "all", refresh: true });
+      expect("--extra-session-dir: session.rename 可改附加目录会话标题", renExtra.ok && afterRen.data?.rows?.find((r) => r.id === "proj-1")?.name === "跨目录改名");
+      const outErr = await hx.call("session.read", { path: xOutside, mode: "summary" });
+      expect("--extra-session-dir: 拒绝会话目录之外的路径", !outErr.ok && outErr.error?.code === "bad_args", JSON.stringify(outErr));
+      const delExtra = await hx.call("session.delete", { path: fProj });
+      const afterDel = await hx.call("session.list", { scope: "all", refresh: true });
+      expect("--extra-session-dir: session.delete 可删附加目录会话", delExtra.ok && !afterDel.data?.rows?.some((r) => r.id === "proj-1"));
+    } finally {
+      hx.stop();
+      rmSync(hx.root, { recursive: true, force: true });
+      rmSync(xRoot, { recursive: true, force: true });
+    }
+  }
 } catch (error) {
   expect("测试过程没有异常", false, error?.stack ?? String(error));
   console.log("--- stderr tail ---\n" + h.stderrLines.join("").split("\n").slice(-15).join("\n"));
