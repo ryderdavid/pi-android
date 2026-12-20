@@ -1,8 +1,8 @@
 ## 1. Icons & ArchivedSessionsStore
-- [ ] 1.1 Check `PiIcons.kt` and add `Archive` (`Lucide.Archive`) and `ArchiveRestore` (`Lucide.ArchiveRestore`) if missing
-- [ ] 1.2 Create `ArchivedSessionsStore.kt` mirroring `PinnedSessionsStore.kt`: SharedPreferences (`pi_archived_sessions.v1`) for `archivedProjectCwds`, `archivedSessionKeys`, `autoArchiveDays`, and `autoArchiveKeepNamed`, plus pure encode/decode and `ArchiveReason` classification helpers
-- [ ] 1.3 Add `partitionArchivedGroups` helper in `SessionGroups.kt` honoring current, running, pinned, and named exemptions and rolling up fully archived non-current/non-Scratch groups
-- [ ] 1.4 Add `ArchivedSessionsStoreTest.kt` covering encode/decode round-trips, manual project/session archive, auto-archive cutoffs, all safety exemptions, Scratch/current guardrails, and empty-group roll-up
+- [x] 1.1 Check `PiIcons.kt` and add `Archive` (`Lucide.Archive`) and `ArchiveRestore` (`Lucide.ArchiveRestore`) if missing
+- [x] 1.2 Create `ArchivedSessionsStore.kt` mirroring `PinnedSessionsStore.kt`: SharedPreferences (`pi_archived_sessions.v1`) for `archivedProjectCwds`, `archivedSessionKeys`, `autoArchiveDays`, and `autoArchiveKeepNamed`, plus pure encode/decode and `ArchiveReason` classification helpers
+- [x] 1.3 Add `partitionArchivedGroups` helper in `SessionGroups.kt` honoring current, running, pinned, and named exemptions and rolling up fully archived non-current/non-Scratch groups
+- [x] 1.4 Add `ArchivedSessionsStoreTest.kt` covering encode/decode round-trips, manual project/session archive, auto-archive cutoffs, all safety exemptions, Scratch/current guardrails, and empty-group roll-up
 
 ## 2. Sessions drawer archive UX & search
 - [ ] 2.1 Add long-press `PiSheet` on project folder headers in `SessionsScreen.kt` with `Archive project` / `Unarchive project` (with Scratch/current guardrails and sibling worktree support when present) and Undo snackbar
