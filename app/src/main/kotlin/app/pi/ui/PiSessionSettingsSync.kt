@@ -125,6 +125,7 @@ internal fun PiSessionViewModel.readPrefs(): UiPrefs {
 
     val textSizeSp = PiTypographyProfile.textSizeOf(raw("app.appearance.fontSize"))
     val density = PiTypographyProfile.densityOf(raw("app.appearance.typography"))
+    val chatTextMarginDp = app.pi.ui.theme.ChatTextMargins.marginDpOf(raw(app.pi.ui.theme.ChatTextMargins.SETTING_KEY))
 
     return UiPrefs(
         typographyProfile = PiTypographyProfile.build(
@@ -134,6 +135,7 @@ internal fun PiSessionViewModel.readPrefs(): UiPrefs {
             codeFont = string("app.appearance.codeFont", PiTypographyProfile.CODE_JETBRAINS),
             codeLigatures = bool("app.appearance.codeLigatures", true),
         ),
+        chatTextMarginDp = chatTextMarginDp,
         showTimestamps = bool("app.appearance.showTimestamps", false),
         thinkingCollapsedByDefault = bool("app.appearance.thinkingCollapsedByDefault", true),
         expandToolsByDefault = bool("app.tools.expandByDefault", false),

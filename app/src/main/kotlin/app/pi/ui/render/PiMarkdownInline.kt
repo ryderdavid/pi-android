@@ -316,8 +316,9 @@ internal fun PiInlineMarkdownText(
             }
             val maxInlineWidthSp = if (inlineDensity != null) {
                 val screenWidthDp = LocalConfiguration.current.screenWidthDp
-                remember(screenWidthDp, inlineDensity, cellImageMaxWidthDp) {
-                    val capDp = cellImageMaxWidthDp ?: (screenWidthDp - 36).coerceAtLeast(160).toFloat()
+                val proseMarginDp = app.pi.ui.theme.LocalChatTextMarginDp.current.value
+                remember(screenWidthDp, proseMarginDp, inlineDensity, cellImageMaxWidthDp) {
+                    val capDp = cellImageMaxWidthDp ?: (screenWidthDp - proseMarginDp * 2f - 8f).coerceAtLeast(160f)
                     with(inlineDensity) { capDp.dp.toSp().value }
                 }
             } else {

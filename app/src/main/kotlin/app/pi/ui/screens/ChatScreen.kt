@@ -86,6 +86,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.TextRange
@@ -94,6 +98,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import app.pi.ui.components.PiSheet
 import app.pi.ui.components.PiType
@@ -284,12 +289,14 @@ internal fun ChatBody(
     var selectionRev by remember(state.workspace.revision) { mutableIntStateOf(0) }
     var historyIndex by remember(state.workspace.revision) { mutableIntStateOf(-1) }
     var promptHistoryOpen by remember { mutableStateOf(false) }
+    var composerFolded by remember { mutableStateOf(false) }
 
     fun setDraftWithCursor(text: String, cursor: Int = text.length) {
         val clamped = cursor.coerceIn(0, text.length)
         draft = text
         draftSelection = TextRange(clamped)
         selectionRev += 1
+        if (text.isNotEmpty()) composerFolded = false
     }
 
     val recentPrompts = remember(state.transcript) {
@@ -1392,6 +1399,42 @@ internal fun ChatBody(
     val emptyTranscript = displayRows.none { row ->
         row !is ChatRow.Single || row.item !is DateSeparator
     }
+    // 滚动折叠输入框（openspec chat-composer-fold-and-margins D1/D2）：仅响应手指主动拖动，
+    // 程序化触底跟随绝不误折叠；输入态、补全浮层或空会话自动保持展开。
+    val foldThresholdPx = with(density) { 24.dp.toPx() }
+    val foldController = remember(sessionKey, foldThresholdPx) { ComposerFoldController(foldThresholdPx) }
+    val paletteOpen = mentionPrefix != null || argContext != null || draft.trimStart().startsWith("/")
+    val canFoldComposer by rememberUpdatedState(!imeVisible && !paletteOpen && !emptyTranscript)
+    LaunchedEffect(sessionKey) {
+        foldController.expand()
+        composerFolded = false
+    }
+    LaunchedEffect(imeVisible, emptyTranscript, paletteOpen) {
+        if (imeVisible || emptyTranscript || paletteOpen) {
+            foldController.expand()
+            composerFolded = false
+        }
+    }
+    LaunchedEffect(composerFolded) {
+        if (!composerFolded) foldController.expand()
+    }
+    val composerFoldNestedScroll = remember(foldController) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y != 0f) {
+                    if (foldController.onUserScroll(available.y, canFoldComposer)) {
+                        composerFolded = true
+                    }
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                foldController.onScrollGestureEnd()
+                return Velocity.Zero
+            }
+        }
+    }
 
     // 单手右滑快开会话抽屉：起始于左半屏 24dp..48% 宽（严格避开系统边缘返回手势），
     // 仅在 Main 通道未被横向代码块/表格或纵向列表消费时触发，零状态分配、零重组开销。
@@ -1572,18 +1615,20 @@ internal fun ChatBody(
                 app.pi.ui.chat.LocalMessageActions provides messageActions,
                 app.pi.ui.blocks.LocalThinkingLabel provides sharedThinkingLabel,
                 app.pi.ui.render.LocalViewportTopCompensator provides viewportTopCompensator,
+                app.pi.ui.theme.LocalChatTextMarginDp provides prefs.chatTextMarginDp,
             ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
+                    .nestedScroll(composerFoldNestedScroll)
                     .onSizeChanged { listViewportHeightPx = it.height }
                     .onGloballyPositioned { coords ->
                         listTopInWindowRef[0] = coords.positionInWindow().y
                     },
                 contentPadding = PaddingValues(
-                    start = PiSpacing.pageHorizontal,
-                    end = PiSpacing.pageHorizontal,
+                    start = 0.dp,
+                    end = 0.dp,
                     top = topChromeHeightDp + 8.dp,
                     bottom = listBottomPad,
                 ),
@@ -1651,7 +1696,14 @@ internal fun ChatBody(
                         itemCharCount <= app.pi.ui.render.PI_MARKDOWN_SYNC_SETTLED_LIMIT
                     val markdownParsed = remember(row.key) { mutableStateOf(syncReadyOnFrame0) }
                     val onMarkdownParsed: () -> Unit = remember(markdownParsed) { { markdownParsed.value = true } }
-                    val rowModifier = (if (extraTop > 0.dp) Modifier.padding(top = extraTop) else Modifier)
+                    val rowHorizontalPadding = if (singleItem is AssistantText) {
+                        prefs.chatTextMarginDp
+                    } else {
+                        PiSpacing.pageHorizontal
+                    }
+                    val rowModifier = Modifier
+                        .padding(horizontal = rowHorizontalPadding)
+                        .let { m -> if (extraTop > 0.dp) m.padding(top = extraTop) else m }
                         .then(highlightModifier)
                         .rememberedRowHeight(
                             rowKey = row.key,
@@ -2390,11 +2442,18 @@ internal fun ChatBody(
                             null
                         }
                     }
-                    // Swipe up on the composer opens the command sheet (same as ⋯). Main pass, so a
-                    // multi-line draft that scrolls consumes the drag first and nothing opens.
+                    // Swipe up on the composer opens the command sheet (same as ⋯), or unfolds when folded.
+                    // Main pass, so a multi-line draft that scrolls consumes the drag first and nothing opens.
                     val composerSwipePx = with(density) { 56.dp.toPx() }
+                    val latestComposerFolded = rememberUpdatedState(composerFolded)
+                    val stableOnExpandComposer = remember(foldController) {
+                        {
+                            foldController.expand()
+                            composerFolded = false
+                        }
+                    }
                     Box(
-                        Modifier.pointerInput(composerSwipePx) {
+                        Modifier.pointerInput(composerSwipePx, foldController) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
                                 while (true) {
@@ -2407,10 +2466,15 @@ internal fun ChatBody(
                                     if (dy > 0f && dy > viewConfiguration.touchSlop) return@awaitEachGesture
                                     if (-dy >= composerSwipePx && -dy > abs(dx) * 1.6f) {
                                         change.consume()
-                                        focus.clearFocus(force = true)
-                                        keyboard?.hide()
                                         chatSwipeHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        ChatCommandCenterRequests.open()
+                                        if (latestComposerFolded.value) {
+                                            foldController.expand()
+                                            composerFolded = false
+                                        } else {
+                                            focus.clearFocus(force = true)
+                                            keyboard?.hide()
+                                            ChatCommandCenterRequests.open()
+                                        }
                                         return@awaitEachGesture
                                     }
                                 }
@@ -2462,6 +2526,9 @@ internal fun ChatBody(
                         onIdeaInfo = stableOnIdeaInfo,
                         transcriptEmpty = emptyTranscript,
                         onOpenSources = if (hasSources) stableOnOpenSources else null,
+                        folded = composerFolded,
+                        stagedAttachmentCount = attachments.size + stagedFiles.size,
+                        onExpand = stableOnExpandComposer,
                     )
                     }
                 }

@@ -15,6 +15,7 @@ import app.pi.ui.theme.PiTypographyProfile
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.unit.dp
 
 /** 会话页的数据模型：启动态、工作区、导航请求、输入草稿、偏好等。从 PiSessionViewModel.kt 拆出（同包，无行为变化）。 */
 
@@ -381,6 +382,11 @@ data class UiPrefs(
      * when preferences are unchanged.
      */
     val typographyProfile: PiTypographyProfile = PiTypographyProfile.Default,
+    /**
+     * `app.appearance.chatTextMargin`, default `14.dp` ([app.pi.ui.theme.ChatTextMargins.DEFAULT_DP]).
+     * Horizontal inset applied to assistant prose rows only (bubbles and cards stay at 14 dp).
+     */
+    val chatTextMarginDp: androidx.compose.ui.unit.Dp = app.pi.ui.theme.ChatTextMargins.DEFAULT_DP.dp,
     /**
      * `app.appearance.showTimestamps`, **default off**. It gates three things: the clock on
      * the user's own bubble, the clock at the end of a notice line, and the date separators

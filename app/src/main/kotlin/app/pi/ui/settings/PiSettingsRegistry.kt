@@ -865,6 +865,23 @@ private fun buildSettings(zh: Boolean): List<PiSetting> {
             emptyListLabel = emptyDefault,
         ),
         PiSetting(
+            key = app.pi.ui.theme.ChatTextMargins.SETTING_KEY,
+            title = t("正文边距", "Text Margins"),
+            description = t("调整对话正文两侧留白（8–32 dp），不影响用户气泡、输入框与工具卡片。", "Adjusts horizontal margins on chat prose text (8–32 dp) without changing bubbles or cards."),
+            kind = PiRowKind.Value,
+            group = G_APPEARANCE,
+            section = t("外观", "Appearance"),
+            defaultValue = str(app.pi.ui.theme.ChatTextMargins.DEFAULT_DP.toString()),
+            options = choices(
+                "8" to t("8dp（窄）", "8dp (Narrow)"),
+                "14" to t("14dp（默认）", "14dp (Default)"),
+                "20" to t("20dp（适中）", "20dp (Medium)"),
+                "26" to t("26dp（宽）", "26dp (Wide)"),
+                "32" to t("32dp（舒展）", "32dp (Book)"),
+            ),
+            emptyListLabel = emptyDefault,
+        ),
+        PiSetting(
             key = "app.appearance.showTimestamps",
             title = t("显示时间戳", "Show Timestamps"),
             description = t("消息带时间、跨天插日期（默认关）。", "Show message timestamps and day dividers (off by default)."),
