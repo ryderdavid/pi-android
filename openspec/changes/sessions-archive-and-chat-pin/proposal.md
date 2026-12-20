@@ -6,7 +6,7 @@ Separately, pinning a session currently only works from the Sessions drawer's ac
 
 ## What Changes
 
-- **IBM Plex Sans SC:** Remove the apparent space after the curly apostrophe in English contractions such as “I’ll” without rewriting messages.
+- **Standard IBM Plex Sans:** Replace the SC variant across UI and chat. Remove the apparent space after the curly apostrophe in English contractions such as “I’ll” without rewriting messages.
 
 - **Single-line text clipping:** Preserve the full height of letters in the chat title, subtitle, composer, compact chips and slim session rows, including the bottom of “g” in “archiving” and “thing”. Keep horizontal ellipsis for long labels.
 

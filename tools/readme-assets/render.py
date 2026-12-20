@@ -2,7 +2,7 @@
 """
 Reproducible README asset renderer for Pi for Android.
 
-Uses the repository's own bundled fonts (IBM Plex Sans SC, JetBrains Mono),
+Uses the repository's own bundled fonts (IBM Plex Sans, JetBrains Mono),
 offline MathJax 4.1.3, and offline Mermaid 12.2.0 inside headless Chromium
 to generate all static WebP galleries and the 16-second chat demo GIF/MP4.
 

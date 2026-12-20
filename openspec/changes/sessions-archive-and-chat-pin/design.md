@@ -115,7 +115,7 @@ Also register search keywords in `SettingsHome.kt` (`archive`, `auto-archive`, `
 Reproduce the reported clipping in ChatTopBar.kt and ChatComposer.kt. Compare the same font and size against unconstrained text to distinguish line trimming from parent clipping or field scrolling. Inspect PiTheme.piPrecise's centered Trim.Both metrics and actual height constraints; do not assume either is the cause. Adjust only affected styles or containers. Treat 56dp as a target, not a hard cap. Preserve transcript metrics, cursor visibility, wrapping and horizontal ellipsis.
 
 ### D11. Proportional apostrophes in Plex contractions
-The bundled Plex Sans SC fonts give U+2019 a default advance of 1000/1000 em in all four weights versus 254/1000 em for U+0027 in Regular. Compare shaped output on Android before choosing a proportional glyph or style for Latin contractions. Scope to display, not string replacement or global tracking. Preserve Chinese quotation marks, code, selection offsets and copied Unicode. Check streaming boundaries after the apostrophe.
+The bundled Plex Sans SC fonts give U+2019 a default advance of 1000/1000 em in all four weights versus 254/1000 em for U+0027 in Regular. Use unmodified standard IBM Plex Sans static TTFs for the existing sans preference (400/500/600/700), with Android system fallback for missing Chinese glyphs. Shared punctuation follows standard Plex metrics. No text substitution, tracking changes or code font changes.
 
 ## Verification Plan
 - Unit tests: `ArchivedSessionsStoreTest.kt` (pure helpers + persistence encoding/decoding + cutoff & exemptions + roll-up) and active-session key resolver tests.

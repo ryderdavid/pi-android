@@ -779,13 +779,13 @@ private fun buildSettings(zh: Boolean): List<PiSetting> {
         PiSetting(
             key = "app.appearance.proseFont",
             title = t("全局字体", "App Font"),
-            description = t("统一控制全 App 界面与对话正文，内置真实中英多字重：IBM Plex 黑体、思源宋体、霞鹜文楷，或跟随系统字体。", "Unified UI & chat reading font with native CJK+Latin multi-weight cuts: IBM Plex Sans SC, Source Han Serif, LXGW WenKai, or System."),
+            description = t("统一设置界面与对话正文字体。IBM Plex Sans 使用系统字体显示中文。", "Set the font for the interface and chat. IBM Plex Sans uses the system font for Chinese."),
             kind = PiRowKind.Value,
             group = G_APPEARANCE,
             section = t("外观", "Appearance"),
             defaultValue = str("sans"),
             options = choices(
-                "sans" to t("IBM Plex 黑体（默认 · 4 字重）", "IBM Plex Sans SC (default · 4 weights)"),
+                "sans" to t("IBM Plex Sans（默认 · 4 字重）", "IBM Plex Sans (default · 4 weights)"),
                 "serif" to t("思源宋体（书卷衬线 · 双字重）", "Source Han Serif (editorial · 2 weights)"),
                 "kai" to t("霞鹜文楷（温润楷体 · 双字重）", "LXGW WenKai (humanist kai · 2 weights)"),
                 "system" to t("跟随系统（ROM 原生字体）", "System (device native)"),

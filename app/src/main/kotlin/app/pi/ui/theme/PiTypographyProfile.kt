@@ -24,7 +24,7 @@ data class PiHeading(val sizeSp: Int, val lineHeightSp: Int)
  *    `app.appearance.typography`): drives the entire vertical baseline rhythm (prose & code line
  *    height ratios, paragraph gaps, list spacing, heading top spacing, and message turn gaps)
  *    harmonically — never altering font sizes or silently dropping out-of-band steps.
- * 3. Unified whole-app font pairing: [proseFont] (`sans`[IBM Plex Sans SC] / `serif`[Source Han
+ * 3. Unified whole-app font pairing: [proseFont] (`sans`[IBM Plex Sans] / `serif`[Source Han
  *    Serif CN] / `kai`[LXGW WenKai] / `system`), [codeFont] (`jetbrains` / `geist_mono`), and
  *    [codeLigatures].
  */
@@ -66,7 +66,7 @@ data class PiTypographyProfile(
     val blockSpacing: Dp,
     /** Gentle UI chrome offset in `sp` (`-1..+2`), keeping buttons/labels legible at all text sizes. */
     val fontSizeOffsetSp: Int,
-    /** Whole-app UI & reading font: `sans` (IBM Plex Sans SC), `serif` (Source Han Serif CN), `kai` (LXGW WenKai), or `system`. */
+    /** Whole-app UI & reading font: `sans` (IBM Plex Sans), `serif` (Source Han Serif CN), `kai` (LXGW WenKai), or `system`. */
     val proseFont: String = FONT_SANS,
     /** Code, diff, terminal, and TUI monospace font: `jetbrains` or `geist_mono`. */
     val codeFont: String = CODE_JETBRAINS,
@@ -399,7 +399,7 @@ data class PiTypographyProfile(
             )
         }
 
-        /** 16sp prose at comfortable editorial density with IBM Plex Sans SC + JetBrains Mono. */
+        /** 16sp prose at comfortable editorial density with IBM Plex Sans + JetBrains Mono. */
         val Default: PiTypographyProfile = build()
     }
 }

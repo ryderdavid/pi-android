@@ -2,13 +2,11 @@
 """Build GB2312 + everyday-hanzi + Latin subsets for Pi Android's CJK+Latin app fonts.
 
 Generates:
-  1. IBM Plex Sans SC (OFL-1.1, 4 real static weights: Regular 400 / Medium 500 / SemiBold 600 / Bold 700)
-     -> app/src/main/res/font/plex_sans_sc_{regular,medium,semibold,bold}.ttf
-  2. LXGW WenKai (OFL-1.1, 2 real static weights: Regular 400 / Medium 500)
+  LXGW WenKai (OFL-1.1, 2 real static weights: Regular 400 / Medium 500)
      -> app/src/main/res/font/lxgw_wenkai_{regular,medium}.ttf
 
 OFL §3 compliance:
-  Subsetting produces Modified Versions, so Reserved Font Names ("Plex", "LXGW", "霞鹜", "霞鶩",
+  Subsetting produces Modified Versions, so Reserved Font Names ("LXGW", "霞鹜", "霞鶩",
   "落霞孤鹜", "落霞孤鶩") are stripped from the `name` table (family / full / PostScript / unique ID)
   while preserving copyright (0), trademark (7), license (13), and license URL (14) verbatim.
 """
@@ -28,10 +26,6 @@ CARET = 0x258D  # ▍ streaming caret
 
 SPECS = [
     # (input filename, output filename, wght, family, postscript, version, reserved_tokens)
-    ("IBMPlexSansSC-Regular.ttf", "plex_sans_sc_regular.ttf", 400, "Pi Studio Sans", "PiStudioSans-Regular", "1.1.0-subset", ("plex",)),
-    ("IBMPlexSansSC-Medium.ttf", "plex_sans_sc_medium.ttf", 500, "Pi Studio Sans Medium", "PiStudioSans-Medium", "1.1.0-subset", ("plex",)),
-    ("IBMPlexSansSC-SemiBold.ttf", "plex_sans_sc_semibold.ttf", 600, "Pi Studio Sans SemiBold", "PiStudioSans-SemiBold", "1.1.0-subset", ("plex",)),
-    ("IBMPlexSansSC-Bold.ttf", "plex_sans_sc_bold.ttf", 700, "Pi Studio Sans Bold", "PiStudioSans-Bold", "1.1.0-subset", ("plex",)),
     ("LXGWWenKai-Regular.ttf", "lxgw_wenkai_regular.ttf", 400, "Pi Studio Kai", "PiStudioKai-Regular", "1.530-subset", ("lxgw", "霞鹜", "霞鶩", "落霞孤鹜", "落霞孤鶩")),
     ("LXGWWenKai-Medium.ttf", "lxgw_wenkai_medium.ttf", 500, "Pi Studio Kai Medium", "PiStudioKai-Medium", "1.530-subset", ("lxgw", "霞鹜", "霞鶩", "落霞孤鹜", "落霞孤鶩")),
 ]
@@ -119,7 +113,7 @@ def build_all(src_dir, out_dir):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--src", required=True, help="Directory with IBMPlexSansSC-*.ttf and LXGWWenKai-*.ttf")
+    parser.add_argument("--src", required=True, help="Directory with LXGWWenKai-*.ttf")
     parser.add_argument("--out", default=DEFAULT_OUT, help="Output res/font directory")
     args = parser.parse_args()
     build_all(args.src, args.out)
