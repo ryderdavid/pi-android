@@ -1462,16 +1462,23 @@ private fun PinnedSessionsSection(
     val baseSurface = MaterialTheme.colorScheme.surfaceContainerLow
     val cardBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.42f else 0.62f)
     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.34f else 0.48f)
+    val hasActive = entries.any { e -> e.summary.isCurrent || (activeFile != null && e.summary.file.name == activeFile) }
+    val railColor = if (hasActive) {
+        accent.copy(alpha = if (isDark) 0.36f else 0.28f)
+    } else {
+        palette.borderMuted.copy(alpha = if (isDark) 0.55f else 0.65f)
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = PiSettingsMetrics.pageHorizontal)
-            .padding(bottom = 10.dp),
+            .padding(bottom = if (collapsed) 4.dp else 6.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = PiSettingsMetrics.pageHorizontal)
+                .padding(bottom = 6.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .piClickable(
                     onClickLabel = if (collapsed) tr("展开置顶", "Expand pinned") else tr("收起置顶", "Collapse pinned"),
@@ -1479,20 +1486,48 @@ private fun PinnedSessionsSection(
                     haptic = PiHaptic.Tick,
                     onClick = onToggle,
                 )
-                .padding(horizontal = 4.dp, vertical = 5.dp),
+                .padding(horizontal = 4.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            PiIcon(
-                icon = PiIcons.Pin,
-                size = PiIconSize.Inline,
-                tint = palette.muted,
-                contentDescription = null,
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(
+                        if (hasActive) {
+                            accent.copy(alpha = if (isDark) 0.18f else 0.12f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                PiIcon(
+                    icon = PiIcons.Pin,
+                    size = PiIconSize.Inline,
+                    tint = if (hasActive) accent else palette.muted,
+                    contentDescription = null,
+                )
+            }
+            Text(
+                text = tr("置顶会话", "Pinned"),
+                modifier = Modifier.weight(1f),
+                style = PiType.rowTitle.copy(
+                    fontSize = 13.5.sp,
+                    fontWeight = if (hasActive) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+                color = if (hasActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = tr("置顶会话 · ${entries.size}", "Pinned · ${entries.size}"),
-                modifier = Modifier.weight(1f),
-                style = PiType.label.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp),
+                text = "${entries.size}",
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f))
+                    .padding(horizontal = 7.dp, vertical = 1.5.dp),
+                style = PiType.monoSmall.copy(fontFeatureSettings = "tnum"),
                 color = palette.muted,
                 maxLines = 1,
             )
@@ -1505,18 +1540,24 @@ private fun PinnedSessionsSection(
             )
         }
         if (!collapsed) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp)
-                    .piSurface(
-                        depth = PiDepth.Card,
-                        shape = SESSION_CARD_SHAPE,
-                        containerColor = baseSurface,
-                        borderColor = cardBorder,
-                        borderWidth = PiSpacing.hairlineThin,
-                    ),
+                    .sessionFolderRail(railColor, last = true)
+                    .padding(start = SESSION_FOLDER_CARD_START, end = PiSettingsMetrics.pageHorizontal)
+                    .padding(bottom = 8.dp),
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .piSurface(
+                            depth = PiDepth.Card,
+                            shape = SESSION_CARD_SHAPE,
+                            containerColor = baseSurface,
+                            borderColor = cardBorder,
+                            borderWidth = PiSpacing.hairlineThin,
+                        ),
+                ) {
                 entries.forEachIndexed { index, entry ->
                     if (index > 0) {
                         Box(
@@ -1645,6 +1686,7 @@ private fun PinnedSessionsSection(
                         }
                     }
                 }
+            }
             }
         }
     }
