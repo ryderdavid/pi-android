@@ -3,9 +3,11 @@ package app.pi.ui.genui
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,20 +60,33 @@ internal fun GenComparisonBlock(block: GenBlock.Comparison, modifier: Modifier, 
     val hasFooter = recommended != null || block.note != null || block.sources.isNotEmpty()
     val footer: (@Composable RowScope.() -> Unit)? = if (!hasFooter) null else ({
         val pickName = recommended?.let { block.columns.getOrNull(it) }
-        if (pickName != null) {
-            GenTag(
-                text = tr("推荐 · $pickName", "Recommended · $pickName"),
-                color = palette.accent,
-                background = palette.selectedBg,
-            )
-        }
         val note = block.note
-        if (note != null) {
-            GenFooterText(note, Modifier.weight(1f))
-        } else {
-            Spacer(Modifier.weight(1f))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(PiSpacing.small),
+        ) {
+            if (pickName != null || block.sources.isNotEmpty()) {
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
+                    verticalArrangement = Arrangement.spacedBy(PiSpacing.tiny),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (pickName != null) {
+                        GenTag(
+                            text = tr("推荐 · $pickName", "Recommended · $pickName"),
+                            color = palette.accent,
+                            background = palette.selectedBg,
+                        )
+                    }
+                    GenCitations(block.sources)
+                }
+            }
+            if (note != null) {
+                GenFooterText(note, Modifier.fillMaxWidth())
+            }
         }
-        GenCitations(block.sources)
     })
     GenBlockCard(
         glyph = GenGlyphs.Comparison,

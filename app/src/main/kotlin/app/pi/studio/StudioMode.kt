@@ -186,10 +186,15 @@ internal fun StudioWelcomeFolder() {
         }
     }
     // Both rows are always laid out in one box, so the greeting does not jump when the bulb is
-    // toggled: Idea mode shows conversation starters, otherwise the folders used most recently.
-    val recents = remember(current, state.boot) {
-        (listOf(SCRATCH_WORKSPACE) + settings.recentCodeWorkspaces).filter { it != current }.distinct().take(4)
+    // toggled: Idea mode shows conversation starters, otherwise pinned and recent folders.
+    LaunchedEffect(context) { PinnedFoldersStore.ensureLoaded(context) }
+    val pinnedKeys = PinnedFoldersStore.keys
+    val pinnedSet = remember(pinnedKeys) { pinnedKeys.toSet() }
+    val recents = remember(current, state.boot, pinnedKeys) {
+        welcomeQuickFolders(current, pinnedKeys, settings.recentCodeWorkspaces, limit = 4)
     }
+    val hasPinnedQuick = remember(recents, pinnedSet) { recents.any { it in pinnedSet } }
+    val hasOtherQuick = remember(recents, pinnedSet) { recents.any { it !in pinnedSet } }
     val startersAlpha by androidx.compose.animation.core.animateFloatAsState(if (idea) 1f else 0f, label = "starters")
     Spacer(Modifier.height(12.dp))
     Box(Modifier.heightIn(min = 72.dp), contentAlignment = Alignment.TopCenter) {
@@ -218,12 +223,22 @@ internal fun StudioWelcomeFolder() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(tr("最近使用的文件夹", "Recent folders"), style = PiType.caption, color = palette.muted)
+            val quickHeading = when {
+                hasPinnedQuick && hasOtherQuick -> tr("已置顶与最近", "Pinned & recent")
+                hasPinnedQuick -> tr("已置顶的文件夹", "Pinned folders")
+                else -> tr("最近使用的文件夹", "Recent folders")
+            }
+            Text(quickHeading, style = PiType.caption, color = palette.muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 recents.forEach { workspace ->
+                    val icon = when {
+                        workspace in pinnedSet -> PiIcons.Pin
+                        workspace == SCRATCH_WORKSPACE -> PiIcons.Lightbulb
+                        else -> PiIcons.Folder
+                    }
                     PiChip(projectLabel(workspace), { open(workspace) },
-                        leadingIcon = if (workspace == SCRATCH_WORKSPACE) PiIcons.Lightbulb else PiIcons.Folder, enabled = enabled)
+                        leadingIcon = icon, enabled = enabled)
                 }
             }
         }

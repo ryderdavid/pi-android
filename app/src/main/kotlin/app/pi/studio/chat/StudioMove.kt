@@ -2,6 +2,7 @@ package app.pi.studio.chat
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -9,12 +10,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import app.pi.i18n.tr
@@ -22,11 +28,18 @@ import app.pi.protocol.Notice
 import app.pi.remote.RemoteTailscaleTransport
 import app.pi.remote.StudioHttpException
 import app.pi.remote.Workspace
+import app.pi.studio.FolderPinButton
+import app.pi.studio.PinnedFolderHeader
+import app.pi.studio.PinnedFoldersStore
 import app.pi.studio.SCRATCH_WORKSPACE
 import app.pi.studio.projectLabel
+import app.pi.studio.resolvePinnedFolders
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.components.PiCardGroupPosition
 import app.pi.ui.components.PiCardGroupRow
+import app.pi.ui.components.PiIcon
+import app.pi.ui.components.PiIconSize
+import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiSearchField
 import app.pi.ui.components.PiSheet
 import app.pi.ui.components.PiSpinner
@@ -104,6 +117,10 @@ internal object StudioMoveRequests {
 @Composable
 internal fun StudioMoveSheet(session: PiSessionViewModel, targets: StudioMoveTargets?, onDismiss: () -> Unit) {
     val palette = PiTheme.palette
+    val context = LocalContext.current
+    LaunchedEffect(context) { PinnedFoldersStore.ensureLoaded(context) }
+    val pinnedKeys = PinnedFoldersStore.keys
+    val pinnedSet = remember(pinnedKeys) { pinnedKeys.toSet() }
     var filter by remember { mutableStateOf("") }
     PiSheet(onDismiss = onDismiss) {
         Column(
@@ -128,14 +145,53 @@ internal fun StudioMoveSheet(session: PiSessionViewModel, targets: StudioMoveTar
             }
             PiSearchField(filter, { filter = it }, tr("查找项目", "Find a project"), Modifier.fillMaxWidth())
             val matches = targets.all.filter { it.name.contains(filter, ignoreCase = true) }
+            val pinnedMatches = remember(pinnedKeys, matches, filter) {
+                if (filter.isNotBlank()) emptyList()
+                else resolvePinnedFolders(pinnedKeys, matches) { it.id }
+            }
             if (matches.isEmpty()) Text(tr("没有匹配的项目", "No matching projects"), style = PiType.caption, color = palette.muted)
+            if (pinnedMatches.isNotEmpty()) {
+                PinnedFolderHeader(pinnedMatches.size)
+                Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.composerChipGap)) {
+                    pinnedMatches.forEachIndexed { index, workspace ->
+                        PiCardGroupRow(PiCardGroupPosition.of(index, pinnedMatches.size), Modifier.fillMaxWidth(), onClick = {
+                            onDismiss()
+                            session.moveStudioConversation(workspace.id)
+                        }) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                PiIcon(PiIcons.Folder, size = PiIconSize.Inline, tint = palette.muted, contentDescription = null)
+                                Text(workspace.name, modifier = Modifier.weight(1f), style = PiType.rowTitle, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                FolderPinButton(pinned = true, onToggle = { PinnedFoldersStore.toggle(context, workspace.id) })
+                            }
+                        }
+                    }
+                }
+                Text(
+                    tr("所有项目", "All projects"),
+                    modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                    style = PiTheme.text.meta.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.muted,
+                )
+            }
             Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.composerChipGap)) {
                 matches.forEachIndexed { index, workspace ->
                     PiCardGroupRow(PiCardGroupPosition.of(index, matches.size), Modifier.fillMaxWidth(), onClick = {
                         onDismiss()
                         session.moveStudioConversation(workspace.id)
                     }) {
-                        Text(workspace.name, style = PiType.rowTitle, color = palette.text)
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            PiIcon(PiIcons.Folder, size = PiIconSize.Inline, tint = palette.muted, contentDescription = null)
+                            Text(workspace.name, modifier = Modifier.weight(1f), style = PiType.rowTitle, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            FolderPinButton(pinned = workspace.id in pinnedSet, onToggle = { PinnedFoldersStore.toggle(context, workspace.id) })
+                        }
                     }
                 }
             }

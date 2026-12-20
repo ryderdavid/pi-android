@@ -42,6 +42,10 @@ import app.pi.protocol.ToolDiff
 import app.pi.protocol.TranscriptItem
 import app.pi.runtime.WorkspaceChoice
 import app.pi.runtime.WorkspaceStore
+import app.pi.studio.FolderPinButton
+import app.pi.studio.PinnedFoldersStore
+import app.pi.studio.localFolderPinKey
+import app.pi.studio.resolvePinnedFolders
 import app.pi.ui.blocks.DiffBlock
 import app.pi.ui.components.PiAutoFocus
 import app.pi.ui.components.PiDepth
@@ -116,6 +120,10 @@ internal fun WorkspaceRootSheet(
         onClose = onClose,
         maxBodyHeight = ROOT_SHEET_BODY_MAX,
     ) {
+        val context = LocalContext.current
+        LaunchedEffect(context) { PinnedFoldersStore.ensureLoaded(context) }
+        val pinnedKeys = PinnedFoldersStore.keys
+        val pinnedSet = remember(pinnedKeys) { pinnedKeys.toSet() }
         var projectQuery by remember { mutableStateOf("") }
         val filteredEntries = remember(entries, projectQuery) {
             val q = projectQuery.trim()
@@ -162,6 +170,8 @@ internal fun WorkspaceRootSheet(
         // 一行项目：当前与其它共用同一份画法。
         val entryRow: @Composable (WorkspaceStore.Entry) -> Unit = { item ->
             val pathMeta = app.pi.runtime.GuestWorkspacePath.shortenForDisplay(item.guestPath)
+            val pinKey = localFolderPinKey(item.name)
+            val isPinned = pinKey in pinnedSet
             WsRow(
                 title = item.displayName,
                 mono = false,
@@ -197,16 +207,40 @@ internal fun WorkspaceRootSheet(
                 },
                 meta = pathMeta,
                 metaMono = true,
-                trail = { WsMoreButton(onClick = { onMenu(item) }) },
+                trail = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        FolderPinButton(
+                            pinned = isPinned,
+                            onToggle = { PinnedFoldersStore.toggle(context, pinKey) },
+                        )
+                        WsMoreButton(onClick = { onMenu(item) })
+                    }
+                },
                 onClick = { onPick(item) },
             )
         }
-        // 「当前」与「其它」分成两段：当前那一个单独成卡、不再混在列表里靠颜色认。
+        // 「当前」「已置顶」「其它」分段展示，搜索时隐藏置顶分段避免重复。
         val current = remember(filteredEntries) { filteredEntries.firstOrNull { it.isCurrent } }
         val others = remember(filteredEntries) { filteredEntries.filter { !it.isCurrent } }
+        val pinnedOthers = remember(pinnedKeys, others, projectQuery) {
+            if (projectQuery.isNotBlank()) emptyList()
+            else resolvePinnedFolders(pinnedKeys, others) { localFolderPinKey(it.name) }
+        }
         if (current != null) {
             WsSectionHeader(label = tr("当前", "Current"))
             WsCard { entryRow(current) }
+        }
+        if (pinnedOthers.isNotEmpty()) {
+            WsSectionHeader(label = tr("已置顶", "Pinned"), count = "${pinnedOthers.size}")
+            WsCard {
+                pinnedOthers.forEachIndexed { index, item ->
+                    if (index > 0) WsHairline(startInset = WsIconHairlineStart)
+                    entryRow(item)
+                }
+            }
         }
         if (others.isNotEmpty()) {
             WsSectionHeader(label = tr("其它项目", "Other Projects"), count = "${others.size}")

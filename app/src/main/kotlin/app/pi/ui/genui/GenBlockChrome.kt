@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -270,12 +272,16 @@ internal fun GenFooterText(text: String, modifier: Modifier = Modifier) {
  * radius 6). Each opens that source through [GenUiHost.openCitation]. The tag stays
  * the board's size; the tap area around it is 32dp so a footer does not grow to 48.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GenCitations(numbers: List<Int>, modifier: Modifier = Modifier) {
     if (numbers.isEmpty()) return
     val host = LocalGenUiHost.current
     val palette = PiTheme.palette
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(
+        modifier = modifier,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         numbers.forEach { n ->
             val label = tr("来源 $n", "Source $n")
             Box(
