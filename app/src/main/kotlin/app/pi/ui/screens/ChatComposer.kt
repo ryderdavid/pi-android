@@ -120,6 +120,7 @@ import app.pi.ui.components.piInteractiveSurface
 import app.pi.ui.components.piFloatingCapsuleShadow
 import app.pi.ui.components.piAccentOrb
 import app.pi.ui.components.piCeramicSurface
+import app.pi.ui.theme.PiContrast
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
@@ -290,19 +291,23 @@ internal fun Composer(
     }
     val textFocusRequester = remember { FocusRequester() }
     var focusAfterExpand by remember { mutableStateOf(false) }
-    val monoblockBase = remember(elevatedBase, palette.cardBg, isDark) {
+    // Light themes share the header capsule's surface: mixing in white bleaches the paper tint.
+    val monoblockBase = remember(elevatedBase, isDark) {
         if (isDark) {
             lerp(elevatedBase, Color.White, 0.025f)
         } else {
-            lerp(elevatedBase, Color.White, 0.32f)
+            elevatedBase
         }
     }
 
+    val paperSheen = remember(palette.pageBg) {
+        PiContrast.mixOklab(Color.White, palette.pageBg, 0.30f).copy(alpha = 0.55f)
+    }
     val crownTint = when {
         isBash -> palette.bashMode.copy(alpha = if (isDark) 0.09f else 0.06f)
         focused -> palette.accent.copy(alpha = if (isDark) 0.07f else 0.045f)
         isDark -> Color.White.copy(alpha = 0.045f)
-        else -> Color.White.copy(alpha = 0.55f)
+        else -> paperSheen
     }
 
     Box(
