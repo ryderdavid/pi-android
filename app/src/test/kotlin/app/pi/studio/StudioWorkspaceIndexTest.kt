@@ -23,6 +23,17 @@ class StudioWorkspaceIndexTest {
         ),
     )
 
+    @Test fun previousRootsMatchOnlyTheExactWorkspace() {
+        val moved = StudioWorkspaceIndex(listOf(
+            Workspace("repo:app", "app", "/Volumes/Drive/Code/app", listOf("/old/app", "/older/app")),
+        ))
+        assertEquals("repo:app", moved.workspaceFor("/old/app"))
+        assertEquals("app", moved.nameFor("/older/app"))
+        assertNull(moved.workspaceFor("/old/app/sub"))
+        assertNull(moved.workspaceFor("/elsewhere/app"))
+        assertEquals(SCRATCH_WORKSPACE, moved.workspaceFor("/old/app", scratchFile = true))
+    }
+
     @Test fun exactFolderMatches() {
         assertEquals("repo:pi-android", index.workspaceFor("/Users/r/Code/pi-android"))
         assertEquals("worktree:pi-android:dock", index.workspaceFor("/Users/r/Code/pi-android/.worktrees/dock"))

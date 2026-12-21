@@ -54,6 +54,7 @@ internal fun drawerSessionGroups(
         labels = labels,
         activeFile = activeFile,
         withEmptyCurrent = unfiltered,
+        studioIndex = if (studioActive) studioIndex else null,
         projectSort = projectSort,
     )
     if (!studioActive) return groups

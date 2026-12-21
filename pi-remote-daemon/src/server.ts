@@ -1,4 +1,5 @@
 import type { PreviousSessions, LiveSession } from './previous-sessions.ts'
+import {checkedFolder, codeChange, codeFolders} from './code-folder.ts'
 import Fastify from 'fastify'
 import websocket from '@fastify/websocket'
 import { registerHandoff, worktreeRoot, preparedProjects, projectRecord } from './handoff.ts'
@@ -93,8 +94,11 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   const app = Fastify({logger:false,bodyLimit:65536})
   if(config.chatImplementation!=='builtin'||config.chatPackagePath)
     console.warn('chatImplementation and chatPackagePath are retired and ignored: every session loads Idea mode')
+  const code=await codeFolders(config)
   await loadChatFolder(config)
   const sessions = new Map<string,Session>()
+  let rootGeneration=0
+  let changingScratch=false
   const metrics = new IdeaMetricsTracker()
   // Session IDs reserved by a handoff, per workspace, in the order they were confirmed.
   const reservations = new Map<string,string[]>()
@@ -122,7 +126,10 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     }))
     workspaces.unshift({name:'Scratch',id:SCRATCH,path:await workspace(config,SCRATCH).catch(()=>config.knowledgeRoot)})
     workspaces.push(...await preparedProjects(config))
-    return {workspaces}
+    return {workspaces:workspaces.map(item=>{
+      const aliases=item.id===SCRATCH?[]:code.aliases(item.path)
+      return aliases.length?{...item,aliases}:item
+    })}
   })
   app.get('/api/v1/workspaces/:id/files',async req=>{
     const {id}=idSchema.parse(req.params)
@@ -189,7 +196,9 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
         const head=Buffer.alloc(8192)
         const {bytesRead}=await handle.read(head,0,8192,0)
         const header=JSON.parse(head.subarray(0,bytesRead).toString('utf8').split('\n')[0])
-        if(typeof header.cwd!=='string'||await realpath(header.cwd).catch(()=>header.cwd)!==cwd)throw fail(409)
+        if(typeof header.cwd!=='string')throw fail(409)
+        // Old paths are labels only. Never resolve a historical root to select the new workspace.
+        if(!code.aliases(cwd).includes(header.cwd)&&await realpath(header.cwd).catch(()=>header.cwd)!==cwd)throw fail(409)
       } finally { await handle.close() }
     }
     return real
@@ -198,7 +207,12 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   app.post('/api/v1/sessions',async req=>{
     const {workspaceId,sessionId,sessionFile}=z.object({workspaceId:z.string(),sessionId:z.string().optional(),
       sessionFile:z.string().min(1).max(4096).optional()}).strict().parse(req.body)
+    const generation=rootGeneration
     const cwd=await workspace(config,workspaceId)
+    const startHere=()=>{
+      if(generation!==rootGeneration)throw fail(409)
+      return start(workspaceId,cwd)
+    }
     let session: Session
     const queue=reservations.get(workspaceId)??[]
     // A client opening a reserved session names it, so two handoffs into one workspace never swap.
@@ -211,7 +225,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
         if(!s.closed&&s.workspace===workspaceId&&await sameFile(s.sessionFile,file))return {sessionId:s.id,active:true,headSeq:s.replay.head}
       for(const s of (previous?await previous.list():null)??[])
         if(s.workspaceId===workspaceId&&await sameFile(s.sessionFile,file))return {sessionId:s.sessionId,active:true,headSeq:Number.MAX_SAFE_INTEGER}
-      session=start(workspaceId,cwd)
+      session=startHere()
       sessions.set(session.id,session)
       try { await session.openFile(file) } catch { session.stop(); sessions.delete(session.id); throw fail(502) }
       return {sessionId:session.id,active:true,headSeq:session.replay.head}
@@ -221,7 +235,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       session=requireSession(sessionId)
       if(session.cwd!==cwd || session.workspace!==workspaceId)throw fail(409)
     } else {
-      session=start(workspaceId,cwd)
+      session=startHere()
       // Older clients open without a session ID and get the earliest reservation.
       const id=reserved??queue[0]
       if(id){ session.id=id; queue.splice(queue.indexOf(id),1); if(!queue.length)reservations.delete(workspaceId) }
@@ -398,11 +412,38 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     return listChanges({lookup:()=>undefined,ownedElsewhere:async()=>false,reserve,openspecCli:config.openspecCli,
       workspace:async id=>{if(!id.startsWith('repo:')&&!id.startsWith('worktree:'))throw fail(403);return workspace(config,id)}},workspaceId)
   })
+  const currentCode=()=>({folder:config.codeRoot})
+  app.get('/api/v1/control/code',async()=>currentCode())
+  app.post('/api/v1/control/code',async req=>{
+    const {folder,expected}=codeChange.parse(req.body)
+    if(expected!==config.codeRoot)throw fail(409)
+    const scratch=chatFolders.get(config)
+    let next:string
+    try {
+      next=await checkedFolder(folder)
+      if(scratch&&!(await stat(await confined(next,scratch))).isDirectory())throw fail(400)
+    } catch { throw fail(400) }
+    if(next===config.codeRoot)return currentCode()
+    const commit=await code.prepare(next)
+    if(expected!==config.codeRoot||changingScratch||scratch!==chatFolders.get(config))throw fail(409)
+    for(const session of sessions.values()){
+      if(session.running||session.terminals.size||session.frozen)throw fail(409)
+    }
+    commit()
+    rootGeneration++
+    for(const session of sessions.values())session.stop()
+    sessions.clear()
+    reservations.clear()
+    return currentCode()
+  })
   app.get('/api/v1/control/chat',async()=>({folder:chatFolders.get(config)??''}))
   app.post('/api/v1/control/chat',async req=>{
     const parsed=z.object({folder:z.union([z.literal(''),chatFolderSchema])}).strict().safeParse(req.body)
     if(!parsed.success)throw fail(400)
+    if(changingScratch)throw fail(409)
+    changingScratch=true
     try { await saveChatFolder(config,parsed.data.folder) } catch { throw fail(400) }
+    finally { changingScratch=false }
     // A live Scratch host runs in the old folder; the next attach starts one in the new folder.
     for(const session of [...sessions.values()]) if(session.workspace===SCRATCH){session.stop();sessions.delete(session.id)}
     return {folder:chatFolders.get(config)??''}

@@ -15,7 +15,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.MediaType.Companion.toMediaType
 
 internal fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
-data class Workspace(val id: String, val name: String, val path: String)
+data class Workspace(val id: String, val name: String, val path: String, val aliases: List<String> = emptyList())
 
 /** A session process live on the Mac, from `GET /api/v1/sessions`. */
 data class LiveSession(val id: String, val workspace: String, val sessionFile: String?, val running: Boolean)
@@ -102,7 +102,8 @@ class StudioApi internal constructor(
     fun branch(workspace: String) = execute(request("api","v1","workspaces",workspace,"branch")).text("branch")
     fun workspaces() = execute(request("api","v1","workspaces")).getValue("workspaces").jsonArray.map {
         val row = it.jsonObject
-        Workspace(row.text("id"),row.text("name"),row.text("path"))
+        Workspace(row.text("id"),row.text("name"),row.text("path"),
+            row["aliases"]?.jsonArray?.map { alias -> alias.jsonPrimitive.content }.orEmpty())
     }
     fun session(workspace: String, existing: String? = null): String = open(workspace, existing).id
     /** Opens [existing] on the daemon, or a new session, and reports how far its host has got. */

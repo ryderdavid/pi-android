@@ -2,8 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {once} from 'node:events'
-import {mkdtemp,mkdir,rm,writeFile,realpath} from 'node:fs/promises'
-import {tmpdir} from 'node:os'
+import {mkdtemp,mkdir,rm,writeFile,realpath,readFile,symlink,stat} from 'node:fs/promises'
+import {tmpdir,homedir} from 'node:os'
 import {join} from 'node:path'
 import {WebSocket} from 'ws'
 import {schema} from '../src/config.ts'
@@ -97,6 +97,70 @@ test('authenticated health counts live assistant messages and client errors by b
     off:{turns:1,piUiByType:{chart:1},a2uiByComponent:{},markdownTables:1,a2uiErrors:1},
   })
   for(const value of ['private-',project.sessionId,scratch.sessionId,'repo:reader'])assert.ok(!health.body.includes(value))
+})
+
+test('confirmed code moves survive restart and open the original conversation in the new project', {timeout:60000}, async t=>{
+  const {root,config,conversation,headers,cleanup}=await setup(t)
+  const base=await realpath(await mkdtemp(join(homedir(),'.studio-test-')))
+  cleanup.push(()=>rm(base,{recursive:true,force:true}))
+  const first=join(base,'First'),last=join(base,'New Code')
+  await mkdir(first)
+  await mkdir(join(last,'reader'),{recursive:true})
+  await symlink(homedir(),join(base,'escape'))
+  const file=await conversation(join(root,'reader'))
+  const original=await readFile(file,'utf8')
+  const url='/api/v1/control/code'
+  const app=await buildServer(config)
+  cleanup.push(()=>app.close())
+  const save=(folder:string,expected=root,confirmed=true)=>app.inject({method:'POST',url,headers,payload:{folder,expected,confirmed}})
+  assert.equal((await app.inject({url})).statusCode,401)
+  assert.equal((await app.inject({url,headers})).json().folder,root)
+  for(const bad of ['/',homedir(),'/Volumes','relative',join(base,'missing'),join(base,'escape'),file,root]){
+    assert.equal((await save(bad)).statusCode,400,bad)
+  }
+  assert.equal((await save(first,root,false)).statusCode,400)
+  assert.equal(config.codeRoot,root)
+  const chat=(folder:string)=>app.inject({method:'POST',url:'/api/v1/control/chat',headers,payload:{folder}})
+  assert.equal((await chat('Notes')).statusCode,200)
+  await symlink(root,join(first,'Notes'))
+  assert.equal((await save(first)).statusCode,400)
+  assert.equal((await chat('')).statusCode,200)
+  const attach=t.mock.method(Session.prototype,'attach')
+  const live=await app.inject({method:'POST',url:'/api/v1/sessions',headers,payload:{workspaceId:'repo:reader'}})
+  const ws=await app.injectWS('/ws/v1/sessions/'+live.json().sessionId,{headers})
+  cleanup.push(()=>ws.terminate())
+  const session=attach.mock.calls.at(-1)!.this as Session
+  session.running=true
+  assert.equal((await save(first)).statusCode,409)
+  assert.equal(session.closed,false)
+  session.running=false
+  assert.equal((await save(first)).statusCode,200)
+  assert.equal(session.closed,true)
+  assert.equal((await save(last)).statusCode,409)
+  assert.equal((await save(last,first)).statusCode,200)
+  assert.equal((await stat(join(config.agentDir,'pi-studio-code.json'))).mode&0o777,0o600)
+  const fresh=await buildServer({...config,codeRoot:root})
+  cleanup.push(()=>fresh.close())
+  assert.equal((await fresh.inject({url,headers})).json().folder,last)
+  const rows=(await fresh.inject({url:'/api/v1/workspaces',headers})).json().workspaces
+  assert.deepEqual(rows.find((w:any)=>w.id==='repo:reader').aliases,[join(root,'reader'),join(first,'reader')])
+  const open=(sessionFile:string)=>fresh.inject({method:'POST',url:'/api/v1/sessions',headers,payload:{workspaceId:'repo:reader',sessionFile}})
+  assert.equal((await open(await conversation(join(root,'other')))).statusCode,409)
+  assert.equal((await open(await conversation(join(root+'-copy','reader')))).statusCode,409)
+  assert.equal(await readFile(file,'utf8'),original)
+  const opened=await open(file)
+  assert.equal(opened.statusCode,200)
+  const history=await fresh.inject({url:'/api/v1/sessions/'+opened.json().sessionId+'/history',headers})
+  assert.equal(history.json().state.cwd,join(last,'reader'))
+  const attached=await fresh.injectWS('/ws/v1/sessions/'+opened.json().sessionId,{headers})
+  cleanup.push(()=>attached.terminate())
+  const current=attach.mock.calls.at(-1)!.this as Session
+  const intermediate=await conversation(join(first,'reader'))
+  await current.request('session.switch',{sessionPath:intermediate})
+  const switched=await fresh.inject({url:'/api/v1/sessions/'+opened.json().sessionId+'/history',headers})
+  assert.equal(switched.json().state.cwd,join(last,'reader'))
+  assert.equal(switched.json().state.sessionFile,intermediate)
+  assert.ok((await readFile(file,'utf8')).startsWith(original),'SDK may append events but never rewrite history')
 })
 
 test('opening a conversation file starts one process for it, and the listing reports it', {timeout:60000}, async t=>{

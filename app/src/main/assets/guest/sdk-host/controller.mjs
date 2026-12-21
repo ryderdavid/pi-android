@@ -608,7 +608,8 @@ export class Controller {
 
   #pickSessionManager(sdk, cwd, sessionDir, sel) {
     const { SessionManager } = sdk;
-    if (typeof sel.file === "string") return SessionManager.open(sel.file, sessionDir);
+    // Studio already selected the workspace; a saved header can predate a drive move.
+    if (typeof sel.file === "string") return SessionManager.open(sel.file, sessionDir, this.cfg.studioWorkspace ? cwd : undefined);
     if (typeof sel.id === "string") {
       // pi 的 `--session-id` 语义：找得到就接着写，找不到就用这个 id 新建。
       const found = SessionManager.findById(cwd, sel.id, sessionDir);

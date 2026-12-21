@@ -374,7 +374,7 @@ export function register(reg, { controller }) {
     return withState(controller, result);
   });
   reg.add("session.switch", async (args) => {
-    const cwd = optStr(args, "cwd");
+    const cwd = optStr(args, "cwd") ?? (controller.cfg.studioWorkspace ? controller.cfg.cwd : undefined);
     const options = cwd ? { cwdOverride: checkedCwd(cwd) } : undefined;
     try {
       const result = await controller.runtime.switchSession(str(args, "sessionPath"), options);
