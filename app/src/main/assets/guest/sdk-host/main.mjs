@@ -60,6 +60,7 @@ const multi = (name) => process.argv.flatMap((v, i) => (v === `--${name}` && pro
 const cfg = {
   cwd: resolve(arg("cwd", process.cwd())),
   agentDir: resolve(arg("agent-dir", `${process.env.HOME}/.pi/agent`)),
+  studioWorkspace: process.argv.includes("--studio-workspace"),
   sessionDir: arg("session-dir", undefined),
   extraSessionDirs: multi("extra-session-dir").map((d) => resolve(d)),
   // 引擎包目录（含 dist/）。必须由启动方给，见 sdk.mjs。

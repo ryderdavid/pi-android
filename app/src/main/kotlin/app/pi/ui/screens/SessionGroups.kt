@@ -69,9 +69,13 @@ internal fun buildSessionGroups(
     activeFile: String?,
     withEmptyCurrent: Boolean,
     projectSort: ProjectGroupSort = ProjectGroupSort.Recent,
+    studioIndex: StudioWorkspaceIndex? = null,
 ): List<SessionGroup> {
     val byCwd = LinkedHashMap<String, MutableList<SessionSummary>>()
-    for (row in rows) byCwd.getOrPut(WorkspaceChoice.canonicalSessionCwd(row.cwd)) { mutableListOf() }.add(row)
+    for (row in rows) {
+        val path = if (studioIndex != null && !isScratchSessionFile(row.file)) studioIndex.currentPath(row.cwd) else null
+        byCwd.getOrPut(WorkspaceChoice.canonicalSessionCwd(path ?: row.cwd)) { mutableListOf() }.add(row)
+    }
     val groups = byCwd.map { (cwd, list) ->
         SessionGroup(
             cwd = cwd,

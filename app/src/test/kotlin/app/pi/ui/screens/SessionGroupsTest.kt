@@ -66,6 +66,16 @@ class SessionGroupsTest {
         currentIsScratch = current == scratchCwd,
     )
 
+    @Test fun movedProjectHistorySharesTheCurrentFolderGroup() {
+        val current = "$code/pi-android"
+        val moved = StudioWorkspaceIndex(listOf(projects.first().copy(aliases = listOf("/old/pi-android"))))
+        val rows = listOf(row("/old/pi-android", "before", 50), row(current, "after", 100))
+        val group = buildSessionGroups(rows, listOf(current), "/guest/projects", emptyMap(), null, true, studioIndex = moved).single()
+        assertEquals(current, group.cwd)
+        assertTrue(group.current)
+        assertEquals(rows, group.rows)
+    }
+
     @Test fun everyProjectIsAGroupCurrentFirstThenByRecentActivity() {
         val g = groups()
         assertEquals(listOf("pi-android", "BubbleKeyboard", "thought-catalog", "old-experiment"), g.map { it.label })

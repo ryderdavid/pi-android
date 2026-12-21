@@ -20,13 +20,22 @@ internal fun isScratchSessionFile(file: File): Boolean =
  * whether the currently attached engine is Scratch or a project.
  */
 internal class StudioWorkspaceIndex(workspaces: List<Workspace>) {
-    private val byPath: Map<String, Workspace> = workspaces
-        .filter { it.path.isNotBlank() }
-        .associateBy { WorkspaceChoice.canonicalSessionCwd(it.path) }
+    private val byPath = buildMap {
+        for (workspace in workspaces) for (alias in workspace.aliases) {
+            put(WorkspaceChoice.canonicalSessionCwd(alias), workspace)
+        }
+        // Current paths win over history.
+        for (workspace in workspaces) if (workspace.path.isNotBlank()) {
+            put(WorkspaceChoice.canonicalSessionCwd(workspace.path), workspace)
+        }
+    }
 
     /** The workspace id for a session in [cwd], or null when no available workspace holds it. */
     fun workspaceFor(cwd: String, scratchFile: Boolean = false): String? =
         if (scratchFile) SCRATCH_WORKSPACE else byPath[WorkspaceChoice.canonicalSessionCwd(cwd)]?.id
+
+    /** Group saved paths with the current checkout without changing the session record. */
+    fun currentPath(cwd: String): String? = byPath[WorkspaceChoice.canonicalSessionCwd(cwd)]?.path
 
     /** The workspace's own name for a folder, for group labels. */
     fun nameFor(cwd: String): String? = byPath[WorkspaceChoice.canonicalSessionCwd(cwd)]?.name

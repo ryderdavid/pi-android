@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pi.i18n.tr
 import app.pi.remote.Workspace
+import app.pi.remote.StudioHttpException
+import kotlinx.serialization.json.*
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.switchStudio
 import app.pi.studio.chat.inStudioScratch
@@ -94,6 +96,42 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
             }
         }
     }
+    var savedCode by remember { mutableStateOf<String?>(null) }
+    var code by remember { mutableStateOf("") }
+    var confirmCode by remember { mutableStateOf(false) }
+    var codeError by remember { mutableStateOf<String?>(null) }
+    fun saveCodeFolder() {
+        val profile = stored ?: return
+        val expected = savedCode ?: return
+        val next = code.trim()
+        confirmCode = false
+        busy = true
+        codeError = null
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    profile.api().control("code", buildJsonObject {
+                        put("folder", next)
+                        put("expected", expected)
+                        put("confirmed", true)
+                    }).getValue("folder").jsonPrimitive.content
+                }
+            }
+            busy = false
+            result.onSuccess {
+                code = it
+                savedCode = it
+                if (active && it != expected) switch(StudioProfile(profile.endpoint, profile.token, SCRATCH_WORKSPACE))
+            }.onFailure {
+                codeError = when ((it as? StudioHttpException)?.status) {
+                    400 -> tr("请选择主目录或已挂载磁盘内的现有子文件夹，并确保其中包含已设置的 Scratch 文件夹。",
+                        "Choose an existing subfolder of your home or a mounted drive, not the root. It must contain your configured Scratch folder, if any.")
+                    409 -> tr("请等待任务结束、关闭终端并重新打开设置。", "Wait for work to finish, close terminals and reopen settings.")
+                    else -> tr("无法确认代码文件夹。请重新打开设置检查。", "Couldn’t confirm the code folder. Reopen settings to check.")
+                }
+            }
+        }
+    }
     // Scratch's folder on the computer, relative to its code folder. Empty uses the daemon's default.
     var chatFolder by remember { mutableStateOf("") }
     var savedChatFolder by remember { mutableStateOf<String?>(null) }
@@ -128,6 +166,9 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
             withContext(Dispatchers.IO) {
                 runCatching { profile.api().control("chat").getValue("folder").let { (it as kotlinx.serialization.json.JsonPrimitive).content } }
             }.getOrNull()?.let { savedChatFolder = it; chatFolder = it }
+            if (!chooseFolder) withContext(Dispatchers.IO) {
+                runCatching { profile.api().control("code").getValue("folder").jsonPrimitive.content }
+            }.getOrNull()?.let { savedCode = it; code = it }
         }
         busy=false
         if (chooseFolder && stored != null) connect(false)
@@ -164,6 +205,21 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
                 if (stored != null) PiSecondaryButton(
                     tr("首选项目：", "Suggested project: ") + (defaultCode?.let { projectLabel(it) } ?: tr("上次使用的项目", "last project used")),
                     { pickingDefault = true; connect(false) }, Modifier.fillMaxWidth(), enabled = canConnect)
+                if (savedCode != null && stored?.endpoint == origin && secret.isBlank()) {
+                    PiTextField(code, { code = it; codeError = null; confirmCode = false }, Modifier.fillMaxWidth(),
+                        label = tr("代码文件夹", "Code folder"), enabled = !busy,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                    codeError?.let { PiDialogBody(it) }
+                    if (confirmCode) {
+                        PiDialogBody(tr("允许手机访问 ${code.trim()} 中的项目？将关闭空闲会话并重新连接 Scratch。不会移动文件。",
+                            "Allow this phone to access projects in ${code.trim()}? Idle sessions will close and Studio will reconnect to Scratch. No files will move."))
+                        PiPrimaryButton(tr("确认更改", "Confirm change"), { saveCodeFolder() }, Modifier.fillMaxWidth(), enabled = !busy)
+                        PiSecondaryButton(tr("取消", "Cancel"), { confirmCode = false }, Modifier.fillMaxWidth(), enabled = !busy)
+                    } else if (code.trim() != savedCode) {
+                        PiSecondaryButton(tr("更改代码文件夹", "Change code folder"), { confirmCode = true },
+                            Modifier.fillMaxWidth(), enabled = !busy && code.isNotBlank())
+                    }
+                }
                 if (savedChatFolder != null) {
                     PiTextField(chatFolder, { chatFolder = it; error = false }, Modifier.fillMaxWidth(),
                         label = tr("Scratch 文件夹", "Scratch folder"), enabled = !busy,
