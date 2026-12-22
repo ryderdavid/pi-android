@@ -5,6 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.pi.session.SessionSummary
+import app.pi.studio.library.LibraryChanges
+import app.pi.studio.library.SessionLibrarySync
+import app.pi.studio.library.sessionRecordKey
 
 /**
  * Persistent ordered list of pinned session keys (`summary.file.absolutePath`), most recently
@@ -19,38 +22,55 @@ internal object PinnedSessionsStore {
     @Volatile
     private var loaded = false
 
-    var keys by mutableStateOf<List<String>>(emptyList())
+    /** The phone's own pins: used for chats of the phone's engine, and copied to the Mac once. */
+    internal var ownKeys by mutableStateOf<List<String>>(emptyList())
         private set
 
+    /** Session IDs ([sessionRecordKey]); the Mac's in a Mac session (openspec archive-on-mac). */
+    val keys: List<String> get() = SessionLibrarySync.record?.pins ?: ownKeys
+
     fun ensureLoaded(context: Context) {
+        loadOwn(context)
+        SessionLibrarySync.prime(context)
+    }
+
+    internal fun loadOwn(context: Context) {
         if (loaded) return
         synchronized(this) {
             if (loaded) return
             val raw = context.applicationContext
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getString(KEY_LIST, null)
-            keys = decodePinnedKeys(raw)
+            ownKeys = decodePinnedKeys(raw)
             loaded = true
         }
     }
 
-    fun isPinned(key: String): Boolean = key in keys
+    fun isPinned(key: String): Boolean = sessionRecordKey(key) in keys
 
     fun toggle(context: Context, key: String): Boolean {
         ensureLoaded(context)
-        val next = togglePinnedKey(keys, key, MAX_PINNED)
+        val clean = sessionRecordKey(key)
+        if (SessionLibrarySync.record != null) {
+            val pin = clean !in keys
+            SessionLibrarySync.change(context, LibraryChanges.session(SessionLibrarySync.newOp(), if (pin) "pin" else "unpin", clean, System.currentTimeMillis()))
+            return clean in keys
+        }
+        val next = togglePinnedKey(ownKeys, clean, MAX_PINNED)
         persist(context, next)
-        return key in next
+        return clean in next
     }
 
     fun unpin(context: Context, key: String) {
         ensureLoaded(context)
-        if (key !in keys) return
-        persist(context, keys.filterNot { it == key })
+        val clean = sessionRecordKey(key)
+        if (clean !in keys) return
+        if (SessionLibrarySync.record != null) { toggle(context, clean); return }
+        persist(context, ownKeys.filterNot { it == clean })
     }
 
     private fun persist(context: Context, next: List<String>) {
-        keys = next
+        ownKeys = next
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
@@ -70,7 +90,7 @@ internal data class PinnedSessionEntry(
  * Pure helper for unit tests.
  */
 internal fun togglePinnedKey(current: List<String>, key: String, maxPinned: Int = PinnedSessionsStore.MAX_PINNED): List<String> {
-    val clean = key.trim()
+    val clean = sessionRecordKey(key)
     if (clean.isEmpty()) return current
     return if (clean in current) {
         current.filterNot { it == clean }
@@ -85,7 +105,7 @@ internal fun encodePinnedKeys(keys: List<String>): String =
 internal fun decodePinnedKeys(raw: String?, maxPinned: Int = PinnedSessionsStore.MAX_PINNED): List<String> {
     if (raw.isNullOrBlank()) return emptyList()
     return raw.lineSequence()
-        .map { it.trim() }
+        .map(::sessionRecordKey)
         .filter { it.isNotEmpty() }
         .distinct()
         .take(maxPinned.coerceAtLeast(1))
@@ -129,8 +149,8 @@ internal fun resolvePinnedSessions(
     val byPath = HashMap<String, PinnedSessionEntry>()
     for (group in groups) {
         for (row in group.rows) {
-            byPath.putIfAbsent(row.file.absolutePath, PinnedSessionEntry(row, group))
+            byPath.putIfAbsent(sessionRecordKey(row.file.absolutePath), PinnedSessionEntry(row, group))
         }
     }
-    return pinnedKeys.mapNotNull { byPath[it] }
+    return pinnedKeys.mapNotNull { byPath[sessionRecordKey(it)] }
 }

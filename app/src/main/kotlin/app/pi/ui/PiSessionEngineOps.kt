@@ -841,6 +841,7 @@ internal fun PiSessionViewModel.attach(engine: PiEngineSession) {
 
     session = engine
     api = engine.api
+    app.pi.studio.library.SessionLibrarySync.connect(getApplication(), engine.process as? app.pi.remote.RemoteTailscaleTransport)
     syncPanelColumnsTo(engine)
     // 扩展 UI 的状态直接来自引擎的归并器；换引擎时 [clearExtensionChrome] 已经清空了上一份。
     extUiJob?.cancel()

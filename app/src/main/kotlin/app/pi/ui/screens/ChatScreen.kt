@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.onSizeChanged
 import app.pi.engine.PiEngineSession
 import app.pi.i18n.tr
+import app.pi.ui.archiveOpenChat
 import app.pi.ui.components.PiDepth
 import app.pi.ui.setIdeaMode
 import app.pi.ui.components.PiEdgeScrim
@@ -1403,6 +1404,7 @@ internal fun ChatBody(
                     if (pinned) tr("已置顶到会话列表顶部", "Pinned to the top of Sessions") else tr("已取消置顶", "Unpinned"),
                 )
             }
+            ChatAction.ArchiveSession -> session.archiveOpenChat()
             ChatAction.UnarchiveSession -> session.activeSessionPinKey()?.let { key ->
                 ArchivedSessionsStore.ensureLoaded(context)
                 session.activeSessionRowCwd()?.let { cwd ->

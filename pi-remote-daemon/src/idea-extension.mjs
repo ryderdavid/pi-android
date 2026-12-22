@@ -7,6 +7,7 @@
 //    unless the owner pins it (openspec auto-idea-mode, ./idea-auto.ts).
 //  - knowledge_search over the owner's notes, mail, calendar and (when configured) the web.
 //  - The read-only A2UI agent functions.
+//  - archive_chat, which archives its own chat once the owner approves (openspec archive-on-mac).
 //  - In Scratch only: the confirm gate for the owner's confirm list, and the move offer.
 import { readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, isAbsolute, join, resolve } from 'node:path'
@@ -18,6 +19,7 @@ import { autoIdea } from './idea-auto.ts'
 import { a2uiInstructions } from './a2ui-catalog.ts'
 import { registerA2uiFunctions } from './a2ui-functions.ts'
 import { confirmGate, parseConfirmList } from './confirm-gate.ts'
+import { registerArchiveChat } from './archive-chat.ts'
 
 // Set by the daemon from its private config; never from a client.
 const scratch = () => process.env.PI_STUDIO_SCRATCH === '1'
@@ -105,6 +107,7 @@ export default function idea(pi) {
     baselinePrompt: () => baselinePrompt({ research: true, web: webSetting, scratch: inScratch, projects: inScratch ? projectNames() : null }),
   })
   registerLocationTool(pi)
+  registerArchiveChat(pi)
 
   const namespace = { name: 'knowledge', description: "The owner's notes, mail, calendar and web search" }
   const setup = Promise.resolve().then(() => {

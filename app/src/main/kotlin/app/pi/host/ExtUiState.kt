@@ -63,6 +63,9 @@ data class ExtWorking(
 /** The status key of Idea mode (`pi-android-bridge/idea.ts` IDEA_STATUS). */
 const val IDEA_STATUS_KEY = "idea"
 
+/** The Mac archived this chat and asks the phone to leave it (`pi-remote-daemon/src/archive-chat.ts`). */
+const val ARCHIVE_STATUS_KEY = "archive-chat"
+
 data class ExtUiState(
     val statuses: List<ExtStatus> = emptyList(),
     val widgets: List<ExtPanel> = emptyList(),
@@ -92,7 +95,10 @@ data class ExtUiState(
     val ideaMode: Boolean? get() = statuses.firstOrNull { it.key == IDEA_STATUS_KEY }?.text?.let { it == "on" }
 
     /** The statuses the status strip shows: Idea mode has its own control in the composer. */
-    val visibleStatuses: List<ExtStatus> get() = statuses.filterNot { it.key == IDEA_STATUS_KEY }
+    val visibleStatuses: List<ExtStatus> get() = statuses.filterNot { it.key == IDEA_STATUS_KEY || it.key == ARCHIVE_STATUS_KEY }
+
+    /** Raw `{op, id}`; see `decodeArchiveChatStatus`. */
+    val archiveChat: String? get() = statuses.firstOrNull { it.key == ARCHIVE_STATUS_KEY }?.text
 
     /** 当前最顶层、可见、且为拦截型（非 nonCapturing）的 custom 表面。 */
     val custom: ExtCustom? get() = customStack.lastOrNull { !it.hidden && !it.nonCapturing }

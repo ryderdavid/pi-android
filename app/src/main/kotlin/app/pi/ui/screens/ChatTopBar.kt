@@ -531,7 +531,7 @@ private fun ChatCommandCenterSheet(
     }
     val pinKey = sessionKeys.pinKey
     // Snapshot reads: the label flips live when the drawer (or this row) changes the stores.
-    val pinned = pinKey != null && pinKey in PinnedSessionsStore.keys
+    val pinned = pinKey != null && PinnedSessionsStore.isPinned(pinKey)
     val archived = pinKey != null && chatSessionArchived(
         pinKey,
         sessionKeys.rowCwd,
@@ -762,6 +762,14 @@ private fun ChatCommandCenterSheet(
                             label = tr("取消归档", "Unarchive session"),
                             subtitle = tr("放回会话列表", "Return it to the drawer"),
                             onClick = { onAction(ChatAction.UnarchiveSession) },
+                        )
+                    } else {
+                        SheetHairline()
+                        SheetActionRow(
+                            icon = PiIcons.Archive,
+                            label = tr("归档", "Archive chat"),
+                            subtitle = tr("离开并从列表隐藏，5 秒内可撤销", "Leave and hide it from the drawer; you can undo for 5 seconds"),
+                            onClick = { onAction(ChatAction.ArchiveSession) },
                         )
                     }
                 }

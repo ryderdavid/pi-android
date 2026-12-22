@@ -6,6 +6,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.pi.runtime.WorkspaceChoice
 import app.pi.session.SessionSummary
+import app.pi.studio.library.ARCHIVE_UNDO_MS
+import app.pi.studio.library.LibraryChange
+import app.pi.studio.library.LibraryChanges
+import app.pi.studio.library.SessionLibrarySync
+import app.pi.studio.library.sessionRecordKey
 
 /**
  * Local archive state for the Sessions drawer (openspec sessions-archive-and-chat-pin D1).
@@ -13,7 +18,7 @@ import app.pi.session.SessionSummary
  * Mirrors [PinnedSessionsStore]: a SharedPreferences-backed singleton with Compose state and pure,
  * JVM-testable helpers. It only records which project folders and session files the owner hid and
  * the auto-archive policy; session `.jsonl` files, `settings.json` and the Mac daemon are never
- * touched. Loaded lazily by the screens that need it, so cold start pays nothing.
+ * touched. In a Mac session the Mac keeps the record instead ([SessionLibrarySync]). Loaded lazily by the screens that need it, so cold start pays nothing.
  *
  * Keys:
  * - `archived_project_cwds`: newline-delimited canonical folder paths ([WorkspaceChoice.canonicalSessionCwd]).
@@ -34,26 +39,40 @@ internal object ArchivedSessionsStore {
     @Volatile
     private var loaded = false
 
-    var archivedProjectCwds by mutableStateOf<Set<String>>(emptySet())
+    // The phone's own record: used for chats of the phone's engine, and copied to the Mac once.
+    internal var ownProjects by mutableStateOf<Set<String>>(emptySet())
         private set
-    var archivedSessionKeys by mutableStateOf<Set<String>>(emptySet())
+    internal var ownSessions by mutableStateOf<Set<String>>(emptySet())
         private set
-    var autoArchiveDays by mutableStateOf(AUTO_ARCHIVE_OFF)
+    internal var ownDays by mutableStateOf(AUTO_ARCHIVE_OFF)
         private set
-    var autoArchiveKeepNamed by mutableStateOf(true)
+    internal var ownKeepNamed by mutableStateOf(true)
         private set
+
+    // In a Mac session the Mac's record is shown (openspec archive-on-mac).
+    val archivedProjectCwds: Set<String> get() = SessionLibrarySync.record?.projects ?: ownProjects
+    /** Session IDs ([sessionRecordKey]). */
+    val archivedSessionKeys: Set<String> get() = if (SessionLibrarySync.record != null) SessionLibrarySync.archivedSessions else ownSessions
+    val autoArchiveDays: Int get() = SessionLibrarySync.record?.let { normalizeAutoArchiveDays(it.policyDays ?: AUTO_ARCHIVE_OFF) } ?: ownDays
+    val autoArchiveKeepNamed: Boolean get() = SessionLibrarySync.record?.keepNamed ?: ownKeepNamed
+    private val onMac: Boolean get() = SessionLibrarySync.record != null
     var drawerViewMode by mutableStateOf(DrawerViewMode.ByProject)
         private set
 
     fun ensureLoaded(context: Context) {
+        loadOwn(context)
+        SessionLibrarySync.prime(context)
+    }
+
+    internal fun loadOwn(context: Context) {
         if (loaded) return
         synchronized(this) {
             if (loaded) return
             val prefs = prefs(context)
-            archivedProjectCwds = decodeArchivedProjectCwds(prefs.getString(KEY_PROJECTS, null))
-            archivedSessionKeys = decodeArchivedSessionKeys(prefs.getString(KEY_SESSIONS, null))
-            autoArchiveDays = normalizeAutoArchiveDays(prefs.getInt(KEY_AUTO_DAYS, AUTO_ARCHIVE_OFF))
-            autoArchiveKeepNamed = prefs.getBoolean(KEY_KEEP_NAMED, true)
+            ownProjects = decodeArchivedProjectCwds(prefs.getString(KEY_PROJECTS, null))
+            ownSessions = decodeArchivedSessionKeys(prefs.getString(KEY_SESSIONS, null))
+            ownDays = normalizeAutoArchiveDays(prefs.getInt(KEY_AUTO_DAYS, AUTO_ARCHIVE_OFF))
+            ownKeepNamed = prefs.getBoolean(KEY_KEEP_NAMED, true)
             drawerViewMode = decodeDrawerViewMode(prefs.getString(KEY_VIEW_MODE, null))
             loaded = true
         }
@@ -61,43 +80,54 @@ internal object ArchivedSessionsStore {
 
     fun isProjectArchived(cwd: String): Boolean = WorkspaceChoice.canonicalSessionCwd(cwd) in archivedProjectCwds
 
-    fun isSessionArchived(key: String): Boolean = key.trim() in archivedSessionKeys
+    fun isSessionArchived(key: String): Boolean = sessionRecordKey(key) in archivedSessionKeys
 
     fun archiveProject(context: Context, cwd: String) {
         ensureLoaded(context)
-        val next = withArchivedProject(archivedProjectCwds, cwd)
-        if (next != archivedProjectCwds) persistProjects(context, next)
+        if (onMac) return send(LibraryChanges.project(SessionLibrarySync.newOp(), "archiveProject", cwd, System.currentTimeMillis()), context)
+        val next = withArchivedProject(ownProjects, cwd)
+        if (next != ownProjects) persistProjects(context, next)
     }
 
     fun unarchiveProject(context: Context, cwd: String) {
         ensureLoaded(context)
-        val next = withoutArchivedProject(archivedProjectCwds, cwd)
-        if (next != archivedProjectCwds) persistProjects(context, next)
+        if (onMac) return send(LibraryChanges.project(SessionLibrarySync.newOp(), "unarchiveProject", cwd, System.currentTimeMillis()), context)
+        val next = withoutArchivedProject(ownProjects, cwd)
+        if (next != ownProjects) persistProjects(context, next)
     }
 
-    fun archiveSession(context: Context, key: String) {
+    /** [undoable]: on the Mac the archive only takes effect after the Undo time, even if this phone is gone by then. */
+    fun archiveSession(context: Context, key: String, undoable: Boolean = false) {
         ensureLoaded(context)
-        val next = withArchivedSession(archivedSessionKeys, key)
-        if (next != archivedSessionKeys) persistSessions(context, next)
+        if (onMac) return send(LibraryChanges.session(SessionLibrarySync.newOp(), "archive", key, System.currentTimeMillis(),
+            if (undoable) ARCHIVE_UNDO_MS else 0L), context)
+        val next = withArchivedSession(ownSessions, key)
+        if (next != ownSessions) persistSessions(context, next)
     }
 
     /** Also called when a session is deleted, matching [PinnedSessionsStore.unpin]. */
     fun unarchiveSession(context: Context, key: String) {
         ensureLoaded(context)
-        val next = withoutArchivedSession(archivedSessionKeys, key)
-        if (next != archivedSessionKeys) persistSessions(context, next)
+        if (onMac) {
+            if (SessionLibrarySync.record?.sessions?.containsKey(sessionRecordKey(key)) != true) return
+            return send(LibraryChanges.session(SessionLibrarySync.newOp(), "unarchive", key, System.currentTimeMillis()), context)
+        }
+        val next = withoutArchivedSession(ownSessions, key)
+        if (next != ownSessions) persistSessions(context, next)
     }
 
     fun setAutoArchiveDays(context: Context, days: Int) {
         ensureLoaded(context)
         val clean = normalizeAutoArchiveDays(days)
-        autoArchiveDays = clean
+        if (onMac) return send(LibraryChanges.policy(SessionLibrarySync.newOp(), clean, autoArchiveKeepNamed, System.currentTimeMillis()), context)
+        ownDays = clean
         prefs(context).edit().putInt(KEY_AUTO_DAYS, clean).apply()
     }
 
     fun setKeepNamed(context: Context, keep: Boolean) {
         ensureLoaded(context)
-        autoArchiveKeepNamed = keep
+        if (onMac) return send(LibraryChanges.policy(SessionLibrarySync.newOp(), autoArchiveDays, keep, System.currentTimeMillis()), context)
+        ownKeepNamed = keep
         prefs(context).edit().putBoolean(KEY_KEEP_NAMED, keep).apply()
     }
 
@@ -107,13 +137,15 @@ internal object ArchivedSessionsStore {
         prefs(context).edit().putString(KEY_VIEW_MODE, encodeDrawerViewMode(mode)).apply()
     }
 
+    private fun send(change: LibraryChange?, context: Context) = SessionLibrarySync.change(context, change)
+
     private fun persistProjects(context: Context, next: Set<String>) {
-        archivedProjectCwds = next
+        ownProjects = next
         prefs(context).edit().putString(KEY_PROJECTS, encodeArchivedEntries(next)).apply()
     }
 
     private fun persistSessions(context: Context, next: Set<String>) {
-        archivedSessionKeys = next
+        ownSessions = next
         prefs(context).edit().putString(KEY_SESSIONS, encodeArchivedEntries(next)).apply()
     }
 
@@ -166,7 +198,7 @@ private fun decodeLines(raw: String?, map: (String) -> String): Set<String> {
 /** Decodes project folders, canonicalizing each so `/data/user/0` and `/data/data` aliases match. */
 internal fun decodeArchivedProjectCwds(raw: String?): Set<String> = decodeLines(raw, WorkspaceChoice::canonicalSessionCwd)
 
-internal fun decodeArchivedSessionKeys(raw: String?): Set<String> = decodeLines(raw) { it }
+internal fun decodeArchivedSessionKeys(raw: String?): Set<String> = decodeLines(raw, ::sessionRecordKey)
 
 internal fun withArchivedProject(current: Set<String>, cwd: String): Set<String> {
     val clean = WorkspaceChoice.canonicalSessionCwd(cwd)
@@ -177,11 +209,11 @@ internal fun withoutArchivedProject(current: Set<String>, cwd: String): Set<Stri
     current - WorkspaceChoice.canonicalSessionCwd(cwd)
 
 internal fun withArchivedSession(current: Set<String>, key: String): Set<String> {
-    val clean = key.trim()
+    val clean = sessionRecordKey(key)
     return if (clean.isEmpty() || clean in current) current else current + clean
 }
 
-internal fun withoutArchivedSession(current: Set<String>, key: String): Set<String> = current - key.trim()
+internal fun withoutArchivedSession(current: Set<String>, key: String): Set<String> = current - sessionRecordKey(key)
 
 /**
  * Whether the session open in chat is hidden from the drawer by a stored archive entry: its own
@@ -194,7 +226,7 @@ internal fun chatSessionArchived(
     archivedSessionKeys: Set<String>,
     archivedProjectCwds: Set<String>,
 ): Boolean {
-    if (pinKey.trim() in archivedSessionKeys) return true
+    if (sessionRecordKey(pinKey) in archivedSessionKeys) return true
     val cwd = rowCwd?.takeIf { it.isNotBlank() } ?: return false
     return WorkspaceChoice.canonicalSessionCwd(cwd) in archivedProjectCwds
 }
@@ -239,7 +271,7 @@ internal fun classifySessionArchive(
     if (isRunning) return null
     if (isPinned) return null
     if (projectArchived) return ArchiveReason.ProjectArchived
-    if (summary.file.absolutePath in archivedSessionKeys) return ArchiveReason.ManualSession
+    if (sessionRecordKey(summary.file.absolutePath) in archivedSessionKeys) return ArchiveReason.ManualSession
     val days = normalizeAutoArchiveDays(autoArchiveDays)
     if (days > 0) {
         if (keepNamed && !summary.name.isNullOrBlank()) return null

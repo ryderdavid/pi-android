@@ -2,6 +2,9 @@ package app.pi.ui.screens
 
 import app.pi.studio.chat.openSessionRow
 import app.pi.studio.chat.openFreshStudioSession
+import app.pi.studio.library.ARCHIVE_UNDO_MS
+import app.pi.studio.library.SessionLibrarySync
+import app.pi.studio.library.sessionRecordKey
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -339,6 +342,17 @@ fun SessionsScreen(
             for (g in allGroups) for (r in g.rows) map.putIfAbsent(r.file.absolutePath, g)
         }
     }
+    // The chat just left from its own menu or by asking the agent (openspec archive-on-mac D6, D7).
+    val leaving = SessionLibrarySync.leaving
+    LaunchedEffect(leaving) {
+        if (leaving == null) return@LaunchedEffect
+        val offer = ArchiveUndo(tr("即将归档「${leaving.title}」", "Archiving \"${leaving.title}\"")) {
+            ArchivedSessionsStore.unarchiveSession(context, leaving.key)
+        }
+        archiveUndo = offer
+        delay(ARCHIVE_UNDO_MS)
+        if (SessionLibrarySync.leaving === leaving) SessionLibrarySync.leaving = null
+    }
     LaunchedEffect(archiveUndo) {
         if (archiveUndo != null) {
             delay(ARCHIVE_UNDO_MS)
@@ -654,7 +668,7 @@ fun SessionsScreen(
                                             position = PiCardGroupPosition.of(index, rows.size),
                                             active = isActive,
                                             running = isActive && activeRunning || key in runningSessionKeys,
-                                            pinned = key in pinnedKeySet,
+                                            pinned = sessionRecordKey(key) in pinnedKeySet,
                                             project = SlimRowProject(wsLabel, scratch = hitGroup?.scratch == true),
                                             forkedFrom = forkParentNames[key],
                                             // Archived hits stay in search with a muted pill (D4).
@@ -729,7 +743,7 @@ fun SessionsScreen(
                                                 position = PiCardGroupPosition.of(index, recentRows.size),
                                                 active = isActive,
                                                 running = isActive && activeRunning || key in runningSessionKeys,
-                                                pinned = key in pinnedKeySet,
+                                                pinned = sessionRecordKey(key) in pinnedKeySet,
                                                 project = SlimRowProject(row.group.label, row.group.scratch, !row.group.available),
                                                 forkedFrom = forkParentNames[key],
                                                 archiveLabel = null,
@@ -815,7 +829,7 @@ fun SessionsScreen(
                                                 position = PiCardGroupPosition.of(index, group.rows.size),
                                                 active = isActive,
                                                 running = isActive && activeRunning || key in runningSessionKeys,
-                                                pinned = key in pinnedKeySet,
+                                                pinned = sessionRecordKey(key) in pinnedKeySet,
                                                 project = null,
                                                 tree = tree,
                                                 folderRail = railColor,
@@ -1046,7 +1060,7 @@ fun SessionsScreen(
             }
             val sheetCardBg = PiSheetChromeMetrics.sheetCardBg
             val actingKey = acting.file.absolutePath
-            val actingPinned = actingKey in pinnedKeySet
+            val actingPinned = sessionRecordKey(actingKey) in pinnedKeySet
             val actingGroup = groupOfKey[actingKey]
             val actingReason = archivePartition.reasons[actingKey]
             val actingProjectArchived = actingGroup != null && !actingGroup.scratch &&
@@ -1055,7 +1069,7 @@ fun SessionsScreen(
                 isCurrent = actingIsCurrent,
                 reason = actingReason,
                 projectArchived = actingProjectArchived,
-                manuallyArchived = actingKey in archivedSessionKeys,
+                manuallyArchived = sessionRecordKey(actingKey) in archivedSessionKeys,
             )
             PiCardGroup(
                 modifier = Modifier
@@ -1142,7 +1156,7 @@ fun SessionsScreen(
                         SessionArchiveAction.BlockedCurrent -> SessionActionRow(
                             icon = PiIcons.Archive,
                             label = tr("归档", "Archive"),
-                            subtitle = tr("这是当前打开的会话，先切换到别的会话再归档", "This session is open. Switch to another one to archive it"),
+                            subtitle = tr("这是当前打开的会话，请在对话菜单里归档", "This session is open. Archive it from the chat menu"),
                             enabled = false,
                         ) {}
                     }
@@ -1254,7 +1268,7 @@ fun SessionsScreen(
                         ArchivedSessionsStore.unarchiveProject(context, entry.group.cwd)
                         ArchivedSessionsStore.unarchiveSession(context, key)
                     }
-                    ArchiveBadgeAction.KeepPinned -> if (key !in pinnedKeySet) PinnedSessionsStore.toggle(context, key)
+                    ArchiveBadgeAction.KeepPinned -> if (sessionRecordKey(key) !in pinnedKeySet) PinnedSessionsStore.toggle(context, key)
                     else -> ArchivedSessionsStore.unarchiveSession(context, key)
                 }
             },
@@ -1633,7 +1647,7 @@ private fun PinnedSessionsSection(
                         position = PiCardGroupPosition.of(index, entries.size),
                         active = isActive,
                         running = (isActive && activeTurnRunning) || key in runningSessionKeys,
-                        pinned = key in pinnedKeys,
+                        pinned = sessionRecordKey(key) in pinnedKeys,
                         project = SlimRowProject(entry.group.label, entry.group.scratch, !entry.group.available),
                         forkedFrom = null,
                         archiveLabel = null,
@@ -1950,7 +1964,6 @@ private fun SessionActionRow(
 /** An archive the owner can take back from the snackbar for [ARCHIVE_UNDO_MS]. */
 private class ArchiveUndo(val message: String, val undo: () -> Unit)
 
-private const val ARCHIVE_UNDO_MS = 5_000L
 
 /**
  * The quiet bottom `Archived · …` row (openspec sessions-archive-and-chat-pin D3): a muted archive

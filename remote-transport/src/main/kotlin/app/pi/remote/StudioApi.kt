@@ -106,6 +106,11 @@ class StudioApi internal constructor(
         return if (path == "handoff") execute(req, http.newBuilder().readTimeout(180, TimeUnit.SECONDS).build()) else execute(req)
     }
     fun health() = execute(request("api","v1","health"))
+    /** The Mac's archived and pinned chats (openspec archive-on-mac). 404 from a daemon without them. */
+    fun library(): JsonObject = execute(request("api","v1","library"))
+    /** Applies [ops]; one already applied is skipped, so a retry is safe. */
+    fun changeLibrary(ops: JsonArray): JsonObject = execute(request("api","v1","library")
+        .post(buildJsonObject { put("ops", ops) }.toString().toRequestBody("application/json".toMediaType())))
     fun branch(workspace: String) = execute(request("api","v1","workspaces",workspace,"branch")).text("branch")
     fun workspaces() = execute(request("api","v1","workspaces")).getValue("workspaces").jsonArray.map {
         val row = it.jsonObject

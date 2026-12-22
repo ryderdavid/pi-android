@@ -10,13 +10,13 @@ The phone's keys are phone-side paths, which mean nothing on the Mac. The ID is 
 Clients send operations (`archive`, `unarchive`, `archiveProject`, `unarchiveProject`, `pin`, `unpin`, `policy`), each with an ID. Recently applied IDs are remembered, so a retry after a lost reply does nothing twice. A stale phone therefore cannot overwrite newer state.
 
 ### D4 Safe with several writers
-The daemon, an older daemon still draining sessions, and session hosts can all write. Every change takes a lock file, re-reads, writes a temporary file and renames it. A stale lock is broken after a timeout. An unreadable file is set aside and reported, never silently replaced with an empty record.
+The daemon, an older daemon still draining sessions, and session hosts can all write. Every change takes a lock file, re-reads, writes a temporary file and renames it. A stale lock is broken after a timeout. An unreadable file is left where it is and reported (503); it is never overwritten.
 
 ### D5 A future time means pending
 Archiving the open chat stores `at` five seconds ahead. Readers treat a chat as archived once `at` has passed. No timer has to survive, so a locked phone or lost connection does not cancel it. Undo is an ordinary `unarchive`.
 
 ### D6 The tool asks, then waits for the reply to end
-`archive_chat` takes no arguments and only ever affects its own chat. It always calls `ctx.ui.confirm`, in every workspace. With no app attached it is refused. On approval it marks the chat, and `agent_end` writes the record and publishes a status the phone reacts to. Statuses are carried in state snapshots, so a phone that reconnects still sees it.
+`archive_chat` takes no arguments and only ever affects its own chat. It always calls `ctx.ui.confirm`, in every workspace. With no app attached it is refused. On approval it marks the chat, and `agent_settled` (unless the owner pressed Stop) writes the record and publishes a status the phone reacts to. Statuses are carried in state snapshots, so a phone that reconnects still sees it.
 
 ### D7 Leaving can fail
 The phone leaves by the existing new-chat path (see pia-xiu). If that fails, the phone sends `unarchive`, stays in the chat and says so. A running reply is never interrupted: the menu action is disabled while a reply is running.

@@ -644,6 +644,7 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun ensureSessionList() {
         applyActiveRow()
+        app.pi.studio.library.SessionLibrarySync.refresh(getApplication())
         val up = session?.state?.value.let { it == PiEngineSession.EngineState.Ready || it == PiEngineSession.EngineState.Busy }
         if (up && !_sessionList.value.loading) loadSessionList(refresh = sessionListLoadedOnce)
     }
@@ -1790,6 +1791,7 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
         publishWorkspaceState(resolved.name, resolved.note, bumped = resolved.note != null)
         primeSessionList()
         watchSessionListChanges()
+        watchArchiveChat()
     }
 
     /**

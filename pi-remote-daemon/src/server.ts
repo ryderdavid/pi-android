@@ -1,3 +1,4 @@
+import {changeLibrary,LibraryDamaged,libraryOp,libraryView,readLibrary} from './library-state.ts'
 import type { PreviousSessions, LiveSession } from './previous-sessions.ts'
 import {checkedFolder, codeChange, codeFolders} from './code-folder.ts'
 import Fastify from 'fastify'
@@ -119,7 +120,22 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   })
   app.addHook('preClose',async()=>{for(const session of sessions.values())session.stop()})
   app.get('/api/v1/health',async()=>({status:'ok',version:'1.0.0',piVersion:version,uptime:process.uptime(),sessions:sessions.size,
-    ideaMetrics:metrics.snapshot(),capabilities:{handoff:['new_change','continue_change']}}))
+    ideaMetrics:metrics.snapshot(),capabilities:{handoff:['new_change','continue_change'],library:1}}))
+  // Archived and pinned chats (openspec archive-on-mac). Folders under a former code root are stored under the current one.
+  const currentFolder=async(cwd:string)=>{
+    for(const d of await readdir(config.codeRoot,{withFileTypes:true}).catch(()=>[]))
+      if(d.isDirectory()&&code.aliases(join(config.codeRoot,d.name)).includes(cwd))return join(config.codeRoot,d.name)
+    return cwd
+  }
+  const library=<T>(work:()=>T)=>{
+    try { return work() } catch(error) { if(error instanceof LibraryDamaged)throw fail(503); throw error }
+  }
+  app.get('/api/v1/library',async()=>library(()=>libraryView(readLibrary(config.agentDir))))
+  app.post('/api/v1/library',async req=>{
+    const {ops}=z.object({ops:z.array(libraryOp).min(1).max(200)}).strict().parse(req.body)
+    const mapped=await Promise.all(ops.map(async o=>'cwd' in o?{...o,cwd:await currentFolder(o.cwd)}:o))
+    return library(()=>libraryView(changeLibrary(config.agentDir,mapped)))
+  })
   app.get('/api/v1/workspaces',async()=>{
     const dirs=await readdir(config.codeRoot,{withFileTypes:true})
     const workspaces=dirs.filter(d=>d.isDirectory()&&!d.name.startsWith('.')).map(d=>({
