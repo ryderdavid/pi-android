@@ -49,6 +49,8 @@ import kotlinx.coroutines.flow.update
  * pi answers `cancelled` when an extension vetoes it.
  */
 internal fun PiSessionViewModel.newSessionImpl(quiet: Boolean = false) {
+    // Already on an empty chat whose session is opening: a second tap must not queue another one.
+    if (!quiet && _state.value.fresh != null) return requestNav(NavRequest.Chat)
     // **引擎还没 attach 时，这一次点击排到 attach 之后重放，而不是交给 `call` 的未就绪分支。**
     //
     // 用户原话：「我新建对话，点第一下新建不了，再点第二下。」根因就是这个窗口：`Boot.Idle`
@@ -74,7 +76,15 @@ internal fun PiSessionViewModel.newSessionImpl(quiet: Boolean = false) {
         openFreshStudioSession(transport.workspace)
         return
     }
-    call(tr("新建会话", "New session")) { api ->
+    // The empty chat is on screen from here on; the session opens behind it ([FreshChat]).
+    val fresh = if (quiet) null else (beginFreshChat(transport?.workspace) ?: return)
+    replaceWithNewSession { opened -> endFreshChat(fresh, opened) }
+}
+
+/** `session.new` in the attached process. [onSettled] gets whether the new session is open. */
+internal fun PiSessionViewModel.replaceWithNewSession(onSettled: (Boolean) -> Unit) {
+    var opened = false
+    call(tr("新建会话", "New session"), onSettled = { onSettled(opened) }) { api ->
         withInternalSessionTransition {
             val result = api.newSession()
             if (result.cancelled) {
@@ -82,7 +92,7 @@ internal fun PiSessionViewModel.newSessionImpl(quiet: Boolean = false) {
                 return@withInternalSessionTransition
             }
             afterSessionReplaced(brandNew = true)
-            requestNav(NavRequest.Chat)
+            opened = true
         }
     }
 }
@@ -169,6 +179,7 @@ internal fun PiSessionViewModel.switchSessionImpl(summary: SessionSummary) {
         return
     }
     val generation = ++sessionOpenGeneration
+    endFreshChat(_state.value.fresh?.id, opened = false)
     call(tr("切换会话", "Switch session")) { api ->
         withInternalSessionTransition {
             SessionHints.file = summary.file

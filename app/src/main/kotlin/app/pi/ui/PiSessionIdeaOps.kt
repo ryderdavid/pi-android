@@ -7,6 +7,7 @@ package app.pi.ui
  * transcript; the new state arrives as the `idea` status ([app.pi.host.ExtUiState.ideaMode]).
  */
 internal fun PiSessionViewModel.setIdeaMode(on: Boolean) {
+    if (holdForFreshChat { setIdeaMode(on) }) return
     val engine = session ?: return
     engine.fire("session.prompt", app.pi.host.sendArgs(if (on) "/idea on" else "/idea off", emptyList()))
 }

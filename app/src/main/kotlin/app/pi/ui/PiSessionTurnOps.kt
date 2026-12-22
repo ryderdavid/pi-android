@@ -151,6 +151,7 @@ internal fun PiSessionViewModel.hideMessageFromContextImpl(item: TranscriptItem)
 internal fun PiSessionViewModel.sendImpl(text: String, images: List<PiImage> = emptyList()) {
     val trimmed = text.trim()
     if (trimmed.isEmpty() && images.isEmpty()) return
+    if (holdMessageForFreshChat(text, images) { send(text, images) }) return
     // No engine yet: hold the call instead of dropping it ([pendingPrompts]).
     if (parkUntilAttached { send(text, images) }) return
     val engine = session ?: return
@@ -239,6 +240,7 @@ internal fun PiSessionViewModel.sendImpl(text: String, images: List<PiImage> = e
 internal fun PiSessionViewModel.runPromptCommandImpl(command: PiSlashCommand, args: String) {
     // Same hold as [send]: a palette command picked in the first second of a
     // launch is remembered, not swallowed.
+    if (holdForFreshChat { runPromptCommand(command, args) }) return
     if (parkUntilAttached { runPromptCommand(command, args) }) return
     val engine = session ?: return
     val text = if (args.isBlank()) command.invocation else "${command.invocation} ${args.trim()}"
@@ -307,6 +309,7 @@ internal fun PiSessionViewModel.runPromptCommandImpl(command: PiSlashCommand, ar
  * class of bug F19 removed elsewhere.
  */
 internal fun PiSessionViewModel.sendFollowUpImpl(text: String, images: List<PiImage> = emptyList()) {
+    if (holdMessageForFreshChat(text, images) { sendFollowUp(text, images) }) return
     if (parkUntilAttached { sendFollowUp(text, images) }) return
     val engine = session ?: return
     val trimmed = text.trim()
@@ -566,6 +569,7 @@ internal fun PiSessionViewModel.abortRetryImpl() {
 internal fun PiSessionViewModel.runBashImpl(command: String, excludeFromContext: Boolean) {
     val trimmed = command.trim()
     if (trimmed.isEmpty()) return
+    if (holdForFreshChat { runBash(command, excludeFromContext) }) return
     if (_state.value.bash?.running == true) {
         pushNotice(tr("已有 bash 命令在运行，先停止再执行新的命令", "A bash command is already running; stop it before running another"), Notice.Tone.Warning)
         return

@@ -74,6 +74,9 @@ internal fun projectLabel(workspace: String): String =
     if (workspace == SCRATCH_WORKSPACE) tr("Scratch 草稿区", "Scratch")
     else workspace.removePrefix("repo:").removePrefix("worktree:").replace(":", " / ")
 
+/** The header line for a conversation in [workspace] on the computer. */
+internal fun computerSubtitle(workspace: String): String = projectLabel(workspace) + " · " + tr("电脑", "Computer")
+
 @Composable
 internal fun targetSubtitle(local: String?): String? {
     val transport = activeStudio() ?: return local
@@ -92,8 +95,7 @@ internal fun targetSubtitle(local: String?): String? {
             PiDialogActions { PiDialogAction(tr("等待","Keep waiting"), { prompt = false }, false) }
         }
     }
-    val place = projectLabel(transport.workspace)
-    return "$place · " + tr("电脑", "Computer") + if (offline) tr(" · 重新连接"," · reconnecting") else ""
+    return computerSubtitle(transport.workspace) + if (offline) tr(" · 重新连接"," · reconnecting") else ""
 }
 
 /**
@@ -115,9 +117,9 @@ internal fun StudioWelcomeFolder() {
     val state by vm.state.collectAsStateWithLifecycle()
     var busy by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
-    val enabled = !busy && state.boot == Boot.Ready && !state.streaming
+    val enabled = !busy && state.fresh == null && state.boot == Boot.Ready && !state.streaming
     val link = activeStudio()
-    val current = link?.workspace
+    val current = state.fresh?.workspaceId ?: link?.workspace
     val idea = state.ext.ideaMode == true
 
     fun open(workspace: String) {

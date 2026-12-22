@@ -8,6 +8,9 @@ import app.pi.studio.StudioProfile
 import app.pi.studio.StudioSettings
 import app.pi.ui.Boot
 import app.pi.ui.PiSessionViewModel
+import app.pi.ui.beginFreshChat
+import app.pi.ui.endFreshChat
+import app.pi.ui.replaceWithNewSession
 import app.pi.ui.switchStudio
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
@@ -65,6 +68,7 @@ internal suspend fun PiSessionViewModel.awaitAttached(
  */
 internal fun PiSessionViewModel.openStudioConversation(workspaceId: String, sessionId: String?, sessionFile: String?) {
     val generation = ++sessionOpenGeneration
+    endFreshChat(state.value.fresh?.id, opened = false)
     val couldNotOpen = app.pi.i18n.tr("无法打开这个会话。", "Couldn't open that session.")
     viewModelScope.launch {
         val saved = loadStudioProfile(getApplication())
@@ -92,34 +96,61 @@ internal fun PiSessionViewModel.openStudioConversation(workspaceId: String, sess
  * currently attached process running its turn uninterrupted.
  */
 internal fun PiSessionViewModel.openFreshStudioSession(workspaceId: String) {
+    val fresh = beginFreshChat(workspaceId) ?: return
     val generation = ++sessionOpenGeneration
     val couldNotOpen = app.pi.i18n.tr("无法新建会话。", "Couldn't start a new session.")
     viewModelScope.launch {
-        val saved = loadStudioProfile(getApplication())
-        if (saved == null) { fail(couldNotOpen); return@launch }
-        val profile = StudioProfile(saved.endpoint, saved.token, workspaceId)
-        val id = runCatching {
-            withContext(Dispatchers.IO) { profile.api().open(workspaceId, existing = null).id }
-        }.getOrNull()
-        if (id == null || generation != sessionOpenGeneration) {
-            if (id == null) fail(couldNotOpen)
-            return@launch
-        }
-        android.util.Log.i("PiStudio", "open fresh conversation (leaving busy process running)")
-        withContext(Dispatchers.IO) { StudioSettings(getApplication()).rememberSession(profile, id) }
-        if (!switchStudioAwait(profile) || awaitAttached(workspaceId, null, timeoutMs = 30_000L) == null) {
-            if (generation == sessionOpenGeneration) fail(couldNotOpen)
-            return@launch
-        }
-        // Scratch's `scratchFrame` rewrites `session.open` to `continue: true`, so the new idle
-        // process initially loads the latest Scratch file; replace it in-place with an empty one.
-        if (workspaceId == SCRATCH_WORKSPACE && !isTurnRunning() && !turnRunning()) {
-            newSession(quiet = true)
-        } else {
-            requestNav(app.pi.ui.NavRequest.Chat)
+        var opened = false
+        // Scratch hands the end of the fresh chat to the command that empties it.
+        var handedOver = false
+        try {
+            val saved = loadStudioProfile(getApplication())
+            val profile = saved?.let { StudioProfile(it.endpoint, it.token, workspaceId) }
+            val id = profile?.let {
+                runCatching { withContext(Dispatchers.IO) { it.api().open(workspaceId, existing = null).id } }.getOrNull()
+            }
+            if (generation != sessionOpenGeneration) return@launch
+            if (profile == null || id == null) { fail(couldNotOpen); return@launch }
+            android.util.Log.i("PiStudio", "open fresh conversation (leaving busy process running)")
+            host.freshStudioSession = id
+            withContext(Dispatchers.IO) { StudioSettings(getApplication()).rememberSession(profile, id) }
+            if (!switchStudioAwait(profile) || !awaitFreshAttached(workspaceId)) {
+                if (generation == sessionOpenGeneration) fail(couldNotOpen)
+                return@launch
+            }
+            if (generation != sessionOpenGeneration) return@launch
+            // Scratch's `scratchFrame` rewrites `session.open` to `continue: true`, so the new idle
+            // process initially loads the latest Scratch file; replace it in-place with an empty one.
+            if (workspaceId == SCRATCH_WORKSPACE && !isTurnRunning() && !turnRunning()) {
+                handedOver = true
+                replaceWithNewSession { ok -> endFreshChat(fresh, ok) }
+            } else {
+                opened = true
+            }
+        } finally {
+            if (!handedOver) endFreshChat(fresh, opened)
         }
     }
 }
+
+/** [awaitAttached] that gives up as soon as the boot fails, so its error page is not hidden. */
+private suspend fun PiSessionViewModel.awaitFreshAttached(workspaceId: String): Boolean =
+    withTimeoutOrNull(30_000L) {
+        combine(state, host.session) { ui, engine ->
+            when {
+                ui.boot is Boot.Failed -> false
+                ui.engineLive() && ui.meta.sessionId != null &&
+                    (engine?.process as? RemoteTailscaleTransport)?.workspace == workspaceId -> true
+                else -> null
+            }
+        }.first { it != null }
+    } == true && run {
+        // Attaching replaces the rows with the session's history, which would wipe a message sent
+        // before it lands. `history` is null from the switch until then, and stays null if the load
+        // fails, so do not wait for it for ever.
+        withTimeoutOrNull(5_000L) { state.first { it.history != null } }
+        true
+    }
 
 /**
  * Opens a session row from the drawer. On the computer, asks the daemon which conversations are
