@@ -48,6 +48,25 @@ class StudioTest {
             copy.fill(0)
             assertEquals("Kotlin",files.readFile("test.txt",0L,6).decodeToString())
             assertEquals("Pi",files.readFile("test.txt",11L,2).decodeToString())
+            // Files attached on the phone (openspec upload-attachments).
+            val bytes=ByteArray(1_500_000) { (it*31).toByte() }
+            var seen=0L
+            val sent=api.upload("Plan (1).zip",null,{ seen=it }) { bytes.inputStream() }
+            assertArrayEquals(bytes,File(sent.path).readBytes())
+            assertEquals(listOf(bytes.size.toLong(),bytes.size.toLong()),listOf(sent.size,seen))
+            api.deleteUpload(sent.id)
+            assertFalse(File(sent.path).exists())
+            assertTrue(runCatching { api.upload("gone",null,{}) { null } }.exceptionOrNull() is UploadSourceException)
+            val slow=launch(Dispatchers.IO) {
+                api.upload("slow.bin",null,{}) { object : java.io.InputStream() {
+                    override fun read()=error("unused")
+                    override fun read(b: ByteArray, off: Int, len: Int): Int { Thread.sleep(50); return 1000 }
+                } }
+            }
+            val store=File(sent.path).parentFile.parentFile
+            withTimeout(5000) { while (store.list().orEmpty().isEmpty()) delay(20) }
+            slow.cancelAndJoin()
+            withTimeout(5000) { while (store.list().orEmpty().isNotEmpty()) delay(20) }
             // A session whose host has only started has nothing to restore, even when its ID is the remembered one.
             val opened=api.open(workspace.id)
             val id=opened.id

@@ -17,6 +17,7 @@ import { Session, SCRATCH, sessionDirFor, defaultSessionDir } from './session.ts
 import { IdeaMetricsTracker } from './idea-metrics.ts'
 import { inspectProject } from './project.ts'
 import { registerControl } from './heartbeat.ts'
+import { registerAttachments } from './attachments.ts'
 
 const run = promisify(execFile)
 const idSchema = z.object({id:z.string().min(1).max(255)})
@@ -450,6 +451,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     return {folder:chatFolders.get(config)??''}
   })
   registerControl(app,config)
+  registerAttachments(app,config)
   app.all('/api/v1/control/*',async(_,reply)=>reply.code(501).send({error:'Reserved'}))
   return app
 }

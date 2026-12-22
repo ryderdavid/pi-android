@@ -468,12 +468,16 @@ data class UiPrefs(
  * for a text field that lives above it.
  */
 /**
- * A non-image file staged for the next message (already streamed into `<workspace>/attachments/`).
+ * A non-image file staged for the next message: already copied into `<workspace>/attachments/`, or in a
+ * Mac session on its way to the Mac (`StudioUploads`, openspec upload-attachments).
  * Displayed as a removable chip alongside image thumbnails instead of dumping bare paths into draft text.
  */
 @Immutable
 data class StagedFile(
-    /** Workspace-relative path handed to Pi, e.g. `attachments/report.pdf`. */
+    /**
+     * The path handed to Pi: workspace-relative on the phone (`attachments/report.pdf`), absolute on the
+     * Mac. Empty until an upload has finished.
+     */
     val relativePath: String,
     /** Clean filename shown on the chip, e.g. `report.pdf`. */
     val displayName: String,
@@ -481,7 +485,21 @@ data class StagedFile(
     val sizeBytes: Long,
     /** Host absolute path so removing the chip before sending can clean up the unused copy. */
     val hostPath: String? = null,
-)
+    /** The Mac this file is for ([app.pi.remote.StudioApi.host]), or null for the phone's own workspace. */
+    val mac: String? = null,
+    /** Names the upload behind this chip; null for a file on the phone. */
+    val uploadId: Long? = null,
+    val transfer: Transfer = Transfer.Done,
+) {
+    @Immutable
+    sealed interface Transfer {
+        data object Done : Transfer
+        /** [fraction] is null when the source did not say how large it is. */
+        data class Sending(val fraction: Float?) : Transfer
+        data class Failed(val reason: Reason) : Transfer
+    }
+    enum class Reason { Connection, SourceGone, TooLarge, MacFull, MacOutdated }
+}
 
 class ComposerDraft {
     /** The editor's text. */

@@ -50,7 +50,7 @@ await writeFile(join(agentDir, 'models.json'), JSON.stringify({ providers: { lab
 await writeFile(join(agentDir, 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 'general', defaultThinkingLevel: 'medium' }))
 await writeFile(join(agentDir, 'pi-studio-chat.json'), JSON.stringify({ folder: 'Notes/Scratch' }))
 await writeFile(join(scratch, '.pi', 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 'scratch-persona', defaultThinkingLevel: 'high' }))
-const config = schema.parse({ codeRoot: code, agentDir, knowledgeRoot: join(root, 'knowledge'), port, watchedProjects: [], adoptSessions: false, bearerToken: randomBytes(32).toString('hex') })
+const config = schema.parse({ codeRoot: code, agentDir, knowledgeRoot: join(root, 'knowledge'), attachmentsRoot: join(root, 'attachments'), port, watchedProjects: [], adoptSessions: false, bearerToken: randomBytes(32).toString('hex') })
 // One "For you" briefing, which opens in Scratch.
 await new Heartbeat(config).publish('repo', 'lab-briefing', 'reader: search proposal changed', 'The offline search proposal gained two tasks.', join(code, 'reader'), 'What changed in the reader search proposal?')
 const app = await buildServer(config)

@@ -1,5 +1,6 @@
 package app.pi.ui
 
+import app.pi.studio.chat.StudioUploads
 import android.app.Application
 import android.content.res.Configuration
 import android.net.Uri
@@ -846,6 +847,11 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
      * value, and property initialisers run in declaration order.
      */
     val composerDraft = ComposerDraft()
+
+    /** Files attached in a Mac session, on their way there. Owned here so an upload outlives the chat screen. */
+    internal val studioUploads by lazy { StudioUploads(viewModelScope, composerDraft.files) }
+    /** The Mac files were last sent to; see `sendingTo`. */
+    internal var lastMac: String? = null
 
     /**
      * The workspace [WorkspaceState.revision] the content in [composerDraft] was

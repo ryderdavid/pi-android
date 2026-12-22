@@ -257,6 +257,14 @@ private fun availableBytesOf(directory: java.io.File): Long? = runCatching {
 private const val COPY_BUFFER_BYTES = 64 * 1024
 
 
+/** The size the provider claims for a document, or null when it will not say. Only for showing progress. */
+internal fun sizeOf(context: Context, uri: android.net.Uri): Long? = runCatching {
+    context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0).takeIf { it > 0 } else null
+    }
+}.getOrNull()
+
+
 /** The picker's own name for a document, or null when the provider will not say. */
 internal fun displayNameOf(context: Context, uri: android.net.Uri): String? = runCatching {
     context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -415,6 +423,20 @@ internal fun AttachmentThumb(
     }
 }
 
+/** The second line of a file's chip: its size, or how its trip to the Mac is going. */
+internal fun stagedFileStatus(file: app.pi.ui.StagedFile): String = when (val t = file.transfer) {
+    app.pi.ui.StagedFile.Transfer.Done -> app.pi.ui.chat.formatAttachmentSize(file.sizeBytes)
+    // All read here, but the Mac has not confirmed it yet: the last part is still in the phone's buffers.
+    is app.pi.ui.StagedFile.Transfer.Sending -> if ((t.fraction ?: 0f) >= 1f) tr("即将完成…", "Finishing…") else t.fraction?.let { tr("传输中 ${(it * 100).toInt()}%", "Sending ${(it * 100).toInt()}%") } ?: tr("传输中…", "Sending…")
+    is app.pi.ui.StagedFile.Transfer.Failed -> when (t.reason) {
+        app.pi.ui.StagedFile.Reason.Connection -> tr("没有传到电脑。点按重试", "Didn't reach your Mac. Tap to retry")
+        app.pi.ui.StagedFile.Reason.SourceGone -> tr("读不到这个文件，请重新选择", "Can't read this file. Pick it again")
+        app.pi.ui.StagedFile.Reason.TooLarge -> tr("文件太大，电脑不接收", "Too large for your Mac to accept")
+        app.pi.ui.StagedFile.Reason.MacFull -> tr("电脑空间不足。点按重试", "Your Mac is short of space. Tap to retry")
+        app.pi.ui.StagedFile.Reason.MacOutdated -> tr("电脑上的 Pi Studio 需要更新", "Pi Studio on your Mac needs an update")
+    }
+}
+
 /**
  * Compact removable chip for a staged non-image workspace file (`<workspace>/attachments/<name>`).
  * Inline trailing close button keeps touch targets cleanly separated from the filename.
@@ -423,7 +445,10 @@ internal fun AttachmentThumb(
 internal fun StagedFileChip(
     file: app.pi.ui.StagedFile,
     onRemove: () -> Unit,
+    onRetry: () -> Unit = {},
 ) {
+    val transfer = file.transfer
+    val failed = transfer as? app.pi.ui.StagedFile.Transfer.Failed
     val palette = PiTheme.palette
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     Box(
@@ -436,10 +461,12 @@ internal fun StagedFileChip(
             modifier = Modifier.height(ATTACHMENT_THUMB_SIZE),
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+            border = BorderStroke(0.75.dp, if (failed != null) palette.error else MaterialTheme.colorScheme.outlineVariant),
         ) {
             Row(
-                modifier = Modifier.padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                modifier = (if (failed == null) Modifier else Modifier.clickable(
+                    onClickLabel = tr("重新传 ${file.displayName}", "Retry ${file.displayName}"), onClick = onRetry,
+                )).padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -450,7 +477,7 @@ internal fun StagedFileChip(
                     modifier = Modifier.size(18.dp),
                 )
                 Column(
-                    modifier = Modifier.width(118.dp),
+                    modifier = Modifier.width(if (failed == null) 118.dp else 176.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
@@ -461,11 +488,17 @@ internal fun StagedFileChip(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = app.pi.ui.chat.formatAttachmentSize(file.sizeBytes),
-                        style = PiTheme.text.monoSmall,
-                        color = palette.muted,
-                        maxLines = 1,
+                        text = stagedFileStatus(file),
+                        style = if (failed == null) PiTheme.text.monoSmall else PiTheme.text.meta,
+                        color = if (failed == null) palette.muted else palette.error,
+                        maxLines = if (failed == null) 1 else 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    if (transfer is app.pi.ui.StagedFile.Transfer.Sending) {
+                        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outlineVariant)) {
+                            transfer.fraction?.let { Box(Modifier.fillMaxWidth(it).height(3.dp).background(palette.accent)) }
+                        }
+                    }
                 }
                 Box(
                     modifier = Modifier
