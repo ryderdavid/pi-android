@@ -144,6 +144,10 @@ With the owner's approval (2026-12-18), `rollout.sh retire --legacy` stopped rol
 
 `PI_TARGET_SDK=36 bash tools/build-studio-release.sh` builds the same privately signed app with target SDK 36 (default stays 28). It installs over a target-28 build in place and keeps all data, since the key is the same. Installed on the Fold8 over build 50 (first-install time unchanged, back in its Mac session) after an in-place 51 → 52 upgrade on the Galaxy A35 test phone kept its Ubuntu runtime and session. Under target 36, built-in Termux is unavailable (W^X) and Ubuntu runs through tawcroot. Google Play Protect on Android 16 blocks target-28 installs that are not already present ("built for an older version of Android"); the target-36 build installs without it. The Fold8 only uses the Mac, so it had no on-phone runtime to carry over.
 
+### Design boards: release d35f5cff and build 60 (2026-12-22)
+
+`com.pi.remote-daemon.roll44` on 4193 runs `releases/d35f5cff3178`, whose Idea mode prompt sends UI design requests to design boards. Backup: `config.before44.json`. The `design_board` tool and `design-board` skill come from `~/Code/pi-studio-extensions/packages/pi-design-boards`, enabled in `~/.pi/agent/settings.json` (backup `settings.json.before-design-boards`). Sessions opened before that need a reload to get the tool. Build 60 (0.4.3-studio.38, target 36) adds the native board viewer and is installed on the Fold8 over build 59 with its data kept. To switch boards off, remove the package from the settings; boards already in projects stay as files.
+
 ### Deploy the daemon from a release
 
 The daemon reads files from its own tree every time it starts a Pi session: `app/src/main/assets/guest/sdk-host/host.bundle.mjs`, `pi-remote-daemon/src/idea-extension.mjs` (with `app/src/main/assets/pi-extensions/pi-android-bridge/idea.ts`), `docs/design/genui-library/catalog.json` and `pi-remote-daemon/scripts/fastmail-connect.py`. A daemon that runs from a working checkout therefore changes behaviour when someone switches branch or pulls, and every process in the relay chain picks up the same new files. Run launchd jobs from a release instead.
