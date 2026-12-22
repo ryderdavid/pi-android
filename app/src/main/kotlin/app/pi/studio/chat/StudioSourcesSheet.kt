@@ -351,4 +351,5 @@ private fun blockKindLabel(block: GenBlock): String = when (block) {
     is GenBlock.Brief -> tr("构建简报", "Build brief")
     is GenBlock.Sources -> tr("来源", "Sources")
     is GenBlock.Move -> tr("移到项目", "Move to project")
+    is GenBlock.Board -> tr("设计板", "Design board")
 }

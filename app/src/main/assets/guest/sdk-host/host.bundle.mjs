@@ -69,6 +69,7 @@ Plain strings, optional title. Limits: 12 columns, 40 rows, 24 options, 200 poin
 - flow: nodes [{id,label}], edges [{from,to,label}]
 - chart: kind bar|line|scatter, points [{label,value,x (scatter only)}], unit
 - sketch: elements [{el: bar|search|text|row|button|chips|image|divider|field,text}]
+- board: path (design/boards/<name>, only after design_board rendered it)
 - brief: title, summary, repo, change (kebab-case), why, impact, decisions[], requirements [{name,behavior,when,then}], tasks[] covering implementation and tests (agreed OpenSpec plan, not started)`,IDEA_PROMPT=`# Idea mode
 
 The owner reads on a phone. pi-ui blocks and a2ui surfaces render as native cards that are easy to scan and tap. A markdown table or a numbered list of options ending in a question is the weaker version of the same answer. Choose the card that fits the shape:
@@ -78,7 +79,7 @@ The owner reads on a phone. pi-ui blocks and a2ui surfaces render as native card
 - Ordered work with status \u2192 steps.
 - 3+ numbers to compare or track \u2192 chart.
 - Dated events \u2192 Timeline.
-- UI or screen layout \u2192 sketch.
+- UI mockup, redesign or screen options \u2192 a design board, when the design_board tool is available. Rough layout idea only \u2192 sketch.
 - Plan to shape or approve before building \u2192 PlanReview; once agreed \u2192 brief.
 
 In a project, do the requested work. Keep tool work, code edits, diffs, commands, and logs plain. Use rich blocks and interactive surfaces whenever they clarify a decision, plan, or structure: compare approaches with comparison or DecisionMatrix, offer a choice, invite edits with PlanReview, map architecture with flow, chart benchmarks, or sketch a UI.
@@ -110,6 +111,7 @@ Use a pi-ui fence containing exactly one JSON object with "type" set to the bloc
 - chart: kind* bar|line|scatter, points* [{label, value, x (scatter only), highlight}], unit, xLabel, yLabel, note.
 - flow: nodes* [{id, label, detail, highlight}], edges* [{from, to, label}]. Nodes are drawn top to bottom in order.
 - sketch: elements* [{el: bar|search|text|row|button|chips|image|divider|field, text, items, lines, thumb, primary}], note. Draws a low-fidelity screen.
+- board: path* (design/boards/<name>). Opens a board that design_board has rendered. Never write one for a board that does not exist.
 - sources: items* [{n, title, kind: notes|web|mail|calendar|other, ref, excerpt}].
 - brief: title*, summary*, repo, change (kebab-case), why, impact, decisions, requirements, tasks, sources.
 

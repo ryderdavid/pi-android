@@ -83,6 +83,7 @@ fun GenBlockView(block: GenBlock, modifier: Modifier = Modifier, expanded: Boole
         is GenBlock.Brief -> GenBriefBlock(block, modifier, expanded)
         is GenBlock.Sources -> GenSourcesRow(block, modifier)
         is GenBlock.Move -> GenMoveBlock(block, modifier)
+        is GenBlock.Board -> app.pi.studio.board.BoardCard(block, modifier)
     }
 }
 
@@ -97,6 +98,7 @@ internal fun genPendingLabel(type: String?): String = when (type) {
     "brief" -> tr("正在写构建简报…", "Writing the brief…")
     "sources" -> tr("正在整理来源…", "Gathering sources…")
     "move" -> tr("正在准备…", "Preparing…")
+    "board" -> tr("正在打开设计板…", "Opening the design board…")
     else -> tr("正在绘制…", "Drawing…")
 }
 

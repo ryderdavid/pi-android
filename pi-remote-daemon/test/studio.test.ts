@@ -64,6 +64,12 @@ test('real SDK host and PTY over authenticated loopback, reconnect and eviction'
   assert.equal((await (await api('health')).json() as any).sessions,0)
   assert.equal((await api('workspaces/repo:sample/files?path=outside')).status,403)
   assert.equal((await api('workspaces/repo:sample/files?path=..%2F')).status,403)
+  // The phone's board viewer reads design boards this way (openspec add-design-board-viewer).
+  await mkdir(join(config.codeRoot,'sample','design/boards/tide/.renders/1'),{recursive:true})
+  await writeFile(join(config.codeRoot,'sample','design/boards/tide/.renders/1/a-home.png'),Buffer.alloc(300000,7))
+  const piece=async(offset:number)=>Buffer.from((await (await api('workspaces/repo:sample/files?path=design/boards/tide/.renders/1/a-home.png&length=262144&offset='+offset)).json() as any).base64,'base64').length
+  assert.deepEqual([await piece(0),await piece(262144)],[262144,300000-262144])
+  assert.equal((await api('workspaces/repo:sample/files?path=design/boards/gone/.renders/manifest.json')).status,404)
   const data=await (await api('workspaces/repo:sample/files?path=test.txt&offset=1&length=3')).json() as any
   assert.equal(Buffer.from(data.base64,'base64').toString(),'BCD')
   const workspaceId='repo:sample'

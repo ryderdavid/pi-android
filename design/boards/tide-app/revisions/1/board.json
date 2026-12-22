@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "title": "Tide app",
+  "brief": "A small-boat sailor on a bright quay asks: can I get out now, and when must I be back? Sample content for the board viewer.",
+  "fidelity": "concept",
+  "basis": [],
+  "directions": [
+    {
+      "id": "almanac",
+      "name": "Almanac",
+      "idea": "A printed tide table you can trust: the day as a page"
+    },
+    {
+      "id": "harbour",
+      "name": "Harbour wall",
+      "idea": "The screen is the harbour wall and the water stands at its real height"
+    }
+  ],
+  "screens": [
+    {
+      "id": "today",
+      "title": "Today",
+      "device": "phone"
+    },
+    {
+      "id": "today-fold",
+      "title": "Today, unfolded",
+      "device": "fold"
+    },
+    {
+      "id": "glance",
+      "title": "Glance",
+      "device": "watch"
+    },
+    {
+      "id": "week",
+      "title": "Week",
+      "device": "desktop"
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "space",
+      "label": "Spacing",
+      "var": "--space",
+      "min": 10,
+      "max": 28,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "figure",
+      "label": "Main figure",
+      "var": "--figure",
+      "min": 48,
+      "max": 112,
+      "step": 1,
+      "unit": "px"
+    }
+  ]
+}

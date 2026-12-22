@@ -34,12 +34,16 @@ The owner SHALL be able to switch direction and revision without losing unsent f
 ### Requirement: Comments on elements
 The owner SHALL be able to attach a comment to an element or a whole screen, and edit or delete it before sending.
 
+#### Scenario: Change text
+- **WHEN** the owner selects an element with text and chooses Change text
+- **THEN** the current text can be edited, and the old and new text are added to the feedback
+
 #### Scenario: Comment on a button
 - **WHEN** the owner taps a button in comment mode
 - **THEN** the button is outlined and the comment is tied to its id
 
 ### Requirement: Live screen
-The owner SHALL be able to open one screen as a working page, change its exposed values and edit its text. The page SHALL have no network access.
+The owner SHALL be able to open one screen as a working page and change its exposed values. The page SHALL have no network access.
 
 #### Scenario: Adjust spacing
 - **WHEN** the owner moves a slider on a live screen
