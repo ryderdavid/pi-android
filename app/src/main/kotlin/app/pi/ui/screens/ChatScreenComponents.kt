@@ -13,11 +13,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -201,15 +198,10 @@ internal fun ChatEmptyWelcome(
         in 18..22 -> tr("晚上好，今天进展如何？", "Good evening — what are we working on?")
         else -> tr("夜深了，需要我协助什么？", "Working late — how can I help?")
     }
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
+    WelcomePieces(modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
         Box(
             modifier = Modifier
+                .welcomePiece(WelcomePiece.Emblem)
                 .size(124.dp)
                 .drawBehind {
                     drawCircle(
@@ -244,9 +236,9 @@ internal fun ChatEmptyWelcome(
                 )
             }
         }
-        Spacer(Modifier.height(20.dp))
         Text(
             text = greeting,
+            modifier = Modifier.welcomePiece(WelcomePiece.Greeting),
             style = PiType.title.copy(
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.25).sp,
