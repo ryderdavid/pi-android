@@ -247,8 +247,8 @@ internal sealed interface ArchiveReason {
 
 /**
  * Classifies one session (openspec sessions-archive-and-chat-pin D2), in this order:
- * current → visible; live/running → visible; pinned → visible; project archived →
- * [ArchiveReason.ProjectArchived]; manually archived → [ArchiveReason.ManualSession]; then, when
+ * current → visible; live/running → visible; pinned, unless the owner archived this very chat → visible;
+ * project archived → [ArchiveReason.ProjectArchived]; archived by hand → [ArchiveReason.ManualSession]; then, when
  * auto-archive is on, named sessions stay visible if [keepNamed], and sessions idle for more than
  * [autoArchiveDays] are [ArchiveReason.AutoAged]. A session with no recorded activity time
  * (`lastActivityAt <= 0`) is never auto-archived, because its age is unknown.
@@ -269,9 +269,10 @@ internal fun classifySessionArchive(
 ): ArchiveReason? {
     if (isCurrent) return null
     if (isRunning) return null
-    if (isPinned) return null
+    val byHand = sessionRecordKey(summary.file.absolutePath) in archivedSessionKeys
+    if (isPinned && !byHand) return null
     if (projectArchived) return ArchiveReason.ProjectArchived
-    if (sessionRecordKey(summary.file.absolutePath) in archivedSessionKeys) return ArchiveReason.ManualSession
+    if (byHand) return ArchiveReason.ManualSession
     val days = normalizeAutoArchiveDays(autoArchiveDays)
     if (days > 0) {
         if (keepNamed && !summary.name.isNullOrBlank()) return null

@@ -107,7 +107,9 @@ class ArchivedSessionsStoreTest {
         // Current, running and pinned beat every archive rule, including manual and project archive.
         assertNull(classify(old, isCurrent = true, projectArchived = true, archivedKeys = manual, days = 7))
         assertNull(classify(old, isRunning = true, projectArchived = true, archivedKeys = manual, days = 7))
-        assertNull(classify(old, isPinned = true, projectArchived = true, archivedKeys = manual, days = 7))
+        assertNull(classify(old, isPinned = true, projectArchived = true, days = 7))
+        // Archiving a chat by hand wins over its pin (openspec archive-on-mac).
+        assertEquals(ArchiveReason.ManualSession, classify(old, isPinned = true, archivedKeys = manual))
         // Named sessions stay visible under auto-archive while keepNamed is on.
         val named = row("$code/p", "named", lastActivity = daysAgo(400), name = "release notes")
         assertNull(classify(named, days = 30, keepNamed = true))
