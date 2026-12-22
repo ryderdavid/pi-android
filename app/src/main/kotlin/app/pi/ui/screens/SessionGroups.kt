@@ -229,7 +229,7 @@ internal fun flattenRecentSessions(groups: List<SessionGroup>): List<FlatSession
 
 // ------------------------------------------------- archive partition (sessions-archive-and-chat-pin) --
 
-/** Everything [partitionArchivedGroups] needs besides the groups. All session keys are `summary.file.absolutePath`. */
+/** Everything [partitionArchivedGroups] needs besides the groups. Archived and pinned keys are session IDs; running keys are `summary.file.absolutePath`. */
 internal data class SessionArchiveInputs(
     val archivedProjectCwds: Set<String> = emptySet(),
     val archivedSessionKeys: Set<String> = emptySet(),
@@ -313,7 +313,7 @@ internal fun partitionArchivedGroups(groups: List<SessionGroup>, inputs: Session
                 summary = row,
                 isCurrent = row.isCurrent || (inputs.activeFile != null && row.file.name == inputs.activeFile),
                 isRunning = key in inputs.runningSessionKeys,
-                isPinned = key in inputs.pinnedKeys,
+                isPinned = app.pi.studio.library.sessionRecordKey(key) in inputs.pinnedKeys,
                 projectArchived = projectArchived,
                 archivedSessionKeys = inputs.archivedSessionKeys,
                 autoArchiveDays = inputs.autoArchiveDays,
@@ -327,7 +327,7 @@ internal fun partitionArchivedGroups(groups: List<SessionGroup>, inputs: Session
         }
         val rolledUp = !group.scratch && !group.current &&
             (projectArchived || hidden.isNotEmpty()) &&
-            visible.all { it.file.absolutePath in inputs.pinnedKeys }
+            visible.all { app.pi.studio.library.sessionRecordKey(it.file.absolutePath) in inputs.pinnedKeys }
         // Hidden forks must not leave dangling tree guide lines on the rows that stay.
         if (!rolledUp) active += if (hidden.isEmpty()) group else group.copy(rows = relinkSessionTree(group.rows, visible))
         if (rolledUp || hidden.isNotEmpty() || projectArchived) {

@@ -81,6 +81,9 @@ enum class ChatAction {
 
     /** 菜单用（非斜杠命令）：当前会话（或其项目）在会话抽屉里已归档时，放回列表。 */
     UnarchiveSession,
+
+    /** 菜单用：离开并归档当前会话，5 秒内可撤销（openspec archive-on-mac）。 */
+    ArchiveSession,
 }
 
 /** Palette grouping. Mirrors the `source` field of `RpcSlashCommand`. */

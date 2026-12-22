@@ -13,7 +13,7 @@ For Mac Studio chats, the system SHALL store archived chats, archived projects, 
 
 #### Scenario: Damaged record
 - **WHEN** the record cannot be read
-- **THEN** it is set aside and the problem is reported, and it is not silently replaced with an empty one
+- **THEN** it is left in place and the problem is reported, and no change overwrites it
 
 ### Requirement: Offline archive and pin changes
 The phone SHALL show the last known record while the Mac is unreachable and SHALL apply changes made offline once it reconnects.
