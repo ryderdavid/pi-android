@@ -19,4 +19,4 @@
 ## 4. Verify
 - [x] 4.1 Unit tests, static guards and i18n check.
 - [x] 4.2 On the Galaxy A35: instrumented tests and screenshots at cover and unfolded widths, both themes.
-- [ ] 4.3 With the owner's approval, roll out the daemon and install a build on the Fold8.
+- [x] 4.3 With the owner's approval, roll out the daemon and install a build on the Fold8.
