@@ -366,10 +366,11 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     let target:string
     try {
       const copy=sdk.SessionManager.forkFrom(real,cwd,dir)
-      // The Idea mode the conversation had: a Scratch conversation that never toggled was on by default,
-      // and the project's default is off, so the copy records it explicitly.
+      // The copy carries the conversation's idea.mode entries. One without any was on by default in Scratch, and the
+      // project's default is off, so record it, as automatic: a move must not pin the mode.
       const idea=state.extensionStatuses?.idea
-      if(idea==='on'||idea==='off')copy.appendCustomEntry('idea.mode',{on:idea==='on'})
+      const stored=copy.getBranch().some((e:any)=>e.type==='custom'&&e.customType==='idea.mode')
+      if(!stored&&(idea==='on'||idea==='off'))copy.appendCustomEntry('idea.mode',{on:idea==='on',auto:true})
       target=copy.getSessionFile()
       if(!target)throw Error('No session file')
     } catch { throw fail(422) }

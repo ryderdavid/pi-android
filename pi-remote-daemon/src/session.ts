@@ -121,7 +121,7 @@ export class Session {
     if(workspace===SCRATCH)this.id='sess_knowledge_'+randomUUID()
     const child = this.child = spawn(process.execPath,[bundle,...extra,'--studio-workspace','--cwd',cwd,'--pi-dir',config.piDir,
       '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,
-        PI_CHAT_WEB:config.chatWebSearch,PI_CHAT_CONFIRM:JSON.stringify(config.chatConfirmTools),
+        PI_CHAT_WEB:config.chatWebSearch,PI_STUDIO_IDEA_CLASSIFIER:config.ideaClassifier,PI_CHAT_CONFIRM:JSON.stringify(config.chatConfirmTools),
         PI_STUDIO_SCRATCH:workspace===SCRATCH?'1':'',PI_STUDIO_CODE_ROOT:config.codeRoot}})
     child.stderr.resume() // SDK diagnostics can contain private prompts and configuration.
     child.stdin.on('error',()=>this.stop())

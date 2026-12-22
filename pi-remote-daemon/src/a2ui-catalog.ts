@@ -110,6 +110,7 @@ const fence = '```'
 
 // Adapted from catalog.json's a2uiSketch fragments. Inline sample data, put catalogId on
 // createSurface, and let composites supply their own event values (not stale @path copies).
+// Long lists live in dataModel: nested inside components, models often forgot to close its "]".
 function example(surfaceId: string, components: object[], dataModel?: object): string {
   const createSurface = { surfaceId, catalogId: 'pi.chat/v1', components, dataModel }
   return `${fence}a2ui\n${JSON.stringify({ version: '1.0', createSurface })}\n${fence}`
@@ -128,17 +129,17 @@ const EXAMPLES = [
     scores: [[5, 2], [2, 5]], commit: action('matrix.commit'),
   }]),
   example('plan', [{
-    id: 'root', component: 'PlanReview', steps: [{ id: 'a', label: 'Add search', enabled: true }, { id: 'b', label: 'Test filters', enabled: true }],
-    approve: action('plan.approve', { planId: 'search' }), revise: action('plan.revise', { planId: 'search' }),
-  }]),
+    id: 'root', component: 'PlanReview', approve: action('plan.approve', { planId: 'search' }), revise: action('plan.revise', { planId: 'search' }),
+    steps: { '@path': '/steps' },
+  }], { steps: [{ id: 'a', label: 'Add search', enabled: true }, { id: 'b', label: 'Test filters', enabled: true }] }),
   example('event', [{
-    id: 'root', component: 'Confirm', title: 'Create calendar event?', facts: [{ label: 'Review', value: 'May 4, 10–11 AM' }],
+    id: 'root', component: 'Confirm', title: 'Create calendar event?',
     approve: action('confirm.approve', { proposalId: 'review' }), deny: action('confirm.deny', { proposalId: 'review' }),
-  }]),
+    facts: { '@path': '/facts' },
+  }], { facts: [{ label: 'Review', value: 'May 4, 10–11 AM' }] }),
   example('release', [{
-    id: 'root', component: 'Timeline', events: [{ id: 'a', date: 'May 1', title: 'Beta' }, { id: 'b', date: 'May 8', title: 'Launch' }],
-    open: action('timeline.open'),
-  }]),
+    id: 'root', component: 'Timeline', events: { '@path': '/events' }, open: action('timeline.open'),
+  }], { events: [{ id: 'a', date: 'May 1', title: 'Beta' }, { id: 'b', date: 'May 8', title: 'Launch' }] }),
   example('trip_dates', [
     { id: 'root', component: 'Column', children: ['dates', 'go'] },
     { id: 'dates', component: 'DateRange', start, end },
@@ -159,7 +160,7 @@ Use pi-ui for the eight core display blocks or move (when available). Use a2ui w
 The 8 pi-ui blocks — ${SHARED.join(', ')} — also work inside a2ui surfaces when combined with inputs or live updates. Chart kinds: bar|line|area|scatter|stack (on Android use bar|line|scatter with points).
 Lead with prose and draw at most one surface per answer unless asked. Prefer one composite from pi.chat/v1 over many basic components.
 
-Format: a fenced block with language a2ui, one A2UI v1.0 JSON message per line, each with "version":"1.0". Usually one createSurface line holds everything.
+Format: a fenced block with language a2ui, one A2UI v1.0 JSON message per line, each with "version":"1.0". Usually one createSurface line holds everything. Put a component's list (steps, facts, items, events, options) in dataModel and bind it with @path, as in the examples; never nest a long list inside components.
 Rules:
 - Components are a flat list; the one with id "root" is drawn. Children are ids: "child":"id", "children":["a","b"], or a template {"path":"/items","componentId":"row"} that repeats "row" for each item (inside it, relative paths like {"@path":"name"} read the item).
 - Bind values with {"@path":"/pointer"}; call functions with {"@call":"formatCurrency","args":{...}}. Inputs write to the data model. To submit an input with no built-in action, add a Button and bind its event context to the same paths. Only the action's context is sent, not the whole model.

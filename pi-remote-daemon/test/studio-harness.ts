@@ -17,7 +17,7 @@ const model = (id: string, reasoning: boolean) => ({ id, name: id, reasoning, in
 
 export type Frame = { t?: string, id?: string, name?: string, ok?: boolean, data?: any, error?: any }
 
-export async function studio(t: { after: (fn: () => unknown) => void }, { persona = 'persona' as string | null } = {}) {
+export async function studio(t: { after: (fn: () => unknown) => void }, { persona = 'persona' as string | null, classifier = false } = {}) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'pi-idea-')))
   const code = join(root, 'code'), agentDir = join(root, 'agent'), knowledgeRoot = join(root, 'knowledge')
   const scratch = join(code, 'Notes', 'Scratch')
@@ -25,10 +25,23 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
   // The scripted model: records every request, answers "done", optionally slowly.
   const requests: any[] = []
   let slowMs = 0
+  // The scripted decision model (classifier: true): a message answers with the label it starts with, else plain.
+  const decisions: any[] = []
+  let decisionMs = 0
   const server = createServer((req, res) => {
     let body = ''
     req.on('data', c => body += c)
     req.on('end', async () => {
+      if (req.url?.endsWith('/systemone')) {
+        const { state } = JSON.parse(body)
+        decisions.push(state)
+        if (decisionMs) await delay(decisionMs)
+        const choice = /^(full|coding|plain)\b/.exec(state.message)?.[1]
+        if (!choice) { res.writeHead(400); res.end('{}'); return }
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ answers: { mode: { type: 'choice', choice, probabilities: { [choice]: 0.9 }, confidence: 0.9 } } }))
+        return
+      }
       requests.push(JSON.parse(body || '{}'))
       res.writeHead(200, { 'content-type': 'text/event-stream' })
       const send = (o: object) => res.write('data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 0, model: 's', ...o }) + '\n\n')
@@ -44,14 +57,14 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
   await writeFile(join(agentDir, 'models.json'), JSON.stringify({ providers: { lab: {
     baseUrl: `http://127.0.0.1:${port}/v1`, api: 'openai-completions', apiKey: 'x',
     models: [model('s', true), model('persona', true)],
-  } } }))
+  }, ...(classifier ? { openrouter: { baseUrl: `http://127.0.0.1:${port}/v1`, apiKey: 'x' } } : {}) } }))
   await writeFile(join(agentDir, 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 's', defaultThinkingLevel: 'medium' }))
   await writeFile(join(agentDir, 'pi-studio-chat.json'), JSON.stringify({ folder: 'Notes/Scratch' }))
   if (persona) {
     await mkdir(join(scratch, '.pi'))
     await writeFile(join(scratch, '.pi', 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: persona, defaultThinkingLevel: 'high' }))
   }
-  const config = schema.parse({ codeRoot: code, agentDir, knowledgeRoot, watchedProjects: [], adoptSessions: false, bearerToken: randomBytes(32).toString('hex') })
+  const config = schema.parse({ codeRoot: code, agentDir, knowledgeRoot, watchedProjects: [], adoptSessions: false, ...(classifier ? {} : { ideaClassifier: 'off' }), bearerToken: randomBytes(32).toString('hex') })
   const app = await buildServer(config)
   const base = await app.listen({ host: '127.0.0.1', port: 0 })
   const headers = { authorization: 'Bearer ' + config.bearerToken, 'content-type': 'application/json' }
@@ -115,7 +128,8 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
     return { id, frames, terminal, ws, call, send, wait, idea, turn }
   }
 
-  return { root, code, scratch, agentDir, config, api, open, requests, slow: (ms: number) => { slowMs = ms } }
+  return { root, code, scratch, agentDir, config, api, open, requests, slow: (ms: number) => { slowMs = ms },
+    decisions, slowDecisions: (ms: number) => { decisionMs = ms } }
 }
 
 /** The system prompt of a recorded model request. */

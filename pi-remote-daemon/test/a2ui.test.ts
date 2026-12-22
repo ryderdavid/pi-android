@@ -143,7 +143,7 @@ test('each composite example is a self-contained v1.0 surface with wired actions
     assert.ok(!body.includes('\n'), 'one JSONL message per example')
     const { version, createSurface } = JSON.parse(body)
     assert.equal(version, '1.0')
-    const { surfaceId, catalogId, components } = createSurface
+    const { surfaceId, catalogId, components, dataModel } = createSurface
     assert.equal(catalogId, 'pi.chat/v1')
     assert.ok(surfaceId && !surfaces.has(surfaceId))
     surfaces.add(surfaceId)
@@ -158,7 +158,8 @@ test('each composite example is a self-contained v1.0 surface with wired actions
       const sketch = JSON.parse(entries.find(e => e.component === `pi.${c.component}`)!.a2uiSketch)
       for (const prop of sketchProps[c.component]) {
         assert.ok(prop in sketch && prop in c, `${c.component}.${prop}`)
-        if (c[prop]['@path']) assert.deepEqual(c[prop], sketch[prop])
+        const path = c[prop]['@path']
+        if (path) assert.notEqual(path.slice(1).split('/').reduce((v: any, k: string) => v?.[k], dataModel), undefined, `${path} is in dataModel`)
       }
       for (const event of appActions.get(c.component) ?? []) {
         const wire = c[event.split('.')[1]]?.event
