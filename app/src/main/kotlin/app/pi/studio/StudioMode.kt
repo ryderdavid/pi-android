@@ -13,9 +13,7 @@ import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +51,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.viewModelScope
 import app.pi.studio.chat.awaitAttached
 import app.pi.studio.chat.switchStudioAwait
+import app.pi.ui.screens.WelcomePiece
+import app.pi.ui.screens.welcomePiece
 import app.pi.ui.theme.PiTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -154,7 +154,6 @@ internal fun StudioWelcomeFolder() {
     }
 
     val palette = PiTheme.palette
-    Spacer(Modifier.height(18.dp))
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val status = link?.status?.collectAsStateWithLifecycle()?.value
     val live = link?.takeIf {
@@ -166,7 +165,7 @@ internal fun StudioWelcomeFolder() {
             runCatching { live.api.branch(live.workspace) }.getOrNull()
         }
     }
-    PiCardGroupRow(PiCardGroupPosition.of(0, 1), Modifier.widthIn(max = 320.dp).fillMaxWidth(),
+    PiCardGroupRow(PiCardGroupPosition.of(0, 1), Modifier.welcomePiece(WelcomePiece.Folder).widthIn(max = 320.dp).fillMaxWidth(),
         enabled = enabled, onClick = { picking = true }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PiIcon(if (current == SCRATCH_WORKSPACE) PiIcons.Lightbulb else PiIcons.Folder, tint = palette.accent)
@@ -196,8 +195,7 @@ internal fun StudioWelcomeFolder() {
     val hasPinnedQuick = remember(recents, pinnedSet) { recents.any { it in pinnedSet } }
     val hasOtherQuick = remember(recents, pinnedSet) { recents.any { it !in pinnedSet } }
     val startersAlpha by androidx.compose.animation.core.animateFloatAsState(if (idea) 1f else 0f, label = "starters")
-    Spacer(Modifier.height(12.dp))
-    Box(Modifier.heightIn(min = 72.dp), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.welcomePiece(WelcomePiece.Quick).heightIn(min = 72.dp), contentAlignment = Alignment.TopCenter) {
         FlowRow(
             modifier = Modifier
                 .graphicsLayer { alpha = startersAlpha }
