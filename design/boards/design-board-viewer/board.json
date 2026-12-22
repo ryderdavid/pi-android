@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "title": "Design board viewer",
+  "brief": "The owner looks at a design board on a folding phone, one-handed: see every screen, compare directions, comment on a part, try it, send it back.",
+  "fidelity": "recreation",
+  "basis": [
+    "docs/design/genui-library/pi.css",
+    "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatTopBar.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiControls.kt",
+    "app/src/main/kotlin/app/pi/ui/genui/GenBlockChrome.kt",
+    "openspec/changes/add-design-board-viewer/design.md"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Floating controls",
+      "idea": "The board fills the screen and Pi's floating capsules carry the controls"
+    }
+  ],
+  "screens": [
+    {
+      "id": "card",
+      "title": "Card in the chat",
+      "device": "fold-cover"
+    },
+    {
+      "id": "board",
+      "title": "Whole board",
+      "device": "fold-cover"
+    },
+    {
+      "id": "comment",
+      "title": "Comment on a part",
+      "device": "fold-cover"
+    },
+    {
+      "id": "adjust",
+      "title": "Try and adjust",
+      "device": "fold-cover"
+    },
+    {
+      "id": "unfolded",
+      "title": "Unfolded, dark",
+      "device": "fold"
+    }
+  ],
+  "tweaks": []
+}
