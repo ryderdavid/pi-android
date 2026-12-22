@@ -114,6 +114,8 @@ import app.pi.protocol.UserMessage
 import app.pi.ui.Boot
 import app.pi.ui.NavRequest
 import app.pi.ui.PiSessionViewModel
+import app.pi.studio.chat.holdForFiles
+import app.pi.studio.chat.uploadTarget
 import app.pi.ui.withFreshChat
 import app.pi.ui.blocks.BlockRenderer
 import app.pi.ui.blocks.LocalTranscriptRowAnchor
@@ -496,6 +498,8 @@ internal fun ChatBody(
             try {
                 val resolver = context.contentResolver
                 val workspaceDir = state.workspace.hostPath?.let { java.io.File(it) }
+                // In a Mac session files go to the Mac, never into this phone's workspace (upload-attachments).
+                val mac = session.uploadTarget()
                 val limits = AttachmentBudget.limitsFor(state.meta.model?.inputLimits)
                 val maxPerMessage = state.meta.model?.inputLimits?.images?.maxPerMessage
                 val autoResize = session.settingsStore.readBoolean("images.autoResize") ?: true
@@ -538,6 +542,13 @@ internal fun ChatBody(
                     bytes: ByteArray?,
                     why: String,
                 ) {
+                    if (mac != null) {
+                        val name = displayName ?: "image"
+                        if (sourceUri != null) session.studioUploads.add(name, withContext(Dispatchers.IO) { sizeOf(context, sourceUri) }, mac) { resolver.openInputStream(sourceUri) }
+                        else if (bytes != null) session.studioUploads.add(name, bytes.size.toLong(), mac) { bytes.inputStream() }
+                        session.notifyUser(tr("$name 会作为文件传到电脑：$why。模型可以用工具读取它。", "$name goes to your Mac as a file: $why. The model can read it with its tools."))
+                        return
+                    }
                     val fallback = withContext(Dispatchers.IO) {
                         when {
                             sourceUri != null -> copyIntoWorkspace(context, sourceUri, workspaceDir)
@@ -557,6 +568,11 @@ internal fun ChatBody(
                 for (uri in uris) {
                     val displayName = withContext(Dispatchers.IO) { displayNameOf(context, uri) }
                     val imageMime = app.pi.ui.chat.inferImageMime(resolver.getType(uri), displayName)
+                    if (imageMime == null && mac != null) {
+                        val size = withContext(Dispatchers.IO) { sizeOf(context, uri) }
+                        session.studioUploads.add(displayName ?: "attachment", size, mac) { resolver.openInputStream(uri) }
+                        continue
+                    }
                     if (imageMime == null) {
                         val result = withContext(Dispatchers.IO) { copyIntoWorkspace(context, uri, workspaceDir) }
                         when (result) {
@@ -2169,10 +2185,12 @@ internal fun ChatBody(
                     onRemoveStagedFile = { idx ->
                         val removed = stagedFiles.getOrNull(idx)
                         stagedFiles = stagedFiles.filterIndexed { i, _ -> i != idx }
+                        removed?.let { session.studioUploads.discard(listOf(it)) }
                         removed?.hostPath?.let { path ->
                             pickerScope.launch(Dispatchers.IO) { runCatching { java.io.File(path).delete() } }
                         }
                     },
+                    onRetryStagedFile = { file -> file.uploadId?.let(session.studioUploads::retry) },
                     processingAttachmentsCount = processingAttachments,
                     showNonVisionWarning = state.meta.model?.let { !it.acceptsImages } == true,
                     imeVisible = imeVisible,
@@ -2188,8 +2206,10 @@ internal fun ChatBody(
                     },
                     onClearAllAttachments = {
                         val toDelete = stagedFiles.mapNotNull { it.hostPath }
+                        val removed = stagedFiles
                         attachments = emptyList()
                         stagedFiles = emptyList()
+                        session.studioUploads.discard(removed)
                         if (viewedGallery is ViewedGallery.Staged) viewedGallery = null
                         if (toDelete.isNotEmpty()) {
                             pickerScope.launch(Dispatchers.IO) {
@@ -2297,12 +2317,14 @@ internal fun ChatBody(
                         }
                     }
                     val stableOnSteer = remember(session) {
-                        {
+                        steer@{
+                            if (session.holdForFiles(latestStagedFilesRef.value)) return@steer
                             val textToSend = app.pi.ui.chat.composePromptWithFiles(
                                 latestDraftRef.value,
                                 latestStagedFilesRef.value.map { it.relativePath },
                             )
                             session.send(textToSend, latestAttachmentsRef.value)
+                            session.studioUploads.sent(latestStagedFilesRef.value)
                             historyIndex = -1
                             setDraftWithCursor("")
                             attachments = emptyList()
@@ -2318,23 +2340,25 @@ internal fun ChatBody(
                             val curStaged = latestStagedFilesRef.value
                             val stagedNonEmpty = curAttachments.isNotEmpty() || curStaged.isNotEmpty()
                             when (val route = routeComposerText(d, latestActiveCommandsRef.value)) {
-                                ComposerRoute.Empty -> if (stagedNonEmpty) {
+                                ComposerRoute.Empty -> if (stagedNonEmpty && !session.holdForFiles(curStaged)) {
                                     val textToSend = app.pi.ui.chat.composePromptWithFiles(
                                         "",
                                         curStaged.map { it.relativePath },
                                     )
                                     session.send(textToSend, curAttachments)
+                                    session.studioUploads.sent(curStaged)
                                     attachments = emptyList()
                                     stagedFiles = emptyList()
                                     latestReArmTail.value()
                                     latestDismissKeys.value()
                                 }
-                                is ComposerRoute.Message -> {
+                                is ComposerRoute.Message -> if (!session.holdForFiles(curStaged)) {
                                     val textToSend = app.pi.ui.chat.composePromptWithFiles(
                                         route.text,
                                         curStaged.map { it.relativePath },
                                     )
                                     session.send(textToSend, curAttachments)
+                                    session.studioUploads.sent(curStaged)
                                     historyIndex = -1
                                     setDraftWithCursor("")
                                     attachments = emptyList()
@@ -2365,6 +2389,7 @@ internal fun ChatBody(
                             setDraftWithCursor("")
                             attachments = emptyList()
                             stagedFiles = emptyList()
+                            session.studioUploads.discard(removedFiles)
                             if (removedFiles.isNotEmpty()) {
                                 pickerScope.launch(Dispatchers.IO) {
                                     removedFiles.forEach { f ->
@@ -2375,12 +2400,14 @@ internal fun ChatBody(
                         }
                     }
                     val stableOnFollowUp = remember(session) {
-                        {
+                        followUp@{
+                            if (session.holdForFiles(latestStagedFilesRef.value)) return@followUp
                             val textToSend = app.pi.ui.chat.composePromptWithFiles(
                                 latestDraftRef.value,
                                 latestStagedFilesRef.value.map { it.relativePath },
                             )
                             session.sendFollowUp(textToSend, latestAttachmentsRef.value)
+                            session.studioUploads.sent(latestStagedFilesRef.value)
                             historyIndex = -1
                             setDraftWithCursor("")
                             attachments = emptyList()

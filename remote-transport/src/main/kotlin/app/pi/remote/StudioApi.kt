@@ -11,6 +11,7 @@ import kotlinx.serialization.json.*
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.MediaType.Companion.toMediaType
 
@@ -32,6 +33,12 @@ enum class StudioSourceProblem {
         }
     }
 }
+
+/** A file the Mac has received whole. [path] is absolute, on the Mac. */
+data class StudioUpload(val id: String, val path: String, val name: String, val size: Long)
+
+/** The phone could not read the file it was asked to send. */
+class UploadSourceException(cause: Throwable? = null) : IOException("Source unreadable", cause)
 
 /**
  * A daemon session as `POST /api/v1/sessions` answers it. [headSeq] counts the frames its host has
@@ -150,6 +157,65 @@ class StudioApi internal constructor(
     internal fun history(session: String) = execute(request("api","v1","sessions",session,"history"))
     internal fun socket(session: String, cursor: Long) =
         request("ws","v1","sessions",session,query=mapOf("afterSeq" to cursor.toString())).build()
+    /** Which Mac this is, for telling a file sent there from one kept elsewhere. */
+    val host: String get() = root.host + ":" + root.port
+
+    /**
+     * Sends one file to the Mac (openspec upload-attachments) and returns only when the Mac holds every
+     * byte: its size and SHA-256 must match what was read here. [open] is called once. Cancelling the
+     * coroutine stops the transfer, and the daemon then drops what it had.
+     */
+    suspend fun upload(name: String, length: Long?, onProgress: (Long) -> Unit, open: () -> java.io.InputStream?): StudioUpload {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        var sent = 0L
+        val body = object : RequestBody() {
+            override fun contentType() = "application/octet-stream".toMediaType()
+            // A provider's length is a claim, not a fact, so the body is always sent in chunks.
+            override fun contentLength() = -1L
+            override fun isOneShot() = true
+            override fun writeTo(sink: okio.BufferedSink) {
+                val input = try { open() } catch (e: Exception) { throw UploadSourceException(e) } ?: throw UploadSourceException()
+                input.use {
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = try { it.read(buffer) } catch (e: IOException) { throw UploadSourceException(e) }
+                        if (n < 0) break
+                        sink.write(buffer, 0, n)
+                        digest.update(buffer, 0, n)
+                        sent += n
+                        onProgress(sent)
+                    }
+                }
+            }
+        }
+        val call = http.newBuilder().writeTimeout(60, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).build()
+            .newCall(request("api","v1","attachments",query=mapOf("name" to name)).post(body).build())
+        val reply = kotlinx.coroutines.suspendCancellableCoroutine<JsonObject> { cont ->
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: IOException) = cont.resumeWith(Result.failure(e))
+                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) = cont.resumeWith(runCatching {
+                    response.use {
+                        if (!it.isSuccessful) throw StudioHttpException(it.code)
+                        Json.parseToJsonElement(it.body.string()).jsonObject
+                    }
+                })
+            })
+        }
+        val upload = StudioUpload(reply.text("id"), reply.text("path"), reply.text("name"), reply.text("size").toLong())
+        val hash = digest.digest().joinToString("") { "%02x".format(it) }
+        if (upload.size != sent || reply.text("sha256") != hash) {
+            runCatching { withContext(Dispatchers.IO) { deleteUpload(upload.id) } }
+            throw IOException("Upload differs")
+        }
+        return upload
+    }
+
+    /** Removes an upload whose message was never sent. */
+    fun deleteUpload(id: String) {
+        http.newCall(request("api","v1","attachments",id).delete().build()).execute().close()
+    }
+
     fun workspace(id: String): WorkspaceFileProvider = object : WorkspaceFileProvider {
         // Per browser and workspace, at most 16 x 256 KiB. Refresh creates
         // a new provider and no Studio file contents are written to disk.

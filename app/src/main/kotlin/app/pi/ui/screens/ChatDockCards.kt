@@ -54,6 +54,7 @@ internal fun ChatDockStatusAndWidgets(
     onAttachments: (List<PiImage>) -> Unit,
     stagedFiles: List<app.pi.ui.StagedFile> = emptyList(),
     onRemoveStagedFile: (Int) -> Unit = {},
+    onRetryStagedFile: (app.pi.ui.StagedFile) -> Unit = {},
     processingAttachmentsCount: Int = 0,
     showNonVisionWarning: Boolean = false,
     imeVisible: Boolean,
@@ -310,6 +311,7 @@ internal fun ChatDockStatusAndWidgets(
                         StagedFileChip(
                             file = file,
                             onRemove = { onRemoveStagedFile(index) },
+                            onRetry = { onRetryStagedFile(file) },
                         )
                     }
                 }

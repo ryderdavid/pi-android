@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 // Test-only isolated configuration. No account files or model calls.
 const root=await mkdtemp(join(tmpdir(),'pi-jvm-'))
 const config=schema.parse({
-  codeRoot:join(root,'code'),agentDir:join(root,'agent'),knowledgeRoot:join(root,'knowledge'),
+  codeRoot:join(root,'code'),agentDir:join(root,'agent'),knowledgeRoot:join(root,'knowledge'),attachmentsRoot:join(root,'attachments'),
   ringBufferSize:16,bearerToken:randomBytes(32).toString('hex')
 })
 for(const dir of [config.agentDir,config.knowledgeRoot,join(config.codeRoot,'demo')])await mkdir(dir,{recursive:true})

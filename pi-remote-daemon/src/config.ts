@@ -15,6 +15,9 @@ export const schema = z.object({
   codeRoot:absolutePath.default(join(home,'Code')),
   knowledgeRoot:absolutePath.default(join(home,'.pi/knowledge')),
   sessionRoot:absolutePath.optional(),
+  // Files attached on the phone (openspec upload-attachments). Default: ~/.pi/attachments.
+  attachmentsRoot:absolutePath.optional(),
+  maxAttachmentBytes:z.int().min(1).max(16*1024**3).default(2*1024**3),
   agentDir:absolutePath.default(join(home,'.pi/agent')),
   piDir:absolutePath.default(join(home,'.local/lib/node_modules/@earendil-works/pi-coding-agent')),
   bearerToken:z.string().regex(/^[a-f0-9]{64}$/),
