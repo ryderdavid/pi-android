@@ -813,6 +813,13 @@ class PiEngineHost(private val appContext: Context) {
     }
 
     /** Opens the daemon session for [profile] and brings its engine to the handshake. Closes it on failure. */
+    /**
+     * The computer process just started for a new chat. It opens an empty session; any other continues
+     * its folder's latest one, which here would be the conversation being left, still running and
+     * writing to its file in another process.
+     */
+    @Volatile internal var freshStudioSession: String? = null
+
     private suspend fun connectStudio(
         profile: app.pi.studio.StudioProfile,
         settings: app.pi.studio.StudioSettings,
@@ -847,7 +854,7 @@ class PiEngineHost(private val appContext: Context) {
                 } == app.pi.remote.Link.LIVE)
             }
             mark("live")
-            engine.startHost(app.pi.host.OpenArgs(continueRecent = true))
+            engine.startHost(app.pi.host.OpenArgs(continueRecent = id != freshStudioSession))
             mark("startHost")
             engine.awaitHandshake(30_000L).getOrThrow()
             mark("handshake")

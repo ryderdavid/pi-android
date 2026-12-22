@@ -1408,8 +1408,11 @@ internal fun PiSessionViewModel.call(
      * instead; pi's own text is kept inside the sentence, never replaced.
      */
     errorText: ((Throwable) -> String)? = null,
+    /** Set by the command that opens a fresh chat, which must not wait for itself. Called once, whatever the outcome. */
+    onSettled: (() -> Unit)? = null,
     block: suspend (HostEngineApi) -> Unit,
 ) {
+    if (onSettled == null && holdForFreshChat { call(label, noEngine, errorText, null, block) }) return
     val api = this.api
     if (api == null && (bootInFlight || engineTransition)) {
         // A session is being opened (a project or mode switch): hold the command until it is
@@ -1418,8 +1421,8 @@ internal fun PiSessionViewModel.call(
             val deadline = android.os.SystemClock.elapsedRealtime() + 30_000L
             while (this@call.api == null && (bootInFlight || engineTransition) &&
                 android.os.SystemClock.elapsedRealtime() < deadline) kotlinx.coroutines.delay(100)
-            if (this@call.api != null) call(label, noEngine, errorText, block)
-            else if (!bootInFlight && !engineTransition) call(label, noEngine, errorText, block)
+            if (this@call.api != null || (!bootInFlight && !engineTransition)) call(label, noEngine, errorText, onSettled, block)
+            else onSettled?.invoke()
         }
         return
     }
@@ -1428,12 +1431,13 @@ internal fun PiSessionViewModel.call(
             val message = tr("引擎未就绪：pi 现在不在运行，$label 没有执行。", "Engine not ready: pi is not running; $label skipped.")
             if (_state.value.notices.lastOrNull()?.message != message) fail(message)
         }
+        onSettled?.invoke()
         return
     }
     val engine = session
     viewModelScope.launch {
         // 命令先排队，等宿主打开会话再发；引擎死了就悄悄放弃（死因已有专门的界面）。
-        if (engine != null && !awaitServing(engine)) return@launch
+        if (engine != null && !awaitServing(engine)) { onSettled?.invoke(); return@launch }
         val token = claimBusy(label)
         try {
             block(api)
@@ -1452,6 +1456,7 @@ internal fun PiSessionViewModel.call(
             )
         } finally {
             releaseBusy(token)
+            onSettled?.invoke()
         }
     }
 }

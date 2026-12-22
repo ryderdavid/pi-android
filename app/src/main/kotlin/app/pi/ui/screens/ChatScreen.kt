@@ -114,6 +114,7 @@ import app.pi.protocol.UserMessage
 import app.pi.ui.Boot
 import app.pi.ui.NavRequest
 import app.pi.ui.PiSessionViewModel
+import app.pi.ui.withFreshChat
 import app.pi.ui.blocks.BlockRenderer
 import app.pi.ui.blocks.LocalTranscriptRowAnchor
 import app.pi.ui.blocks.PiImageViewer
@@ -190,7 +191,9 @@ fun ChatScreen(
     /** 设置（`PiDestination.Settings`），同上。 */
     onOpenSettings: () -> Unit,
 ) {
-    val state by session.state.collectAsStateWithLifecycle()
+    val live by session.state.collectAsStateWithLifecycle()
+    // A new chat is drawn at once, before its session exists (openspec instant-new-chat).
+    val state = remember(live) { live.withFreshChat() }
     val bottomInset = contentPadding.calculateBottomPadding()
 
     // D31: the boot surface is for **work** and for **failure** only.
@@ -671,7 +674,7 @@ internal fun ChatBody(
     // Idea mode (unify-chat-into-idea-mode): the host's `idea` status drives the composer's bulb.
     val ideaMode = state.ext.ideaMode
     var ideaSheet by remember { mutableStateOf(false) }
-    val stableOnToggleIdea = remember(session) { { session.setIdeaMode(session.state.value.ext.ideaMode != true) } }
+    val stableOnToggleIdea = remember(session) { { session.setIdeaMode(session.state.value.withFreshChat().ext.ideaMode != true) } }
     val stableOnIdeaInfo = remember { { ideaSheet = true } }
     if (ideaSheet && ideaMode != null) {
         IdeaModeSheet(on = ideaMode, onToggle = { session.setIdeaMode(it) }, onDismiss = { ideaSheet = false })
@@ -1956,7 +1959,8 @@ internal fun ChatBody(
                         state.meta.sessionName,
                         if (state.meta.sessionName.isNullOrBlank()) state.transcript.firstNotNullOfOrNull { (it as? UserMessage)?.text } else null,
                     ),
-                    workspaceName = app.pi.studio.targetSubtitle(state.workspace.displayName.takeIf { it.isNotBlank() }),
+                    workspaceName = state.fresh?.workspaceId?.let { app.pi.studio.computerSubtitle(it) }
+                        ?: app.pi.studio.targetSubtitle(state.workspace.displayName.takeIf { it.isNotBlank() }),
                     extensionTitle = state.ext.title,
                     searchOpen = searchOpen,
                     scrolled = topBarScrolled,

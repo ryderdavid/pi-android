@@ -216,6 +216,8 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     data class UiState(
+        /** A new chat already on screen while its session opens; see [withFreshChat]. */
+        val fresh: FreshChat? = null,
         val boot: Boot = Boot.Idle,
         val engine: PiEngineSession.EngineState? = null,
         val transcript: List<TranscriptItem> = emptyList(),
@@ -442,6 +444,9 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
      * `stop`, `restoreQueue` and the rest are *about* a live engine and mean nothing without one.
      */
     internal val pendingPrompts = mutableListOf<() -> Unit>()
+
+    /** Input used in a fresh chat before its session is ready ([FreshChat]). */
+    internal val freshHold = FreshChatHold()
 
     /**
      * Park [action] unless this engine can actually execute it now; `true` when it was parked.
