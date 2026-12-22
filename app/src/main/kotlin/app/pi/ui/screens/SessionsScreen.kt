@@ -306,7 +306,9 @@ fun SessionsScreen(
     }
     val visibleGroups = remember(allGroups, currentProjectOnly) { visibleSessionGroups(allGroups, currentProjectOnly) }
     // Pinned resolves before the archive partition, so pins inside rolled-up folders stay reachable.
-    val pinnedEntries = remember(pinnedKeys, visibleGroups) { resolvePinnedSessions(pinnedKeys, visibleGroups) }
+    val pinnedEntries = remember(pinnedKeys, archivedSessionKeys, visibleGroups) {
+        resolvePinnedSessions(pinnedKeys.filterNot { it in archivedSessionKeys }, visibleGroups)
+    }
     // Archive partition over every folder (D2/D3); auto-archive is evaluated against now at render.
     // While searching it only supplies badges: search keeps showing active and archived hits (D4).
     val archivePartition = remember(

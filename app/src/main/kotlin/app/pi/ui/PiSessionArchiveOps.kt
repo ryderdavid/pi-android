@@ -51,7 +51,9 @@ internal fun PiSessionViewModel.archiveOpenChat() {
 /** Opens a new chat with the drawer and Undo on top. If that fails, the archive is taken back (D7). */
 private suspend fun PiSessionViewModel.leaveArchivedChat(key: String) {
     val before = state.value.meta.sessionId
-    val title = state.value.meta.sessionName?.takeIf { it.isNotBlank() } ?: tr("会话", "Chat")
+    val title = state.value.meta.sessionName?.takeIf { it.isNotBlank() }
+        ?: _sessionList.value.rows.firstOrNull { sessionRecordKey(it.file.absolutePath) == key }?.displayName
+        ?: tr("会话", "Chat")
     newSession()
     if (state.value.fresh != null) {
         SessionLibrarySync.leaving = LeavingChat(key, title)
@@ -65,5 +67,7 @@ private suspend fun PiSessionViewModel.leaveArchivedChat(key: String) {
     if (left) return
     SessionLibrarySync.leaving = null
     ArchivedSessionsStore.unarchiveSession(getApplication(), key)
+    // Back to the chat, where the reason below can be read.
+    requestNav(NavRequest.Chat)
     pushNotice(tr("无法离开这个会话，所以没有归档。", "Couldn't leave this chat, so it wasn't archived."), Notice.Tone.Warning)
 }

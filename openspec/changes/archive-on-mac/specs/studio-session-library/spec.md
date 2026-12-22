@@ -54,3 +54,14 @@ The chat menu SHALL offer Archive for a saved chat that is not replying, with th
 #### Scenario: Leaving fails
 - **WHEN** a new chat cannot be opened
 - **THEN** the owner stays in the chat, is told why, and the chat is not archived
+
+### Requirement: Archiving a chat wins over its pin
+A chat the owner archives SHALL leave the drawer even when it is pinned. Pins SHALL still keep a chat visible when its project is archived or it is old enough to auto-archive.
+
+#### Scenario: Archive a pinned chat
+- **WHEN** the owner archives a pinned chat
+- **THEN** it leaves the Pinned section and appears under Archived
+
+#### Scenario: Pin an archived chat
+- **WHEN** the owner pins an archived chat
+- **THEN** it is no longer archived and appears in the Pinned section

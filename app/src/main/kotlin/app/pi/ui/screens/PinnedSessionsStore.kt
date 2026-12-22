@@ -53,11 +53,14 @@ internal object PinnedSessionsStore {
         val clean = sessionRecordKey(key)
         if (SessionLibrarySync.record != null) {
             val pin = clean !in keys
+            // Pinning an archived chat brings it back; otherwise the pin would show nothing.
+            if (pin) ArchivedSessionsStore.unarchiveSession(context, clean)
             SessionLibrarySync.change(context, LibraryChanges.session(SessionLibrarySync.newOp(), if (pin) "pin" else "unpin", clean, System.currentTimeMillis()))
             return clean in keys
         }
         val next = togglePinnedKey(ownKeys, clean, MAX_PINNED)
         persist(context, next)
+        if (clean in next) ArchivedSessionsStore.unarchiveSession(context, clean)
         return clean in next
     }
 
