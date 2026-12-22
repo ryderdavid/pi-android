@@ -367,4 +367,12 @@ class GenUiParserTest {
         assertTrue(failed("""{"type":"move","project":"   "}""").contains("empty"))
         assertTrue(failed("""{"type":"move","project":3}""").contains("project"))
     }
+
+    @Test
+    fun `a board names a folder under design boards and nothing else`() {
+        val b = ok<GenBlock.Board>("""{"type":"board","path":"design/boards/tide-app/"}""")
+        assertEquals("design/boards/tide-app", b.path)
+        for (path in listOf("../secrets", "design/boards/../../x", "design/boards", "/etc/passwd"))
+            assertTrue(path, parseGenBlock("""{"type":"board","path":"$path"}""", true) is GenParse.Failed)
+    }
 }

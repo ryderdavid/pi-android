@@ -93,6 +93,9 @@ sealed interface GenBlock {
      * in [project], one of the Mac's project folders. Nothing moves until the owner taps.
      */
     data class Move(override val title: String?, val project: String, val reason: String?) : GenBlock
+
+    /** A design board on the Mac (openspec add-design-board-viewer): [path] is `design/boards/<name>`. */
+    data class Board(override val title: String?, val path: String) : GenBlock
 }
 
 @Immutable
@@ -151,6 +154,8 @@ interface GenUiHost {
     val hasCanvas: Boolean get() = false
     /** Open [block] large: side canvas unfolded, full-height sheet otherwise. */
     fun expand(block: GenBlock) {}
+    /** Open the design board at [path] full screen. */
+    fun openBoard(path: String) {}
     /**
      * Send a typed A2UI action (`a2ui.action`, D5): structured input to the agent, never
      * retyped as chat text. False when nothing was sent (no live session, offline, or over

@@ -55,6 +55,8 @@ internal class StudioCanvasState {
     var expanded by mutableStateOf<GenBlock?>(null)
     /** A brief whose "Set up this change" consent flow is open. */
     var brief by mutableStateOf<GenBlock.Brief?>(null)
+    /** A design board open full screen, over everything else: `design/boards/<name>`. */
+    var board by mutableStateOf<String?>(null)
 
     fun showSources(list: List<GenSource>) {
         expanded = null
@@ -142,6 +144,8 @@ private class StudioGenUiHost(
         canvas.expanded = block
     }
 
+    override fun openBoard(path: String) { canvas.board = path }
+
     override fun act(action: app.pi.protocol.a2ui.A2uiActions.Outgoing): Boolean = session.a2ui.act(action)
 }
 
@@ -211,6 +215,9 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
             }
         }
         if (!wide.value) StudioCanvasSheets(session, canvas, handoff, view)
+        canvas.board?.let { path ->
+            app.pi.studio.board.BoardViewer(path, canSend = host.canReply, onSend = host::reply, onClose = { canvas.board = null })
+        }
         val continueRequest by StudioContinueRequests.request.collectAsStateWithLifecycle()
         continueRequest?.let { request ->
             StudioContinueSheet(session, request) { StudioContinueRequests.request.value = null }

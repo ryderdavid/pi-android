@@ -22,6 +22,7 @@ Plain strings, optional title. ${LIMITS}
 - flow: nodes [{id,label}], edges [{from,to,label}]
 - chart: kind bar|line|scatter, points [{label,value,x (scatter only)}], unit
 - sketch: elements [{el: bar|search|text|row|button|chips|image|divider|field,text}]
+- board: path (design/boards/<name>, only after design_board rendered it)
 - brief: title, summary, repo, change (kebab-case), why, impact, decisions[], requirements [{name,behavior,when,then}], tasks[] covering implementation and tests (agreed OpenSpec plan, not started)`
   if (scratch && projects?.length) text += '\n- move: project (exact folder name), reason. Offer once for clear project work.'
   if (research) {
@@ -41,7 +42,7 @@ The owner reads on a phone. pi-ui blocks and a2ui surfaces render as native card
 - Ordered work with status → steps.
 - 3+ numbers to compare or track → chart.
 - Dated events → Timeline.
-- UI or screen layout → sketch.
+- UI mockup, redesign or screen options → a design board, when the design_board tool is available. Rough layout idea only → sketch.
 - Plan to shape or approve before building → PlanReview; once agreed → brief.`
 
 const SCRATCH = `Scratch is where the owner comes to think. Lean eagerly toward native pi-ui blocks and interactive a2ui surfaces whenever a shape fits. Still do the work when asked.`
@@ -75,6 +76,7 @@ Use a pi-ui fence containing exactly one JSON object with "type" set to the bloc
 - chart: kind* bar|line|scatter, points* [{label, value, x (scatter only), highlight}], unit, xLabel, yLabel, note.
 - flow: nodes* [{id, label, detail, highlight}], edges* [{from, to, label}]. Nodes are drawn top to bottom in order.
 - sketch: elements* [{el: bar|search|text|row|button|chips|image|divider|field, text, items, lines, thumb, primary}], note. Draws a low-fidelity screen.
+- board: path* (design/boards/<name>). Opens a board that design_board has rendered. Never write one for a board that does not exist.
 - sources: items* [{n, title, kind: notes|web|mail|calendar|other, ref, excerpt}].
 - brief: title*, summary*, repo, change (kebab-case), why, impact, decisions, requirements, tasks, sources.
 

@@ -1,0 +1,199 @@
+{
+ "version": 1,
+ "title": "Tide app",
+ "fidelity": "concept",
+ "basis": [],
+ "revision": 1,
+ "latest": 1,
+ "revisions": [
+  1
+ ],
+ "renderedAt": "2026-12-22T17:46:21.012Z",
+ "directions": [
+  {
+   "id": "almanac",
+   "name": "Almanac",
+   "idea": "A printed tide table you can trust: the day as a page"
+  },
+  {
+   "id": "harbour",
+   "name": "Harbour wall",
+   "idea": "The screen is the harbour wall and the water stands at its real height"
+  }
+ ],
+ "tweaks": [
+  {
+   "id": "space",
+   "label": "Spacing",
+   "var": "--space",
+   "min": 10,
+   "max": 28,
+   "step": 1,
+   "unit": "px"
+  },
+  {
+   "id": "figure",
+   "label": "Main figure",
+   "var": "--figure",
+   "min": 48,
+   "max": 112,
+   "step": 1,
+   "unit": "px"
+  }
+ ],
+ "problems": [],
+ "screens": [
+  {
+   "direction": "almanac",
+   "id": "today",
+   "title": "Today",
+   "device": "phone",
+   "width": 412,
+   "height": 915,
+   "scale": 2,
+   "hash": "b568ea77442ebbfafe215a30",
+   "problems": [],
+   "png": "1/almanac-today.png",
+   "preview": "1/almanac-today.jpg",
+   "elements": "1/almanac-today.json",
+   "html": "1/almanac-today.html",
+   "values": {
+    "--space": "18px",
+    "--figure": "76px"
+   }
+  },
+  {
+   "direction": "almanac",
+   "id": "today-fold",
+   "title": "Today, unfolded",
+   "device": "fold",
+   "width": 756,
+   "height": 838,
+   "scale": 2,
+   "hash": "5b95e76e1381b2c7751d2f61",
+   "problems": [],
+   "png": "1/almanac-today-fold.png",
+   "preview": "1/almanac-today-fold.jpg",
+   "elements": "1/almanac-today-fold.json",
+   "html": "1/almanac-today-fold.html",
+   "values": {
+    "--space": "18px",
+    "--figure": "76px"
+   }
+  },
+  {
+   "direction": "almanac",
+   "id": "glance",
+   "title": "Glance",
+   "device": "watch",
+   "width": 225,
+   "height": 225,
+   "scale": 2,
+   "hash": "00aa8178dd2202a9ba7a0f02",
+   "problems": [],
+   "png": "1/almanac-glance.png",
+   "preview": "1/almanac-glance.jpg",
+   "elements": "1/almanac-glance.json",
+   "html": "1/almanac-glance.html",
+   "values": {
+    "--space": "18px",
+    "--figure": "76px"
+   }
+  },
+  {
+   "direction": "almanac",
+   "id": "week",
+   "title": "Week",
+   "device": "desktop",
+   "width": 1440,
+   "height": 900,
+   "scale": 2,
+   "hash": "e7281d055d5e994367acb514",
+   "problems": [],
+   "png": "1/almanac-week.png",
+   "preview": "1/almanac-week.jpg",
+   "elements": "1/almanac-week.json",
+   "html": "1/almanac-week.html",
+   "values": {
+    "--space": "18px",
+    "--figure": "76px"
+   }
+  },
+  {
+   "direction": "harbour",
+   "id": "today",
+   "title": "Today",
+   "device": "phone",
+   "width": 412,
+   "height": 915,
+   "scale": 2,
+   "hash": "327c5d9e41a7543c4cf3d9eb",
+   "problems": [],
+   "png": "1/harbour-today.png",
+   "preview": "1/harbour-today.jpg",
+   "elements": "1/harbour-today.json",
+   "html": "1/harbour-today.html",
+   "values": {
+    "--space": "16px",
+    "--figure": "84px"
+   }
+  },
+  {
+   "direction": "harbour",
+   "id": "today-fold",
+   "title": "Today, unfolded",
+   "device": "fold",
+   "width": 756,
+   "height": 838,
+   "scale": 2,
+   "hash": "1bfffbaca1df083476c2d58d",
+   "problems": [],
+   "png": "1/harbour-today-fold.png",
+   "preview": "1/harbour-today-fold.jpg",
+   "elements": "1/harbour-today-fold.json",
+   "html": "1/harbour-today-fold.html",
+   "values": {
+    "--space": "16px",
+    "--figure": "112px"
+   }
+  },
+  {
+   "direction": "harbour",
+   "id": "glance",
+   "title": "Glance",
+   "device": "watch",
+   "width": 225,
+   "height": 225,
+   "scale": 2,
+   "hash": "ee41c117eac08cc1c91904a0",
+   "problems": [],
+   "png": "1/harbour-glance.png",
+   "preview": "1/harbour-glance.jpg",
+   "elements": "1/harbour-glance.json",
+   "html": "1/harbour-glance.html",
+   "values": {
+    "--space": "16px",
+    "--figure": "84px"
+   }
+  },
+  {
+   "direction": "harbour",
+   "id": "week",
+   "title": "Week",
+   "device": "desktop",
+   "width": 1440,
+   "height": 900,
+   "scale": 2,
+   "hash": "a89f54ef79b71a3297e8b930",
+   "problems": [],
+   "png": "1/harbour-week.png",
+   "preview": "1/harbour-week.jpg",
+   "elements": "1/harbour-week.json",
+   "html": "1/harbour-week.html",
+   "values": {
+    "--space": "16px",
+    "--figure": "96px"
+   }
+  }
+ ]
+}

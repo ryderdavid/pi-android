@@ -40,7 +40,7 @@ fun parseGenBlock(body: String, closed: Boolean): GenParse {
 
 /** Every `type` the grammar knows. */
 val GEN_BLOCK_TYPES: Set<String> =
-    setOf("comparison", "steps", "choice", "chart", "flow", "sketch", "brief", "sources", "move")
+    setOf("comparison", "steps", "choice", "chart", "flow", "sketch", "brief", "sources", "move", "board")
 
 /** The limits of the contract, plus bounds for the lists it does not name. */
 object GenLimits {
@@ -109,6 +109,7 @@ private fun parseClosed(body: String): GenParse {
             "brief" -> brief(obj)
             "sources" -> sources(obj)
             "move" -> move(obj)
+            "board" -> board(obj)
             else -> return GenParse.Failed("Unknown type \"${clip(type, 40)}\"")
         }
         GenParse.Ok(block)
@@ -300,6 +301,12 @@ private fun move(o: JsonObject): GenBlock.Move {
         project = project,
         reason = optString(o, "reason")?.let { clean(it, GenLimits.TEXT_CHARS) }?.takeIf { it.isNotBlank() },
     )
+}
+
+private fun board(o: JsonObject): GenBlock.Board {
+    val path = app.pi.studio.board.BoardFormat.boardPath(requireString(o, "path", "path"))
+        ?: fail("\"path\" must be design/boards/ and a board name")
+    return GenBlock.Board(title = optTitle(o), path = path)
 }
 
 // ------------------------------------------------------------------ field readers
