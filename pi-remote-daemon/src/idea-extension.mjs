@@ -3,7 +3,8 @@
 // Loaded by the daemon into every SDK host it starts, in any workspace. It never restricts tools: the
 // read-only Chat policy is gone (D5). It adds:
 //  - Idea mode (`/idea`, the `idea.mode` entry and the `idea` status; see pi-android-bridge/idea.ts), which
-//    selects the prompt emphasis. On by default in Scratch, off elsewhere.
+//    selects the prompt emphasis. Starts on in Scratch, off elsewhere, then follows each message and goal
+//    unless the owner pins it (openspec auto-idea-mode, ./idea-auto.ts).
 //  - knowledge_search over the owner's notes, mail, calendar and (when configured) the web.
 //  - The read-only A2UI agent functions.
 //  - In Scratch only: the confirm gate for the owner's confirm list, and the move offer.
@@ -13,6 +14,7 @@ import { Type } from 'typebox'
 import { registerIdeaMode } from '../../app/src/main/assets/pi-extensions/pi-android-bridge/idea.ts'
 import { registerLocationTool } from '../../app/src/main/assets/pi-extensions/pi-android-bridge/location.ts'
 import { baselinePrompt, ideaPrompt } from './idea-prompt.mjs'
+import { autoIdea } from './idea-auto.ts'
 import { a2uiInstructions } from './a2ui-catalog.ts'
 import { registerA2uiFunctions } from './a2ui-functions.ts'
 import { confirmGate, parseConfirmList } from './confirm-gate.ts'
@@ -98,6 +100,7 @@ export default function idea(pi) {
 
   registerIdeaMode(pi, {
     defaultOn: inScratch,
+    auto: autoIdea(process.env.PI_STUDIO_IDEA_CLASSIFIER ?? 'off'),
     prompt: () => ideaPrompt({ surfaces: surfaceText(), research: true, web: webSetting, scratch: inScratch, projects: inScratch ? projectNames() : null }),
     baselinePrompt: () => baselinePrompt({ research: true, web: webSetting, scratch: inScratch, projects: inScratch ? projectNames() : null }),
   })

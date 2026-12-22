@@ -205,7 +205,7 @@ async function ask(trial: Trial, pi: string) {
   try {
     const scratch = fixture.context === 'scratch'
     const cwd = scratch ? scratchDir(dir) : repo
-    const env = { ...process.env, PWD: cwd, PI_CODING_AGENT_DIR: agentDir, PI_STUDIO_CODE_ROOT: codeRoot, PI_STUDIO_SCRATCH: scratch ? '1' : '0' }
+    const env = { ...process.env, PWD: cwd, PI_CODING_AGENT_DIR: agentDir, PI_STUDIO_CODE_ROOT: codeRoot, PI_STUDIO_SCRATCH: scratch ? '1' : '0', PI_STUDIO_IDEA_CLASSIFIER: 'off' }
     const args = ['-p', '--mode', 'json', '--extension', extension, ...sessionArgs(trial, cwd, dir)]
     if (model) args.push('--model', model)
     args.push(fixture.prompt)

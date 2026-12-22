@@ -158,5 +158,20 @@
   "name": "canvas",
   "prompt": "A solar sizing simulator.",
   "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"cv\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Canvas\", \"title\": \"Solar sizing\", \"kind\": \"simulation\", \"summary\": \"Drag panels and battery to see payback.\", \"html\": \"<input id=p type=range min=4 max=20><button onclick=\\\"pi.canvas.submit({panels:+p.value})\\\">Use these settings</button>\", \"submit\": {\"event\": {\"name\": \"canvas.submit\", \"context\": {}}}}]}}"
+ },
+ {
+  "name": "plan-review-bound",
+  "prompt": "The coding-set example, as taught",
+  "fence": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"plan1\",\"catalogId\":\"pi.chat/v1\",\"components\":[{\"id\":\"root\",\"component\":\"PlanReview\",\"title\":\"Offline drafts\",\"approve\":{\"event\":{\"name\":\"plan.approve\",\"context\":{}}},\"revise\":{\"event\":{\"name\":\"plan.revise\",\"context\":{}}},\"steps\":{\"@path\":\"/steps\"}}],\"dataModel\":{\"steps\":[{\"id\":\"save\",\"label\":\"Save edits locally\",\"detail\":\"Room table\",\"enabled\":true}]}}}"
+ },
+ {
+  "name": "confirm-bound",
+  "prompt": "The Confirm example, as taught",
+  "fence": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"event\",\"catalogId\":\"pi.chat/v1\",\"components\":[{\"id\":\"root\",\"component\":\"Confirm\",\"title\":\"Create calendar event?\",\"approve\":{\"event\":{\"name\":\"confirm.approve\",\"context\":{\"proposalId\":\"review\"}}},\"deny\":{\"event\":{\"name\":\"confirm.deny\",\"context\":{\"proposalId\":\"review\"}}},\"facts\":{\"@path\":\"/facts\"}}],\"dataModel\":{\"facts\":[{\"label\":\"Review\",\"value\":\"May 4, 10–11 AM\"}]}}}"
+ },
+ {
+  "name": "timeline-bound",
+  "prompt": "The Timeline example, as taught",
+  "fence": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"release\",\"catalogId\":\"pi.chat/v1\",\"components\":[{\"id\":\"root\",\"component\":\"Timeline\",\"events\":{\"@path\":\"/events\"},\"open\":{\"event\":{\"name\":\"timeline.open\",\"context\":{}}}}],\"dataModel\":{\"events\":[{\"id\":\"a\",\"date\":\"May 1\",\"title\":\"Beta\"},{\"id\":\"b\",\"date\":\"May 8\",\"title\":\"Launch\"}]}}}"
  }
 ]
