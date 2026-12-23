@@ -12,4 +12,4 @@
 - [x] 3.1 Unit tests and static guards.
 - [x] 3.2 On the Galaxy A35: attach through the real composer against a test daemon, compare bytes, then cut the connection and retry.
 - [x] 3.3 Roll out the daemon and install on the Fold8.
-- [ ] 3.4 The owner attaches a real file on the Fold8 and it reaches the Mac.
+- [x] 3.4 The owner attaches a real file on the Fold8 and it reaches the Mac.
