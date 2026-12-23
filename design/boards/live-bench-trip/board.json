@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "title": "Live bench, planning a trip",
+  "brief": "The chosen design (Bench that collapses to Bar, appears by itself, still shows plain facts with Idea mode off) tested on a session with no code, tests or files. It must earn its half of the unfolded screen, get out of the way in one tap, and never hide a question.",
+  "fidelity": "recreation",
+  "basis": [
+    "design/boards/live-elements-unfolded/board.json",
+    "app/src/main/kotlin/app/pi/studio/chat/StudioCanvasPane.kt",
+    "app/src/main/kotlin/app/pi/studio/chat/StudioChatHost.kt",
+    "app/src/main/kotlin/app/pi/ui/a2ui/A2uiLiveChip.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatTopBar.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatComposer.kt"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Bench and Bar",
+      "idea": "Cards beside the chat that fold into one strip above the composer, and back."
+    }
+  ],
+  "screens": [
+    {
+      "id": "quiet",
+      "title": "1. Nothing live yet",
+      "device": "fold"
+    },
+    {
+      "id": "bench",
+      "title": "2. The bench appears",
+      "device": "fold"
+    },
+    {
+      "id": "bar",
+      "title": "3. Collapsed to the bar",
+      "device": "fold"
+    },
+    {
+      "id": "asks",
+      "title": "4. A question while collapsed",
+      "device": "fold"
+    },
+    {
+      "id": "facts",
+      "title": "5. Idea mode off",
+      "device": "fold"
+    },
+    {
+      "id": "cover",
+      "title": "6. Folded shut",
+      "device": "fold-cover"
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "gap",
+      "label": "Space between elements",
+      "var": "--gap",
+      "min": 6,
+      "max": 20,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "radius",
+      "label": "Corner radius",
+      "var": "--r",
+      "min": 8,
+      "max": 26,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "side",
+      "label": "Bench width",
+      "var": "--side",
+      "min": 320,
+      "max": 400,
+      "step": 2,
+      "unit": "px"
+    }
+  ]
+}
