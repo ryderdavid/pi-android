@@ -14,7 +14,12 @@ import kotlinx.serialization.json.intOrNull
  */
 
 /** What `GET /api/v1/health` says the Mac can do. An older daemon has no `capabilities`. */
-internal data class StudioCapabilities(val newChange: Boolean, val continueChange: Boolean)
+internal data class StudioCapabilities(
+    val newChange: Boolean,
+    val continueChange: Boolean,
+    /** The Mac sets up the exact brief it is told and explains what is missing. */
+    val brief: Boolean = false,
+)
 
 /** One change from `POST control/changes`. */
 internal data class StudioChange(val name: String, val completedTasks: Int, val totalTasks: Int, val status: String) {
@@ -61,11 +66,12 @@ internal object StudioContinueJson {
     fun validChange(name: String) = CHANGE.matches(name)
 
     fun capabilities(health: JsonObject): StudioCapabilities {
-        val handoff = ((health["capabilities"] as? JsonObject)?.get("handoff") as? JsonArray).orEmpty()
+        val all = health["capabilities"] as? JsonObject
+        val handoff = (all?.get("handoff") as? JsonArray).orEmpty()
             .mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
         // A daemon that predates capabilities can only create new changes.
         return if (health["capabilities"] == null) StudioCapabilities(newChange = true, continueChange = false)
-        else StudioCapabilities("new_change" in handoff, "continue_change" in handoff)
+        else StudioCapabilities("new_change" in handoff, "continue_change" in handoff, (all?.int("brief") ?: 0) >= 1)
     }
 
     fun changes(obj: JsonObject): List<StudioChange> =
@@ -173,7 +179,7 @@ internal fun failureFor(status: Int, continuing: Boolean = false): StudioControl
     400 -> StudioControlFailure.Invalid
     403 -> StudioControlFailure.Forbidden
     404 -> StudioControlFailure.Missing
-    409 -> StudioControlFailure.Conflict
+    409, 428 -> StudioControlFailure.Conflict
     410 -> StudioControlFailure.Elsewhere
     412 -> StudioControlFailure.Exists
     422 -> if (continuing) StudioControlFailure.NoChange else StudioControlFailure.Empty

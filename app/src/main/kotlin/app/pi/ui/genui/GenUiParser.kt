@@ -106,7 +106,7 @@ private fun parseClosed(body: String): GenParse {
             "chart" -> chart(obj)
             "flow" -> flow(obj)
             "sketch" -> sketch(obj)
-            "brief" -> brief(obj)
+            "brief" -> brief(obj, briefFingerprint(body))
             "sources" -> sources(obj)
             "move" -> move(obj)
             "board" -> board(obj)
@@ -260,7 +260,20 @@ private fun sketch(o: JsonObject): GenBlock.Sketch {
     return GenBlock.Sketch(optTitle(o), elements, optText(o, "note"))
 }
 
-private fun brief(o: JsonObject): GenBlock.Brief {
+/**
+ * SHA-256 of a card's text without indentation, quote marks and empty lines. The same rule as
+ * `handoff-spec.ts` `fingerprint`: it finds the tapped card in the conversation on the Mac.
+ */
+internal fun briefFingerprint(body: String): String {
+    val text = body.lines()
+        .map { line -> line.trimStart(' ', '\t', '>').trimEnd(' ', '\t') }
+        .filter { it.isNotEmpty() }
+        .joinToString("\n")
+    return java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+}
+
+private fun brief(o: JsonObject, fingerprint: String): GenBlock.Brief {
     val title = requireString(o, "title", "title").let { clip(it, GenLimits.TITLE_CHARS) }
     if (title.isBlank()) fail("\"title\" is empty")
     return GenBlock.Brief(
@@ -271,6 +284,7 @@ private fun brief(o: JsonObject): GenBlock.Brief {
         decisions = optStrings(o, "decisions", GenLimits.LIST_ITEMS, GenLimits.TEXT_CHARS),
         tasks = optStrings(o, "tasks", GenLimits.LIST_ITEMS, GenLimits.TEXT_CHARS),
         sources = optCitations(o),
+        fingerprint = fingerprint,
     )
 }
 

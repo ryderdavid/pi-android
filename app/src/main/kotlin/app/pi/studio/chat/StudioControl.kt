@@ -1,5 +1,6 @@
 package app.pi.studio.chat
 
+import app.pi.i18n.tr
 import app.pi.remote.StudioApi
 import app.pi.remote.StudioHttpException
 import app.pi.remote.Workspace
@@ -8,6 +9,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
@@ -15,7 +17,8 @@ import kotlinx.serialization.json.put
 
 /** What `POST control/handoff/preview` says it will create. Nothing exists yet. */
 internal data class HandoffPreview(
-    val nonce: String,
+    /** Confirms this preview. Null while [diagnostics] keep the brief from being set up. */
+    val nonce: String?,
     val branch: String,
     /** Absolute worktree path on the Mac. */
     val destination: String,
@@ -23,10 +26,10 @@ internal data class HandoffPreview(
     val head: String?,
     /** "local" (the repository's own Beads board) or "personal". */
     val board: String,
-    /** The quoted conversation text that goes into the proposal. */
-    val brief: String,
-    /** Files written inside [destination], relative to it. */
-    val files: List<String>,
+    val diagnostics: List<HandoffDiagnostic>,
+    val corrections: List<HandoffCorrection>,
+    /** The planning files, exactly as they will be written. */
+    val artifacts: List<HandoffArtifact>,
     /** When the daemon forgets this preview (epoch ms). */
     val expiresAtMs: Long,
 )
@@ -38,6 +41,8 @@ internal data class HandoffResult(
     val branch: String,
     val epic: String?,
     val sessionId: String?,
+    /** Null when OpenSpec accepts the change; otherwise why it is not ready for implementation. */
+    val problems: List<String>?,
 )
 
 /** Pure parsing and validation, kept apart from the network so it can be unit-tested. */
@@ -46,57 +51,62 @@ internal object StudioControlJson {
     const val PREVIEW_LIFETIME_MS = 600_000L
 
     private val NONCE = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
-    /** `handoff.ts` `slug`. */
-    private val CHANGE = Regex("^[a-z][a-z0-9-]{1,47}$")
+    const val CHANGE_MAX = 48
+    /** `handoff-spec.ts` `changeName`: what OpenSpec accepts. */
+    private val CHANGE = Regex("^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
     /** `handoff.ts` `repoName`. */
     private val REPO = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,90}$")
     private val WORKSPACE_ID = Regex("^[A-Za-z0-9:._-]{1,200}$")
     /** Any daemon session may be the source of a new change (`planSchema.sourceSessionId`). */
     private val SOURCE_SESSION = Regex("^sess_[a-zA-Z0-9_-]+$")
 
-    fun validChange(name: String) = CHANGE.matches(name)
+    fun validChange(name: String) = name.length in 2..CHANGE_MAX && CHANGE.matches(name)
     fun validRepo(name: String) = REPO.matches(name) && ".." !in name && !name.endsWith(".git")
     fun validSourceSession(id: String) = SOURCE_SESSION.matches(id)
 
-    /** Turns a model-written change name ("Add Offline Search!") into the daemon's kebab form. */
+    /**
+     * A valid name close to a model-written one ("Add Offline Search!"), cut at a word when it is too
+     * long. Only a suggestion: the owner sees the original and accepts the replacement.
+     */
     fun suggestChange(raw: String?): String {
         if (raw == null) return ""
         val kebab = raw.trim().lowercase()
             .replace(Regex("[^a-z0-9]+"), "-")
             .trimStart { it == '-' || it.isDigit() }
-            .take(48)
-            .trim('-')
-        return if (validChange(kebab)) kebab else ""
+            .trimEnd('-')
+        if (kebab.length <= CHANGE_MAX) return kebab.takeIf(::validChange).orEmpty()
+        return kebab.take(CHANGE_MAX + 1).substringBeforeLast('-').takeIf(::validChange)
+            ?: kebab.take(CHANGE_MAX).trimEnd('-')
     }
 
-    fun preview(obj: JsonObject, change: String, receivedAtMs: Long): HandoffPreview? {
-        val nonce = obj.string("nonce")?.takeIf { NONCE.matches(it) } ?: return null
-        val branch = obj.string("branch")?.takeIf { it.isNotBlank() } ?: return null
-        val destination = obj.string("destination")?.takeIf { it.isNotBlank() } ?: return null
-        val files = (obj["files"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-            ?.filter { it.isNotBlank() }
-            ?.takeIf { it.isNotEmpty() }
-            ?: defaultFiles(change)
-        val expires = when (val raw = obj["expiresAt"] as? JsonPrimitive) {
-            null -> null
-            else -> if (raw.isString) raw.contentOrNull?.let(::isoMillis) else raw.doubleOrNull?.toLong()
-        } ?: (receivedAtMs + PREVIEW_LIFETIME_MS)
+    fun preview(obj: JsonObject, receivedAtMs: Long): HandoffPreview? {
+        val complete = when (obj.string("planning")) { "complete" -> true; "blocked" -> false; else -> return null }
+        val nonce = obj.string("nonce")?.takeIf { NONCE.matches(it) }
+        val diagnostics = obj.objects("diagnostics").mapNotNull { d ->
+            HandoffDiagnostic(d.string("code") ?: return@mapNotNull null, d.string("field") ?: return@mapNotNull null,
+                (d["limit"] as? JsonPrimitive)?.doubleOrNull?.toInt())
+        }
+        val corrections = obj.objects("corrections").map { c ->
+            // A correction this app cannot read must not be created unseen.
+            HandoffCorrection(c.string("field") ?: return null, c.string("from"), c.string("to") ?: return null,
+                (c["accept"] as? JsonPrimitive)?.booleanOrNull ?: return null)
+        }
+        val artifacts = obj.objects("artifacts").map { a ->
+            HandoffArtifact(a.string("path") ?: return null, a.string("body") ?: return null)
+        }
+        if (complete && (nonce == null || artifacts.isEmpty() || diagnostics.isNotEmpty())) return null
+        if (!complete && diagnostics.isEmpty()) return null
         return HandoffPreview(
-            nonce = nonce,
-            branch = branch,
-            destination = destination,
+            nonce = nonce.takeIf { complete },
+            branch = obj.string("branch")?.takeIf { it.isNotBlank() } ?: return null,
+            destination = obj.string("destination")?.takeIf { it.isNotBlank() } ?: return null,
             head = obj.string("head")?.takeIf { it.isNotBlank() },
             board = obj.string("board") ?: "personal",
-            brief = obj.string("brief").orEmpty(),
-            files = files,
-            expiresAtMs = expires,
+            diagnostics = diagnostics,
+            corrections = corrections,
+            artifacts = artifacts,
+            expiresAtMs = receivedAtMs + PREVIEW_LIFETIME_MS,
         )
-    }
-
-    /** The files `handoff.ts` `prepare()` writes, relative to the new worktree. */
-    fun defaultFiles(change: String): List<String> {
-        val dir = "openspec/changes/$change"
-        return listOf("$dir/proposal.md", "$dir/design.md", "$dir/tasks.md", "$dir/specs/$change/spec.md", "$dir/handoff.json")
     }
 
     fun result(obj: JsonObject): HandoffResult? {
@@ -107,6 +117,7 @@ internal object StudioControlJson {
             branch = obj.string("branch").orEmpty(),
             epic = obj.string("epic")?.takeIf { it.isNotBlank() },
             sessionId = obj.string("sessionId")?.takeIf { it.isNotBlank() },
+            problems = problems(obj["readiness"] as? JsonObject),
         )
     }
 
@@ -114,8 +125,13 @@ internal object StudioControlJson {
     fun repositories(all: List<Workspace>): List<Workspace> =
         all.filter { it.id.startsWith("repo:") && validRepo(it.name) }.sortedBy { it.name.lowercase() }
 
-    private fun isoMillis(value: String): Long? =
-        runCatching { java.time.OffsetDateTime.parse(value).toInstant().toEpochMilli() }.getOrNull()
+    /** Only an explicit "ready" counts; silence is not readiness. */
+    private fun problems(readiness: JsonObject?): List<String>? =
+        if (readiness?.string("state") == "ready") null
+        else (readiness?.get("diagnostics") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+            .ifEmpty { listOf(tr("OpenSpec 没有确认这个变更可以开始。", "OpenSpec did not confirm that the change is ready.")) }
+
+    private fun JsonObject.objects(key: String): List<JsonObject> = (get(key) as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
 
     private fun JsonObject.string(key: String): String? =
         (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
@@ -146,7 +162,7 @@ internal class StudioControlException(val failure: StudioControlFailure, cause: 
 internal class StudioControl(private val api: StudioApi) {
 
     /** Asks what a handoff would create. Writes nothing on the Mac. */
-    suspend fun preview(sourceSessionId: String, repo: String, change: String, newRepo: Boolean): HandoffPreview = call {
+    suspend fun preview(sourceSessionId: String, fingerprint: String, repo: String, change: String, newRepo: Boolean): HandoffPreview = call {
         if (!StudioControlJson.validSourceSession(sourceSessionId) || !StudioControlJson.validRepo(repo) ||
             !StudioControlJson.validChange(change)
         ) throw StudioControlException(StudioControlFailure.Invalid)
@@ -155,20 +171,25 @@ internal class StudioControl(private val api: StudioApi) {
             put("targetMode", if (newRepo) "new_repo" else "existing_repo")
             put("targetRepo", repo)
             put("branchOrWorktree", change)
+            put("briefFingerprint", fingerprint)
             put("createOpenSpecSeed", true)
             put("initBeadsGraph", true)
             put("autoStartGoalLoop", false)
         })
-        StudioControlJson.preview(response, change, System.currentTimeMillis())
+        StudioControlJson.preview(response, System.currentTimeMillis())
             ?: throw StudioControlException(StudioControlFailure.Invalid)
     }
 
-    /** Creates the branch, worktree, OpenSpec files and Beads epic described by a preview. */
-    suspend fun prepare(nonce: String): HandoffResult = call {
+    /**
+     * Creates the branch, worktree, OpenSpec files and Beads epic described by a preview.
+     * [accepted]: the corrections the owner agreed to; the Mac refuses when one is missing.
+     */
+    suspend fun prepare(nonce: String, accepted: List<HandoffCorrection>): HandoffResult = call {
         val response = api.control("handoff", buildJsonObject {
             put("nonce", nonce)
             put("approvePreparation", true)
             put("autoStartGoalLoop", false)
+            if (accepted.isNotEmpty()) put("accepted", buildJsonObject { accepted.forEach { put(it.field, it.to) } })
         })
         StudioControlJson.result(response) ?: throw StudioControlException(StudioControlFailure.Invalid)
     }

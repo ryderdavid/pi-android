@@ -84,6 +84,8 @@ sealed interface GenBlock {
         val decisions: List<String>,
         val tasks: List<String>,
         val sources: List<Int>,
+        /** Which card this is ([briefFingerprint]): the Mac sets up exactly this one. */
+        val fingerprint: String,
     ) : GenBlock
 
     data class Sources(override val title: String?, val items: List<GenSource>) : GenBlock
