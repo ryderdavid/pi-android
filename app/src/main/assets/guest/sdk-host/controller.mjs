@@ -14,11 +14,16 @@
  * 后续替换由命令发起，命令本来就是异步应答，直接等。
  */
 
-import { realpathSync } from "node:fs";
+import { realpathSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { loadSdk, sdkVia } from "./sdk.mjs";
 import { ERR, HostError } from "./protocol.mjs";
 import { STATE_EVENTS, createStatePusher, snapshotOf } from "./state.mjs";
+
+/** 文件的 mtime；不存在（比如还没落盘的新会话）为 -1。 */
+function mtimeOf(file) {
+  return (file && statSync(file, { throwIfNoEntry: false })?.mtimeMs) ?? -1;
+}
 
 /** 去掉 message_update 里每个增量都带着的整条 partial（pi 的 `modes/json-event.js` 同款，体积差一个数量级）。 */
 export function toJsonEvent(event) {
@@ -345,8 +350,13 @@ export class Controller {
     const sdk = (this.sdk = await loadSdk(this.cfg.piDir));
     this.themeHandle?.attachSdk?.(sdk);
     const { cwd, agentDir } = this.cfg;
-    const sessionDir = args.sessionDir ?? this.cfg.sessionDir ?? join(agentDir, "sessions");
-    /** 实际生效的会话目录（平铺：会话文件直接放在里面）。列表、搜索、路径校验都以它为准。 */
+    /**
+     * 显式给的会话目录（平铺）。没给就是 undefined：交给 SDK 用官方默认的
+     * `<agentDir>/sessions/--<cwd>--/`，桌面 pi 才能看到同一批会话（openspec standard-session-storage D1）。
+     */
+    this.customSessionDir = args.sessionDir ?? this.cfg.sessionDir;
+    /** 会话存储根。显式目录时会话直接放在里面；否则按项目分子目录，旧的平铺文件也还读。路径校验以它为准。 */
+    const sessionDir = this.customSessionDir ?? join(agentDir, "sessions");
     this.sessionDir = sessionDir;
     const rawExtra = Array.isArray(args.extraSessionDirs) ? args.extraSessionDirs : (this.cfg.extraSessionDirs ?? []);
     const primaryResolved = resolve(sessionDir);
@@ -431,7 +441,7 @@ export class Controller {
       return { ...created, services, diagnostics };
     };
 
-    const sessionManager = this.#pickSessionManager(sdk, cwd, sessionDir, args.session ?? {});
+    const sessionManager = this.#pickSessionManager(sdk, cwd, this.customSessionDir, args.session ?? {});
     this.runtime = await sdk.createAgentSessionRuntime(factory, { cwd, agentDir, sessionManager });
     this.runtime.setBeforeSessionInvalidate?.(() => {
       this.ui.reset();
@@ -612,11 +622,25 @@ export class Controller {
     if (typeof sel.file === "string") return SessionManager.open(sel.file, sessionDir, this.cfg.studioWorkspace ? cwd : undefined);
     if (typeof sel.id === "string") {
       // pi 的 `--session-id` 语义：找得到就接着写，找不到就用这个 id 新建。
-      const found = SessionManager.findById(cwd, sel.id, sessionDir);
+      const found = SessionManager.findById(cwd, sel.id, sessionDir) ?? this.#findFlat((dir) => SessionManager.findById(cwd, sel.id, dir));
       return found ? SessionManager.open(found, sessionDir) : SessionManager.create(cwd, sessionDir, { id: sel.id });
     }
-    if (sel.continue === true) return SessionManager.continueRecent(cwd, sessionDir);
+    if (sel.continue === true) {
+      const recent = SessionManager.continueRecent(cwd, sessionDir);
+      // 旧平铺目录里可能有更新的一条；官方同样按文件 mtime 取最近。
+      const flat = this.#findFlat((dir) => SessionManager.continueRecent(cwd, dir).getSessionFile());
+      return flat && mtimeOf(flat) > mtimeOf(recent.getSessionFile()) ? SessionManager.open(flat, undefined, cwd) : recent;
+    }
     return SessionManager.create(cwd, sessionDir);
+  }
+
+  /** 标准存储时，在旧平铺目录里找最新的一个已存在文件；显式目录时什么都不找。 */
+  #findFlat(find) {
+    if (this.customSessionDir !== undefined) return undefined;
+    return [this.sessionDir, ...this.extraSessionDirs]
+      .map(find)
+      .filter((file) => file && mtimeOf(file) >= 0)
+      .sort((a, b) => mtimeOf(b) - mtimeOf(a))[0];
   }
 
   // ------------------------------------------------------------------ bind

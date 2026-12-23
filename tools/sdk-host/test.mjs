@@ -8,10 +8,10 @@
  * （ProrootCommand 在 guest 里就是这么注入的）。proot 运行时不需要它，所以默认关。
  * `--no-bundle`：强制 SDK 走包名入口，验证回退路径。
  */
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { createServer } from "node:http";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { startHost } from "./client.mjs";
 
@@ -2633,6 +2633,73 @@ try {
       hx.stop();
       rmSync(hx.root, { recursive: true, force: true });
       rmSync(xRoot, { recursive: true, force: true });
+    }
+  }
+
+  // ---- 标准存储（不给 --session-dir）：官方项目目录 + 旧平铺目录一起读 ----
+  {
+    const ts = "2026-12-23T12:00:00.000Z";
+    const jsonl = (id, cwd, text) =>
+      [
+        JSON.stringify({ type: "session", version: 3, id, timestamp: ts, cwd }),
+        JSON.stringify({ type: "message", id: "m1", parentId: null, timestamp: ts, message: { role: "user", content: [{ type: "text", text }], timestamp: 1700000001000 } }),
+      ].join("\n") + "\n";
+    const place = (dir, id, cwd, text, mtime) => {
+      mkdirSync(dir, { recursive: true });
+      const file = join(dir, `2026-12-23T12-00-00-000Z_${id}.jsonl`);
+      writeFileSync(file, jsonl(id, cwd, text));
+      utimesSync(file, mtime, mtime);
+      return file;
+    };
+    const sRoot = realpathSync(mkdtempSync(join(tmpdir(), "pi-standard-")));
+    const knowledge = join(sRoot, "knowledge-sessions");
+    const other = join(sRoot, "other");
+    mkdirSync(other);
+    const hs = startHost({ hostEntry: join(hostDir, "host.bundle.mjs"), extraArgs: ["--pi-dir", pi, "--extra-session-dir", knowledge], env: { PI_CODING_AGENT_DIR: join(sRoot, "inherited") } });
+    try {
+      await hs.waitFor(hs.evt("host.ready"), 5000);
+      const root = join(hs.agentDir, "sessions");
+      const cwd = hs.work;
+      const enc = (p) => `--${p.replace(/^[/\\]/, "").replace(/[/\\:]/g, "-")}--`;
+      place(join(root, enc(cwd)), "std", cwd, "standard-token", 1000);
+      const flat = place(root, "flat", cwd, "flat-token", 3000);
+      place(knowledge, "old-scratch", cwd, "scratch-token", 2000);
+      const desk = place(join(root, enc(other)), "desk", other, "desktop-token", 1500);
+      const opened = await hs.call("session.open", { session: { continue: true } });
+      expect("标准存储：续接取两种布局里最近的一条", opened.ok && opened.data.sessionId === "flat", JSON.stringify(opened.error ?? opened.data?.sessionFile));
+      const ids = (r) => (r.data?.rows ?? []).map((x) => x.id).sort().join();
+      const all = await hs.call("session.list", { scope: "all", refresh: true });
+      expect("标准存储：全部 = 平铺 + 项目目录 + 附加目录", ids(all) === "desk,flat,old-scratch,std", ids(all));
+      await new Promise((r) => setTimeout(r, 80));
+      const late = place(join(root, enc(join(sRoot, "late"))), "late", other, "late", 1600);
+      const again = await hs.call("session.list", { scope: "all", refresh: true });
+      expect("标准存储：索引命中后，新项目目录也会出现", ids(again) === "desk,flat,late,old-scratch,std", ids(again));
+      const index = JSON.parse(readFileSync(join(hs.agentDir, ".session-list-index.json"), "utf8"));
+      expect("标准存储：索引按目录分桶", Boolean(index.byDir[dirname(desk)]) && Boolean(index.byDir[root]));
+      const cur = await hs.call("session.list", { scope: "current", refresh: true });
+      expect("标准存储：当前项目含两种布局、不含别的项目", ids(cur) === "flat,old-scratch,std", ids(cur));
+      const hit = await hs.call("session.list", { scope: "all", sortMode: "relevance", query: "desktop-token" });
+      expect("标准存储：全文搜索命中项目目录里的会话", ids(hit).includes("desk"), ids(hit));
+      linkSync(flat, join(root, enc(cwd), basename(flat)));
+      const twice = await hs.call("session.list", { scope: "all", refresh: true });
+      const flatRows = twice.data.rows.filter((r) => r.id === "flat");
+      expect("标准存储：迁移途中的双份只列一行，取项目目录那份", flatRows.length === 1 && dirname(flatRows[0].path) === join(root, enc(cwd)), JSON.stringify(flatRows.map((r) => r.path)));
+      unlinkSync(join(root, enc(cwd), basename(flat)));
+      const ren = await hs.call("session.rename", { path: desk, name: "桌面会话" });
+      const read = await hs.call("session.read", { path: desk });
+      const del = await hs.call("session.delete", { path: late });
+      expect("标准存储：项目目录里的会话可改名 / 读 / 删", ren.ok && read.data?.name === "桌面会话" && del.ok && !existsSync(late));
+      const fresh = await hs.call("session.new", {});
+      expect("标准存储：从平铺会话新建，落在官方项目目录", dirname(fresh.data?.state?.sessionFile ?? "") === join(root, enc(cwd)), JSON.stringify(fresh.error ?? fresh.data?.state?.sessionFile));
+      const fork = await hs.call("session.forkFrom", { sourcePath: flat, cwd: other });
+      expect("标准存储：分支到别的项目，落在那个项目的目录", dirname(fork.data?.sessionFile ?? "") === join(root, enc(other)), JSON.stringify(fork.error ?? fork.data?.sessionFile));
+      const moved = await hs.call("session.new", { cwd });
+      expect("标准存储：换项目新建，落在目标项目的目录", dirname(moved.data?.state?.sessionFile ?? "") === join(root, enc(cwd)), JSON.stringify(moved.error ?? moved.data?.state?.sessionFile));
+      expect("标准存储：--agent-dir 压过继承来的 PI_CODING_AGENT_DIR", !existsSync(join(sRoot, "inherited")));
+    } finally {
+      hs.stop();
+      rmSync(hs.root, { recursive: true, force: true });
+      rmSync(sRoot, { recursive: true, force: true });
     }
   }
 } catch (error) {

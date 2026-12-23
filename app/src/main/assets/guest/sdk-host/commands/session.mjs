@@ -25,13 +25,14 @@ function checkedCwd(cwd) {
 }
 
 /**
- * 在会话目录里给一个**还不存在**的新会话文件挑个路径（平铺目录，文件名规则同 SDK：`<ISO>_<id>.jsonl`）。
+ * 在会话目录里给一个**还不存在**的新会话文件挑个路径（文件名规则同 SDK：`<ISO>_<id>.jsonl`）。
  * 不写任何东西：`SessionManager.open(不存在的路径, dir, cwdOverride)` 会按 `--session <path>` 的语义开一个
  * 新会话（头里的 cwd = cwdOverride），**直到第一条 assistant 消息才落盘**（`_persist` 的 `flushed` 规则）——
  * 和 pi 自己的新会话一样，用户没发过话就不会留下文件。
  */
-function plannedSessionFile(controller) {
-  const dir = controller.sessionDir;
+function plannedSessionFile(controller, cwd) {
+  // 标准存储：目录由 SDK 按目标项目决定，这里不复制它的命名规则。
+  const dir = controller.customSessionDir ?? controller.sdk.SessionManager.create(cwd).getSessionDir();
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
   return join(dir, `${timestamp}_${randomUUID()}.jsonl`);
 }
@@ -366,7 +367,7 @@ export function register(reg, { controller }) {
     if (cwd && resolve(cwd) !== resolve(controller.cwd)) {
       if (options) throw bad("跨项目新建会话不支持 parentSession（SDK 的 switchSession 没有这个参数）");
       const target = checkedCwd(cwd);
-      result = await controller.runtime.switchSession(plannedSessionFile(controller), { cwdOverride: target });
+      result = await controller.runtime.switchSession(plannedSessionFile(controller, target), { cwdOverride: target });
     } else {
       result = await controller.runtime.newSession(options);
     }
@@ -389,7 +390,7 @@ export function register(reg, { controller }) {
     if (!sdk) throw new HostError(ERR.NOT_OPEN, "先 session.open");
     const sourcePath = str(args, "sourcePath");
     const targetCwd = checkedCwd(optStr(args, "cwd") ?? controller.cwd);
-    const forked = sdk.SessionManager.forkFrom(sourcePath, targetCwd, controller.sessionDir);
+    const forked = sdk.SessionManager.forkFrom(sourcePath, targetCwd, controller.customSessionDir);
     const forkFile = forked.getSessionFile();
     if (!forkFile) throw new HostError(ERR.INTERNAL, "未能生成分支会话文件");
     const result = await controller.runtime.switchSession(forkFile);

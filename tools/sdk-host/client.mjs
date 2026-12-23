@@ -15,7 +15,7 @@ export function startHost({ hostEntry, extensions = [], env = {}, nodeArgs = [],
   mkdirSync(work, { recursive: true });
   const args = [...nodeArgs, hostEntry, "--cwd", work, "--agent-dir", agentDir, ...extraArgs];
   for (const ext of extensions) args.push("--extension", ext);
-  const child = spawn(process.execPath, args, { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, ...env } });
+  const child = spawn(process.execPath, args, { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, PI_CODING_AGENT_DIR: agentDir, PI_CODING_AGENT_SESSION_DIR: "", ...env } });
 
   const frames = [];
   const garbage = []; // stdout 上出现的非 JSON 行：协议被污染的证据，必须为空

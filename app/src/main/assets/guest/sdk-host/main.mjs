@@ -69,7 +69,8 @@ const cfg = {
   androidExtensions: process.argv.includes("--android-extensions"),
 };
 
-if (cfg.agentDir && !process.env.PI_CODING_AGENT_DIR) {
+// SDK 的默认会话目录只看这个环境变量：显式给的 --agent-dir 必须压过继承来的值，否则会话会写进别的 agent 目录。
+if (arg("agent-dir") || !process.env.PI_CODING_AGENT_DIR) {
   process.env.PI_CODING_AGENT_DIR = cfg.agentDir;
 }
 if (cfg.piDir && !process.env.PI_PACKAGE_DIR) {
