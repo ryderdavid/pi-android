@@ -1,0 +1,76 @@
+## ADDED Requirements
+
+### Requirement: Bench appears for work worth showing
+On a screen wide enough for two panes, the app SHALL show live cards beside the chat when the session has an active change, an open or live surface, changed files, or several pages read, and SHALL show the chat at full width otherwise.
+#### Scenario: Short answer
+- **WHEN** a session has only plain answers and a single finished command
+- **THEN** no bench is shown and the chat keeps the full width
+#### Scenario: Files changed
+- **WHEN** a turn that changed a file ends
+- **THEN** the bench opens with the files and their added and removed lines
+#### Scenario: Idea mode off
+- **WHEN** Idea mode is off and the session has changed files
+- **THEN** the bench still shows the running command and the changed files
+
+### Requirement: Cards hold still while Pi answers
+The set and order of cards SHALL change only when a turn starts or ends, or when the owner acts.
+#### Scenario: New card during a turn
+- **WHEN** a file is first changed in the middle of a turn
+- **THEN** its card appears when the turn ends, and existing cards keep updating in place
+
+### Requirement: One place at a time
+A surface on the bench SHALL be replaced in the conversation by a one-line link that brings it into view.
+#### Scenario: Surface on the bench
+- **WHEN** an unanswered surface from the latest answer is on the bench
+- **THEN** its place in the chat shows its title as a link and the surface is drawn once
+#### Scenario: Screen folded
+- **WHEN** the phone is folded shut while a surface is half filled in
+- **THEN** the surface is drawn in the conversation with everything the owner entered
+
+### Requirement: Progress on the active change
+In a Mac session whose project uses OpenSpec, the app SHALL show the active change with its sections, tasks and progress as recorded in the repository, and the Beads issue of each section where one is linked.
+#### Scenario: Working on a change
+- **WHEN** a session claims an issue of a change or edits its files
+- **THEN** the card names that change, shows its done and total tasks, and opens the section being worked on
+#### Scenario: Two candidates
+- **WHEN** a session has only read two changes
+- **THEN** no change is presented as active
+#### Scenario: Beads unavailable
+- **WHEN** the project has no Beads board or it cannot be read
+- **THEN** the change is shown without issues and no error interrupts the chat
+#### Scenario: Task finished
+- **WHEN** Pi ticks a task in tasks.md
+- **THEN** the card shows it without the owner refreshing anything
+
+### Requirement: Spec and issue disagreement
+The card SHALL say when unticked tasks remain but every linked issue is closed, or when every task is ticked but a linked issue is open, and SHALL offer to have Pi check.
+#### Scenario: Issues closed early
+- **WHEN** a change has 7 unticked tasks and all its linked issues are closed
+- **THEN** the card says so and its button asks Pi to check, and nothing is changed by the phone itself
+
+### Requirement: What is next
+When a session has looked at changes or ready issues and none is active, the app SHALL list the changes in progress and the issues that are ready.
+#### Scenario: Choosing work
+- **WHEN** the owner taps a ready issue
+- **THEN** a draft that names the issue is placed in the composer and nothing is sent
+
+### Requirement: Collapse to a bar
+The owner SHALL be able to collapse the bench to one strip above the composer and open it again, and the choice SHALL be remembered.
+#### Scenario: Question while collapsed
+- **WHEN** Pi asks a question with the bench collapsed on a wide screen
+- **THEN** the bar opens to show it, and Later returns the bar to its normal height
+#### Scenario: Folded shut
+- **WHEN** the phone is folded shut with cards on the bench
+- **THEN** the bar shows the most important one and a tap opens all of them in a sheet
+
+### Requirement: Live test counts
+While a Gradle test run started by Pi on the Mac is in progress and the listener is installed, the app SHALL show how many tests have finished and how many failed.
+#### Scenario: Known total
+- **WHEN** the same test task has completed before
+- **THEN** the count is shown against the total of that run
+#### Scenario: First run
+- **WHEN** there is no earlier run
+- **THEN** the count is shown without a total
+#### Scenario: Listener not installed
+- **WHEN** the init script is not installed
+- **THEN** the card shows the running command and its time
