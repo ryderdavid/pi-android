@@ -20,8 +20,8 @@
 
 ## 4. App check and docs
 
-- [ ] 4.1 Unit-test that standard-folder Scratch rows, including the former path, group and open as Scratch, and that pins and archives survive a path change. Change the app only if this fails.
-- [ ] 4.2 Update `docs/pi-studio.md` and `docs/sdk-host/` with the storage layout, the one-device-at-a-time advice and the undo step.
+- [x] 4.1 Unit-test that standard-folder Scratch rows, including the former path, group and open as Scratch, and that pins and archives survive a path change. Change the app only if this fails.
+- [x] 4.2 Update `docs/pi-studio.md` and `docs/sdk-host/` with the storage layout, the one-device-at-a-time advice and the undo step.
 
 ## 5. Delivery
 
