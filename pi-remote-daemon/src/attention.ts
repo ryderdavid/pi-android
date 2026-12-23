@@ -1,0 +1,173 @@
+// Which chats need the owner (openspec chat-attention D1 to D5).
+//
+// A question belongs to a live process and stays in memory. What a finished turn left behind goes to one
+// JSON file in the agent directory, which an older daemon still draining sessions may write as well.
+import { randomUUID } from 'node:crypto'
+import { createReadStream, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+import { z } from 'zod'
+import { locked } from './library-state.ts'
+
+export type FinishedKind='answer'|'failed'|'done'
+export type Asking={title:string,at:number}
+export type AttentionItem={id:string,kind:'question'|FinishedKind,at:number,name:string|null,text:string,workspaceId:string,sessionFile:string}
+
+/** A goal run or a follow-up starts the next turn at once, so a turn is only finished after this long. */
+export const SETTLE_MS=2000
+const MAX_ITEMS=200
+const MAX_TEXT=240
+
+const SESSION_FILE=/_([A-Za-z0-9-]{8,128})\.jsonl$/
+/** The chat's ID, from its file name: the key archives and pins use too. */
+export const chatId=(file:string|null|undefined)=>file?SESSION_FILE.exec(file)?.[1]:undefined
+
+const clip=(s:unknown)=>{const t=String(s??'').replace(/\s+/g,' ').trim();return t.length>MAX_TEXT?t.slice(0,MAX_TEXT-1)+'…':t}
+
+/** Offers, not questions: the buttons of a progress report. */
+const OFFERS=new Set(['progress.proceed','chat.archive'])
+const FENCE=/^[ \t]*(`{3,})([^\n`]*)\n([\s\S]*?)(?:^[ \t]*\1`*[ \t]*$|$(?![\s\S]))/gm
+
+/** Whether a reply ends by asking the owner something, and a line of plain text for a notification (D2). */
+export function judgeReply(text:string):{kind:'answer'|'done',text:string}{
+  let card=false
+  const prose=text.replace(FENCE,(_all,_ticks,info:string,body:string)=>{
+    const kind=info.trim().split(/\s/)[0]
+    if(kind==='pi-ui'){
+      try { if(['choice','brief'].includes(JSON.parse(body)?.type))card=true } catch {}
+    } else if(kind==='a2ui'){
+      for(const m of body.matchAll(/"event"\s*:\s*\{\s*"name"\s*:\s*"([^"]+)"/g))if(!OFFERS.has(m[1]))card=true
+    }
+    return '\n'
+  }).split('\n').map(l=>l.replace(/^\s*(?:#{1,6}|>|[-*+]|\d+\.)\s+/,'').replace(/[*_`]+/g,'').trim()).filter(Boolean)
+  const last=prose.at(-1)??''
+  const asks=/[?？]["'”’)\]]*$/.test(last)
+  return {kind:card||asks?'answer':'done',text:clip(asks?last:prose[0])}
+}
+
+/** Follows one host's frames. Never looks at streaming deltas or at history. */
+export class AttentionTracker {
+  private readonly asks=new Map<string,Asking&{line:string}>()
+  private last:{text:string,stop?:string,error?:string}|undefined
+  private timer:NodeJS.Timeout|undefined
+  private report:(()=>void)|undefined
+  private readonly settleMs:number
+  private readonly out:{changed():void,started():void,finished(kind:FinishedKind,text:string):void}
+  constructor(out:AttentionTracker['out'],settleMs=SETTLE_MS){ this.out=out; this.settleMs=settleMs }
+
+  /** The oldest question still waiting. */
+  get asking():Asking|null {
+    const first=this.asks.values().next().value
+    return first?{title:first.title,at:first.at}:null
+  }
+  /** The frames that asked what still waits, for a client that attached after they were sent. */
+  waiting(){ return [...this.asks.values()].map(a=>a.line) }
+
+  private ask(id:string,title:unknown,line:string){
+    const known=this.asks.get(id)
+    if(known){known.line=line;return} // An overlay drawn again: keep its latest picture.
+    this.asks.set(id,{title:clip(title),at:Date.now(),line})
+    this.out.changed()
+  }
+  private withdraw(id:string){ if(this.asks.delete(id))this.out.changed() }
+
+  /** A frame from the host, and the line it came in. */
+  host(frame:{t?:string,id?:string,method?:string,params?:any,name?:string,data?:any},line=''){
+    const {data}=frame
+    if(frame.t==='req'){
+      if(typeof frame.id==='string'&&/^ui\.(select|confirm|input|editor)$/.test(frame.method??''))this.ask(frame.id,frame.params?.title,line)
+      return
+    }
+    if(frame.t!=='evt')return
+    if(frame.name==='ui.cancel'&&typeof data?.id==='string')this.withdraw(data.id)
+    else if(frame.name==='ui.surface'&&typeof data?.surfaceId==='string'){
+      // `blocked`: Pi marks an overlay that holds the turn until the owner deals with it.
+      if(data.blocked&&!data.hidden)this.ask('surface:'+data.surfaceId,typeof data.blocked==='string'?data.blocked:'',line)
+      else this.withdraw('surface:'+data.surfaceId)
+    }
+    else if(frame.name==='ui.close'&&typeof data?.surfaceId==='string')this.withdraw('surface:'+data.surfaceId)
+    else if(frame.name==='ui.reset'){ if(this.asks.size){this.asks.clear();this.out.changed()} }
+    else if(frame.name==='agent')this.agent(data)
+  }
+  /** A command from the client. */
+  client(frame:{cmd?:string,args?:any}){
+    if(frame.cmd==='ui.respond'&&typeof frame.args?.id==='string')this.withdraw(frame.args.id)
+  }
+  private agent(data:any){
+    if(data?.type==='agent_start'){
+      clearTimeout(this.timer)
+      this.report=undefined
+      this.last=undefined
+      this.out.started()
+    } else if(data?.type==='message_end'&&data.message?.role==='assistant'){
+      const {content,stopReason,errorMessage}=data.message
+      const text=Array.isArray(content)?content.filter((b:any)=>b?.type==='text'&&typeof b.text==='string').map((b:any)=>b.text).join('\n')
+        :typeof content==='string'?content:''
+      this.last={text,stop:stopReason,error:errorMessage}
+    } else if(data?.type==='agent_settled'){
+      const last=this.last
+      this.last=undefined
+      if(!last||last.stop==='aborted')return
+      clearTimeout(this.timer)
+      this.report=()=>{
+        this.report=undefined
+        if(last.stop==='error')return this.out.finished('failed',clip(last.error))
+        const {kind,text}=judgeReply(last.text)
+        this.out.finished(kind,text)
+      }
+      this.timer=setTimeout(()=>this.report?.(),this.settleMs)
+    }
+  }
+  /** The process is ending: no further turn can follow, so a finished one is reported now. */
+  dispose(){ clearTimeout(this.timer); this.report?.(); this.asks.clear() }
+}
+
+const itemSchema=z.object({id:z.string(),kind:z.enum(['answer','failed','done']),at:z.number(),name:z.string().nullable(),
+  text:z.string(),workspaceId:z.string(),sessionFile:z.string()})
+const stateSchema=z.object({v:z.literal(1),items:z.array(itemSchema)})
+type Stored=z.infer<typeof itemSchema>
+export const attentionFile=(agentDir:string)=>join(agentDir,'studio-attention.json')
+
+/** A record that cannot be read counts as empty: it only holds reminders (D3). */
+export function readAttention(agentDir:string):Stored[]{
+  try { return stateSchema.parse(JSON.parse(readFileSync(attentionFile(agentDir),'utf8'))).items } catch { return [] }
+}
+/** Changes with every write, so a change by another daemon is noticed without reading the file. */
+export function attentionStamp(agentDir:string){
+  try { const s=statSync(attentionFile(agentDir)); return s.mtimeMs+':'+s.ino } catch { return '' }
+}
+function change(agentDir:string,work:(items:Stored[])=>Stored[]){
+  mkdirSync(agentDir,{recursive:true,mode:0o700})
+  const file=attentionFile(agentDir)
+  locked(file,()=>{
+    const before=readAttention(agentDir), after=work(before)
+    if(after===before)return
+    const temp=file+'.'+randomUUID()
+    try {
+      writeFileSync(temp,JSON.stringify({v:1,items:after}),{flag:'wx',mode:0o600})
+      renameSync(temp,file)
+    } catch(error){ rmSync(temp,{force:true}); throw error }
+  })
+}
+export function putAttention(agentDir:string,item:Stored){
+  change(agentDir,items=>[item,...items.filter(i=>i.id!==item.id)].sort((a,b)=>b.at-a.at).slice(0,MAX_ITEMS))
+}
+/** Clears what was recorded up to [until], so a reply that came after the owner looked is kept (D5). */
+export function clearAttention(agentDir:string,id:string,until=Infinity){
+  change(agentDir,items=>items.some(i=>i.id===id&&i.at<=until)?items.filter(i=>i.id!==id||i.at>until):items)
+}
+
+/** What to call a chat with no name: its first message, as the app does. Reads only the start of the file. */
+export async function firstMessage(file:string):Promise<string|null>{
+  const input=createReadStream(file,{end:1024*1024,encoding:'utf8'})
+  const lines=createInterface({input,crlfDelay:Infinity})
+  try {
+    for await(const line of lines){
+      if(!line.includes('"role":"user"'))continue
+      const content=JSON.parse(line).message?.content
+      const text=typeof content==='string'?content:(content??[]).find((c:any)=>c?.type==='text')?.text
+      if(text)return clip(text)
+    }
+  } catch {} finally { lines.close(); input.destroy() }
+  return null
+}

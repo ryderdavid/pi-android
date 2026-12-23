@@ -110,6 +110,7 @@ internal object SessionLibrarySync {
         val next = base?.with(queue)
         record = next
         archivedSessions = next?.archivedAt(now).orEmpty()
+        app.pi.studio.attention.StudioAttention.publish()
         clockJob?.cancel()
         val at = next?.nextChange(now) ?: return
         clockJob = scope.launch { delay(at - now + 20L); publish() }

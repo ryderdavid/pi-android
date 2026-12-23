@@ -1,4 +1,5 @@
 import {changeLibrary,LibraryDamaged,libraryOp,libraryView,readLibrary} from './library-state.ts'
+import { attentionStamp, chatId, clearAttention, firstMessage, putAttention, readAttention, type AttentionItem } from './attention.ts'
 import type { PreviousSessions, LiveSession } from './previous-sessions.ts'
 import {checkedFolder, codeChange, codeFolders} from './code-folder.ts'
 import Fastify from 'fastify'
@@ -122,7 +123,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   })
   app.addHook('preClose',async()=>{for(const session of sessions.values())session.stop()})
   app.get('/api/v1/health',async()=>({status:'ok',version:'1.0.0',piVersion:version,uptime:process.uptime(),sessions:sessions.size,
-    ideaMetrics:metrics.snapshot(),capabilities:{handoff:['new_change','continue_change'],brief:1,library:1,plan:1}}))
+    ideaMetrics:metrics.snapshot(),capabilities:{handoff:['new_change','continue_change'],brief:1,library:1,plan:1,attention:1}}))
   // Archived and pinned chats (openspec archive-on-mac). Folders under a former code root are stored under the current one.
   const currentFolder=async(cwd:string)=>{
     for(const d of await readdir(config.codeRoot,{withFileTypes:true}).catch(()=>[]))
@@ -203,7 +204,94 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   /** Live sessions on this daemon, for the listing and the handover. */
   const live=(session:Session,now=Date.now()):LiveSession=>({sessionId:session.id,workspaceId:session.workspace,
     sessionFile:session.sessionFile??null,running:session.running,terminals:session.terminals.size,
-    attached:!!session.socket,idleMs:now-session.lastActivity})
+    attached:!!session.socket,idleMs:now-session.lastActivity,asking:session.attention.asking,sessionName:session.sessionName})
+  // Chats that need the owner (openspec chat-attention). Clients watch one socket that carries the whole list.
+  const watchers=new Set<import('ws').WebSocket>()
+  const labels=new Map<string,string>()
+  const label=async(file:string,name:string|null|undefined)=>{
+    if(name)return name
+    if(!labels.has(file)){
+      const text=await firstMessage(file)
+      if(!text)return null
+      if(labels.size>=500)labels.clear()
+      labels.set(file,text)
+    }
+    return labels.get(file)!
+  }
+  const attentionItems=async():Promise<AttentionItem[]>=>{
+    const own=[...sessions.values()].filter(s=>!s.closed).map(s=>live(s))
+    const older=((previous?await previous.list():null)??[]).filter(o=>!sessions.has(o.sessionId))
+    const questions:AttentionItem[]=[]
+    for(const s of [...own,...older]){
+      const id=chatId(s.sessionFile)
+      if(s.asking&&id&&!questions.some(q=>q.id===id))questions.push({id,kind:'question',at:s.asking.at,text:s.asking.title,
+        name:await label(s.sessionFile!,s.sessionName),workspaceId:s.workspaceId,sessionFile:s.sessionFile!})
+    }
+    return [...questions,...readAttention(config.agentDir).filter(i=>!questions.some(q=>q.id===i.id))].sort((a,b)=>b.at-a.at)
+  }
+  let sent='', telling=false, again=false
+  /** Sends the list to every watcher if it changed. Runs one at a time, so an older list never overtakes a newer one. */
+  const tell=async()=>{
+    if(telling){again=true;return}
+    telling=true
+    try {
+      do {
+        again=false
+        if(!watchers.size)return
+        const items=await attentionItems(), body=JSON.stringify(items)
+        if(body===sent)continue
+        sent=body
+        const line=JSON.stringify({kind:'attention',now:Date.now(),items})
+        for(const socket of watchers)if(socket.readyState===socket.OPEN)socket.send(line)
+      } while(again)
+    } catch { sent='' } finally { telling=false }
+  }
+  // Another daemon writes the same record, and only the previous daemon knows its own questions.
+  let stamp='', ticks=0
+  const attentionTimer=setInterval(()=>{
+    if(!watchers.size)return
+    const now=attentionStamp(config.agentDir)
+    if(now!==stamp||(previous&&++ticks%5===0)){stamp=now;void tell()}
+  },2000)
+  attentionTimer.unref()
+  app.addHook('onClose',async()=>clearInterval(attentionTimer))
+  app.addHook('preClose',async()=>{for(const socket of watchers)socket.close(1001,'Closing')})
+  /** The record is a convenience: failing to write it must never disturb the session. */
+  const record=(work:()=>void)=>{ try { work() } catch(error){ console.warn('attention record:',(error as Error).message) } void tell() }
+  const follow=(session:Session)=>{
+    session.onAttention={
+      changed:()=>void tell(),
+      started:()=>{
+        const id=chatId(session.sessionFile)
+        if(id&&readAttention(config.agentDir).some(i=>i.id===id))record(()=>clearAttention(config.agentDir,id))
+      },
+      finished:(kind,text)=>{
+        const file=session.sessionFile, id=chatId(file)
+        if(!file||!id)return
+        const at=Date.now()
+        void label(file,session.sessionName).then(name=>{
+          // A turn that began while the file was read has already cleared the chat.
+          if(!session.running)record(()=>putAttention(config.agentDir,{id,kind,at,name,text,workspaceId:session.workspace,sessionFile:file}))
+        })
+      },
+    }
+  }
+  app.get('/api/v1/attention',async()=>({now:Date.now(),items:await attentionItems()}))
+  app.post('/api/v1/attention/seen',async req=>{
+    const {id,at}=z.object({id:z.string().regex(/^[A-Za-z0-9-]{8,128}$/),at:z.number().int().nonnegative()}).strict().parse(req.body)
+    clearAttention(config.agentDir,id,at)
+    void tell()
+    return {}
+  })
+  app.get('/ws/v1/attention',{websocket:true},async socket=>{
+    socket.on('error',()=>socket.terminate())
+    socket.on('close',()=>watchers.delete(socket))
+    const items=await attentionItems()
+    if(socket.readyState!==socket.OPEN)return
+    socket.send(JSON.stringify({kind:'attention',now:Date.now(),items}))
+    // What this one has may differ from what the others were last sent, so compare afresh.
+    watchers.add(socket); sent=''; void tell()
+  })
   /** Starts a session process, making room by ending the longest-idle unattached one when at the cap. */
   const start=(workspaceId:string,cwd:string)=>{
     if(sessions.size>=config.maxConcurrentSessions){
@@ -213,6 +301,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       spare.stop(); sessions.delete(spare.id)
     }
     const session:Session=new Session(config,workspaceId,cwd,()=>{if(sessions.get(session.id)===session)sessions.delete(session.id)},metrics)
+    follow(session)
     return session
   }
   /** A conversation file the client may name: inside this agent's session folders, of the workspace's kind, started in its folder. */

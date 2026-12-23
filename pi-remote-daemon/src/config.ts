@@ -50,7 +50,9 @@ export const schema = z.object({
   adoptSessions:z.boolean().default(true),
   adoptIntervalMs:z.int().min(50).max(600000).default(10000),
   // A session moves only after this long with no turn, terminal or frame.
-  handoverQuietMs:z.int().min(0).max(600000).default(20000)
+  handoverQuietMs:z.int().min(0).max(600000).default(20000),
+  // A turn counts as finished for the owner after this long without another one (openspec chat-attention D4).
+  attentionSettleMs:z.int().min(0).max(60000).default(2000)
 }).strict()
 export type Config = z.infer<typeof schema>
 export function loadConfig(path=configPath) {

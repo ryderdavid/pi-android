@@ -362,7 +362,7 @@ fun PiSettingsStack(
             key == "hub:terminal" -> onOpenTerminal?.invoke()
             key == "hub:prompts" -> replaceFromHome(PiSettingsRoute.Group("prompts"))
             key == "hub:tools" -> replaceFromHome(PiSettingsRoute.Group("tools"))
-            key == SESSION_ARCHIVE_SEARCH_KEY -> replaceFromHome(PiSettingsRoute.Group("messages", highlightKey = key))
+            key == SESSION_ARCHIVE_SEARCH_KEY || key == CHAT_NOTIFICATIONS_SEARCH_KEY -> replaceFromHome(PiSettingsRoute.Group("messages", highlightKey = key))
             setting != null && setting.group == G_MODELS_SCREEN -> replaceFromHome(PiSettingsRoute.Models())
             setting != null -> replaceFromHome(PiSettingsRoute.Group(setting.group, highlightKey = key))
         }

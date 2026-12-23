@@ -229,6 +229,10 @@ Every Mac session is the same kind of Pi session with its normal tools, terminal
 - The watchedProjects setting is an array of folder names directly under codeRoot. It defaults to pi-android. A startup scan and subsequent 15-minute scans publish changed OpenSpec proposals to heartbeat.jsonl with a separate source file in knowledgeRoot. Unread state persists. Briefings appear as **For you** in Sessions while paired. Opening one switches to Scratch, starts a new session there and puts its seed in the composer. Nothing is submitted until Send.
 - Project status reads OpenSpec proposals and uses the local Beads board if available. Otherwise projectEpics maps a folder to its epic on the personal board.
 
+### Chats that need attention
+
+The daemon notes for each chat whether it asked something, failed, or has an unread reply. `GET /api/v1/attention` returns the list, `/ws/v1/attention` sends it after every change, and `POST /api/v1/attention/seen` clears a chat up to a time. Unread results are kept in `studio-attention.json` in the agent directory; deleting the file only forgets them. Open questions live in the session process. The app shows the list on top of the Sessions drawer and raises Android notifications from its own connection, without a push service, so nothing arrives while the app is not running. Under **Settings → Chat & Messages → Notifications**, "Deliver on time" exempts the app from battery optimization.
+
 ### Scheduled briefings
 
 All external watchers start disabled. The optional `briefings` object in the private daemon config can enable specific sources. Use repository names in owner/repository format. GitHub reads through the Mac's authenticated gh CLI. Choose notes for a local vault query. The web source uses only the owner-configured local MCP. Calendar and mail use the same provider as manual search. Queries and results may be private. Keep the config, feed, and source files owner-only.

@@ -158,6 +158,7 @@ internal fun ChatTopBar(
                 modifier = Modifier.piPressScale(sessionInteraction, pressedScale = PiMotion.pressScale),
             ) {
                 val view = LocalView.current
+                val waiting = app.pi.studio.attention.StudioAttention.shown
                 Row(
                     modifier = Modifier
                         .heightIn(min = 42.dp)
@@ -165,7 +166,8 @@ internal fun ChatTopBar(
                             interactionSource = sessionInteraction,
                             indication = LocalIndication.current,
                             role = Role.Button,
-                            onClickLabel = tr("打开会话列表", "Open sessions"),
+                            onClickLabel = if (waiting.isEmpty()) tr("打开会话列表", "Open sessions")
+                                else tr("打开会话列表，${waiting.size} 个会话需要关注", "Open sessions, ${waiting.size} need attention"),
                         ) {
                             PiTactile.tick(view)
                             hideIme()
@@ -176,6 +178,7 @@ internal fun ChatTopBar(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     PiSidebarBarsGlyph(color = palette.dim)
+                    AttentionCount(waiting)
                     Column(
                         modifier = Modifier.weight(1f, fill = false),
                         verticalArrangement = Arrangement.spacedBy(1.5.dp, Alignment.CenterVertically),

@@ -99,6 +99,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -845,6 +846,7 @@ internal fun PiSessionViewModel.attach(engine: PiEngineSession) {
     session = engine
     api = engine.api.also { it.left = false }
     app.pi.studio.library.SessionLibrarySync.connect(getApplication(), engine.process as? app.pi.remote.RemoteTailscaleTransport)
+    app.pi.studio.attention.StudioAttention.connect(getApplication(), engine.process as? app.pi.remote.RemoteTailscaleTransport)
     syncPanelColumnsTo(engine)
     // 扩展 UI 的状态直接来自引擎的归并器；换引擎时 [clearExtensionChrome] 已经清空了上一份。
     extUiJob?.cancel()
@@ -990,7 +992,8 @@ internal fun PiSessionViewModel.attach(engine: PiEngineSession) {
     }
     hostRequestJob?.cancel()
     hostRequestJob = viewModelScope.launch {
-        engine.hostRequests.collect { req ->
+        // Questions asked while the phone showed another chat; the queue ignores one it already has.
+        engine.hostRequests.onSubscription { engine.waitingQuestions().forEach { emit(it) } }.collect { req ->
             onExtensionHostRequest(req)
         }
     }

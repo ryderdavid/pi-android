@@ -304,6 +304,8 @@ internal fun PiSessionViewModel.cancelAllDialogs() {
     dialogTimeoutJob = null
     armedDialogId = null
     publishDialogState()
+    // A chat on the Mac keeps its question: it shows again when the chat is next opened.
+    if (session?.keepsQuestions == true) return
     pending.forEach { sendExtensionResponse(it.id, UiAnswer.Cancelled) }
 }
 

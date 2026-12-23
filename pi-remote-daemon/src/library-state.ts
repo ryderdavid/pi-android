@@ -61,8 +61,9 @@ export function readLibrary(agentDir: string): LibraryState {
 
 const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 
-function locked<T>(agentDir: string, work: () => T): T {
-  const lock = libraryFile(agentDir) + '.lock'
+/** Runs [work] while holding [file]'s lock. For short synchronous changes only. */
+export function locked<T>(file: string, work: () => T): T {
+  const lock = file + '.lock'
   const deadline = Date.now() + LOCK_WAIT_MS
   for (;;) {
     try { closeSync(openSync(lock, 'wx', 0o600)); break } catch (error: any) {
@@ -72,7 +73,7 @@ function locked<T>(agentDir: string, work: () => T): T {
       // The work under the lock takes milliseconds: an old lock belongs to a process that died.
       if (Date.now() - statSync(lock).mtimeMs > LOCK_STALE_MS) { rmSync(lock, { force: true }); continue }
     } catch (error: any) { if (error.code === 'ENOENT') continue; throw error }
-    if (Date.now() > deadline) throw Error('studio-library.json is busy')
+    if (Date.now() > deadline) throw Error(file + ' is busy')
     sleep(5)
   }
   try { return work() } finally { rmSync(lock, { force: true }) }
@@ -94,7 +95,7 @@ function apply(state: LibraryState, change: LibraryOp, now: number) {
 /** Applies [ops] in order, skipping any already applied, and returns the resulting record. */
 export function changeLibrary(agentDir: string, ops: readonly LibraryOp[], now = Date.now()): LibraryState {
   mkdirSync(agentDir, { recursive: true, mode: 0o700 })
-  return locked(agentDir, () => {
+  return locked(libraryFile(agentDir), () => {
     const state = readLibrary(agentDir)
     const seen = new Set(state.applied)
     const fresh = ops.filter(o => !seen.has(o.op) && seen.add(o.op))

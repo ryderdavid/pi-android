@@ -192,6 +192,17 @@ class PiEngineSession(
     /** 宿主的提问（`ui.select` / `ui.confirm` / `ui.input` / `ui.editor` / `auth.prompt` 等）。 */
     private val _hostRequests = MutableSharedFlow<HostRequest>(extraBufferCapacity = 64)
     val hostRequests: SharedFlow<HostRequest> = _hostRequests.asSharedFlow()
+
+    /**
+     * A chat on the Mac outlives the phone's look at it, so its questions wait for the owner instead of
+     * being cancelled when the phone shows something else (openspec chat-attention D10).
+     */
+    val keepsQuestions: Boolean get() = process.mode == app.pi.protocol.transport.TargetMode.REMOTE_STUDIO
+    private val waitingQuestions = LinkedHashMap<String, HostRequest>()
+
+    /** Questions neither answered nor withdrawn, oldest first. Empty unless [keepsQuestions]. */
+    fun waitingQuestions(): List<HostRequest> = synchronized(waitingQuestions) { waitingQuestions.values.toList() }
+    private fun questionGone(id: String) { synchronized(waitingQuestions) { waitingQuestions.remove(id) } }
     private val writer: BufferedWriter =
         BufferedWriter(OutputStreamWriter(process.outputStream, Charsets.UTF_8))
 
@@ -814,6 +825,9 @@ class PiEngineSession(
                         commands.stateStore.offerEvent(signal.data)
                     }
                     else -> {
+                        if (signal.name == "ui.cancel") {
+                            ((signal.data as? JsonObject)?.get("id") as? JsonPrimitive)?.content?.let(::questionGone)
+                        }
                         _hostEvents.tryEmit(signal)
                         extUiReducer.apply(signal.name, signal.data)?.let { _extUi.value = it }
                         if (signal.name == "ext.error") {
@@ -859,6 +873,12 @@ class PiEngineSession(
     /** 宿主的提问直接走 [hostRequests]；阻塞型对话框在无订阅或缓冲满时进入 [rescueRequests] 兜底。 */
     private fun onHostRequest(request: HostRequest) {
         if (request.method in BLOCKING_DIALOG_METHODS) {
+            if (keepsQuestions) {
+                // Shown now if this chat is on screen, else when it next is. Never answered for the owner.
+                synchronized(waitingQuestions) { waitingQuestions[request.id] = request }
+                _hostRequests.tryEmit(request)
+                return
+            }
             if (_hostRequests.subscriptionCount.value > 0 && _hostRequests.tryEmit(request)) return
             val queued = rescueRequests.trySend(request).isSuccess
             if (!queued) undeliverableRequest(request)
@@ -1143,6 +1163,7 @@ class PiEngineSession(
      */
     fun respondUi(uiId: String, value: String? = null, confirmed: Boolean? = null, cancelled: Boolean = false): Boolean {
         if (uiId.isEmpty() || client.isClosed) return false
+        questionGone(uiId)
         val answer = when {
             confirmed != null -> JsonPrimitive(confirmed)
             value != null -> JsonPrimitive(value)

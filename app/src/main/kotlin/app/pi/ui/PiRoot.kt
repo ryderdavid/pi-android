@@ -105,6 +105,7 @@ import app.pi.ui.components.PiDialogBody
 import app.pi.ui.components.PiDialogTitle
 import app.pi.ui.components.PiTactile
 import app.pi.ui.extension.ExtensionUiHost
+import app.pi.studio.attention.ChatAttentionEffects
 import app.pi.ui.screens.ChatScreen
 import app.pi.ui.screens.ProjectScreen
 import app.pi.ui.screens.SessionDrawerMotion
@@ -738,6 +739,7 @@ fun PiRoot() {
         if (!sessionDrawer.dragging) sessionDrawer.settleTo(overlayState?.slot == OverlaySlot.SessionList)
     }
     var pendingTerminalCwd by remember { mutableStateOf<String?>(null) }
+    ChatAttentionEffects(session, chatShown = current == PiRoute.Chat && overlayState == null, onOpenChat = openChatFromOverlay)
     var navImeInitialized by remember { mutableStateOf(false) }
     LaunchedEffect(current, overlayState?.slot) {
         if (navImeInitialized) {

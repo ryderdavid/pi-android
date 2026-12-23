@@ -25,6 +25,8 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
   // The scripted model: records every request, answers "done", optionally slowly.
   const requests: any[] = []
   let slowMs = 0
+  let reply: string | null = null
+  let failing = false
   // The scripted decision model (classifier: true): a message answers with the label it starts with, else plain.
   const decisions: any[] = []
   let decisionMs = 0
@@ -43,11 +45,12 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
         return
       }
       requests.push(JSON.parse(body || '{}'))
+      if (failing) { res.writeHead(400, { 'content-type': 'application/json' }); res.end('{"error":{"message":"no such model"}}'); return }
       res.writeHead(200, { 'content-type': 'text/event-stream' })
       const send = (o: object) => res.write('data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 0, model: 's', ...o }) + '\n\n')
       send({ choices: [{ index: 0, delta: { content: 'do' }, finish_reason: null }] })
       if (slowMs) await delay(slowMs)
-      send({ choices: [{ index: 0, delta: { content: 'ne' }, finish_reason: null }] })
+      send({ choices: [{ index: 0, delta: { content: reply === null ? 'ne' : 'ne. ' + reply }, finish_reason: null }] })
       send({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })
       res.end('data: [DONE]\n\n')
     })
@@ -64,7 +67,7 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
     await mkdir(join(scratch, '.pi'))
     await writeFile(join(scratch, '.pi', 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: persona, defaultThinkingLevel: 'high' }))
   }
-  const config = schema.parse({ codeRoot: code, agentDir, knowledgeRoot, watchedProjects: [], adoptSessions: false, ...(classifier ? {} : { ideaClassifier: 'off' }), bearerToken: randomBytes(32).toString('hex') })
+  const config = schema.parse({ codeRoot: code, agentDir, knowledgeRoot, watchedProjects: [], adoptSessions: false, attentionSettleMs: 300, ...(classifier ? {} : { ideaClassifier: 'off' }), bearerToken: randomBytes(32).toString('hex') })
   const app = await buildServer(config)
   const base = await app.listen({ host: '127.0.0.1', port: 0 })
   const headers = { authorization: 'Bearer ' + config.bearerToken, 'content-type': 'application/json' }
@@ -128,7 +131,40 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
     return { id, frames, terminal, ws, call, send, wait, idea, turn }
   }
 
-  return { root, code, scratch, agentDir, config, api, open, requests, slow: (ms: number) => { slowMs = ms },
+  /** Watches which chats need the owner, as the app does. */
+  async function watch() {
+    const lists: any[][] = []
+    const ws = new WebSocket(base.replace('http:', 'ws:') + '/ws/v1/attention', { headers })
+    sockets.push(ws)
+    ws.on('message', raw => lists.push(JSON.parse(raw.toString()).items))
+    const until = async (match: (items: any[]) => boolean, ms = 15000) => {
+      for (const end = Date.now() + ms; Date.now() < end;) {
+        const now = lists.at(-1)
+        if (now && match(now)) return now
+        await delay(25)
+      }
+      throw Error('timed out; last list ' + JSON.stringify(lists.at(-1)))
+    }
+    await until(() => true)
+    return { lists, until }
+  }
+
+  /** Attaches to a live session from [cursor], as the app does when it opens a chat from a snapshot. */
+  async function attach(id: string, cursor: number) {
+    const frames: any[] = []
+    const ws = new WebSocket(base.replace('http:', 'ws:') + '/ws/v1/sessions/' + id + '?afterSeq=' + cursor, { headers })
+    sockets.push(ws)
+    ws.on('message', raw => { const m = JSON.parse(raw.toString()); if (m.kind === 'pi_frame') frames.push(JSON.parse(m.payload)) })
+    await new Promise(done => ws.once('open', done))
+    const wait = async (match: (f: any) => boolean) => {
+      for (const end = Date.now() + 5000; Date.now() < end; await delay(25)) { const f = frames.find(match); if (f) return f }
+      throw Error('timed out')
+    }
+    let seq = 0
+    return { frames, wait, send: (cmd: string, args: object) => ws.send(JSON.stringify({ kind: 'pi_frame', payload: JSON.stringify({ cmd, id: 'x' + (++seq), args }) })) }
+  }
+
+  return { root, code, watch, attach, says: (text: string | null) => { reply = text }, fails: (on: boolean) => { failing = on }, scratch, agentDir, config, api, open, requests, slow: (ms: number) => { slowMs = ms },
     decisions, slowDecisions: (ms: number) => { decisionMs = ms } }
 }
 

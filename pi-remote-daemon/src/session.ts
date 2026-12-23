@@ -6,6 +6,7 @@ import * as pty from 'node-pty'
 import { WebSocket } from 'ws'
 import { z } from 'zod'
 import type { Config } from './config.ts'
+import { AttentionTracker, type FinishedKind } from './attention.ts'
 import type { IdeaMetricsTracker } from './idea-metrics.ts'
 
 /** The Scratch workspace (the former Chat). Its id stays `knowledge`, so older clients and session files keep working. */
@@ -110,10 +111,18 @@ export class Session {
   /** Test events of the Gradle runs this session starts. */
   readonly tests: LiveTests
   private readonly metrics?: IdeaMetricsTracker
+  /** The chat's name, when it has one. */
+  sessionName: string|null=null
+  /** Questions waiting in this process, and how its turns end. */
+  readonly attention: AttentionTracker
+  /** Told about this chat's attention. Set by the server. */
+  onAttention: {changed():void,started():void,finished(kind:FinishedKind,text:string):void}|undefined
   constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void, metrics?:IdeaMetricsTracker) {
     this.ideaOn = workspace === SCRATCH
     this.metrics = metrics
     this.tests = new LiveTests(config.agentDir)
+    this.attention = new AttentionTracker({changed:()=>this.onAttention?.changed(),started:()=>this.onAttention?.started(),
+      finished:(kind,text)=>this.onAttention?.finished(kind,text)},config.attentionSettleMs)
     this.replay = new Replay(config.ringBufferSize)
     this.cwd = cwd
     this.workspace = workspace
@@ -144,6 +153,7 @@ export class Session {
         try { frame = JSON.parse(line) } catch { return this.stop() }
         this.lastActivity = Date.now()
         if (frame.t === 'evt' || (frame.t === 'res' && frame.ok)) this.track(frame)
+        this.attention.host(frame,line)
         if (frame.t === 'evt' && frame.name === 'host.ready') this.ready = line
         if (frame.t === 'res' && String(frame.id).startsWith('daemon:')) {
           const request = this.pending.get(frame.id)
@@ -171,6 +181,8 @@ export class Session {
     else if (t === 'res' || name === 'state' || name === 'state.snapshot' || name === 'session.bound' || name === 'session.state') {
       // `state` events and mutation replies nest the snapshot; session.snapshot replies return it directly.
       idea = data?.state?.extensionStatuses?.idea ?? data?.extensionStatuses?.idea
+      const named = (data?.state ?? data)?.sessionName
+      if (named !== undefined) this.sessionName = named || null
     }
     if (idea === 'on' || idea === 'off') this.ideaOn = idea === 'on'
     if (name === 'agent') {
@@ -245,6 +257,7 @@ export class Session {
             throw Error()
           if (this.child.stdin.writableLength > 8*1024*1024) return socket.close(1013,'Host busy')
           this.lastActivity = Date.now()
+          this.attention.client(frame)
           if (frame.cmd === 'a2ui.error') this.metrics?.recordA2uiError(this.ideaOn)
           this.deliver(this.workspace===SCRATCH?scratchFrame(msg.payload):msg.payload)
           return
@@ -266,10 +279,15 @@ export class Session {
     })
     for (const line of missed) socket.send(line)
     socket.send(JSON.stringify({kind:'caught_up',headSeq:this.replay.head}))
+    // A client that starts from a snapshot has not seen a question asked before it. The app knows a
+    // question by its ID, so one it already shows is not shown twice (openspec chat-attention D10).
+    for (const line of this.attention.waiting()) this.emit('pi_frame',line)
   }
   stop() {
     if (this.closed) return
     this.closed=true
+    this.attention.dispose()
+    this.onAttention?.changed()
     this.socket?.close(4004,'Host ended')
     for(const entry of this.pending.values()) entry.reject(new Error('Host ended'))
     this.pending.clear()

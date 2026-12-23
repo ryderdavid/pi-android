@@ -68,7 +68,14 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val session = ViewModelProvider(this)[PiSessionViewModel::class.java]
+        dispatchNotificationTap(intent, session)
         dispatchShareIntent(intent, session)
+    }
+
+    private fun dispatchNotificationTap(intent: Intent?, session: PiSessionViewModel) {
+        val chat = app.pi.studio.attention.AttentionNotifier.take(intent)
+        if (chat != null) app.pi.studio.attention.StudioAttention.opening = chat
+        else if (app.pi.studio.attention.AttentionNotifier.takeSessions(intent)) session.requestNav(app.pi.ui.NavRequest.SessionList)
     }
 
     private fun dispatchShareIntent(intent: Intent?, session: PiSessionViewModel) {
@@ -123,6 +130,7 @@ class MainActivity : ComponentActivity() {
         val session = ViewModelProvider(this)[PiSessionViewModel::class.java]
         session.boot()
         if (savedInstanceState == null) {
+            dispatchNotificationTap(intent, session)
             dispatchShareIntent(intent, session)
         }
 
