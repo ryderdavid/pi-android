@@ -13,4 +13,4 @@
 ## 3. Verify
 - [x] 3.1 Daemon tests, JVM tests, bundle and static guards.
 - [x] 3.2 Galaxy A35 against a test daemon: reinstall, offline change, approve, Undo, failed leave.
-- [ ] 3.3 Roll out the daemon and, when the owner asks, install on the Fold8.
+- [x] 3.3 Roll out the daemon and, when the owner asks, install on the Fold8.
