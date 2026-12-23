@@ -10,4 +10,4 @@
 ## 3. Checks and delivery
 - [x] 3.1 Guards, unit and daemon tests; lab chats for jump, archived and running
 - [x] 3.2 Test phone at the Fold8's folded and unfolded sizes, including taps around the pills
-- [ ] 3.3 Commit, push, CI; daemon release and app build with the owner's agreement
+- [x] 3.3 Commit, push, CI; daemon release and app build with the owner's agreement

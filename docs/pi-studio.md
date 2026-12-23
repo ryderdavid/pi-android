@@ -263,6 +263,8 @@ For clients: the preview request carries `briefFingerprint`, the SHA-256 of the 
 
 Released 2026-12-23: `com.pi.remote-daemon.roll51` on 4201 runs `releases/61716b939679` (backup `config.before51.json`), and build 66 (0.4.3-studio.44, target 36, tag `studio-66`) is on the Fold8 over build 65 with its data kept. Neither contains the bench work that reached `main` just after (openspec `bench-jump-and-gutter`).
 
+Released later the same day: `com.pi.remote-daemon.roll52` on 4202 runs `releases/b0b6dba91528` (backup `config.before52.json`), and build 67 (0.4.3-studio.45, target 36) is on the Fold8 over build 66 with its data kept. Both contain the handoff work of build 66 and `bench-jump-and-gutter`.
+
 If preparation fails, the daemon attempts to close only the issues it just created, remove unchanged generated files and remove its own clean worktree. Changed or partially created checkouts and a newly initialized repository may remain for inspection. Check the destination and board before retrying after a connection loss.
 
 Run `npm run check` and `npm test` in pi-remote-daemon with Node 24, Git, bd and openspec available. Use `STUDIO_LIVE_GITHUB=1 STUDIO_LIVE_EXA=1 npm test` to opt into read-only public provider checks. Integration tests use temporary repositories and embedded boards.
