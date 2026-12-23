@@ -121,6 +121,8 @@ import com.composables.icons.lucide.ShieldCheck
 import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Smartphone
 import com.composables.icons.lucide.Sparkles
+import com.composables.icons.lucide.MessageSquarePlus
+import com.composables.icons.lucide.MessageSquareShare
 import com.composables.icons.lucide.Square
 import com.composables.icons.lucide.SquareDashedBottom
 import com.composables.icons.lucide.Sun
@@ -258,6 +260,9 @@ object PiIcons {
     val CreateNewFolder: ImageVector get() = Lucide.FolderPlus
     val Unarchive: ImageVector get() = Lucide.PackageOpen
     /** Sessions drawer: archive a project or session (openspec sessions-archive-and-chat-pin). */
+    /** Go to an existing chat, and start one (live bench). */
+    val ChatOpen: ImageVector get() = Lucide.MessageSquareShare
+    val ChatNew: ImageVector get() = Lucide.MessageSquarePlus
     val Archive: ImageVector get() = Lucide.Archive
     /** Sessions drawer: bring an archived project or session back. */
     val ArchiveRestore: ImageVector get() = Lucide.ArchiveRestore

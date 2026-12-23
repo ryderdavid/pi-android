@@ -72,6 +72,24 @@ try {
   sh('/usr/bin/git', '-c', 'user.name=Lab', '-c', 'user.email=lab@localhost', '-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'Reader')
 } catch (error) { console.error('The lab has no Beads board:', String(error).slice(0, 200)) }
 
+// Saved chats that worked on the changes (openspec bench-jump-and-gutter): an open one, and one that is archived.
+const saved = async (id: string, name: string, change: string, daysAgo: number) => {
+  const at = new Date(Date.now() - daysAgo * 86400000).toISOString()
+  const entry = (n: number, message: object) => ({ type: 'message', id: id.slice(0, 7) + n, parentId: n ? id.slice(0, 7) + (n - 1) : null, timestamp: at, message: { timestamp: Date.parse(at), ...message } })
+  const usage = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }
+  const lines = [{ type: 'session', version: 3, id, timestamp: at, cwd: reader },
+    entry(0, { role: 'user', content: [{ type: 'text', text: 'Work on ' + change }] }),
+    entry(1, { role: 'assistant', api: 'openai-completions', provider: 'lab', model: 'general', usage, stopReason: 'toolUse', content: [{ type: 'toolCall', id: 'c1', name: 'edit', arguments: { path: `openspec/changes/${change}/tasks.md`, edits: [] } }] }),
+    entry(2, { role: 'toolResult', toolCallId: 'c1', toolName: 'edit', isError: false, content: [{ type: 'text', text: 'ok' }] }),
+    entry(3, { role: 'assistant', api: 'openai-completions', provider: 'lab', model: 'general', usage, stopReason: 'stop', content: [{ type: 'text', text: `This is the earlier chat about ${change}.` }] }),
+    { type: 'session_info', id: id.slice(0, 7) + 'n', parentId: id.slice(0, 7) + '3', timestamp: at, name }]
+  await mkdir(join(agentDir, 'sessions'), { recursive: true })
+  await writeFile(join(agentDir, 'sessions', at.replace(/[:.]/g, '-') + '_' + id + '.jsonl'), lines.map(l => JSON.stringify(l) + '\n').join(''))
+}
+await saved('01a2a000-0000-7000-8000-00000000000a', 'Search index and first results', 'offline-search', 2)
+await saved('01a2a000-0000-7000-8000-00000000000b', 'Share button', 'share-sheet', 5)
+await writeFile(join(agentDir, 'studio-library.json'), JSON.stringify({ v: 1, revision: 1, sessions: { '01a2a000-0000-7000-8000-00000000000b': { at: Date.now() - 1000 } }, projects: {}, pins: [], policy: null, applied: [] }))
+
 /** Tool calls a word sets off, one after another, then the answer. */
 const call = (name: string, args: object) => ({ name, arguments: JSON.stringify(args) })
 const stay = { version: '1.0', createSurface: { surfaceId: 'stay', catalogId: 'pi.chat/v1', components: [{ id: 'root', component: 'Shortlist', title: 'Where to stay', label: 'Up to, a night', items: { '@path': '/places' }, limit: { '@path': '/limit' }, min: 80, max: 240, step: 5, unit: '€', value: { '@path': '/place' }, submit: { event: { name: 'shortlist.submit', context: {} } } }],
@@ -147,6 +165,11 @@ await writeFile(join(agentDir, 'pi-studio-chat.json'), JSON.stringify({ folder: 
 await writeFile(join(scratch, '.pi', 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 'scratch-persona', defaultThinkingLevel: 'high' }))
 // A conversation that says "slow" takes six seconds to give way to a new session (FreshChatLiveTest).
 await mkdir(join(agentDir, 'extensions'), { recursive: true })
+// Two statuses for the strip below the composer: one worth showing, and the healthy Beads one, which is left out.
+await writeFile(join(agentDir, 'extensions', 'statuses.ts'), `export default (pi: any) => pi.on('session_start', async (_event: any, ctx: any) => {
+  ctx.ui.setStatus('goal', 'goal: step 2'); ctx.ui.setStatus('beads', 'beads: enabled')
+})
+`)
 await writeFile(join(agentDir, 'extensions', 'slow-new.ts'), `export default (pi: any) => pi.on('session_before_switch', async (event: any, ctx: any) => {
   if (event.reason === 'new' && JSON.stringify(ctx.sessionManager.getEntries()).includes('slow')) await new Promise(done => setTimeout(done, 6000))
 })

@@ -115,6 +115,8 @@ class StudioApi internal constructor(
         .post(buildJsonObject { put("ops", ops) }.toString().toRequestBody("application/json".toMediaType())))
     /** Progress on a project's OpenSpec changes and Beads issues. 404 from a daemon that has no such route. */
     fun plan(workspace: String): JsonObject = execute(request("api","v1","workspaces",workspace,"plan"))
+    /** `{chats}`: per change with open tasks, the chats that worked on it. 404 from a daemon without the route. */
+    fun specChats(workspace: String): JsonObject = execute(request("api","v1","workspaces",workspace,"spec-chats"))
     /** `{run}`: the newest Gradle test task the session started, or null. */
     fun tests(session: String): JsonObject = execute(request("api","v1","sessions",session,"tests"))
     fun branch(workspace: String) = execute(request("api","v1","workspaces",workspace,"branch")).text("branch")

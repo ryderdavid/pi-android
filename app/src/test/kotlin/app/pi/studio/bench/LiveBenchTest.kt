@@ -76,6 +76,28 @@ class LiveBenchTest {
         assertNull(active(call("edit", args = arrayOf("path" to "openspec/changes/not-there/tasks.md"))))
     }
 
+    @Test fun `one command over several changes or their issues is no work on any`() {
+        fun active(vararg i: TranscriptItem) = LiveBench.activeChange(facts(*i), plan, null)?.name
+        assertNull(active(bash("python3 x > /tmp/y; cat openspec/changes/add-store/tasks.md openspec/changes/fix-dock/tasks.md")))
+        assertNull(active(bash("bd close demo-1.2 demo-2")))
+        assertEquals("add-store", active(bash("bd close demo-1.1 demo-1.2")))
+    }
+
+    @Test fun `the strip sums the bench up in name and value pills`() {
+        fun pills(f: BenchFacts, cards: List<BenchCard>, s: List<BenchSurface> = emptyList(), t: BenchTests? = null, time: String? = null) =
+            LiveBench.pills(cards, f, plan.change("add-store"), plan, s, t, time)
+        val gradle = facts(bash("./gradlew test", ToolStatus.Pending), diff("/r/A.kt", 1, 0), streaming = true)
+        val run = BenchTests(":a:test", 40, 1, 0, 63, false, 5)
+        val cards = listOf(BenchCard.Change("add-store"), BenchCard.Running, BenchCard.Files)
+        assertEquals(listOf("spec: 1/3", "tests: 41/63, 1 failed", "files: 1"), pills(gradle, cards, t = run))
+        assertEquals(listOf("spec: 1/3", "command: 48s", "files: 1"), pills(gradle, cards, time = "48s"))
+        assertEquals("a finished run is not this command's", "command", pills(gradle, listOf(BenchCard.Running), t = run.copy(finished = true)).single())
+        assertEquals(listOf("specs: 2 open", "ready: 1"), pills(facts(), listOf(BenchCard.Next)))
+        val s = listOf(BenchSurface("a", true, false, true), BenchSurface("b", false, true, false))
+        assertEquals(listOf("questions: 1"), pills(facts(), s.map { BenchCard.Surface(it.id) }, s))
+        assertEquals(listOf("live: 1"), pills(facts(), listOf(BenchCard.Surface("b")), s))
+    }
+
     @Test fun `the current section follows the claimed issue`() {
         val change = plan.change("add-store")!!
         assertEquals(1, LiveBench.currentSection(change, facts(bash("bd update demo-1.2 --claim")), plan))

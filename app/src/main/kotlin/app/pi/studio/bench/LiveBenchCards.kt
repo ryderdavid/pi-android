@@ -41,6 +41,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pi.i18n.tr
+import app.pi.ui.screens.relativeTime
+import app.pi.ui.screens.classifySessionArchive
+import app.pi.ui.screens.PinnedSessionsStore
+import app.pi.ui.screens.ArchivedSessionsStore
+import app.pi.studio.library.sessionRecordKey
+import app.pi.studio.chat.openSessionRow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.LaunchedEffect
 import app.pi.studio.chat.StudioPendingDraft
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.a2ui.A2uiSurfaceRow
@@ -57,17 +65,18 @@ import app.pi.ui.components.piClickable
 import app.pi.ui.genui.LocalGenUiHost
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
+import app.pi.ui.theme.contrastOn
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /** Every card on the bench, in order. Shared by the column beside the chat and the sheet (add-live-bench D10). */
 @Composable
-internal fun LiveBenchCards(session: PiSessionViewModel, onDrafted: () -> Unit = {}) {
+internal fun LiveBenchCards(session: PiSessionViewModel, onLeave: () -> Unit = {}) {
     val bench = session.liveBench
     for (card in bench.cards) androidx.compose.runtime.key(card) {
         when (card) {
             is BenchCard.Change -> bench.change?.let { ChangeCard(it, bench) }
-            BenchCard.Next -> bench.plan?.let { NextCard(it, onDrafted) }
+            BenchCard.Next -> bench.plan?.let { NextCard(session, it, onLeave) }
             BenchCard.Running -> RunningCard(session)
             BenchCard.Files -> FilesCard(bench.facts.files)
             BenchCard.Pages -> PagesCard(bench.facts.pages)
@@ -96,10 +105,10 @@ private fun CardHeader(title: String, icon: androidx.compose.ui.graphics.vector.
 private fun Count(text: String) = Text(text, style = PiType.caption, color = PiTheme.palette.muted, maxLines = 1)
 
 @Composable
-internal fun BenchPulse(modifier: Modifier = Modifier) {
+internal fun BenchPulse(modifier: Modifier = Modifier, size: Dp = 16.dp) {
     val accent = PiTheme.palette.accent
-    Box(modifier.size(16.dp).border(1.5.dp, accent.copy(alpha = 0.35f), CircleShape), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(7.dp).background(accent, CircleShape))
+    Box(modifier.size(size).border(1.5.dp, accent.copy(alpha = 0.35f), CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(size * 0.44f).background(accent, CircleShape))
     }
 }
 
@@ -286,28 +295,57 @@ private fun DisagreementNotice(change: BenchPlan.Change, kind: BenchPlan.Disagre
 
 // ----------------------------------------------------------------------------- what's next
 
+/** [onLeave] closes the sheet the list may be in: every tap here continues in the chat. */
 @Composable
-private fun NextCard(plan: BenchPlan, onDrafted: () -> Unit) {
+private fun NextCard(session: PiSessionViewModel, plan: BenchPlan, onLeave: () -> Unit) {
     val palette = PiTheme.palette
+    val bench = session.liveBench
     val open = plan.changes.filter { it.inProgress }
     val finished = plan.changes.count { it.complete }
     var all by rememberSaveable { mutableStateOf(false) }
-    fun draft(text: String) { StudioPendingDraft.text.value = text; onDrafted() }
+    fun draft(text: String) { StudioPendingDraft.text.value = text; onLeave() }
+    val context = LocalContext.current
+    LaunchedEffect(context) {
+        ArchivedSessionsStore.ensureLoaded(context)
+        PinnedSessionsStore.ensureLoaded(context)
+    }
+    LaunchedEffect(bench, plan) { bench.readChats() }
+    val current by remember(session) { session.state.map { it.meta.sessionFile?.let(::sessionRecordKey) }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(session.state.value.meta.sessionFile?.let(::sessionRecordKey))
     if (open.isNotEmpty() || finished > 0) PiCard(Modifier.fillMaxWidth(), containerColor = palette.cardBg) {
         CardHeader(tr("进行中的变更", "Changes in progress"), PiIcons.Checklist) { Count(open.size.toString()) }
         for (c in open) {
             val prompt = tr("继续 OpenSpec 变更 ${c.name}。", "Continue the OpenSpec change ${c.name}.")
-            NextRow({ draft(prompt) }) {
-                Column(Modifier.weight(1f)) {
-                    Text(c.name, style = PiType.body.copy(fontWeight = FontWeight.Medium), color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val jump = SpecJump.of(bench.chats?.let { it[c.name].orEmpty() }, current, bench.runningChats, ::isArchived)
+            PiDivider()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    Modifier.weight(1f).piClickable(role = Role.Button, onClickLabel = tr("写进输入框", "Put in the message box")) { draft(prompt) }
+                        .heightIn(min = 52.dp).padding(start = 14.dp, end = if (jump.hasButton) 6.dp else 14.dp, top = 10.dp, bottom = 10.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(c.name, Modifier.weight(1f), style = PiType.body.copy(fontWeight = FontWeight.Medium), color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Count(tr("${c.completed} / ${c.total}", "${c.completed} of ${c.total}"))
+                    }
                     val note = when (c.disagreement) {
                         BenchPlan.Disagreement.TasksOpen -> tr("没有未关闭的 issue", "No open issues, tasks left")
                         else -> c.nextTask?.text
                     }
                     note?.let { Text(it, style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    JumpNote(jump)
                 }
-                BenchBar(c.completed / c.total.toFloat(), Modifier.width(48.dp))
-                Count(tr("${c.completed} / ${c.total}", "${c.completed} of ${c.total}"))
+                when (jump) {
+                    is SpecJump.Open -> JumpButton(PiIcons.ChatOpen, tr("打开对话“${jump.chat.row().displayName}”", "Open the chat “${jump.chat.row().displayName}”"), filled = true) {
+                        val file = session.sessionLibrary.hostFileOf(jump.chat.file) ?: java.io.File(jump.chat.file)
+                        session.openSessionRow(jump.chat.row(file), jump.chat.workspaceId, isActive = false, onOpened = onLeave)
+                    }
+                    is SpecJump.New -> JumpButton(PiIcons.ChatNew, tr("为 ${c.name} 新建对话", "New chat for ${c.name}"), filled = false) {
+                        session.newSession()
+                        draft(prompt)
+                    }
+                    SpecJump.Here, SpecJump.Unknown -> Unit
+                }
             }
         }
         if (finished > 0) {
@@ -329,6 +367,53 @@ private fun NextCard(plan: BenchPlan, onDrafted: () -> Unit) {
             }
         }
         if (plan.ready.size > 4) ShowAll(all, plan.ready.size) { all = !all }
+    }
+}
+
+private val SpecJump.hasButton: Boolean get() = this is SpecJump.Open || this is SpecJump.New
+
+/** The Sessions drawer's own rule, so a chat is archived here exactly when it is archived there. */
+private fun isArchived(chat: SpecChat): Boolean = classifySessionArchive(
+    summary = chat.row(),
+    isCurrent = false,
+    isRunning = false,
+    isPinned = chat.key in PinnedSessionsStore.keys,
+    projectArchived = ArchivedSessionsStore.isProjectArchived(chat.cwd),
+    archivedSessionKeys = ArchivedSessionsStore.archivedSessionKeys,
+    autoArchiveDays = ArchivedSessionsStore.autoArchiveDays,
+    keepNamed = ArchivedSessionsStore.autoArchiveKeepNamed,
+    nowMs = System.currentTimeMillis(),
+) != null
+
+/** Where the button leads, said before it is tapped. */
+@Composable
+private fun JumpNote(jump: SpecJump) {
+    val palette = PiTheme.palette
+    val text = when (jump) {
+        is SpecJump.Open -> jump.chat.row().displayName.let { name ->
+            if (jump.running) tr("正在“$name”中进行", "Working now in “$name”") else tr("“$name”，${relativeTime(jump.chat.workedAt)}", "“$name”, ${relativeTime(jump.chat.workedAt)}")
+        }
+        is SpecJump.New -> if (jump.archived) tr("上次的对话已归档", "Last chat is archived") else tr("还没有对话", "No chat yet")
+        SpecJump.Here -> tr("就是这个对话", "This chat")
+        SpecJump.Unknown -> return
+    }
+    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if ((jump as? SpecJump.Open)?.running == true) BenchPulse(size = 12.dp)
+        Text(text, style = PiType.caption, color = if (jump is SpecJump.Open) palette.text else palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun JumpButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, filled: Boolean, onClick: () -> Unit) {
+    val accent = PiTheme.palette.accent
+    Box(
+        Modifier.padding(end = 6.dp).size(48.dp).piClickable(role = Role.Button, onClickLabel = label, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(40.dp).then(if (filled) Modifier.background(accent, CircleShape) else Modifier.border(PiSpacing.hairline, accent, CircleShape)),
+            contentAlignment = Alignment.Center,
+        ) { PiIcon(icon, tint = if (filled) PiTheme.palette.contrastOn(accent) else accent, contentDescription = label) }
     }
 }
 

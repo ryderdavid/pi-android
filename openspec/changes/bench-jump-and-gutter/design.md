@@ -16,4 +16,4 @@
 
 ## Risks
 
-- Pills are 26 dp high and sit above the navigation buttons. Compose extends a small target to 48 dp where nothing else is hit; checked by tapping around them on the test phone.
+- Pills are 26 dp high and sit above the navigation buttons. Compose does not enlarge them here: on the test phone only the visible pill responded. Each pill's touch area therefore takes in the composer's 8 dp gap above and the 4 dp below, 38 dp in all, measured by tapping. Lower taps belong to the system's navigation bar.
