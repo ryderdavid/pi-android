@@ -5,6 +5,7 @@ import Fastify from 'fastify'
 import websocket from '@fastify/websocket'
 import { registerHandoff, worktreeRoot, preparedProjects, projectRecord } from './handoff.ts'
 import { ContinueHandoffs, listChanges, changesSchema } from './continue.ts'
+import { readPlan } from './plan-progress.ts'
 import { timingSafeEqual, randomUUID } from 'node:crypto'
 import { open, readdir, realpath, stat, readFile, writeFile, mkdir, rename } from 'node:fs/promises'
 import { constants } from 'node:fs'
@@ -120,7 +121,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   })
   app.addHook('preClose',async()=>{for(const session of sessions.values())session.stop()})
   app.get('/api/v1/health',async()=>({status:'ok',version:'1.0.0',piVersion:version,uptime:process.uptime(),sessions:sessions.size,
-    ideaMetrics:metrics.snapshot(),capabilities:{handoff:['new_change','continue_change'],library:1}}))
+    ideaMetrics:metrics.snapshot(),capabilities:{handoff:['new_change','continue_change'],library:1,plan:1}}))
   // Archived and pinned chats (openspec archive-on-mac). Folders under a former code root are stored under the current one.
   const currentFolder=async(cwd:string)=>{
     for(const d of await readdir(config.codeRoot,{withFileTypes:true}).catch(()=>[]))
@@ -174,6 +175,12 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     return {branch:(await gitIn(cwd,'branch','--show-current')).trim()}
   })
   app.get('/api/v1/workspaces/:id/changes',async req=>changes(await workspace(config,idSchema.parse(req.params).id)))
+  // Spec and issue progress for the live bench (openspec add-live-bench D7). Scratch has neither.
+  app.get('/api/v1/workspaces/:id/plan',async req=>{
+    const {id}=idSchema.parse(req.params)
+    if(id===SCRATCH)return {openspec:false,beads:false,changes:[],issues:[],ready:[],readyTotal:0}
+    return readPlan(await workspace(config,id),{openspecCli:config.openspecCli})
+  })
   function requireSession(id:string) {
     const session=sessions.get(id)
     if (!session || session.closed) throw fail(404)
@@ -342,6 +349,12 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const {messages}=z.object({messages:z.enum(['0','1']).default('1')}).parse(req.query)
     if(previous&&!sessions.has(id))return previous.request(id,'GET',undefined,messages==='1')
     return requireSession(id).snapshot(messages==='1')
+  })
+  // The newest Gradle test task this session ran (openspec add-live-bench D12). A relayed session has none.
+  app.get('/api/v1/sessions/:id/tests',async req=>{
+    const {id}=idSchema.parse(req.params)
+    if(previous&&!sessions.has(id))return {run:null}
+    return {run:await requireSession(id).tests.latest()}
   })
   app.delete('/api/v1/sessions/:id',async (req,reply)=>{
     const {id}=idSchema.parse(req.params)
