@@ -113,6 +113,10 @@ class StudioApi internal constructor(
     /** Applies [ops]; one already applied is skipped, so a retry is safe. */
     fun changeLibrary(ops: JsonArray): JsonObject = execute(request("api","v1","library")
         .post(buildJsonObject { put("ops", ops) }.toString().toRequestBody("application/json".toMediaType())))
+    /** Progress on a project's OpenSpec changes and Beads issues. 404 from a daemon that has no such route. */
+    fun plan(workspace: String): JsonObject = execute(request("api","v1","workspaces",workspace,"plan"))
+    /** `{run}`: the newest Gradle test task the session started, or null. */
+    fun tests(session: String): JsonObject = execute(request("api","v1","sessions",session,"tests"))
     fun branch(workspace: String) = execute(request("api","v1","workspaces",workspace,"branch")).text("branch")
     fun workspaces() = execute(request("api","v1","workspaces")).getValue("workspaces").jsonArray.map {
         val row = it.jsonObject

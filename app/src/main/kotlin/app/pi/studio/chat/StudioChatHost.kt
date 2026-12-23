@@ -27,6 +27,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pi.studio.bench.LiveBenchColumn
+import app.pi.studio.bench.LiveBenchPlaces
+import app.pi.studio.bench.LocalLiveBenchPlaces
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.genui.GenBlock
 import app.pi.ui.genui.GenSource
@@ -174,10 +177,7 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
     // Configuration width, like `piWidthClass()`: it changes on fold and unfold (the activity
     // handles those itself), and it avoids a subcomposing BoxWithConstraints around the chat.
     val widthDp = LocalConfiguration.current.screenWidthDp
-    // Only the bulb is observed here, so streaming tokens never recompose this wrapper.
-    val idea by remember(session) { session.state.map { it.ext.ideaMode == true }.distinctUntilChanged() }
-        .collectAsStateWithLifecycle(initialValue = session.state.value.ext.ideaMode == true)
-    val wide = rememberUpdatedState(StudioCanvasLayout.wide(widthDp, idea))
+    val wide = rememberUpdatedState(StudioCanvasLayout.wide(widthDp))
     val canvas = remember(session) { StudioCanvasState() }
     // Move targets exist only while the conversation is in Scratch (openspec unify-chat-into-idea-mode D6).
     val engine by session.host.session.collectAsStateWithLifecycle()
@@ -190,9 +190,19 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
     // A2UI (openspec add-a2ui-chat-surfaces): rows reach the session's store through a handle,
     // so the store is only created when a surface or receipt is actually drawn.
     val a2uiHandle = remember(session) { { session.a2ui } }
+    // The live bench shares the pane's slot; a brief, sources or an expanded block opens over it.
+    val bench = session.liveBench
+    val places = remember(session) { LiveBenchPlaces(session) }
+    places.reveal = {
+        canvas.brief = null
+        canvas.closeSources()
+        canvas.expanded = null
+    }
+    val benchShown = wide.value && !bench.collapsed && bench.cards.isNotEmpty()
     CompositionLocalProvider(
         LocalGenUiHost provides host,
         LocalStudioCanvas provides canvas,
+        LocalLiveBenchPlaces provides places,
         app.pi.ui.a2ui.LocalA2uiStore provides a2uiHandle,
     ) {
         // The chat keeps one place in the tree whether or not the pane is beside it, so its
@@ -201,7 +211,7 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
             Box(Modifier.weight(1f).fillMaxHeight()) { content() }
             val animate = remember { ValueAnimator.areAnimatorsEnabled() }
             AnimatedVisibility(
-                visible = wide.value && view != null,
+                visible = wide.value && (view != null || benchShown),
                 // Slide and fade only: resizing the pane every frame would re-measure the
                 // transcript every frame. The chat column changes width once.
                 enter = if (animate) {
@@ -211,7 +221,11 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
                     fadeOut(PiMotion.tweenQuick()) + slideOutHorizontally(PiMotion.standard()) { it / 6 }
                 } else ExitTransition.None,
             ) {
-                StudioCanvasPane(session, canvas, handoff, StudioCanvasLayout.paneWidthDp(widthDp))
+                val paneWidth = StudioCanvasLayout.paneWidthDp(widthDp)
+                // While the slot closes it keeps drawing what it showed last.
+                val showsBench = remember { booleanArrayOf(false) }
+                if (view != null) showsBench[0] = false else if (benchShown) showsBench[0] = true
+                if (showsBench[0]) LiveBenchColumn(session, places, paneWidth) else StudioCanvasPane(session, canvas, handoff, paneWidth)
             }
         }
         if (!wide.value) StudioCanvasSheets(session, canvas, handoff, view)

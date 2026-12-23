@@ -129,7 +129,13 @@ fun A2uiFence(body: String, closed: Boolean, modifier: Modifier = Modifier) {
                                 onRetry = { store.retry(slice.fenceKey!!) },
                             )
                         } else {
-                            A2uiSurfaceRow(store, id, closed)
+                            // On the live bench, the conversation keeps a link in its place (add-live-bench D5).
+                            val places = app.pi.studio.bench.LocalLiveBenchPlaces.current
+                            if (places?.elsewhere(id) == true) {
+                                app.pi.studio.bench.LiveBenchLink(surfaceTitle(store.renderer, id), places)
+                            } else {
+                                A2uiSurfaceRow(store, id, closed)
+                            }
                         }
                     }
                     // A fence whose problem names no drawn surface (a malformed first line, an
