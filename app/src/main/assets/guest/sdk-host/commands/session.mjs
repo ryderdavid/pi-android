@@ -378,7 +378,7 @@ export function register(reg, { controller }) {
     const cwd = optStr(args, "cwd") ?? (controller.cfg.studioWorkspace ? controller.cfg.cwd : undefined);
     const options = cwd ? { cwdOverride: checkedCwd(cwd) } : undefined;
     try {
-      const result = await controller.runtime.switchSession(str(args, "sessionPath"), options);
+      const result = await controller.runtime.switchSession(controller.locateSessionFile(str(args, "sessionPath")), options);
       controller.invalidateSessionList?.();
       return withState(controller, result);
     } catch (error) {
@@ -388,7 +388,7 @@ export function register(reg, { controller }) {
   reg.add("session.forkFrom", async (args) => {
     const sdk = controller.sdk;
     if (!sdk) throw new HostError(ERR.NOT_OPEN, "先 session.open");
-    const sourcePath = str(args, "sourcePath");
+    const sourcePath = controller.locateSessionFile(str(args, "sourcePath"));
     const targetCwd = checkedCwd(optStr(args, "cwd") ?? controller.cwd);
     const forked = sdk.SessionManager.forkFrom(sourcePath, targetCwd, controller.customSessionDir);
     const forkFile = forked.getSessionFile();

@@ -36,7 +36,7 @@ export function register(reg, { controller, hub }) {
     return [...new Set([primary, ...extras])];
   };
   const inside = (path) => {
-    const resolved = realPath(path);
+    const resolved = realPath(controller.locateSessionFile(path));
     const root = sessionDirs().find((dir) => isInsideDir(resolved, dir, true));
     if (!root) throw bad(`路径不在会话目录内：${path}`);
     return { resolved, root };

@@ -13,21 +13,22 @@ import type { IdeaMetricsTracker } from './idea-metrics.ts'
 export const SCRATCH='knowledge'
 const ideaExtension=resolve(import.meta.dirname,'idea-extension.mjs')
 
-/** Where a workspace's conversations are stored: undefined means the SDK default under the agent directory. */
-export function sessionDirFor(config:Config, workspace:string, cwd:string) {
-  if(config.sessionRoot)return resolve(config.sessionRoot,createHash('sha256').update(cwd).digest('hex'))
-  return workspace===SCRATCH?resolve(config.agentDir,'knowledge-sessions'):undefined
+/**
+ * A session folder of its own, or undefined for Pi's standard storage: one folder per project under
+ * `<agentDir>/sessions`, Scratch included (openspec standard-session-storage D1, D3).
+ */
+export function sessionDirFor(config:Config, cwd:string) {
+  return config.sessionRoot?resolve(config.sessionRoot,createHash('sha256').update(cwd).digest('hex')):undefined
 }
 
-/** The host's default session directory when `--session-dir` is omitted (`sdk-host/controller.mjs`). */
-export function defaultSessionDir(agentDir:string) {
-  return resolve(agentDir,'sessions')
-}
+/** The root of Pi's standard storage. Older project chats may still lie directly in it. */
+export const defaultSessionDir=(agentDir:string)=>resolve(agentDir,'sessions')
+/** Where Scratch chats were kept before standard storage. */
+export const legacyScratchDir=(agentDir:string)=>resolve(agentDir,'knowledge-sessions')
 
 /** Other session folders on this Mac that `session.list` (scope: all) and rename/delete should also see. */
-export function extraSessionDirsFor(config:Config, workspace:string):string[] {
-  if(config.sessionRoot)return []
-  return workspace===SCRATCH?[defaultSessionDir(config.agentDir)]:[resolve(config.agentDir,'knowledge-sessions')]
+export function extraSessionDirsFor(config:Config):string[] {
+  return config.sessionRoot?[]:[legacyScratchDir(config.agentDir)]
 }
 
 /**
@@ -101,6 +102,8 @@ export class Session {
   sessionDir?: string
   /** The conversation file the host has open, from its `session.bound` events. */
   sessionFile?: string
+  /** When a host was last told to open some conversation and has not yet said which: no chat file may move then. */
+  opening=0
   /** True from `agent_start` until `agent_end` / `agent_settled`. The daemon spawned the host, so it saw every turn. */
   running=false
   /** Last frame in either direction, for the idle check before a handover. */
@@ -128,9 +131,9 @@ export class Session {
     this.workspace = workspace
     const bundle = resolve(import.meta.dirname,'../../app/src/main/assets/guest/sdk-host/host.bundle.mjs')
     const extra:string[]=['--extension',ideaExtension]
-    const sessionDir=this.sessionDir=sessionDirFor(config,workspace,cwd)
+    const sessionDir=this.sessionDir=sessionDirFor(config,cwd)
     if(sessionDir)extra.push('--session-dir',sessionDir)
-    for(const dir of extraSessionDirsFor(config,workspace))extra.push('--extra-session-dir',dir)
+    for(const dir of extraSessionDirsFor(config))extra.push('--extra-session-dir',dir)
     if(workspace===SCRATCH)this.id='sess_knowledge_'+randomUUID()
     const child = this.child = spawn(process.execPath,[bundle,...extra,'--studio-workspace','--cwd',cwd,'--pi-dir',config.piDir,
       '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,
@@ -176,6 +179,7 @@ export class Session {
   /** Observe host frames once, before replay. Never count snapshot history or streaming deltas. */
   track({t,name,data}:{t?:string,name?:string,data?:any}) {
     if (name === 'session.bound' && typeof data?.sessionFile === 'string') this.sessionFile = data.sessionFile
+    if (name === 'session.bound') this.opening = 0
     let idea
     if (name === 'ui.status' && data?.key === 'idea') idea = data.text
     else if (t === 'res' || name === 'state' || name === 'state.snapshot' || name === 'session.bound' || name === 'session.state') {
@@ -222,11 +226,13 @@ export class Session {
       if (this.closed || Date.now()>deadline) throw new Error('Host did not start')
       await new Promise(r=>setTimeout(r,50))
     }
+    this.opening = Date.now()
     await this.request('session.open',{session:{file},...(this.workspace===SCRATCH?{trust:true}:{})},Math.max(1000,deadline-Date.now()))
   }
   /** Writes one client frame to the host, or queues it while frozen. */
   deliver(payload:string) {
     if (this.frozen) { this.frozen.push(payload); return }
+    if (/"cmd"\s*:\s*"session\.(open|switch|new|fork|forkFrom|clone|import\w*)"/.test(payload)) this.opening = Date.now()
     this.child.stdin.write(payload+'\n')
   }
   /** Ends this session after a handover: clients reconnect to the same ID, now on the newer daemon. */

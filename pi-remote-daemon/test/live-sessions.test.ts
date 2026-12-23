@@ -184,7 +184,7 @@ test('opening a conversation file starts one process for it, and the listing rep
   // Refusals: outside the session folders, another project's conversation, Chat's kind, unauthenticated.
   assert.equal((await open({workspaceId:'repo:reader',sessionFile:'/etc/hosts'})).status,403)
   assert.equal((await open({workspaceId:'repo:other',sessionFile:file})).status,409)
-  assert.equal((await open({workspaceId:'knowledge',sessionFile:file})).status,403)
+  assert.equal((await open({workspaceId:'knowledge',sessionFile:file})).status,409)
   assert.equal((await fetch(host+'/api/v1/sessions')).status,401)
 })
 
