@@ -87,7 +87,7 @@ Node 宿主 sdk-host（app/src/main/assets/guest/sdk-host/host.bundle.mjs）  �
 
 ## 六、UI / Compose 与双语规范
 
-1. **现代 Compose API**：状态收集统一使用 `collectAsStateWithLifecycle()`；方向性图标统一用 `Icons.AutoMirrored.*`；不引入已废弃的 Material 2 或 Accompanist API；全面屏遵循 `enableEdgeToEdge()` + `WindowInsets`。
+1. **现代 Compose API**：状态收集统一使用 `collectAsStateWithLifecycle()`；方向性图标统一用 `Icons.AutoMirrored.*`；不引入已废弃的 Material 2 或 Accompanist API；全面屏遵循 `applyPiSystemBars()` + `WindowInsets`（不用 AndroidX `enableEdgeToEdge()`：它会在折叠/旋转时重放首次样式，导航栏变白）。
 2. **克制中性视觉**：严禁默认 M3 紫粉配色与 `surfaceTint` 脏紫染色；优先用 `surfaceContainer` 色阶层级与留白区分模块，关键交互接入 `LocalHapticFeedback`。
 3. **严格中英双语**：所有面向用户的 UI 字符串必须使用 `tr("中文", "English")` 并保持中英文 XML key 100% 对齐，通过 `node tools/check-i18n.mjs` 检验。
 

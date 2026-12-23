@@ -186,7 +186,7 @@ internal const val PiSettingsCollapseAbove = 8
  *
  * ## 为什么需要它（这不是审美，是布局事实）
  *
- * 应用是 edge-to-edge 的（`MainActivity.enableEdgeToEdge()`），所以状态栏**不再预留**位置，
+ * 应用是 edge-to-edge 的（`applyPiSystemBars()`），所以状态栏**不再预留**位置，
  * 它变成 `Scaffold` 的 inner padding 交下来 —— material3 的 `ScaffoldLayout` 在没有 `topBar`
  * 时 `innerPadding.top = contentWindowInsets` 的顶距（`Scaffold.kt`，1.3.2），也就是状态栏
  * 高度。于是：
