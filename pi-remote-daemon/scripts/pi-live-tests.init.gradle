@@ -1,0 +1,37 @@
+// Live test counts for Pi Studio (openspec add-live-bench D12). Installed in ~/.gradle/init.d with the
+// owner's consent. Does nothing unless a Pi session started the build and set PI_LIVE_TESTS.
+//
+// One JSON line per event is appended to that file: a test task starting, each finished test, the task ending.
+// The total of the last complete, unfiltered run is kept beside it, because Gradle finds tests as it goes.
+def target = System.getenv('PI_LIVE_TESTS')
+if (target) {
+    def out = new File(target)
+    def totals = new File(out.parentFile, 'totals')
+    allprojects { project ->
+        project.tasks.withType(Test).configureEach { task ->
+            def path = task.path
+            def saved = new File(totals, Integer.toHexString((project.rootDir.path + path).hashCode()) + '.txt')
+            def filter = task.filter
+            def isFiltered = {
+                !filter.includePatterns.isEmpty() ||
+                    (filter.hasProperty('commandLineIncludePatterns') && !filter.commandLineIncludePatterns.isEmpty())
+            }
+            def line = { String text -> synchronized (out.path.intern()) { out.append(text + '\n', 'UTF-8') } }
+            task.beforeSuite { suite ->
+                if (suite.parent == null) {
+                    def total = !isFiltered() && saved.file ? saved.text.trim() : ''
+                    line('{"e":"start","task":"' + path + '","at":' + System.currentTimeMillis() + (total ? ',"total":' + total : '') + '}')
+                }
+            }
+            task.afterTest { test, result ->
+                line('{"e":"test","task":"' + path + '","r":"' + result.resultType + '"}')
+            }
+            task.afterSuite { suite, result ->
+                if (suite.parent == null) {
+                    line('{"e":"end","task":"' + path + '","at":' + System.currentTimeMillis() + '}')
+                    if (!isFiltered() && result.testCount > 0) { totals.mkdirs(); saved.setText('' + result.testCount, 'UTF-8') }
+                }
+            }
+        }
+    }
+}

@@ -1,4 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { LiveTests } from './live-tests.ts'
 import { randomUUID, createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import * as pty from 'node-pty'
@@ -106,10 +107,13 @@ export class Session {
   /** While a handover is in progress, client frames wait here instead of reaching the host. */
   frozen?: string[]
   ideaOn: boolean
+  /** Test events of the Gradle runs this session starts. */
+  readonly tests: LiveTests
   private readonly metrics?: IdeaMetricsTracker
   constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void, metrics?:IdeaMetricsTracker) {
     this.ideaOn = workspace === SCRATCH
     this.metrics = metrics
+    this.tests = new LiveTests(config.agentDir)
     this.replay = new Replay(config.ringBufferSize)
     this.cwd = cwd
     this.workspace = workspace
@@ -122,11 +126,12 @@ export class Session {
     const child = this.child = spawn(process.execPath,[bundle,...extra,'--studio-workspace','--cwd',cwd,'--pi-dir',config.piDir,
       '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,
         PI_CHAT_WEB:config.chatWebSearch,PI_STUDIO_IDEA_CLASSIFIER:config.ideaClassifier,PI_CHAT_CONFIRM:JSON.stringify(config.chatConfirmTools),
-        PI_STUDIO_SCRATCH:workspace===SCRATCH?'1':'',PI_STUDIO_CODE_ROOT:config.codeRoot}})
+        PI_STUDIO_SCRATCH:workspace===SCRATCH?'1':'',PI_STUDIO_CODE_ROOT:config.codeRoot,
+        PI_LIVE_TESTS:this.tests.file}})
     child.stderr.resume() // SDK diagnostics can contain private prompts and configuration.
     child.stdin.on('error',()=>this.stop())
     child.on('error',()=>this.stop())
-    child.once('close',()=>{ this.stop(); onEnd() })
+    child.once('close',()=>{ this.stop(); this.tests.dispose(); onEnd() })
     let partial = ''
     child.stdout.setEncoding('utf8')
     child.stdout.on('data',(chunk:string)=>{

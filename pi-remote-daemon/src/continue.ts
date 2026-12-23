@@ -49,7 +49,8 @@ export type ContinueDeps={
 /** The OpenSpec CLI this daemon ships (a pinned dependency), so releases never rely on PATH. */
 export const BUNDLED_OPENSPEC=join(import.meta.dirname,'..','node_modules','@fission-ai','openspec','bin','openspec.js')
 
-async function openspec(configured:string|undefined,cwd:string,args:string[]){
+/** Runs the OpenSpec CLI and parses its JSON. Throws 503 when it gives no usable answer. */
+export async function openspec(configured:string|undefined,cwd:string,args:string[]){
   const cli=configured??(existsSync(BUNDLED_OPENSPEC)?BUNDLED_OPENSPEC:undefined)
   const [command,prefix]=cli&&/\.(c|m)?js$/.test(cli)?[process.execPath,[cli]]:[cli??'openspec',[]]
   let stdout=''
