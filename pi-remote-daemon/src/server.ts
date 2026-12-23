@@ -6,6 +6,7 @@ import websocket from '@fastify/websocket'
 import { registerHandoff, worktreeRoot, preparedProjects, projectRecord } from './handoff.ts'
 import { ContinueHandoffs, listChanges, changesSchema } from './continue.ts'
 import { readPlan } from './plan-progress.ts'
+import { specChats } from './spec-chats.ts'
 import { timingSafeEqual, randomUUID } from 'node:crypto'
 import { open, readdir, realpath, stat, readFile, writeFile, mkdir, rename } from 'node:fs/promises'
 import { constants } from 'node:fs'
@@ -179,6 +180,20 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const {id}=idSchema.parse(req.params)
     if(id===SCRATCH)return {openspec:false,beads:false,changes:[],issues:[],ready:[],readyTotal:0}
     return readPlan(await workspace(config,id),{openspecCli:config.openspecCli})
+  })
+  // The chats that worked on each change (openspec bench-jump-and-gutter). The phone knows which are archived.
+  app.get('/api/v1/workspaces/:id/spec-chats',async req=>{
+    const {id}=idSchema.parse(req.params)
+    if(id===SCRATCH)return {chats:{}}
+    const cwd=await workspace(config,id)
+    const folders=new Map([[cwd,id],...code.aliases(cwd).map(old=>[old,id] as const)] as [string,string][])
+    // A change is often worked on in its own worktree, whose id names the project it belongs to.
+    const project=id.startsWith('worktree:')?id.split(':')[1]:id.slice('repo:'.length)
+    if(id!=='repo:'+project)folders.set(join(config.codeRoot,project),'repo:'+project)
+    for(const p of await preparedProjects(config))if(p.id.startsWith('worktree:'+project+':'))folders.set(p.path,p.id)
+    const {changes}=await readPlan(cwd,{openspecCli:config.openspecCli})
+    const open=changes.filter(c=>c.totalTasks>0&&c.completedTasks<c.totalTasks)
+    return {chats:await specChats([defaultSessionDir(config.agentDir),...(config.sessionRoot?[config.sessionRoot]:[])],folders,open)}
   })
   function requireSession(id:string) {
     const session=sessions.get(id)
