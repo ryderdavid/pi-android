@@ -39,6 +39,7 @@ const SCOPES = new Set(["current", "all"]);
 const INDEX_VERSION = 2;
 const MAX_INCREMENTAL_DIRTY = 16;
 const STAT_CONCURRENCY = 32;
+const DIR_CONCURRENCY = 4;
 
 const hasSessionNameLocal = (session) => Boolean(session.name?.trim());
 
@@ -356,6 +357,41 @@ export function register(reg, { controller }) {
     const raw = [dirOf(), ...(controller.extraSessionDirs ?? [])].filter(Boolean);
     return [...new Set(raw.map((d) => resolve(d)))];
   };
+  /** 没有显式会话目录 = 官方按项目分目录的布局，同时还读旧的平铺文件（openspec standard-session-storage D2）。 */
+  const standard = () => controller.customSessionDir === undefined && controller.sdk !== undefined;
+  const projectDirOf = () => resolve(sdk().SessionManager.create(controller.cwd).getSessionDir());
+  /** 这次要读的目录，每个都只读一层。标准布局下「全部」= 各存储根 + 它们的一层子目录（官方 `listAll()` 也只看一层）。 */
+  async function dirsToRead(scope) {
+    if (!standard()) return scope === "current" ? [dirOf()].filter(Boolean).map((d) => resolve(d)) : allDirsOf();
+    const roots = allDirsOf();
+    if (scope === "current") return [...new Set([projectDirOf(), ...roots])];
+    const nested = await Promise.all(
+      roots.map(async (root) => {
+        const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
+        return entries.filter((e) => e.isDirectory() || e.isSymbolicLink()).filter((e) => !e.name.endsWith(".jsonl")).map((e) => join(root, e.name));
+      }),
+    );
+    return [...new Set([...roots, ...nested.flat()])];
+  }
+  /** 「当前项目」：该项目自己的目录整个算（同官方 `list(cwd)`），别处的文件看头里的 cwd。 */
+  const scoped = (scope, sessions, o) => {
+    if (scope !== "current") return sessions;
+    const cwd = o.resolvePath(controller.cwd);
+    const own = standard() ? projectDirOf() : undefined;
+    return sessions.filter((s) => (own && resolve(dirname(s.path)) === own) || (s.cwd && o.pathsEqual(o.resolvePath(s.cwd), cwd)));
+  };
+  /** 迁移途中同一个文件会短暂有两个名字：同 id 同文件名只留一行，留项目目录里的那个。 */
+  const onceEach = (sessions) => {
+    if (!standard()) return sessions;
+    const roots = new Set(allDirsOf());
+    const byName = new Map();
+    for (const s of sessions) {
+      const key = `${s.id}/${basename(s.path)}`;
+      const seen = byName.get(key);
+      if (!seen || (roots.has(resolve(dirname(seen.path))) && !roots.has(resolve(dirname(s.path))))) byName.set(key, s);
+    }
+    return byName.size === sessions.length ? sessions : [...byName.values()];
+  };
   const indexFileOf = () => (controller.cfg.agentDir ? join(controller.cfg.agentDir, ".session-list-index.json") : null);
   /** 缓存的有效范围：会话目录集 + cwd（cwd 变了「当前文件夹」就是另一批）。 */
   const keyOf = () => `${allDirsOf().join("\n")}\n::${controller.cwd}`;
@@ -448,11 +484,13 @@ export function register(reg, { controller }) {
         }
         continue;
       }
-      const existing = indexMap[dir];
+      // 标准布局下新项目会多出新目录：当作空索引，由变更数上限决定要不要整盘重读。
+      const existing = indexMap[dir] ?? (standard() ? {} : undefined);
       if (!existing) return null;
       const dirEntries = await readdir(dir, { withFileTypes: true });
-      // 若存在子目录（例如内置终端运行官方 pi CLI 生成的 --cwd--/ 目录），回落官方 SessionManager.listAll 确保 100% 不漏会话。
-      if (dirEntries.some((d) => d.isDirectory())) return null;
+      // 显式目录下有子目录时回落官方加载。注意 `listAll(dir)` 只读一层，子目录里的会话不在显式目录的列表里；
+      // 标准布局下子目录已经由 dirsToRead 单独列出。
+      if (!standard() && dirEntries.some((d) => d.isDirectory())) return null;
       const jsonlNames = dirEntries.filter((d) => d.isFile() && d.name.endsWith(".jsonl")).map((d) => d.name);
       const statList = await mapWithConcurrency(
         jsonlNames,
@@ -504,11 +542,7 @@ export function register(reg, { controller }) {
       void writeDiskIndexDirs(updates);
     }
     allHits.sort((a, b) => b.modified.getTime() - a.modified.getTime());
-    if (scope === "current") {
-      const resolvedCwd = o.resolvePath(controller.cwd);
-      return allHits.filter((s) => s.cwd && o.pathsEqual(o.resolvePath(s.cwd), resolvedCwd));
-    }
-    return allHits;
+    return scoped(scope, onceEach(allHits), o);
   }
 
   /** 官方全量加载完成后把目录元数据刷入持久化索引（异步，不阻塞应答）。 */
@@ -533,12 +567,9 @@ export function register(reg, { controller }) {
     }
   }
 
-  const officialLoader = async (scope, o, onProgress, signal) => {
+  /** 逐个平铺目录走官方 `listAll(dir)`，合并进度与结果。 */
+  const listDirs = async (dirs, o, onProgress, signal) => {
     const s = sdk();
-    if (scope === "current") {
-      return s.SessionManager.list(controller.cwd, dirOf(), onProgress, signal);
-    }
-    const dirs = allDirsOf();
     if (dirs.length <= 1) {
       return s.SessionManager.listAll(dirs[0], onProgress, signal);
     }
@@ -568,8 +599,10 @@ export function register(reg, { controller }) {
       }
       onProgress(loaded, total, withPartial ? mergeSessions(progressByDir.map((p) => p.partial)) : undefined);
     };
-    const lists = await Promise.all(
-      dirs.map((d, i) =>
+    const lists = await mapWithConcurrency(
+      dirs,
+      DIR_CONCURRENCY,
+      (d, i) =>
         s.SessionManager.listAll(
           d,
           (loaded, total, partial) => {
@@ -580,9 +613,18 @@ export function register(reg, { controller }) {
           },
           signal,
         ),
-      ),
+      signal,
     );
     return mergeSessions(lists);
+  };
+
+  const officialLoader = async (scope, dirs, o, onProgress, signal) => {
+    if (!standard() && scope === "current") {
+      return sdk().SessionManager.list(controller.cwd, dirOf(), onProgress, signal);
+    }
+    const pick = (list) => scoped(scope, onceEach(list), o);
+    const progress = onProgress ? (loaded, total, partial) => onProgress(loaded, total, partial ? pick(partial) : undefined) : undefined;
+    return pick(await listDirs(dirs, o, progress, signal));
   };
 
   reg.add("session.list.cancel", () => {
@@ -605,7 +647,7 @@ export function register(reg, { controller }) {
       controller.hub.emit("sessions.progress", { scope, loaded, total, rows: partial ? mine.render(partial) : undefined });
     };
     mine.promise = (async () => {
-      const dirs = scope === "current" ? [dirOf()].filter(Boolean).map((d) => resolve(d)) : allDirsOf();
+      const dirs = await dirsToRead(scope);
       let sessions = null;
       let hasText = false;
       if (!fullText && dirs.length > 0) {
@@ -617,7 +659,7 @@ export function register(reg, { controller }) {
         }
       }
       if (!sessions) {
-        sessions = await officialLoader(scope, o, onProgress, ctl.signal);
+        sessions = await officialLoader(scope, dirs, o, onProgress, ctl.signal);
         hasText = true;
         if (scope === "all" && dirs.length > 0 && state.load === mine) {
           void saveIndexFromSessions(dirs, sessions);

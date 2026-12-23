@@ -1,9 +1,9 @@
 ## 1. SDK host
 
-- [ ] 1.1 Separate the custom session folder from the storage root in `controller.mjs`. Use the SDK default for new, continue, find, switch, fork and import when no folder is given (D1). Keep explicit folders unchanged.
-- [ ] 1.2 List, search and index both layouts with one index bucket per folder; include matching flat files in the current-project scope, continue and lookup by ID (D2).
-- [ ] 1.3 Extend read, rename, delete and export path checks to the storage roots. Correct the comment claiming `listAll(dir)` covers subfolders.
-- [ ] 1.4 Add `tools/sdk-host/test.mjs` cases for both layouts and the unchanged explicit folder. Rebuild `host.bundle.mjs`; run the contract, host and startup checks.
+- [x] 1.1 Separate the custom session folder from the storage root in `controller.mjs`. Use the SDK default for new, continue, find, switch, fork and import when no folder is given (D1). Keep explicit folders unchanged.
+- [x] 1.2 List, search and index both layouts with one index bucket per folder; include matching flat files in the current-project scope, continue and lookup by ID (D2).
+- [x] 1.3 Extend read, rename, delete and export path checks to the storage roots. Correct the comment claiming `listAll(dir)` covers subfolders.
+- [x] 1.4 Add `tools/sdk-host/test.mjs` cases for both layouts and the unchanged explicit folder. Rebuild `host.bundle.mjs`; run the contract, host and startup checks.
 
 ## 2. Mac daemon
 
