@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "title": "Live bench, specs and issues",
+  "brief": "In a coding session with openspec/ or .beads/, the bench shows real progress on the active change and its issues, read from the repository rather than drawn by Pi. The owner sees what is being worked on now, what is left, what is ready next, and when the spec and the issues disagree.",
+  "fidelity": "recreation",
+  "basis": [
+    "design/boards/live-elements-unfolded/board.json",
+    "design/boards/live-bench-trip/board.json",
+    "pi-remote-daemon/src/continue.ts",
+    "app/src/main/kotlin/app/pi/studio/chat/StudioContinue.kt",
+    "app/src/main/kotlin/app/pi/studio/chat/StudioCanvasPane.kt",
+    "openspec/changes/sessions-archive-and-chat-pin/tasks.md",
+    ".beads/interactions.jsonl"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "One card per change",
+      "idea": "The spec's sections and their Beads issues share a single card, because each issue already covers one section."
+    }
+  ],
+  "screens": [
+    {
+      "id": "working",
+      "title": "1. Working on a change",
+      "device": "fold"
+    },
+    {
+      "id": "disagree",
+      "title": "2. Spec and issues disagree",
+      "device": "fold"
+    },
+    {
+      "id": "pick",
+      "title": "3. No change picked yet",
+      "device": "fold"
+    },
+    {
+      "id": "bar",
+      "title": "4. Collapsed to the bar",
+      "device": "fold"
+    },
+    {
+      "id": "cover",
+      "title": "5. Folded shut",
+      "device": "fold-cover"
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "gap",
+      "label": "Space between elements",
+      "var": "--gap",
+      "min": 6,
+      "max": 20,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "radius",
+      "label": "Corner radius",
+      "var": "--r",
+      "min": 8,
+      "max": 26,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "side",
+      "label": "Bench width",
+      "var": "--side",
+      "min": 320,
+      "max": 400,
+      "step": 2,
+      "unit": "px"
+    }
+  ]
+}
