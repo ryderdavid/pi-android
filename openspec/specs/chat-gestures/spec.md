@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change chat-gestures-and-pin. Update Purpose after archive.
+Defines the swipes in the chat: which touches pull the Sessions drawer in and out, and how the chat menu opens from the composer.
 
 ## Requirements
 
