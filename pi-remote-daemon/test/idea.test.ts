@@ -65,6 +65,30 @@ test('the prompt teaches research, blocks, diagrams, surfaces, and the move offe
   assert.doesNotMatch(device, /knowledge_search/)
 })
 
+test('both prompts teach one progress report card, wired for the app', () => {
+  const off = baselinePrompt(), on = ideaPrompt({ surfaces: a2uiInstructions() })
+  for (const prompt of [off, on]) {
+    assert.match(prompt, /Progress reports are the exception/)
+    const cards = [...prompt.matchAll(/```a2ui\n(.*progress\.proceed.*)\n```/g)]
+    assert.equal(cards.length, 1)
+    const { version, createSurface: { catalogId, components, dataModel } } = JSON.parse(cards[0][1])
+    assert.equal(version, '1.0')
+    assert.equal(catalogId, 'pi.chat/v1')
+    const byId = Object.fromEntries(components.map((c: { id: string }) => [c.id, c]))
+    assert.deepEqual(byId.root.children.map((id: string) => byId[id].component), ['Steps', 'Text', 'Text', 'Button'])
+    assert.deepEqual(byId.steps.items, { '@path': '/items' })
+    assert.ok(dataModel.items.every((i: { label: string, state: string }) => i.label && ['done', 'active', 'todo'].includes(i.state)))
+    assert.equal(byId[byId.go.child].text, 'Proceed')
+    // The receipt and the action carry the step the owner read; the app titles the answered card with the first Text.
+    const first = components.find((c: { component: string }) => c.component === 'Text').text
+    assert.equal(first.replace('# Next: ', '').toLowerCase(), byId.go.action.event.context.step.toLowerCase())
+    assert.match(prompt, /Nothing left: only the steps/)
+    assert.match(prompt, /still needs its own confirmation/)
+  }
+  assert.match(on, /plain, except progress reports/)
+  assert.ok(off.length < 6500, `the coding set is ${off.length} characters`)
+})
+
 test('Scratch frames: session.open is trusted, everything else passes unchanged', () => {
   assert.deepEqual(JSON.parse(scratchFrame(JSON.stringify({ cmd: 'session.open', id: 'a', args: { session: { continue: true } } }))).args,
     { session: { continue: true }, trust: true })

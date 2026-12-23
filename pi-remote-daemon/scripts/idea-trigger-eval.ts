@@ -12,7 +12,7 @@ const help = `Usage: node scripts/idea-trigger-eval.ts [options]
   --model <provider/id>  Repeat or comma-separate models (default: Pi's selection)
   --pi <path>            Pi CLI script or executable (default: ~/.local installation)
   --runs <n>             Repetitions per prompt, bulb setting and model (default: 1)
-  --bucket <name>        scratch-positive, project-positive, plain-negative, coding-turn, multi-turn
+  --bucket <name>        scratch-positive, project-positive, plain-negative, coding-turn, multi-turn, progress
   --id <id>              Only this fixture (still runs both settings for bulb: both)
   --out <json-path>      Save metrics and per-trial diagnostics, not transcripts
   --variant <label>      Report label only, e.g. baseline or candidate (default: current)
@@ -27,6 +27,8 @@ type Bulb = 'on' | 'off'
 type Fixture = {
   id: string, bucket: string, context: 'scratch' | 'project', bulb: Bulb | 'both', prompt: string,
   priorTurns?: { user: string, assistant: string }[], expectVisual: boolean, acceptableTypes?: string[]
+  /** Types that must not be drawn, e.g. a Proceed button when nothing is left. */
+  forbiddenTypes?: string[]
 }
 type Trial = { fixture: Fixture, model: string, bulb: Bulb, run: number }
 type Block = { language: 'pi-ui' | 'a2ui', types: string[], error?: string }
@@ -235,11 +237,12 @@ async function ask(trial: Trial, pi: string) {
 }
 
 async function evaluate(trial: Trial, pi: string) {
-  const { fixture: { id, context, bucket, expectVisual, acceptableTypes }, model, bulb, run } = trial
+  const { fixture: { id, context, bucket, expectVisual, acceptableTypes, forbiddenTypes }, model, bulb, run } = trial
   const key = { model: model || 'default', id, context, bucket, bulb, run, expectVisual }
   try {
     const score = await ask(trial, pi)
     const hit = expectVisual && score.blocks.some(b => !b.error && (!acceptableTypes || b.types.some(t => acceptableTypes.includes(t))))
+      && !score.blocks.some(b => b.types.some(t => forbiddenTypes?.includes(t)))
     return { ...key, model: model || score.actualModel || 'default', ...score, hit,
       drawn: score.blocks.length > 0, markdownTableLeakage: score.markdownTables > 0 }
   } catch (e) {

@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "title": "Progress report card",
+  "brief": "The owner asks \"update?\" on a phone and sees, in one glance, what is done and the suggested next step, then taps Proceed instead of typing. No Proceed when nothing is left or the work is blocked on the owner.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt",
+    "app/src/main/kotlin/app/pi/ui/theme/PiThemeStudio.kt",
+    "app/src/main/kotlin/app/pi/ui/genui/GenBlockChrome.kt",
+    "app/src/main/kotlin/app/pi/ui/genui/GenSteps.kt",
+    "app/src/main/kotlin/app/pi/ui/a2ui/A2uiBasic.kt",
+    "app/src/main/kotlin/app/pi/ui/a2ui/A2uiChrome.kt",
+    "app/src/main/kotlin/app/pi/ui/a2ui/A2uiReceipt.kt"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Works today",
+      "idea": "Built from pieces the app already draws: the progress card, then the suggestion and button beneath it. No app update."
+    },
+    {
+      "id": "b",
+      "name": "One card",
+      "idea": "Progress, suggestion and Proceed share a single card with a footer. Needs an app build."
+    }
+  ],
+  "screens": [
+    {
+      "id": "report",
+      "title": "You ask for an update",
+      "device": "fold-cover"
+    },
+    {
+      "id": "tapped",
+      "title": "After tapping Proceed",
+      "device": "fold-cover"
+    },
+    {
+      "id": "blocked",
+      "title": "Blocked on you",
+      "device": "fold-cover"
+    },
+    {
+      "id": "finished",
+      "title": "Nothing left, dark",
+      "device": "fold-cover"
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "gap",
+      "label": "Space between parts",
+      "var": "--gap",
+      "min": 4,
+      "max": 20,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "row",
+      "label": "Space between steps",
+      "var": "--row",
+      "min": 4,
+      "max": 16,
+      "step": 1,
+      "unit": "px"
+    }
+  ]
+}

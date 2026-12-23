@@ -286,4 +286,6 @@ For visual review compare the same conversation at both display widths, with Ide
 
 To check Idea mode and moves on the test phone without the Mac's accounts, run `node pi-remote-daemon/scripts/idea-lab.ts 4199` (a throwaway daemon with a scripted model, a Scratch persona and `reader` and `pi-android` projects), `adb reverse tcp:4199 tcp:4199`, pair a debug build with `http://127.0.0.1:4199` and the printed token through `StudioPairingTest`, and run `StudioMoveTest` with `-e ideaLab yes`.
 
+Asking where the work stands ("update?", "where are we?") gets a progress report card, with the bulb on or off: the steps, one suggested next step and Proceed, which sends `progress.proceed` with that step (openspec `progress-report-card`). `ProgressReportLiveTest` taps it against the same lab daemon; `idea-trigger-eval.ts --bucket progress` measures how reliably models draw it.
+
 The retired `chatImplementation` and `chatPackagePath` settings are still accepted and ignored; the daemon logs a warning when they are set.
