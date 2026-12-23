@@ -1,8 +1,7 @@
 # live-bench Specification
 
 ## Purpose
-
-TBD - created by archiving change add-live-bench. Update Purpose after archive.
+Live cards beside the chat on a wide screen, and one bar above the composer otherwise: what they show, when they appear, and where their facts come from. They keep the state of the work in view without a model turn and without moving while the owner reads.
 
 ## Requirements
 
