@@ -653,12 +653,14 @@ private fun ChatCommandCenterSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    QuickTile(
-                        icon = PiIcons.Share,
-                        label = tr("导出会话", "Export"),
-                        modifier = Modifier.weight(1f),
-                        onClick = { onAction(ChatAction.ExportSession) },
-                    )
+                    if (pinKey != null) {
+                        QuickTile(
+                            icon = if (pinned) PiIcons.PinOff else PiIcons.Pin,
+                            label = if (pinned) tr("取消置顶", "Unpin chat") else tr("置顶会话", "Pin chat"),
+                            modifier = Modifier.weight(1f),
+                            onClick = { onAction(ChatAction.TogglePinSession) },
+                        )
+                    }
                     QuickTile(
                         icon = PiIcons.Info,
                         label = tr("会话统计", "Session Stats"),
@@ -747,19 +749,6 @@ private fun ChatCommandCenterSheet(
                     showChevron = true,
                     onClick = { onAction(ChatAction.RenameSession) },
                 )
-                if (pinKey != null) {
-                    SheetHairline()
-                    SheetActionRow(
-                        icon = if (pinned) PiIcons.PinOff else PiIcons.Pin,
-                        label = if (pinned) tr("取消置顶", "Unpin") else tr("置顶到顶部", "Pin to top"),
-                        subtitle = if (pinned) {
-                            tr("从顶部置顶区移除，仍保留在所属项目中", "Remove from the top Pinned section; stays in its project")
-                        } else {
-                            tr("固定到会话列表最上方，方便快速切换", "Keep at the top of the Sessions drawer for quick access")
-                        },
-                        onClick = { onAction(ChatAction.TogglePinSession) },
-                    )
-                }
                 run {
                     SheetHairline()
                     SheetActionRow(
@@ -818,6 +807,12 @@ private fun ChatCommandCenterSheet(
                         subtitle = tr("引导/后续投递方式、自动压缩与自动重试开关", "Steering/follow-up mode, auto-compaction & auto-retry"),
                         showChevron = true,
                         onClick = { onAction(ChatAction.ToolsSheet) },
+                    )
+                    SheetHairline()
+                    SheetActionRow(
+                        icon = PiIcons.Share,
+                        label = tr("导出会话", "Export session"),
+                        onClick = { onAction(ChatAction.ExportSession) },
                     )
                     SheetHairline()
                     SheetActionRow(
