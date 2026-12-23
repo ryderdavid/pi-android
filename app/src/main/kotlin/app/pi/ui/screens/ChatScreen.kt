@@ -1521,7 +1521,11 @@ internal fun ChatBody(
                     .fillMaxSize()
                     .background(pageBackground)
             ) {
-            if (emptyTranscript) {
+            if (emptyTranscript && state.fresh?.existing != null) {
+                Box(Modifier.fillMaxSize().padding(top = topChromeHeightDp, bottom = dockHeightDp), contentAlignment = Alignment.Center) {
+                    app.pi.ui.components.PiSpinner(size = 26.dp)
+                }
+            } else if (emptyTranscript) {
                 ChatEmptyWelcome(
                     modifier = Modifier
                         .fillMaxSize()

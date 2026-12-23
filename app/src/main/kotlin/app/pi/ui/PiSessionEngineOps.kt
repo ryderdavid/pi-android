@@ -145,10 +145,10 @@ internal fun PiSessionViewModel.detachCurrentEngine() {
  * Clears every system-scoped cache, session list flag, model list, metadata, and render cache
  * so nothing from the previous system ever leaks into the new system.
  */
-internal suspend fun PiSessionViewModel.resetStateForSystemChange(application: Application) {
+internal suspend fun PiSessionViewModel.resetStateForSystemChange(application: Application, sameComputer: Boolean = false) {
     app.pi.runtime.WorkspaceStore.invalidateCache()
     rebuildWorkspaceScopedCaches()
-    sessionLibraryRepo.reset()
+    sessionLibraryRepo.reset(sameComputer)
     historyLoadJob?.cancel()
     historyLoadJob = null
     _trustPrompt.value = null
@@ -593,12 +593,14 @@ internal fun PiSessionViewModel.switchStudio(profile: app.pi.studio.StudioProfil
             }
             val t0 = android.os.SystemClock.elapsedRealtime()
             fun mark(step: String) = android.util.Log.i("PiStudio", "switch " + step + " +" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms")
+            val sameComputer = profile != null &&
+                (host.session.value?.process as? app.pi.remote.RemoteTailscaleTransport)?.api?.serves(profile.endpoint) == true
             detachCurrentEngine(); mark("detached")
             app.pi.ui.terminal.PiTerminalManager.closeAll()
             // Going to another computer session keeps this one connected for the way back.
             host.shutdown(park = profile != null); mark("shutdown")
             if (profile == null) host.closeParked()
-            resetStateForSystemChange(application); mark("reset")
+            resetStateForSystemChange(application, sameComputer); mark("reset")
             _state.update { it.copy(boot = Boot.Idle) }
             result(true)
         } catch (e: Exception) {

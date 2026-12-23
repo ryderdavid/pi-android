@@ -78,7 +78,7 @@ class RemoteTailscaleTransport(
         if (restore) {
             // A new Android process must learn the existing host's capabilities.
             // Skip old responses and never issue a second session.open.
-            val snapshot = api.history(sessionId)
+            val snapshot = api.history(sessionId, messages = false)
             val ready = snapshot.text("ready")
             val state = snapshot.getValue("state").jsonObject
             check(state.containsKey("sessionId"))
@@ -93,7 +93,7 @@ class RemoteTailscaleTransport(
     /** Reads the host's current state again. For a connection that was kept open while nothing listened. */
     fun refresh() {
         check(link.value == Link.LIVE)
-        onSnapshot(api.history(sessionId).getValue("state").jsonObject)
+        onSnapshot(api.history(sessionId, messages = false).getValue("state").jsonObject)
     }
     @Synchronized private fun open() {
         if (!isAlive) return

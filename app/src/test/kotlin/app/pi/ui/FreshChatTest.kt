@@ -61,4 +61,31 @@ class FreshChatTest {
         hold.deliver()
         assertFalse(ran)
     }
+
+    @Test fun anOpeningConversationShowsItsOwnRowsTitleAndModel() {
+        val row = UserMessage("b1", 3L, "from b")
+        val own = EngineMeta(thinkingLevel = "low", sessionName = "stale")
+        val shown = old.copy(fresh = FreshChat(1L, "repo:x", own, idea = null,
+            existing = FreshChat.Existing("B", "/s/b.jsonl", listOf(row)))).withFreshChat()
+        assertEquals(listOf(row), shown.transcript)
+        assertEquals("B", shown.meta.sessionName)
+        assertEquals("/s/b.jsonl", shown.meta.sessionFile)
+        assertEquals("low", shown.meta.thinkingLevel)
+    }
+
+    @Test fun onlyTheMostRecentConversationsAreRemembered() {
+        RecentRows.clear()
+        fun rows(n: Int) = List(n) { UserMessage("$it", 0L, "$it") }
+        for (i in 1..4) RecentRows.keep("/mac/s$i.jsonl", rows(100), old.meta)
+        RecentRows.keep("/mac/s1.jsonl", rows(2), old.meta)
+        RecentRows.keep("/mac/s5.jsonl", rows(1), old.meta)
+        RecentRows.keep("/mac/empty.jsonl", emptyList(), old.meta)
+        assertNull(RecentRows.of("/mac/s2.jsonl"))
+        assertNull(RecentRows.of("/mac/empty.jsonl"))
+        assertEquals(2, RecentRows.of("/other/spelling/s1.jsonl")!!.rows.size)
+        assertEquals("99", RecentRows.of("/mac/s3.jsonl")!!.rows.last().key)
+        assertEquals(80, RecentRows.of("/mac/s3.jsonl")!!.rows.size)
+        RecentRows.clear()
+        assertNull(RecentRows.of("/mac/s1.jsonl"))
+    }
 }

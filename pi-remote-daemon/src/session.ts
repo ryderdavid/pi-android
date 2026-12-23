@@ -192,8 +192,10 @@ export class Session {
       this.child.stdin.write(JSON.stringify({id,cmd,args})+'\n')
     })
   }
-  async snapshot() {
-    const state = await this.request('session.snapshot',{messages:true})
+  /** Without [messages] the reply is only what a client needs to attach; it reads the messages in pages. */
+  async snapshot(messages=true) {
+    const state = await this.request('session.snapshot',{messages})
+    if(!messages)return {headSeq:this.replay.head,ready:this.ready,state}
     return {headSeq:this.replay.head,ready:this.ready,state,history:state.messages ?? []}
   }
   /** Opens [file] in this host, as the client's own `session.open` would. Waits for `host.ready` first. */

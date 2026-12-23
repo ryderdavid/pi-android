@@ -9,6 +9,8 @@ import app.pi.studio.StudioSettings
 import app.pi.ui.Boot
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.beginFreshChat
+import app.pi.ui.beginOpening
+import app.pi.ui.switchSessionImpl
 import app.pi.ui.endFreshChat
 import app.pi.ui.switchStudio
 import androidx.lifecycle.viewModelScope
@@ -65,29 +67,45 @@ internal suspend fun PiSessionViewModel.awaitAttached(
  * open [sessionFile] in a fresh process first. The phone only changes which process it watches: the
  * one it leaves keeps running, turn included (openspec list-all-studio-projects-in-sessions D3).
  */
-internal fun PiSessionViewModel.openStudioConversation(workspaceId: String, sessionId: String?, sessionFile: String?) {
+internal fun PiSessionViewModel.openStudioConversation(
+    workspaceId: String,
+    sessionId: String?,
+    sessionFile: String?,
+    /** The conversation already on screen for this, from [beginOpening]. */
+    opening: Long? = null,
+) {
     val generation = ++sessionOpenGeneration
-    endFreshChat(state.value.fresh?.id, opened = false)
+    val shown = opening ?: beginOpening(workspaceId, title = null, file = sessionFile)
     val couldNotOpen = app.pi.i18n.tr("无法打开这个会话。", "Couldn't open that session.")
     viewModelScope.launch {
-        val saved = loadStudioProfile(getApplication())
-        if (saved == null) { fail(couldNotOpen); return@launch }
-        val profile = StudioProfile(saved.endpoint, saved.token, workspaceId)
-        val id = sessionId ?: runCatching {
-            withContext(Dispatchers.IO) { profile.api().openFile(workspaceId, requireNotNull(sessionFile)).id }
-        }.getOrNull()
-        if (id == null || generation != sessionOpenGeneration) {
-            if (id == null) fail(couldNotOpen)
-            return@launch
+        var opened = false
+        try {
+            val saved = loadStudioProfile(getApplication())
+            val profile = saved?.let { StudioProfile(it.endpoint, it.token, workspaceId) }
+            val id = sessionId ?: profile?.let {
+                runCatching { withContext(Dispatchers.IO) { it.api().openFile(workspaceId, requireNotNull(sessionFile)).id } }.getOrNull()
+            }
+            if (!awaitSwitchable(generation)) return@launch
+            if (profile == null || id == null) { fail(couldNotOpen); return@launch }
+            android.util.Log.i("PiStudio", "open conversation " + (if (sessionId != null) "live" else "from file"))
+            withContext(Dispatchers.IO) { StudioSettings(getApplication()).rememberSession(profile, id) }
+            if (!switchStudioAwait(profile) || !awaitFreshAttached(workspaceId)) {
+                if (generation == sessionOpenGeneration) fail(couldNotOpen)
+                return@launch
+            }
+            opened = generation == sessionOpenGeneration
+        } finally {
+            endFreshChat(shown, opened)
         }
-        android.util.Log.i("PiStudio", "open conversation " + (if (sessionId != null) "live" else "from file"))
-        withContext(Dispatchers.IO) { StudioSettings(getApplication()).rememberSession(profile, id) }
-        if (!switchStudioAwait(profile) || awaitAttached(workspaceId, null, timeoutMs = 30_000L) == null) {
-            if (generation == sessionOpenGeneration) fail(couldNotOpen)
-            return@launch
-        }
-        requestNav(app.pi.ui.NavRequest.Chat)
     }
+}
+
+/** Waits for a switch already under way to finish. False when the owner has asked for something else since. */
+private suspend fun PiSessionViewModel.awaitSwitchable(generation: Long): Boolean {
+    withTimeoutOrNull(30_000L) {
+        while (generation == sessionOpenGeneration && (bootInFlight || engineTransition)) kotlinx.coroutines.delay(20)
+    }
+    return generation == sessionOpenGeneration
 }
 
 /**
@@ -106,7 +124,7 @@ internal fun PiSessionViewModel.openFreshStudioSession(workspaceId: String) {
             val id = profile?.let {
                 runCatching { withContext(Dispatchers.IO) { it.api().open(workspaceId, existing = null).id } }.getOrNull()
             }
-            if (generation != sessionOpenGeneration) return@launch
+            if (!awaitSwitchable(generation)) return@launch
             if (profile == null || id == null) { fail(couldNotOpen); return@launch }
             android.util.Log.i("PiStudio", "open fresh conversation (leaving busy process running)")
             host.freshStudioSession = id
@@ -152,34 +170,47 @@ internal fun PiSessionViewModel.openSessionRow(
     isActive: Boolean,
     onOpened: () -> Unit,
 ) {
+    // The conversation on screen, with nothing else being opened over it.
+    if (isActive && state.value.fresh == null) return onOpened()
     val transport = studioTransport()
-    if (transport == null) {
-        if (!isActive) switchSession(summary)
+    if (transport == null && !engineTransition && !bootInFlight) {
+        if (isActive) endFreshChat(state.value.fresh?.id, opened = false) else switchSession(summary)
         return onOpened()
     }
     val file = guestSessionPath(summary.file)
+    val shown = beginOpening(targetWorkspace ?: transport?.workspace, summary.displayName, file)
+    val generation = ++sessionOpenGeneration
+    onOpened()
     viewModelScope.launch {
+        // Tapped while another switch is under way: decide once it has settled.
+        if (!awaitSwitchable(generation)) return@launch
+        val transport = studioTransport()
+        if (transport == null) return@launch switchSessionImpl(summary, shown)
         val live = withContext(Dispatchers.IO) { runCatching { transport.api.liveSessions() } }
+        if (generation != sessionOpenGeneration) return@launch
         if (live.isFailure) {
+            endFreshChat(shown, opened = false)
             fail(app.pi.i18n.tr("无法连接电脑。", "Couldn't reach your computer."))
             return@launch
         }
         // Add the connections this phone holds: an older daemon in the chain cannot list them itself.
         val known = live.getOrNull()?.let { listed -> listed + host.studioConnections().filter { c -> listed.none { it.id == c.id } } }
         val route = app.pi.studio.sessionOpenRoute(transport.workspace, transport.sessionId, targetWorkspace, file, known)
-        val warn = { text: String -> pushNotice(text, app.pi.protocol.Notice.Tone.Warning) }
+        val warn = { text: String ->
+            endFreshChat(shown, opened = false)
+            pushNotice(text, app.pi.protocol.Notice.Tone.Warning)
+        }
         when (route) {
-            app.pi.studio.SessionOpenRoute.AlreadyOpen -> onOpened()
+            app.pi.studio.SessionOpenRoute.AlreadyOpen -> endFreshChat(shown, opened = true)
             app.pi.studio.SessionOpenRoute.InPlace -> {
                 // Only an older daemon reaches here with a turn running: reloading would stop it.
-                if (!isActive && known == null && isTurnRunning()) {
+                if (known == null && isTurnRunning()) {
                     return@launch warn(app.pi.i18n.tr("Pi 正在工作。请等它结束后再试。", "Pi is still working. Wait for it to finish, then try again."))
                 }
-                if (!isActive) switchSession(summary)
-                onOpened()
+                switchSessionImpl(summary, shown)
             }
-            is app.pi.studio.SessionOpenRoute.Attach -> { openStudioConversation(route.workspaceId, route.sessionId, null); onOpened() }
-            is app.pi.studio.SessionOpenRoute.OpenFile -> { openStudioConversation(route.workspaceId, null, route.sessionFile); onOpened() }
+            is app.pi.studio.SessionOpenRoute.Attach -> { openStudioConversation(route.workspaceId, route.sessionId, file, shown) }
+            is app.pi.studio.SessionOpenRoute.OpenFile -> { openStudioConversation(route.workspaceId, null, route.sessionFile, shown) }
             app.pi.studio.SessionOpenRoute.Unavailable ->
                 warn(app.pi.i18n.tr("这个文件夹在电脑上已不可用，无法在这里打开该会话。", "This folder is no longer available on your computer, so the session can't be opened here."))
             app.pi.studio.SessionOpenRoute.NeedsNewerDaemon ->

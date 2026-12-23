@@ -443,8 +443,8 @@ internal fun PiSessionViewModel.onEvent(event: PiEvent) {
  * Rebuild the transcript directly from the official Pi SDK active branch (`session.entries`
  * with `branchOnly = true`, backed by `sessionManager.getBranch()`).
  *
- *  - For ordinary conversations (≤ [PiSessionViewModel.HISTORY_PAGE_ENTRIES] entries and ≤ [PiSessionViewModel.HISTORY_PAGE_CHARS]),
- *    the entire active branch arrives in one fast SDK call (`reachedStart = true`).
+ *  - The newest [PiSessionViewModel.FIRST_PAGE_ENTRIES] entries land first, so opening a conversation costs the
+ *    same whatever its length; one ordinary page follows shortly after (openspec fast-session-switch).
  *  - For giant or multi-image sessions, the newest bounded page lands immediately and older
  *    active-branch pages silently auto-prepend via [expandEarlierHistory] as the user scrolls
  *    near the top — never leaking abandoned `/tree` branches, never wiping newly chatted live
@@ -470,8 +470,8 @@ internal suspend fun PiSessionViewModel.replayHistory(engine: PiEngineSession, b
     val page = try {
         engine.api.getBranchPage(
             beforeId = null,
-            limit = PiSessionViewModel.HISTORY_PAGE_ENTRIES,
-            maxChars = PiSessionViewModel.HISTORY_PAGE_CHARS,
+            limit = PiSessionViewModel.FIRST_PAGE_ENTRIES,
+            maxChars = PiSessionViewModel.FIRST_PAGE_CHARS,
         )
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
@@ -494,6 +494,11 @@ internal suspend fun PiSessionViewModel.replayHistory(engine: PiEngineSession, b
         )
     }
     syncTranscript(engine, engine.publication.value)
+    if (page.hasMore) viewModelScope.launch {
+        // After the first frames of the conversation, so it does not compete with them.
+        kotlinx.coroutines.delay(600)
+        if (session === engine && _state.value.history?.nextBeforeId == page.nextBeforeId) expandEarlierHistory()
+    }
 }
 
 /**
