@@ -193,6 +193,8 @@ fun ChatScreen(
     onOpenWorkspace: () -> Unit,
     /** 设置（`PiDestination.Settings`），同上。 */
     onOpenSettings: () -> Unit,
+    /** The Sessions drawer, so a swipe in the chat can pull it in; null turns the swipe off. */
+    sessionDrawer: SessionDrawerMotion? = null,
 ) {
     val live by session.state.collectAsStateWithLifecycle()
     // A new chat is drawn at once, before its session exists (openspec instant-new-chat).
@@ -231,14 +233,18 @@ fun ChatScreen(
         )
         return
     }
-    app.pi.studio.chat.StudioChatHost(session) {
-        ChatBody(
-            state = state,
-            session = session,
-            onOpenSessions = onOpenSessions,
-            onOpenWorkspace = onOpenWorkspace,
-            onOpenSettings = onOpenSettings,
-        )
+    // Around the side pane too, so the swipe works anywhere on an unfolded screen and the drawer,
+    // which covers the whole width, moves at the finger's speed.
+    Box(Modifier.fillMaxSize().sessionDrawerSwipe(sessionDrawer, opening = true)) {
+        app.pi.studio.chat.StudioChatHost(session) {
+            ChatBody(
+                state = state,
+                session = session,
+                onOpenSessions = onOpenSessions,
+                onOpenWorkspace = onOpenWorkspace,
+                onOpenSettings = onOpenSettings,
+            )
+        }
     }
 }
 
@@ -1472,12 +1478,7 @@ internal fun ChatBody(
         }
     }
 
-    // 单手右滑快开会话抽屉：起始于左半屏 24dp..48% 宽（严格避开系统边缘返回手势），
-    // 仅在 Main 通道未被横向代码块/表格或纵向列表消费时触发，零状态分配、零重组开销。
-    val openSessionsLatest by rememberUpdatedState(onOpenSessions)
     val chatSwipeHaptic = LocalHapticFeedback.current
-    val swipeEdgeGuardPx = with(density) { 24.dp.toPx() }
-    val swipeTriggerPx = with(density) { 64.dp.toPx() }
 
     // 全高无界聊天画布：从屏幕最顶端（状态栏下方）一路铺到最底端（手势条区域），
     // 上下双侧采用零模糊 120Hz 丝滑渐变遮罩 + 悬浮陶瓷精工胶囊/输入框，零离屏录屏开销。
@@ -1485,35 +1486,7 @@ internal fun ChatBody(
         Modifier
             .fillMaxSize()
             .imePadding()
-            .clipToBounds()
-            .pointerInput(swipeEdgeGuardPx, swipeTriggerPx) {
-                val slop = viewConfiguration.touchSlop
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = true, pass = PointerEventPass.Main)
-                    val startX = down.position.x
-                    val maxStartX = size.width * 0.48f
-                    if (startX < swipeEdgeGuardPx || startX > maxStartX) return@awaitEachGesture
-                    val pointerId = down.id
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Main)
-                        if (event.changes.size > 1) return@awaitEachGesture
-                        val change = event.changes.firstOrNull { it.id == pointerId } ?: return@awaitEachGesture
-                        if (!change.pressed || change.isConsumed) return@awaitEachGesture
-                        val dx = change.position.x - down.position.x
-                        val dy = change.position.y - down.position.y
-                        if (dx < -slop) return@awaitEachGesture
-                        if (abs(dy) > slop && abs(dy) > dx * 0.9f) return@awaitEachGesture
-                        if (dx >= swipeTriggerPx && dx > abs(dy) * 1.6f) {
-                            change.consume()
-                            focus.clearFocus(force = true)
-                            keyboard?.hide()
-                            chatSwipeHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            openSessionsLatest()
-                            return@awaitEachGesture
-                        }
-                    }
-                }
-            },
+            .clipToBounds(),
     ) {
             var listViewportHeightPx by remember { mutableIntStateOf(0) }
             Box(
@@ -2504,10 +2477,9 @@ internal fun ChatBody(
                             null
                         }
                     }
-                    // Swipe up on the composer opens the command sheet (same as ⋯), or unfolds when folded.
+                    // Swipe up on the composer, folded or not, opens the command sheet (same as ⋯).
                     // Main pass, so a multi-line draft that scrolls consumes the drag first and nothing opens.
-                    val composerSwipePx = with(density) { 56.dp.toPx() }
-                    val latestComposerFolded = rememberUpdatedState(composerFolded)
+                    val composerSwipePx = with(density) { 40.dp.toPx() }
                     val stableOnExpandComposer = remember(foldController) {
                         {
                             foldController.expand()
@@ -2515,7 +2487,7 @@ internal fun ChatBody(
                         }
                     }
                     Box(
-                        Modifier.pointerInput(composerSwipePx, foldController) {
+                        Modifier.pointerInput(composerSwipePx) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
                                 while (true) {
@@ -2529,14 +2501,9 @@ internal fun ChatBody(
                                     if (-dy >= composerSwipePx && -dy > abs(dx) * 1.6f) {
                                         change.consume()
                                         chatSwipeHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        if (latestComposerFolded.value) {
-                                            foldController.expand()
-                                            composerFolded = false
-                                        } else {
-                                            focus.clearFocus(force = true)
-                                            keyboard?.hide()
-                                            ChatCommandCenterRequests.open()
-                                        }
+                                        focus.clearFocus(force = true)
+                                        keyboard?.hide()
+                                        ChatCommandCenterRequests.open()
                                         return@awaitEachGesture
                                     }
                                 }

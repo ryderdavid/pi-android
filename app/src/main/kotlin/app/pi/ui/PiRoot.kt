@@ -19,9 +19,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -86,6 +84,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -108,9 +107,11 @@ import app.pi.ui.components.PiTactile
 import app.pi.ui.extension.ExtensionUiHost
 import app.pi.ui.screens.ChatScreen
 import app.pi.ui.screens.ProjectScreen
+import app.pi.ui.screens.SessionDrawerMotion
 import app.pi.ui.screens.SessionsScreen
 import app.pi.ui.screens.SessionsView
 import app.pi.ui.screens.TerminalScreen
+import app.pi.ui.screens.sessionDrawerSwipe
 import app.pi.ui.settings.PiSettingsStack
 import app.pi.ui.theme.LocalPiSharedKey
 import app.pi.ui.theme.LocalPiSharedScope
@@ -122,6 +123,7 @@ import app.pi.ui.theme.StateTone
 import app.pi.ui.theme.engineStateTone
 import app.pi.ui.theme.stateToneColor
 import app.pi.ui.theme.PiNavTransition
+import app.pi.ui.theme.PiPredictiveBackState
 import app.pi.ui.theme.piPredictiveBackTransform
 import app.pi.ui.theme.rememberPiPredictiveBackState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -716,6 +718,25 @@ fun PiRoot() {
             backStack.popToRoot(PiRoute.Chat)
         }
     }
+    // One position for the Sessions drawer, moved by the button, back and the swipes
+    // (openspec chat-gestures-and-pin D1/D2). The overlay above stays the truth about whether it is open.
+    val drawerScope = rememberCoroutineScope()
+    val sessionDrawer = remember {
+        SessionDrawerMotion(open = overlayState?.slot == OverlaySlot.SessionList, scope = drawerScope)
+    }
+    sessionDrawer.isOpen = { session.overlay.value?.slot == OverlaySlot.SessionList }
+    sessionDrawer.onRelease = { open ->
+        val raised = sessionDrawer.isOpen()
+        if (open && !raised) {
+            latestDismissIme()
+            session.raiseOverlay(OverlaySlot.SessionList, OverlayView.List)
+        } else if (!open && raised) {
+            closeOverlay()
+        }
+    }
+    LaunchedEffect(overlayState?.slot) {
+        if (!sessionDrawer.dragging) sessionDrawer.settleTo(overlayState?.slot == OverlaySlot.SessionList)
+    }
     var pendingTerminalCwd by remember { mutableStateOf<String?>(null) }
     var navImeInitialized by remember { mutableStateOf(false) }
     LaunchedEffect(current, overlayState?.slot) {
@@ -832,6 +853,7 @@ fun PiRoot() {
                             },
                             onOpenWorkspace = openWorkspace,
                             onOpenSettings = openSettings,
+                            sessionDrawer = sessionDrawer,
                         )
                     }
 
@@ -950,11 +972,6 @@ fun PiRoot() {
                 )
             }
 
-            // 覆盖层平滑过渡：保留离场帧的 lastOverlay 播放退场动效，同时 closeOverlay() 保持立即终结。
-            var lastOverlay by remember { mutableStateOf(overlayState) }
-            if (overlayState != null) lastOverlay = overlayState
-            val renderOverlay = overlayState ?: lastOverlay
-            val isSessionDrawer = renderOverlay?.slot == OverlaySlot.SessionList
             val overlayBack = rememberPiPredictiveBackState()
             val overlayScope = rememberCoroutineScope()
             LaunchedEffect(overlayState) {
@@ -962,23 +979,31 @@ fun PiRoot() {
                     overlayBack.resetImmediate()
                 }
             }
+
+            // Drawn from its own position, not AnimatedVisibility, so a finger can move it too.
+            SessionDrawerHost(
+                drawer = sessionDrawer,
+                overlay = overlayState?.takeIf { it.slot == OverlaySlot.SessionList },
+                back = overlayBack,
+            ) { view ->
+                SessionsScreen(
+                    contentPadding = padding,
+                    session = session,
+                    onOpenChat = openChatFromOverlay,
+                    onBack = closeOverlay,
+                    initialView = if (view == OverlayView.Tree) SessionsView.Tree else SessionsView.List,
+                )
+            }
+
+            // 终端覆盖层：离场时继续播放退场动效，同时 closeOverlay() 保持立即终结。
             val ovSlideSpec = PiMotion.standard<IntOffset>()
             val ovFadeSpec = PiMotion.quick<Float>()
             AnimatedVisibility(
-                visible = overlayState != null,
-                enter = if (isSessionDrawer) {
-                    slideInHorizontally(ovSlideSpec) { -(it * 0.22f).toInt() } + fadeIn(ovFadeSpec)
-                } else {
-                    slideInVertically(ovSlideSpec) { (it * 0.14f).toInt() } + fadeIn(ovFadeSpec)
-                },
-                exit = if (isSessionDrawer) {
-                    slideOutHorizontally(ovSlideSpec) { -(it * 0.24f).toInt() } + fadeOut(ovFadeSpec)
-                } else {
-                    slideOutVertically(ovSlideSpec) { (it * 0.18f).toInt() } + fadeOut(ovFadeSpec)
-                },
+                visible = overlayState?.slot == OverlaySlot.Terminal,
+                enter = slideInVertically(ovSlideSpec) { (it * 0.14f).toInt() } + fadeIn(ovFadeSpec),
+                exit = slideOutVertically(ovSlideSpec) { (it * 0.18f).toInt() } + fadeOut(ovFadeSpec),
                 label = "root-overlay",
             ) {
-                val active = renderOverlay ?: return@AnimatedVisibility
                 Box(Modifier.fillMaxSize()) {
                     val scrimAlpha = (1f - overlayBack.progress) * 0.24f
                     if (overlayBack.progress > 0.001f) {
@@ -991,34 +1016,14 @@ fun PiRoot() {
                     Surface(
                         modifier = Modifier
                             .fillMaxSize()
-                            .piPredictiveBackTransform(
-                                state = overlayBack,
-                                vertical = !isSessionDrawer,
-                            ),
+                            .piPredictiveBackTransform(state = overlayBack, vertical = true),
                         color = MaterialTheme.colorScheme.background,
                     ) {
-                    when (active.slot) {
-                        OverlaySlot.SessionList -> {
-                            val onCloseSessionList: () -> Unit = remember { closeOverlay }
-                            SessionsScreen(
-                                contentPadding = padding,
-                                session = session,
-                                onOpenChat = openChatFromOverlay,
-                                onBack = onCloseSessionList,
-                                initialView = if (active.view == OverlayView.Tree) {
-                                    SessionsView.Tree
-                                } else {
-                                    SessionsView.List
-                                },
-                            )
-                        }
-
-                        OverlaySlot.Terminal -> TerminalScreen(
+                        TerminalScreen(
                             contentPadding = padding,
                             onBack = closeOverlay,
                             initialGuestCwd = pendingTerminalCwd,
                         )
-                    }
                     }
                 }
             }
@@ -1078,6 +1083,39 @@ fun PiRoot() {
                     OVERLAY_SNACKBAR_INSET,
                 ),
             )
+        }
+    }
+}
+
+/** The Sessions drawer at whatever position [drawer] has, over a scrim that follows it. */
+@Composable
+private fun SessionDrawerHost(
+    drawer: SessionDrawerMotion,
+    overlay: OverlayState?,
+    back: PiPredictiveBackState,
+    content: @Composable (OverlayView) -> Unit,
+) {
+    if (!drawer.shown) return
+    // Kept while it slides out; a new opening starts on the list again.
+    var view by remember { mutableStateOf(overlay?.view ?: OverlayView.List) }
+    if (overlay != null) view = overlay.view
+    LaunchedEffect(Unit) { back.resetImmediate() }
+    Box(
+        Modifier
+            .fillMaxSize()
+            // Only while open: a drawer on its way out must not block the chat beneath it.
+            .then(if (overlay != null) Modifier.sessionDrawerSwipe(drawer, opening = false) else Modifier)
+            .drawBehind { drawRect(Color.Black, alpha = 0.24f * drawer.position * (1f - back.progress)) },
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("session-drawer")
+                .graphicsLayer { translationX = (drawer.position - 1f) * size.width }
+                .piPredictiveBackTransform(state = back),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            content(view)
         }
     }
 }
