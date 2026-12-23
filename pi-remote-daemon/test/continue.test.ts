@@ -157,7 +157,7 @@ test('2.7, 2.8 server: capabilities, change listing, wrong workspaces, collision
   const app=await buildServer(config)
   t.after(async()=>{await app.close();await rm(f.root,{recursive:true,force:true})})
   const api=async(path:string,payload?:object)=>{const r=await app.inject({url:'/api/v1/'+path,method:payload?'POST':'GET',headers:{authorization:'Bearer '+config.bearerToken},payload});return {status:r.statusCode,json:r.statusCode<300?r.json():undefined}}
-  assert.deepEqual((await api('health')).json.capabilities,{handoff:['new_change','continue_change'],library:1,plan:1})
+  assert.deepEqual((await api('health')).json.capabilities,{handoff:['new_change','continue_change'],brief:1,library:1,plan:1})
   const listed=await api('control/changes',{workspaceId:'repo:reader'})
   assert.equal(listed.status,200); assert.deepEqual(listed.json.changes.map((c:any)=>[c.name,c.completedTasks,c.totalTasks]),[['add-dock',0,3]])
   assert.equal((await api('control/changes',{workspaceId:'knowledge'})).status,400)

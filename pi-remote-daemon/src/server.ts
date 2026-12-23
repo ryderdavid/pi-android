@@ -121,7 +121,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   })
   app.addHook('preClose',async()=>{for(const session of sessions.values())session.stop()})
   app.get('/api/v1/health',async()=>({status:'ok',version:'1.0.0',piVersion:version,uptime:process.uptime(),sessions:sessions.size,
-    ideaMetrics:metrics.snapshot(),capabilities:{handoff:['new_change','continue_change'],library:1,plan:1}}))
+    ideaMetrics:metrics.snapshot(),capabilities:{handoff:['new_change','continue_change'],brief:1,library:1,plan:1}}))
   // Archived and pinned chats (openspec archive-on-mac). Folders under a former code root are stored under the current one.
   const currentFolder=async(cwd:string)=>{
     for(const d of await readdir(config.codeRoot,{withFileTypes:true}).catch(()=>[]))
@@ -137,11 +137,10 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const mapped=await Promise.all(ops.map(async o=>'cwd' in o?{...o,cwd:await currentFolder(o.cwd)}:o))
     return library(()=>libraryView(changeLibrary(config.agentDir,mapped)))
   })
+  const repositories=async()=>(await readdir(config.codeRoot,{withFileTypes:true}))
+    .filter(d=>d.isDirectory()&&!d.name.startsWith('.')).map(d=>({name:d.name,path:join(config.codeRoot,d.name)}))
   app.get('/api/v1/workspaces',async()=>{
-    const dirs=await readdir(config.codeRoot,{withFileTypes:true})
-    const workspaces=dirs.filter(d=>d.isDirectory()&&!d.name.startsWith('.')).map(d=>({
-      name:d.name,id:'repo:'+d.name,path:join(config.codeRoot,d.name)
-    }))
+    const workspaces=(await repositories()).map(r=>({...r,id:'repo:'+r.name}))
     workspaces.unshift({name:'Scratch',id:SCRATCH,path:await workspace(config,SCRATCH).catch(()=>config.knowledgeRoot)})
     workspaces.push(...await preparedProjects(config))
     return {workspaces:workspaces.map(item=>{
@@ -438,7 +437,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     reserve,
     openspecCli:config.openspecCli,
   })
-  registerHandoff(app,config,requireSession,workspace=>reserve(workspace),continued)
+  registerHandoff(app,config,requireSession,workspace=>reserve(workspace),
+    async()=>(await repositories()).map(r=>({...r,aliases:code.aliases(r.path)})),continued)
   app.post('/api/v1/control/changes',async req=>{
     const {workspaceId}=changesSchema.parse(req.body)
     return listChanges({lookup:()=>undefined,ownedElsewhere:async()=>false,reserve,openspecCli:config.openspecCli,

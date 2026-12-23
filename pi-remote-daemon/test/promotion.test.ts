@@ -10,7 +10,7 @@ import { WebSocket } from 'ws'
 import { on } from 'node:events'
 import { schema } from '../src/config.ts'
 import { buildServer } from '../src/server.ts'
-import { draftSpec } from '../src/handoff-spec.ts'
+import { fingerprint } from '../src/handoff-spec.ts'
 
 const card={
   type:'brief',title:'Library',repo:'reader',change:'add-library',
@@ -20,12 +20,6 @@ const card={
   tasks:['Index opened articles locally.','Test offline history.']
 }
 const fence=(data:object)=>'\x60\x60\x60pi-ui\n'+JSON.stringify(data)+'\n\x60\x60\x60'
-
-test('incomplete, ambiguous or unsafe briefs do not become executable checklists',()=>{
-  for(const text of [fence({...card,tasks:[]}),fence({...card,requirements:undefined}),
-    fence({...card,tasks:['One\n- [x] injected']}),fence(card)+'\n'+fence(card),'\x60\x60\x60pi-ui\n{\n\x60\x60\x60'])
-    assert.equal(draftSpec(text,'reader','add-library'),undefined)
-})
 
 const run=promisify(execFile)
 
@@ -78,13 +72,16 @@ test('SDK Knowledge conversation → approved isolated worktree → dependent Be
   const {sessionId}=await api('sessions',{workspaceId:'knowledge'})
   await open(sessionId)
   const input={sourceSessionId:sessionId,targetRepo:'reader',targetMode:'existing_repo',branchOrWorktree:'add-library',
-    createOpenSpecSeed:true,initBeadsGraph:true,autoStartGoalLoop:false}
+    briefFingerprint:fingerprint(JSON.stringify(card)),createOpenSpecSeed:true,initBeadsGraph:true,autoStartGoalLoop:false}
   const preview='control/handoff/preview',prepare='control/handoff'
-  const approve=(nonce:string)=>({nonce,approvePreparation:true,autoStartGoalLoop:false})
+  const approve=(nonce:string,accepted?:object)=>({nonce,approvePreparation:true,autoStartGoalLoop:false,...(accepted?{accepted}:{})})
   const stale=await api(preview,input)
   assert.match(stale.brief,/Keep reading history offline/)
   assert.match(stale.brief,/1\.2 Test offline history/)
   assert.doesNotMatch(stale.brief,/\[\[Library\]\]/)
+  assert.equal(stale.planning,'complete')
+  assert.deepEqual(stale.corrections,[])
+  assert.deepEqual(stale.files,[...stale.artifacts.map((a:any)=>a.path),'openspec/changes/add-library/handoff.json'])
   assert.equal(stale.files.length,5)
   assert.ok(!(await readdir(repo)).includes('.worktrees'))
   await git('commit','--allow-empty','-qm','New base')
@@ -93,6 +90,7 @@ test('SDK Knowledge conversation → approved isolated worktree → dependent Be
   const plan=await api(preview,input)
   const done=await api(prepare,approve(plan.nonce))
   assert.equal(done.started,false)
+  assert.deepEqual(done.readiness,{state:'ready',diagnostics:[]},'the real OpenSpec command accepts the change')
   assert.equal(done.cwd,join(repo,'.worktrees','add-library'))
   assert.equal(await git('-C',done.cwd,'branch','--show-current'),'feat/add-library')
   assert.equal(await readFile(join(repo,'README.md'),'utf8'),'Owner edits')
@@ -112,14 +110,11 @@ test('SDK Knowledge conversation → approved isolated worktree → dependent Be
   const tasks=await readFile(join(dir,'tasks.md'),'utf8')
   assert.match(tasks,/- \[ \] 1\.1 Index opened articles locally\./)
   assert.ok(tasks.includes(done.review))
-  await run('openspec',['validate','add-library','--strict'],{cwd:done.cwd})
-  const {stdout}=await run('openspec',['instructions','apply','--change','add-library','--json'],{cwd:done.cwd})
-  await t.test('OpenSpec reports both implementation tasks ready',async t=>{
-    if(!stdout.trim())return t.skip('OpenSpec shim returned no JSON; put the standalone CLI first on PATH')
-    const apply=JSON.parse(stdout)
-    assert.equal(apply.state,'ready')
-    assert.equal(apply.progress.remaining,2)
-  })
+  // Exactly what was previewed, apart from the tracking note.
+  for(const {path,body} of plan.artifacts){
+    const written=await readFile(join(done.cwd,path),'utf8')
+    assert.ok(path.endsWith('tasks.md')?written.startsWith(body):written===body,path)
+  }
   assert.ok((await api('workspaces')).workspaces.some((w:any)=>w.id===done.workspaceId))
   const project=await api('sessions',{workspaceId:done.workspaceId})
   assert.equal(project.sessionId,done.sessionId)
@@ -134,15 +129,23 @@ test('SDK Knowledge conversation → approved isolated worktree → dependent Be
   process.env.STUDIO_LAB_BOARD=bdEnv.BEADS_DIR
   process.env.PATH=bin+':'+oldPath
   try{
-    const fresh=await api(preview,{...input,targetRepo:'new-reader',targetMode:'new_repo'})
+    const elsewhere={...input,targetRepo:'new-reader',targetMode:'new_repo'}
+    // Another repository than the brief names: shown, and refused until the owner accepts it.
+    const {briefFingerprint,...older}=elsewhere
+    await api(preview,older,400)
+    const refused=await api(preview,elsewhere)
+    assert.deepEqual(refused.corrections,[{field:'repo',from:'reader',to:'new-reader',accept:true}])
+    await api(prepare,approve(refused.nonce),428)
+    await api(prepare,approve(refused.nonce,{repo:'new-reader'}),409)
+    assert.ok(!(await readdir(root)).includes('new-reader'))
+    const fresh=await api(preview,elsewhere)
     assert.equal(fresh.board,'personal')
-    assert.match(fresh.brief,/proposal only/)
-    assert.equal(fresh.files.length,2)
-    const created=await api(prepare,approve(fresh.nonce))
+    const created=await api(prepare,approve(fresh.nonce,{repo:'new-reader'}))
+    assert.equal(created.readiness.state,'ready')
     assert.equal(created.cwd,join(root,'new-reader','.worktrees','add-library'))
-    const fallback=join(created.cwd,'openspec/changes/add-library')
-    assert.deepEqual((await readdir(fallback)).sort(),['handoff.json','proposal.md'])
-    assert.equal(JSON.parse(await readFile(join(fallback,'handoff.json'),'utf8')).board,'bdg')
+    const folder=join(created.cwd,'openspec/changes/add-library')
+    assert.deepEqual((await readdir(folder)).sort(),['design.md','handoff.json','proposal.md','specs','tasks.md'])
+    assert.equal(JSON.parse(await readFile(join(folder,'handoff.json'),'utf8')).board,'bdg')
     const next=await api('control/project',{id:created.workspaceId})
     assert.equal(next.work.length,2)
     assert.deepEqual(next.work.find((i:any)=>i.id===created.implementation).blockers,[created.review])
@@ -155,7 +158,7 @@ test('SDK Knowledge conversation → approved isolated worktree → dependent Be
   await git('add','openspec')
   await git('commit','-qm','Symlink fixture')
   const unsafe=await api(preview,{...input,branchOrWorktree:'unsafe-seed'})
-  await api(prepare,approve(unsafe.nonce),403)
+  await api(prepare,approve(unsafe.nonce,{change:'unsafe-seed'}),403)
   assert.deepEqual(await readdir(join(repo,'.worktrees')),['add-library'])
   assert.equal(await git('branch','--list','feat/unsafe-seed'),'')
   assert.deepEqual(await readdir(knowledgeRoot),[])

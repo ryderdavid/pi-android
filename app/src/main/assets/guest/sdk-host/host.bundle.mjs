@@ -70,7 +70,7 @@ Plain strings, optional title. Limits: 12 columns, 40 rows, 24 options, 200 poin
 - chart: kind bar|line|scatter, points [{label,value,x (scatter only)}], unit
 - sketch: elements [{el: bar|search|text|row|button|chips|image|divider|field,text}]
 - board: path (design/boards/<name>, only after design_board rendered it)
-- brief: title, summary, repo, change (kebab-case), why, impact, decisions[], requirements [{name,behavior,when,then}], tasks[] covering implementation and tests (agreed OpenSpec plan, not started)
+- brief: title, summary, repo (exact project folder name, not a path), change (kebab-case, at most 48 characters), why, impact, decisions[], exclusions[], requirements [{capability,name,behavior,when,then}], tasks[] covering implementation and tests (agreed OpenSpec plan, not started; setup needs every field except exclusions and capability)
 
 Two a2ui surfaces take an answer. One JSON line per a2ui fence, at most one surface per message. Put lists in dataModel and bind them, as here:
 \`\`\`a2ui
@@ -140,10 +140,10 @@ Use a pi-ui fence containing exactly one JSON object with "type" set to the bloc
 - sketch: elements* [{el: bar|search|text|row|button|chips|image|divider|field, text, items, lines, thumb, primary}], note. Draws a low-fidelity screen.
 - board: path* (design/boards/<name>). Opens a board that design_board has rendered. Never write one for a board that does not exist.
 - sources: items* [{n, title, kind: notes|web|mail|calendar|other, ref, excerpt}].
-- brief: title*, summary*, repo, change (kebab-case), why, impact, decisions, requirements, tasks, sources.
+- brief: title*, summary*, repo (exact project folder name, not a path), change (kebab-case, at most 48 characters), why, impact, decisions, exclusions, requirements, tasks, sources.
 
 When a plan is agreed and ready to build, write a brief block; the app then offers to set it up as an OpenSpec change and the owner decides. Do not claim the brief started anything.
-For a brief, plan the whole OpenSpec change. Use relevant repository files when accessible to choose an approach; do not invent code details. Keep only the agreed scope. Include the exact repo and change, why, summary of changes, impact, decisions (strings explaining choices and trade-offs), requirements (unique {name, behavior, when, then} objects, one per observable outcome; behavior completes "The system SHALL"), and ordered tasks (strings covering implementation and tests). Use short single-line plain text, no angle brackets. Do not turn deployment or unrelated discussion into tasks. If context is missing, label it proposal-only in prose and omit requirements.
+For a brief, plan the whole OpenSpec change. Use relevant repository files when accessible to choose an approach; do not invent code details. Keep only the agreed scope. Include repo, change, why, summary of changes, impact, decisions (strings explaining choices, constraints and trade-offs), exclusions (what was agreed to leave out), requirements (unique {capability, name, behavior, when, then} objects, one per observable outcome; behavior completes "The system SHALL"; capability is a kebab-case name for the lasting behavior, reusing one from openspec/specs where it fits), and ordered tasks (strings covering implementation and tests). Use short single-line plain text, no angle brackets. Do not turn deployment or unrelated discussion into tasks. Setup refuses a brief that lacks any of these except exclusions and capability: ask the owner for what is missing instead of inventing it or writing a partial brief. To correct a brief, write the whole block again with the same change name.
 
 Mermaid diagrams (a mermaid fence) and LaTeX maths ($...$ inline, $$...$$ on its own lines) also render natively.
 

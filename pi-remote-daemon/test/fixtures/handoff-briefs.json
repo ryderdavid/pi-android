@@ -1,0 +1,48 @@
+{
+  "about": "original: the brief that was discarded, with its real shape (absolute repository path, 49-character change name) and invented subject matter. reading: an independent brief.",
+  "original": {
+    "type": "brief",
+    "title": "Editorial visuals with shared spend guards",
+    "repo": "/Volumes/Work/Code/thought-journal",
+    "change": "enable-editorial-visuals-with-shared-spend-guards",
+    "summary": "Create illustrations for finished essays through one service that checks a shared monthly limit before each paid request.",
+    "why": "Essays are published without pictures because every image tool keeps its own budget and nobody can see the total before it is spent.",
+    "impact": "The publishing queue, image storage and the settings page. Published essays and their addresses stay as they are.",
+    "decisions": [
+      "Check the shared limit before the request, not after, so that a failed check costs nothing.",
+      "Keep one ledger for all image tools, at the price of a short lock around each request.",
+      "Store pictures next to the essay so that a backup needs no second location.",
+      "Ask before replacing a picture the author chose by hand."
+    ],
+    "requirements": [
+      { "name": "Shared limit", "behavior": "refuse a paid image request that would exceed the shared monthly limit.", "when": "the remaining amount is lower than the price of the request", "then": "no request is sent and the author sees the remaining amount." },
+      { "name": "One ledger", "behavior": "record every paid image request in one ledger.", "when": "two tools create pictures in the same month", "then": "both amounts appear in the same total." },
+      { "name": "Author choice wins", "behavior": "keep a picture the author chose.", "when": "a new illustration is ready for an essay with a chosen picture", "then": "the author is asked before it is replaced." },
+      { "name": "Publishing continues", "behavior": "publish an essay without a picture when none can be created.", "when": "the image service is unavailable", "then": "the essay is published on time and marked as missing a picture." }
+    ],
+    "tasks": [
+      "Add the shared ledger and its monthly total.",
+      "Check the limit before each paid request.",
+      "Create and store illustrations for finished essays.",
+      "Ask before replacing a chosen picture.",
+      "Test the limit, two tools at once and an unavailable image service."
+    ]
+  },
+  "reading": {
+    "type": "brief",
+    "title": "Offline reading history",
+    "repo": "reader",
+    "change": "add-offline-history",
+    "why": "Reading history disappears without a connection.",
+    "summary": "Keep the history of opened articles on the phone and show it when there is no connection.",
+    "impact": "Local storage and the library screen only.",
+    "decisions": ["Use a local index to avoid network requests.", "Keep 500 entries; older ones are dropped to bound storage."],
+    "exclusions": ["Syncing history between phones."],
+    "requirements": [
+      { "capability": "reading-history", "name": "Offline history", "behavior": "show saved history without a connection.", "when": "the reader is offline", "then": "recent articles are listed, newest first." },
+      { "capability": "reading-history", "name": "Bounded history", "behavior": "keep at most 500 entries.", "when": "article 501 is opened", "then": "the oldest entry is removed." },
+      { "capability": "library", "name": "Offline notice", "behavior": "say that the list is from this phone.", "when": "the library opens offline", "then": "a notice names the time of the last update." }
+    ],
+    "tasks": ["Index opened articles locally.", "List history in the library when offline.", "Test offline history and the 500-entry limit."]
+  }
+}
