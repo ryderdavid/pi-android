@@ -292,6 +292,14 @@ There is no mode switch: the empty chat shows the session's folder, and the comp
 
 For visual review compare the same conversation at both display widths, with Idea mode on and off (the unfolded canvas pane opens only with it on). Check light and dark themes, high-priority filtering, the folded project sheet and the handoff review before any write. Keep original source content available for inspection. Never capture live mail, calendar results or credentials in a review gallery.
 
+### Live bench
+
+On a screen at least 640 dp wide, the chat shares the width with live cards when there is something worth showing: the active OpenSpec change with its Beads issues, the running command, changed files, pages read, and Pi's open or live surfaces. **Collapse** turns them into one bar above the composer; on a narrow screen the bar is always used and opens the cards in a sheet. The rules are in `app.pi.studio.bench.LiveBench`. Spec and issue progress comes from `GET /api/v1/workspaces/:id/plan`, which only reads (`openspec list`, `tasks.md`, `bd --readonly`).
+
+Live test counts need `pi-remote-daemon/scripts/pi-live-tests.init.gradle` in `~/.gradle/init.d/`. It does nothing unless `PI_LIVE_TESTS` is set, which only Studio sessions do. Delete the file to turn the counts off.
+
+In `idea-lab.ts`, a `reader` session answers "bench", "next", "share" and "stay" with work that fills the bench.
+
 To check Idea mode and moves on the test phone without the Mac's accounts, run `node pi-remote-daemon/scripts/idea-lab.ts 4199` (a throwaway daemon with a scripted model, a Scratch persona and `reader` and `pi-android` projects), `adb reverse tcp:4199 tcp:4199`, pair a debug build with `http://127.0.0.1:4199` and the printed token through `StudioPairingTest`, and run `StudioMoveTest` with `-e ideaLab yes`.
 
 Asking where the work stands ("update?", "where are we?") gets a progress report card, with the bulb on or off: the steps, one suggested next step and Proceed, which sends `progress.proceed` with that step (openspec `progress-report-card`). When all is done, the card ends with Archive chat instead, which calls `archive_chat` (openspec `offer-archive-when-done`; Mac sessions only). `ProgressReportLiveTest` taps it against the same lab daemon; `idea-trigger-eval.ts --bucket progress` measures how reliably models draw it.

@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -48,9 +49,9 @@ import app.pi.ui.components.PiCard
 import app.pi.ui.components.PiDivider
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
-import app.pi.ui.components.PiIconSquareButton
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiPrimaryButton
+import app.pi.ui.components.PiTextAction
 import app.pi.ui.components.PiType
 import app.pi.ui.components.piClickable
 import app.pi.ui.genui.LocalGenUiHost
@@ -208,7 +209,7 @@ private fun IssueTag(id: String, issue: BenchPlan.Issue?) {
     }
     Row(
         Modifier.clip(RoundedCornerShape(6.dp))
-            .background(if (busy) palette.selectedBg else MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(if (busy) palette.selectedBg else palette.userMessageBg)
             .padding(horizontal = 6.dp, vertical = 2.dp)
             .clearAndSetSemantics { contentDescription = "$id, $state" },
         verticalAlignment = Alignment.CenterVertically,
@@ -445,12 +446,10 @@ private fun SurfaceCard(session: PiSessionViewModel, id: String) {
         A2uiSurfaceRow(session.a2ui, id, closed = true)
         // Kept past the next question only when the owner says so.
         val on = id in bench.pinned
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-            PiIconSquareButton(
-                if (on) PiIcons.PinOff else PiIcons.Pin,
-                if (on) tr("不再固定", "Stop keeping this here") else tr("固定在这里", "Keep this here"),
-                { bench.pin(id, !on) }, size = 48.dp, iconSize = 16.dp, tint = if (on) PiTheme.palette.accent else PiTheme.palette.muted,
-            )
-        }
+        PiTextAction(
+            if (on) tr("已固定在这里", "Kept here") else tr("固定在这里", "Keep here"), { bench.pin(id, !on) },
+            Modifier.align(Alignment.End).semantics { stateDescription = if (on) tr("开", "On") else tr("关", "Off") },
+            tone = if (on) PiTheme.palette.accent else PiTheme.palette.muted, leadingIcon = if (on) PiIcons.PinOff else PiIcons.Pin,
+        )
     }
 }
