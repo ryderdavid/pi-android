@@ -67,3 +67,26 @@ The daemon SHALL accept `ideaClassifier` as a `provider/model` id or `off`.
 #### Scenario: Off
 - **WHEN** `ideaClassifier` is `off`
 - **THEN** no message is sent to a decision model, and goal runs still use the coding set
+
+### Requirement: Progress report card
+With Idea mode on or off, the prompt SHALL teach a single progress report surface that shows the state of each part of the work and one suggested next step with a Proceed button, and SHALL ask for it when the owner asks where the work stands.
+
+#### Scenario: Work remains
+- **WHEN** the owner asks for a progress report and there is a next step the agent can take
+- **THEN** the answer has one surface with the steps, the suggested next step and a Proceed button
+
+#### Scenario: Proceed
+- **WHEN** the owner taps Proceed
+- **THEN** the agent receives `progress.proceed` with the suggested step and starts it, and sending, spending, scheduling or deleting still asks for its own confirmation
+
+#### Scenario: Nothing left
+- **WHEN** the owner asks for a progress report and the work is finished
+- **THEN** the surface shows the steps without a suggestion or a Proceed button
+
+#### Scenario: Waiting on the owner
+- **WHEN** the work cannot continue without the owner
+- **THEN** the surface says what is needed and has no Proceed button
+
+#### Scenario: Unrelated quick question
+- **WHEN** the owner asks a quick question that is not about the progress of the work
+- **THEN** the answer stays plain text

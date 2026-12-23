@@ -9,5 +9,5 @@
 - [x] 2.4 `ProgressReportLiveTest` on the A35 against `idea-lab.ts`: a real tap on Proceed starts the step once
 
 ## 3. Finish
-- [ ] 3.1 Daemon, protocol and sdk-host tests; static guards; commit and push; CI
-- [ ] 3.2 Daemon release and rollout
+- [x] 3.1 Daemon, protocol and sdk-host tests; static guards; commit and push; CI
+- [x] 3.2 Daemon release and rollout
