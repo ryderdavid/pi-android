@@ -7,7 +7,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,40 +14,52 @@ import org.junit.Test
 class StudioControlTest {
     private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
 
+    private val complete = """
+        {"nonce":"3f2b8c1e-6a4d-4c3e-9b1a-2d5e6f7a8b9c","planning":"complete","diagnostics":[],
+         "corrections":[{"field":"repo","from":"/Users/me/Code/reader","to":"reader","accept":false},
+                        {"field":"change","from":"add-library-for-reading","to":"add-library","accept":true}],
+         "artifacts":[{"path":"openspec/changes/add-library/proposal.md","body":"# Library"},
+                      {"path":"openspec/changes/add-library/tasks.md","body":"- [ ] 1.1 Index"}],
+         "files":["ignored"],"brief":"ignored",
+         "head":"4b825dc642cb6eb9a060e54bf8d69288fbee4904","board":"local",
+         "destination":"/Users/me/Code/reader/.worktrees/add-library","branch":"feat/add-library"}"""
+
     /** Shape of `POST control/handoff/preview` (handoff.ts `registerHandoff`). */
-    @Test fun previewOfAnExistingRepository() {
+    @Test fun completePreviewCarriesFilesAndCorrections() {
         val now = 1_000_000L
-        val plan = StudioControlJson.preview(json("""
-            {"nonce":"3f2b8c1e-6a4d-4c3e-9b1a-2d5e6f7a8b9c","brief":"## Owner requests and constraints\n\n> Keep reading history offline",
-             "head":"4b825dc642cb6eb9a060e54bf8d69288fbee4904","board":"local",
-             "destination":"/Users/me/Code/reader/.worktrees/add-library","branch":"feat/add-library"}
-        """), "add-library", now)
-        assertNotNull(plan!!)
+        val plan = StudioControlJson.preview(json(complete), now)!!
+        assertEquals("3f2b8c1e-6a4d-4c3e-9b1a-2d5e6f7a8b9c", plan.nonce)
         assertEquals("feat/add-library", plan.branch)
         assertEquals("/Users/me/Code/reader/.worktrees/add-library", plan.destination)
         assertEquals("4b825dc642cb6eb9a060e54bf8d69288fbee4904", plan.head)
         assertEquals("local", plan.board)
         assertEquals(now + StudioControlJson.PREVIEW_LIFETIME_MS, plan.expiresAtMs)
-        assertEquals(StudioControlJson.defaultFiles("add-library"), plan.files)
-        assertTrue(plan.files.contains("openspec/changes/add-library/specs/add-library/spec.md"))
+        assertEquals(HandoffArtifact("openspec/changes/add-library/proposal.md", "# Library"), plan.artifacts.first())
+        assertEquals(listOf(HandoffCorrection("repo", "/Users/me/Code/reader", "reader", false),
+            HandoffCorrection("change", "add-library-for-reading", "add-library", true)), plan.corrections)
     }
 
-    @Test fun previewOfANewRepositoryHasNoBaseCommit() {
+    @Test fun blockedPreviewHasProblemsAndNothingToConfirm() {
         val plan = StudioControlJson.preview(json("""
-            {"nonce":"3f2b8c1e-6a4d-4c3e-9b1a-2d5e6f7a8b9c","brief":"","head":null,"board":"personal",
-             "destination":"/Users/me/Code/notes/.worktrees/first","branch":"feat/first",
-             "files":["a.md"],"expiresAt":"2026-12-17T10:00:00Z"}
-        """), "first", 0L)!!
+            {"nonce":null,"planning":"blocked","corrections":[],"artifacts":[],"head":null,"board":"personal",
+             "diagnostics":[{"code":"missing","field":"requirements[0].when"},{"code":"too_long","field":"title","limit":200}],
+             "destination":"/Users/me/Code/notes/.worktrees/first","branch":"feat/first"}
+        """), 0L)!!
+        assertNull(plan.nonce)
         assertNull(plan.head)
-        assertEquals("personal", plan.board)
-        assertEquals(listOf("a.md"), plan.files)
-        assertEquals(java.time.Instant.parse("2026-12-17T10:00:00Z").toEpochMilli(), plan.expiresAtMs)
+        assertEquals(listOf(HandoffDiagnostic("missing", "requirements[0].when"), HandoffDiagnostic("too_long", "title", 200)), plan.diagnostics)
     }
 
-    @Test fun previewWithoutNonceOrBranchIsRejected() {
-        assertNull(StudioControlJson.preview(json("""{"branch":"feat/x","destination":"/d"}"""), "x", 0))
-        assertNull(StudioControlJson.preview(json("""{"nonce":"nope","branch":"feat/x","destination":"/d"}"""), "x", 0))
-        assertNull(StudioControlJson.preview(json("""{"nonce":"3f2b8c1e-6a4d-4c3e-9b1a-2d5e6f7a8b9c","destination":"/d"}"""), "x", 0))
+    @Test fun previewsThatHideSomethingAreRejected() {
+        val full = json(complete)
+        for (key in listOf("nonce", "planning", "artifacts", "branch", "destination"))
+            assertNull("without $key", StudioControlJson.preview(JsonObject(full.filterKeys { it != key }), 0))
+        assertNull(StudioControlJson.preview(json(complete.replace("3f2b8c1e-", "")), 0))
+        assertNull("an unreadable correction", StudioControlJson.preview(json(complete.replace(""""accept":true""", """"accept":"yes"""")), 0))
+        assertNull("blocked without a reason", StudioControlJson.preview(json(complete.replace("complete\"", "blocked\"")), 0))
+        // A blocked preview can never be confirmed, whatever it carries.
+        val odd = complete.replace("complete\"", "blocked\"").replace(""""diagnostics":[]""", """"diagnostics":[{"code":"missing","field":"why"}]""")
+        assertNull(StudioControlJson.preview(json(odd), 0)!!.nonce)
     }
 
     /** Shape of `POST control/handoff`. */
@@ -62,6 +73,12 @@ class StudioControlTest {
         assertEquals("feat/add-library", result.branch)
         assertEquals("reader-a1b", result.epic)
         assertEquals("sess_worktree_x", result.sessionId)
+        assertEquals("silence is not readiness", 1, result.problems!!.size)
+        fun problems(readiness: String) =
+            StudioControlJson.result(json("""{"workspaceId":"worktree:reader:add-library","readiness":$readiness}"""))!!.problems
+        assertNull(problems("""{"state":"ready","diagnostics":[]}"""))
+        assertEquals(listOf("No scenario"), problems("""{"state":"blocked","diagnostics":["No scenario"]}"""))
+        assertEquals(1, problems("""{"state":"blocked","diagnostics":[]}""")!!.size)
         assertNull(StudioControlJson.result(json("""{"cwd":"/x"}""")))
         assertNull(StudioControlJson.result(json("""{"workspaceId":"../etc"}""")))
     }
@@ -82,15 +99,6 @@ class StudioControlTest {
         assertTrue(StudioControlJson.validSourceSession("sess_1f2e"))
         assertFalse(StudioControlJson.validSourceSession("sess_../x"))
         assertFalse(StudioControlJson.validSourceSession("knowledge"))
-    }
-
-    @Test fun suggestedChangeNamesAreKebabCase() {
-        assertEquals("add-offline-search", StudioControlJson.suggestChange("Add Offline Search!"))
-        assertEquals("add-offline-search", StudioControlJson.suggestChange("add-offline-search"))
-        assertEquals("d-viewer", StudioControlJson.suggestChange("3D viewer"))
-        assertEquals("", StudioControlJson.suggestChange("!"))
-        assertEquals("", StudioControlJson.suggestChange(null))
-        assertTrue(StudioControlJson.suggestChange("x".repeat(80)).length <= 48)
     }
 
     @Test fun onlyPlainRepositoriesAreOffered() {
@@ -149,12 +157,5 @@ class StudioControlTest {
         assertNull(webUrl(src("javascript:alert(1)")))
         assertNull(webUrl(src("Reading list/Search ideas.md")))
         assertNull(webUrl(src("https://")))
-    }
-
-    @Test fun codeStarterNamesTheChange() {
-        val draft = codeStarter("add-offline-search")
-        assertTrue(draft.contains("openspec/changes/add-offline-search"))
-        assertTrue(draft.contains("handoff.json"))
-        assertTrue(draft.contains("tasks.md") || draft.contains("复选框"))
     }
 }

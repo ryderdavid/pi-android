@@ -7,10 +7,11 @@
 // The scripted model answers from the last user message: "move" → a move block for `reader`,
 // "compare" → a comparison block, "update?" → the progress report as taught, and its Proceed names the step it starts (openspec progress-report-card), "archive" → a call to archive_chat (openspec archive-on-mac), "sleep" → a 40 s command (openspec reconnect-running-turn), anything else → one line. It reports whether the Idea prompt was sent.
 // For the live bench (openspec add-live-bench), in `reader`: "bench" → claims an issue, changes files, ticks a task and runs a pretend Gradle test, "stay" → a Shortlist, "next" → lists ready issues, "share" → reads the change whose spec and issues disagree.
+// For setting up a brief (openspec fix-openspec-brief-handoff): "brief" → a complete plan for `reader` whose change name is too long and whose repository is a path, "partial" → a plan with gaps. LAB_OPENSPEC=<command> replaces the OpenSpec command that checks the result.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { schema } from '../src/config.ts'
@@ -67,13 +68,21 @@ try {
   sh('bd', 'close', add('task', 'share-sheet §1 Share an article'))
   add('bug', 'Bookmarks lose their order after a sync', '--priority=1')
   add('feature', 'Let the reading width follow the text size')
+  sh('/usr/bin/git', 'add', '-A')
+  sh('/usr/bin/git', '-c', 'user.name=Lab', '-c', 'user.email=lab@localhost', '-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'Reader')
 } catch (error) { console.error('The lab has no Beads board:', String(error).slice(0, 200)) }
 
 /** Tool calls a word sets off, one after another, then the answer. */
 const call = (name: string, args: object) => ({ name, arguments: JSON.stringify(args) })
 const stay = { version: '1.0', createSurface: { surfaceId: 'stay', catalogId: 'pi.chat/v1', components: [{ id: 'root', component: 'Shortlist', title: 'Where to stay', label: 'Up to, a night', items: { '@path': '/places' }, limit: { '@path': '/limit' }, min: 80, max: 240, step: 5, unit: '€', value: { '@path': '/place' }, submit: { event: { name: 'shortlist.submit', context: {} } } }],
   dataModel: { limit: 150, place: 'largo', places: [{ id: 'largo', label: 'Casa do Largo', detail: 'Graça, 14 min walk to Alfama', amount: 118 }, { id: 'bica', label: 'Pátio da Bica', detail: 'Bica, on a street with bars', amount: 142 }, { id: 'avenida', label: 'Hotel Avenida Velha e Jardim', detail: 'Avenida, lift and late check-in', amount: 176 }] } } }
+const briefs = JSON.parse(await readFile(new URL('../test/fixtures/handoff-briefs.json', import.meta.url), 'utf8'))
+const { tasks: _tasks, ...gaps } = briefs.reading
+gaps.requirements = gaps.requirements.map(({ when, ...r }: any, i: number) => i ? { when, ...r } : r)
+const card = (o: object) => `${fence}pi-ui\n${JSON.stringify(o)}\n${fence}`
 const SCRIPTS: Record<string, { calls: { name: string, arguments: string }[], answer: string }> = {
+  brief: { calls: [], answer: `The plan is agreed. Set it up when you are ready.\n\n${card({ ...briefs.original, repo: reader })}` },
+  partial: { calls: [], answer: `Here is what we have so far.\n\n${card(gaps)}` },
   bench: { calls: [
     call('bash', { command: `bd update ${issues[2] ?? 'demo-0'} --claim` }),
     call('write', { path: 'src/SearchScreen.kt', content: Array.from({ length: 48 }, (_, i) => `// line ${i + 1}`).join('\n') + '\n' }),
@@ -142,7 +151,7 @@ await writeFile(join(agentDir, 'extensions', 'slow-new.ts'), `export default (pi
   if (event.reason === 'new' && JSON.stringify(ctx.sessionManager.getEntries()).includes('slow')) await new Promise(done => setTimeout(done, 6000))
 })
 `)
-const config = schema.parse({ codeRoot: code, agentDir, knowledgeRoot: join(root, 'knowledge'), attachmentsRoot: join(root, 'attachments'), port, watchedProjects: [], adoptSessions: false, bearerToken: randomBytes(32).toString('hex') })
+const config = schema.parse({ codeRoot: code, agentDir, knowledgeRoot: join(root, 'knowledge'), attachmentsRoot: join(root, 'attachments'), port, watchedProjects: [], adoptSessions: false, bearerToken: randomBytes(32).toString('hex'), ...(process.env.LAB_OPENSPEC ? { openspecCli: process.env.LAB_OPENSPEC } : {}) })
 // One "For you" briefing, which opens in Scratch.
 await new Heartbeat(config).publish('repo', 'lab-briefing', 'reader: search proposal changed', 'The offline search proposal gained two tasks.', join(code, 'reader'), 'What changed in the reader search proposal?')
 const app = await buildServer(config)

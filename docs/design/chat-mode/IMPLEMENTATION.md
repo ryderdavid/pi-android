@@ -37,7 +37,9 @@ Strings are plain text, never markdown or HTML.
     {"type":"sketch","title":"search screen","elements":[{"el":"search","text":"kindle"},{"el":"row","lines":2,"thumb":true},
              {"el":"chips","items":["All","Unread"]},{"el":"button","text":"Search","primary":true},{"el":"divider"},{"el":"text","text":"No results"}],"note":"Low-fidelity on purpose."}
     {"type":"brief","title":"Offline search","repo":"reader","change":"add-offline-search","summary":"…",
-     "decisions":["Use SQLite FTS5"],"tasks":["Add ArticleFts table"],"sources":[1,2]}
+     "why":"…","impact":"…","decisions":["Use SQLite FTS5"],"exclusions":["Ranking"],
+     "requirements":[{"capability":"article-search","name":"Offline results","behavior":"…","when":"…","then":"…"}],
+     "tasks":["Add ArticleFts table"],"sources":[1,2]}   ← setup needs all but exclusions, capability and sources; repo is a folder name, change at most 48 characters
     {"type":"sources","items":[{"n":1,"title":"Search ideas.md","kind":"notes","ref":"Reading list/Search ideas.md","excerpt":"…"},
              {"n":2,"title":"sqlite.org","kind":"web","ref":"https://sqlite.org/fts5.html"}]}
     {"type":"move","project":"reader","reason":"We are planning changes to its search screen."}

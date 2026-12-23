@@ -61,6 +61,7 @@ import app.pi.ui.components.PiSegmentedControl
 import app.pi.ui.components.PiSheet
 import app.pi.ui.components.PiSheetChromeMetrics
 import app.pi.ui.components.PiSpinner
+import app.pi.ui.components.PiSwitchRow
 import app.pi.ui.components.PiTextAction
 import app.pi.ui.components.PiTextField
 import app.pi.ui.components.PiType
@@ -71,7 +72,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
-internal enum class HandoffStage { Form, Preview }
+/** [NotReady]: created on the Mac, but OpenSpec does not accept the plan yet. */
+internal enum class HandoffStage { Form, Preview, NotReady }
 
 /**
  * Everything the handoff form has typed or fetched. It lives beside [StudioCanvasState]
@@ -88,8 +90,13 @@ internal class StudioHandoffState(val brief: GenBlock.Brief) {
     var newName by mutableStateOf("")
     var filter by mutableStateOf("")
     var change by mutableStateOf(StudioControlJson.suggestChange(brief.change ?: brief.title))
+    /** The Mac can set up a selected brief. Null until it answered. */
+    var supported by mutableStateOf<Boolean?>(null)
     var stage by mutableStateOf(HandoffStage.Form)
     var preview by mutableStateOf<HandoffPreview?>(null)
+    /** The owner agreed to the corrections of [preview]. A new preview asks again. */
+    var accepted by mutableStateOf(false)
+    var result by mutableStateOf<HandoffResult?>(null)
     var busy by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
     /** Set when the Mac answered that the change already exists (412): offer to continue it. */
@@ -98,16 +105,6 @@ internal class StudioHandoffState(val brief: GenBlock.Brief) {
     /** The [reload] generation already fetched; a layout switch must not refetch. */
     var loaded by mutableIntStateOf(-1)
 }
-
-/** The first message offered (never sent) in the new Code session. */
-internal fun codeStarter(change: String): String =
-    tr(
-        "请先阅读 openspec/changes/$change 中的提案和 handoff.json，并检查仓库。如果只有提案或计划不完整，请先补齐设计、包含验收场景的增量规范和带复选框的任务清单。验证 OpenSpec 并确认可执行，完成 Beads 审核后再实现约定范围并测试。仅在范围或权限不明确时询问。",
-        "Read the proposal and handoff.json in openspec/changes/$change and inspect the repository. " +
-            "If this is proposal-only or incomplete, finish the design, delta specs with acceptance scenarios, and tasks.md checkboxes first. " +
-            "Validate OpenSpec, check apply readiness and resolve the Beads review before implementing and testing the agreed scope. " +
-            "Ask only about unclear scope or permissions.",
-    )
 
 private fun handoffError(failure: StudioControlFailure, creating: Boolean, change: String = ""): String =
     handoffMessage(failure, change, creating, continuing = false)
@@ -120,7 +117,8 @@ private fun failureOf(e: Throwable): StudioControlFailure =
  *
  * Choose a repository and a change name, Preview (asks the computer what it would create
  * and writes nothing), then Create and open (the only step that writes), which switches the
- * session to the new worktree and offers a starter message in the composer.
+ * session to the new worktree and offers a starter message in the composer. A brief with gaps
+ * stops at the preview, and one OpenSpec rejects stops after creating; neither is called ready.
  *
  * Cover screen: a full-height sheet around [StudioHandoffFlow]. Unfolded, the canvas pane
  * draws the same flow (see `StudioCanvasPane`).
@@ -163,7 +161,6 @@ internal fun ColumnScope.StudioHandoffFlow(
     footerPadding: PaddingValues,
     fillBody: Boolean,
 ) {
-    val context = LocalContext.current
     val app = remember(session) { session.getApplication<android.app.Application>() }
     val brief = state.brief
 
@@ -175,16 +172,19 @@ internal fun ColumnScope.StudioHandoffFlow(
         val saved = state.profile ?: loadStudioProfile(app)
         state.profile = saved
         if (saved == null) { state.reposFailed = true; state.loaded = generation; return@LaunchedEffect }
-        val loaded = runCatching { StudioControl(saved.api()).repositories() }.getOrNull()
+        val control = StudioControl(saved.api())
+        val capable = runCatching { control.capabilities().brief }.getOrNull()
+        val loaded = capable?.let { runCatching { control.repositories() }.getOrNull() }
         // A fold mid-fetch cancels this effect (runCatching swallows that); leave it for the next one.
         currentCoroutineContext().ensureActive()
         state.loaded = generation
         if (loaded == null) { state.reposFailed = true; return@LaunchedEffect }
+        state.supported = capable
         state.repos = loaded
         // Preselect the brief's repository once, unless the user already chose.
         if (state.selected == null && state.newName.isEmpty()) {
             val wanted = brief.repo?.trim().orEmpty()
-            val match = loaded.firstOrNull { it.name.equals(wanted, ignoreCase = true) }
+            val match = resolveRepository(wanted, loaded)
             when {
                 match != null -> { state.newRepo = false; state.selected = match.name }
                 wanted.isNotEmpty() && StudioControlJson.validRepo(wanted) -> { state.newRepo = true; state.newName = wanted }
@@ -214,7 +214,8 @@ internal fun ColumnScope.StudioHandoffFlow(
         // sheet and pane, which must not cancel the preview.
         session.viewModelScope.launch {
             try {
-                state.preview = StudioControl(saved.api()).preview(source, repoName, change, newRepo)
+                state.accepted = false
+                state.preview = StudioControl(saved.api()).preview(source, brief.fingerprint, repoName, change, newRepo)
                 state.stage = HandoffStage.Preview
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -227,9 +228,23 @@ internal fun ColumnScope.StudioHandoffFlow(
         }
     }
 
+    // Switches to the prepared worktree and leaves [draft] in its composer, unsent.
+    suspend fun open(saved: StudioProfile, result: HandoffResult, draft: String) {
+        val switched = session.switchStudioAwait(StudioProfile(saved.endpoint, saved.token, result.workspaceId))
+        state.busy = false
+        if (!switched) {
+            state.error = tr("已在电脑上创建 ${result.branch}，但没能切换过去。请从文件夹选择器打开它。",
+                "Created ${result.branch} on your computer, but couldn’t switch to it. Open it from the folder picker.")
+            return
+        }
+        onDismiss()
+        if (session.awaitAttached(result.workspaceId, notSessionId = null) != null) StudioPendingDraft.text.value = draft
+    }
+
     fun create() {
         val saved = state.profile ?: return
         val plan = state.preview ?: return
+        val nonce = plan.nonce ?: return
         state.error = null
         if (System.currentTimeMillis() >= plan.expiresAtMs) {
             state.stage = HandoffStage.Form
@@ -238,12 +253,14 @@ internal fun ColumnScope.StudioHandoffFlow(
             return
         }
         if (session.isTurnRunning()) { state.error = handoffError(StudioControlFailure.Busy, true); return }
+        val corrections = plan.corrections.filter { it.accept }
+        if (corrections.isNotEmpty() && !state.accepted) return
         state.busy = true
         val changeName = state.change
         // The view model's scope: switching engines may tear this sheet down mid-way.
         session.viewModelScope.launch {
             val result = try {
-                StudioControl(saved.api()).prepare(plan.nonce)
+                StudioControl(saved.api()).prepare(nonce, corrections)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 state.busy = false
@@ -252,25 +269,47 @@ internal fun ColumnScope.StudioHandoffFlow(
                 state.error = handoffError(failureOf(e), creating = true)
                 return@launch
             }
-            val switched = session.switchStudioAwait(StudioProfile(saved.endpoint, saved.token, result.workspaceId))
-            state.busy = false
-            if (!switched) {
-                state.error = tr("已在电脑上创建 ${result.branch}，但没能切换过去。请从文件夹选择器打开它。",
-                    "Created ${result.branch} on your computer, but couldn’t switch to it. Open it from the folder picker.")
+            if (result.problems != null) {
+                // Not ready: the owner reads why before anything opens.
+                state.result = result
+                state.stage = HandoffStage.NotReady
+                state.busy = false
                 return@launch
             }
-            onDismiss()
-            if (session.awaitAttached(result.workspaceId, notSessionId = null) != null) {
-                StudioPendingDraft.text.value = codeStarter(changeName)
-            }
+            open(saved, result, codeStarter(changeName))
         }
+    }
+
+    fun openToRepair() {
+        val saved = state.profile ?: return
+        val result = state.result ?: return
+        state.error = null
+        state.busy = true
+        val draft = codeRepairStarter(state.change, result.problems.orEmpty())
+        session.viewModelScope.launch { open(saved, result, draft) }
+    }
+
+    fun askForRewrite(diagnostics: List<HandoffDiagnostic>) {
+        StudioPendingDraft.text.value = briefRewriteDraft(brief.title, brief.change, diagnostics)
+        onDismiss()
     }
 
     val palette = PiTheme.palette
     val stage = state.stage
+    val blocked = stage == HandoffStage.Preview && state.preview?.nonce == null
+    val needsAcceptance = stage == HandoffStage.Preview && !state.accepted && state.preview?.corrections.orEmpty().any { it.accept }
     StudioCanvasHeader(
-        title = if (stage == HandoffStage.Form) tr("设置这个变更", "Set up this change") else tr("检查将要创建的内容", "Check what will be created"),
-        subtitle = tr("点“创建并打开”之前，什么都不会写入。", "Nothing is written until you tap Create and open."),
+        title = when {
+            stage == HandoffStage.Form -> tr("设置这个变更", "Set up this change")
+            stage == HandoffStage.NotReady -> tr("已创建，但还不能开始", "Created, but not ready")
+            blocked -> tr("这份计划还不完整", "This plan isn’t complete")
+            else -> tr("检查将要创建的内容", "Check what will be created")
+        },
+        subtitle = when {
+            stage == HandoffStage.NotReady -> tr("文件已保留，还没有开始任何工作。", "The files are kept. No work has started.")
+            blocked -> tr("什么都没有创建。", "Nothing was created.")
+            else -> tr("点“创建并打开”之前，什么都不会写入。", "Nothing is written until you tap Create and open.")
+        },
         onBack = if (stage == HandoffStage.Preview) ({ state.stage = HandoffStage.Form; state.error = null }) else null,
         backLabel = tr("返回修改", "Back to edit"),
         onClose = { if (!state.busy) close() },
@@ -289,9 +328,25 @@ internal fun ColumnScope.StudioHandoffFlow(
     ) {
         BriefSummary(brief)
         val plan = state.preview
-        if (stage == HandoffStage.Preview && plan != null) {
-            PreviewDetails(plan, repoName, state.newRepo, context)
+        val result = state.result
+        if (stage == HandoffStage.NotReady && result != null) {
+            HandoffProblems(
+                tr("OpenSpec 报告的问题", "What OpenSpec reported"),
+                result.problems.orEmpty(),
+                tr("打开后会在输入框里放一条修正计划的消息，由你决定是否发送。审核任务仍会阻止实现。",
+                    "Opening it puts a message about correcting the plan in the composer, for you to send. The review task still blocks implementation."),
+            )
+        } else if (stage == HandoffStage.Preview && plan != null) {
+            HandoffReview(plan, repoName, state.newRepo, state.accepted, { state.accepted = it }, enabled = !busy)
         } else {
+            if (state.supported == false) {
+                Text(
+                    tr("这台电脑上的 Pi 服务还不能核对简报。请先更新它，再设置这个变更。",
+                        "The Pi service on this computer can’t check briefs yet. Update it, then set up this change."),
+                    style = PiType.body,
+                    color = palette.error,
+                )
+            }
             RepositoryPicker(
                 repos = state.repos,
                 failed = state.reposFailed,
@@ -308,17 +363,28 @@ internal fun ColumnScope.StudioHandoffFlow(
                 enabled = !busy,
                 onRetry = { state.reload++ },
             )
+            val named = brief.repo
+            if (!state.newRepo && named != null && state.repos?.let { resolveRepository(named, it) == null } == true) {
+                Text(
+                    tr("简报写的是“$named”，它不是这台电脑上的项目。请选择这个计划属于哪里。",
+                        "The brief names “$named”, which is not a project on this computer. Choose where this plan belongs."),
+                    style = PiType.caption,
+                    color = palette.warning,
+                )
+            }
             PiTextField(
                 value = state.change,
                 onValueChange = { state.change = it.trim().lowercase(); state.error = null },
                 label = tr("变更名称", "Change name"),
                 placeholder = "add-offline-search",
-                supporting = if (state.change.isEmpty() || changeOk) {
+                supporting = if (changeOk && brief.change != null && brief.change != state.change) {
+                    renamedChange(brief.change)
+                } else if (state.change.isEmpty() || changeOk) {
                     tr("用作分支 feat/<名称> 和 OpenSpec 变更。小写字母、数字和短横线。",
                         "Used for the branch feat/<name> and the OpenSpec change. Lowercase letters, numbers and dashes.")
                 } else {
-                    tr("以小写字母开头，2 到 48 个字符，只用小写字母、数字和短横线。",
-                        "Start with a lowercase letter; 2 to 48 characters of lowercase letters, numbers and dashes.")
+                    tr("以小写字母开头，2 到 48 个字符，只用小写字母、数字和单个短横线，不能以短横线结尾。",
+                        "Start with a lowercase letter; 2 to 48 characters of lowercase letters, numbers and single dashes, not ending in a dash.")
                 },
                 isError = state.change.isNotEmpty() && !changeOk,
                 enabled = !busy,
@@ -349,31 +415,58 @@ internal fun ColumnScope.StudioHandoffFlow(
         horizontalArrangement = Arrangement.spacedBy(PiSpacing.blockGap),
     ) {
         Text(
-            if (stage == HandoffStage.Preview) tr("会在电脑上创建文件", "Creates files on your computer") else tr("预览不会写入任何东西", "Preview writes nothing"),
+            when {
+                blocked || stage == HandoffStage.NotReady -> tr("消息不会自动发送", "The message is not sent for you")
+                needsAcceptance -> tr("请先打开“使用这些名称”", "Turn on “Use these names” first")
+                stage == HandoffStage.Preview -> tr("会在电脑上创建文件", "Creates files on your computer")
+                else -> tr("预览不会写入任何东西", "Preview writes nothing")
+            },
             modifier = Modifier.weight(1f),
             style = PiType.caption,
             color = palette.muted,
         )
         if (busy) PiSpinner()
-        if (stage == HandoffStage.Form) {
-            PiPrimaryButton(
+        val diagnostics = state.preview?.diagnostics.orEmpty()
+        when {
+            stage == HandoffStage.Form -> PiPrimaryButton(
                 tr("预览", "Preview"),
                 { requestPreview() },
                 modifier = Modifier.heightIn(min = 48.dp),
-                enabled = !busy && state.profile != null && repoOk && changeOk,
+                enabled = !busy && state.supported == true && repoOk && changeOk,
                 leadingIcon = PiIcons.Visibility,
             )
-        } else {
-            PiPrimaryButton(
+            stage == HandoffStage.NotReady -> PiPrimaryButton(
+                tr("打开并修正", "Open to correct it"),
+                { openToRepair() },
+                modifier = Modifier.heightIn(min = 48.dp),
+                enabled = !busy,
+                leadingIcon = PiIcons.Code,
+            )
+            blocked -> if (canAskForRewrite(diagnostics)) PiPrimaryButton(
+                tr("请 Pi 补全", "Ask Pi to complete it"),
+                { askForRewrite(diagnostics) },
+                modifier = Modifier.heightIn(min = 48.dp),
+                leadingIcon = PiIcons.Edit,
+            )
+            else -> PiPrimaryButton(
                 tr("创建并打开", "Create and open"),
                 { create() },
                 modifier = Modifier.heightIn(min = 48.dp),
-                enabled = !busy && state.preview != null,
+                enabled = !busy && !needsAcceptance,
                 leadingIcon = PiIcons.Code,
             )
         }
     }
 }
+
+/** Why the change name is not the brief's own. */
+private fun renamedChange(original: String): String =
+    if (original.length > StudioControlJson.CHANGE_MAX) {
+        tr("简报里的名称“$original”有 ${original.length} 个字符，最多 ${StudioControlJson.CHANGE_MAX} 个。预览后请确认新名称。",
+            "The brief’s name “$original” has ${original.length} characters; at most ${StudioControlJson.CHANGE_MAX} are allowed. You accept the new name after the preview.")
+    } else {
+        tr("简报里的名称是“$original”。预览后请确认新名称。", "The brief calls it “$original”. You accept the new name after the preview.")
+    }
 
 @Composable
 private fun BriefSummary(brief: GenBlock.Brief) {
@@ -560,11 +653,85 @@ private fun RepositoryPicker(
     }
 }
 
+/** What the Mac says about the brief: what is missing, or where it goes and every file as it will be written. */
 @Composable
-private fun PreviewDetails(plan: HandoffPreview, repo: String, newRepo: Boolean, context: android.content.Context) {
+internal fun HandoffReview(
+    plan: HandoffPreview,
+    repo: String,
+    newRepo: Boolean,
+    accepted: Boolean,
+    onAccepted: (Boolean) -> Unit,
+    enabled: Boolean,
+) {
     val palette = PiTheme.palette
+    if (plan.nonce == null) {
+        HandoffProblems(
+            tr("还需要补充", "Still needed"),
+            plan.diagnostics.map(::handoffDiagnosticText),
+            if (canAskForRewrite(plan.diagnostics)) tr("可以让 Pi 重写这份简报。消息会先放进输入框，由你发送。",
+                "Pi can write the brief again. The message goes into the composer first, for you to send.") else null,
+        )
+        return
+    }
+    val context = LocalContext.current
     val until = remember(plan.expiresAtMs) {
         android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(plan.expiresAtMs))
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PiIcon(PiIcons.CheckCircle, size = PiIconSize.Inline, tint = palette.success)
+        Text(tr("计划完整。创建后会用 OpenSpec 验证。", "The plan is complete. OpenSpec checks it once it is created."),
+            style = PiType.body, color = palette.text)
+    }
+    if (plan.corrections.isNotEmpty()) {
+        PiSectionHeader(tr("与简报不同", "Different from the brief"))
+        PiCard(Modifier.fillMaxWidth(), containerColor = PiSheetChromeMetrics.sheetCardBg, contentPadding = PaddingValues(0.dp)) {
+            Column {
+                plan.corrections.forEach { HandoffCorrectionRow(it) }
+                if (plan.corrections.any { it.accept }) {
+                    PiSwitchRow(
+                        title = tr("使用这些名称", "Use these names"),
+                        supporting = tr("计划的内容不变。", "The plan itself stays the same."),
+                        checked = accepted,
+                        onCheckedChange = onAccepted,
+                        enabled = enabled,
+                    )
+                }
+            }
+        }
+    }
+    PiSectionHeader(tr("文件", "Files"), count = plan.artifacts.size.toString())
+    Text(
+        tr("点开可以阅读将写入的内容。请检查其中是否有隐私信息。", "Tap a file to read what will be written. Check it for anything private."),
+        style = PiType.caption,
+        color = palette.muted,
+    )
+    var reading by remember(plan.nonce) { mutableStateOf<String?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(PiCardGroupMetrics.itemGap)) {
+        plan.artifacts.forEachIndexed { index, file ->
+            val open = reading == file.path
+            PiCardGroupRow(
+                position = PiCardGroupPosition.of(index, plan.artifacts.size),
+                onClick = { reading = if (open) null else file.path },
+                containerColor = PiSheetChromeMetrics.sheetCardBg,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 28.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        PiIcon(PiIcons.FileText, size = PiIconSize.Inline, tint = palette.muted)
+                        // The folder is the same for every file; the name is what tells them apart.
+                        Text(file.path.substringAfter("openspec/changes/").substringAfter('/'), Modifier.weight(1f),
+                            style = PiType.monoSmall, color = palette.text, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                        PiIcon(if (open) PiIcons.ExpandLess else PiIcons.ExpandMore, size = PiIconSize.Inline, tint = palette.muted,
+                            contentDescription = if (open) tr("收起", "Hide") else tr("阅读", "Read"))
+                    }
+                    if (open) SelectionContainer { Text(file.body.trim(), style = PiType.monoSmall, color = palette.text) }
+                }
+            }
+        }
     }
     PiSectionHeader(tr("会去哪里", "Where it goes"))
     val rows = buildList<Triple<ImageVector, String, String>> {
@@ -580,31 +747,43 @@ private fun PreviewDetails(plan: HandoffPreview, repo: String, newRepo: Boolean,
             tr("将创建", "will create")))
     }
     PreviewGroup(rows)
-    PiSectionHeader(tr("文件", "Files"), count = plan.files.size.toString())
-    PreviewGroup(plan.files.map { Triple(PiIcons.FileText, it, tr("将创建", "will create")) })
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PiIcon(PiIcons.Schedule, size = PiIconSize.Inline, tint = palette.muted)
         Text(tr("此预览在 $until 前有效。", "This preview is valid until $until."), style = PiType.caption, color = palette.muted)
     }
-    if (plan.brief.isNotBlank()) {
-        var open by remember(plan.nonce) { mutableStateOf(false) }
-        PiTextAction(
-            if (open) tr("收起计划", "Hide the plan") else tr("查看将写入的计划", "Show the plan to be written"),
-            { open = !open },
-            leadingIcon = if (open) PiIcons.ExpandLess else PiIcons.ExpandMore,
+}
+
+/** The brief's own identifier above the one that will be used. */
+@Composable
+private fun HandoffCorrectionRow(correction: HandoffCorrection) {
+    val palette = PiTheme.palette
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(handoffFieldLabel(correction.field), style = PiType.label, color = palette.muted)
+        Text(
+            correction.from?.let { tr("简报：$it", "Brief: $it") } ?: tr("简报没有写明", "Not named in the brief"),
+            style = PiType.monoSmall,
+            color = palette.muted,
         )
-        if (open) {
-            Text(
-                tr("请检查其中是否有隐私信息。", "Check it for anything private before you create."),
-                style = PiType.caption,
-                color = palette.muted,
-            )
-            PiCard(Modifier.fillMaxWidth(), containerColor = PiSheetChromeMetrics.sheetCardBg,
-                contentPadding = PaddingValues(PiSpacing.cardPadding)) {
-                SelectionContainer { Text(plan.brief, style = PiType.monoSmall, color = palette.text) }
+        Text(tr("使用：${correction.to}", "Used: ${correction.to}"), style = PiType.monoSmall, color = palette.text)
+    }
+}
+
+/** A list of things that stand in the way, each on its own line. */
+@Composable
+private fun HandoffProblems(title: String, problems: List<String>, note: String?) {
+    val palette = PiTheme.palette
+    PiSectionHeader(title, count = problems.size.toString())
+    PiCard(Modifier.fillMaxWidth(), containerColor = PiSheetChromeMetrics.sheetCardBg, contentPadding = PaddingValues(PiSpacing.cardPadding)) {
+        Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            problems.forEach {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PiIcon(PiIcons.Error, size = PiIconSize.Inline, tint = palette.error)
+                    Text(it, Modifier.weight(1f), style = PiType.body, color = palette.text)
+                }
             }
         }
     }
+    note?.let { Text(it, style = PiType.caption, color = palette.muted) }
 }
 
 @Composable
