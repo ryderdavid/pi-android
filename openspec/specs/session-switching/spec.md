@@ -1,0 +1,50 @@
+# session-switching Specification
+
+## Purpose
+
+Defines what may carry over when the owner moves from one conversation to another.
+
+## Requirements
+
+### Requirement: A conversation is not changed by one that was left
+The result or failure of a request made in a conversation the owner has left SHALL NOT change the conversation on screen or be reported over it.
+
+#### Scenario: Late new chat
+- **WHEN** the owner asks for a new chat, opens another conversation, and the answer to the new chat arrives afterwards
+- **THEN** the conversation on screen keeps its messages and its session
+
+#### Scenario: Connection closed meanwhile
+- **WHEN** the connection of the conversation that was left closes with a request waiting
+- **THEN** no error about it is shown
+
+#### Scenario: Coming back
+- **WHEN** the owner returns to a conversation whose connection was kept
+- **THEN** requests made in it work and report as usual
+
+### Requirement: A new chat that fails says so plainly
+If a new chat cannot open because the connection was lost, the app SHALL say that and SHALL NOT show an internal command name.
+
+#### Scenario: Connection lost
+- **WHEN** the connection drops while a new chat is opening and the owner has not moved elsewhere
+- **THEN** the previous chat returns with a plain message
+
+### Requirement: A new chat in Scratch is empty
+Starting a new chat in Scratch SHALL open an empty session, whatever Scratch held before.
+
+#### Scenario: Scratch has history
+- **WHEN** the owner starts a new chat in Scratch from another project
+- **THEN** the chat has none of the earlier Scratch messages, and they are not added to
+
+### Requirement: Closing a connection is safe
+Closing a connection with a request waiting SHALL NOT end the app.
+
+#### Scenario: Process ends while the app closes it
+- **WHEN** the connection ends by itself at the moment the app closes it
+- **THEN** the waiting request fails once and the app keeps running
+
+### Requirement: A Mac session uses its own folder
+In a Mac session, the unsaved chat SHALL be listed under that session's project, and a fork SHALL be created in that project.
+
+#### Scenario: Unsaved chat
+- **WHEN** the owner starts a chat in a Mac project and opens the Sessions drawer before sending anything
+- **THEN** the chat is listed under that project

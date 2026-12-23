@@ -156,6 +156,10 @@ With the owner's approval (2026-12-18), `rollout.sh retire --legacy` stopped rol
 
 `com.pi.remote-daemon.roll45` on 4194 runs `releases/8d65d1aca1a5`. Backup: `config.before45.json`. It adds `POST /api/v1/attachments`: files attached on the phone in a Mac session are stored in `~/.pi/attachments/<date>-<id>/`, at most 2 GB each (`maxAttachmentBytes`, `attachmentsRoot` in the daemon config), and are never cleaned up automatically because conversations refer to them. The same release turns on automatic Idea mode (`ideaClassifier`; set it to `off` to stop sending messages to the decision model). Build 61 (0.4.3-studio.39, target 36) uploads files and is installed on the Fold8 over build 60 with its data kept. A 5 MB upload through the tailnet address was compared byte for byte.
 
+### New chat fixes: build 63 (2026-12-22)
+
+Build 63 (0.4.3-studio.41, target 36) is installed on the Fold8 over build 62 with its data kept. App only; the daemon is unchanged. A late answer no longer reaches a chat the owner moved to, a new chat in Scratch asks for an empty session, unsaved Mac chats are listed under their project, and closing a connection with one request waiting no longer crashes the app. `FreshChatLiveTest` covers these against `idea-lab.ts`, whose sessions take six seconds to give way after a message containing "slow".
+
 ### Deploy the daemon from a release
 
 The daemon reads files from its own tree every time it starts a Pi session: `app/src/main/assets/guest/sdk-host/host.bundle.mjs`, `pi-remote-daemon/src/idea-extension.mjs` (with `app/src/main/assets/pi-extensions/pi-android-bridge/idea.ts`), `docs/design/genui-library/catalog.json` and `pi-remote-daemon/scripts/fastmail-connect.py`. A daemon that runs from a working checkout therefore changes behaviour when someone switches branch or pulls, and every process in the relay chain picks up the same new files. Run launchd jobs from a release instead.
