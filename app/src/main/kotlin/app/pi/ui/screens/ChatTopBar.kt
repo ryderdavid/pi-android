@@ -632,12 +632,16 @@ private fun ChatCommandCenterSheet(
                         modifier = Modifier.weight(1f),
                         onClick = { onAction(ChatAction.OpenTree) },
                     )
-                    QuickTile(
-                        icon = PiIcons.FileText,
-                        label = tr("系统提示词", "System Prompt"),
-                        modifier = Modifier.weight(1f),
-                        onClick = { onAction(ChatAction.ViewSystemPrompt) },
-                    )
+                    if (pinKey != null) {
+                        QuickTile(
+                            icon = if (archived) PiIcons.ArchiveRestore else PiIcons.Archive,
+                            label = if (archived) tr("取消归档", "Unarchive") else tr("归档会话", "Archive chat"),
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                onAction(if (archived) ChatAction.UnarchiveSession else ChatAction.ArchiveSession)
+                            },
+                        )
+                    }
                     QuickTile(
                         icon = PiIcons.Refresh,
                         label = tr("重载扩展", "Reload"),
@@ -755,23 +759,6 @@ private fun ChatCommandCenterSheet(
                         },
                         onClick = { onAction(ChatAction.TogglePinSession) },
                     )
-                    if (archived) {
-                        SheetHairline()
-                        SheetActionRow(
-                            icon = PiIcons.ArchiveRestore,
-                            label = tr("取消归档", "Unarchive session"),
-                            subtitle = tr("放回会话列表", "Return it to the drawer"),
-                            onClick = { onAction(ChatAction.UnarchiveSession) },
-                        )
-                    } else {
-                        SheetHairline()
-                        SheetActionRow(
-                            icon = PiIcons.Archive,
-                            label = tr("归档", "Archive chat"),
-                            subtitle = tr("离开并从列表隐藏，5 秒内可撤销", "Leave and hide it from the drawer; you can undo for 5 seconds"),
-                            onClick = { onAction(ChatAction.ArchiveSession) },
-                        )
-                    }
                 }
                 run {
                     SheetHairline()
@@ -809,6 +796,13 @@ private fun ChatCommandCenterSheet(
                         onClick = { onAction(ChatAction.ContinueChange) },
                     )
                 }
+                SheetHairline()
+                SheetActionRow(
+                    icon = PiIcons.FileText,
+                    label = tr("系统提示词", "System Prompt"),
+                    showChevron = true,
+                    onClick = { onAction(ChatAction.ViewSystemPrompt) },
+                )
                 SheetHairline()
                 SheetActionRow(
                     icon = PiIcons.Compress,
