@@ -93,6 +93,7 @@ internal class LiveBenchStore(private val vm: PiSessionViewModel) {
     private var testsJob: Job? = null
     private val scanned = HashSet<String>()
     private var watchingSurfaces = false
+    private var surfacesFrom: List<Any?> = emptyList()
 
     private class Moment(val transcript: List<TranscriptItem>, val streaming: Boolean, val session: String?, val transport: RemoteTailscaleTransport?)
 
@@ -139,6 +140,7 @@ internal class LiveBenchStore(private val vm: PiSessionViewModel) {
         later = null
         cards = emptyList()
         surfaces = emptyList()
+        surfacesFrom = emptyList()
         signature = emptyList()
         scanned.clear()
     }
@@ -147,7 +149,10 @@ internal class LiveBenchStore(private val vm: PiSessionViewModel) {
         val wanted = LiveBench.wanted(facts, plan, transport?.workspace, surfaces, pinned, streaming)
         val here = surfaces.mapTo(HashSet()) { it.id }
         val gone = cards.mapNotNullTo(HashSet()) { c -> (c as? BenchCard.Surface)?.id?.takeIf { it !in here } }
-        val next = LiveBench.commit(cards, wanted, settle, between, gone)
+        // The first read of the plan takes about a second. Opening before it is back would put the change
+        // under cards it belongs above, so new cards wait for it.
+        val waiting = plan == null && planJob?.isActive == true
+        val next = LiveBench.commit(cards, wanted, settle && !waiting, between && !waiting, gone)
         if (next != cards) cards = next
     }
 
@@ -172,11 +177,18 @@ internal class LiveBenchStore(private val vm: PiSessionViewModel) {
     private fun readSurfaces(items: List<TranscriptItem>) {
         if (!watchingSurfaces) return
         val view = vm.a2ui.view.value
+        // Runs on every streamed chunk: nothing here can change unless one of these did.
+        val asked = items.lastOrNull(::fromOwner)?.key
+        val now = listOf(view.fold, view.receipts, asked)
+        if (surfacesFrom.size == 3 && surfacesFrom[0] === now[0] && surfacesFrom[1] === now[1] && surfacesFrom[2] == now[2]) return
+        surfacesFrom = now
         val at = items.withIndex().associate { it.value.key to it.index }
-        val turn = items.indexOfLast { it is UserMessage || (it is HookMessage && it.markdown.startsWith("A2UI action: ")) }
+        val turn = items.indexOfLast(::fromOwner)
         val next = view.fold.owners.mapNotNull { (id, fence) -> surface(view, id, (at[fence.substringBeforeLast('#')] ?: -1) > turn) }
         if (next != surfaces) surfaces = next
     }
+
+    private fun fromOwner(item: TranscriptItem) = item is UserMessage || (item is HookMessage && item.markdown.startsWith("A2UI action: "))
 
     private fun surface(view: A2uiStoreView, id: String, latest: Boolean): BenchSurface? {
         if (id in view.fold.deleted || id in view.fold.failed) return null
@@ -203,13 +215,12 @@ internal class LiveBenchStore(private val vm: PiSessionViewModel) {
             if (!first && !turnEnded) delay(PLAN_SETTLE_MS)
             val read = runCatching { withContext(Dispatchers.IO) { BenchPlan.parse(mac.api.plan(mac.workspace)) } }
             if (!currentCoroutineContext().isActive || transport !== mac) return@launch
-            read.onSuccess {
-                plan = it
-                update(settle = !streaming)
-            }.onFailure {
+            planJob = null
+            read.onSuccess { plan = it }.onFailure {
                 // An older Mac service has no such route. Anything else may pass: the next touch asks again.
                 if ((it as? StudioHttpException)?.status == 404) planUnsupported = true
             }
+            update(settle = !streaming)
         }
     }
 

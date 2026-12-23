@@ -8,7 +8,7 @@
 
 **D2. One pure function decides.** `LiveBench.project(...)` takes the transcript, surface view, plan and owner choices and returns the cards. Everything about what shows is unit-tested there; Compose only draws.
 
-**D3. Membership changes only at the edges of an answer.** The set of cards is committed when a turn starts or ends. Between those moments a card's content updates but cards do not enter, leave or reorder, because the chat reflows when the bench opens. Exceptions: an owner action (pin, collapse) and a surface that was deleted.
+**D3. Cards hold still while Pi works.** When a turn starts or ends, the wanted cards are taken as they are. During a turn, cards already shown keep their place and update; new ones join at the end, and only between steps, never while text is arriving. The first draft allowed no change at all during a turn, but a long first turn would then have had no bench for its whole length. New cards wait for a first read of the plan that is under way, so the change card is not added under cards it belongs above. Exceptions: an owner action (pin) and a surface that was deleted.
 
 **D4. When it is worth showing.** Any one of: an active change, a What's next list, a live or unanswered surface, a changed file, or three pages read. A running command alone is not enough, or the bench would open for every short answer.
 

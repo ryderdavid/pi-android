@@ -6,6 +6,8 @@
 //
 // The scripted model answers from the last user message: "move" → a move block for `reader`,
 // "compare" → a comparison block, "update?" → the progress report as taught, and its Proceed names the step it starts (openspec progress-report-card), "archive" → a call to archive_chat (openspec archive-on-mac), "sleep" → a 40 s command (openspec reconnect-running-turn), anything else → one line. It reports whether the Idea prompt was sent.
+// For the live bench (openspec add-live-bench), in `reader`: "bench" → claims an issue, changes files, ticks a task and runs a pretend Gradle test, "stay" → a Shortlist, "next" → lists ready issues, "share" → reads the change whose spec and issues disagree.
+import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
@@ -24,6 +26,73 @@ const code = join(root, 'code'), agentDir = join(root, 'agent'), scratch = join(
 for (const d of [join(code, 'reader'), join(code, 'pi-android'), join(scratch, '.pi'), agentDir, join(root, 'knowledge')]) await mkdir(d, { recursive: true })
 
 const fence = '```'
+
+// `reader` has two OpenSpec changes and its own Beads board: one being worked on, one whose issues were closed too soon.
+const reader = join(code, 'reader')
+const sh = (...args: string[]) => execFileSync(args[0], args.slice(1), { cwd: reader, encoding: 'utf8', env: { ...process.env, BEADS_DIR: '', BD_NON_INTERACTIVE: '1' }, stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+const issues: Record<string, string> = {}
+const lab2 = async (name: string, tasks: string) => {
+  const dir = join(reader, 'openspec', 'changes', name)
+  await mkdir(dir, { recursive: true })
+  await writeFile(join(dir, 'tasks.md'), tasks)
+}
+await lab2('offline-search', `## 1. Search index
+- [x] 1.1 Add the FTS table and its migration
+- [x] 1.2 Fill it from saved articles
+## 2. Search screen
+- [ ] 2.1 Show results as the owner types, newest first, with the matching words marked
+- [ ] 2.2 Say when nothing matches
+- [ ] 2.3 Keep the query when the screen turns
+## 3. Checks
+- [ ] 3.1 Unit tests
+- [ ] 3.2 Try it in airplane mode
+`)
+await lab2('share-sheet', '## 1. Share an article\n- [x] 1.1 Add the button\n- [ ] 1.2 Check it with three apps\n')
+await writeFile(join(reader, 'openspec', 'config.yaml'), 'schema: spec-driven\n')
+// A pretend Gradle: 63 tests over about 25 seconds, reported the way pi-live-tests.init.gradle does.
+await writeFile(join(reader, 'gradlew'), `#!/bin/sh
+emit() { [ -n "$PI_LIVE_TESTS" ] && echo "$1" >> "$PI_LIVE_TESTS"; }
+now() { echo $(($(date +%s) * 1000)); }
+sleep 3; emit "{\\"e\\":\\"start\\",\\"task\\":\\":app:testDebugUnitTest\\",\\"at\\":$(now),\\"total\\":63}"
+i=0; while [ $i -lt 63 ]; do i=$((i+1)); r=SUCCESS; [ $i = 48 ] && r=FAILURE; emit "{\\"e\\":\\"test\\",\\"task\\":\\":app:testDebugUnitTest\\",\\"r\\":\\"$r\\"}"; sleep 0.4; done
+emit "{\\"e\\":\\"end\\",\\"task\\":\\":app:testDebugUnitTest\\",\\"at\\":$(now)}"; echo "63 tests completed, 1 failed"
+`, { mode: 0o755 })
+try {
+  sh('/usr/bin/git', 'init', '-q')
+  sh('bd', 'init', '--prefix', 'demo', '--quiet', '--skip-hooks', '--skip-agents')
+  const add = (type: string, title: string, ...rest: string[]) => sh('bd', 'create', '--silent', `--type=${type}`, `--title=${title}`, ...rest)
+  const search = add('epic', 'offline-search: find saved articles without a connection')
+  for (const [n, t] of [[1, 'Search index'], [2, 'Search screen'], [3, 'Checks']] as const) issues[n] = add('task', `offline-search §${n} ${t}`, `--parent=${search}`)
+  sh('bd', 'close', issues[1])
+  sh('bd', 'close', add('task', 'share-sheet §1 Share an article'))
+  add('bug', 'Bookmarks lose their order after a sync', '--priority=1')
+  add('feature', 'Let the reading width follow the text size')
+} catch (error) { console.error('The lab has no Beads board:', String(error).slice(0, 200)) }
+
+/** Tool calls a word sets off, one after another, then the answer. */
+const call = (name: string, args: object) => ({ name, arguments: JSON.stringify(args) })
+const stay = { version: '1.0', createSurface: { surfaceId: 'stay', catalogId: 'pi.chat/v1', components: [{ id: 'root', component: 'Shortlist', title: 'Where to stay', label: 'Up to, a night', items: { '@path': '/places' }, limit: { '@path': '/limit' }, min: 80, max: 240, step: 5, unit: '€', value: { '@path': '/place' }, submit: { event: { name: 'shortlist.submit', context: {} } } }],
+  dataModel: { limit: 150, place: 'largo', places: [{ id: 'largo', label: 'Casa do Largo', detail: 'Graça, 14 min walk to Alfama', amount: 118 }, { id: 'bica', label: 'Pátio da Bica', detail: 'Bica, on a street with bars', amount: 142 }, { id: 'avenida', label: 'Hotel Avenida Velha e Jardim', detail: 'Avenida, lift and late check-in', amount: 176 }] } } }
+const SCRIPTS: Record<string, { calls: { name: string, arguments: string }[], answer: string }> = {
+  bench: { calls: [
+    call('bash', { command: `bd update ${issues[2] ?? 'demo-0'} --claim` }),
+    call('write', { path: 'src/SearchScreen.kt', content: Array.from({ length: 48 }, (_, i) => `// line ${i + 1}`).join('\n') + '\n' }),
+    call('write', { path: 'src/SearchViewModel.kt', content: Array.from({ length: 21 }, (_, i) => `// line ${i + 1}`).join('\n') + '\n' }),
+    call('bash', { command: "sed -i '' 's/- \\[ \\] 2.1/- [x] 2.1/' openspec/changes/offline-search/tasks.md" }),
+    call('bash', { command: './gradlew :app:testDebugUnitTest' }),
+  ], answer: 'Results now appear as you type, with the matching words marked. One of the 63 tests fails: the query is lost when the screen turns. That is the next task, so I will fix it there.' },
+  next: { calls: [call('bash', { command: 'bd ready' })], answer: 'The bookmark bug matters most: it is the only one that loses something of yours.' },
+  share: { calls: [call('bash', { command: 'cat openspec/changes/share-sheet/tasks.md' })], answer: 'One task is left, but its issue is already closed.' },
+  stay: { calls: [], answer: `I would take Casa do Largo. It is the quietest of the three.\n\n${fence}a2ui\n${JSON.stringify(stay)}\n${fence}\n\nPátio da Bica is closer in, but its street has bars open late.` },
+}
+/** The script the last owner message names, and how many of its calls have run. */
+function scripted(messages: any[]) {
+  const at = messages.findLastIndex(m => m.role === 'user')
+  const said = JSON.stringify(messages[at]?.content ?? '').toLowerCase()
+  // An answered or failed surface names itself; that is not the owner asking for the script again.
+  const word = said.includes('a2ui') ? undefined : Object.keys(SCRIPTS).find(w => said.includes(w))
+  return word ? { ...SCRIPTS[word], ran: messages.slice(at + 1).filter(m => m.role === 'tool').length } : undefined
+}
 const report = /```a2ui\n.*progress\.proceed.*\n```/.exec(baselinePrompt())![0]
 function answer(body: any) {
   const system = (body.messages ?? []).filter((m: any) => m.role === 'system' || m.role === 'developer').map((m: any) => JSON.stringify(m.content)).join('')
@@ -41,10 +110,12 @@ const model = createServer((req, res) => {
   req.on('data', c => raw += c)
   req.on('end', () => {
     const body = JSON.parse(raw || '{}')
-    const content = answer(body)
+    const script = scripted(body.messages ?? [])
+    const content = script?.answer ?? answer(body)
     const last = body.messages?.at(-1)
     const asks = (word: string) => last?.role === 'user' && JSON.stringify(last.content).toLowerCase().includes(word)
-    const call = asks('archive') ? { name: 'archive_chat', arguments: '{}' }
+    const call = script ? script.calls[script.ran]
+      : asks('archive') ? { name: 'archive_chat', arguments: '{}' }
       : asks('sleep') ? { name: 'bash', arguments: JSON.stringify({ command: 'sleep 40; echo slept' }) } : undefined
     res.writeHead(200, { 'content-type': 'text/event-stream' })
     const send = (o: object) => res.write('data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 0, model: 'lab', ...o }) + '\n\n')

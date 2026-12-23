@@ -6,17 +6,20 @@ On a screen wide enough for two panes, the app SHALL show live cards beside the 
 - **WHEN** a session has only plain answers and a single finished command
 - **THEN** no bench is shown and the chat keeps the full width
 #### Scenario: Files changed
-- **WHEN** a turn that changed a file ends
+- **WHEN** Pi has changed a file and the step is over
 - **THEN** the bench opens with the files and their added and removed lines
 #### Scenario: Idea mode off
 - **WHEN** Idea mode is off and the session has changed files
 - **THEN** the bench still shows the running command and the changed files
 
 ### Requirement: Cards hold still while Pi answers
-The set and order of cards SHALL change only when a turn starts or ends, or when the owner acts.
+While a turn runs, cards already shown SHALL keep their place, and new cards SHALL only be added after them and only between steps. Cards SHALL leave or be reordered only when a turn starts or ends, or when the owner acts.
 #### Scenario: New card during a turn
 - **WHEN** a file is first changed in the middle of a turn
-- **THEN** its card appears when the turn ends, and existing cards keep updating in place
+- **THEN** its card is added after the others once the step is over, and existing cards keep updating in place
+#### Scenario: Text arriving
+- **WHEN** an answer's text is streaming
+- **THEN** the bench does not open, close or gain a card
 
 ### Requirement: One place at a time
 A surface on the bench SHALL be replaced in the conversation by a one-line link that brings it into view.
