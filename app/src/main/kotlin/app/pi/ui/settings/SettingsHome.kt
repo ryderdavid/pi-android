@@ -446,6 +446,12 @@ private fun buildCustomSearchEntries(): List<CustomSearchEntry> = listOf(
         keywords = "archive archived unarchive auto-archive autoarchive old sessions hide drawer 归档 自动归档 已归档 取消归档 旧会话 隐藏",
     ),
     CustomSearchEntry(
+        routeKey = CHAT_NOTIFICATIONS_SEARCH_KEY,
+        title = tr("会话通知", "Chat notifications"),
+        subtitle = tr("会话需要你、出错或完成时通知", "When a chat needs you, fails or finishes"),
+        keywords = "notification notify alert push sound attention unread battery 通知 提醒 声音 未读 电池",
+    ),
+    CustomSearchEntry(
         routeKey = "hub:licenses",
         title = tr("开源许可", "Open Source Licenses"),
         subtitle = tr("查看第三方组件与协议声明", "View third-party dependency license notices"),

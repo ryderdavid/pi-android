@@ -1,0 +1,80 @@
+package app.pi.studio.attention
+
+import app.pi.session.SessionSummary
+import java.io.File
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
+
+/** Why a chat needs the owner, most urgent first (openspec chat-attention D1). */
+internal enum class AttentionKind(val wire: String) {
+    /** A turn is stopped until the owner answers. */
+    Question("question"),
+    /** The turn ended by asking something. */
+    Answer("answer"),
+    Failed("failed"),
+    /** A reply nobody has read. */
+    Done("done");
+
+    val needsOwner: Boolean get() = this == Question || this == Answer
+}
+
+internal data class ChatAttention(
+    /** The chat's record key, the same one archives and pins use. */
+    val id: String,
+    val kind: AttentionKind,
+    /** On the Mac's clock. With [id] it names this occurrence. */
+    val at: Long,
+    val name: String?,
+    val text: String,
+    val workspaceId: String,
+    /** The conversation file as the Mac names it. */
+    val sessionFile: String,
+) {
+    val key: String get() = "$id:$at:${kind.wire}"
+
+    /** A drawer row for a chat that is not in the session list yet. */
+    fun row(file: File = File(sessionFile)) = SessionSummary(
+        file = file, id = id, cwd = "", cwdShort = "", pathShort = sessionFile, startedAt = at, lastActivityAt = at,
+        name = null, firstMessage = name.orEmpty(), messageCount = 0, parentSession = null,
+    )
+}
+
+internal object AttentionRules {
+    /** How many unread replies the drawer's top section lists; the rest are only marked on their rows. */
+    const val SHOWN_REPLIES = 5
+    /** What waited longer than this is shown in the drawer but no longer worth a notification. */
+    const val NOTIFY_WITHIN_MS = 24L * 60 * 60 * 1000
+
+    fun parse(list: JsonObject): List<ChatAttention> = (list["items"] as? JsonArray).orEmpty().mapNotNull { e ->
+        val o = e as? JsonObject ?: return@mapNotNull null
+        fun text(key: String) = (o[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+        ChatAttention(
+            id = text("id") ?: return@mapNotNull null,
+            // A kind from a newer Mac is skipped rather than guessed at.
+            kind = AttentionKind.entries.firstOrNull { it.wire == text("kind") } ?: return@mapNotNull null,
+            at = (o["at"] as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null,
+            name = text("name")?.takeIf { it.isNotBlank() },
+            text = text("text").orEmpty(),
+            workspaceId = text("workspaceId") ?: return@mapNotNull null,
+            sessionFile = text("sessionFile") ?: return@mapNotNull null,
+        )
+    }
+
+    /** What is shown: not the chat on screen, archived chats only for a question (D9), most urgent first. */
+    fun shown(items: List<ChatAttention>, onScreen: String?, archived: Set<String>): List<ChatAttention> = items
+        .filter { it.id != onScreen && (it.kind == AttentionKind.Question || it.id !in archived) }
+        .sortedWith(compareBy<ChatAttention> { it.kind }.thenByDescending { it.at })
+
+    /** The drawer's top section: everything that needs the owner and the latest unread replies. */
+    fun section(shown: List<ChatAttention>): List<ChatAttention> {
+        val (replies, urgent) = shown.partition { it.kind == AttentionKind.Done }
+        return urgent + replies.take(SHOWN_REPLIES)
+    }
+
+    /** What to raise now (D7). [raised] holds the keys already dealt with. [now] is on the Mac's clock. */
+    fun toNotify(shown: List<ChatAttention>, raised: Set<String>, foreground: Boolean, now: Long): List<ChatAttention> =
+        shown.filter { it.key !in raised && (it.kind != AttentionKind.Done || !foreground) && now - it.at < NOTIFY_WITHIN_MS }
+}

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pi.i18n.tr
 import app.pi.session.list.formatSessionDate
+import app.pi.studio.attention.AttentionKind
 import app.pi.ui.components.PiCardGroupPosition
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcon
@@ -72,6 +73,9 @@ internal sealed interface SlimRowChip {
 
     /** The session open in chat. */
     data object Active : SlimRowChip
+
+    /** Why the session needs the owner (openspec chat-attention D1). */
+    data class Attention(val kind: AttentionKind) : SlimRowChip
 
     /** Why the row is archived: `Archived`, `Auto > 30d`, `Project archived`. */
     data class Archive(val label: String) : SlimRowChip
@@ -108,13 +112,17 @@ internal fun slimRowChips(
     running: Boolean,
     archiveLabel: String? = null,
     forkLabel: String? = null,
+    attention: AttentionKind? = null,
 ): List<SlimRowChip> = buildList {
     if (slimRowShowsProjectChip(context) && project != null && project.label.isNotBlank()) {
         add(SlimRowChip.Project(project.label, project.scratch))
         if (project.unavailable) add(SlimRowChip.Unavailable)
     }
     when {
+        // A turn stopped on a question still counts as running; the question is what matters.
+        attention == AttentionKind.Question -> add(SlimRowChip.Attention(attention))
         running -> add(SlimRowChip.Replying)
+        attention != null -> add(SlimRowChip.Attention(attention))
         active -> add(SlimRowChip.Active)
     }
     if (!archiveLabel.isNullOrBlank()) add(SlimRowChip.Archive(archiveLabel))
@@ -250,6 +258,8 @@ internal fun SlimSessionRow(
     named: Boolean = false,
     tree: SlimRowTree? = null,
     detail: String? = null,
+    /** What the chat asked or last said, in plain text. */
+    note: String? = null,
     trailingMenu: @Composable () -> Unit = {},
 ) {
     val palette = PiTheme.palette
@@ -299,7 +309,7 @@ internal fun SlimSessionRow(
                         style = PiType.rowTitle.copy(
                             fontSize = 14.sp,
                             lineHeight = 20.sp,
-                            fontWeight = if (active || named) FontWeight.SemiBold else FontWeight.Medium,
+                            fontWeight = if (active || named || chips.any { it is SlimRowChip.Attention }) FontWeight.SemiBold else FontWeight.Medium,
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -353,6 +363,16 @@ internal fun SlimSessionRow(
                     softWrap = false,
                 )
             }
+            if (!note.isNullOrBlank()) {
+                Text(
+                    text = note,
+                    modifier = Modifier.testTag(SlimRowTags.NOTE),
+                    style = PiType.caption,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (!detail.isNullOrBlank()) {
                 Text(
                     text = detail,
@@ -397,6 +417,8 @@ internal object SlimRowTags {
     const val AGE = "slim-row-age"
     const val COUNT = "slim-row-count"
     const val PROJECT = "slim-row-project"
+    const val NOTE = "slim-row-note"
+    const val ATTENTION = "slim-row-attention"
     const val MORE = "slim-row-more"
     const val UNPIN = "slim-row-unpin"
 }
@@ -454,6 +476,7 @@ private fun SlimChip(chip: SlimRowChip, modifier: Modifier = Modifier) {
             maxLines = 1,
             softWrap = false,
         )
+        is SlimRowChip.Attention -> AttentionPill(chip.kind, modifier.testTag(SlimRowTags.ATTENTION))
         is SlimRowChip.Archive -> SessionArchivePill(chip.label, modifier)
         is SlimRowChip.Fork -> SlimChipShell(
             text = chip.label,

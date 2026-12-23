@@ -86,12 +86,14 @@ internal fun ChatMessagesScreen(
     val autoResize = remember(store, freshness) { autoResizeSetting?.boolIn(store, true) ?: true }
     val blockImages = remember(store, freshness) { blockImagesSetting?.boolIn(store, false) ?: false }
 
+    val paired = remember(context) { app.pi.studio.StudioSettings(context).paired }
     LaunchedEffect(highlightKey) {
         val targetIndex = when (highlightKey) {
             "steeringMode", "followUpMode" -> 0
             "treeFilterMode", "app.sessions.resumeLast" -> 1
             SESSION_ARCHIVE_SEARCH_KEY -> 2
-            "images.autoResize", "images.blockImages" -> 3
+            CHAT_NOTIFICATIONS_SEARCH_KEY -> if (paired) 3 else -1
+            "images.autoResize", "images.blockImages" -> if (paired) 4 else 3
             else -> -1
         }
         if (targetIndex >= 0) listState.animateScrollToItem(targetIndex)
@@ -266,7 +268,10 @@ internal fun ChatMessagesScreen(
                 }
             }
 
-            // 4. 图片处理
+            // 4. Notifications of chats on the Mac; nothing to set up without a pairing.
+            if (paired) item(key = "chat-notifications", contentType = "settings_section") { ChatNotificationsSection() }
+
+            // 5. 图片处理
             item(key = "images", contentType = "settings_section") {
                 Column(verticalArrangement = Arrangement.spacedBy(PiSettingsMetrics.groupHeaderGap)) {
                     PiSettingsSectionHeader(tr("图片处理", "Images"))

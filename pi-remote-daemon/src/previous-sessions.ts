@@ -9,7 +9,9 @@ const missing=()=>Object.assign(Error('Previous session unavailable'),{statusCod
 
 // Only for a rolling upgrade on this Mac. Accept no destination from a client.
 // Already-authenticated callers may reattach but cannot spawn old hosts.
-export type LiveSession = {sessionId:string,workspaceId:string,sessionFile:string|null,running:boolean,terminals:number,attached:boolean,idleMs:number}
+export type LiveSession = {sessionId:string,workspaceId:string,sessionFile:string|null,running:boolean,terminals:number,attached:boolean,idleMs:number,
+  /** The question a turn is stopped on. Absent from a daemon that does not track it. */
+  asking?:{title:string,at:number}|null,sessionName?:string|null}
 
 export class PreviousSessions {
   private readonly pid:number

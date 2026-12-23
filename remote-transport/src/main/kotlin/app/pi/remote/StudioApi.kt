@@ -113,6 +113,12 @@ class StudioApi internal constructor(
     /** Applies [ops]; one already applied is skipped, so a retry is safe. */
     fun changeLibrary(ops: JsonArray): JsonObject = execute(request("api","v1","library")
         .post(buildJsonObject { put("ops", ops) }.toString().toRequestBody("application/json".toMediaType())))
+    /** The owner has seen what [id] had to say up to [at], a time from the Mac (openspec chat-attention D5). */
+    fun attentionSeen(id: String, at: Long) {
+        execute(request("api","v1","attention","seen").post(buildJsonObject { put("id",id); put("at",at) }
+            .toString().toRequestBody("application/json".toMediaType())))
+    }
+    internal fun attentionSocket() = request("ws","v1","attention").build()
     /** Progress on a project's OpenSpec changes and Beads issues. 404 from a daemon that has no such route. */
     fun plan(workspace: String): JsonObject = execute(request("api","v1","workspaces",workspace,"plan"))
     /** `{chats}`: per change with open tasks, the chats that worked on it. 404 from a daemon without the route. */

@@ -1,5 +1,8 @@
 package app.pi.ui.screens
 
+import app.pi.studio.attention.AttentionKind
+import app.pi.studio.attention.AttentionRules
+import app.pi.studio.attention.StudioAttention
 import app.pi.studio.chat.openSessionRow
 import app.pi.studio.chat.openFreshStudioSession
 import app.pi.studio.library.ARCHIVE_UNDO_MS
@@ -77,6 +80,7 @@ import app.pi.runtime.WorkspaceChoice
 import app.pi.runtime.WorkspaceStore
 import app.pi.session.SessionSort
 import app.pi.session.SessionSummary
+import java.io.File
 import app.pi.session.list.displayText
 import app.pi.session.list.sessionAgeLabel
 import app.pi.ui.NAVIGATE_BUSY_LABEL
@@ -334,6 +338,16 @@ fun SessionsScreen(
     // Recent / By project (D8), persisted beside the archive state.
     val viewMode = ArchivedSessionsStore.drawerViewMode
     val recentRows = remember(activeVisibleGroups) { flattenRecentSessions(activeVisibleGroups) }
+    // Chats that need the owner (openspec chat-attention), with the drawer's own row where it has one.
+    val attentionShown = StudioAttention.shown
+    val attentionRows = remember(attentionShown, allGroups) {
+        val known = HashMap<String, Pair<SessionSummary, SessionGroup>>()
+        if (attentionShown.isNotEmpty()) for (g in allGroups) for (r in g.rows) known.putIfAbsent(sessionRecordKey(r.file.path), r to g)
+        AttentionRules.section(attentionShown).map { chat ->
+            val row = known[chat.id]
+            AttentionRow(chat, row?.first ?: chat.row(session.sessionLibrary.hostFileOf(chat.sessionFile) ?: File(chat.sessionFile)), row?.second)
+        }
+    }
     // The open session replying locally or on Studio; other replying Studio sessions come from runningSessionKeys.
     val activeRunning = sessionSlice.streaming || session.isTurnRunning()
     val groupOfKey = remember(allGroups) {
@@ -660,6 +674,26 @@ fun SessionsScreen(
                                         )
                                     }
                                 } else {
+                                    if (attentionRows.isNotEmpty()) {
+                                        item(key = "attention-section", contentType = "attention_section") {
+                                            AttentionSection(
+                                                rows = attentionRows,
+                                                total = attentionShown.size,
+                                                showPath = list.showPath,
+                                                pinnedKeys = pinnedKeySet,
+                                                onClear = {
+                                                    PiTactile.tick(hostView)
+                                                    StudioAttention.seen(attentionShown)
+                                                },
+                                                onOpen = { row ->
+                                                    val current = row.group?.current == true
+                                                    if (row.group != null) openSummary(row.summary, false, current)
+                                                    else session.openSessionRow(row.summary, row.chat.workspaceId, false, onOpenChat)
+                                                },
+                                                onActions = { if (it.group != null) actions = it.summary },
+                                            )
+                                        }
+                                    }
                                     if (pinnedEntries.isNotEmpty()) {
                                         item(key = "pinned-section", contentType = "pinned_section") {
                                             PinnedSessionsSection(
@@ -1450,7 +1484,7 @@ private fun SessionSearchField(query: String, loading: Boolean, onChange: (Strin
  * folder, beside the folder guide rail. The last row of a section leaves an 8 dp gap below the card.
  */
 @Composable
-private fun DrawerSessionRow(
+internal fun DrawerSessionRow(
     summary: SessionSummary,
     context: SlimRowContext,
     position: PiCardGroupPosition,
@@ -1470,6 +1504,9 @@ private fun DrawerSessionRow(
     folderRail: Color? = null,
     /** The last row of its folder, where the rail stops at the card's bottom edge. */
     folderRailLast: Boolean = false,
+    /** What the chat asked or last said; only the attention section shows it. */
+    note: String? = null,
+    attention: AttentionKind? = StudioAttention.shown.firstOrNull { it.id == sessionRecordKey(summary.file.path) }?.kind,
 ) {
     val zh = PiLocale.isZh
     val closesCard = position == PiCardGroupPosition.Bottom || position == PiCardGroupPosition.Single
@@ -1486,7 +1523,8 @@ private fun DrawerSessionRow(
         SlimSessionRow(
             title = sessionTitleOf(summary),
             ageText = slimAgeLabel(System.currentTimeMillis() - summary.lastActivityAt, zh),
-            countText = slimMessageCountLabel(summary.messageCount, zh),
+            // Zero: a chat known only from the Mac's attention list, not read yet.
+            countText = if (summary.messageCount > 0 || note == null) slimMessageCountLabel(summary.messageCount, zh) else "",
             chips = slimRowChips(
                 context = context,
                 project = project,
@@ -1494,6 +1532,7 @@ private fun DrawerSessionRow(
                 running = running,
                 archiveLabel = archiveLabel,
                 forkLabel = slimForkLabel(forkedFrom, zh),
+                attention = attention,
             ),
             trailing = slimRowTrailing(context),
             onOpen = onOpen,
@@ -1506,6 +1545,7 @@ private fun DrawerSessionRow(
             named = !summary.name.isNullOrBlank(),
             tree = if (tree) SlimRowTree(summary.depth, summary.isLast, summary.ancestorContinues) else null,
             detail = if (showPath) summary.pathShort else null,
+            note = note,
         )
     }
 }
