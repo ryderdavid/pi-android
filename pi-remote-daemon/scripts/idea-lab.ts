@@ -5,7 +5,7 @@
 //   node scripts/idea-lab.ts [port]        prints {endpoint, token}; Ctrl-C ends it and deletes everything
 //
 // The scripted model answers from the last user message: "move" → a move block for `reader`,
-// "compare" → a comparison block, "archive" → a call to archive_chat (openspec archive-on-mac), anything else → one line. It reports whether the Idea prompt was sent.
+// "compare" → a comparison block, "archive" → a call to archive_chat (openspec archive-on-mac), "sleep" → a 40 s command (openspec reconnect-running-turn), anything else → one line. It reports whether the Idea prompt was sent.
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
@@ -38,11 +38,13 @@ const model = createServer((req, res) => {
     const body = JSON.parse(raw || '{}')
     const content = answer(body)
     const last = body.messages?.at(-1)
-    const archive = last?.role === 'user' && JSON.stringify(last.content).toLowerCase().includes('archive')
+    const asks = (word: string) => last?.role === 'user' && JSON.stringify(last.content).toLowerCase().includes(word)
+    const call = asks('archive') ? { name: 'archive_chat', arguments: '{}' }
+      : asks('sleep') ? { name: 'bash', arguments: JSON.stringify({ command: 'sleep 40; echo slept' }) } : undefined
     res.writeHead(200, { 'content-type': 'text/event-stream' })
     const send = (o: object) => res.write('data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 0, model: 'lab', ...o }) + '\n\n')
-    if (archive) {
-      send({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call_' + randomBytes(4).toString('hex'), type: 'function', function: { name: 'archive_chat', arguments: '{}' } }] }, finish_reason: null }] })
+    if (call) {
+      send({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call_' + randomBytes(4).toString('hex'), type: 'function', function: call }] }, finish_reason: null }] })
       send({ choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] })
       return void res.end('data: [DONE]\n\n')
     }

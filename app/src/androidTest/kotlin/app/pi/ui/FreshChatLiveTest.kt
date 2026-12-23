@@ -9,6 +9,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.pi.MainActivity
 import app.pi.protocol.AssistantText
+import app.pi.protocol.ToolCall
+import app.pi.protocol.ToolStatus
 import app.pi.protocol.UserMessage
 import app.pi.studio.chat.engineLive
 import app.pi.studio.chat.openFreshStudioSession
@@ -254,6 +256,48 @@ class FreshChatLiveTest {
             startAndSend("over it") { vm.newSession() }
             Thread.sleep(3_000)
             assertEquals(listOf("over it"), vm.state.value.said())
+        }
+    }
+
+    /** openspec reconnect-running-turn: the Mac goes on working while the app is elsewhere. */
+    @Test fun aRunningCommandIsStillRunningAfterComingBack() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("ideaLab") == "yes")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { vm = ViewModelProvider(it)[PiSessionViewModel::class.java] }
+            until("attached") { it.engineLive() && it.meta.sessionId != null }
+            fun tool() = vm.state.value.transcript.filterIsInstance<ToolCall>().singleOrNull()
+
+            main { vm.openFreshStudioSession("repo:pi-android") }
+            until("opened") { it.fresh == null && it.engineLive() }
+            main { vm.send("sleep") }
+            until("running") { it.streaming && tool()?.status == ToolStatus.Pending }
+            val working = main { vm.studioTransport()!!.sessionId }
+
+            fun leaveAndReturn(how: String, meanwhile: () -> Unit) {
+                main { vm.openFreshStudioSession("repo:reader") }
+                until("away") { it.fresh == null && it.engineLive() && it.said().isEmpty() && vm.studioTransport()?.sessionId != working }
+                meanwhile()
+                main { vm.openStudioConversation("repo:pi-android", working, null) }
+                until("back") { it.fresh == null && it.engineLive() && it.said() == listOf("sleep") && tool() != null }
+                assertEquals("$how: the command", ToolStatus.Pending, tool()!!.status)
+                assertTrue("$how: the turn", vm.state.value.streaming)
+            }
+            leaveAndReturn("kept connection") {}
+            leaveAndReturn("new connection") { main { vm.host.closeParked() } }
+            Thread.sleep(1_500)
+            File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "back.png").outputStream().use {
+                InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+
+            until("finished") { s -> !s.streaming && s.transcript.any { it is AssistantText } }
+            assertEquals(ToolStatus.Success, tool()!!.status)
+            assertTrue(tool()!!.output.contains("slept"))
+
+            main { vm.openFreshStudioSession("repo:reader") }
+            until("away") { it.fresh == null && it.engineLive() && it.said().isEmpty() }
+            main { vm.openStudioConversation("repo:pi-android", working, null) }
+            until("back") { it.fresh == null && it.engineLive() && it.said() == listOf("sleep") }
+            assertTrue("a turn that ended stays ended", !vm.state.value.streaming)
         }
     }
 }

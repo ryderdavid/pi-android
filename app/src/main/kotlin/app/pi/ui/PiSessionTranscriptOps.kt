@@ -449,8 +449,14 @@ internal fun PiSessionViewModel.onEvent(event: PiEvent) {
  *    active-branch pages silently auto-prepend via [expandEarlierHistory] as the user scrolls
  *    near the top — never leaking abandoned `/tree` branches, never wiping newly chatted live
  *    messages, and completely independent of Ubuntu vs Termux host file paths.
+ *
+ * @param attaching see [PiEngineSession.seedHistory]: a turn running in the session goes on.
  */
-internal suspend fun PiSessionViewModel.replayHistory(engine: PiEngineSession, brandNew: Boolean = false) {
+internal suspend fun PiSessionViewModel.replayHistory(
+    engine: PiEngineSession,
+    brandNew: Boolean = false,
+    attaching: Boolean = false,
+) {
     historyLoadJob?.cancel()
     historyLoadJob = null
     if (brandNew) {
@@ -482,7 +488,7 @@ internal suspend fun PiSessionViewModel.replayHistory(engine: PiEngineSession, b
         fail(tr("引擎没能返回这个会话的内容，可以重新打开这个会话再试一次。", "Engine did not return session contents. Reopen the session and try again."))
         return
     }
-    engine.seedHistory(page.entries)
+    engine.seedHistory(page.entries, attaching)
     if (session !== engine) return
     _state.update { s ->
         s.copy(

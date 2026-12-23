@@ -2491,11 +2491,40 @@ class TranscriptReducer(
         // same "final usage per message" rule — the entries carry the usage pi
         // settled on (`SessionEntries`' assistant rows parse the same field).
         turnUsage = turnUsageOf(entries)
+        closeAbandonedTools(items.size)
         // A separator with nothing after it is noise (e.g. an empty session).
         while (items.isNotEmpty() && items.last() is DateSeparator) {
             items.removeAt(items.lastIndex)
         }
         return if (items.isEmpty()) TranscriptChange.None else TranscriptChange.Appended(items.lastIndex)
+    }
+
+    /**
+     * The rebuilt session is in the middle of a turn. Its `agent_start` came before this reducer
+     * existed, so nothing else would say so; the turn ends with the usual `agent_end`.
+     */
+    fun resumeTurn() {
+        streaming = true
+    }
+
+    /**
+     * Close the calls in the first [end] rows that never got a result and that a later prompt has
+     * passed. pi delivers a prompt only after the calls before it have ended, so these were lost
+     * with an earlier process. Left pending, they would show as running during any later turn.
+     */
+    private fun closeAbandonedTools(end: Int) {
+        val lastPrompt = items.indexOfLast { it is UserMessage }
+        for (i in 0 until minOf(lastPrompt, end)) {
+            val call = items[i] as? ToolCall ?: continue
+            if (call.status != ToolStatus.Pending) continue
+            items[i] = call.copy(
+                status = ToolStatus.Error,
+                isError = true,
+                output = call.output.ifEmpty {
+                    ProtocolLocale.tr("回合已结束，未收到工具结果（被停止或出错）", "Turn ended without a tool result (aborted or failed)")
+                },
+            )
+        }
     }
 
     /**
@@ -2554,6 +2583,7 @@ class TranscriptReducer(
 
         items.addAll(0, toInsert)
         shiftIndices(delta)
+        closeAbandonedTools(toInsert.size)
 
         // Populate tool/diff lookup maps for older items without overwriting live tail entries.
         for ((index, item) in toInsert.withIndex()) {
