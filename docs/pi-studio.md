@@ -170,6 +170,10 @@ Build 64 (0.4.3-studio.42, target 36) is installed on the Fold8 over build 63 wi
 
 `com.pi.remote-daemon.roll48` on 4197 runs `releases/2f3d022a2749`. Backup: `config.before48.json`. Both Idea mode prompts teach the progress report card (openspec `progress-report-card`). Prompt only: no app update for Mac sessions; on-device sessions get it with the next app build.
 
+### Archive offer when all is done: release 4a4ca2b0 (2026-12-23)
+
+`com.pi.remote-daemon.roll49` on 4198 runs `releases/4a4ca2b0e430`. Backup: `config.before49.json`. A finished progress report ends with Archive chat (openspec `offer-archive-when-done`). Prompt only; no app update.
+
 ### Deploy the daemon from a release
 
 The daemon reads files from its own tree every time it starts a Pi session: `app/src/main/assets/guest/sdk-host/host.bundle.mjs`, `pi-remote-daemon/src/idea-extension.mjs` (with `app/src/main/assets/pi-extensions/pi-android-bridge/idea.ts`), `docs/design/genui-library/catalog.json` and `pi-remote-daemon/scripts/fastmail-connect.py`. A daemon that runs from a working checkout therefore changes behaviour when someone switches branch or pulls, and every process in the relay chain picks up the same new files. Run launchd jobs from a release instead.
