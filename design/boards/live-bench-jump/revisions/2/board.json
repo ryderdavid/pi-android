@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "title": "Live bench: jump to a spec's chat, and the folded gutter",
+  "brief": "On the Fold8's cover screen (444 by 701 dp, three-button navigation, the owner's cream theme), the bench summary moves from a bar above the composer to a small pill in the status strip below it. In the list of specs with open tasks, a button on each row jumps to the last unarchived chat that worked on it, or starts a new chat when there is none. The owner must know where a tap leads before tapping.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/extension/ExtensionPanels.kt",
+    "app/src/main/kotlin/app/pi/studio/bench/LiveBenchViews.kt",
+    "app/src/main/kotlin/app/pi/studio/bench/LiveBenchCards.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatComposer.kt",
+    "design/boards/live-bench-spec/board.json"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Status below, questions above",
+      "idea": "The strip under the composer holds things to glance at. Anything that needs an answer stays in the chat."
+    }
+  ],
+  "screens": [
+    {
+      "id": "today",
+      "title": "1. Today: a bar above the composer",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "gutter",
+      "title": "2. In the gutter, working on a spec",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "next",
+      "title": "3. In the gutter, nothing active",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "sheet",
+      "title": "4. Tapped: jump or new chat",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "arrived",
+      "title": "5. New chat, draft ready",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "unfolded",
+      "title": "6. The same buttons, unfolded",
+      "device": "fold"
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "pill",
+      "label": "Pill height",
+      "var": "--pill",
+      "min": 24,
+      "max": 40,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "jump",
+      "label": "Jump button size",
+      "var": "--jump",
+      "min": 32,
+      "max": 48,
+      "step": 1,
+      "unit": "px"
+    }
+  ]
+}
