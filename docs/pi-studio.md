@@ -338,6 +338,8 @@ Live test counts need `pi-remote-daemon/scripts/pi-live-tests.init.gradle` in `~
 
 Released 2026-12-23: `com.pi.remote-daemon.roll50` on 4200 runs `releases/478cd746ec1d` (backup `config.before50.json`), the init script is installed on the Mac, and build 65 (0.4.3-studio.43, target 36) is on the Fold8 over build 64 with its data kept. Port 4199 belongs to `idea-lab.ts`, so `rollout.sh` skips it and any other port in use.
 
+`com.pi.remote-daemon.roll54` on 4204 runs `releases/8c7bc87b2801` (2026-12-23). Backup: `config.before54.json`. New Mac chats go to Pi's standard folders and both layouts are listed (openspec `standard-session-storage`). No app update.
+
 In `idea-lab.ts`, a `reader` session answers "bench", "next", "share" and "stay" with work that fills the bench. Any session answers "brief" with a plan whose identifiers need correcting and "partial" with one that has gaps; `StudioHandoffLiveTest` sets them up with real taps (`-e ideaLab yes`, a fresh lab per run). `LAB_OPENSPEC=<script>` replaces the OpenSpec command to see a rejected change (`-e openspec blocked`).
 
 To check Idea mode and moves on the test phone without the Mac's accounts, run `node pi-remote-daemon/scripts/idea-lab.ts 4199` (a throwaway daemon with a scripted model, a Scratch persona and `reader` and `pi-android` projects), `adb reverse tcp:4199 tcp:4199`, pair a debug build with `http://127.0.0.1:4199` and the printed token through `StudioPairingTest`, and run `StudioMoveTest` with `-e ideaLab yes`.
