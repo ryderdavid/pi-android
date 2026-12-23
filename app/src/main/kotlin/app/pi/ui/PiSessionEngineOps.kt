@@ -1305,7 +1305,7 @@ internal fun PiSessionViewModel.attach(engine: PiEngineSession) {
         // **这一次 replay 的**，所以只有它还握着这行时才允许清掉。
         val replayToken = claimBusy(tr("正在加载会话", "Loading session"))
         try {
-            replayHistory(engine)
+            replayHistory(engine, attaching = true)
         } finally {
             releaseBusy(replayToken)
         }

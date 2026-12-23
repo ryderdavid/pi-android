@@ -901,6 +901,55 @@ class TranscriptReducerTest {
         assertEquals(768L, r.turnUsage?.imageOutput)
     }
 
+    private fun prompt(id: String, text: String) =
+        obj("""{"type":"message","id":"$id","timestamp":"2026-05-02T10:00:00Z","message":{"role":"user","content":"$text"}}""")
+
+    private fun bashCall(id: String, callId: String) =
+        obj("""{"type":"message","id":"$id","timestamp":"2026-05-02T10:00:05Z","message":{"role":"assistant","stopReason":"toolUse","content":[{"type":"toolCall","id":"$callId","name":"bash","arguments":{"command":"sleep 600"}}]}}""")
+
+    private fun TranscriptReducer.tool(callId: String) =
+        transcript.filterIsInstance<ToolCall>().single { it.toolCallId == callId }
+
+    @Test
+    fun `a turn resumed after a rebuild keeps its open tool until the result arrives`() {
+        val r = reducer()
+        r.seedFromHistory(listOf(prompt("u1", "go"), bashCall("a1", "tc-1")))
+        assertFalse("a rebuild alone does not claim a running turn", r.streaming)
+        r.resumeTurn()
+        assertTrue(r.streaming)
+        assertEquals(ToolStatus.Pending, r.tool("tc-1").status)
+
+        r.onEvent(PiEvents.parse("""{"type":"tool_execution_end","toolCallId":"tc-1","toolName":"bash","isError":false,"result":{"content":[{"type":"text","text":"done"}]}}"""))
+        assertEquals(ToolStatus.Success, r.tool("tc-1").status)
+        assertEquals("done", r.tool("tc-1").output)
+        assertTrue("the turn goes on after the tool", r.streaming)
+        r.onEvent(PiEvents.parse("""{"type":"agent_end","messages":[]}"""))
+        assertFalse(r.streaming)
+    }
+
+    @Test
+    fun `a tool lost to an earlier crash is closed once a later prompt has passed it`() {
+        val r = reducer()
+        r.seedFromHistory(
+            listOf(prompt("u1", "go"), bashCall("a1", "lost"), prompt("u2", "again"), bashCall("a2", "running")),
+        )
+        r.resumeTurn()
+        assertEquals(ToolStatus.Error, r.tool("lost").status)
+        assertTrue(r.tool("lost").output.isNotEmpty())
+        assertEquals(ToolStatus.Pending, r.tool("running").status)
+    }
+
+    @Test
+    fun `an older page cannot bring back a lost tool as running`() {
+        val r = reducer()
+        r.seedFromHistory(listOf(prompt("u2", "again"), bashCall("a2", "running")))
+        r.resumeTurn()
+        r.prependOlderHistory(listOf(prompt("u1", "go"), bashCall("a1", "lost")))
+        assertEquals(ToolStatus.Error, r.tool("lost").status)
+        assertEquals(ToolStatus.Pending, r.tool("running").status)
+        assertTrue(r.streaming)
+    }
+
     @Test
     fun `prependOlderHistory preserves newly chatted and streaming rows and shifts active indices`() {
         val r = reducer()

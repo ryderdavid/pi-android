@@ -489,9 +489,10 @@ class PiEngineSession(
                 val entries = (state["messages"] as? JsonArray)?.map { message ->
                     JsonObject(mapOf("type" to JsonPrimitive("message"), "message" to message))
                 }
-                if (entries != null) kotlinx.coroutines.runBlocking { seedHistory(entries) }
+                // Before the rows: they take over the turn this says is running.
                 _state.value = if ((state["isStreaming"] as? JsonPrimitive)?.content == "true")
                     EngineState.Busy else EngineState.Ready
+                if (entries != null) kotlinx.coroutines.runBlocking { seedHistory(entries, attaching = true) }
             }
         }
         // 先订阅、后开读：`host.ready` 是第一条事件，信号流没有 replay（PiHostClient 文档）。
@@ -1336,18 +1337,23 @@ class PiEngineSession(
      * Events pi sends between the `get_entries` response and the take-over are folded
      * into the *previous* reducer and are then dropped with it. The window is the
      * projection itself (41.84 ms for a 2000-entry session on a desktop JVM, not
-     * measured on a phone) and the callers are session switches, forks, clones and
-     * attach — points where pi is idle. Before this change the same window was not a
+     * measured on a phone) and the callers are session switches, forks and clones —
+     * points where pi is idle — and attach, where a session on the computer may be in
+     * the middle of a turn. Before this change the same window was not a
      * dropped update but a data race on the reducer's list, so this is strictly
      * better, not a regression; a lossless version would have to queue the events
      * that arrive during the projection and fold them in after the swap.
+     *
+     * @param attaching these rows belong to the session this engine has just connected
+     *   to, so a turn that is running there goes on in them. Everywhere else the session
+     *   is new to pi as well and starts idle.
      */
-    suspend fun seedHistory(entries: List<JsonObject>) {
+    suspend fun seedHistory(entries: List<JsonObject>, attaching: Boolean = false) {
         val attempt = seedAttempts.incrementAndGet()
         val seeded = withContext(Dispatchers.Default) {
             TranscriptReducer(messageDeltaThrottleMs = MESSAGE_DELTA_THROTTLE_MS).also { it.seedFromHistory(entries) }
         }
-        adoptSeededTranscript(seeded, attempt)
+        adoptSeededTranscript(seeded, attempt, attaching)
     }
 
     /**
@@ -1363,22 +1369,24 @@ class PiEngineSession(
      *    rebuilt wholesale, so `replaced = true` is the honest description and a
      *    consumer must adopt [TranscriptPublication.rows]. Consumers already must
      *    not branch on the change kind;
-     *  - the new reducer starts with `streaming = false` (`TranscriptReducer.reset`),
-     *    exactly as the old in-place seed did, so a take-over during a live turn
-     *    would report the turn as finished. No caller does that today: every
-     *    [seedHistory] call follows `switch_session` / `new_session` / `fork` /
-     *    `clone` or attach, where pi is idle.
+     *  - the new reducer starts with `streaming = false` (`TranscriptReducer.reset`).
+     *    When [attaching] during a live turn that would report the turn as finished and
+     *    its open tool as failed, so the turn is resumed. [EngineState.Busy] is read here,
+     *    under the lock, because a turn may end while the rows are fetched: `handleAgent`
+     *    sets the state before it folds the event, so either the state already says so or
+     *    the event is folded into [seeded] right after this.
      *
      * An [attempt] that is not newer than the last one adopted is dropped: see
      * [seedAttempts]. Nothing is published for it, so the newest session stays on
      * screen.
      */
-    private fun adoptSeededTranscript(seeded: TranscriptReducer, attempt: Long) {
+    private fun adoptSeededTranscript(seeded: TranscriptReducer, attempt: Long, attaching: Boolean) {
         synchronized(transcriptLock) {
             if (attempt <= adoptedSeedAttempt) return
             adoptedSeedAttempt = attempt
             messageDeltaFlushJob?.cancel()
             messageDeltaFlushJob = null
+            if (attaching && _state.value == EngineState.Busy) seeded.resumeTurn()
             reducer = seeded
             publish(TranscriptChange.None, replaced = true)
         }
