@@ -7,4 +7,4 @@
 ## 3. Checks and delivery
 - [x] 3.1 Suites, guards, emulator run against the lab daemon
 - [x] 3.2 Commit, push, CI
-- [ ] 3.3 Daemon release and app build with the owner's agreement
+- [x] 3.3 Daemon release and app build with the owner's agreement
