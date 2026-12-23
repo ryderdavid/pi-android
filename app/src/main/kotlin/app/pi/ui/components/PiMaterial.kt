@@ -750,3 +750,32 @@ fun Modifier.piCeramicSurface(
             },
         )
 }
+
+/**
+ * The chat header pills' whole surface: shadow, sheen, catchlight and rim. The pills and
+ * [PiNoticeBar] both call this, so light chrome that floats over content has one look.
+ *
+ * @param lifted content is scrolling underneath, so the shadow and catchlight strengthen.
+ */
+@Composable
+fun Modifier.piFloatingCapsule(
+    shape: Shape,
+    lifted: Boolean,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    borderColor: Color? = null,
+): Modifier {
+    val isDark = PiTheme.isDark
+    return this
+        .piFloatingCapsuleShadow(
+            shape = shape,
+            isDark = isDark,
+            intensity = if (isDark) (if (lifted) 0.90f else 0.54f) else (if (lifted) 0.86f else 0.52f),
+        )
+        .piCeramicSurface(
+            shape = shape,
+            containerColor = containerColor,
+            borderColor = borderColor,
+            topHighlightAlpha = if (isDark) (if (lifted) 0.24f else 0.18f) else (if (lifted) 0.98f else 0.88f),
+            surfaceAlpha = if (isDark) 0.97f else 0.985f,
+        )
+}

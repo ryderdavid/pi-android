@@ -11,18 +11,12 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,7 +30,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,13 +38,8 @@ import app.pi.host.ExtCustom
 import app.pi.i18n.tr
 import app.pi.protocol.Notice
 import app.pi.ui.PiSessionViewModel
-import app.pi.ui.components.PiDepth
-import app.pi.ui.components.PiHaptic
-import app.pi.ui.components.PiIconTile
-import app.pi.ui.components.PiIcons
+import app.pi.ui.components.PiNoticeBar
 import app.pi.ui.components.piPressScale
-import app.pi.ui.components.piInteractiveSurface
-import app.pi.ui.components.piSurface
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiTheme
 import kotlinx.coroutines.delay
@@ -229,37 +217,15 @@ private fun ExtensionSnack(
     onAction: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val palette = PiTheme.palette
-    val container = when (tone) {
-        Notice.Tone.Info -> MaterialTheme.colorScheme.surfaceContainerHigh
-        Notice.Tone.Warning -> palette.infoBg
-        Notice.Tone.Error -> palette.toolErrorBg
-    }
-    val accent = when (tone) {
-        Notice.Tone.Info -> palette.accent
-        Notice.Tone.Warning -> palette.warning
-        Notice.Tone.Error -> palette.error
-    }
-    val icon = when (tone) {
-        Notice.Tone.Info -> PiIcons.Info
-        Notice.Tone.Warning -> PiIcons.Warning
-        Notice.Tone.Error -> PiIcons.Close
-    }
-    val shape = RoundedCornerShape(ToastRadius)
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val dismissThresholdPx = with(LocalDensity.current) { ToastSwipeDismissThreshold.toPx() }
     val interaction = remember { MutableInteractionSource() }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .piPressScale(interaction, pressedScale = PiMotion.pressScaleSubtle)
-            .piSurface(
-                depth = PiDepth.Floating,
-                shape = shape,
-                containerColor = container,
-                borderColor = accent.copy(alpha = 0.28f),
-                borderWidth = 0.5.dp,
-            )
+    PiNoticeBar(
+        tone = tone,
+        modifier = Modifier.piPressScale(interaction, pressedScale = PiMotion.pressScaleSubtle),
+        actionLabel = actionLabel,
+        onAction = onAction,
+        gestures = Modifier
             .pointerInput(dismissThresholdPx) {
                 var accumY = 0f
                 detectVerticalDragGestures(
@@ -279,46 +245,15 @@ private fun ExtensionSnack(
                 role = Role.Button,
                 onClickLabel = tr("关闭提示", "Dismiss notice"),
                 onClick = onDismiss,
-            )
-            .padding(horizontal = ToastPaddingHorizontal, vertical = ToastPaddingVertical),
-        horizontalArrangement = Arrangement.spacedBy(ToastGap),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PiIconTile(
-            icon = icon,
-            size = 22.dp,
-            iconSize = 14.dp,
-            tone = accent,
-            shape = CircleShape,
-            contentDescription = null,
-        )
+            ),
+    ) { slot ->
         ExtensionSpans(
             spans = remember(message) { chromeSpans(message) },
-            defaultColor = palette.text,
+            defaultColor = PiTheme.palette.text,
             style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
+            modifier = slot,
             richStyle = true,
         )
-        if (actionLabel != null) {
-            Text(
-                text = actionLabel,
-                modifier = Modifier
-                    .piInteractiveSurface(
-                        depth = PiDepth.Raised,
-                        shape = RoundedCornerShape(ToastActionRadius),
-                        containerColor = accent.copy(alpha = 0.16f),
-                        borderColor = accent.copy(alpha = 0.40f),
-                        role = Role.Button,
-                        pressedScale = PiMotion.pressScale,
-                        haptic = PiHaptic.Tick,
-                        onClick = onAction,
-                    
-                    )
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = accent,
-            )
-        }
     }
 }
 
@@ -328,8 +263,3 @@ private val ToastSideInset = 14.dp
 private val ToastTopOffset = 60.dp
 private val ToastSwipeDismissThreshold = 24.dp
 private val MinimizedSurfaceClearance = 96.dp
-private val ToastRadius = 14.dp
-private val ToastPaddingHorizontal = 12.dp
-private val ToastPaddingVertical = 10.dp
-private val ToastGap = 10.dp
-private val ToastActionRadius = 8.dp

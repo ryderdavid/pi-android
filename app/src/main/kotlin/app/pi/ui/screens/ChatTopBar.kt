@@ -57,8 +57,7 @@ import app.pi.i18n.tr
 import app.pi.ui.chat.ChatAction
 import app.pi.ui.chat.activity.ActivityDisplayMode
 import app.pi.ui.components.PiDepth
-import app.pi.ui.components.piCeramicSurface
-import app.pi.ui.components.piFloatingCapsuleShadow
+import app.pi.ui.components.piFloatingCapsule
 import app.pi.ui.components.LocalPiSheetDismiss
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcon
@@ -372,24 +371,7 @@ internal fun FloatingTopCapsule(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val isDark = PiTheme.isDark
-    val capsuleShape = RoundedCornerShape(21.dp)
-    val shadowIntensity = if (isDark) (if (scrolled) 0.90f else 0.54f) else (if (scrolled) 0.86f else 0.52f)
-    Box(
-        modifier = modifier
-            .piFloatingCapsuleShadow(
-                shape = capsuleShape,
-                isDark = isDark,
-                intensity = shadowIntensity,
-            )
-            .piCeramicSurface(
-                shape = capsuleShape,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                borderWidth = 0.85.dp,
-                topHighlightAlpha = if (isDark) (if (scrolled) 0.24f else 0.18f) else (if (scrolled) 0.98f else 0.88f),
-                surfaceAlpha = if (isDark) 0.97f else 0.985f,
-            ),
-    ) {
+    Box(modifier = modifier.piFloatingCapsule(shape = RoundedCornerShape(21.dp), lifted = scrolled)) {
         content()
     }
 }

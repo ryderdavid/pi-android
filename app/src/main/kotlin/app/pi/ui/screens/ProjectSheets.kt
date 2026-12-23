@@ -32,12 +32,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pi.i18n.tr
+import app.pi.protocol.Notice
 import app.pi.protocol.ToolDiff
 import app.pi.protocol.TranscriptItem
 import app.pi.runtime.WorkspaceChoice
@@ -59,6 +59,7 @@ import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIconTile
 import app.pi.ui.components.PiIcons
+import app.pi.ui.components.PiNoticeBar
 import app.pi.ui.components.PiSheetChromeMetrics
 import app.pi.ui.components.PiTactile
 import app.pi.ui.components.PiType
@@ -67,7 +68,6 @@ import app.pi.ui.components.piInteractiveSurface
 import app.pi.ui.components.piSurface
 import app.pi.ui.settings.PiSettingsMetrics
 import app.pi.ui.theme.PiMotion
-import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.StateTone
@@ -902,111 +902,35 @@ internal data class WorkspaceSnack(val text: String, val tone: StateTone)
 /** Snack 右侧那个可选动作：一个标签 + 一下点击（稿子 `Snack` 的 `p.action`）。 */
 internal data class WorkspaceSnackAction(val label: String, val onClick: () -> Unit)
 
-/**
- * 底部一条提示（稿子的 `Snack`，`workspace-final.html:627-640`）：三档 tone，2.6 秒后自己走
- * （稿子的 `setTimeout(…, 2600)`）。它是这一屏唯一的反馈通道 —— 复制、导出、保存、文件操作
- * 的结果都在这里说，而不是弹一个对话框要用户点掉。
- *
- * ## 三档的底与字（照稿子）
- *
- * ```
- * Error    toolErrorBg    error     ✗
- * Warning  infoBg         warning   !
- * Info     cardBg         text      ·
- * ```
- *
- * Info 那一档原来用 `surfaceContainerHigh` 画底、`stateToneColor(Muted)` 画符号，两处各偏一
- * 格（`--card` 是 `cardBg`；`·` 的颜色在稿子里是 `--text`），这里收回来。符号与动作用
- * `ui/extension/ExtensionUiHost.kt` 的 `ExtensionSnack` 同一套角色（等宽 `mono`、动作
- * 14 + 500）—— 那是全应用同一套「符号 + 颜色 + 一句话」的编码，只是那一支挂在
- * `PiRoot` 上管全局通知，这一支属于工作区一屏。
- *
- * @param action 右侧可选动作（稿子 `p.action`），可空。这一屏目前**一个调用点都没接**：
- *   现在这些提示（复制、新建、删除的结果）都不需要用户再点一下，「删除后撤销」才需要，
- *   所以构件先把槽留出来。
- */
+/** The bottom notice of the project and session lists: [PiNoticeBar] with this screen's insets. */
 @Composable
 internal fun WorkspaceSnackBar(
     message: WorkspaceSnack,
     modifier: Modifier = Modifier,
     action: WorkspaceSnackAction? = null,
 ) {
-    val palette = PiTheme.palette
-    val glyph = when (message.tone) {
-        StateTone.Error -> "✗"
-        StateTone.Warning -> "!"
-        else -> "·"
-    }
-    val glyphColor = when (message.tone) {
-        StateTone.Error -> palette.error
-        StateTone.Warning -> palette.warning
-        else -> palette.text
-    }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            // `.b-snack{left:12px;right:12px;border-radius:12px;padding:10px 12px;gap:10px}`
-            // （`workspace-final.html:185-186`，与 `06 §2`「Snackbar：左右 12、圆角 12、
-            // `padding:10px 12px` gap 10」同一组数）。**没有描边** —— 那一圈
-            // `1px borderMuted` 是本屏早期自造的，稿子里三种语气都只有底色。
-            .padding(
-                start = PiSettingsMetrics.cardPadding,
-                end = PiSettingsMetrics.cardPadding,
-                bottom = PiSettingsMetrics.cardPadding,
-            )
-            .piSurface(
-                depth = PiDepth.Floating,
-                shape = PiShapes.snackbar,
-                containerColor = when (message.tone) {
-                    StateTone.Error -> palette.toolErrorBg
-                    StateTone.Warning -> palette.infoBg
-                    else -> palette.cardBg
-                },
-                borderWidth = 0.dp,
-            )
-            .padding(
-                horizontal = PiSettingsMetrics.cardPadding,
-                vertical = PiSettingsMetrics.rowPaddingVertical,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(PiSettingsMetrics.rowGap),
-    ) {
-        // 稿子的 Snack 符号是 `mono t14`（`workspace-final.html:635`）：比正文大一号的
-        // 等宽符号，与 14 的消息正文同档；`PiTheme.text.mono` 是 13 的机器正文档。
-        Text(
-            glyph,
-            style = PiTheme.text.mono.copy(fontSize = 14.sp, lineHeight = 20.sp),
-            color = glyphColor,
-            maxLines = 1,
-        )
+    PiNoticeBar(
+        tone = when (message.tone) {
+            StateTone.Error -> Notice.Tone.Error
+            StateTone.Warning -> Notice.Tone.Warning
+            else -> Notice.Tone.Info
+        },
+        modifier = modifier.padding(
+            start = PiSettingsMetrics.cardPadding,
+            end = PiSettingsMetrics.cardPadding,
+            bottom = PiSettingsMetrics.cardPadding,
+        ),
+        actionLabel = action?.label,
+        onAction = { action?.onClick?.invoke() },
+    ) { slot ->
         Text(
             message.text,
-            modifier = Modifier.weight(1f),
-            style = PiTheme.text.prose,
-            color = palette.text,
+            modifier = slot,
+            style = MaterialTheme.typography.bodyMedium,
+            color = PiTheme.palette.text,
         )
-        if (action != null) {
-            Text(
-                action.label,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(SNACK_ACTION_RADIUS))
-                    .piClickable(
-                        role = Role.Button,
-                        pressedScale = PiMotion.pressScale,
-                        haptic = PiHaptic.Click,
-                        onClick = action.onClick,
-                    )
-                    .padding(vertical = SNACK_ACTION_PADDING_VERTICAL),
-                style = PiTheme.text.prose.copy(fontWeight = FontWeight.Medium),
-                color = palette.text,
-            )
-        }
     }
 }
-
-/** 动作标签的按压面：稿子只给了它一个 `press`，圆角与内边距取 `ExtensionSnack` 那一档。 */
-private val SNACK_ACTION_RADIUS = 8.dp
-private val SNACK_ACTION_PADDING_VERTICAL = 4.dp
 
 // ================================================================ 通用
 
