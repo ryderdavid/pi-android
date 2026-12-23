@@ -4,6 +4,8 @@
 const fence = '```'
 const PLAIN = 'Keep 1–2 sentence answers, definitions, small talk, code, commands, diffs, and logs in plain text. Progress reports are the exception (see below). Never draw between intermediate tool calls.'
 const LIMITS = 'Limits: 12 columns, 40 rows, 24 options, 200 points, 40 nodes, 60 elements.'
+// The Mac applies the same rules (handoff-spec.ts changeName, resolveRepository).
+const BRIEF_IDS = 'repo (exact project folder name, not a path), change (kebab-case, at most 48 characters)'
 const WEB_OFF = 'Web search is switched off. Say so if asked; mark answers from memory unverified.'
 
 // The two surfaces a coding run needs (openspec auto-idea-mode). Contracts: PiChatCatalog and a2ui-catalog.ts.
@@ -48,7 +50,7 @@ Plain strings, optional title. ${LIMITS}
 - chart: kind bar|line|scatter, points [{label,value,x (scatter only)}], unit
 - sketch: elements [{el: bar|search|text|row|button|chips|image|divider|field,text}]
 - board: path (design/boards/<name>, only after design_board rendered it)
-- brief: title, summary, repo, change (kebab-case), why, impact, decisions[], requirements [{name,behavior,when,then}], tasks[] covering implementation and tests (agreed OpenSpec plan, not started)`
+- brief: title, summary, ${BRIEF_IDS}, why, impact, decisions[], exclusions[], requirements [{capability,name,behavior,when,then}], tasks[] covering implementation and tests (agreed OpenSpec plan, not started; setup needs every field except exclusions and capability)`
   if (scratch && projects?.length) text += '\n- move: project (exact folder name), reason. Offer once for clear project work.'
   if (research) {
     text += `\n- sources: items [{n,title,kind,ref,excerpt}]
@@ -103,10 +105,10 @@ Use a pi-ui fence containing exactly one JSON object with "type" set to the bloc
 - sketch: elements* [{el: bar|search|text|row|button|chips|image|divider|field, text, items, lines, thumb, primary}], note. Draws a low-fidelity screen.
 - board: path* (design/boards/<name>). Opens a board that design_board has rendered. Never write one for a board that does not exist.
 - sources: items* [{n, title, kind: notes|web|mail|calendar|other, ref, excerpt}].
-- brief: title*, summary*, repo, change (kebab-case), why, impact, decisions, requirements, tasks, sources.
+- brief: title*, summary*, ${BRIEF_IDS}, why, impact, decisions, exclusions, requirements, tasks, sources.
 
 When a plan is agreed and ready to build, write a brief block; the app then offers to set it up as an OpenSpec change and the owner decides. Do not claim the brief started anything.
-For a brief, plan the whole OpenSpec change. Use relevant repository files when accessible to choose an approach; do not invent code details. Keep only the agreed scope. Include the exact repo and change, why, summary of changes, impact, decisions (strings explaining choices and trade-offs), requirements (unique {name, behavior, when, then} objects, one per observable outcome; behavior completes "The system SHALL"), and ordered tasks (strings covering implementation and tests). Use short single-line plain text, no angle brackets. Do not turn deployment or unrelated discussion into tasks. If context is missing, label it proposal-only in prose and omit requirements.
+For a brief, plan the whole OpenSpec change. Use relevant repository files when accessible to choose an approach; do not invent code details. Keep only the agreed scope. Include repo, change, why, summary of changes, impact, decisions (strings explaining choices, constraints and trade-offs), exclusions (what was agreed to leave out), requirements (unique {capability, name, behavior, when, then} objects, one per observable outcome; behavior completes "The system SHALL"; capability is a kebab-case name for the lasting behavior, reusing one from openspec/specs where it fits), and ordered tasks (strings covering implementation and tests). Use short single-line plain text, no angle brackets. Do not turn deployment or unrelated discussion into tasks. Setup refuses a brief that lacks any of these except exclusions and capability: ask the owner for what is missing instead of inventing it or writing a partial brief. To correct a brief, write the whole block again with the same change name.
 
 Mermaid diagrams (a mermaid fence) and LaTeX maths ($...$ inline, $$...$$ on its own lines) also render natively.`
 

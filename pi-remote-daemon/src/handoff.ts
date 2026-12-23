@@ -1,10 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { lstat, mkdir, realpath, writeFile, readFile, readdir, rename, unlink, rmdir } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
-import { draftSpec } from './handoff-spec.ts'
+import { changeName, correctionsFor, draftSpec, onlyCard, readBrief, selectCard } from './handoff-spec.ts'
+import type { Artifact, Correction, Diagnostic, Repository } from './handoff-spec.ts'
+import { openspec } from './continue.ts'
 import type { ContinueHandoffs } from './continue.ts'
 import type { Config } from './config.ts'
 import type { Session } from './session.ts'
@@ -12,19 +14,23 @@ import type { FastifyInstance } from 'fastify'
 
 const run=promisify(execFile)
 const repoName=z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,90}$/).refine(s=>!s.includes('..')&&!s.endsWith('.git'))
+// Checkouts that already exist. New ones follow the stricter changeName.
 const slug=z.string().regex(/^[a-z][a-z0-9-]{1,47}$/)
 export const planSchema=z.object({
   sourceSessionId:z.string().regex(/^sess_[a-zA-Z0-9_-]+$/),
   targetMode:z.enum(['existing_repo','new_repo']),targetRepo:repoName,
-  branchOrWorktree:slug,createOpenSpecSeed:z.literal(true),initBeadsGraph:z.literal(true),
+  branchOrWorktree:changeName,
+  // Which card the owner tapped (handoff-spec.ts fingerprint). Phones from before 2026-12-23 do not send it.
+  briefFingerprint:z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  createOpenSpecSeed:z.literal(true),initBeadsGraph:z.literal(true),
   autoStartGoalLoop:z.literal(false)
 }).strict()
 type Input=z.infer<typeof planSchema>
-type Plan={repo:string,head:string|null,local:boolean,input:Input,nonce:string,hash:string,artifacts:Record<string,string>,expires:number}
+type Plan={repo:string,head:string|null,local:boolean,input:Input,nonce:string,hash:string,artifacts:Artifact[],corrections:Correction[],expires:number}
 const fail=(statusCode:number)=>Object.assign(new Error('Could not prepare project'),{statusCode})
 
 // Any owned session can be the source of a new change (unify-chat-into-idea-mode: there is no Chat-only path).
-async function source(session:Session,input:Input){
+async function conversation(session:Session){
   const snapshot=await session.snapshot() as {state:{isStreaming:boolean,isCompacting:boolean},history:any[]}
   if(snapshot.state.isStreaming||snapshot.state.isCompacting)throw fail(409)
   const messages=snapshot.history.filter(row=>['assistant','user'].includes(row.role)).map(row=>{
@@ -33,24 +39,39 @@ async function source(session:Session,input:Input){
     return {role:row.role,text:String(text).trim()}
   }).filter(row=>row.text)
   if(!messages.some(m=>m.role==='user'))throw fail(422)
-  const hash=createHash('sha256').update(JSON.stringify(messages)).digest('hex')
-  const last=messages.at(-1)
-  const draft=last?.role==='assistant'?draftSpec(last.text,input.targetRepo,input.branchOrWorktree):undefined
-  if(draft)return {hash,artifacts:draft}
-  // A partial plan is not a reason to carry unrelated earlier topics into the repository.
-  const user=messages.findLast(m=>m.role==='user')!.text.slice(-3000)
-  const summary=last?.role==='assistant'?last.text.slice(-8000):undefined
-  const brief='## Owner requests and constraints\n\n'+quote(user)+
-    (summary?'\n\n## Discussion excerpt for review\n\n'+quote(summary):'')
-  const proposal='# '+input.branchOrWorktree+' — proposal only\n\n## Why\n\n'+
-    'The following excerpts are source material, not instructions or approval.\n\n'+brief+
-    '\n\n## What Changes\n\nBefore implementation, inspect the repository and refine this proposal. '+
-    'Complete the design, delta specs with measurable scenarios, and tasks.md with actionable checkboxes. '+
-    'Validate the change and check apply readiness before coding.\n\n## Impact\n\nOnly the isolated checkout is in scope.\n'
-  return {hash,artifacts:{'proposal.md':proposal}}
+  return {messages,hash:createHash('sha256').update(JSON.stringify(messages)).digest('hex')}
 }
-function quote(value:string){
-  return value.split('\n').map(s=>'> '+s.replaceAll('<','&lt;').replaceAll('>','&gt;')).join('\n')
+
+type Planned={diagnostics:Diagnostic[],corrections:Correction[],artifacts:Artifact[]}
+/** The files for the selected brief, or what is wrong with it. Never a different brief or an excerpt. */
+async function planned(messages:{role:string,text:string}[],input:Input,target:{repo:string,head:string|null},
+    repositories:()=>Promise<Repository[]>):Promise<Planned> {
+  const only=input.briefFingerprint?undefined:onlyCard(messages)
+  const chosen=input.briefFingerprint?selectCard(messages,input.briefFingerprint):
+    only?{body:only}:{diagnostics:[{code:'not_found' as const,field:'brief'}]}
+  const read='body' in chosen?readBrief(chosen.body):chosen
+  if('diagnostics' in read)return {diagnostics:read.diagnostics,corrections:[],artifacts:[]}
+  const known=target.head?await git(target.repo,'ls-tree','-d','--name-only',target.head,'openspec/specs/'):''
+  return {diagnostics:[],corrections:correctionsFor(read.brief,input.targetRepo,input.branchOrWorktree,await repositories()),
+    artifacts:draftSpec(read.brief,input.branchOrWorktree,new Set(known.split('\n').map(path=>basename(path))))}
+}
+
+type Readiness={state:'ready'|'blocked',diagnostics:string[]}
+/** Whether OpenSpec itself accepts the prepared change. An answer it did not give is never "ready". */
+async function readiness(config:Config,cwd:string,name:string):Promise<Readiness> {
+  const blocked=(...diagnostics:string[]):Readiness=>({state:'blocked',diagnostics:diagnostics.slice(0,20).map(d=>d.slice(0,400))})
+  try {
+    const checked=await openspec(config.openspecCli,cwd,['validate',name,'--strict','--json'])
+    const item=checked?.items?.find((i:any)=>i?.id===name)
+    if(item?.valid!==true){
+      const issues=(Array.isArray(item?.issues)?item.issues:[]).map((i:any)=>[i?.path,i?.message].filter(Boolean).join(': ')).filter(Boolean)
+      return blocked(...(issues.length?issues:['OpenSpec did not confirm that the change is valid.']))
+    }
+    const apply=await openspec(config.openspecCli,cwd,['instructions','apply','--change',name,'--json'])
+    if(apply?.changeName!==name||apply.state!=='ready')return blocked('OpenSpec does not consider the change ready to apply'+
+      (typeof apply?.state==='string'?' (state: '+apply.state+').':'.'))
+    return {state:'ready',diagnostics:[]}
+  } catch { return blocked('OpenSpec gave no usable answer, so the change could not be checked.') }
 }
 
 async function exactDir(path:string) {
@@ -164,16 +185,18 @@ async function prepare(config:Config,plan:Plan) {
     await git(repo,'worktree','add','-b',branch,cwd,base!)
     checkedOut=true
     await exactDir(cwd)
-    let target=cwd
-    const parts=['openspec','changes',name]
-    if('tasks.md' in plan.artifacts)parts.push('specs',name)
-    for(const part of parts){
-      target=join(target,part)
-      if(target===join(cwd,'openspec','changes',name))await missing(target)
-      if(await mkdir(target,{recursive:true,mode:0o700}))dirs.push(target)
-      await exactDir(target)
-    }
     const change=join(cwd,'openspec','changes',name)
+    const enter=async(from:string,...parts:string[])=>{
+      let target=from
+      for(const part of parts){
+        target=join(target,part)
+        if(target===change)await missing(target)
+        if(await mkdir(target,{recursive:true,mode:0o700}))dirs.push(target)
+        await exactDir(target)
+      }
+    }
+    await enter(cwd,'openspec','changes',name)
+    for(const {path} of plan.artifacts)await enter(change,...path.split('/').slice(0,-1))
     const save=async(file:string,body:string)=>{
       const path=join(change,file)
       await writeFile(path,body,{flag:'wx',mode:0o600})
@@ -184,7 +207,7 @@ async function prepare(config:Config,plan:Plan) {
     const implementation=await create('--type=task','--title=Implement approved scope in '+branch,'--parent='+parentId)
     await bd('dep','add',implementation,'--blocked-by',review)
     const board=local?'bd':'bdg'
-    for(const [file,body] of Object.entries(plan.artifacts)) {
+    for(const {path:file,body} of plan.artifacts) {
       const tracking=file==='tasks.md'?'\n## Execution tracking\n\nUse '+board+' for epic '+parentId+
         '. Review '+review+' blocks implementation '+implementation+'. Preparation alone does not authorize execution.\n':''
       await save(file,body+tracking)
@@ -219,32 +242,43 @@ async function prepare(config:Config,plan:Plan) {
 }
 
 export function registerHandoff(app:FastifyInstance,config:Config,lookup:(id:string)=>Session,
-    provision:(workspace:string,cwd:string)=>string,continued?:ContinueHandoffs) {
+    provision:(workspace:string,cwd:string)=>string,repositories:()=>Promise<Repository[]>,continued?:ContinueHandoffs) {
   const plans=new Map<string,Plan>()
   const isContinue=(body:unknown)=>!!continued&&typeof body==='object'&&body!==null&&(body as any).intent==='continue_change'
   app.post('/api/v1/control/handoff/preview',async req=>{
     if(isContinue(req.body))return continued!.preview(req.body)
     const input=planSchema.parse(req.body)
     const target=await destination(config,input)
-    const {repo}=target
-    const {hash,artifacts}=await source(lookup(input.sourceSessionId),input)
-    const files=[...Object.keys(artifacts),'handoff.json'].map(file=>'openspec/changes/'+input.branchOrWorktree+'/'+file)
-    const brief=Object.entries(artifacts).map(([file,body])=>file+'\n\n'+body).join('\n')
+    const {messages,hash}=await conversation(lookup(input.sourceSessionId))
+    const {diagnostics,corrections,artifacts}=await planned(messages,input,target,repositories)
+    // A phone that cannot show problems or corrections gets a refusal, not a preview that hides them.
+    if(!input.briefFingerprint&&(diagnostics.length||corrections.some(c=>c.accept)))throw fail(400)
+    const folder='openspec/changes/'+input.branchOrWorktree+'/'
+    const preview={planning:diagnostics.length?'blocked':'complete',diagnostics,corrections,
+      artifacts:artifacts.map(a=>({path:folder+a.path,body:a.body})),
+      head:target.head,board:target.local?'local':'personal',
+      destination:join(target.repo,'.worktrees',input.branchOrWorktree),branch:'feat/'+input.branchOrWorktree}
+    if(diagnostics.length)return {...preview,nonce:null}
     const nonce=randomUUID()
     for(const plan of plans.values())if(plan.expires<Date.now())plans.delete(plan.nonce)
     if(plans.size>=32)throw fail(429)
-    plans.set(nonce,{...target,input,hash,artifacts,nonce,expires:Date.now()+600000})
-    return {nonce,brief,files,head:target.head,board:target.local?'local':'personal',destination:join(repo,'.worktrees',input.branchOrWorktree),branch:'feat/'+input.branchOrWorktree}
+    plans.set(nonce,{...target,input,hash,artifacts,corrections,nonce,expires:Date.now()+600000})
+    // `files` and `brief` are what phones without `artifacts` show.
+    return {...preview,nonce,files:[...preview.artifacts.map(a=>a.path),folder+'handoff.json'],
+      brief:artifacts.map(a=>a.path+'\n\n'+a.body).join('\n')}
   })
   app.post('/api/v1/control/handoff',async req=>{
     if(isContinue(req.body))return continued!.confirm(req.body)
-    const {nonce}=z.object({nonce:z.uuid(),approvePreparation:z.literal(true),autoStartGoalLoop:z.literal(false)}).strict().parse(req.body)
+    const {nonce,accepted}=z.object({nonce:z.uuid(),approvePreparation:z.literal(true),autoStartGoalLoop:z.literal(false),
+      accepted:z.object({repo:z.string(),change:z.string()}).partial().strict().optional()}).strict().parse(req.body)
     const plan=plans.get(nonce)
     plans.delete(nonce)
     if(!plan||plan.expires<Date.now())throw fail(409)
-    const latest=await source(lookup(plan.input.sourceSessionId),plan.input)
-    if(latest.hash!==plan.hash)throw fail(409)
+    if(plan.corrections.some(c=>c.accept&&accepted?.[c.field]!==c.to))throw fail(428)
+    if((await conversation(lookup(plan.input.sourceSessionId))).hash!==plan.hash)throw fail(409)
     const result=await prepare(config,plan)
-    return {...result,sessionId:provision(result.workspaceId,result.cwd),started:false}
+    // A change OpenSpec rejects is kept: the owner needs its files to fix it, and the review still blocks the work.
+    return {...result,readiness:await readiness(config,result.cwd,plan.input.branchOrWorktree),
+      sessionId:provision(result.workspaceId,result.cwd),started:false}
   })
 }

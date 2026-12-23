@@ -1,0 +1,47 @@
+{
+  "about": "Rules the phone and the Mac must agree on when a brief is handed off (openspec fix-openspec-brief-handoff D1 to D3). Read by handoff-spec.test.ts and StudioHandoffContractTest.kt.",
+  "changeNames": {
+    "valid": ["ab", "add-offline-search", "v2-reader", "a1", "enable-editorial-visuals-with-shared-spend", "abcdefghijklmnopqrstuvwxyz-abcdefghijklmnopqrstu"],
+    "invalid": ["", "a", "Add-search", "1-search", "-search", "search-", "add--search", "add_search", "add search", "add/search", "../search", "enable-editorial-visuals-with-shared-spend-guards"]
+  },
+  "suggestions": [
+    { "from": "Add Offline Search!", "to": "add-offline-search" },
+    { "from": "add-offline-search", "to": "add-offline-search" },
+    { "from": "add--offline--search-", "to": "add-offline-search" },
+    { "from": "3D viewer", "to": "d-viewer" },
+    { "from": "enable-editorial-visuals-with-shared-spend-guards", "to": "enable-editorial-visuals-with-shared-spend" },
+    { "from": "abcdefghijklmnopqrstuvwxyz-abcdefghijklmnopqrstu-x", "to": "abcdefghijklmnopqrstuvwxyz-abcdefghijklmnopqrstu" },
+    { "from": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "to": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" },
+    { "from": "!", "to": "" }
+  ],
+  "repositories": {
+    "offered": [
+      { "name": "reader", "path": "/Volumes/Work/Code/reader", "aliases": ["/Users/me/Code/reader"] },
+      { "name": "thought-journal", "path": "/Volumes/Work/Code/thought-journal", "aliases": [] },
+      { "name": "Notes", "path": "/Volumes/Work/Code/Notes", "aliases": [] },
+      { "name": "notes", "path": "/Volumes/Work/Code/notes", "aliases": [] }
+    ],
+    "cases": [
+      { "from": "reader", "to": "reader" },
+      { "from": " Reader ", "to": "reader" },
+      { "from": "/Volumes/Work/Code/thought-journal", "to": "thought-journal" },
+      { "from": "/Volumes/Work/Code/thought-journal/", "to": "thought-journal" },
+      { "from": "/Users/me/Code/reader", "to": "reader" },
+      { "from": "notes", "to": "notes" },
+      { "from": "NOTES", "to": null },
+      { "from": "/Volumes/Work/Code", "to": null },
+      { "from": "/Volumes/Work/Code/reader/app", "to": null },
+      { "from": "/Volumes/Work/Code/reader/../thought-journal", "to": null },
+      { "from": "/etc", "to": null },
+      { "from": "~/Code/reader", "to": null },
+      { "from": "../reader", "to": null },
+      { "from": "", "to": null }
+    ]
+  },
+  "fingerprints": [
+    { "body": "{\"type\":\"brief\",\"title\":\"Café – offline\"}", "sha256": "442a7f8cd1f24b16cafa017a03d2ade722e444f7e8786bff607dc8e7be57bde1" },
+    { "body": "  {\"type\":\"brief\",\r\n\r\n\t\"title\":\"Café – offline\"}  \n", "sha256": "745e2c124132eab0231e1da5de36b7166dd6533d64380e5ec7681a6cc70043a6" },
+    { "body": "> {\"type\":\"brief\",\n> \"title\":\"Café – offline\"}", "sha256": "745e2c124132eab0231e1da5de36b7166dd6533d64380e5ec7681a6cc70043a6" },
+    { "body": "{\"type\":\"brief\",\"title\":\"Café –  offline\"}", "sha256": "bc99f99b56af0fe25a7f70d2d3b08c333bfd98ddfc3f3dfa6554bbe19acec99c" }
+  ]
+}

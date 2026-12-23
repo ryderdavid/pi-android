@@ -1,6 +1,7 @@
 // openspec unify-chat-into-idea-mode and improve-rich-ui-adoption, on real SDK hosts.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { studio, systemOf } from './studio-harness.ts'
@@ -87,6 +88,19 @@ test('both prompts teach one progress report card, wired for the app', () => {
   }
   assert.match(on, /plain, except progress reports/)
   assert.ok(off.length < 6500, `the coding set is ${off.length} characters`)
+})
+
+test('both prompts teach a brief that setup accepts', () => {
+  const brief = JSON.parse(readFileSync(new URL('./fixtures/handoff-briefs.json', import.meta.url), 'utf8')).reading
+  for (const prompt of [baselinePrompt(), ideaPrompt()]) {
+    const line = prompt.split('\n').find((l: string) => l.startsWith('- brief: '))!
+    for (const field of Object.keys(brief).filter(k => k !== 'type')) assert.match(line, new RegExp(`\\b${field}\\b`), field)
+    assert.match(line, /not a path/)
+    assert.match(line, /at most 48 characters/)
+    assert.doesNotMatch(prompt, /proposal-only/)
+  }
+  assert.deepEqual(Object.keys(brief.requirements[0]), ['capability', 'name', 'behavior', 'when', 'then'])
+  for (const prompt of [baselinePrompt(), ideaPrompt()]) assert.match(prompt, /\{capability, ?name, ?behavior, ?when, ?then\}/)
 })
 
 test('a finished report offers to archive only where archive_chat exists', () => {
