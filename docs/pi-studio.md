@@ -164,7 +164,7 @@ Build 63 (0.4.3-studio.41, target 36) is installed on the Fold8 over build 62 wi
 
 Build 64 (0.4.3-studio.42, target 36) is installed on the Fold8 over build 63 with its data kept. Coming back to a session whose turn is running shows the open step as running and offers stop. A tapped conversation shows at once and loads its newest messages first. The phone attaches with `GET /api/v1/sessions/:id/history?messages=0`, which leaves the messages out.
 
-`com.pi.remote-daemon.roll47` on 4196 runs `releases/7b55990d6cfb` (tag `studio-64`). Backup: `config.before47.json`. All eight sessions were idle and moved over; the largest attach reply fell from 19 MB to 5 KB. Older daemons are still running and hold no sessions.
+`com.pi.remote-daemon.roll47` on 4196 runs `releases/7b55990d6cfb` (tag `studio-64`). Backup: `config.before47.json`. All eight sessions were idle and moved over; the largest attach reply fell from 19 MB to 5 KB. The twelve older daemons (roll33 to roll46) held no sessions and were retired the same day.
 
 ### Deploy the daemon from a release
 
