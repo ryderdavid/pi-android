@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "title": "Live elements, unfolded",
+  "brief": "The owner works in a Pi session on an unfolded Fold8. Live a2ui elements that match the current effort (building, tuning, deciding) sit in the extra width, so state and controls stay in reach while the conversation scrolls. They must never repeat the chat, never move under a finger, and must survive folding the phone shut.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/studio/chat/StudioCanvasPane.kt",
+    "app/src/main/kotlin/app/pi/ui/a2ui/A2uiLiveChip.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatTopBar.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatComposer.kt",
+    "app/src/main/kotlin/app/pi/ui/chat/activity/ActivityGroupBlock.kt",
+    "app/src/main/kotlin/app/pi/ui/theme/PiWindowClass.kt",
+    "docs/design/chat-mode/pi.css",
+    "docs/design/genui-library/catalog.json",
+    "openspec/changes/chat-composer-fold-and-margins/proposal.md"
+  ],
+  "directions": [
+    {
+      "id": "bar",
+      "name": "Bar",
+      "idea": "One strip above the composer that changes shape with the work. The chat keeps the full width."
+    },
+    {
+      "id": "bench",
+      "name": "Bench",
+      "idea": "A column of live cards beside the chat, on the far side of the crease."
+    },
+    {
+      "id": "stage",
+      "name": "Stage",
+      "idea": "The work takes the screen and the chat shrinks to Pi's latest line above the composer."
+    }
+  ],
+  "screens": [
+    {
+      "id": "build",
+      "title": "Building",
+      "device": "fold"
+    },
+    {
+      "id": "tune",
+      "title": "Tuning by hand",
+      "device": "fold"
+    },
+    {
+      "id": "decide",
+      "title": "A test fails, your call",
+      "device": "fold"
+    },
+    {
+      "id": "cover",
+      "title": "Folded shut",
+      "device": "fold-cover"
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "gap",
+      "label": "Space between elements",
+      "var": "--gap",
+      "min": 6,
+      "max": 20,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "radius",
+      "label": "Corner radius",
+      "var": "--r",
+      "min": 8,
+      "max": 26,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "side",
+      "label": "Side width (Bench, Stage)",
+      "var": "--side",
+      "min": 320,
+      "max": 400,
+      "step": 2,
+      "unit": "px"
+    }
+  ]
+}
