@@ -237,6 +237,7 @@ internal fun surfaceTitle(renderer: A2uiRenderer, surfaceId: String): String {
         (c.properties["text"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
     }
     return text?.lineSequence()?.firstOrNull()?.trimStart('#', ' ')?.take(80)?.takeIf { it.isNotBlank() }
+        ?: (surface.root?.properties?.get("title") as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.take(80)?.takeIf { it.isNotBlank() }
         ?: (surface.root?.component?.let(::componentLabel) ?: tr("界面", "Surface"))
 }
 
@@ -247,6 +248,7 @@ internal fun componentLabel(type: String): String = when (type) {
     "PlanReview" -> tr("计划", "Plan")
     "Confirm" -> tr("确认", "Confirm")
     "Drafts" -> tr("草稿", "Drafts")
+    "Shortlist" -> tr("候选", "Shortlist")
     else -> tr("表单", "Form")
 }
 

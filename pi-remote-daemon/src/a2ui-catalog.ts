@@ -17,7 +17,7 @@ const SHARED = ['Comparison', 'Steps', 'Choice', 'Chart', 'Flow', 'Sketch', 'Bri
 export const A2UI_COMPONENTS: readonly string[] = [
   ...SHARED,
   'PlanReview', 'TextDiff', 'Confirm', 'Drafts',
-  'Stepper', 'RangeSlider', 'Rating', 'Rank', 'Quadrant', 'Allocate', 'Recurrence', 'DateRange',
+  'Stepper', 'RangeSlider', 'Rating', 'Rank', 'Quadrant', 'Allocate', 'Shortlist', 'Recurrence', 'DateRange',
   'DecisionMatrix', 'Votes', 'Timeline', 'Entity', 'Verdict',
   'Task', 'Triage', 'Slots', 'Reminder', 'Timer', 'Light', 'Scenes', 'Briefing', 'PeoplePick',
   'Canvas',
@@ -28,7 +28,7 @@ type Entry = { id: string, component: string, purpose: string, useWhen: string, 
 const catalogPath = resolve(import.meta.dirname, '../../docs/design/genui-library/catalog.json')
 
 const INTENTS = {
-  'Decide & compare': ['DecisionMatrix', 'Rank', 'Votes', 'Verdict', 'Quadrant', 'Allocate'],
+  'Decide & compare': ['DecisionMatrix', 'Rank', 'Votes', 'Verdict', 'Quadrant', 'Allocate', 'Shortlist'],
   'Collect input': ['Stepper', 'RangeSlider', 'Rating', 'DateRange', 'Recurrence', 'PeoplePick'],
   'Plan, review & approve': ['PlanReview', 'Confirm', 'TextDiff', 'Drafts'],
   'Evidence & timelines': ['Timeline', 'Entity', 'Briefing'],
