@@ -235,6 +235,8 @@ The daemon notes for each chat whether it asked something, failed, or has an unr
 
 Released 2026-12-23: `com.pi.remote-daemon.roll53` on 4203 runs `releases/f6b4b83eb929` (backup `config.before53.json`), and build 68 (0.4.3-studio.46, target 36) is on the Fold8 over build 67 with its data kept. The build also contains openspec `chat-gestures-and-pin`. A chat still held by roll52 is tracked once it has moved.
 
+Build 69 (0.4.3-studio.47, target 36) went on the Fold8 over build 68 on 2026-12-23 with its data kept. It adds openspec `shared-notice-surface`; the daemon is unchanged.
+
 ### Scheduled briefings
 
 All external watchers start disabled. The optional `briefings` object in the private daemon config can enable specific sources. Use repository names in owner/repository format. GitHub reads through the Mac's authenticated gh CLI. Choose notes for a local vault query. The web source uses only the owner-configured local MCP. Calendar and mail use the same provider as manual search. Queries and results may be private. Keep the config, feed, and source files owner-only.
