@@ -36,11 +36,18 @@ export function retirable(daemons: Daemon[], currentPort: number, legacyApproved
   return out
 }
 
+/** `scripts/idea-lab.ts` listens here on and off while a test phone is in use. */
+export const LAB_PORT = 4199
+
+/** Ports in the output of `lsof -nP -iTCP -sTCP:LISTEN -Fn`, whoever holds them. */
+export const listeningPorts = (lsof: string): number[] =>
+  [...new Set(lsof.split('\n').flatMap(l => /^n.*:(\d+)$/.exec(l)?.[1] ?? []).map(Number))]
+
 /** The next temporary job number and port after the ones in use. */
 export function nextRoll(labels: string[], currentPort: number, used: number[]) {
   const n = Math.max(0, ...labels.map(l => Number(/\.roll(\d+)$/.exec(l)?.[1] ?? 0))) + 1
   let port = currentPort + 1
-  while (used.includes(port)) port++
+  while (used.includes(port) || port === LAB_PORT) port++
   return {label: `${LOGIN_AGENT}.roll${n}`, n, port}
 }
 

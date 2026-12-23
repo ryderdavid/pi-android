@@ -35,8 +35,8 @@
 ## 10. Live test counts
 - [x] 10.1 Init script, session variable, daemon route with previous totals, tests
 - [x] 10.2 App: counts on the running card
-- [ ] 10.3 Owner agrees to the init script on the Mac; install it
+- [x] 10.3 Owner agrees to the init script on the Mac; install it
 
 ## 11. Delivery
-- [ ] 11.1 Commit, push, CI, Beads
-- [ ] 11.2 Daemon release and app build when the owner agrees
+- [x] 11.1 Commit, push, CI, Beads
+- [x] 11.2 Daemon release and app build when the owner agrees

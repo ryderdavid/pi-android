@@ -10,11 +10,11 @@
 // at it. Idle sessions then move onto it by themselves. Nothing is changed if the new daemon fails.
 // retire: stops old daemons from the old end of the chain once they and everything older hold nothing.
 import {execFileSync} from 'node:child_process'
-import {copyFileSync, existsSync, readFileSync, readdirSync, renameSync, writeFileSync, mkdirSync} from 'node:fs'
+import {copyFileSync, existsSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync, mkdirSync} from 'node:fs'
 import {join, resolve} from 'node:path'
 import {homedir} from 'node:os'
 import {loadConfig, configPath} from '../src/config.ts'
-import {LOGIN_AGENT, nextRoll, retirable, rollingPlist, type Daemon} from '../src/rollout.ts'
+import {LOGIN_AGENT, listeningPorts, nextRoll, retirable, rollingPlist, type Daemon} from '../src/rollout.ts'
 
 const args = process.argv.slice(2)
 const dry = args.includes('--dry-run')
@@ -82,7 +82,8 @@ async function deploy(ref: string) {
     release = sh('/bin/bash', [join(here, 'scripts/release.sh'), commit], {env: {...process.env, PI_DAEMON_NODE: node}}).split('\n').pop()!
   })
   const labels = readdirSync(configDir).filter(f => /^roll\d+\.plist$/.test(f)).map(f => LOGIN_AGENT + '.' + f.replace('.plist', ''))
-  const used = daemons.map(d => d.port)
+  // Any listener counts, not only daemons: another program on the port would fail the new job's start.
+  const used = [...daemons.map(d => d.port), ...listeningPorts(sh('/usr/sbin/lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-Fn']))]
   const {label, n, port} = nextRoll([...labels, ...daemons.map(d => d.label)], config.port, used)
   const template = plistOf(running.label) ?? join(agents, LOGIN_AGENT + '.plist')
   const env = JSON.parse(sh('/usr/bin/plutil', ['-extract', 'EnvironmentVariables', 'json', '-o', '-', template]))
@@ -101,6 +102,7 @@ async function deploy(ref: string) {
   const undo = () => {
     try { sh(launchctl, ['bootout', `gui/${uid}/${label}`]) } catch {}
     copyFileSync(backup, configPath)
+    rmSync(plist, {force: true})
   }
   step(`Start ${label}`, () => sh(launchctl, ['bootstrap', `gui/${uid}`, plist]))
   if (!dry) {
