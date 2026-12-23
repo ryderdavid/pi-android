@@ -6,4 +6,4 @@
 - [x] 2.2 Pin tile; Export row
 ## 3. Checks and delivery
 - [x] 3.1 Unit tests, static guards, on-device gesture tests
-- [ ] 3.2 Commit, push, CI
+- [x] 3.2 Commit, push, CI
