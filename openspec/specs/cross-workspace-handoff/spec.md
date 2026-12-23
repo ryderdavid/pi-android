@@ -2,7 +2,9 @@
 
 ## Purpose
 Lets the owner hand an existing OpenSpec change from any session to a fresh session in a chosen project, with the host enforcing authority and the client presenting review and consent.
+
 ## Requirements
+
 ### Requirement: Handoff intent is explicit
 Every handoff request SHALL state whether it continues an existing change or creates a new one, and the host SHALL NOT turn one intent into the other.
 
@@ -15,8 +17,8 @@ Every handoff request SHALL state whether it continues an existing change or cre
 - **THEN** the host rejects it with a result the client presents as "already exists" together with an offer to continue it
 
 #### Scenario: New-change flow is preserved
-- **WHEN** a client sends the existing new-change request from a Chat session
-- **THEN** the host prepares the isolated worktree, planning documents and tracking tasks exactly as before
+- **WHEN** a client confirms a new-change request for a complete brief
+- **THEN** the host prepares the isolated worktree, planning documents and tracking tasks, and starts nothing
 
 ### Requirement: Any owned session can be a source
 The host SHALL accept a Chat or Code session as source only when the authenticated owner's host currently owns that session and it is idle, and SHALL NOT decide this from the form of the session identifier.
@@ -103,11 +105,18 @@ The host SHALL advertise which handoff intents it supports, the client SHALL off
 - **WHEN** the client is paired with a host that does not advertise continue
 - **THEN** the client explains that this Mac cannot continue changes yet and offers the manual note instead of a button that fails
 
+#### Scenario: Older host without brief selection
+- **WHEN** the client is paired with a host that does not advertise brief selection and the owner opens the setup of a brief
+- **THEN** the client asks the owner to update the Mac service and sends no new-change request
+
 #### Scenario: Older client
-- **WHEN** an older client sends its existing new-change request to a newer host
-- **THEN** it behaves exactly as before
+- **WHEN** an older client sends its existing new-change request and the latest reply holds exactly one complete brief for that repository and change name
+- **THEN** the host previews and prepares that brief
+
+#### Scenario: Older client with anything else
+- **WHEN** an older client sends its existing new-change request and the latest reply holds no brief, several briefs, an incomplete brief or a different change name
+- **THEN** the host rejects the request and creates nothing
 
 #### Scenario: Continue sent to a host that cannot do it
 - **WHEN** a continue request reaches a host without continue support
 - **THEN** the host rejects it and no planning documents, branch or worktree are created
-
