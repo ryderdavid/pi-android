@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process'
 import {mkdtempSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {LOGIN_AGENT, nextRoll, retirable, rollingPlist, type Daemon} from '../src/rollout.ts'
+import {LAB_PORT, LOGIN_AGENT, listeningPorts, nextRoll, retirable, rollingPlist, type Daemon} from '../src/rollout.ts'
 
 const d = (port: number, o: Partial<Daemon> = {}): Daemon =>
   ({label: `${LOGIN_AGENT}.roll${port - 4150}`, pid: port, port, sessions: 0, handover: true, connections: 0, ...o})
@@ -27,6 +27,12 @@ test('daemons without handover retire only with approval', () => {
 test('next job and port skip what is in use', () => {
   assert.deepEqual(nextRoll([`${LOGIN_AGENT}.roll30`, `${LOGIN_AGENT}.roll31`, LOGIN_AGENT], 4181, [4181, 4182]),
     {label: `${LOGIN_AGENT}.roll32`, n: 32, port: 4183})
+})
+
+test('a port someone else holds is skipped, and the lab port always', () => {
+  assert.deepEqual(listeningPorts('p12\nf3\nn127.0.0.1:4200\nn*:5000\nn[::1]:4200\n'), [4200, 5000])
+  assert.equal(nextRoll([], LAB_PORT - 1, [LAB_PORT - 1, 4200]).port, 4201)
+  assert.equal(nextRoll([], LAB_PORT - 1, []).port, 4200, 'the lab comes and goes, so a free moment proves nothing')
 })
 
 test('the job runs the release rolling script linked to the previous daemon', () => {

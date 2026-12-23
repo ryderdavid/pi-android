@@ -128,3 +128,12 @@ Existing `pi-ui` fences SHALL keep rendering exactly as before while `a2ui` is i
 #### Scenario: Mixed history
 - **WHEN** a session contains both `pi-ui` and `a2ui` fences
 - **THEN** both render, and Gen blocks used as `pi.chat/v1` components look the same as their `pi-ui` versions
+
+### Requirement: Shortlist component
+The catalog SHALL include a `Shortlist` that filters its items against a numeric limit on the device, without a model turn.
+#### Scenario: Dragging the limit
+- **WHEN** the owner drags the limit below an item's amount
+- **THEN** the item is dimmed at once and says how far over it is, and no message is sent
+#### Scenario: Choosing
+- **WHEN** the owner selects an item and submits
+- **THEN** one `shortlist.submit` action carries the item id and the limit

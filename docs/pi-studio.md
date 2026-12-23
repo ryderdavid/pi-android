@@ -298,6 +298,8 @@ On a screen at least 640 dp wide, the chat shares the width with live cards when
 
 Live test counts need `pi-remote-daemon/scripts/pi-live-tests.init.gradle` in `~/.gradle/init.d/`. It does nothing unless `PI_LIVE_TESTS` is set, which only Studio sessions do. Delete the file to turn the counts off.
 
+Released 2026-12-23: `com.pi.remote-daemon.roll50` on 4200 runs `releases/478cd746ec1d` (backup `config.before50.json`), the init script is installed on the Mac, and build 65 (0.4.3-studio.43, target 36) is on the Fold8 over build 64 with its data kept. Port 4199 belongs to `idea-lab.ts`, so `rollout.sh` skips it and any other port in use.
+
 In `idea-lab.ts`, a `reader` session answers "bench", "next", "share" and "stay" with work that fills the bench.
 
 To check Idea mode and moves on the test phone without the Mac's accounts, run `node pi-remote-daemon/scripts/idea-lab.ts 4199` (a throwaway daemon with a scripted model, a Scratch persona and `reader` and `pi-android` projects), `adb reverse tcp:4199 tcp:4199`, pair a debug build with `http://127.0.0.1:4199` and the printed token through `StudioPairingTest`, and run `StudioMoveTest` with `-e ideaLab yes`.
