@@ -1,5 +1,12 @@
 package app.pi.ui.a2ui
 
+import com.composables.icons.lucide.Circle
+import com.composables.icons.lucide.CircleDot
+import com.composables.icons.lucide.ListFilter
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -100,6 +107,7 @@ internal object A2uiInputs {
         "Rank" to ComponentRenderer { s, m -> A2Rank(s, m) },
         "Quadrant" to ComponentRenderer { s, m -> A2Quadrant(s, m) },
         "Allocate" to ComponentRenderer { s, m -> A2Allocate(s, m) },
+        "Shortlist" to ComponentRenderer { s, m -> A2Shortlist(s, m) },
         "Recurrence" to ComponentRenderer { s, m -> A2Recurrence(s, m) },
         "DateRange" to ComponentRenderer { s, m -> A2DateRange(s, m) },
     )
@@ -201,6 +209,94 @@ private fun A2RangeSlider(scope: A2uiComponentScope, modifier: Modifier) {
             ),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         )
+    }
+}
+
+// ------------------------------------------------------------------------ Shortlist
+
+/** "€118", "118 ms": a currency sign goes in front, any other unit behind. */
+internal fun amountText(value: Double, unit: String?): String {
+    val n = num(value).content
+    return when {
+        unit.isNullOrBlank() -> n
+        unit.length == 1 && Character.getType(unit[0]) == Character.CURRENCY_SYMBOL.toInt() -> unit + n
+        unit == "%" -> "$n%"
+        else -> "$n $unit"
+    }
+}
+
+/**
+ * Options that dim as the owner drags a limit below their amount (openspec add-live-bench D13).
+ * Nothing is sent while dragging, and an option over the limit can still be chosen.
+ */
+@Composable
+private fun A2Shortlist(scope: A2uiComponentScope, modifier: Modifier) {
+    val items = scope.rememberArray("items").take(12)
+    val min = (scope.rememberNumber("min") ?: 0.0).toFloat()
+    val max = (scope.rememberNumber("max") ?: 100.0).toFloat().let { if (it <= min) min + 1f else it }
+    val step = (scope.rememberNumber("step") ?: 0.0).toFloat()
+    val stored = (scope.rememberNumber("limit") ?: max.toDouble()).toFloat().coerceIn(min, max)
+    val chosen = scope.rememberString("value")
+    val unit = scope.rememberString("unit")
+    val submit = scope.rememberAction("submit")
+    val env = LocalA2uiEnv.current
+    val editable = env?.interactive == true
+    val view = LocalView.current
+    val palette = PiTheme.palette
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val limit = (dragging ?: stored).let { if (step > 0f) (min + ((it - min) / step).roundToInt() * step).coerceIn(min, max) else it }.toDouble()
+    val picked = items.firstOrNull { it.str("id") == chosen }
+    GenBlockCard(glyph = Lucide.ListFilter, name = scope.text("title") ?: tr("候选", "Shortlist"), meta = null, modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(scope.text("label") ?: tr("上限", "Up to"), style = PiType.body, color = palette.text, modifier = Modifier.weight(1f))
+            Text(amountText(limit, unit), style = PiType.numeric, color = palette.accent)
+        }
+        app.pi.ui.components.PiSlider(
+            value = limit.toFloat(),
+            onValueChange = { dragging = it },
+            valueRange = min..max,
+            enabled = editable,
+            onValueChangeFinished = {
+                if (dragging != null) { PiTactile.tick(view); scope.writeValue("limit", num(limit)); dragging = null }
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { stateDescription = amountText(limit, unit) },
+        )
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(PiSpacing.tiny)) {
+            for (item in items) {
+                val id = item.str("id") ?: continue
+                val amount = (item["amount"] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+                val over = amount?.minus(limit)?.takeIf { it > 0 }
+                val on = id == chosen
+                Row(
+                    Modifier.fillMaxWidth().clip(PiShapes.cardInner)
+                        .background(if (on) palette.selectedBg else androidx.compose.ui.graphics.Color.Transparent)
+                        .selectable(selected = on, enabled = editable, role = Role.RadioButton) { PiTactile.tick(view); scope.writeValue("value", JsonPrimitive(id)) }
+                        .heightIn(min = 56.dp).padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(if (on) Lucide.CircleDot else Lucide.Circle, null, tint = if (on) palette.accent else palette.muted, modifier = Modifier.size(18.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(item.str("label").orEmpty(), style = PiType.body.copy(fontWeight = FontWeight.Medium), color = if (over != null) palette.muted else palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        item.str("detail")?.let { Text(it, style = PiType.caption, color = palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                    }
+                    if (amount != null) Column(horizontalAlignment = Alignment.End) {
+                        Text(amountText(amount, unit), style = PiType.body.copy(fontWeight = FontWeight.Medium), color = if (over != null) palette.muted else palette.text)
+                        if (over != null) amountText(over, unit).let { Text(tr("超出 $it", "$it over"), style = PiType.caption, color = palette.error) }
+                    }
+                }
+            }
+        }
+        if (editable && submit != null) {
+            val label = picked?.str("label").orEmpty()
+            PiPrimaryButton(
+                if (picked == null) tr("先选一个", "Pick one") else tr("选 $label", "Use $label"),
+                enabled = picked != null && env?.canSend == true,
+                modifier = Modifier.fillMaxWidth().padding(top = PiSpacing.inline),
+                onClick = { scope.fire(submit, label, env, view, mapOf("id" to JsonPrimitive(chosen.orEmpty()), "limit" to num(limit))) },
+            )
+            A2uiSendCaption(env)
+        }
     }
 }
 

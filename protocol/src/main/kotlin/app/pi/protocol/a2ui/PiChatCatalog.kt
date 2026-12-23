@@ -75,6 +75,7 @@ object PiChatCatalog {
         Spec("Rank", 160, actions = listOf("rank.submit"), phase = 3),
         Spec("Quadrant", 300, actions = listOf("quadrant.submit"), phase = 3),
         Spec("Allocate", 160, actions = listOf("allocate.submit"), phase = 3),
+        Spec("Shortlist", 220, actions = listOf("shortlist.submit"), phase = 3),
         Spec("Recurrence", 140, phase = 3),
         Spec("DateRange", 72, phase = 3),
         Spec("DecisionMatrix", 200, actions = listOf("matrix.commit"), phase = 3),

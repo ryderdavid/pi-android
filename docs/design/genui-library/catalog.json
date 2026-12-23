@@ -2,7 +2,7 @@
  "title": "Pi generative UI library",
  "spec": "A2UI v1.0",
  "customCatalogId": "pi.chat/v1",
- "count": 170,
+ "count": 171,
  "components": [
   {
    "id": "row-column",
@@ -1230,6 +1230,32 @@
    "actions": "allocate.submit {split} \u00b7 the sum check gates the button",
    "streaming": "Static.",
    "accessibility": "Each slider reads its share and the remaining amount.",
+   "sources": [
+    {
+     "title": "assistant-ui Tool UI",
+     "url": "https://github.com/assistant-ui/tool-ui"
+    },
+    {
+     "title": "Investing companion A2UI demo",
+     "url": "https://finance-a2ui-v1.web.app/"
+    }
+   ],
+   "existingBlock": false
+  },
+  {
+   "id": "shortlist",
+   "name": "Shortlist",
+   "component": "pi.Shortlist",
+   "tier": "COMPOSITE",
+   "category": "Inputs \u00b7 values the agent can ask for",
+   "board": "P-Inputs",
+   "purpose": "A few options with a price, time or size, filtered as the owner drags a limit.",
+   "useWhen": "Narrowing a handful of real options by one number: places to stay, parts, models by cost.",
+   "props": "title; label (what the limit is, e.g. \"Up to, a night\"); items[] {id, label, detail?, amount}; limit (@path); min; max; step; unit; value (@path, id)",
+   "a2uiSketch": "{\"id\":\"st\",\"component\":\"Shortlist\",\"catalogId\":\"pi.chat/v1\",\"items\":{\"@path\":\"/places\"},\"limit\":{\"@path\":\"/limit\"},\"min\":80,\"max\":240,\"step\":5,\"unit\":\"\u20ac\",\"value\":{\"@path\":\"/place\"},\"submit\":{\"event\":{\"name\":\"shortlist.submit\",\"context\":{}}}}",
+   "actions": "shortlist.submit {id, limit}",
+   "streaming": "Items append.",
+   "accessibility": "Radio group; an item over the limit says by how much.",
    "sources": [
     {
      "title": "assistant-ui Tool UI",
