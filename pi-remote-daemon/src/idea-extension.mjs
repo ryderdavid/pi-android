@@ -99,12 +99,14 @@ export default function idea(pi) {
   const inScratch = scratch()
   const webSetting = web()
   const sources = sourcesFor(webSetting)
+  // As registerArchiveChat: no agent directory, no archive_chat to offer.
+  const archive = Boolean(process.env.PI_CODING_AGENT_DIR)
 
   registerIdeaMode(pi, {
     defaultOn: inScratch,
     auto: autoIdea(process.env.PI_STUDIO_IDEA_CLASSIFIER ?? 'off'),
-    prompt: () => ideaPrompt({ surfaces: surfaceText(), research: true, web: webSetting, scratch: inScratch, projects: inScratch ? projectNames() : null }),
-    baselinePrompt: () => baselinePrompt({ research: true, web: webSetting, scratch: inScratch, projects: inScratch ? projectNames() : null }),
+    prompt: () => ideaPrompt({ surfaces: surfaceText(), research: true, archive, web: webSetting, scratch: inScratch, projects: inScratch ? projectNames() : null }),
+    baselinePrompt: () => baselinePrompt({ research: true, archive, web: webSetting, scratch: inScratch, projects: inScratch ? projectNames() : null }),
   })
   registerLocationTool(pi)
   registerArchiveChat(pi)

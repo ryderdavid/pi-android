@@ -188,5 +188,10 @@
   "name": "progress-finished",
   "prompt": "A progress report with nothing left",
   "fence": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"progress3\",\"catalogId\":\"pi.chat/v1\",\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"steps\"]},{\"id\":\"steps\",\"component\":\"Steps\",\"title\":\"Offline drafts\",\"items\":{\"@path\":\"/items\"}}],\"dataModel\":{\"items\":[{\"label\":\"Save edits on the phone\",\"state\":\"done\",\"detail\":\"Done and pushed\"},{\"label\":\"Restore a draft when its chat reopens, even after the app is closed in the background\",\"state\":\"done\",\"detail\":\"Done and pushed\"},{\"label\":\"Check it on the test phone\",\"state\":\"done\",\"detail\":\"Done and pushed\"},{\"label\":\"Push to main\",\"state\":\"done\",\"detail\":\"Done and pushed\"}]}}}"
+ },
+ {
+  "name": "progress-archive",
+  "prompt": "All done, with the offer to archive",
+  "fence": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"progress4\",\"catalogId\":\"pi.chat/v1\",\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"steps\",\"go\"]},{\"id\":\"steps\",\"component\":\"Steps\",\"title\":\"Offline drafts\",\"items\":{\"@path\":\"/items\"}},{\"id\":\"go\",\"component\":\"Button\",\"child\":\"goLabel\",\"variant\":\"primary\",\"action\":{\"event\":{\"name\":\"chat.archive\",\"context\":{}}}},{\"id\":\"goLabel\",\"component\":\"Text\",\"text\":\"Archive chat\"}],\"dataModel\":{\"items\":[{\"label\":\"Save edits on the phone\",\"state\":\"done\",\"detail\":\"Done and pushed\"},{\"label\":\"Restore a draft when its chat reopens, even after the app is closed in the background\",\"state\":\"done\",\"detail\":\"Done and pushed\"},{\"label\":\"Check it on the test phone\",\"state\":\"done\",\"detail\":\"Done and pushed\"},{\"label\":\"Push to main\",\"state\":\"done\",\"detail\":\"Done and pushed\"}]}}}"
  }
 ]

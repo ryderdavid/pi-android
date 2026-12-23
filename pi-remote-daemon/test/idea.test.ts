@@ -89,6 +89,14 @@ test('both prompts teach one progress report card, wired for the app', () => {
   assert.ok(off.length < 6500, `the coding set is ${off.length} characters`)
 })
 
+test('a finished report offers to archive only where archive_chat exists', () => {
+  for (const make of [baselinePrompt, ideaPrompt]) {
+    assert.match(make({ archive: true }), /event chat\.archive.*call archive_chat/)
+    assert.doesNotMatch(make({ archive: true }), /only the steps/)
+    assert.doesNotMatch(make(), /archive/i)
+  }
+})
+
 test('Scratch frames: session.open is trusted, everything else passes unchanged', () => {
   assert.deepEqual(JSON.parse(scratchFrame(JSON.stringify({ cmd: 'session.open', id: 'a', args: { session: { continue: true } } }))).args,
     { session: { continue: true }, trust: true })
@@ -129,7 +137,7 @@ test('Idea mode defaults, section-only toggles, and research everywhere', { time
   assert.equal(demo.idea(), 'off', 'a project starts off')
   await demo.turn('hello')
   system = systemOf(s.requests.at(-1))
-  const baseline = `<idea_mode>\n${baselinePrompt({ research: true })}\n</idea_mode>`
+  const baseline = `<idea_mode>\n${baselinePrompt({ research: true, archive: true })}\n</idea_mode>`
   assert.ok(system.includes(baseline))
   assert.match(baseline, /pi-ui.*Mermaid.*LaTeX/)
   for (const block of ['comparison', 'choice', 'steps', 'flow', 'chart', 'sketch', 'brief', 'sources'])
@@ -146,7 +154,7 @@ test('Idea mode defaults, section-only toggles, and research everywhere', { time
   await demo.wait(f => f.name === 'ui.status' && f.data?.key === 'idea' && f.data?.text === 'on')
   await demo.turn('again')
   system = systemOf(s.requests.at(-1))
-  const full = `<idea_mode>\n${ideaPrompt({ research: true, surfaces: a2uiInstructions() })}\n</idea_mode>`
+  const full = `<idea_mode>\n${ideaPrompt({ research: true, archive: true, surfaces: a2uiInstructions() })}\n</idea_mode>`
   assert.ok(system.includes(full))
   assert.match(full, /In a project, do the requested work/)
   assert.match(full, /## Worked answers/)

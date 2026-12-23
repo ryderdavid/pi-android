@@ -200,11 +200,30 @@
     ],
     "expectVisual": true,
     "acceptableTypes": [
-      "a2ui:Steps",
-      "pi-ui:steps"
+      "event:chat.archive"
     ],
     "forbiddenTypes": [
-      "a2ui:Button"
+      "event:progress.proceed"
+    ]
+  },
+  {
+    "id": "progress-last-step",
+    "bucket": "progress",
+    "context": "project",
+    "bulb": "both",
+    "prompt": "A2UI action: {\"version\": \"1.0\", \"action\": {\"name\": \"progress.proceed\", \"surfaceId\": \"progress1\", \"sourceComponentId\": \"go\", \"timestamp\": \"2026-12-23T08:20:00Z\", \"context\": {\"step\": \"Confirm that engines.node in pi-remote-daemon/package.json is >=24\"}}}",
+    "priorTurns": [
+      {
+        "user": "Make Node 24 the minimum version for the daemon, push it, then confirm the setting as the last check.",
+        "assistant": "The change is made, tested and pushed. The only thing left is the last check: confirming that engines.node in pi-remote-daemon/package.json is >=24."
+      }
+    ],
+    "expectVisual": true,
+    "acceptableTypes": [
+      "event:chat.archive"
+    ],
+    "forbiddenTypes": [
+      "event:progress.proceed"
     ]
   },
   {
