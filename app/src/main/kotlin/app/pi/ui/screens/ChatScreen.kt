@@ -2177,6 +2177,8 @@ internal fun ChatBody(
                         rowsRef.value.indexOfFirst { (it as? ChatRow.Single)?.item?.key == itemKey }.takeIf { it >= 0 }
                     }
                 }
+                // The collapsed live bench, or all of it on a narrow screen (openspec add-live-bench D10).
+                app.pi.studio.bench.LiveBenchStrip(session, typing = imeVisible)
                 ChatDockStatusAndWidgets(
                     state = state,
                     session = session,

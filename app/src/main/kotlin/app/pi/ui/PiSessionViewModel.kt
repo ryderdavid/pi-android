@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.pi.studio.bench.LiveBenchStore
 import app.pi.ui.a2ui.A2uiSessionStore
 import app.pi.host.ExtUiState
 import app.pi.engine.EngineCrashRecovery
@@ -1469,6 +1470,9 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
     private val a2uiLazy = lazy { A2uiSessionStore.forSession(this) }
     internal val a2ui: A2uiSessionStore get() = a2uiLazy.value
     internal val a2uiStarted: Boolean get() = a2uiLazy.isInitialized()
+
+    /** The live cards beside this chat (openspec add-live-bench). Created by the chat screen, never at start-up. */
+    internal val liveBench by lazy { LiveBenchStore(this) }
 
     /** 宿主认证入口（引擎没起来为 null），供 `/logout` 等就地管理登录态使用。 */
     fun hostAuth(): app.pi.host.HostAuth? = session?.auth

@@ -1,0 +1,456 @@
+package app.pi.studio.bench
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pi.i18n.tr
+import app.pi.studio.chat.StudioPendingDraft
+import app.pi.ui.PiSessionViewModel
+import app.pi.ui.a2ui.A2uiSurfaceRow
+import app.pi.ui.blocks.formatDuration
+import app.pi.ui.components.PiCard
+import app.pi.ui.components.PiDivider
+import app.pi.ui.components.PiIcon
+import app.pi.ui.components.PiIconSize
+import app.pi.ui.components.PiIconSquareButton
+import app.pi.ui.components.PiIcons
+import app.pi.ui.components.PiPrimaryButton
+import app.pi.ui.components.PiType
+import app.pi.ui.components.piClickable
+import app.pi.ui.genui.LocalGenUiHost
+import app.pi.ui.theme.PiSpacing
+import app.pi.ui.theme.PiTheme
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+/** Every card on the bench, in order. Shared by the column beside the chat and the sheet (add-live-bench D10). */
+@Composable
+internal fun LiveBenchCards(session: PiSessionViewModel, onDrafted: () -> Unit = {}) {
+    val bench = session.liveBench
+    for (card in bench.cards) androidx.compose.runtime.key(card) {
+        when (card) {
+            is BenchCard.Change -> bench.change?.let { ChangeCard(it, bench) }
+            BenchCard.Next -> bench.plan?.let { NextCard(it, onDrafted) }
+            BenchCard.Running -> RunningCard(session)
+            BenchCard.Files -> FilesCard(bench.facts.files)
+            BenchCard.Pages -> PagesCard(bench.facts.pages)
+            is BenchCard.Surface -> SurfaceCard(session, card.id)
+        }
+    }
+}
+
+private val Line = 48.dp
+
+@Composable
+private fun CardHeader(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color = PiTheme.palette.accent, trailing: @Composable () -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        PiIcon(icon, size = PiIconSize.Inline, tint = tint)
+        Text(title, Modifier.weight(1f).semantics { heading() }, style = PiType.body.copy(fontWeight = FontWeight.SemiBold),
+            color = PiTheme.palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        trailing()
+    }
+}
+
+@Composable
+private fun Count(text: String) = Text(text, style = PiType.caption, color = PiTheme.palette.muted, maxLines = 1)
+
+@Composable
+internal fun BenchPulse(modifier: Modifier = Modifier) {
+    val accent = PiTheme.palette.accent
+    Box(modifier.size(16.dp).border(1.5.dp, accent.copy(alpha = 0.35f), CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(7.dp).background(accent, CircleShape))
+    }
+}
+
+@Composable
+internal fun BenchBar(fraction: Float, modifier: Modifier = Modifier, height: Dp = 6.dp, color: Color = PiTheme.palette.accent) {
+    val shape = RoundedCornerShape(50)
+    Box(modifier.height(height).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(color, shape))
+    }
+}
+
+/** One bar per section, as wide as its tasks: the shape of the change as well as its progress. */
+@Composable
+internal fun BenchSections(change: BenchPlan.Change, modifier: Modifier = Modifier, height: Dp = 8.dp) {
+    val label = tr("${change.total} 个任务完成了 ${change.completed} 个", "${change.completed} of ${change.total} tasks done")
+    Row(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        for (s in change.sections) if (s.tasks.isNotEmpty()) {
+            BenchBar(s.done / s.tasks.size.toFloat(), Modifier.weight(s.tasks.size.toFloat()), height)
+        }
+    }
+}
+
+// --------------------------------------------------------------------------------- change
+
+@Composable
+private fun ChangeCard(change: BenchPlan.Change, bench: LiveBenchStore) {
+    val palette = PiTheme.palette
+    val plan = bench.plan ?: return
+    val current = LiveBench.currentSection(change, bench.facts, plan)
+    var opened by rememberSaveable(change.name) { mutableStateOf<Int?>(null) }
+    var showDone by rememberSaveable(change.name) { mutableStateOf(false) }
+    val finished = change.sections.filter { it.complete }
+    PiCard(Modifier.fillMaxWidth(), containerColor = palette.cardBg) {
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 13.dp, bottom = 12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(change.name, Modifier.weight(1f).semantics { heading() }, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Count(tr("${change.completed} / ${change.total}", "${change.completed} of ${change.total}"))
+            }
+            Spacer(Modifier.height(11.dp))
+            BenchSections(change)
+        }
+        change.disagreement?.let { DisagreementNotice(change, it) }
+        if (finished.isNotEmpty()) {
+            SectionRow(
+                icon = PiIcons.CheckCircle, tint = palette.success,
+                title = if (finished.size == 1) finished[0].title.ifBlank { tr("已完成 1 节", "1 section done") } else tr("已完成 ${finished.size} 节", "${finished.size} sections done"),
+                count = tr("${finished.sumOf { it.tasks.size }} 个任务", "${finished.sumOf { it.tasks.size }} tasks"),
+                issues = emptyList(), plan = plan, current = false,
+                onClick = if (finished.size > 1) ({ showDone = !showDone }) else null,
+            )
+            if (showDone && finished.size > 1) for (s in finished) {
+                Text(s.title, Modifier.padding(start = 40.dp, end = 14.dp, bottom = 10.dp), style = PiType.body, color = palette.muted)
+            }
+        }
+        change.sections.forEachIndexed { i, s ->
+            if (s.complete) return@forEachIndexed
+            val here = i == current
+            val open = if (opened == null) here else opened == i
+            SectionRow(
+                icon = if (here) PiIcons.Schedule else CircleOutline, tint = if (here) palette.accent else palette.muted,
+                title = s.title.ifBlank { tr("任务", "Tasks") },
+                count = tr("${s.done} / ${s.tasks.size}", "${s.done} of ${s.tasks.size}"),
+                issues = s.issues, plan = plan, current = here,
+                onClick = { opened = if (open) -1 else i },
+            )
+            if (open) TaskList(s, here)
+        }
+    }
+}
+
+/** Null means a plain ring: an unfinished section has no glyph of its own. */
+private val CircleOutline: androidx.compose.ui.graphics.vector.ImageVector? = null
+
+@Composable
+private fun SectionRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector?, tint: Color, title: String, count: String,
+    issues: List<String>, plan: BenchPlan, current: Boolean, onClick: (() -> Unit)?,
+) {
+    val palette = PiTheme.palette
+    PiDivider()
+    Row(
+        Modifier.fillMaxWidth()
+            .then(if (onClick != null) Modifier.piClickable(role = Role.Button, onClickLabel = tr("展开或收起", "Show or hide tasks"), onClick = onClick) else Modifier)
+            .heightIn(min = Line).padding(horizontal = 14.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        if (icon != null) PiIcon(icon, Modifier.size(17.dp), tint = tint)
+        else Box(Modifier.size(17.dp).padding(1.dp).border(1.5.dp, tint, CircleShape))
+        Text(title, Modifier.weight(1f), style = PiType.body.copy(fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal),
+            color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        issues.firstOrNull()?.let { IssueTag(it, plan.issues[it]) }
+        Count(count)
+    }
+}
+
+@Composable
+private fun IssueTag(id: String, issue: BenchPlan.Issue?) {
+    val palette = PiTheme.palette
+    val busy = issue?.status == "in_progress"
+    val state = when {
+        busy -> tr("进行中", "in progress")
+        issue?.closed == true -> tr("已关闭", "closed")
+        issue?.status == "blocked" -> tr("被阻塞", "blocked")
+        else -> tr("未开始", "open")
+    }
+    Row(
+        Modifier.clip(RoundedCornerShape(6.dp))
+            .background(if (busy) palette.selectedBg else MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+            .clearAndSetSemantics { contentDescription = "$id, $state" },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (issue?.closed == true) PiIcon(PiIcons.Check, Modifier.size(11.dp), tint = palette.muted)
+        Text(id, style = PiType.monoSmall, color = if (busy) palette.accent else palette.muted, maxLines = 1)
+    }
+}
+
+@Composable
+private fun TaskList(section: BenchPlan.Section, current: Boolean) {
+    val palette = PiTheme.palette
+    val next = section.tasks.indexOfFirst { !it.done }
+    Column(Modifier.padding(start = 16.dp, end = 14.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        section.tasks.forEachIndexed { i, task ->
+            val now = current && i == next
+            Row(
+                Modifier.semantics(mergeDescendants = true) { contentDescription = if (task.done) tr("已完成：${task.text}", "Done: ${task.text}") else task.text },
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    Modifier.padding(top = 2.5.dp).size(15.dp)
+                        .border(1.5.dp, if (now) palette.accent else if (task.done) palette.success else palette.dim, RoundedCornerShape(4.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (task.done) PiIcon(PiIcons.Check, Modifier.size(11.dp), tint = palette.success)
+                    else if (now) Box(Modifier.size(6.dp).background(palette.accent, CircleShape))
+                }
+                Text(task.text, style = PiType.body, color = if (task.done) palette.muted else palette.text, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DisagreementNotice(change: BenchPlan.Change, kind: BenchPlan.Disagreement) {
+    val palette = PiTheme.palette
+    val host = LocalGenUiHost.current
+    val left = change.total - change.completed
+    val title: String
+    val detail: String
+    val ask: String
+    when (kind) {
+        BenchPlan.Disagreement.TasksOpen -> {
+            title = tr("还有 $left 个任务，但没有未关闭的 issue", if (left == 1) "1 task left, but no open issues" else "$left tasks left, but no open issues")
+            detail = tr("这个变更的 ${change.issues.size} 个 issue 都已关闭。", if (change.issues.size == 1) "The issue for this change is closed." else "All ${change.issues.size} issues for this change are closed.")
+            ask = tr(
+                "OpenSpec 变更 ${change.name} 还有 $left 个任务没勾选，但它的 issue 都已关闭。请逐个核实：历史能证明已完成的就勾选，确实没做的就重开或新建 issue，然后告诉我结果。",
+                "The OpenSpec change ${change.name} has $left unticked tasks, but all its issues are closed. Check each one: tick what the history proves is done, reopen or file an issue for anything that is missing, and tell me what you found.",
+            )
+        }
+        BenchPlan.Disagreement.IssuesOpen -> {
+            title = tr("任务都完成了，但还有未关闭的 issue", if (change.openIssues == 1) "All tasks done, but 1 issue is open" else "All tasks done, but ${change.openIssues} issues are open")
+            detail = tr("可能忘了关闭，也可能还有工作。", "They may only need closing, or there may be work left.")
+            ask = tr(
+                "OpenSpec 变更 ${change.name} 的任务都勾选了，但还有 ${change.openIssues} 个 issue 没关闭。请核实哪些可以关闭、哪些还有工作，然后告诉我结果。",
+                "Every task of the OpenSpec change ${change.name} is ticked, but ${change.openIssues} of its issues are still open. Check which can be closed and which still need work, and tell me what you found.",
+            )
+        }
+    }
+    PiDivider()
+    Column(Modifier.fillMaxWidth().background(palette.warning.copy(alpha = if (PiTheme.isDark) 0.12f else 0.10f)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PiIcon(PiIcons.Warning, Modifier.padding(top = 2.dp), size = PiIconSize.Inline, tint = palette.warning)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = PiType.body.copy(fontWeight = FontWeight.SemiBold), color = palette.text)
+                Text(detail, style = PiType.caption, color = palette.muted)
+            }
+        }
+        PiPrimaryButton(tr("让 Pi 核实", "Have Pi check"), onClick = { host.reply(ask) }, modifier = Modifier.fillMaxWidth(), enabled = host.canReply)
+    }
+}
+
+// ----------------------------------------------------------------------------- what's next
+
+@Composable
+private fun NextCard(plan: BenchPlan, onDrafted: () -> Unit) {
+    val palette = PiTheme.palette
+    val open = plan.changes.filter { it.inProgress }
+    val finished = plan.changes.count { it.complete }
+    var all by rememberSaveable { mutableStateOf(false) }
+    fun draft(text: String) { StudioPendingDraft.text.value = text; onDrafted() }
+    if (open.isNotEmpty() || finished > 0) PiCard(Modifier.fillMaxWidth(), containerColor = palette.cardBg) {
+        CardHeader(tr("进行中的变更", "Changes in progress"), PiIcons.Checklist) { Count(open.size.toString()) }
+        for (c in open) {
+            val prompt = tr("继续 OpenSpec 变更 ${c.name}。", "Continue the OpenSpec change ${c.name}.")
+            NextRow({ draft(prompt) }) {
+                Column(Modifier.weight(1f)) {
+                    Text(c.name, style = PiType.body.copy(fontWeight = FontWeight.Medium), color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val note = when (c.disagreement) {
+                        BenchPlan.Disagreement.TasksOpen -> tr("没有未关闭的 issue", "No open issues, tasks left")
+                        else -> c.nextTask?.text
+                    }
+                    note?.let { Text(it, style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+                BenchBar(c.completed / c.total.toFloat(), Modifier.width(48.dp))
+                Count(tr("${c.completed} / ${c.total}", "${c.completed} of ${c.total}"))
+            }
+        }
+        if (finished > 0) {
+            val prompt = tr("检查已完成的 OpenSpec 变更，把可以归档的归档。", "Check the finished OpenSpec changes and archive the ones that are ready.")
+            NextRow({ draft(prompt) }) {
+                PiIcon(PiIcons.Archive, size = PiIconSize.Inline, tint = palette.muted)
+                Text(tr("$finished 个已完成，未归档", "$finished finished, not archived"), Modifier.weight(1f), style = PiType.body, color = palette.text)
+            }
+        }
+    }
+    if (plan.ready.isNotEmpty()) PiCard(Modifier.fillMaxWidth(), containerColor = palette.cardBg) {
+        CardHeader(tr("可以开始", "Ready to start"), PiIcons.Play) { Count(plan.readyTotal.toString()) }
+        for (i in if (all) plan.ready else plan.ready.take(4)) {
+            val prompt = tr("处理 ${i.id}：${i.title}", "Work on ${i.id}: ${i.title}")
+            NextRow({ draft(prompt) }) {
+                IssueTag(i.id, i)
+                Text(i.title, Modifier.weight(1f), style = PiType.body, color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                i.priority?.let { Count("P$it") }
+            }
+        }
+        if (plan.ready.size > 4) ShowAll(all, plan.ready.size) { all = !all }
+    }
+}
+
+@Composable
+private fun NextRow(onClick: () -> Unit, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    PiDivider()
+    Row(
+        Modifier.fillMaxWidth().piClickable(role = Role.Button, onClickLabel = tr("写进输入框", "Put in the message box"), onClick = onClick)
+            .heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun ShowAll(all: Boolean, total: Int, onClick: () -> Unit) {
+    PiDivider()
+    Box(Modifier.fillMaxWidth().piClickable(role = Role.Button, onClick = onClick).heightIn(min = Line).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+        Text(if (all) tr("收起", "Show fewer") else tr("显示全部 $total 个", "Show all $total"), style = PiType.body.copy(fontWeight = FontWeight.Medium), color = PiTheme.palette.accent)
+    }
+}
+
+// --------------------------------------------------------------------------------- running
+
+/** How long [step] has been running, from the app's shared one-second clock. */
+@Composable
+internal fun runningFor(session: PiSessionViewModel, step: BenchStep?): String? {
+    val now by remember(session) { session.state.map { it.nowMs }.distinctUntilChanged() }.collectAsStateWithLifecycle(session.state.value.nowMs)
+    return if (step == null) null else now?.let { formatDuration((it - step.startedAt).coerceAtLeast(0)) }
+}
+
+internal fun BenchTests.summary(): String {
+    val count = knownTotal?.let { tr("$done / $it 个测试", "$done of $it tests") } ?: tr("$done 个测试完成", if (done == 1) "1 test done" else "$done tests done")
+    return if (failed > 0) tr("$count，$failed 个失败", "$count, $failed failed") else count
+}
+
+@Composable
+private fun RunningCard(session: PiSessionViewModel) {
+    val palette = PiTheme.palette
+    val step = session.liveBench.facts.running
+    val tests = session.liveBench.tests?.takeIf { step?.gradle == true && !it.finished }
+    PiCard(Modifier.fillMaxWidth(), containerColor = palette.cardBg) {
+        Row(Modifier.fillMaxWidth().heightIn(min = Line).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BenchPulse()
+            if (step == null) Text(tr("正在处理", "Working"), Modifier.weight(1f), style = PiType.body, color = palette.text)
+            else if (step.tool == "bash") Text(step.target.lineSequence().first(), Modifier.weight(1f), style = PiType.monoSmall, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            else Text(listOf(step.tool, step.target.substringAfterLast('/')).filter { it.isNotBlank() }.joinToString(" "), Modifier.weight(1f), style = PiType.body, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            runningFor(session, step)?.let { Count(it) }
+        }
+        if (tests != null) Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tests.summary(), style = PiType.body, color = if (tests.failed > 0) palette.error else palette.text)
+            tests.knownTotal?.let { BenchBar(tests.done / it.toFloat(), Modifier.fillMaxWidth(), color = if (tests.failed > 0) palette.error else palette.accent) }
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------- files, pages
+
+@Composable
+internal fun BenchDelta(added: Int, removed: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (added > 0) Text("+$added", style = PiType.monoSmall, color = PiTheme.palette.success, maxLines = 1)
+        if (removed > 0) Text("−$removed", style = PiType.monoSmall, color = PiTheme.palette.error, maxLines = 1)
+    }
+}
+
+internal fun fileCount(n: Int): String = tr("改了 $n 个文件", if (n == 1) "1 file changed" else "$n files changed")
+
+@Composable
+private fun FilesCard(files: List<BenchFile>) {
+    val palette = PiTheme.palette
+    var all by rememberSaveable { mutableStateOf(false) }
+    PiCard(Modifier.fillMaxWidth(), containerColor = palette.cardBg) {
+        CardHeader(fileCount(files.size), PiIcons.FileText) { BenchDelta(files.sumOf { it.added }, files.sumOf { it.removed }) }
+        for (f in if (all) files else files.take(4)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(f.name, Modifier.weight(1f), style = PiType.monoSmall, color = palette.text, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                BenchDelta(f.added, f.removed)
+            }
+        }
+        if (files.size > 4) ShowAll(all, files.size) { all = !all } else Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun PagesCard(pages: List<BenchPage>) {
+    val palette = PiTheme.palette
+    val links = LocalUriHandler.current
+    var all by rememberSaveable { mutableStateOf(false) }
+    PiCard(Modifier.fillMaxWidth(), containerColor = palette.cardBg) {
+        CardHeader(tr("读过的网页", "Pages read"), PiIcons.Language) { Count(pages.size.toString()) }
+        for (p in if (all) pages else pages.takeLast(4)) {
+            PiDivider()
+            Row(
+                Modifier.fillMaxWidth().piClickable(role = Role.Button, onClickLabel = tr("打开网页", "Open the page")) { runCatching { links.openUri(p.url) } }
+                    .heightIn(min = Line).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(p.path.substringAfterLast('/').ifBlank { p.host }, Modifier.weight(1f), style = PiType.body, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Count(p.host)
+            }
+        }
+        if (pages.size > 4) ShowAll(all, pages.size) { all = !all }
+    }
+}
+
+// --------------------------------------------------------------------------------- surface
+
+@Composable
+private fun SurfaceCard(session: PiSessionViewModel, id: String) {
+    val bench = session.liveBench
+    Column(Modifier.fillMaxWidth()) {
+        A2uiSurfaceRow(session.a2ui, id, closed = true)
+        // Kept past the next question only when the owner says so.
+        val on = id in bench.pinned
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+            PiIconSquareButton(
+                if (on) PiIcons.PinOff else PiIcons.Pin,
+                if (on) tr("不再固定", "Stop keeping this here") else tr("固定在这里", "Keep this here"),
+                { bench.pin(id, !on) }, size = 48.dp, iconSize = 16.dp, tint = if (on) PiTheme.palette.accent else PiTheme.palette.muted,
+            )
+        }
+    }
+}
