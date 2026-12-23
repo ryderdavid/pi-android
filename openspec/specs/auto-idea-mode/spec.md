@@ -80,8 +80,16 @@ With Idea mode on or off, the prompt SHALL teach a single progress report surfac
 - **THEN** the agent receives `progress.proceed` with the suggested step and starts it, and sending, spending, scheduling or deleting still asks for its own confirmation
 
 #### Scenario: Nothing left
-- **WHEN** the owner asks for a progress report and the work is finished
-- **THEN** the surface shows the steps without a suggestion or a Proceed button
+- **WHEN** the owner asks for a progress report and the work is finished, or the agent has just finished the last of it
+- **THEN** the surface shows the steps without a suggestion or a Proceed button, and in a session that has `archive_chat` it ends with an "Archive chat" button
+
+#### Scenario: Archive chat
+- **WHEN** the owner taps "Archive chat"
+- **THEN** the agent calls `archive_chat`, which archives the chat only after the owner approves
+
+#### Scenario: Session on the phone
+- **WHEN** the work is finished in a session without `archive_chat`
+- **THEN** no archive button is offered
 
 #### Scenario: Waiting on the owner
 - **WHEN** the work cannot continue without the owner
