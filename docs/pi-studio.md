@@ -205,7 +205,25 @@ With ANDROID_HOME set, run `python3 tools/check-studio-launcher.py app/build/out
 
 ## Scratch, projects and Idea mode
 
-Every Mac session is the same kind of Pi session with its normal tools, terminal and files (openspec `unify-chat-into-idea-mode`). Sessions run in a project folder (`repo:<name>` or `worktree:<repo>:<name>`) or in **Scratch**, the folder for conversations that belong to no project. Scratch is the daemon's `knowledge` workspace: the folder set under Settings, Target, "Scratch folder" (relative to `codeRoot`, stored in `pi-studio-chat.json`), or `knowledgeRoot` when none is set. Its conversations stay in `<agentDir>/knowledge-sessions`, including those created as Chat before this change. The empty chat shows the folder this session runs in; tapping it opens the folder picker with Scratch first. The header subtitle reads `Scratch · Computer` or `<folder> · Computer`.
+Every Mac session is the same kind of Pi session with its normal tools, terminal and files (openspec `unify-chat-into-idea-mode`). Sessions run in a project folder (`repo:<name>` or `worktree:<repo>:<name>`) or in **Scratch**, the folder for conversations that belong to no project. Scratch is the daemon's `knowledge` workspace: the folder set under Settings, Target, "Scratch folder" (relative to `codeRoot`, stored in `pi-studio-chat.json`), or `knowledgeRoot` when none is set. Its conversations are stored like any project's (see [Where chats are stored](#where-chats-are-stored)). The empty chat shows the folder this session runs in; tapping it opens the folder picker with Scratch first. The header subtitle reads `Scratch · Computer` or `<folder> · Computer`.
+
+### Where chats are stored
+
+Mac chats are in Pi's own folders, `~/.pi/agent/sessions/--<project path>--/`, so `pi -r` in a project folder lists the chats started on the phone and the phone lists the ones started in desktop Pi (openspec `standard-session-storage`). Worktree chats are under the worktree's own path. Scratch chats are under the Scratch folder; desktop Pi may ask to trust that folder the first time. Chats from folders that are not Studio workspaces show as unavailable on the phone. Chats run by the phone's own engine stay on the phone in its flat `sessions` folder.
+
+Use a chat in one place at a time. Pi does not lock chat files, so continuing one in desktop Pi while it is open on the phone can split its history.
+
+Before this change project chats lay directly in `sessions/` and Scratch chats in `knowledge-sessions/`. Both are still read. To move them, with the current daemon running:
+
+```sh
+node pi-remote-daemon/scripts/session-storage.ts          # what would move
+node pi-remote-daemon/scripts/session-storage.ts apply
+node pi-remote-daemon/scripts/session-storage.ts undo
+```
+
+The daemon skips chats that are open or were written to in the last 10 minutes; run `apply` again later for those. Close any desktop Pi started with `--session-dir` first, because the daemon cannot see it. Each run keeps copies in `~/.pi/agent/session-storage-backup/<time>/`; delete them once you no longer need `undo`. They also hold chats you delete later.
+
+**Before going back to a release without this change, run `undo`.** Older releases list only the flat folders. Chats created since the change stay in the standard folders and are visible to desktop Pi.
 
 **Idea mode** is the light bulb after the model capsule in the composer. On, the model gets the full guidance: `pi-ui` blocks, every `a2ui` surface, Mermaid and maths (about 5k tokens). Off, it gets the coding set (about 700 tokens): the core blocks plus the `PlanReview` and `Confirm` surfaces, drawn only at the end of a run or when Pi is blocked on the owner. It never changes the tools. The state belongs to the conversation (an `idea.mode` session entry) and is published as the extension status `idea`; the app sends `/idea on|off` through the prompt path, which works mid-turn and adds no message. Long-press the bulb for what it does. New Scratch sessions start with it on and new project sessions with it off. On-device sessions have the same bulb (`pi-android-bridge`), without research or agent functions.
 

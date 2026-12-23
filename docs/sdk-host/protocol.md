@@ -43,7 +43,7 @@ stderr 是日志，不是协议。源码：`app/src/main/assets/guest/sdk-host/p
 ### session
 | 命令 | 参数 | 返回 | 备注 |
 |---|---|---|---|
-| `session.open` | `session?:{file\|id\|continue}`, `sessionDir?`, `flags?`, `resources?:{noExtensions,noSkills,noPromptTemplates,noThemes,noContextFiles}`, `builtins?:{mcp,codemode,tool-search:false}`, `trust?:boolean` | 会话信息 + `epoch` | 只能调一次。先应答，扩展在后台绑 |
+| `session.open` | `session?:{file\|id\|continue}`, `sessionDir?`, `flags?`, `resources?:{noExtensions,noSkills,noPromptTemplates,noThemes,noContextFiles}`, `builtins?:{mcp,codemode,tool-search:false}`, `trust?:boolean` | 会话信息 + `epoch` | 只能调一次。先应答，扩展在后台绑。没有 `sessionDir` / `--session-dir` 时用 pi 官方的项目目录 `<agentDir>/sessions/--<cwd>--/`，并继续读旧的平铺文件（openspec `standard-session-storage`）；显式给了就平铺在那个目录里（App 本机引擎的用法） |
 | `session.snapshot` | `messages?:boolean` | 与 `state` 事件同形的完整快照 | 对账用（`seq` 跳号、重连时调一次）；`get_state` 的超集 |
 | `chat.send` | `message`, `images?`, `behavior?: steer\|followUp`（默认 steer） | `{disposition, state}` | **App 发送按钮用这一条**：空闲时开新一轮，流式中按 `behavior` 排队；应答规则同 `session.prompt` |
 | `chat.stop` | `clearQueue?` | `{state}` | 中止（可同时清队列） |

@@ -66,6 +66,30 @@ class SessionGroupsTest {
         currentIsScratch = current == scratchCwd,
     )
 
+    /** openspec standard-session-storage D3: a moved Scratch chat lies in `sessions/--<folder>--/`. */
+    @Test fun scratchChatsInStandardFoldersStayInScratch() {
+        val idx = StudioWorkspaceIndex(
+            listOf(Workspace(SCRATCH_WORKSPACE, "Scratch", scratchCwd, aliases = listOf(legacyKnowledgeCwd))) + projects,
+        )
+        val moved = listOf(
+            row(scratchCwd, "scratch idea", 600, dir = "sessions/--Users-r-Code-HomeAgentic-PiChat--"),
+            row(legacyKnowledgeCwd, "old knowledge", 250, dir = "sessions/--Users-r-.pi-knowledge--"),
+            row(scratchCwd, "not moved yet", 200, dir = "knowledge-sessions"),
+        )
+        for (current in listOf("$code/pi-android", scratchCwd)) {
+            val groups = withStudioWorkspaces(
+                buildSessionGroups(rows + moved, listOf(current), "/guest/projects", emptyMap(), null, true, studioIndex = idx),
+                idx, withEmptyScratch = true, currentIsScratch = current == scratchCwd,
+            )
+            val scratch = groups.single { it.scratch }
+            assertEquals(moved.map { it.name }.toSet(), scratch.rows.map { it.name }.toSet())
+            assertEquals(moved.size, scratch.rows.size)
+            assertEquals(rows.size, groups.filter { !it.scratch }.sumOf { it.rows.size })
+        }
+        // Tapping one opens it in Scratch.
+        for (row in moved.take(2)) assertEquals(SCRATCH_WORKSPACE, idx.workspaceFor(row.cwd))
+    }
+
     @Test fun movedProjectHistorySharesTheCurrentFolderGroup() {
         val current = "$code/pi-android"
         val moved = StudioWorkspaceIndex(listOf(projects.first().copy(aliases = listOf("/old/pi-android"))))

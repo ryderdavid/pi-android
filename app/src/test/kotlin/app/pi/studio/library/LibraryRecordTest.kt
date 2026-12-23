@@ -14,6 +14,7 @@ class LibraryRecordTest {
     @Test fun phoneAndMacPathsShareOneKey() {
         assertEquals(id, sessionRecordKey("/data/user/0/pi.mac/files/refs/sessions/$name"))
         assertEquals(id, sessionRecordKey("/Users/r/.pi/agent/sessions/$name"))
+        assertEquals(id, sessionRecordKey("/Users/r/.pi/agent/sessions/--Users-r-Code-reader--/$name"))
         assertEquals(id, sessionRecordKey(id))
         assertEquals("/refs/a/one.jsonl", sessionRecordKey("/refs/a/one.jsonl"))
     }
