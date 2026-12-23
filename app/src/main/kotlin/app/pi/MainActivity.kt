@@ -1,15 +1,12 @@
 package app.pi
 
 import android.content.Intent
-import android.graphics.Color
+import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import app.pi.bridge.PiLocationPermissionBridge
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -36,6 +33,7 @@ import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.PiUiScale
 import app.pi.ui.theme.ProvidePiBaseScaleSource
 import app.pi.ui.theme.ProvidePiUiScale
+import app.pi.ui.theme.applyPiSystemBars
 
 class MainActivity : ComponentActivity() {
 
@@ -113,8 +111,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        val systemNight = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        applyPiSystemBars(window, dark = systemNight == Configuration.UI_MODE_NIGHT_YES)
 
         PiLocationPermissionBridge.attach { permissions, onResult ->
             if (isFinishing || isDestroyed || !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
@@ -150,57 +149,8 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(systemDark) { session.startUiPreferences(systemDark) }
 
-            // The system bars must follow **pi's** theme, not the platform's.
-            //
-            // `enableEdgeToEdge()` on its own decides both bars from the *system*
-            // night mode, and for the navigation bar it paints AndroidX's own
-            // scrim: `SystemBarStyle.auto(DefaultLightScrim, DefaultDarkScrim)`,
-            // where the light scrim is `0xe6FFFFFF` — 90 % white. This app's
-            // colours do not come from the system, they come from pi's theme
-            // setting (`PiPalette.kt`), so a phone in light mode showing a dark
-            // pi theme got a white navigation bar under a black app: the bar read
-            // as a separate white strip, which is exactly what the user reported
-            // ("黑白对撞了都… 现在为什么底部是白条"). The status bar has the same
-            // problem in the other direction: its *icons* were chosen from the
-            // system mode, so light mode would have drawn dark icons on this
-            // app's dark top bar.
-            //
-            // Re-applying both styles with `detectDarkMode` reading the resolved
-            // pi theme corrects the source of truth for the **icon polarity** and
-            // for the API 28-and-below scrim colours. On API 29+ `auto` ignores
-            // those colours (it returns transparent), but re-enables the
-            // platform's contrast enforcement — see the explicit switch below.
-            // The status bar keeps transparent/transparent because the app draws
-            // its own page colour edge-to-edge behind it.
-            LaunchedEffect(theme.dark) {
-                enableEdgeToEdge(
-                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) {
-                        theme.dark
-                    },
-                    navigationBarStyle = SystemBarStyle.auto(NAV_LIGHT_SCRIM, NAV_DARK_SCRIM) {
-                        theme.dark
-                    },
-                )
-                // `SystemBarStyle.auto` has `nightMode == MODE_NIGHT_AUTO`, and on
-                // API 29+ AndroidX turns the platform's navigation-bar contrast
-                // enforcement back **on** for that branch (`EdgeToEdge.kt`:
-                // `isNavigationBarContrastEnforced = nightMode == MODE_NIGHT_AUTO`).
-                // That overrides the XML theme's
-                // `android:enforceNavigationBarContrast=false`, and the platform
-                // then paints its own ~90 % white scrim over the bar: with this
-                // app's near-white page it read as a separate colour strip, and
-                // anything scrolled under the bar was washed out (user report
-                // 2026-10-26, "输入框和导航条之间有个色条"). In dark mode the
-                // platform scrim is `#801B1B1B` on `#21252C` and is invisible,
-                // which is why the strip only showed in light mode.
-                //
-                // The bar is meant to be genuinely transparent — the app draws the
-                // page colour edge-to-edge behind it — so switch the enforcement
-                // off after every re-application of the styles.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    window.isNavigationBarContrastEnforced = false
-                }
-            }
+            // The system bars follow pi's theme, not the platform's day/night mode.
+            LaunchedEffect(theme.dark) { applyPiSystemBars(window, theme.dark) }
 
             // The palette is the resolved pi theme, not two hand-written
             // constants: a theme file the user tuned on their desktop changes
@@ -254,17 +204,3 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-
-/**
- * AndroidX's own navigation-bar scrim values (`EdgeToEdge.kt`'s
- * `DefaultLightScrim`/`DefaultDarkScrim`), repeated here because re-applying the
- * styles with our own `detectDarkMode` means supplying both scrims ourselves.
- *
- * They only reach the window on API 28 and below: on API 29+ `SystemBarStyle.auto`
- * returns transparent and relies on the platform's contrast enforcement instead —
- * which `LaunchedEffect(theme.dark)` turns back **off**, so the bar there is
- * genuinely transparent and the page colour shows through. On the older 3-button
- * devices these are the translucent fallback `enableEdgeToEdge()` would have used.
- */
-private val NAV_LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
-private val NAV_DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
