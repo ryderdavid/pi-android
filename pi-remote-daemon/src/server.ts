@@ -17,7 +17,8 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { z } from 'zod'
 import type { Config } from './config.ts'
-import { Session, SCRATCH, sessionDirFor, defaultSessionDir } from './session.ts'
+import { Session, SCRATCH, sessionDirFor, defaultSessionDir, legacyScratchDir } from './session.ts'
+import { applyStorage, locateChat, previewStorage, readHeader, undoStorage, type StorageHost } from './session-storage.ts'
 import { IdeaMetricsTracker } from './idea-metrics.ts'
 import { inspectProject } from './project.ts'
 import { registerControl } from './heartbeat.ts'
@@ -44,16 +45,22 @@ export async function confined(root:string, path:string) {
 // The Scratch folder (formerly the Chat folder) the owner chose in the app, relative to codeRoot. With
 // none, Scratch runs in knowledgeRoot. Either way it is an ordinary Pi session (unify-chat-into-idea-mode D4).
 const chatFolders=new WeakMap<Config,string>()
+/** Folders Scratch used before the current one. Their chats are still Scratch chats (openspec standard-session-storage D3). */
+const formerChatFolders=new WeakMap<Config,string[]>()
+const formerSchema=z.array(z.string().max(4096).refine(isAbsolute)).catch([])
 const chatFolderFile=(config:Config)=>join(config.agentDir,'pi-studio-chat.json')
 const chatFolderSchema=z.string().max(512).regex(/^[A-Za-z0-9_-][A-Za-z0-9 _.-]*(\/[A-Za-z0-9_-][A-Za-z0-9 _.-]*)*$/)
 async function loadChatFolder(config:Config) {
   try {
-    const folder=chatFolderSchema.parse(JSON.parse(await readFile(chatFolderFile(config),'utf8')).folder)
+    const saved=JSON.parse(await readFile(chatFolderFile(config),'utf8'))
+    formerChatFolders.set(config,formerSchema.parse(saved.previous))
+    const folder=chatFolderSchema.parse(saved.folder)
     await confined(config.codeRoot,folder)
     chatFolders.set(config,folder)
   } catch { chatFolders.delete(config) }
 }
 async function saveChatFolder(config:Config,folder:string) {
+  const before=await workspace(config,SCRATCH).catch(()=>null)
   if(folder) {
     chatFolderSchema.parse(folder)
     const base=await realpath(config.codeRoot)
@@ -63,7 +70,10 @@ async function saveChatFolder(config:Config,folder:string) {
     chatFolders.set(config,folder)
   } else chatFolders.delete(config)
   const file=chatFolderFile(config)
-  await writeFile(file+'.tmp',JSON.stringify({folder}),{mode:0o600})
+  const now=await workspace(config,SCRATCH).catch(()=>null)
+  const former=[...new Set([...(formerChatFolders.get(config)??[]),...(before?[before]:[])])].filter(f=>f!==now)
+  formerChatFolders.set(config,former)
+  await writeFile(file+'.tmp',JSON.stringify({folder,previous:former}),{mode:0o600})
   await rename(file+'.tmp',file)
 }
 
@@ -101,6 +111,20 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     console.warn('chatImplementation and chatPackagePath are retired and ignored: every session loads Idea mode')
   const code=await codeFolders(config)
   await loadChatFolder(config)
+  /** Every other path Scratch chats may be recorded under: earlier Scratch folders and earlier code roots. */
+  const scratchAliases=async()=>{
+    const cwd=await workspace(config,SCRATCH).catch(()=>null)
+    const own=await realpath(config.knowledgeRoot).catch(()=>config.knowledgeRoot)
+    const former=[own,config.knowledgeRoot,...(formerChatFolders.get(config)??[])]
+    // An earlier Scratch folder that has since become a project belongs to the project.
+    const projects=new Set((await repositories().catch(()=>[])).map(r=>r.path))
+    return [...new Set([...(cwd?code.aliases(cwd):[]),...former.flatMap(f=>[f,...code.aliases(f)])])].filter(f=>f!==cwd&&!projects.has(f))
+  }
+  /** Whether a chat recorded under [recorded] is a Scratch chat. */
+  const inScratch=async(recorded:string)=>{
+    const known=[await workspace(config,SCRATCH).catch(()=>''),...await scratchAliases()]
+    return known.includes(recorded)||known.includes(await realpath(recorded).catch(()=>recorded))
+  }
   const sessions = new Map<string,Session>()
   let rootGeneration=0
   let changingScratch=false
@@ -145,8 +169,9 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const workspaces=(await repositories()).map(r=>({...r,id:'repo:'+r.name}))
     workspaces.unshift({name:'Scratch',id:SCRATCH,path:await workspace(config,SCRATCH).catch(()=>config.knowledgeRoot)})
     workspaces.push(...await preparedProjects(config))
+    const former=await scratchAliases()
     return {workspaces:workspaces.map(item=>{
-      const aliases=item.id===SCRATCH?[]:code.aliases(item.path)
+      const aliases=item.id===SCRATCH?former:code.aliases(item.path)
       return aliases.length?{...item,aliases}:item
     })}
   })
@@ -227,7 +252,9 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       if(s.asking&&id&&!questions.some(q=>q.id===id))questions.push({id,kind:'question',at:s.asking.at,text:s.asking.title,
         name:await label(s.sessionFile!,s.sessionName),workspaceId:s.workspaceId,sessionFile:s.sessionFile!})
     }
-    return [...questions,...readAttention(config.agentDir).filter(i=>!questions.some(q=>q.id===i.id))].sort((a,b)=>b.at-a.at)
+    const kept=await Promise.all(readAttention(config.agentDir).filter(i=>!questions.some(q=>q.id===i.id))
+      .map(async i=>({...i,sessionFile:await locateChat(config.agentDir,i.sessionFile)})))
+    return [...questions,...kept].sort((a,b)=>b.at-a.at)
   }
   let sent='', telling=false, again=false
   /** Sends the list to every watcher if it changed. Runs one at a time, so an older list never overtakes a newer one. */
@@ -306,9 +333,14 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   }
   /** A conversation file the client may name: inside this agent's session folders, of the workspace's kind, started in its folder. */
   const sessionFileFor=async(workspaceId:string,cwd:string,file:string)=>{
-    const real=await realpath(file).catch(()=>{throw fail(404)})
-    const roots=workspaceId===SCRATCH?[join(config.agentDir,'knowledge-sessions')]
-      :[join(config.agentDir,'sessions'),...(config.sessionRoot?[config.sessionRoot]:[])]
+    const real=await realpath(await locateChat(config.agentDir,file)).catch(()=>{throw fail(404)})
+    const standard=[defaultSessionDir(config.agentDir),...(config.sessionRoot?[config.sessionRoot]:[])]
+    const under=async(root:string)=>{
+      const base=await realpath(root).catch(()=>null)
+      return !!base&&!relative(base,real).startsWith('..')
+    }
+    const legacy=workspaceId===SCRATCH&&await under(legacyScratchDir(config.agentDir))
+    const roots=legacy?[legacyScratchDir(config.agentDir)]:standard
     let inside=false
     for(const root of roots){
       const base=await realpath(root).catch(()=>null)
@@ -317,16 +349,13 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       if(rel&&!rel.startsWith('..')&&!isAbsolute(rel)&&real.endsWith('.jsonl'))inside=true
     }
     if(!inside)throw fail(403)
-    if(workspaceId!==SCRATCH){
-      const handle=await open(real,constants.O_RDONLY)
-      try {
-        const head=Buffer.alloc(8192)
-        const {bytesRead}=await handle.read(head,0,8192,0)
-        const header=JSON.parse(head.subarray(0,bytesRead).toString('utf8').split('\n')[0])
-        if(typeof header.cwd!=='string')throw fail(409)
-        // Old paths are labels only. Never resolve a historical root to select the new workspace.
-        if(!code.aliases(cwd).includes(header.cwd)&&await realpath(header.cwd).catch(()=>header.cwd)!==cwd)throw fail(409)
-      } finally { await handle.close() }
+    if(!legacy){
+      const recorded=(await readHeader(real))?.header.cwd
+      if(typeof recorded!=='string')throw fail(409)
+      // Old paths are labels only. Never resolve a historical root to select the new workspace.
+      const belongs=workspaceId===SCRATCH?await inScratch(recorded)
+        :code.aliases(cwd).includes(recorded)||await realpath(recorded).catch(()=>recorded)===cwd
+      if(!belongs)throw fail(409)
     }
     return real
   }
@@ -496,7 +525,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     if(!file)throw fail(422)
     const real=await realpath(file).catch(()=>{throw fail(422)})
     const sdk=await import(pathToFileURL(join(config.piDir,'dist','index.js')).href)
-    const dir=sessionDirFor(config,workspaceId,cwd)??defaultSessionDir(config.agentDir)
+    const dir=sessionDirFor(config,cwd)??join(defaultSessionDir(config.agentDir),await sessionFolderName(cwd))
     let target:string
     try {
       const copy=sdk.SessionManager.forkFrom(real,cwd,dir)
@@ -547,6 +576,42 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const {workspaceId}=changesSchema.parse(req.body)
     return listChanges({lookup:()=>undefined,ownedElsewhere:async()=>false,reserve,openspecCli:config.openspecCli,
       workspace:async id=>{if(!id.startsWith('repo:')&&!id.startsWith('worktree:'))throw fail(403);return workspace(config,id)}},workspaceId)
+  })
+  // Move older chats into Pi's standard project folders, or back (openspec standard-session-storage D5).
+  // Only the folder's name comes from the SDK here: this process may have another default agent directory.
+  const sessionFolderName=async(cwd:string):Promise<string>=>{
+    const {SessionManager}=await import(pathToFileURL(join(config.piDir,'dist','index.js')).href)
+    return basename(SessionManager.create(cwd).getSessionDir())
+  }
+  const storage:StorageHost={
+    agentDir:config.agentDir,
+    folderName:sessionFolderName,
+    projectFolder:async(recorded,scratch)=>{
+      // A chat in the old Scratch folder stays a Scratch chat only while its folder says so.
+      if(scratch&&!await inScratch(recorded))return null
+      const real=await realpath(recorded).catch(()=>null)
+      if(real)return real
+      const projects=[...await repositories(),{path:await workspace(config,SCRATCH).catch(()=>config.knowledgeRoot)}]
+      return projects.find(p=>code.aliases(p.path).includes(recorded))?.path??recorded
+    },
+    liveFiles:async()=>{
+      const older=previous?await previous.list():[]
+      if(!older)return null
+      const files=[...[...sessions.values()].filter(s=>!s.closed).map(s=>s.sessionFile),...older.map(s=>s.sessionFile)]
+      const out=new Set<string>()
+      for(const file of files)if(file){out.add(file);out.add(await realpath(file).catch(()=>file))}
+      return out
+    },
+    settled:file=>[...sessions.values()].every(s=>s.closed||(s.sessionFile!==file&&Date.now()-s.opening>60000)),
+  }
+  let moving=false
+  app.post('/api/v1/control/session-storage',async req=>{
+    const {action}=z.discriminatedUnion('action',[z.object({action:z.literal('preview')}).strict(),
+      z.object({action:z.enum(['apply','undo']),confirmed:z.literal(true)}).strict()]).parse(req.body)
+    if(config.sessionRoot||moving)throw fail(409)
+    if(action==='preview')return previewStorage(storage)
+    moving=true
+    try { return await (action==='apply'?applyStorage(storage):undoStorage(storage)) } finally { moving=false; sent=''; void tell() }
   })
   const currentCode=()=>({folder:config.codeRoot})
   app.get('/api/v1/control/code',async()=>currentCode())

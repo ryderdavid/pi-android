@@ -2,8 +2,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { readFile, readdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { readFile, writeFile } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
 import { studio, systemOf } from './studio-harness.ts'
 // @ts-expect-error: plain .mjs modules, loaded as-is
 import { baselinePrompt, ideaPrompt } from '../src/idea-prompt.mjs'
@@ -276,13 +276,13 @@ test('3.7 Scratch is an ordinary session: no command filter, a terminal, and its
   assert.ok(scratch.terminal.join('').includes('scratch-42'), 'Scratch has a terminal')
   await scratch.turn('keep me')
   const file = (await scratch.call('session.snapshot')).data.sessionFile
-  assert.ok(file.startsWith(join(s.agentDir, 'knowledge-sessions')), 'stored with the former Chat conversations')
+  assert.equal(file, join(s.agentDir, 'sessions', `--${s.scratch.slice(1).replaceAll('/', '-')}--`, basename(file)), 'stored in the Scratch folder\'s standard place')
   await s.api('sessions/' + scratch.id, undefined, 'DELETE')
   const again = await s.open('knowledge', file)
   const messages = (await again.call('session.snapshot', { messages: true })).data.messages
   assert.ok(messages.some((m: any) => JSON.stringify(m.content).includes('keep me')))
   const listed = await s.api('workspaces')
-  assert.deepEqual(listed.json.workspaces[0], { name: 'Scratch', id: 'knowledge', path: s.scratch })
+  assert.deepEqual(listed.json.workspaces[0], { name: 'Scratch', id: 'knowledge', path: s.scratch, aliases: [join(s.root, 'knowledge')] })
 })
 
 test('4.3 moving a Scratch conversation into a project', { timeout: 180000 }, async t => {
@@ -325,10 +325,11 @@ test('4.3 moving a Scratch conversation into a project', { timeout: 180000 }, as
   const state = (await opened.call('session.snapshot', { messages: true })).data
   assert.equal(state.cwd, join(s.code, 'demo'))
   assert.ok(state.messages.some((m: any) => JSON.stringify(m.content).includes('plan the demo search')))
-  // The copy appears in the project's own session list (not hidden in a per-cwd subdirectory).
+  // The copy appears in the project's own session list (it is stored in the project's standard folder).
   const listed = (await demo.call('session.list', { scope: 'current', refresh: true })).data
   assert.ok(listed.rows.some((r: any) => r.path === moved.json.sessionFile),
     `moved session ${moved.json.sessionFile} missing from session.list: ${JSON.stringify(listed.rows.map((r: any) => r.path))}`)
   // The original is still in Scratch.
-  assert.ok((await readdir(join(s.agentDir, 'knowledge-sessions'))).length >= 1)
+  assert.ok(await readFile(source, 'utf8'))
+  assert.equal(dirname(moved.json.sessionFile), join(s.agentDir, 'sessions', `--${join(s.code, 'demo').slice(1).replaceAll('/', '-')}--`))
 })

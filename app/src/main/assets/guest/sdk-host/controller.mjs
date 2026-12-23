@@ -14,8 +14,8 @@
  * 后续替换由命令发起，命令本来就是异步应答，直接等。
  */
 
-import { realpathSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { loadSdk, sdkVia } from "./sdk.mjs";
 import { ERR, HostError } from "./protocol.mjs";
 import { STATE_EVENTS, createStatePusher, snapshotOf } from "./state.mjs";
@@ -619,7 +619,7 @@ export class Controller {
   #pickSessionManager(sdk, cwd, sessionDir, sel) {
     const { SessionManager } = sdk;
     // Studio already selected the workspace; a saved header can predate a drive move.
-    if (typeof sel.file === "string") return SessionManager.open(sel.file, sessionDir, this.cfg.studioWorkspace ? cwd : undefined);
+    if (typeof sel.file === "string") return SessionManager.open(this.locateSessionFile(sel.file), sessionDir, this.cfg.studioWorkspace ? cwd : undefined);
     if (typeof sel.id === "string") {
       // pi 的 `--session-id` 语义：找得到就接着写，找不到就用这个 id 新建。
       const found = SessionManager.findById(cwd, sel.id, sessionDir) ?? this.#findFlat((dir) => SessionManager.findById(cwd, sel.id, dir));
@@ -632,6 +632,29 @@ export class Controller {
       return flat && mtimeOf(flat) > mtimeOf(recent.getSessionFile()) ? SessionManager.open(flat, undefined, cwd) : recent;
     }
     return SessionManager.create(cwd, sessionDir);
+  }
+
+  /**
+   * 会话文件搬进项目目录（或撤回）之后，App 手上的旧路径还得打得开：按文件名在存储根与其一层子目录里找。
+   * 找不到就原样返回。只对存储根之内的路径生效（openspec standard-session-storage D6）。
+   */
+  locateSessionFile(path) {
+    if (this.customSessionDir !== undefined || existsSync(path)) return path;
+    const roots = [this.sessionDir, ...this.extraSessionDirs];
+    if (!roots.some((root) => !relative(root, resolve(path)).startsWith(".."))) return path;
+    const name = basename(path);
+    for (const root of roots) {
+      let entries = [];
+      try {
+        entries = readdirSync(root, { withFileTypes: true });
+      } catch {
+        continue; // 这个根不存在
+      }
+      for (const dir of [root, ...entries.filter((e) => e.isDirectory()).map((e) => join(root, e.name))]) {
+        if (existsSync(join(dir, name))) return join(dir, name);
+      }
+    }
+    return path;
   }
 
   /** 标准存储时，在旧平铺目录里找最新的一个已存在文件；显式目录时什么都不找。 */
