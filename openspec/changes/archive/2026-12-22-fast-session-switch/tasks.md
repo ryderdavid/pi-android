@@ -7,4 +7,4 @@
 - [x] 2.1 Unit tests for the marker and the remembered rows.
 - [x] 2.2 Live test on the A35 against the idea lab with a long conversation, before and after.
 - [x] 2.3 Static guards, unit tests, daemon tests.
-- [ ] 3.1 With the owner's approval: roll out the daemon and install on the Fold8.
+- [x] 3.1 With the owner's approval: roll out the daemon and install on the Fold8.
