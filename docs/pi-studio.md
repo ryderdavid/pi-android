@@ -160,6 +160,10 @@ With the owner's approval (2026-12-18), `rollout.sh retire --legacy` stopped rol
 
 Build 63 (0.4.3-studio.41, target 36) is installed on the Fold8 over build 62 with its data kept. App only; the daemon is unchanged. A late answer no longer reaches a chat the owner moved to, a new chat in Scratch asks for an empty session, unsaved Mac chats are listed under their project, and closing a connection with one request waiting no longer crashes the app. `FreshChatLiveTest` covers these against `idea-lab.ts`, whose sessions take six seconds to give way after a message containing "slow".
 
+### Returning to a working session, and faster switching: build 64 (2026-12-22)
+
+Build 64 (0.4.3-studio.42, target 36) is installed on the Fold8 over build 63 with its data kept. App only; the daemon is still `235e0e453be8`. Coming back to a session whose turn is running shows the open step as running and offers stop. A tapped conversation shows at once and loads its newest messages first. The daemon half of that change (`messages=0`, which stops the whole conversation being sent on attach) is on `main` but not rolled out.
+
 ### Deploy the daemon from a release
 
 The daemon reads files from its own tree every time it starts a Pi session: `app/src/main/assets/guest/sdk-host/host.bundle.mjs`, `pi-remote-daemon/src/idea-extension.mjs` (with `app/src/main/assets/pi-extensions/pi-android-bridge/idea.ts`), `docs/design/genui-library/catalog.json` and `pi-remote-daemon/scripts/fastmail-connect.py`. A daemon that runs from a working checkout therefore changes behaviour when someone switches branch or pulls, and every process in the relay chain picks up the same new files. Run launchd jobs from a release instead.
