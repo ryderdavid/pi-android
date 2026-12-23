@@ -67,15 +67,6 @@
   ],
   "tweaks": [
     {
-      "id": "pill",
-      "label": "Pill height",
-      "var": "--pill",
-      "min": 24,
-      "max": 40,
-      "step": 1,
-      "unit": "px"
-    },
-    {
       "id": "jump",
       "label": "Jump button size",
       "var": "--jump",
