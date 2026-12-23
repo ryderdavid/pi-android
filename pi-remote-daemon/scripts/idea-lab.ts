@@ -58,6 +58,12 @@ await writeFile(join(agentDir, 'models.json'), JSON.stringify({ providers: { lab
 await writeFile(join(agentDir, 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 'general', defaultThinkingLevel: 'medium' }))
 await writeFile(join(agentDir, 'pi-studio-chat.json'), JSON.stringify({ folder: 'Notes/Scratch' }))
 await writeFile(join(scratch, '.pi', 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 'scratch-persona', defaultThinkingLevel: 'high' }))
+// A conversation that says "slow" takes six seconds to give way to a new session (FreshChatLiveTest).
+await mkdir(join(agentDir, 'extensions'), { recursive: true })
+await writeFile(join(agentDir, 'extensions', 'slow-new.ts'), `export default (pi: any) => pi.on('session_before_switch', async (event: any, ctx: any) => {
+  if (event.reason === 'new' && JSON.stringify(ctx.sessionManager.getEntries()).includes('slow')) await new Promise(done => setTimeout(done, 6000))
+})
+`)
 const config = schema.parse({ codeRoot: code, agentDir, knowledgeRoot: join(root, 'knowledge'), attachmentsRoot: join(root, 'attachments'), port, watchedProjects: [], adoptSessions: false, bearerToken: randomBytes(32).toString('hex') })
 // One "For you" briefing, which opens in Scratch.
 await new Heartbeat(config).publish('repo', 'lab-briefing', 'reader: search proposal changed', 'The offline search proposal gained two tasks.', join(code, 'reader'), 'What changed in the reader search proposal?')

@@ -150,7 +150,7 @@ internal fun PiSessionViewModel.refreshStateImpl() {
  * `get_entries` 回落，而 `call` 版本的报错行为一点没变。
  */
 internal suspend fun PiSessionViewModel.refreshStateNow(api: HostEngineApi) {
-    runCatching { loadState(api) }
+    runCatching { loadState(api) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
 }
 
 internal fun PiSessionViewModel.applySessionState(

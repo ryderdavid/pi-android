@@ -3,6 +3,7 @@ package app.pi.host
 import app.pi.protocol.PiMessage
 import app.pi.protocol.PiResponses
 import app.pi.protocol.QueueMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -18,6 +19,12 @@ class HostCommandException(
 ) : Exception("${command ?: "host"}: $reason")
 
 /**
+ * The owner moved to another conversation before this answer came. A [CancellationException], so the
+ * waiting code simply ends: what it would have done belongs to a conversation no longer on screen.
+ */
+class LeftSessionException(command: String) : CancellationException("$command: the session was left")
+
+/**
  * 聊天界面用的「引擎 API」：一条宿主命令一个具名 suspend 函数，返回**已有的**结果类型
  * （`PiResponses.*`），所以 ViewModel 只换类型、不重写调用点。
  *
@@ -30,6 +37,12 @@ class HostCommandException(
  * 状态：`getState` 从宿主的 `state` 快照取，**不是**轮询 —— 宿主已经主动推（[HostCommands.stateStore]）。
  */
 class HostEngineApi(private val commands: HostCommands) {
+
+    /**
+     * True while another conversation is on screen (openspec new-chat-fixes D1). Commands still go out;
+     * their answers and errors stop here. Cleared when a kept connection is attached again.
+     */
+    @Volatile var left = false
 
     // ---- 读 ----
 
@@ -308,8 +321,9 @@ class HostEngineApi(private val commands: HostCommands) {
         value ?: throw HostCommandException(cmd, app.pi.i18n.tr("宿主的应答里没有可读的数据", "Host reply contained no readable data"))
 
     private suspend fun <T> guarded(cmd: String, block: suspend () -> T): T = try {
-        block()
+        block().also { if (left) throw LeftSessionException(cmd) }
     } catch (e: HostException) {
+        if (left) throw LeftSessionException(cmd)
         throw HostCommandException(cmd, e.message ?: e.code, e.code, e.details)
     }
 

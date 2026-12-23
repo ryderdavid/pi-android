@@ -182,11 +182,16 @@ class PiHostClient(
         call("ui.respond", JsonObject(args))
     }
 
-    /** 进程没了 / 管道断了：所有在等的命令立刻失败，之后的 [call] 直接抛。 */
+    /**
+     * 进程没了 / 管道断了：所有在等的命令立刻失败，之后的 [call] 直接抛。
+     *
+     * Called from several threads at once (the process ending, and the app closing it), so the keys are
+     * iterated directly: `toList()` on a one-entry map throws when the other thread empties it in between.
+     */
     fun close(reason: String = "宿主已退出") {
         val cause = HostException(HostException.CLOSED, reason)
         closedCause = cause
-        for (id in pending.keys.toList()) pending.remove(id)?.completeExceptionally(cause)
+        for (id in pending.keys) pending.remove(id)?.completeExceptionally(cause)
     }
 
     /**
@@ -195,7 +200,7 @@ class PiHostClient(
      */
     fun failPending(reason: String, code: String = HostException.IO) {
         val cause = HostException(code, reason)
-        for (id in pending.keys.toList()) pending.remove(id)?.completeExceptionally(cause)
+        for (id in pending.keys) pending.remove(id)?.completeExceptionally(cause)
     }
 
     val isClosed: Boolean get() = closedCause != null

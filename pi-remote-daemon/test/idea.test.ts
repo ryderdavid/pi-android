@@ -70,6 +70,8 @@ test('Scratch frames: session.open is trusted, everything else passes unchanged'
     { session: { continue: true }, trust: true })
   assert.deepEqual(JSON.parse(scratchFrame(JSON.stringify({ cmd: 'session.open', id: 'a' }))).args, { session: { continue: true }, trust: true })
   assert.equal(JSON.parse(scratchFrame(JSON.stringify({ cmd: 'session.open', id: 'a', args: { trust: false } }))).args.trust, true)
+  // The app asks for a new chat this way: an empty choice is a choice, not an open naming no conversation.
+  assert.deepEqual(JSON.parse(scratchFrame(JSON.stringify({ cmd: 'session.open', id: 'a', args: { session: {} } }))).args, { session: {}, trust: true })
   const bash = JSON.stringify({ cmd: 'session.bash', id: 'b', args: { command: 'pwd' } })
   assert.equal(scratchFrame(bash), bash)
 })
