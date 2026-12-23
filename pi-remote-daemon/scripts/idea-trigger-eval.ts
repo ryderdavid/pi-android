@@ -145,6 +145,7 @@ function validateA2ui(body: string, types: Set<string>) {
       const catalog = c.catalogId ?? surface.catalog
       if (!(catalog === basicCatalog ? BASIC.includes(name) : catalog === 'pi.chat/v1' && KNOWN.has(name))) return 'unknown component'
       types.add(`a2ui:${name}`)
+      if (name === 'Button' && text(c.action?.event?.name)) types.add(`event:${c.action.event.name}`)
       const refs: unknown[] = []
       for (const key of ['child', 'trigger', 'content']) if (key in c) refs.push(c[key])
       if ('children' in c) {
