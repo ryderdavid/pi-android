@@ -854,7 +854,7 @@ class PiEngineHost(private val appContext: Context) {
                 } == app.pi.remote.Link.LIVE)
             }
             mark("live")
-            engine.startHost(app.pi.host.OpenArgs(continueRecent = id != freshStudioSession))
+            engine.startHost(app.pi.host.OpenArgs(continueRecent = id != freshStudioSession, empty = id == freshStudioSession))
             mark("startHost")
             engine.awaitHandshake(30_000L).getOrThrow()
             mark("handshake")

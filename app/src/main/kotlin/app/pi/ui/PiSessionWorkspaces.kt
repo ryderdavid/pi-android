@@ -15,6 +15,7 @@ import app.pi.runtime.WorkspaceChoice
 import app.pi.runtime.WorkspaceStore
 import app.pi.ui.PiSessionViewModel.UiState
 import java.io.File
+import app.pi.studio.chat.studioTransport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -39,6 +40,14 @@ internal fun PiSessionViewModel.defaultWorkspace(): File = PtyLauncher.workspace
  */
 internal fun PiSessionViewModel.guestWorkspace(): String =
     host.paths().hostToGuest(defaultWorkspace())
+
+/**
+ * The folder the attached engine works in: the Mac session's own, or [guestWorkspace] on the phone. Null
+ * when a Mac session has not reported it yet. Never this phone's folder for a session on the Mac.
+ */
+internal fun PiSessionViewModel.engineWorkspace(): String? =
+    if (studioTransport() == null) guestWorkspace()
+    else session?.commands?.stateStore?.state?.value?.cwd?.takeIf { it.isNotBlank() }
 
 internal fun PiSessionViewModel.guestHome(): String =
     host.paths().layout().guestHome

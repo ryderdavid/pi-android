@@ -473,6 +473,8 @@ internal suspend fun PiSessionViewModel.replayHistory(engine: PiEngineSession, b
             limit = PiSessionViewModel.HISTORY_PAGE_ENTRIES,
             maxChars = PiSessionViewModel.HISTORY_PAGE_CHARS,
         )
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (e: HostCommandException) {
         fail(tr("读取会话内容失败：${e.reason}。", "Failed to read session: ${e.reason}."))
         return
@@ -481,6 +483,7 @@ internal suspend fun PiSessionViewModel.replayHistory(engine: PiEngineSession, b
         return
     }
     engine.seedHistory(page.entries)
+    if (session !== engine) return
     _state.update { s ->
         s.copy(
             history = HistoryCursor(

@@ -12,6 +12,7 @@ import app.pi.protocol.AssistantText
 import app.pi.protocol.UserMessage
 import app.pi.studio.chat.engineLive
 import app.pi.studio.chat.openFreshStudioSession
+import app.pi.studio.chat.openStudioConversation
 import app.pi.studio.chat.studioTransport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -115,6 +116,69 @@ class FreshChatLiveTest {
             assertEquals(before.said(), vm.state.value.said())
             assertNotNull(vm.state.value.notices.lastOrNull())
             main { vm.composerDraft.clear() }
+        }
+    }
+
+    /**
+     * openspec new-chat-fixes: a new chat is asked for, the Mac is slow to answer, and the owner opens
+     * another conversation meanwhile. Whatever then becomes of the first request must not touch it.
+     */
+    private fun lateNewChat(whileWaiting: () -> Unit) {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("ideaLab") == "yes")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { vm = ViewModelProvider(it)[PiSessionViewModel::class.java] }
+            until("attached") { it.engineLive() && it.meta.sessionId != null }
+            startAndSend("hello reader") { vm.openFreshStudioSession("repo:reader") }
+            idle()
+            val reader = main { vm.studioTransport()!!.sessionId }
+            val readerSession = vm.state.value.meta.sessionId
+            startAndSend("slow one") { vm.openFreshStudioSession("repo:pi-android") }
+            idle()
+            main { vm.newSession() }
+            assertNotNull("the new chat is still opening", vm.state.value.fresh)
+            Thread.sleep(500)
+            main { vm.openStudioConversation("repo:reader", reader, null) }
+            until("reader is back") { it.engineLive() && it.said() == listOf("hello reader") }
+            whileWaiting()
+            Thread.sleep(8_000)
+            val s = vm.state.value
+            assertEquals("the conversation on screen is untouched", listOf("hello reader"), s.said())
+            assertEquals(readerSession, s.meta.sessionId)
+            assertNull(s.fresh)
+            val shown = s.notices.map { it.message } + listOfNotNull(s.lastError)
+            assertTrue("no error about the chat that was left: $shown", shown.none { "session" in it.lowercase() || "会话" in it })
+        }
+    }
+
+    @Test fun aLateNewChatReplyDoesNotEmptyTheConversationOnScreen() = lateNewChat {}
+
+    @Test fun aNewChatRequestThatIsCutOffDoesNotReportOverTheConversationOnScreen() = lateNewChat { vm.host.closeParked() }
+
+    @Test fun anUnsavedMacChatIsListedUnderItsProject() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("ideaLab") == "yes")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { vm = ViewModelProvider(it)[PiSessionViewModel::class.java] }
+            until("attached") { it.engineLive() && it.meta.sessionId != null }
+            main { vm.openFreshStudioSession("repo:reader") }
+            until("opened") { it.fresh == null && it.engineLive() }
+            main { vm.refreshSessions() }
+            Thread.sleep(2_000)
+            val row = main { vm.applyActiveRow(); vm.sessionList.value.rows.single { it.isCurrent } }
+            assertEquals("an empty chat has no messages yet", 0, row.messageCount)
+            assertTrue("listed under ${row.cwd}", row.cwd.endsWith("/code/reader"))
+
+            // A fork is made in the Mac's project too, not in a folder named after this phone's workspace.
+            main { vm.send("fork me") }
+            until("answered") { s -> !s.streaming && s.transcript.any { it is AssistantText } }
+            idle()
+            main { vm.refreshSessions() }
+            Thread.sleep(2_000)
+            val source = main { vm.sessionList.value.rows.single { it.isCurrent } }
+            main { vm.forkSessionToCurrentWorkspace(source) }
+            until("forked") { it.meta.sessionId != null && it.meta.sessionId != source.id }
+            idle()
+            assertEquals(listOf("fork me"), vm.state.value.said())
+            assertTrue(main { vm.session!!.commands.stateStore.state.value!!.cwd!! }.endsWith("/code/reader"))
         }
     }
 }

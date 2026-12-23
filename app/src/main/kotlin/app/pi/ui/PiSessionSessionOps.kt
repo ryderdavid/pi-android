@@ -9,6 +9,8 @@ import app.pi.engine.PiEngineHost
 import app.pi.engine.PiEngineSession
 import app.pi.host.HostCommandException
 import app.pi.host.HostEngineApi
+import app.pi.host.HostException
+import app.pi.host.LeftSessionException
 import app.pi.i18n.tr
 import app.pi.protocol.Notice
 import app.pi.protocol.PiResponses
@@ -81,10 +83,19 @@ internal fun PiSessionViewModel.newSessionImpl(quiet: Boolean = false) {
     replaceWithNewSession { opened -> endFreshChat(fresh, opened) }
 }
 
+/** A lost connection in plain words; anything pi itself says is kept. */
+internal fun newSessionFailure(error: Throwable): String = when ((error as? HostCommandException)?.code) {
+    HostException.CLOSED, HostException.IO, HostException.TIMEOUT ->
+        tr("新对话没有打开：与 Pi 的连接中断了。请再试一次。", "The new chat didn't open because the connection to Pi was lost. Try again.")
+    else -> (error as? HostCommandException)?.reason?.takeIf { it.isNotBlank() }
+        ?: error.message?.takeIf { it.isNotBlank() }
+        ?: tr("新建会话失败", "Couldn't start a new session.")
+}
+
 /** `session.new` in the attached process. [onSettled] gets whether the new session is open. */
 internal fun PiSessionViewModel.replaceWithNewSession(onSettled: (Boolean) -> Unit) {
     var opened = false
-    call(tr("新建会话", "New session"), onSettled = { onSettled(opened) }) { api ->
+    call(tr("新建会话", "New session"), errorText = ::newSessionFailure, onSettled = { onSettled(opened) }) { api ->
         withInternalSessionTransition {
             val result = api.newSession()
             if (result.cancelled) {
@@ -133,6 +144,11 @@ internal fun PiSessionViewModel.deleteSessionImpl(summary: SessionSummary) {
                     }
                 }
             }.getOrElse { err ->
+                if (err is LeftSessionException) {
+                    pushNotice(tr("你已离开该会话，它没有被删除。请再删一次。", "You left that chat before it could be deleted. Delete it again."), Notice.Tone.Warning)
+                    return@launch
+                }
+                if (err is CancellationException) throw err
                 pushNotice(tr("切换新会话失败：${err.message ?: ""}", "Failed to switch to a new session: ${err.message ?: ""}"), Notice.Tone.Warning)
                 false
             }
@@ -220,7 +236,7 @@ internal fun PiSessionViewModel.forkSessionToCurrentWorkspaceImpl(summary: Sessi
     }
     call(tr("分支会话", "Branch session")) { api ->
         withInternalSessionTransition {
-            val result = api.forkFrom(path, guestWorkspace())
+            val result = api.forkFrom(path, engineWorkspace())
             if (result.cancelled) {
                 pushNotice(tr("扩展取消了分支会话", "An extension cancelled branching the session"), Notice.Tone.Warning)
                 return@withInternalSessionTransition
@@ -241,7 +257,7 @@ internal fun PiSessionViewModel.resolveCwdMissingContinueImpl() {
             call(tr("继续会话", "Resume session")) { api ->
                 withInternalSessionTransition {
                     SessionHints.file = action.summary.file
-                    val result = api.switchSession(action.guestPath, cwd = guestWorkspace())
+                    val result = api.switchSession(action.guestPath, cwd = engineWorkspace())
                     if (result.cancelled) {
                         SessionHints.file = null
                         pushNotice(tr("扩展取消了切换会话", "An extension cancelled switching sessions"), Notice.Tone.Warning)

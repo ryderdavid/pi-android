@@ -10,7 +10,6 @@ import app.pi.ui.Boot
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.beginFreshChat
 import app.pi.ui.endFreshChat
-import app.pi.ui.replaceWithNewSession
 import app.pi.ui.switchStudio
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
@@ -101,8 +100,6 @@ internal fun PiSessionViewModel.openFreshStudioSession(workspaceId: String) {
     val couldNotOpen = app.pi.i18n.tr("无法新建会话。", "Couldn't start a new session.")
     viewModelScope.launch {
         var opened = false
-        // Scratch hands the end of the fresh chat to the command that empties it.
-        var handedOver = false
         try {
             val saved = loadStudioProfile(getApplication())
             val profile = saved?.let { StudioProfile(it.endpoint, it.token, workspaceId) }
@@ -119,16 +116,9 @@ internal fun PiSessionViewModel.openFreshStudioSession(workspaceId: String) {
                 return@launch
             }
             if (generation != sessionOpenGeneration) return@launch
-            // Scratch's `scratchFrame` rewrites `session.open` to `continue: true`, so the new idle
-            // process initially loads the latest Scratch file; replace it in-place with an empty one.
-            if (workspaceId == SCRATCH_WORKSPACE && !isTurnRunning() && !turnRunning()) {
-                handedOver = true
-                replaceWithNewSession { ok -> endFreshChat(fresh, ok) }
-            } else {
-                opened = true
-            }
+            opened = true
         } finally {
-            if (!handedOver) endFreshChat(fresh, opened)
+            endFreshChat(fresh, opened)
         }
     }
 }

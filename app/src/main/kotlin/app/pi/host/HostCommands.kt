@@ -52,6 +52,11 @@ data class OpenArgs(
     val sessionFile: String? = null,
     val sessionId: String? = null,
     val continueRecent: Boolean = false,
+    /**
+     * Ask for an empty session outright. Without a word about the session, the Mac daemon continues the
+     * latest one in Scratch (`scratchFrame`).
+     */
+    val empty: Boolean = false,
     val sessionDir: String? = null,
     val flags: Map<String, JsonElement> = emptyMap(),
     val noExtensions: Boolean = false,
@@ -73,7 +78,7 @@ data class OpenArgs(
             sessionId?.let { put("id", JsonPrimitive(it)) }
             if (continueRecent) put("continue", JsonPrimitive(true))
         }
-        if (session.isNotEmpty()) put("session", session)
+        if (session.isNotEmpty() || empty) put("session", session)
         sessionDir?.let { put("sessionDir", JsonPrimitive(it)) }
         if (flags.isNotEmpty()) put("flags", JsonObject(flags))
         val resources = obj {

@@ -745,10 +745,10 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
         val visibleUnderFilter = cur.query.query.isBlank() &&
             (!cur.query.namedOnly || !st.meta.sessionName.isNullOrBlank())
         var added = false
-        if (visibleUnderFilter && rows.none { it.isCurrent }) {
+        val cwd = engineWorkspace()
+        if (cwd != null && visibleUnderFilter && rows.none { it.isCurrent }) {
             val now = System.currentTimeMillis()
             val first = st.transcript.firstNotNullOfOrNull { (it as? UserMessage)?.text }?.trim().orEmpty()
-            val cwd = guestWorkspace()
             val syntheticFile = hostFile ?: File(File(host.paths().agentDir, "sessions"), "${activeId ?: "current"}.jsonl")
             rows = listOf(
                 SessionSummary(
