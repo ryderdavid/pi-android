@@ -339,8 +339,9 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   }
   app.get('/api/v1/sessions/:id/history',async req=>{
     const {id}=idSchema.parse(req.params)
-    if(previous&&!sessions.has(id))return previous.request(id,'GET')
-    return requireSession(id).snapshot()
+    const {messages}=z.object({messages:z.enum(['0','1']).default('1')}).parse(req.query)
+    if(previous&&!sessions.has(id))return previous.request(id,'GET',undefined,messages==='1')
+    return requireSession(id).snapshot(messages==='1')
   })
   app.delete('/api/v1/sessions/:id',async (req,reply)=>{
     const {id}=idSchema.parse(req.params)

@@ -62,6 +62,7 @@ internal object PiMemoryTrimmer {
             level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
         ) {
             PiImageCache.clear()
+            RecentRows.clear()
             app.pi.studio.board.BoardImages.clear()
             app.pi.ui.a2ui.A2uiImageCache.clear()
             PiGuestImageTransformer.clearBitmapCache()

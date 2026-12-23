@@ -4,6 +4,7 @@ import app.pi.host.ExtStatus
 import app.pi.host.ExtUiState
 import app.pi.host.IDEA_STATUS_KEY
 import app.pi.protocol.PiImage
+import app.pi.protocol.TranscriptItem
 import app.pi.protocol.UserMessage
 import app.pi.studio.SCRATCH_WORKSPACE
 import app.pi.ui.PiSessionViewModel.EngineMeta
@@ -21,15 +22,21 @@ data class FreshChat(
     val meta: EngineMeta,
     val idea: Boolean?,
     val sent: List<UserMessage> = emptyList(),
-)
+    /** Set when this is an existing conversation being opened, not a new chat (openspec fast-session-switch). */
+    val existing: Existing? = null,
+) {
+    /** [rows] are the last ones the phone showed for it, empty when it has none. */
+    data class Existing(val title: String?, val file: String?, val rows: List<TranscriptItem> = emptyList())
+}
 
 /** What the chat screen draws: the new empty chat while one is opening, otherwise the state itself. */
 internal fun UiState.withFreshChat(): UiState {
     val chat = fresh ?: return this
-    val base = if (meta.model != null) meta else chat.meta
+    // An existing conversation keeps its own model on screen, not that of the one being left.
+    val base = if (chat.existing != null || meta.model == null) chat.meta else meta
     return copy(
         boot = if (boot is Boot.Working || boot is Boot.Idle) Boot.Ready else boot,
-        transcript = chat.sent,
+        transcript = chat.existing?.rows.orEmpty() + chat.sent,
         streaming = false,
         busy = null,
         bash = null,
@@ -43,7 +50,7 @@ internal fun UiState.withFreshChat(): UiState {
         queueSteeringTexts = emptyList(),
         queueFollowUpTexts = emptyList(),
         meta = base.copy(
-            sessionName = null, sessionId = null, sessionFile = null, messageCount = 0,
+            sessionName = chat.existing?.title, sessionId = null, sessionFile = chat.existing?.file, messageCount = 0,
             compacting = false, retrying = false, retryAttempt = 0, bashRunning = false,
         ),
         ext = ExtUiState(
@@ -85,13 +92,61 @@ internal class FreshChatHold {
 
 /** Shows an empty chat now. Returns its id for [endFreshChat], or null when one is already opening. */
 internal fun PiSessionViewModel.beginFreshChat(workspaceId: String?): Long? {
+    val opening = _state.value.fresh
+    if (opening != null) {
+        if (opening.existing == null) return null
+        endFreshChat(opening.id, opened = false)
+    }
+    sessionOpenGeneration++ // whatever was being opened must not arrive over this chat
+    rememberRows()
     val now = _state.value
-    if (now.fresh != null) return null
     val id = android.os.SystemClock.elapsedRealtimeNanos()
     val idea = now.ext.ideaMode?.let { workspaceId == SCRATCH_WORKSPACE }
     _state.update { it.copy(fresh = FreshChat(id, workspaceId, now.meta, idea)) }
     requestNav(NavRequest.Chat)
     return id
+}
+
+/**
+ * Shows an existing conversation now, while it is opened behind the screen. Replaces whatever else was
+ * opening. Returns its id for [endFreshChat].
+ */
+internal fun PiSessionViewModel.beginOpening(workspaceId: String?, title: String?, file: String?): Long {
+    endFreshChat(_state.value.fresh?.id, opened = false)
+    rememberRows()
+    val now = _state.value
+    val id = android.os.SystemClock.elapsedRealtimeNanos()
+    val known = RecentRows.of(file)
+    val chat = FreshChat(id, workspaceId, known?.meta ?: now.meta, now.ext.ideaMode,
+        existing = FreshChat.Existing(title, file, known?.rows.orEmpty()))
+    _state.update { it.copy(fresh = chat) }
+    requestNav(NavRequest.Chat)
+    return id
+}
+
+/** Keeps the rows on screen for the next time their conversation is opened. */
+private fun PiSessionViewModel.rememberRows() {
+    val now = _state.value
+    if (now.fresh == null) RecentRows.keep(now.meta.sessionFile, now.transcript, now.meta)
+}
+
+/** The last rows of the conversations shown most recently, by file name. Memory only, main thread only. */
+internal object RecentRows {
+    class Known(val rows: List<TranscriptItem>, val meta: EngineMeta)
+    private const val CONVERSATIONS = 4
+    private const val ROWS = 80
+    private val known = LinkedHashMap<String, Known>()
+
+    fun keep(file: String?, rows: List<TranscriptItem>, meta: EngineMeta) {
+        val key = file?.substringAfterLast('/') ?: return
+        if (rows.isEmpty()) return
+        known.remove(key)
+        known[key] = Known(rows.takeLast(ROWS), meta)
+        if (known.size > CONVERSATIONS) known.remove(known.keys.first())
+    }
+
+    fun of(file: String?): Known? = file?.let { known[it.substringAfterLast('/')] }
+    fun clear() = known.clear()
 }
 
 /**
@@ -103,7 +158,7 @@ internal fun PiSessionViewModel.endFreshChat(id: Long?, opened: Boolean) {
     val chat = _state.value.fresh ?: return
     if (chat.id != id) return
     _state.update { it.copy(fresh = null) }
-    android.util.Log.i("PiStudio", "fresh chat opened=" + opened + " +" +
+    android.util.Log.i("PiStudio", (if (chat.existing == null) "fresh chat" else "conversation") + " opened=" + opened + " +" +
         (android.os.SystemClock.elapsedRealtimeNanos() - chat.id) / 1_000_000 + "ms")
     if (opened) {
         freshHold.deliver()

@@ -13,6 +13,7 @@ import app.pi.protocol.UserMessage
 import app.pi.studio.chat.engineLive
 import app.pi.studio.chat.openFreshStudioSession
 import app.pi.studio.chat.openStudioConversation
+import app.pi.studio.chat.openSessionRow
 import app.pi.studio.chat.studioTransport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -49,9 +50,9 @@ class FreshChatLiveTest {
     }
     private fun PiSessionViewModel.UiState.said() = transcript.filterIsInstance<UserMessage>().map { it.text }
 
-    private fun idle() {
+    private fun idle(calmFor: Int = 25) {
         var calm = 0
-        until("idle") { if (main { vm.turnRunning() }) calm = 0 else calm++; calm > 25 }
+        until("idle") { if (main { vm.turnRunning() }) calm = 0 else calm++; calm > calmFor }
     }
 
     /** Starts a chat and sends in the same main-thread step: nothing can have opened in between. */
@@ -179,6 +180,80 @@ class FreshChatLiveTest {
             idle()
             assertEquals(listOf("fork me"), vm.state.value.said())
             assertTrue(main { vm.session!!.commands.stateStore.state.value!!.cwd!! }.endsWith("/code/reader"))
+        }
+    }
+
+    /** openspec fast-session-switch: the tapped conversation shows at once, however long it is. */
+    @Test fun aTappedConversationShowsAtOnceAndTheLastTapWins() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("ideaLab") == "yes")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { vm = ViewModelProvider(it)[PiSessionViewModel::class.java] }
+            until("attached") { it.engineLive() && it.meta.sessionId != null }
+
+            startAndSend("long 0") { vm.openFreshStudioSession("repo:pi-android") }
+            for (n in 1..70) {
+                idle(2)
+                main { vm.send("long $n " + "word ".repeat(3_000)) }
+                until("reply $n") { s -> !s.streaming && s.transcript.count { it is AssistantText } > n }
+            }
+            idle()
+            main { vm.refreshSessions() }
+            Thread.sleep(2_000)
+            val long = main { vm.sessionList.value.rows.single { it.isCurrent } }
+            startAndSend("short") { vm.openFreshStudioSession("repo:reader") }
+            idle()
+            main { vm.refreshSessions() }
+            Thread.sleep(2_000)
+            val short = main { vm.sessionList.value.rows.single { it.isCurrent } }
+
+            fun open(what: String, row: app.pi.session.SessionSummary, workspace: String, forget: Boolean, check: (PiSessionViewModel.UiState) -> Unit) {
+                val t0 = SystemClock.elapsedRealtime()
+                main {
+                    if (forget) RecentRows.clear()
+                    vm.openSessionRow(row, workspace, isActive = false) {}
+                    check(vm.state.value.withFreshChat())
+                }
+                until("opened $what") { it.fresh == null }
+                Log.i("FreshChatLive", "$what opened after ${SystemClock.elapsedRealtime() - t0}ms")
+                assertEquals("row=${row.file} guest=${main { vm.guestSessionPath(row.file) }} notices=${vm.state.value.notices.map { it.message }} error=${vm.state.value.lastError}",
+                    row.file.name, vm.state.value.meta.sessionFile?.substringAfterLast('/'))
+            }
+            open("long, unseen", long, "repo:pi-android", forget = true) {
+                assertTrue("nothing of the short one", it.transcript.isEmpty())
+                assertNotNull("a loading mark, not the greeting", it.fresh?.existing)
+                assertEquals(long.displayName, it.meta.sessionName)
+            }
+            assertTrue("newest message first", vm.state.value.said().last().startsWith("long 70 "))
+            assertTrue("a bounded first page: ${vm.state.value.transcript.size}", vm.state.value.said().size < 40)
+            until("the rest follows") { it.history?.reachedStart == true }
+            assertEquals((0..70).toList(), vm.state.value.said().map { it.split(" ")[1].toInt() })
+
+            open("short, seen", short, "repo:reader", forget = false) { assertEquals(listOf("short"), it.said()) }
+            open("long, seen", long, "repo:pi-android", forget = false) { assertTrue(it.said().last().startsWith("long 70 ")) }
+
+            // Two taps, and a message right after the second: only the second one gets it.
+            idle()
+            main {
+                vm.openSessionRow(short, "repo:reader", isActive = false) {}
+                vm.openSessionRow(long, "repo:pi-android", isActive = false) {}
+                vm.openSessionRow(short, "repo:reader", isActive = false) {}
+                vm.send("last tap")
+            }
+            until("answered") { s -> s.fresh == null && !s.streaming && s.transcript.count { it is AssistantText } == 2 }
+            assertEquals(listOf("short", "last tap"), vm.state.value.said())
+
+            // The same while the switch itself is running, then a new chat over it.
+            idle()
+            main { vm.openSessionRow(long, "repo:pi-android", isActive = false) {} }
+            until("switching") { it.boot !is Boot.Ready || it.fresh == null }
+            assertTrue("the list is still there", vm.sessionList.value.rows.any { it.file == short.file })
+            main { vm.openSessionRow(short, "repo:reader", isActive = false) {} }
+            until("short again") { it.fresh == null && it.said() == listOf("short", "last tap") }
+            idle()
+            main { vm.openSessionRow(long, "repo:pi-android", isActive = false) {} }
+            startAndSend("over it") { vm.newSession() }
+            Thread.sleep(3_000)
+            assertEquals(listOf("over it"), vm.state.value.said())
         }
     }
 }

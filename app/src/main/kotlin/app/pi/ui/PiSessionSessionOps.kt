@@ -52,7 +52,7 @@ import kotlinx.coroutines.flow.update
  */
 internal fun PiSessionViewModel.newSessionImpl(quiet: Boolean = false) {
     // Already on an empty chat whose session is opening: a second tap must not queue another one.
-    if (!quiet && _state.value.fresh != null) return requestNav(NavRequest.Chat)
+    if (!quiet && _state.value.fresh?.let { it.existing == null } == true) return requestNav(NavRequest.Chat)
     // **引擎还没 attach 时，这一次点击排到 attach 之后重放，而不是交给 `call` 的未就绪分支。**
     //
     // 用户原话：「我新建对话，点第一下新建不了，再点第二下。」根因就是这个窗口：`Boot.Idle`
@@ -188,15 +188,17 @@ internal fun PiSessionViewModel.deleteSessionImpl(summary: SessionSummary) {
  * under pi is what lets a `session_before_switch` extension veto it
  * (audit §6.9).
  */
-internal fun PiSessionViewModel.switchSessionImpl(summary: SessionSummary) {
+internal fun PiSessionViewModel.switchSessionImpl(summary: SessionSummary, opening: Long? = null) {
     val path = guestSessionPath(summary.file)
     if (path == null) {
+        endFreshChat(opening, opened = false)
         fail(tr("找不到会话文件：${summary.file.name}", "Session file not found: ${summary.file.name}"))
         return
     }
     val generation = ++sessionOpenGeneration
-    endFreshChat(_state.value.fresh?.id, opened = false)
-    call(tr("切换会话", "Switch session")) { api ->
+    val shown = opening ?: beginOpening(studioTransport()?.workspace, summary.displayName, path)
+    var opened = false
+    call(tr("切换会话", "Switch session"), onSettled = { endFreshChat(shown, opened) }) { api ->
         withInternalSessionTransition {
             SessionHints.file = summary.file
             val result = try {
@@ -221,7 +223,7 @@ internal fun PiSessionViewModel.switchSessionImpl(summary: SessionSummary) {
                 return@withInternalSessionTransition
             }
             afterSessionReplaced()
-            requestNav(NavRequest.Chat)
+            opened = true
             viewModelScope.launch { adoptSessionWorkspace(summary, generation) }
         }
     }

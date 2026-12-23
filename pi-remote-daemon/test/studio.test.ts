@@ -132,6 +132,10 @@ test('real SDK host and PTY over authenticated loopback, reconnect and eviction'
   const snapshot=await (await api('sessions/'+sessionId+'/history')).json() as any
   assert.equal(snapshot.state.sessionId,sdkSessionId)
   assert.ok(Array.isArray(snapshot.history))
+  const light=await (await api('sessions/'+sessionId+'/history?messages=0')).json() as any
+  assert.equal(light.state.sessionId,sdkSessionId)
+  assert.ok(light.headSeq>=snapshot.headSeq&&light.ready)
+  assert.ok(!('history' in light)&&!('messages' in light.state),'attaching does not transfer the conversation')
   const d=connect(snapshot.headSeq)
   await d.wait(m=>m.kind==='caught_up')
   d.cmd('again','host.ping')

@@ -29,9 +29,9 @@ export class PreviousSessions {
     if(result?.stdout.trim()!==String(this.pid))throw missing()
     return '127.0.0.1:'+this.port
   }
-  async request(id:string,method:'POST'|'GET'|'DELETE',workspaceId?:string) {
+  async request(id:string,method:'POST'|'GET'|'DELETE',workspaceId?:string,messages=true) {
     const host=await this.origin(id)
-    const suffix=method==='POST'?'':'/'+id+(method==='GET'?'/history':'')
+    const suffix=method==='POST'?'':'/'+id+(method==='GET'?'/history'+(messages?'':'?messages=0'):'')
     const response=await fetch('http://'+host+'/api/v1/sessions'+suffix,{
       method,headers:method==='POST'?{...this.headers,'content-type':'application/json'}:this.headers,redirect:'error',signal:AbortSignal.timeout(20000),
       body:method==='POST'?JSON.stringify({workspaceId,sessionId:id}):undefined

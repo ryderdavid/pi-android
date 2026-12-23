@@ -485,10 +485,11 @@ class PiEngineSession(
                 client.failPending("Studio replay expired")
                 commands.stateStore.offer(state)
                 extUiReducer.restoreStatuses(state["extensionStatuses"])?.let { _extUi.value = it }
-                val entries = (state["messages"] as? JsonArray).orEmpty().map { message ->
+                // Absent when attaching: the view model then reads the newest page itself.
+                val entries = (state["messages"] as? JsonArray)?.map { message ->
                     JsonObject(mapOf("type" to JsonPrimitive("message"), "message" to message))
                 }
-                kotlinx.coroutines.runBlocking { seedHistory(entries) }
+                if (entries != null) kotlinx.coroutines.runBlocking { seedHistory(entries) }
                 _state.value = if ((state["isStreaming"] as? JsonPrimitive)?.content == "true")
                     EngineState.Busy else EngineState.Ready
             }

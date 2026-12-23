@@ -1952,6 +1952,10 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
          */
         const val HISTORY_PAGE_ENTRIES = 240
 
+        /** The first page when a conversation opens; one ordinary page follows in the background. */
+        const val FIRST_PAGE_ENTRIES = 40
+        const val FIRST_PAGE_CHARS = 400_000
+
         /** Safety memory budget for a single 1-tap Jump-to-Top multi-page load (24 MiB). */
         const val HISTORY_JUMP_TOP_MAX_CHARS = 24 * 1024 * 1024
 

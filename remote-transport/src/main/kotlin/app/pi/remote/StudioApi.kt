@@ -64,6 +64,8 @@ class StudioApi internal constructor(
 ) {
     constructor(endpoint: String, token: String) : this(endpoint, token, client, false)
     private val root = endpoint.toHttpUrl()
+    /** True when [endpoint] is the computer this talks to. */
+    fun serves(endpoint: String) = runCatching { endpoint.toHttpUrl() }.getOrNull() == root
     init {
         require((root.isHttps && root.host.endsWith(".ts.net")) ||
             (allowTestLoopback && (root.host == "127.0.0.1" || root.host == "10.0.2.2")))
@@ -159,7 +161,9 @@ class StudioApi internal constructor(
         val body = buildJsonObject { put("workspaceId",workspace) }.toString().toRequestBody("application/json".toMediaType())
         return execute(request("api","v1","sessions",session,"move").post(body)).text("sessionFile")
     }
-    internal fun history(session: String) = execute(request("api","v1","sessions",session,"history"))
+    /** Without [messages], only what is needed to attach. A daemon from before the parameter sends them anyway. */
+    internal fun history(session: String, messages: Boolean = true) = execute(request("api","v1","sessions",session,"history",
+        query = if (messages) emptyMap() else mapOf("messages" to "0")))
     internal fun socket(session: String, cursor: Long) =
         request("ws","v1","sessions",session,query=mapOf("afterSeq" to cursor.toString())).build()
     /** Which Mac this is, for telling a file sent there from one kept elsewhere. */

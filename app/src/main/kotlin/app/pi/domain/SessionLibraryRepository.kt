@@ -44,6 +44,8 @@ class SessionLibraryRepository(
 
     var loadedOnce: Boolean = false
 
+    @Volatile private var computerAgentDir: String? = null
+
     fun library(commandsProvider: () -> HostCommands?): SessionLibrary {
         val engine = host.session.value
         val link = engine?.process as? RemoteTailscaleTransport
@@ -51,9 +53,11 @@ class SessionLibraryRepository(
             // SDK commands own these remote paths. No JSONL files or cached rows
             // are read from or copied to a local runtime.
             val raw = engine?.commands?.stateStore?.state?.value?.raw
-            val agent = (raw?.get("agentDir") as? JsonPrimitive)?.content ?: SessionLibrary.UNKNOWN_AGENT_DIR
+            // Between two of the computer's sessions the rows on screen keep the folder they came from.
+            val agent = (raw?.get("agentDir") as? JsonPrimitive)?.content?.also { computerAgentDir = it }
+                ?: computerAgentDir ?: SessionLibrary.UNKNOWN_AGENT_DIR
             return SessionLibrary(
-                File(app.noBackupFilesDir, "studio-session-refs/" + (link?.sessionId ?: "pending")),
+                File(app.noBackupFilesDir, "studio-session-refs/computer"),
                 agent, null, commandsProvider,
                 extraSessionDirs = listOf("knowledge-sessions"),
             )
@@ -73,7 +77,8 @@ class SessionLibraryRepository(
         cache = null
     }
 
-    fun reset() {
+    /** [sameComputer]: only the session changes, so the list stays on screen until it is read again. */
+    fun reset(sameComputer: Boolean = false) {
         invalidateCache()
         primed = false
         loadedOnce = false
@@ -82,7 +87,15 @@ class SessionLibraryRepository(
         loadJob = null
         queryJob?.cancel()
         queryJob = null
-        _sessionList.value = PiSessionViewModel.SessionListState()
+        val list = _sessionList.value
+        _sessionList.value = if (sameComputer) {
+            // An open chat without messages has no file yet, so it cannot be tapped once it is left.
+            list.copy(rows = list.rows.filterNot { it.isCurrent && it.messageCount == 0 }
+                .map { if (it.isCurrent) it.copy(isCurrent = false) else it }, loading = false)
+        } else {
+            computerAgentDir = null
+            PiSessionViewModel.SessionListState()
+        }
     }
 
     fun primeCache(
