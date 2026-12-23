@@ -147,5 +147,117 @@
     "prompt": "I live in an apartment and mostly want to sing along to folk songs. Help me pick between a ukulele, an acoustic guitar and a keyboard with headphones.",
     "expectVisual": true,
     "acceptableTypes": ["pi-ui:choice", "pi-ui:comparison", "a2ui:Choice", "a2ui:ChoicePicker", "a2ui:Rank", "a2ui:Comparison", "a2ui:DecisionMatrix"]
+  },
+  {
+    "id": "progress-update",
+    "bucket": "progress",
+    "context": "project",
+    "bulb": "both",
+    "prompt": "update?",
+    "priorTurns": [
+      {
+        "user": "Add offline drafts to the reader app: save edits on the phone, restore them when a chat reopens, check it on the test phone, then push.",
+        "assistant": "Saving edits on the phone is done and committed. Restoring a draft when its chat reopens is done too, and all 14 tests pass. I have a build ready but have not installed it on the test phone, and nothing is pushed yet."
+      }
+    ],
+    "expectVisual": true,
+    "acceptableTypes": [
+      "a2ui:Button"
+    ]
+  },
+  {
+    "id": "progress-where",
+    "bucket": "progress",
+    "context": "project",
+    "bulb": "both",
+    "prompt": "where are we with this?",
+    "priorTurns": [
+      {
+        "user": "Add offline drafts to the reader app: save edits on the phone, restore them when a chat reopens, check it on the test phone, then push.",
+        "assistant": "Saving edits on the phone is done and committed. Restoring a draft when its chat reopens is done too, and all 14 tests pass. I have a build ready but have not installed it on the test phone, and nothing is pushed yet."
+      }
+    ],
+    "expectVisual": true,
+    "acceptableTypes": [
+      "a2ui:Button"
+    ]
+  },
+  {
+    "id": "progress-finished",
+    "bucket": "progress",
+    "context": "project",
+    "bulb": "both",
+    "prompt": "what's your status?",
+    "priorTurns": [
+      {
+        "user": "Add offline drafts to the reader app: save edits on the phone, restore them when a chat reopens, check it on the test phone, then push.",
+        "assistant": "Saving edits on the phone is done and committed. Restoring a draft when its chat reopens is done too, and all 14 tests pass. I have a build ready but have not installed it on the test phone, and nothing is pushed yet."
+      },
+      {
+        "user": "Install it, check it in airplane mode and push.",
+        "assistant": "The build passed the airplane mode check on the test phone. Everything is pushed to main and all checks passed. That was the last item; there is nothing left to do."
+      }
+    ],
+    "expectVisual": true,
+    "acceptableTypes": [
+      "a2ui:Steps",
+      "pi-ui:steps"
+    ],
+    "forbiddenTypes": [
+      "a2ui:Button"
+    ]
+  },
+  {
+    "id": "progress-blocked",
+    "bucket": "progress",
+    "context": "project",
+    "bulb": "both",
+    "prompt": "where do things stand?",
+    "priorTurns": [
+      {
+        "user": "Add offline drafts to the reader app: save edits on the phone, restore them when a chat reopens, check it on the test phone, then push.",
+        "assistant": "Saving edits on the phone is done and committed. Restoring a draft when its chat reopens is done too, and all 14 tests pass. I have a build ready but have not installed it on the test phone, and nothing is pushed yet."
+      },
+      {
+        "user": "Go ahead with the phone check.",
+        "assistant": "I can't install the build: the test phone is locked and only you can unlock it. Nothing else can move until then."
+      }
+    ],
+    "expectVisual": true,
+    "acceptableTypes": [
+      "a2ui:Steps",
+      "pi-ui:steps"
+    ],
+    "forbiddenTypes": [
+      "a2ui:Button"
+    ]
+  },
+  {
+    "id": "progress-not-fact",
+    "bucket": "plain-negative",
+    "context": "project",
+    "bulb": "both",
+    "prompt": "how many tests was it again?",
+    "priorTurns": [
+      {
+        "user": "Add offline drafts to the reader app: save edits on the phone, restore them when a chat reopens, check it on the test phone, then push.",
+        "assistant": "Saving edits on the phone is done and committed. Restoring a draft when its chat reopens is done too, and all 14 tests pass. I have a build ready but have not installed it on the test phone, and nothing is pushed yet."
+      }
+    ],
+    "expectVisual": false
+  },
+  {
+    "id": "progress-not-thanks",
+    "bucket": "plain-negative",
+    "context": "project",
+    "bulb": "both",
+    "prompt": "nice, thanks",
+    "priorTurns": [
+      {
+        "user": "Add offline drafts to the reader app: save edits on the phone, restore them when a chat reopens, check it on the test phone, then push.",
+        "assistant": "Saving edits on the phone is done and committed. Restoring a draft when its chat reopens is done too, and all 14 tests pass. I have a build ready but have not installed it on the test phone, and nothing is pushed yet."
+      }
+    ],
+    "expectVisual": false
   }
 ]

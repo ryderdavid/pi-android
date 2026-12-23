@@ -5,7 +5,7 @@
 //   node scripts/idea-lab.ts [port]        prints {endpoint, token}; Ctrl-C ends it and deletes everything
 //
 // The scripted model answers from the last user message: "move" → a move block for `reader`,
-// "compare" → a comparison block, "archive" → a call to archive_chat (openspec archive-on-mac), "sleep" → a 40 s command (openspec reconnect-running-turn), anything else → one line. It reports whether the Idea prompt was sent.
+// "compare" → a comparison block, "update?" → the progress report as taught, and its Proceed names the step it starts (openspec progress-report-card), "archive" → a call to archive_chat (openspec archive-on-mac), "sleep" → a 40 s command (openspec reconnect-running-turn), anything else → one line. It reports whether the Idea prompt was sent.
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
@@ -14,6 +14,8 @@ import { join } from 'node:path'
 import { schema } from '../src/config.ts'
 import { buildServer } from '../src/server.ts'
 import { Heartbeat } from '../src/heartbeat.ts'
+// @ts-expect-error: a plain .mjs module, loaded as-is
+import { baselinePrompt } from '../src/idea-prompt.mjs'
 
 process.env.PI_OFFLINE = '1'
 const port = Number(process.argv[2] ?? 4199)
@@ -22,11 +24,14 @@ const code = join(root, 'code'), agentDir = join(root, 'agent'), scratch = join(
 for (const d of [join(code, 'reader'), join(code, 'pi-android'), join(scratch, '.pi'), agentDir, join(root, 'knowledge')]) await mkdir(d, { recursive: true })
 
 const fence = '```'
+const report = /```a2ui\n.*progress\.proceed.*\n```/.exec(baselinePrompt())![0]
 function answer(body: any) {
   const system = (body.messages ?? []).filter((m: any) => m.role === 'system' || m.role === 'developer').map((m: any) => JSON.stringify(m.content)).join('')
   const user = [...(body.messages ?? [])].reverse().find((m: any) => m.role === 'user')
   const text = JSON.stringify(user?.content ?? '').toLowerCase()
   const idea = system.includes('# Idea mode') ? 'Idea mode is on.' : 'Idea mode is off.'
+  if (text.includes('progress.proceed')) return `Starting: ${/step[\\":]+([^\\"]+)/.exec(text)?.[1]}.`
+  if (text.includes('update?')) return `Drafts are saved on the phone. One check is left.\n\n${report}`
   if (text.includes('move')) return `${idea} This is about the reader app, so it belongs in its project.\n\n${fence}pi-ui\n{"type":"move","project":"reader","reason":"We are planning changes to its search screen."}\n${fence}\n\nTap to continue there, or keep going here.`
   if (text.includes('compare')) return `${idea} FTS5 wins on setup.\n\n${fence}pi-ui\n{"type":"comparison","title":"Search index","columns":["FTS5","Tantivy"],"rows":[["Setup","Low","High"],["Ranking","2/3","3/3"],["Offline","yes","yes"]],"recommended":0}\n${fence}\n\nPick FTS5 unless ranking matters most.`
   return `${idea} Done.`

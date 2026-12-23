@@ -173,5 +173,20 @@
   "name": "timeline-bound",
   "prompt": "The Timeline example, as taught",
   "fence": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"release\",\"catalogId\":\"pi.chat/v1\",\"components\":[{\"id\":\"root\",\"component\":\"Timeline\",\"events\":{\"@path\":\"/events\"},\"open\":{\"event\":{\"name\":\"timeline.open\",\"context\":{}}}}],\"dataModel\":{\"events\":[{\"id\":\"a\",\"date\":\"May 1\",\"title\":\"Beta\"},{\"id\":\"b\",\"date\":\"May 8\",\"title\":\"Launch\"}]}}}"
+ },
+ {
+  "name": "progress-report",
+  "prompt": "The progress report, as taught",
+  "fence": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"progress1\",\"catalogId\":\"pi.chat/v1\",\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"steps\",\"next\",\"why\",\"go\"]},{\"id\":\"steps\",\"component\":\"Steps\",\"title\":\"Offline drafts\",\"items\":{\"@path\":\"/items\"}},{\"id\":\"next\",\"component\":\"Text\",\"text\":\"# Next: try it on the test phone\"},{\"id\":\"why\",\"component\":\"Text\",\"variant\":\"caption\",\"text\":\"It is the last check before pushing.\"},{\"id\":\"go\",\"component\":\"Button\",\"child\":\"goLabel\",\"variant\":\"primary\",\"action\":{\"event\":{\"name\":\"progress.proceed\",\"context\":{\"step\":\"Try it on the test phone\"}}}},{\"id\":\"goLabel\",\"component\":\"Text\",\"text\":\"Proceed\"}],\"dataModel\":{\"items\":[{\"label\":\"Save edits locally\",\"state\":\"done\",\"detail\":\"Tests pass, not pushed\"},{\"label\":\"Try it on the test phone\",\"state\":\"todo\"}]}}}"
+ },
+ {
+  "name": "progress-waiting",
+  "prompt": "A progress report waiting on the owner",
+  "fence": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"progress2\",\"catalogId\":\"pi.chat/v1\",\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"steps\",\"next\",\"why\"]},{\"id\":\"steps\",\"component\":\"Steps\",\"title\":\"Offline drafts\",\"items\":{\"@path\":\"/items\"}},{\"id\":\"next\",\"component\":\"Text\",\"text\":\"# Needs you: unlock the test phone\"},{\"id\":\"why\",\"component\":\"Text\",\"variant\":\"caption\",\"text\":\"Tell me when it is open and I will carry on with the check.\"}],\"dataModel\":{\"items\":[{\"label\":\"Save edits on the phone\",\"state\":\"done\",\"detail\":\"Committed, not pushed\"},{\"label\":\"Restore a draft when its chat reopens, even after the app is closed in the background\",\"state\":\"done\",\"detail\":\"All 14 tests pass\"},{\"label\":\"Check it on the test phone\",\"state\":\"active\",\"detail\":\"Waiting: the phone is locked\"},{\"label\":\"Push to main\",\"state\":\"todo\"}]}}}"
+ },
+ {
+  "name": "progress-finished",
+  "prompt": "A progress report with nothing left",
+  "fence": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"progress3\",\"catalogId\":\"pi.chat/v1\",\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"steps\"]},{\"id\":\"steps\",\"component\":\"Steps\",\"title\":\"Offline drafts\",\"items\":{\"@path\":\"/items\"}}],\"dataModel\":{\"items\":[{\"label\":\"Save edits on the phone\",\"state\":\"done\",\"detail\":\"Done and pushed\"},{\"label\":\"Restore a draft when its chat reopens, even after the app is closed in the background\",\"state\":\"done\",\"detail\":\"Done and pushed\"},{\"label\":\"Check it on the test phone\",\"state\":\"done\",\"detail\":\"Done and pushed\"},{\"label\":\"Push to main\",\"state\":\"done\",\"detail\":\"Done and pushed\"}]}}}"
  }
 ]
