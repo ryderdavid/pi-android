@@ -104,19 +104,19 @@ internal fun LiveBenchColumn(session: PiSessionViewModel, places: LiveBenchPlace
     }
 }
 
-/** One strip above the composer: the collapsed bench, or all of it on a narrow screen (D10). */
+/** The collapsed bench on a wide screen: one strip above the composer (D10). A narrow screen uses [LiveBenchPills]. */
 @Composable
 internal fun LiveBenchStrip(session: PiSessionViewModel, typing: Boolean, modifier: Modifier = Modifier) {
     val places = LocalLiveBenchPlaces.current ?: return
     val bench = session.liveBench
     val wide = StudioCanvasLayout.wide(LocalConfiguration.current.screenWidthDp)
-    val question = bench.question.takeIf { wide && bench.collapsed }
+    val question = bench.question.takeIf { bench.collapsed && wide }
     DisposableEffect(places, question) {
         places.barQuestion = question
         onDispose { places.barQuestion = null }
     }
     if (places.sheet) LiveBenchSheet(session, places)
-    if (bench.cards.isEmpty() || (wide && !bench.collapsed)) return
+    if (!wide || bench.cards.isEmpty() || !bench.collapsed) return
     val holder = modifier.fillMaxWidth().padding(horizontal = PiSpacing.composerPageMargin).padding(bottom = PiSpacing.blockGap)
     if (question != null) {
         BackHandler { bench.putAway(question) }
@@ -130,19 +130,34 @@ internal fun LiveBenchStrip(session: PiSessionViewModel, typing: Boolean, modifi
     }
     // The keyboard needs the room; a question stays, since the owner may be typing into it.
     if (typing) return
-    val open = { if (wide) bench.collapsed = false else places.sheet = true }
     Row(
         holder
             .piSurface(depth = PiDepth.Floating, shape = PiShapes.card, containerColor = PiTheme.palette.cardBg)
-            .piClickable(role = Role.Button, onClickLabel = tr("打开实时面板", "Open the live cards"), onClick = open)
+            .piClickable(role = Role.Button, onClickLabel = tr("打开实时面板", "Open the live cards")) { bench.collapsed = false }
             .height(IntrinsicSize.Min).heightIn(min = 60.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        bench.cards.take(if (wide) 3 else 1).forEachIndexed { i, card ->
+        bench.cards.take(3).forEachIndexed { i, card ->
             if (i > 0) Box(Modifier.width(PiSpacing.hairlineThin).fillMaxHeight().background(PiTheme.palette.borderMuted))
             Segment(session, card, Modifier.weight(if (i == 0) 1.5f else 1f))
         }
-        PiIcon(if (wide) PiIcons.OpenInFull else PiIcons.ChevronUp, Modifier.padding(end = 16.dp, start = 4.dp), size = PiIconSize.Inline, tint = PiTheme.palette.muted)
+        PiIcon(PiIcons.OpenInFull, Modifier.padding(end = 16.dp, start = 4.dp), size = PiIconSize.Inline, tint = PiTheme.palette.muted)
+    }
+}
+
+/** True when the bench belongs in the status strip: a narrow screen with something to show. */
+@Composable
+internal fun liveBenchInStrip(session: PiSessionViewModel): Boolean =
+    LocalLiveBenchPlaces.current != null && !StudioCanvasLayout.wide(LocalConfiguration.current.screenWidthDp) && session.liveBench.cards.isNotEmpty()
+
+/** The bench summed up in the status strip below the composer (openspec bench-jump-and-gutter D6). */
+@Composable
+internal fun LiveBenchPills(session: PiSessionViewModel) {
+    val places = LocalLiveBenchPlaces.current ?: return
+    val bench = session.liveBench
+    val texts = LiveBench.pills(bench.cards, bench.facts, bench.change, bench.plan, bench.surfaces, bench.tests, runningFor(session, bench.facts.running))
+    for (text in texts) app.pi.ui.extension.StatusStripPill(tr("打开实时面板", "Open the live cards"), onClick = { places.sheet = true }) {
+        Text(text, style = PiTheme.text.monoSmall, color = PiTheme.palette.text, maxLines = 1)
     }
 }
 
@@ -158,7 +173,7 @@ private fun LiveBenchSheet(session: PiSessionViewModel, places: LiveBenchPlaces)
         Column(
             Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) { LiveBenchCards(session, onDrafted = { places.sheet = false }) }
+        ) { LiveBenchCards(session, onLeave = { places.sheet = false }) }
     }
 }
 

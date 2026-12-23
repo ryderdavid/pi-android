@@ -302,7 +302,7 @@ For visual review compare the same conversation at both display widths, with Ide
 
 ### Live bench
 
-On a screen at least 640 dp wide, the chat shares the width with live cards when there is something worth showing: the active OpenSpec change with its Beads issues, the running command, changed files, pages read, and Pi's open or live surfaces. **Collapse** turns them into one bar above the composer; on a narrow screen the bar is always used and opens the cards in a sheet. The rules are in `app.pi.studio.bench.LiveBench`. Spec and issue progress comes from `GET /api/v1/workspaces/:id/plan`, which only reads (`openspec list`, `tasks.md`, `bd --readonly`).
+On a screen at least 640 dp wide, the chat shares the width with live cards when there is something worth showing: the active OpenSpec change with its Beads issues, the running command, changed files, pages read, and Pi's open or live surfaces. **Collapse** turns them into one bar above the composer. On a narrow screen they are summed up as pills in the status strip below the composer, which open the cards in a sheet. In the What's next list, a button on each change jumps to the last unarchived chat that worked on it (`GET /api/v1/workspaces/:id/spec-chats`), or starts a new chat with a draft. The rules are in `app.pi.studio.bench.LiveBench`. Spec and issue progress comes from `GET /api/v1/workspaces/:id/plan`, which only reads (`openspec list`, `tasks.md`, `bd --readonly`).
 
 Live test counts need `pi-remote-daemon/scripts/pi-live-tests.init.gradle` in `~/.gradle/init.d/`. It does nothing unless `PI_LIVE_TESTS` is set, which only Studio sessions do. Delete the file to turn the counts off.
 

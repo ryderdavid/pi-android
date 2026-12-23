@@ -2114,13 +2114,17 @@ internal fun ChatBody(
                     (state.ext.widgets + listOfNotNull(state.ext.header, state.ext.footer))
                         .firstOrNull { it.interactive && it.surfaceId != null }
                 }
+                val stripStatuses = remember(state.ext.visibleStatuses) {
+                    state.ext.visibleStatuses.filterNot { app.pi.ui.extension.isQuietStatus(it.key, it.text) }
+                }
                 val showFooterStatuses = state.ext.footer == null &&
-                    state.ext.visibleStatuses.isNotEmpty() &&
+                    stripStatuses.isNotEmpty() &&
                     app.pi.ui.extension.HIDE_KEY_STATUSES !in hiddenWidgetSet
                 val extDefaultLabel = tr("扩展", "Ext")
                 val keysDefaultLabel = tr("快捷", "Keys")
                 val extensionChip = remember(
                     state.ext.visibleStatuses,
+                    stripStatuses,
                     state.ext.widgets,
                     state.ext.header,
                     state.ext.footer,
@@ -2139,7 +2143,7 @@ internal fun ChatBody(
                     val totalCount = statusCount + panelCount + (if (state.ext.editorTakeover) 1 else 0)
                     when {
                         totalCount > 0 -> {
-                            val firstStatus = state.ext.visibleStatuses.firstOrNull()?.let { st ->
+                            val firstStatus = stripStatuses.firstOrNull()?.let { st ->
                                 stripAnsiControls(st.text).trim().ifEmpty { widgetCaption(st.key) ?: st.key }
                             }
                             val hiddenPanel = (state.ext.widgets + listOfNotNull(state.ext.header, state.ext.footer))
@@ -2177,7 +2181,7 @@ internal fun ChatBody(
                         rowsRef.value.indexOfFirst { (it as? ChatRow.Single)?.item?.key == itemKey }.takeIf { it >= 0 }
                     }
                 }
-                // The collapsed live bench, or all of it on a narrow screen (openspec add-live-bench D10).
+                // The collapsed live bench on a wide screen, and the narrow screen's sheet (openspec add-live-bench D10).
                 app.pi.studio.bench.LiveBenchStrip(session, typing = imeVisible)
                 ChatDockStatusAndWidgets(
                     state = state,
@@ -2632,18 +2636,22 @@ internal fun ChatBody(
                 }
 
                 // 官方 footer 状态条（`ctx.ui.setStatus`）：无自定义 setFooter 接管时默认显示在输入框最底部，支持一键收起。
+                // On a narrow screen the live bench is summed up here too (openspec bench-jump-and-gutter D6).
+                val benchInStrip = app.pi.studio.bench.liveBenchInStrip(session) &&
+                    app.pi.ui.extension.HIDE_KEY_STATUSES !in hiddenWidgetSet
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = !imeVisible && showFooterStatuses,
+                    visible = !imeVisible && (showFooterStatuses || benchInStrip),
                     enter = androidx.compose.animation.expandVertically(tween(150)) + fadeIn(tween(130)),
                     exit = androidx.compose.animation.shrinkVertically(tween(130)) + fadeOut(tween(110)),
                 ) {
                     app.pi.ui.extension.ExtensionFooterStatusStrip(
-                        statuses = state.ext.visibleStatuses,
-                        onHide = {
+                        statuses = if (showFooterStatuses) stripStatuses else emptyList(),
+                        leading = if (benchInStrip) ({ app.pi.studio.bench.LiveBenchPills(session) }) else null,
+                        onHide = if (state.ext.visibleStatuses.isEmpty()) null else ({
                             if (app.pi.ui.extension.HIDE_KEY_STATUSES !in hiddenWidgetKeys) {
                                 hiddenWidgetKeys = hiddenWidgetKeys + app.pi.ui.extension.HIDE_KEY_STATUSES
                             }
-                        },
+                        }),
                         onOpenHub = { widgetsInspectorOpen = true },
                     )
                 }

@@ -68,6 +68,14 @@ import app.pi.ui.components.piInteractiveSurface
 import app.pi.ui.components.piSurface
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiSpacing
+import app.pi.ui.components.piPressScale
+import app.pi.ui.components.PiTactile
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
 import app.pi.ui.theme.PiTheme
 import kotlinx.coroutines.delay
 import app.pi.ui.components.rememberPiClipboard
@@ -86,18 +94,25 @@ const val HIDE_KEY_STATUSES = "__ext_statuses__"
 @Composable
 fun ExtensionFooterStatusStrip(
     statuses: List<ExtStatus>,
-    onHide: () -> Unit,
+    /** Null when hiding would leave no way back (no extension status, so no extension chip). */
+    onHide: (() -> Unit)?,
     onOpenHub: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The app's own pills, before the extensions'. Drawn with [StatusStripPill]. */
+    leading: (@Composable () -> Unit)? = null,
 ) {
-    if (statuses.isEmpty()) return
+    if (statuses.isEmpty() && leading == null) return
     val palette = PiTheme.palette
-    val pillShape = RoundedCornerShape(8.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = PiSpacing.composerPageMargin)
-            .padding(bottom = 4.dp),
+            // The pills reach up into the composer's bottom gap; the strip itself stays as high as it looks.
+            .layout { measurable, constraints ->
+                val above = STRIP_GAP_ABOVE.roundToPx()
+                val strip = measurable.measure(constraints)
+                layout(strip.width, (strip.height - above).coerceAtLeast(0)) { strip.place(0, -above) }
+            },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -108,32 +123,10 @@ fun ExtensionFooterStatusStrip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            leading?.invoke()
             statuses.forEach { st ->
                 val text = remember(st.text) { chromeSpans(st.text) }
-                Row(
-                    modifier = Modifier
-                        .piInteractiveSurface(
-                            depth = PiDepth.Flat,
-                            shape = pillShape,
-                            containerColor = palette.cardBg,
-                            borderColor = palette.borderMuted.copy(alpha = 0.45f),
-                            role = Role.Button,
-                            onClickLabel = tr("打开扩展中心", "Open extensions"),
-                            pressedScale = PiMotion.pressScale,
-                            haptic = PiHaptic.Tick,
-                            onClick = onOpenHub,
-                        
-                        )
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(5.dp)
-                            .clip(CircleShape)
-                            .background(palette.accent),
-                    )
+                StatusStripPill(tr("打开扩展中心", "Open extensions"), onOpenHub) {
                     ExtensionSpans(
                         spans = text,
                         defaultColor = palette.text,
@@ -145,9 +138,11 @@ fun ExtensionFooterStatusStrip(
                 }
             }
         }
+        if (onHide == null) return@Row
         val hideLabel = tr("收起状态栏", "Hide status bar")
         Box(
             modifier = Modifier
+                .padding(top = STRIP_GAP_ABOVE, bottom = STRIP_GAP_BELOW)
                 .size(26.dp)
                 .piInteractiveSurface(
                     depth = PiDepth.Flat,
@@ -171,6 +166,47 @@ fun ExtensionFooterStatusStrip(
         }
     }
 }
+
+/** The gap above the strip's pills (the composer's) and below them: empty to look at, part of each pill to touch. */
+private val STRIP_GAP_ABOVE = PiSpacing.composerBottomGap
+private val STRIP_GAP_BELOW = 4.dp
+
+/**
+ * One pill of the status strip. Extension statuses and the live bench both use it, so they always match.
+ * The pill is 26 dp high and sits just above the navigation buttons, so its touch area takes in the gaps.
+ */
+@Composable
+internal fun StatusStripPill(onClickLabel: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val palette = PiTheme.palette
+    val view = LocalView.current
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = onClickLabel) {
+                PiTactile.tick(view)
+                onClick()
+            }
+            .padding(top = STRIP_GAP_ABOVE, bottom = STRIP_GAP_BELOW),
+    ) {
+        Row(
+            modifier = Modifier
+                .piPressScale(interaction, pressedScale = PiMotion.pressScale)
+                .piSurface(depth = PiDepth.Flat, shape = shape, containerColor = palette.cardBg, borderColor = palette.borderMuted.copy(alpha = 0.45f))
+                .indication(interaction, LocalIndication.current)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(Modifier.size(5.dp).clip(CircleShape).background(palette.accent))
+            content()
+        }
+    }
+}
+
+/** A status that says only that all is well. It stays in the extension hub, and out of the strip. */
+internal fun isQuietStatus(key: String, text: String): Boolean =
+    key == "beads" && stripAnsiControls(text).trim() == "beads: enabled"
 
 /**
  * 扩展面板堆栈：`ctx.ui.setWidget` / `setHeader` / `setFooter` 的落点。

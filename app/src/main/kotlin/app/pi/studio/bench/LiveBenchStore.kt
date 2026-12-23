@@ -18,6 +18,7 @@ import app.pi.protocol.a2ui.PiChatCatalog
 import app.pi.protocol.a2ui.isFinal
 import app.pi.remote.RemoteTailscaleTransport
 import app.pi.remote.StudioHttpException
+import app.pi.studio.library.sessionRecordKey
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.a2ui.A2uiStoreView
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +45,12 @@ internal class LiveBenchStore(private val vm: PiSessionViewModel) {
     var plan by mutableStateOf<BenchPlan?>(null)
         private set
     var tests by mutableStateOf<BenchTests?>(null)
+        private set
+    /** The chats that worked on each change, or null while unknown. */
+    var chats by mutableStateOf<Map<String, List<SpecChat>>?>(null)
+        private set
+    /** Record keys of the chats Pi is working in now. */
+    var runningChats by mutableStateOf<Set<String>>(emptySet())
         private set
     var surfaces by mutableStateOf<List<BenchSurface>>(emptyList())
         private set
@@ -136,6 +143,7 @@ internal class LiveBenchStore(private val vm: PiSessionViewModel) {
         tests = null
         if (!moved) return
         plan = null
+        chats = null
         pinned = emptySet()
         later = null
         cards = emptyList()
@@ -222,6 +230,18 @@ internal class LiveBenchStore(private val vm: PiSessionViewModel) {
             }
             update(settle = !streaming)
         }
+    }
+
+    /** Reads which chats worked on the changes on show. Called when their list appears or the plan changes. */
+    suspend fun readChats() {
+        val mac = transport ?: return
+        val (found, live) = withContext(Dispatchers.IO) {
+            runCatching { BenchChats.parse(mac.api.specChats(mac.workspace)) }.getOrNull() to
+                runCatching { mac.api.liveSessions() }.getOrNull().orEmpty()
+        }
+        if (transport !== mac) return
+        if (found != null) chats = found
+        runningChats = live.filter { it.running }.mapNotNullTo(HashSet()) { s -> s.sessionFile?.let { sessionRecordKey(it) } }
     }
 
     private fun followTests() {

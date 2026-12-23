@@ -1,5 +1,6 @@
 package app.pi.studio.bench
 
+import app.pi.i18n.tr
 import app.pi.protocol.ToolCall
 import app.pi.protocol.ToolDiff
 import app.pi.protocol.ToolStatus
@@ -59,7 +60,8 @@ internal data class BenchFacts(
 ) {
     sealed interface Worked {
         data class OnChange(val name: String) : Worked
-        data class OnIssue(val id: String) : Worked
+        /** Issues updated or closed by one command. */
+        data class OnIssues(val ids: Set<String>) : Worked
     }
 }
 
@@ -107,13 +109,14 @@ internal object LiveBench {
                     }
                     "bash" -> if (command != null) {
                         val names = CHANGE.findAll(command).map { it.groupValues[1] }.toSet()
-                        if (WRITES.containsMatchIn(command.replace(NO_OUTPUT, ""))) names.forEach { worked += BenchFacts.Worked.OnChange(it) }
+                        // A command that names several changes is a bulk look, not work on any of them.
+                        if (WRITES.containsMatchIn(command.replace(NO_OUTPUT, ""))) names.singleOrNull()?.let { worked += BenchFacts.Worked.OnChange(it) }
                         else read += names
-                        for (m in BD_WORK.findAll(command)) {
+                        val ids = BD_WORK.findAll(command).flatMapTo(LinkedHashSet()) { m ->
                             // Only the ids before the first option: a reason may name other issues.
-                            m.groupValues[1].trim().split(Regex("\\s+")).takeWhile { !it.startsWith("-") }
-                                .filter(ISSUE::matches).forEach { worked += BenchFacts.Worked.OnIssue(it) }
+                            m.groupValues[1].trim().split(Regex("\\s+")).takeWhile { !it.startsWith("-") }.filter(ISSUE::matches)
                         }
+                        if (ids.isNotEmpty()) worked += BenchFacts.Worked.OnIssues(ids)
                         if (BD_LOOK.containsMatchIn(command)) looked = true
                         if (item.status != ToolStatus.Pending && PLAN.containsMatchIn(command)) touches++
                     }
@@ -131,7 +134,7 @@ internal object LiveBench {
         for (w in facts.worked.asReversed()) {
             val name = when (w) {
                 is BenchFacts.Worked.OnChange -> w.name
-                is BenchFacts.Worked.OnIssue -> plan.changeOf(w.id)
+                is BenchFacts.Worked.OnIssues -> w.ids.mapNotNullTo(HashSet(), plan::changeOf).singleOrNull()
             }
             plan.change(name)?.let { return it }
         }
@@ -143,8 +146,8 @@ internal object LiveBench {
     fun currentSection(change: BenchPlan.Change, facts: BenchFacts, plan: BenchPlan): Int? {
         val open = change.sections.withIndex().filter { !it.value.complete }
         if (open.isEmpty()) return null
-        for (w in facts.worked.asReversed()) if (w is BenchFacts.Worked.OnIssue) {
-            open.firstOrNull { w.id in it.value.issues }?.let { return it.index }
+        for (w in facts.worked.asReversed()) if (w is BenchFacts.Worked.OnIssues) {
+            open.firstOrNull { s -> s.value.issues.any { it in w.ids } }?.let { return it.index }
         }
         return (open.firstOrNull { s -> s.value.issues.any { plan.issues[it]?.status == "in_progress" } } ?: open.first()).index
     }
@@ -187,6 +190,38 @@ internal object LiveBench {
             .map { if (it is BenchCard.Change && change != null) change else it }
         if (!between) return kept
         return kept + wanted.filter { it !in kept }
+    }
+
+    /** The bench as pills for the status strip, in its `name: value` form (openspec bench-jump-and-gutter D6). */
+    fun pills(
+        cards: List<BenchCard>, facts: BenchFacts, change: BenchPlan.Change?, plan: BenchPlan?,
+        surfaces: List<BenchSurface>, tests: BenchTests?, runningFor: String?,
+    ): List<String> = buildList {
+        val shown = cards.mapNotNull { c -> (c as? BenchCard.Surface)?.let { s -> surfaces.firstOrNull { it.id == s.id } } }
+        for (card in cards) when (card) {
+            is BenchCard.Change -> change?.let { add(tr("规范: ${it.completed}/${it.total}", "spec: ${it.completed}/${it.total}")) }
+            is BenchCard.Surface -> if (shown.firstOrNull()?.id == card.id) {
+                val asking = shown.count { it.question }
+                if (asking > 0) add(tr("待回答: $asking", "questions: $asking")) else add(tr("实时: ${shown.size}", "live: ${shown.size}"))
+            }
+            BenchCard.Next -> plan?.let { p ->
+                val open = p.changes.count { it.inProgress }
+                if (open > 0) add(tr("规范: $open 个进行中", "specs: $open open"))
+                if (p.readyTotal > 0) add(tr("可开始: ${p.readyTotal}", "ready: ${p.readyTotal}"))
+            }
+            BenchCard.Running -> {
+                val run = tests?.takeIf { facts.running?.gradle == true && !it.finished }
+                if (run != null) {
+                    val count = run.knownTotal?.let { "${run.done}/$it" } ?: "${run.done}"
+                    add(tr("测试: $count", "tests: $count") + if (run.failed > 0) tr("，${run.failed} 失败", ", ${run.failed} failed") else "")
+                } else if (facts.running != null) {
+                    val step = if (facts.running.tool == "bash") tr("命令", "command") else facts.running.tool
+                    add(if (runningFor != null) "$step: $runningFor" else step)
+                }
+            }
+            BenchCard.Files -> add(tr("文件: ${facts.files.size}", "files: ${facts.files.size}"))
+            BenchCard.Pages -> add(tr("网页: ${facts.pages.size}", "pages: ${facts.pages.size}"))
+        }
     }
 
     private fun lines(text: String): Int = if (text.isEmpty()) 0 else text.trimEnd('\n').count { it == '\n' } + 1
