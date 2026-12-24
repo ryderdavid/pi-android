@@ -115,7 +115,7 @@ internal fun PiMapScreen(
             }
             Box(Modifier.fillMaxSize().background(PiTheme.palette.cardBg).testTag("map-screen")) {
                 if (LocalConfiguration.current.screenWidthDp >= 600) Row(Modifier.fillMaxSize()) {
-                    Column(Modifier.width(324.dp).fillMaxHeight().windowInsetsPadding(WindowInsets.statusBars)) {
+                    Column(Modifier.width(360.dp).fillMaxHeight().windowInsetsPadding(WindowInsets.statusBars)) {
                         Row(Modifier.padding(horizontal = PiSpacing.cardPadding, vertical = PiSpacing.small), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
                             CloseButton(onClose)
                             Column(Modifier.weight(1f)) {

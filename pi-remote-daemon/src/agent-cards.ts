@@ -33,8 +33,8 @@ Mermaid diagrams and LaTeX are drawn as well.`
 
 const act=(name:string)=>({event:{name,context:{}}})
 /** The cards made for him (openspec agent-everyday-cards), and how a surface is written. */
-const OWN=`a2ui: one JSON line in the fence, as here. The part with id "root" is drawn. Put lists in dataModel and bind them with @path. Use a new surfaceId for each new card.
-${line({version:'1.0',createSurface:{surfaceId:'zoo1',catalogId:'pi.chat/v1',components:[{id:'root',component:'Places',title:'Saturday with kids',places:{'@path':'/places'},plan:act('places.plan')}],dataModel:{places:[{id:'mim',name:'Musical Instrument Museum',lat:33.6675,lng:-111.9783,hours:'till 5 PM',detail:'Kids can play the drums.',address:'4725 E Mayo Blvd, Phoenix',source:'Its website, checked today',tags:['Indoors']}]}}})}
+const OWN=`a2ui: one JSON line in the fence, as here. The part with id "root" is drawn. Put lists in dataModel and bind them with @path. Give each new card a surfaceId that was never used in this chat: put the date in it.
+${line({version:'1.0',createSurface:{surfaceId:'zoo-1224a',catalogId:'pi.chat/v1',components:[{id:'root',component:'Places',title:'Saturday with kids',places:{'@path':'/places'},plan:act('places.plan')}],dataModel:{places:[{id:'mim',name:'Musical Instrument Museum',lat:33.6675,lng:-111.9783,hours:'till 5 PM',detail:'Kids can play the drums.',address:'4725 E Mayo Blvd, Phoenix',source:'Its website, checked today',tags:['Indoors']}]}}})}
 Made for you. "?" is optional; every action is a property like plan above, named after the dot, and adds what it collects by itself. Dates are 2026-12-31, times 16:30, amounts plain numbers. The app counts days, adds totals and knows today.
 - Places: anywhere position matters; opens as a map. title; places[] {id, name, lat?, lng?, hours? (short), caution? (closes early or unconfirmed), detail?, address?, source?, tags?[] (filters)}, best first, up to 30. Give lat and lng only if you looked them up, never from memory. places.plan {ids}
 - DayOut: one day in order. title?; stops[] {id, name, note?, open?, close?, from, to?, lat?, lng?, address?}; closed? (what is shut that day). day.use, day.swap {id}
@@ -49,7 +49,7 @@ Made for you. "?" is optional; every action is a property like plan above, named
 His answer arrives as a message "A2UI action: {json}". Act on it and do not repeat it back. "A2UI error" means a card could not be drawn: send it again, corrected, with the same surfaceId.`
 
 const GENERAL=()=>`Basic parts can be combined under a Column with id "root": Text, Row, Column, Button (child, action), TextField (label, value), ChoicePicker (label, options [{label,value}], value), DateTimeInput (label, value, enableDate, enableTime), CheckBox (label, value). Send what they hold through a Button whose event context binds the same paths:
-${line({version:'1.0',createSurface:{surfaceId:'when1',catalogId:'pi.chat/v1',components:[{id:'root',component:'Column',children:['at','go']},{id:'at',component:'DateTimeInput',label:'When',value:{'@path':'/at'},enableDate:true,enableTime:true},{id:'go',component:'Button',child:'t',variant:'primary',action:{event:{name:'when.set',context:{at:{'@path':'/at'}}}}},{id:'t',component:'Text',text:'Use this time'}],dataModel:{at:''}}})}
+${line({version:'1.0',createSurface:{surfaceId:'when-1224b',catalogId:'pi.chat/v1',components:[{id:'root',component:'Column',children:['at','go']},{id:'at',component:'DateTimeInput',label:'When',value:{'@path':'/at'},enableDate:true,enableTime:true},{id:'go',component:'Button',child:'t',variant:'primary',action:{event:{name:'when.set',context:{at:{'@path':'/at'}}}}},{id:'t',component:'Text',text:'Use this time'}],dataModel:{at:''}}})}
 General ones:
 ${linesFor(COMPONENTS,loadCatalog(),false).join('\n')}`
 
