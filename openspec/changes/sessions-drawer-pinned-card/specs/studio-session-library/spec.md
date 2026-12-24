@@ -7,6 +7,13 @@ The Sessions drawer SHALL show pinned chats in one foldable, full-width rounded 
 - **WHEN** the owner taps the Pinned header
 - **THEN** the chats fold away and the header remains as a rounded card with their number
 
+### Requirement: Separators match the highlight
+In every session list card, the separators and the active row's highlight SHALL both span the full width of the card.
+
+#### Scenario: Active row between others
+- **WHEN** the open chat is in the middle of a card
+- **THEN** its highlight and the separators above and below it end at the same edges
+
 ### Requirement: A pinned chat is listed once
 While a chat is shown in the Pinned card, the drawer SHALL NOT list it in Recent, under its project or under Needs attention.
 
