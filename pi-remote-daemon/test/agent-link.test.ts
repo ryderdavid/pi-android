@@ -11,6 +11,7 @@ import { schema } from '../src/config.ts'
 import { buildServer } from '../src/server.ts'
 import { readArtwork, readSettings, readToken, writeSettings, writeToken } from '../src/agent-config.ts'
 import { interruptionHours, rakazoSignIn } from '../src/rakazo.ts'
+import { CARDS_VERSION, cardsSection, readAnswer, withCards } from '../src/agent-cards.ts'
 import { FakeRakazo, PASSWORD, TOKEN } from './fixtures/fake-rakazo.ts'
 
 /** A daemon connected to the fake Rakazo, and a phone on its live socket. */
@@ -345,4 +346,68 @@ test('sign-in keeps the session and never the password', async t => {
   assert.equal(readSettings(s.files), null)
   for (const f of await readdir(s.files)) assert.ok(!(await readFile(join(s.files, f), 'utf8')).includes(PASSWORD))
   assert.throws(() => writeSettings(s.files, { apiUrl: 'http://192.168.1.4:3100', webUrl: 'https://x.example.test', spaceId: 's', botId: 'b' }), 'the session never leaves this Mac')
+})
+
+test('the cards are added after the owner\'s own words, once, and only replaced by a newer version', () => {
+  const own = 'Be brief.\n\n# Family\nTwo children.', full = (withCards(own) as { text: string }).text
+  assert.ok(full.startsWith(own + '\n\n# Cards in Pi Studio'))
+  assert.deepEqual(withCards(full), { text: null, noRoom: false })
+  const older = own + '\n\n' + cardsSection('full', CARDS_VERSION - 1), newer = own + '\n\n' + cardsSection('short', CARDS_VERSION + 1)
+  assert.equal((withCards(older) as { text: string }).text, full)
+  assert.equal(withCards(newer).text, null, 'a newer daemon knows better')
+  // His words after the section stay, and two sections become one.
+  assert.equal((withCards(older + '\nAnd cats.\n' + cardsSection('short', 0)) as { text: string }).text, own + '\nAnd cats.\n\n' + cardsSection())
+  assert.ok(cardsSection().length < 11_000, 'fits beside the owner\'s text: ' + cardsSection().length)
+  assert.ok((withCards('x'.repeat(16_000)) as { text: string }).text.length < 20_000)
+  assert.deepEqual(withCards('x'.repeat(19_900)), { text: null, noRoom: true })
+})
+
+test('what he is taught: only his final reply carries a card, and a card is never permission', () => {
+  const text = cardsSection()
+  for (const must of ['never in message_user', 'A card is never permission', 'Never put a password', '"type":"choice"', 'shortlist.submit']) assert.ok(text.includes(must), must)
+  for (const never of ['confirm.approve', 'archive_chat', 'design_board', '- brief', '- move', 'callAgentFunction']) assert.ok(!text.includes(never), never)
+  for (const m of text.matchAll(/```(?:pi-ui|a2ui)\n(.*)\n```/g)) assert.doesNotThrow(() => JSON.parse(m[1]))
+})
+
+test('the daemon keeps him able to use cards and never overwrites an edit', async t => {
+  const s = await lab(t)
+  await s.live()
+  await s.until('taught', () => s.rakazo.instructions.includes('# Cards in Pi Studio'))
+  assert.ok(s.rakazo.instructions.startsWith('Be brief.\n'))
+  assert.deepEqual((await s.api('agent/page')).json.hours.value, { from: '09:00', to: '21:30' })
+  const updates = () => s.rakazo.calls.filter(c => c.path === 'bots/update').length
+  assert.equal(updates(), 1)
+  await s.restart(); await s.live(); await delay(80)
+  assert.equal(updates(), 1, 'nothing to do the second time')
+  // The owner saves something at the same moment.
+  const racing = await lab(t, { before: r => { r.broken.add('bots/update') } })
+  await racing.live(); await delay(60)
+  assert.ok(!racing.rakazo.instructions.includes('Cards in Pi Studio'))
+  assert.equal((await racing.view()).link, 'live', 'he works without it')
+})
+
+test('an answer to a card arrives once, reads as a receipt and is never shown as source', async t => {
+  const s = await lab(t), list = s.watch('attention')
+  await s.live()
+  const run = s.rakazo.run('routine'), fence = '```'
+  s.rakazo.text('bot', `Two places fit.\n\n${fence}a2ui\n{"version":"1.0","createSurface":{"surfaceId":"stay1","catalogId":"pi.chat/v1","components":[{"id":"root","component":"Shortlist","title":"Where","submit":{"event":{"name":"shortlist.submit","context":{}}}}]}}\n${fence}`, run.id)
+  s.rakazo.end(run)
+  await s.until('needs an answer', () => list.at(-1)?.agent?.attention?.kind === 'answer')
+  assert.deepEqual([list.at(-1).agent.attention.text, list.at(-1).agent.preview], ['Two places fit.', 'Two places fit.'])
+  const answer = { id: 'c0ffee00-0001', name: 'shortlist.submit', surfaceId: 'stay1', sourceComponentId: 'root', context: { id: 'a', limit: 150 }, summary: 'Pine Lodge' }
+  for (let i = 0; i < 2; i++) assert.equal((await s.api('agent/card', answer)).status, 200)
+  const said = s.rakazo.messages.filter(m => m.role === 'user')
+  assert.equal(said.length, 1)
+  assert.match(said[0].blocks[0].text, /^A2UI action: \{"version":"1.0"/)
+  assert.deepEqual((await s.view()).messages.at(-1).blocks, [{ kind: 'receipt', card: answer }])
+  assert.equal((await s.api('agent')).json.agent.preview, 'Pine Lodge')
+  const changed = { ...answer, id: 'c0ffee00-0002', supersedes: answer.id, summary: 'Old Mill' }
+  await s.api('agent/card', changed)
+  assert.deepEqual((await s.view()).messages.at(-1).blocks[0].card, changed)
+  // A report about a card is for him, not for the owner.
+  assert.equal((await s.api('agent/card/failed', { id: 'c0ffee00-0003', surfaceId: 'stay1', errors: ['root is missing'] })).status, 200)
+  assert.equal((await s.view()).messages.length, 3)
+  assert.match(s.rakazo.messages.at(-1)!.blocks[0].text, /^A2UI error: .*stay1/)
+  assert.equal((await s.api('agent/card', { ...answer, id: 'c0ffee00-0004', context: { x: 'y'.repeat(17_000) } })).status, 400)
+  assert.equal(readAnswer('A2UI action: is a phrase'), null, 'his own words stay his own')
 })

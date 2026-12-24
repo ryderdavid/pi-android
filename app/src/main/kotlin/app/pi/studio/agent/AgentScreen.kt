@@ -80,7 +80,6 @@ import app.pi.ui.components.piClickable
 import app.pi.ui.components.piComposerCrown
 import app.pi.ui.components.piFloatingCapsule
 import app.pi.ui.screens.PiSidebarBarsGlyph
-import app.pi.ui.render.PiMarkdownText
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
@@ -153,7 +152,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
                     .then(if (showPage) Modifier.clearAndSetSemantics { } else Modifier),
             ) {
-                Feed(items, list, Modifier.weight(1f), follow, { follow = it }, reachable, openRakazo = { openRakazo("chat") })
+                Box(Modifier.weight(1f)) { AgentCards { Feed(items, list, Modifier.fillMaxSize(), follow, { follow = it }, reachable, openRakazo = { openRakazo("chat") }) } }
                 MessageBox(name, view, reachable, onSent = { follow = true; scope.launch { list.scrollToItem(0) } })
             }
             PageLayer(showPage) {
@@ -217,7 +216,7 @@ private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, fo
                     is Item.Time -> AgentTimeLine(item.at)
                     is Item.Said -> AgentMessageView(item.message, busy = item.message.id in AgentStore.answering,
                         onAnswer = { block, answer, done -> AgentStore.answer(item.message, block, answer, done) }, onOpenRakazo = openRakazo)
-                    is Item.Writing -> AgentBubble(Modifier.testTag("agent-writing")) { PiMarkdownText(item.text, streaming = true) }
+                    is Item.Writing -> Column(Modifier.testTag("agent-writing"), verticalArrangement = Arrangement.spacedBy(6.dp)) { AgentText(item.text, streaming = true) }
                     is Item.Unsent -> OutgoingMessage(item.item, reachable) { AgentStore.discard(item.item.id) }
                 }
             }

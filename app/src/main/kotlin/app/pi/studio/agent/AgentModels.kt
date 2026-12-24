@@ -38,6 +38,8 @@ internal data class AgentBlock(
     val label: String = "",
     val waiting: Boolean = false,
     val note: String = "",
+    /** The owner's answer to a card, for a receipt. */
+    val card: JsonObject? = null,
 ) {
     val pending: Boolean get() = (kind == "question" || kind == "approval") && state == "pending"
 }

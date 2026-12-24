@@ -2,13 +2,15 @@
 // add-agent-chat). Rakazo owns the conversation: this only mirrors it. The live stream says that something
 // changed; messages and their order always come from the snapshot (design C5), so a dropped connection can
 // neither repeat a message nor reorder one.
-import { RakazoClient, RakazoError, reduceProgress, reduceThread, type AgentMessage, type AgentPage, type AgentThread, type RakazoEvent, type RakazoVersion } from './rakazo.ts'
+import { RakazoClient, RakazoError, reduceProgress, reduceThread, type AgentMessage, type AgentPage, type AgentThread, type RakazoBot, type RakazoEvent, type RakazoVersion } from './rakazo.ts'
+import { judgeReply } from './attention.ts'
+import { answerText, errorText, withCards, type CardAnswer } from './agent-cards.ts'
 import { filesStamp, readSettings, readState, readToken, writeState, type AgentSettings, type AgentState } from './agent-config.ts'
 
 export type LinkState='connecting'|'live'|'unreachable'|'signed_out'
 export type AgentMood='idle'|'working'|'needs_you'|'failed'
 /** What the agent wants from the owner, for the attention list. `unprompted`: he spoke first (design C8). */
-export type AgentAttention={kind:'question'|'failed'|'done',at:number,text:string,unprompted:boolean}
+export type AgentAttention={kind:'question'|'answer'|'failed'|'done',at:number,text:string,unprompted:boolean}
 export type AgentSummary={id:string,name:string,link:LinkState,mood:AgentMood,preview:string,at:number,seq:number,unread:boolean,artwork:string|null,attention:AgentAttention|null}
 /** `now`: the Mac's clock, for the phone to judge how long ago something was. */
 export type AgentView={kind:'agent',now:number,id:string,name:string,link:LinkState,mood:AgentMood,version:RakazoVersion|null,openUrl:string,
@@ -18,10 +20,18 @@ export type AgentLive={kind:'live',activity:string|null,writing:string}
 
 /** From when finished work is worth a celebration (design C10). */
 export const LONG_WORK_MS=120_000
+const TEACH_AGAIN_MS=600_000
 const clip=(s:string,n:number)=>{const t=s.replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t}
+/** Everything a message says, for the rule that decides whether it asks something. */
+const said=(m:AgentMessage)=>m.blocks.flatMap(b=>b.kind==='text'?[b.text]:[]).join('\n\n')
+/** A line for a preview or a notification. Never the source of a card. */
 const words=(m:AgentMessage)=>{
   for(const b of m.blocks){
-    if(b.kind==='text')return b.text.replace(/[*_`#>]+/g,'')
+    if(b.kind==='text'){
+      const line=judgeReply(b.text).text||/"(?:title|question)"\s*:\s*"([^"]{1,200})"/.exec(b.text)?.[1]
+      if(line)return line
+    }
+    if(b.kind==='receipt')return b.card.summary
     if(b.kind==='question')return b.text
     if(b.kind==='approval')return b.title
     if(b.kind==='unsupported'&&b.label)return b.label
@@ -48,6 +58,7 @@ export class AgentLink {
   private state:AgentState
   private finishedLongAt:number|null=null
   private stopping=false
+  private teachAgain=0
   private readonly triggers=new Map<string,string>()
   /** Runs seen at work. One that was only queued is replaced by a newer message, not stopped. */
   private readonly atWork=new Set<string>()
@@ -126,9 +137,22 @@ export class AgentLink {
   private async refreshBot(client:RakazoClient){
     const bot=await client.bot()
     if(client!==this.client)return
+    void this.teach(client,bot)
     const changed=bot.unread!==this.unread||bot.name!==this.name
     this.unread=bot.unread; this.name=bot.name
     if(changed)this.publish()
+  }
+  /** Keeps him able to answer with cards (openspec agent-rich-replies). Never more than one write in ten minutes. */
+  private async teach(client:RakazoClient,bot:RakazoBot){
+    if(Date.now()<this.teachAgain||bot.canEdit===false)return
+    const next=withCards(bot.instructions)
+    if(next.text===null){
+      if(next.noRoom){ this.teachAgain=Date.now()+3_600_000; console.warn('agent: no room for the cards in his instructions') }
+      return
+    }
+    this.teachAgain=Date.now()+TEACH_AGAIN_MS
+    try { await client.instruct(bot.instructions,next.text); console.info('agent: his instructions now include the cards') }
+    catch(e){ console.warn('agent: cards not added,',(e as Error).message) }
   }
   /** Reads the conversation. Calls that arrive while one is running share a second read after it. */
   private read(client:RakazoClient):Promise<void>{
@@ -144,6 +168,7 @@ export class AgentLink {
           const waiting=missing?await client.waiting(shown,thread.waitingRuns):[]
           if(client!==this.client)return
           this.adopt(thread)
+          void this.teach(client,bot)
           this.waiting=waiting; this.unread=bot.unread; this.name=bot.name
           this.publish()
         } while(this.readAgain)
@@ -239,7 +264,10 @@ export class AgentLink {
     if(failed&&failed.runId!==this.state.seenFailure)return {kind:'failed',at:failed.at,text:clip(failed.error,240),unprompted:true}
     const last=this.newest()
     // While he still works, more is coming: one notification at the end, not one per message.
-    if(this.unread&&last&&!this.thread?.working)return {kind:'done',at:last.at,text:clip(words(last),240),unprompted:this.isUnprompted(last)}
+    if(this.unread&&last&&!this.thread?.working){
+      const {kind}=judgeReply(said(last))
+      return {kind,at:last.at,text:clip(words(last),240),unprompted:this.isUnprompted(last)}
+    }
     return null
   }
   summary():AgentSummary|null{
@@ -279,6 +307,9 @@ export class AgentLink {
     await this.read(client).catch(()=>{})
     return sent
   }) }
+  /** The owner's answer to a card, which he reads as a message. */
+  cardAnswer(answer:CardAnswer){ return this.send('pi-studio-'+answer.id,answerText(answer)) }
+  cardFailed(id:string,surfaceId:string|null,errors:string[]){ return this.send('pi-studio-'+id,errorText(surfaceId,errors)) }
   stop(){ return this.act(async client=>{
     this.stopping=true; this.publish()
     try { await client.stop() } catch(e){ this.stopping=false; this.publish(); throw e }

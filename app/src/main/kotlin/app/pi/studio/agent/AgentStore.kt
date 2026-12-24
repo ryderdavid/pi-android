@@ -5,19 +5,24 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.core.content.edit
 import app.pi.remote.StudioApi
 import app.pi.remote.StudioHttpException
 import app.pi.remote.StudioWatch
+import app.pi.ui.a2ui.A2uiLink
+import app.pi.ui.a2ui.A2uiSessionStore
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -182,6 +187,43 @@ internal object AgentStore {
         view = view?.copy(messages = view!!.messages.with(), waiting = view!!.waiting.with())
     }
 
+    // -------------------------------------------------------------- cards
+
+    var surfacesStarted = false; private set
+    /** The interactive cards of the conversation (openspec agent-rich-replies). Made when the first one is drawn. */
+    val surfaces: A2uiSessionStore by lazy {
+        surfacesStarted = true
+        A2uiSessionStore(
+            scope = scope,
+            transcript = snapshotFlow { history.messages }.map(::cardTranscript),
+            connected = snapshotFlow { heard && view?.link == "live" },
+            link = { api?.let { to -> A2uiLink { command, args, _ -> withContext(Dispatchers.IO) { card(to, command, args) } } } },
+            repairs = false,
+        )
+    }
+    /** The last answer that may or may not have arrived, and its name. */
+    private var unsure: Pair<JsonObject, String>? = null
+
+    private fun card(to: StudioApi, command: String, args: JsonObject): JsonObject {
+        when (command) {
+            "a2ui.action" -> {
+                val answer = JsonObject(args.filterKeys { it != "steer" && it != "timestamp" })
+                // Tapping again after a lost connection repeats the same answer under the same name.
+                val id = unsure?.takeIf { it.first == answer }?.second ?: UUID.randomUUID().toString()
+                unsure = answer to id
+                to.agentCard(JsonObject(answer + ("id" to JsonPrimitive(id))))
+                unsure = null
+            }
+            "a2ui.error" -> to.agentCardFailed(JsonObject(mapOf(
+                "id" to JsonPrimitive(UUID.randomUUID().toString()), "surfaceId" to (args["surfaceId"] ?: JsonNull), "errors" to (args["errors"] ?: JsonArray(emptyList())),
+            )))
+            "session.abort" -> to.agentStop()
+            // He has no functions a card could call.
+            else -> throw UnsupportedOperationException(command)
+        }
+        return JsonObject(emptyMap())
+    }
+
     // -------------------------------------------------------------- writing
 
     fun edit(text: String) {
@@ -192,10 +234,15 @@ internal object AgentStore {
 
     /** Takes the draft. It is on disk before it leaves the box, so it cannot be lost. */
     fun send() {
-        val text = draft.trim()
-        if (text.isEmpty()) return
-        keep(outbox + AgentOutgoing(UUID.randomUUID().toString(), text, System.currentTimeMillis()))
+        if (draft.isBlank()) return
+        say(draft)
         edit("")
+    }
+    /** Sends [text] as the owner's message, such as an option picked on a card. */
+    fun say(text: String) {
+        val said = text.trim()
+        if (said.isEmpty()) return
+        keep(outbox + AgentOutgoing(UUID.randomUUID().toString(), said, System.currentTimeMillis()))
         flush()
     }
     fun discard(id: String) = keep(outbox.filterNot { it.id == id })

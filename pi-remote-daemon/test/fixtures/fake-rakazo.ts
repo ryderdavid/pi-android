@@ -67,6 +67,9 @@ export class FakeRakazo {
     switch(call){
       case 'spaces/list': return ok({current:{},spaces:[{id:'space_1',bots:[{id:'bot_1',name:'Test Agent'}]}]})
       case 'bots/get': return ok({id:'bot_1',spaceId:'space_1',name:'Test Agent',threadId:'thread_1',unread:this.unread,instructions:this.instructions,archivedAt:null,secretField:TOKEN})
+      case 'bots/update':
+        if(input.expectedInstructions!==this.instructions)return refuse(409,'CONFLICT')
+        this.instructions=input.instructions; return ok({})
       case 'threads/get': {
         const page=this.messages.slice(-this.pageSize), newest=this.runs.findLast(r=>/^(failed|completed|cancelled)$/.test(r.status))
         // Work in progress is part of the snapshot, up to its cursor.

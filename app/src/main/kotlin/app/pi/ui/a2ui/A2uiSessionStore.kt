@@ -5,7 +5,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import app.pi.host.HostCommands
 import app.pi.host.HostException
 import app.pi.protocol.AssistantText
 import app.pi.protocol.TranscriptItem
@@ -67,6 +66,11 @@ data class A2uiStoreView(
     }
 }
 
+/** Where a store's actions go: the SDK host of a Pi session, or the owner's agent. Throws when nothing arrived. */
+fun interface A2uiLink {
+    suspend fun call(command: String, args: JsonObject, timeoutMs: Long?): JsonObject
+}
+
 /**
  * The session's A2UI state: one renderer holding every surface, fed from the transcript
  * (D1, D2), plus the action, error and agent-function paths to the host (D5, D7, D11).
@@ -80,7 +84,9 @@ class A2uiSessionStore internal constructor(
     private val scope: CoroutineScope,
     transcript: Flow<List<TranscriptItem>>,
     connected: Flow<Boolean>,
-    private val commands: () -> HostCommands?,
+    private val link: () -> A2uiLink?,
+    /** False: a card that cannot be drawn is never reported by itself, and "Try again" is offered at once. */
+    private val repairs: Boolean = true,
 ) {
     /** Surface id → the receipt id being changed (Change reopened it; D6). UI state only. */
     val changing = androidx.compose.runtime.mutableStateMapOf<String, String>()
@@ -136,7 +142,7 @@ class A2uiSessionStore internal constructor(
         for (f in projection.fences) sources[f.key] = f.body
         val repairs = delta.newProblems.mapNotNull { (key, problem) ->
             // Only fences this client watched stream repair themselves; history never sends by itself.
-            if (key.substringBeforeLast('#') !in liveItems) return@mapNotNull null
+            if (!repairs || key.substringBeforeLast('#') !in liveItems) return@mapNotNull null
             budget.next(key, problem)?.let { Triple(key, problem, it) }
         }
         Step(delta.reset, delta.messages, projection, delta.view, repairs)
@@ -183,6 +189,11 @@ class A2uiSessionStore internal constructor(
 
     private fun exhaustedSubjects(view: A2uiFoldView): Set<String> = synchronized(fold) {
         val out = LinkedHashSet<String>()
+        if (!repairs) {
+            out += view.failed.keys
+            for ((key, problems) in view.problems) problems.mapTo(out) { subject(key, it) }
+            return@synchronized out
+        }
         for (id in view.failed.keys) if (budget.exhausted(id)) out += id
         for (key in view.problems.keys) if (budget.exhausted("fence:$key")) out += "fence:$key"
         out
@@ -195,13 +206,13 @@ class A2uiSessionStore internal constructor(
      * or when the action is outside the limits; nothing is ever queued (D6, Offline).
      */
     fun act(action: A2uiActions.Outgoing): Boolean {
-        val host = commands() ?: return false
+        val host = link() ?: return false
         if (!connected.value || action.violation() != null) return false
         val id = action.surfaceId
         awaiting[id] = _view.value.receipts.answered[id]?.id
         _view.value = _view.value.let { it.copy(sending = it.sending + (id to action.summary), sendFailed = it.sendFailed - id) }
         scope.launch {
-            val failure = runCatching { host.call("a2ui.action", action.commandArgs(), timeoutMs = SEND_TIMEOUT_MS) }.exceptionOrNull()
+            val failure = runCatching { host.call("a2ui.action", action.commandArgs(), SEND_TIMEOUT_MS) }.exceptionOrNull()
             if (failure != null) {
                 _view.value = _view.value.let {
                     it.copy(sending = it.sending - id, sendFailed = it.sendFailed + (id to reason(failure)))
@@ -212,9 +223,9 @@ class A2uiSessionStore internal constructor(
     }
 
     private fun sendError(fenceKey: String, problems: List<A2uiProblem>, attempt: Int) {
-        val host = commands() ?: return
+        val host = link() ?: return
         val args = A2uiErrors.commandArgs(fenceKey, problems, sources[fenceKey].orEmpty(), attempt)
-        scope.launch { runCatching { host.call("a2ui.error", args, timeoutMs = SEND_TIMEOUT_MS) } }
+        scope.launch { runCatching { host.call("a2ui.error", args, SEND_TIMEOUT_MS) } }
     }
 
     /** "Try again" on a card whose automatic repairs are used up: one more `a2ui.error`. */
@@ -229,8 +240,8 @@ class A2uiSessionStore internal constructor(
 
     /** Cancel is not an action (D5): it stops the running turn with the existing `session.abort`. */
     fun abort() {
-        val host = commands() ?: return
-        scope.launch { runCatching { host.call("session.abort") } }
+        val host = link() ?: return
+        scope.launch { runCatching { host.call("session.abort", JsonObject(emptyMap()), null) } }
     }
 
     // ------------------------------------------------------------- agent functions (D11)
@@ -241,7 +252,7 @@ class A2uiSessionStore internal constructor(
     }
 
     suspend fun call(surfaceId: String, callId: String, name: String, args: JsonObject): CallOutcome {
-        val host = commands() ?: return CallOutcome.Failed("disconnected")
+        val host = link() ?: return CallOutcome.Failed("disconnected")
         val body = JsonObject(
             mapOf(
                 "surfaceId" to kotlinx.serialization.json.JsonPrimitive(surfaceId),
@@ -250,9 +261,9 @@ class A2uiSessionStore internal constructor(
                 "args" to args,
             ),
         )
-        return runCatching { host.call("a2ui.call", body, timeoutMs = CALL_TIMEOUT_MS) }.fold(
+        return runCatching { host.call("a2ui.call", body, CALL_TIMEOUT_MS) }.fold(
             onSuccess = { reply ->
-                val response = reply.data["agentFunctionResponse"] as? JsonObject
+                val response = reply["agentFunctionResponse"] as? JsonObject
                 CallOutcome.Value(response?.get("value"))
             },
             onFailure = { CallOutcome.Failed(reason(it)) },
@@ -260,10 +271,10 @@ class A2uiSessionStore internal constructor(
     }
 
     fun cancel(callId: String) {
-        val host = commands() ?: return
+        val host = link() ?: return
         scope.launch {
             runCatching {
-                host.call("a2ui.cancel", JsonObject(mapOf("callId" to kotlinx.serialization.json.JsonPrimitive(callId))))
+                host.call("a2ui.cancel", JsonObject(mapOf("callId" to kotlinx.serialization.json.JsonPrimitive(callId))), null)
             }
         }
     }
@@ -286,7 +297,7 @@ class A2uiSessionStore internal constructor(
             scope = vm.viewModelScope,
             transcript = vm.state.map { it.transcript },
             connected = vm.state.map { it.engineLive() },
-            commands = { vm.hostCommands() },
+            link = { vm.hostCommands()?.let { host -> A2uiLink { command, args, timeoutMs -> host.call(command, args, timeoutMs).data } } },
         )
 
         private fun register(store: A2uiSessionStore) = synchronized(stores) {

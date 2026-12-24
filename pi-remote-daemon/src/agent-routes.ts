@@ -58,6 +58,16 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     const {id,text}=z.object({id:nonce,text:z.string().trim().min(1).max(50_000)}).strict().parse(req.body)
     return link.send('pi-studio-'+id,text)
   }))
+  // Within the limits the app applies to every surface (protocol A2uiActions).
+  app.post('/api/v1/agent/card',guarded(async req=>link.cardAnswer(z.object({
+    id:nonce,name:z.string().min(1).max(128),surfaceId:z.string().min(1).max(256),sourceComponentId:z.string().max(256),
+    context:z.record(z.string(),z.unknown()).refine(c=>Buffer.byteLength(JSON.stringify(c))<=16*1024),
+    summary:z.string().max(160),supersedes:z.string().max(256).optional(),userMessage:z.string().max(2048).optional(),
+  }).strict().parse(req.body))))
+  app.post('/api/v1/agent/card/failed',guarded(async req=>{
+    const {id,surfaceId,errors}=z.object({id:nonce,surfaceId:z.string().max(256).nullable(),errors:z.array(z.string().max(400)).min(1).max(8)}).strict().parse(req.body)
+    return link.cardFailed(id,surfaceId,errors)
+  }))
   app.post('/api/v1/agent/stop',guarded(async()=>{ await link.stop(); return {} }))
   app.post('/api/v1/agent/answer',guarded(async req=>link.answer(
     z.object({messageId:key,runId:key,effectId:key.optional(),answer:z.string().trim().min(1).max(20_000)}).strict().parse(req.body))))

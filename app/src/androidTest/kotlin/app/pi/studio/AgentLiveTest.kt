@@ -134,6 +134,54 @@ class AgentLiveTest {
         shot("agent-answered")
     }
 
+    /** openspec agent-rich-replies. */
+    @Test fun aCardIsAnswered_becomesAReceipt_andStaysAnswered() {
+        open(); lab("card")
+        until("card") { there("agent-card") && says("Pine Lodge") && says("Dark sky") }
+        assertFalse("never its source", says("createSurface"))
+        assertTrue(says("The lodge is the quieter one"))
+        shot("agent-card")
+        compose.onNodeWithText("Old Mill", useUnmergedTree = true).performClick()
+        until("chosen") { says("Use Old Mill") }
+        compose.onNodeWithText("Use Old Mill", useUnmergedTree = true).performClick()
+        until("he has the answer") { lab("state").getJSONArray("sent").length() == 1 }
+        val sent = lab("state").getJSONArray("sent").getString(0)
+        assertTrue(sent, sent.startsWith("A2UI action: ") && "shortlist.submit" in sent && "stay1" in sent && "Old Mill" in sent)
+        until("receipt") { AgentStore.history.messages.lastOrNull()?.blocks?.singleOrNull()?.kind == "receipt" && !says("A2UI action") }
+        shot("agent-card-answered")
+        scenario.recreate(); open()
+        until("still answered") { says("Old Mill") && !says("Use ") }
+        assertEquals("once", 1, lab("state").getJSONArray("sent").length())
+        shot("agent-card-reopened")
+        // Another answer replaces the first one and says so.
+        compose.onNodeWithText("Change", useUnmergedTree = true).performClick()
+        until("open again") { says("Use Old Mill") }
+        compose.onNodeWithText("Pine Lodge", useUnmergedTree = true).performClick()
+        until("chosen") { says("Use Pine Lodge") }
+        compose.onNodeWithText("Use Pine Lodge", useUnmergedTree = true).performClick()
+        until("replaced") { lab("state").getJSONArray("sent").let { it.length() == 2 && "\"replaces\":" in it.getString(1) && "Pine Lodge" in it.getString(1) } }
+        until("both receipts") { AgentStore.history.messages.count { it.blocks.singleOrNull()?.kind == "receipt" } == 2 }
+        shot("agent-card-changed")
+    }
+
+    @Test fun aPickIsHisNextMessage_andABrokenCardWaitsForTheOwner() {
+        open(); lab("pick")
+        until("options") { says("Saturday") }
+        shot("agent-pick")
+        compose.onNodeWithText("Saturday", useUnmergedTree = true).performClick()
+        until("can be sent") { says("Sends as your reply") }
+        compose.onNodeWithText("Send", useUnmergedTree = true).performClick()
+        until("sent") { lab("state").getJSONArray("sent").let { it.length() == 1 && "Saturday" in it.getString(0) } }
+        shot("agent-picked")
+        lab("broken")
+        until("told") { AgentStore.history.messages.lastOrNull()?.mine == false }
+        Thread.sleep(2500); shot("agent-broken")
+        assertEquals("nothing is sent by itself", 1, lab("state").getJSONArray("sent").length())
+        compose.onNodeWithText("Try again", useUnmergedTree = true).performClick()
+        until("asked again") { lab("state").getJSONArray("sent").let { it.length() == 2 && it.getString(1).startsWith("A2UI error: ") } }
+        until("no source in the chat") { !says("A2UI error") }
+    }
+
     @Test fun anApprovalAppliesOnlyToWhatIsShown() {
         open(); lab("approve")
         until("card") { there("agent-approve") }

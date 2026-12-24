@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
+import app.pi.ui.a2ui.A2uiReceiptRow
+import app.pi.ui.a2ui.LocalA2uiItemKey
 import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiDivider
 import app.pi.ui.components.PiHaptic
@@ -69,15 +72,27 @@ internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (A
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = if (message.mine) Alignment.End else Alignment.Start,
     ) {
-        for (block in message.blocks) when (block.kind) {
-            "text" -> if (message.mine) OwnerBubble(block.text) else AgentBubble { PiMarkdownText(block.text) }
+        message.blocks.forEachIndexed { index, block -> when (block.kind) {
+            "text" -> if (message.mine) OwnerBubble(block.text) else CompositionLocalProvider(LocalA2uiItemKey provides cardKey(message, index)) { AgentText(block.text) }
+            "receipt" -> receiptOf(message, index, block)?.let { A2uiReceiptRow(it) }
             // What he wrote while working. The tools he used are his business (openspec share-composer-parts D7).
             "steps" -> for (note in block.notes) Text(note, Modifier.padding(horizontal = 14.dp), style = PiType.caption, color = PiTheme.palette.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
             "question" -> QuestionCard(message, block, busy, onAnswer)
             "approval" -> ApprovalCard(block, busy, onAnswer)
             "note" -> NoteLine(block)
             else -> UnsupportedRow(block, onOpenRakazo)
-        }
+        } }
+    }
+}
+
+/** His words in bubbles, and each card between them at full width, as the main chat draws it. */
+@Composable
+internal fun AgentText(text: String, streaming: Boolean = false) {
+    val parts = remember(text) { AgentRules.parts(text) }
+    parts.forEachIndexed { i, part ->
+        val growing = streaming && i == parts.lastIndex
+        if (part.card) Box(Modifier.fillMaxWidth().testTag("agent-card")) { PiMarkdownText(part.text, streaming = growing) }
+        else AgentBubble { PiMarkdownText(part.text, streaming = growing) }
     }
 }
 

@@ -4,4 +4,4 @@
 - [x] 1.4 Add the guard with its baseline and tests, to CI, AGENTS.md and openspec/config.yaml
 - [x] 1.5 Check at the Fold's size, text scale, typeface and theme, and run all guards and tests
 - [x] 1.7 Even out the space around text app-wide, compared before and after
-- [ ] 1.6 Install on the Fold and release the daemon part with the owner's approval
+- [x] 1.6 Install on the Fold and release the daemon part with the owner's approval

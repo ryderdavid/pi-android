@@ -1,12 +1,16 @@
 // The owner's agent in the throwaway lab (openspec add-agent-chat): a stand-in for Rakazo with a made-up
 // agent, and a control port that makes him do things. Used by idea-lab.ts when LAB_AGENT is set.
 //   GET /<word> on the control port: greet, reply, ask, approve, work, say, finish, long, fail, secret, many,
-//   down, up, signout, signin, untested, change, state, reset
+//   card, pick, broken, down, up, signout, signin, untested, change, state, reset
 import { createServer } from 'node:http'
 import { cpSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { writeSettings, writeToken } from '../src/agent-config.ts'
 import { FakeRakazo, TOKEN } from '../test/fixtures/fake-rakazo.ts'
+
+const fence = (kind: string, body: object) => '```' + kind + '\n' + JSON.stringify(body) + '\n```'
+const stay = fence('a2ui', { version: '1.0', createSurface: { surfaceId: 'stay1', catalogId: 'pi.chat/v1', components: [{ id: 'root', component: 'Shortlist', title: 'Where to stay', label: 'Up to, a night', items: { '@path': '/items' }, limit: { '@path': '/limit' }, min: 80, max: 240, step: 5, unit: '$', value: { '@path': '/pick' }, submit: { event: { name: 'shortlist.submit', context: {} } } }],
+  dataModel: { limit: 150, pick: 'a', items: [{ id: 'a', label: 'Pine Lodge', detail: 'Dark sky, 20 min away', amount: 118 }, { id: 'b', label: 'Old Mill', detail: 'In town', amount: 142 }, { id: 'c', label: 'Lake House', detail: 'On the water', amount: 210 }] } } })
 
 export async function agentLab(files: string, control: number, artwork?: string) {
   const r = await new FakeRakazo().listen()
@@ -31,6 +35,9 @@ export async function agentLab(files: string, control: number, artwork?: string)
     fail() { const run = r.run('user'); r.end(run, 'failed', 'The model is out of credit') },
     secret() { r.ask({ text: 'Library sign-in', input: 'secret', credential: { name: 'x' } }) },
     many() { for (let i = 1; i <= 120; i++) r.text(i % 3 ? 'bot' : 'user', `Earlier message ${i}` + (i % 5 ? '' : '. ' + 'It runs over a few lines so that heights differ. '.repeat(3)), 'old' + i); r.unread = false },
+    card() { const run = r.run('user'); r.text('bot', 'Two places fit the weekend, both free on Friday.\n\n' + stay + '\n\nThe lodge is the quieter one.', run.id); r.end(run) },
+    pick() { const run = r.run('user'); r.text('bot', 'Both evenings are free.\n\n' + fence('pi-ui', { type: 'choice', title: 'Which evening?', options: [{ label: 'Friday', detail: 'Quieter' }, { label: 'Saturday' }] }), run.id); r.end(run) },
+    broken() { const run = r.run('user'); r.text('bot', 'Here it is.\n\n```a2ui\n{"version":"1.0","createSurface":{"surfaceId":"bad1","catalogId":"pi.chat/v1","components":[{"id":"root","component":"Nonsense"}]}}\n```', run.id); r.end(run) },
     down() { r.down = true; r.cut() }, up() { r.down = false },
     signout() { r.valid = false; r.cut() }, signin() { r.valid = true; writeToken(files, TOKEN) },
     untested() { r.revision = 'ffff0000aaaa1111bbbb'; r.cut() },
