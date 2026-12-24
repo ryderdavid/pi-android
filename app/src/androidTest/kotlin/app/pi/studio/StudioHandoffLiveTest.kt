@@ -27,7 +27,8 @@ import java.io.File
  * openspec fix-openspec-brief-handoff, against `pi-remote-daemon/scripts/idea-lab.ts`: the card is
  * drawn, tapped, corrected, previewed and set up with real taps. Opt-in (`-e ideaLab yes`), paired as
  * for `StudioMoveTest`. Each run needs a fresh lab; `-e openspec blocked` expects one started with a
- * LAB_OPENSPEC that rejects the change.
+ * LAB_OPENSPEC that rejects the change. `-e goal yes` turns the goal on; `-e board new` expects a lab whose
+ * `reader` had its `.beads` removed (openspec handoff-board-and-goal).
  */
 @RunWith(AndroidJUnit4::class)
 class StudioHandoffLiveTest {
@@ -125,6 +126,8 @@ class StudioHandoffLiveTest {
         assertTrue("the original name", shows("Brief: $name-guards"))
         assertTrue("its replacement", shows("Used: $name"))
         shot("preview")
+        val goal = arguments.getString("goal") == "yes"
+        if (goal) { tap("Keep going until it’s done"); shot("goal") }
         // Without the owner's agreement the button does nothing.
         tap("Create and open")
         assertTrue(shows("Turn on “Use these names” first"))
@@ -133,6 +136,9 @@ class StudioHandoffLiveTest {
         until("the file can be read") { shows("Essays are published without pictures").takeIf { it } }
         shot("file")
         tap("proposal.md")
+        if (arguments.getString("board") == "new") until("a new board is named") {
+            if (!shows("new project board")) { touch(500f, 1500f, 1000f); null } else true
+        }
         tap("Create and open")
         if (arguments.getString("openspec") == "blocked") {
             until("OpenSpec’s reason") { shows("Created, but not ready").takeIf { it } }
@@ -142,6 +148,7 @@ class StudioHandoffLiveTest {
         }
         until("the worktree is open") { draft().takeIf { "openspec/changes/$name" in it } }
         assertEquals(arguments.getString("openspec") == "blocked", "Do not implement anything yet" in draft())
+        assertEquals(goal, draft().startsWith("/goal The OpenSpec change $name is finished"))
         assertEquals("nothing was sent", emptyList<String>(), said())
         shot("opened")
     }
