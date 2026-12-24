@@ -1,0 +1,5 @@
+- [x] 1.1 Projector and card (D1, D4, D5) with unit tests.
+- [x] 1.2 The separate item in the chat list (D2, D3).
+- [x] 1.3 A slow scripted reply in `idea-lab.ts` and a live test; run it on the Galaxy A35 and compare with the board.
+- [ ] 1.4 Run all checks, push and verify CI.
+- [ ] 1.5 With the owner's approval, install on the Fold8.

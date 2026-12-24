@@ -108,25 +108,14 @@ fun ActivityGroupBlock(
     onForkFromMessage: ((String) -> Unit)? = null,
     onImageClick: ((List<PiImage>, Int) -> Unit)? = null,
     nowMs: Long? = null,
+    waitSeconds: () -> Int = { 0 },
 ) {
     val palette = PiTheme.palette
     val view = LocalView.current
     val summary = group.summary
     var expanded by rememberSaveable(group.key, defaultExpanded) { mutableStateOf(defaultExpanded) }
 
-    val pulse: State<Float>? = if (summary.isRunning && android.animation.ValueAnimator.areAnimatorsEnabled()) {
-        rememberInfiniteTransition(label = "activity-pulse").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(860, easing = PiMotion.emphasized),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "activity-pulse-phase",
-        )
-    } else {
-        null
-    }
+    val pulse: State<Float>? = if (summary.isRunning) rememberActivityPulse() else null
     val chevronAngle by animateFloatAsState(
         targetValue = if (expanded) 90f else 0f,
         animationSpec = PiMotion.tweenQuick(),
@@ -245,6 +234,7 @@ fun ActivityGroupBlock(
                                 Spacer(Modifier.width(8.dp))
                                 DiffStatsBadges(summary.totalAdded, summary.totalRemoved)
                             }
+                            if (summary.activeStepKind == ActiveStepKind.Waiting) WaitTime(waitSeconds)
                             if (durationText != null) {
                                 Spacer(Modifier.width(8.dp))
                                 Text(
@@ -420,6 +410,71 @@ fun ActivityGroupBlock(
                     onImageClick = onImageClick,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun rememberActivityPulse(): State<Float>? =
+    if (!android.animation.ValueAnimator.areAnimatorsEnabled()) null
+    else rememberInfiniteTransition(label = "activity-pulse").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(860, easing = PiMotion.emphasized),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "activity-pulse-phase",
+    )
+
+/** How long Pi has said nothing. Silent for the first [WAIT_SHOWN_FROM_S] seconds. */
+@Composable
+private fun WaitTime(seconds: () -> Int) {
+    val s = seconds()
+    if (s < WAIT_SHOWN_FROM_S) return
+    Text(
+        text = formatDuration(s * 1_000L),
+        modifier = Modifier.padding(start = 8.dp),
+        style = PiTheme.text.monoSmall.copy(fontFeatureSettings = "tnum"),
+        color = PiTheme.palette.muted.copy(alpha = 0.86f),
+        maxLines = 1,
+    )
+}
+
+private const val WAIT_SHOWN_FROM_S = 10
+
+/**
+ * The folded card before there is a step to fold: the turn runs and nothing has come back yet
+ * (openspec working-in-activity-card). As tall as a one-tool [ActivityGroupBlock], which replaces it.
+ */
+@Composable
+fun ActivityWorkingCard(waitSeconds: () -> Int, modifier: Modifier = Modifier) {
+    val palette = PiTheme.palette
+    BlockColumn(modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .piSurface(
+                    depth = PiDepth.Flat,
+                    shape = ACTIVITY_CARD_SHAPE,
+                    containerColor = lerp(palette.cardBg, palette.accent, 0.055f),
+                    borderColor = palette.accent.copy(alpha = 0.44f),
+                    borderWidth = 0.85.dp,
+                )
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ActivityStatusEmblem(isRunning = true, activeTone = palette.accent, pulse = rememberActivityPulse())
+            Spacer(Modifier.width(9.dp))
+            Text(
+                text = tr("正在处理…", "Working…"),
+                modifier = Modifier.weight(1f),
+                style = PiTheme.text.meta.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+                color = palette.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            WaitTime(waitSeconds)
         }
     }
 }
@@ -666,6 +721,10 @@ private fun stepNodeColor(item: TranscriptItem) = when (item) {
 }
 
 internal fun formatActivityHeadline(s: ActivitySummary): String {
+    if (s.isRunning && s.activeStepKind == ActiveStepKind.Waiting) {
+        val working = tr("正在处理…", "Working…")
+        return if (s.stepCount > 1) "$working · ${tr("${s.stepCount} 步", "${s.stepCount} steps")}" else working
+    }
     if (s.isRunning) {
         val action = when (s.activeStepKind) {
             ActiveStepKind.Thinking -> tr("正在思考…", "Thinking…")
@@ -681,7 +740,7 @@ internal fun formatActivityHeadline(s: ActivitySummary): String {
                 ?: tr("正在查看目录", "Listing directory")
             ActiveStepKind.Shell -> s.activeTarget?.let { tr("正在运行 $it", "Running $it") }
                 ?: tr("正在运行命令", "Running command")
-            ActiveStepKind.Other, null -> s.activeToolName?.takeIf { it.isNotBlank() }?.let {
+            ActiveStepKind.Other, ActiveStepKind.Waiting, null -> s.activeToolName?.takeIf { it.isNotBlank() }?.let {
                 tr("正在执行 $it", "Running $it")
             } ?: tr("正在处理…", "Working…")
         }

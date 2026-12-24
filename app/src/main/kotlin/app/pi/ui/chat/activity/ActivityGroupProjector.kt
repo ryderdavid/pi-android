@@ -50,6 +50,9 @@ enum class ActiveStepKind {
     Browse,
     Shell,
     Other,
+
+    /** Nothing in the group is running, but the turn is: Pi is deciding what to do next. */
+    Waiting,
 }
 
 /** Pre-computed semantic summary for one collapsed [ChatRow.ActivityGroup]. */
@@ -150,6 +153,37 @@ object ActivityGroupProjector {
         }
         flushRun()
         return rows
+    }
+
+    /**
+     * [rows] while their turn runs (openspec working-in-activity-card D1, D4): the last card stays running
+     * between its tools, and with [foldThinking] a lone thinking block at the end is already that card.
+     */
+    fun whileRunning(rows: List<ChatRow>, foldThinking: Boolean): List<ChatRow> {
+        val last = rows.lastOrNull()
+        val group = when {
+            last is ChatRow.ActivityGroup -> last
+            foldThinking && last is ChatRow.Single && last.item is ThinkingBlock ->
+                ChatRow.ActivityGroup("activity-group:${last.key}", listOf(last.item), summarize(listOf(last.item), emptyMap()))
+            else -> return rows
+        }
+        val running = if (group.summary.isRunning) group else group.copy(
+            summary = group.summary.copy(isRunning = true, activeStepKind = ActiveStepKind.Waiting, activeToolName = null, activeTarget = null),
+        )
+        return if (running === last) rows else rows.dropLast(1) + running
+    }
+
+    /** True when the last row itself shows that Pi is at work, so no separate card is needed. */
+    fun showsWork(last: ChatRow?): Boolean = when (last) {
+        null -> false
+        is ChatRow.ActivityGroup -> last.summary.isRunning
+        is ChatRow.Single -> when (val item = last.item) {
+            is ThinkingBlock -> item.streaming
+            is ToolCall -> item.status == ToolStatus.Pending
+            is app.pi.protocol.AssistantText -> item.streaming && item.text.isNotBlank()
+            is app.pi.protocol.CompactionMarker -> item.status == app.pi.protocol.CompactionMarker.Status.Running
+            else -> false
+        }
     }
 
     private fun isProcessItem(item: TranscriptItem): Boolean = when (item) {
