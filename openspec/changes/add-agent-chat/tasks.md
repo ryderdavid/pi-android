@@ -2,12 +2,12 @@
 
 - [x] 1.1 Create a separate worktree from current origin/main (f1ba298c)
 - [x] 1.2 Record the Rakazo 0.41.0 calls needed for sign-in, history, sending, live events, stopping, questions, approvals, read state and page data
-- [ ] 1.3 Add synthetic fixtures for those calls with no personal data
-- [ ] 1.4 Add the daemon agent settings, owner-only session storage and a sign-in setup command
-- [ ] 1.5 Build the isolated Rakazo module with reconnect, ordering, duplicate protection and version checks
-- [ ] 1.6 Add authenticated daemon routes and a live stream for the conversation, answers, page data and artwork
-- [ ] 1.7 Feed agent events and read state into the existing attention list
-- [ ] 1.8 Test the daemon for restarts, lost connections, expired sign-in, duplicate sends, stale approvals and credential leaks
+- [x] 1.3 Add synthetic fixtures for those calls with no personal data
+- [x] 1.4 Add the daemon agent settings, owner-only session storage and a sign-in setup command
+- [x] 1.5 Build the isolated Rakazo module with reconnect, ordering, duplicate protection and version checks
+- [x] 1.6 Add authenticated daemon routes and a live stream for the conversation, answers, page data and artwork
+- [x] 1.7 Feed agent events and read state into the existing attention list
+- [x] 1.8 Test the daemon for restarts, lost connections, expired sign-in, duplicate sends, stale approvals and credential leaks
 - [ ] 1.9 Add phone models and a client for the agent routes, including behavior with an older daemon
 - [ ] 1.10 Add the pinned agent entry to Sessions with its unread state
 - [ ] 1.11 Build the agent chat header, messages, choices, approvals and message box with existing theme tokens
@@ -17,7 +17,7 @@
 - [ ] 1.15 Add offline sending, draft retention and reading position restore
 - [ ] 1.16 Add Chinese and English text for every new string
 - [ ] 1.17 Add unit and UI tests for each requirement
-- [ ] 1.18 Add a contract suite that runs against a disposable real Rakazo server and can later gate updates
+- [x] 1.18 Add a contract suite that runs against a disposable real Rakazo server and can later gate updates
 - [ ] 1.19 Run the daemon, protocol, startup, translation and Android safety checks
 - [ ] 1.20 Check the cover, unfolded, keyboard, light, dark and reduced-motion layouts on the Galaxy A35 test phone against the board
 - [ ] 1.21 Confirm that the repository and built app contain no character artwork, credentials or personal content

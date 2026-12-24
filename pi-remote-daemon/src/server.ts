@@ -23,6 +23,7 @@ import { IdeaMetricsTracker } from './idea-metrics.ts'
 import { inspectProject } from './project.ts'
 import { registerControl } from './heartbeat.ts'
 import { registerAttachments } from './attachments.ts'
+import { registerAgent } from './agent-routes.ts'
 
 const run = promisify(execFile)
 const idSchema = z.object({id:z.string().min(1).max(255)})
@@ -147,7 +148,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   })
   app.addHook('preClose',async()=>{for(const session of sessions.values())session.stop()})
   app.get('/api/v1/health',async()=>({status:'ok',version:'1.0.0',piVersion:version,uptime:process.uptime(),sessions:sessions.size,
-    ideaMetrics:metrics.snapshot(),capabilities:{handoff:['new_change','continue_change'],brief:1,library:1,plan:1,attention:1}}))
+    ideaMetrics:metrics.snapshot(),capabilities:{handoff:['new_change','continue_change'],brief:1,library:1,plan:1,attention:1,agent:1}}))
   // Archived and pinned chats (openspec archive-on-mac). Folders under a former code root are stored under the current one.
   const currentFolder=async(cwd:string)=>{
     for(const d of await readdir(config.codeRoot,{withFileTypes:true}).catch(()=>[]))
@@ -265,14 +266,16 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       do {
         again=false
         if(!watchers.size)return
-        const items=await attentionItems(), body=JSON.stringify(items)
+        // The agent has its own field: an app from before it would take an item for a Pi chat and try to open it.
+        const items=await attentionItems(), agent=ownAgent.summary(), body=JSON.stringify([items,agent])
         if(body===sent)continue
         sent=body
-        const line=JSON.stringify({kind:'attention',now:Date.now(),items})
+        const line=JSON.stringify({kind:'attention',now:Date.now(),items,agent})
         for(const socket of watchers)if(socket.readyState===socket.OPEN)socket.send(line)
       } while(again)
     } catch { sent='' } finally { telling=false }
   }
+  const ownAgent=registerAgent(app,config,()=>void tell())
   // Another daemon writes the same record, and only the previous daemon knows its own questions.
   let stamp='', ticks=0
   const attentionTimer=setInterval(()=>{
@@ -303,7 +306,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       },
     }
   }
-  app.get('/api/v1/attention',async()=>({now:Date.now(),items:await attentionItems()}))
+  app.get('/api/v1/attention',async()=>({now:Date.now(),items:await attentionItems(),agent:ownAgent.summary()}))
   app.post('/api/v1/attention/seen',async req=>{
     const {id,at}=z.object({id:z.string().regex(/^[A-Za-z0-9-]{8,128}$/),at:z.number().int().nonnegative()}).strict().parse(req.body)
     clearAttention(config.agentDir,id,at)
@@ -315,7 +318,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     socket.on('close',()=>watchers.delete(socket))
     const items=await attentionItems()
     if(socket.readyState!==socket.OPEN)return
-    socket.send(JSON.stringify({kind:'attention',now:Date.now(),items}))
+    socket.send(JSON.stringify({kind:'attention',now:Date.now(),items,agent:ownAgent.summary()}))
     // What this one has may differ from what the others were last sent, so compare afresh.
     watchers.add(socket); sent=''; void tell()
   })

@@ -1,0 +1,332 @@
+import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { chmodSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test, type TestContext } from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
+import { WebSocket } from 'ws'
+import { schema } from '../src/config.ts'
+import { buildServer } from '../src/server.ts'
+import { readArtwork, readSettings, readToken, writeSettings, writeToken } from '../src/agent-config.ts'
+import { interruptionHours, rakazoSignIn } from '../src/rakazo.ts'
+import { FakeRakazo, PASSWORD, TOKEN } from './fixtures/fake-rakazo.ts'
+
+/** A daemon connected to the fake Rakazo, and a phone on its live socket. */
+async function lab(t: TestContext, { configured = true, token = TOKEN, before = (_: FakeRakazo) => {} } = {}) {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'pi-agent-')))
+  const files = join(root, 'private')
+  for (const d of ['code/demo', 'agent', 'knowledge', 'private']) await mkdir(join(root, d), { recursive: true })
+  const rakazo = await new FakeRakazo().listen()
+  before(rakazo)
+  if (configured) { writeSettings(files, { apiUrl: rakazo.url, webUrl: 'https://rakazo.example.test', spaceId: 'space_1', botId: 'bot_1' }); writeToken(files, token) }
+  const config = schema.parse({ codeRoot: join(root, 'code'), agentDir: join(root, 'agent'), knowledgeRoot: join(root, 'knowledge'), agentFiles: files,
+    agentRetryMs: 25, watchedProjects: [], adoptSessions: false, ideaClassifier: 'off', bearerToken: randomBytes(32).toString('hex') })
+  const logged: string[] = []
+  for (const level of ['log', 'info', 'warn', 'error'] as const) t.mock.method(console, level, (...a: unknown[]) => { logged.push(a.map(String).join(' ')) })
+  const seen: string[] = []
+  let app = await buildServer(config), base = await app.listen({ host: '127.0.0.1', port: 0 })
+  const headers = { authorization: 'Bearer ' + config.bearerToken }
+  const sockets: WebSocket[] = []
+  t.after(async () => { for (const s of sockets) s.terminate(); await app.close(); await rakazo.close(); await rm(root, { recursive: true, force: true }) })
+  const api = async (path: string, body?: object) => {
+    const r = await fetch(base + '/api/v1/' + path, body ? { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) } : { headers })
+    const text = await r.text(); seen.push(text)
+    return { status: r.status, json: text ? JSON.parse(text) : undefined }
+  }
+  const watch = (path: string) => {
+    const frames: any[] = [], ws = new WebSocket(base.replace('http:', 'ws:') + '/ws/v1/' + path, { headers })
+    sockets.push(ws)
+    ws.on('message', d => { seen.push(String(d)); frames.push(JSON.parse(String(d))) }); ws.on('error', () => {})
+    return Object.assign(frames, { ws })
+  }
+  const until = async <T>(what: string, find: () => T | undefined | null | false | Promise<T | undefined | null | false>, ms = 4000): Promise<T> => {
+    for (const end = Date.now() + ms; Date.now() < end;) { const v = await find(); if (v) return v; await delay(10) }
+    throw Error('Never: ' + what + '\n' + JSON.stringify((await api('agent/view')).json).slice(0, 1500))
+  }
+  const view = async () => (await api('agent/view')).json
+  const live = () => until('live', async () => { const v = await view(); return v?.link === 'live' && v })
+  return { rakazo, files, config, api, watch, until, view, live, logged, seen,
+    texts: async () => (await view()).messages.flatMap((m: any) => m.blocks.filter((b: any) => b.kind === 'text').map((b: any) => b.text)),
+    restart: async () => { await app.close(); app = await buildServer(config); base = await app.listen({ host: '127.0.0.1', port: 0 }) } }
+}
+
+test('no agent configured: nothing is offered and nothing is contacted', async t => {
+  const s = await lab(t, { configured: false })
+  assert.deepEqual((await s.api('agent')).json, { agent: null })
+  assert.equal((await s.api('agent/view')).status, 404)
+  assert.equal((await s.api('agent/send', { id: 'abcdefgh1', text: 'hi' })).status, 404)
+  assert.equal((await s.api('attention')).json.agent, null)
+  await delay(80)
+  assert.equal(s.rakazo.calls.length, 0)
+})
+
+test('the setup is picked up while the daemon runs', async t => {
+  const s = await lab(t, { configured: false })
+  await delay(60)
+  writeToken(s.files, TOKEN); writeSettings(s.files, { apiUrl: s.rakazo.url, webUrl: 'https://rakazo.example.test', spaceId: 'space_1', botId: 'bot_1' })
+  assert.equal((await s.live()).name, 'Test Agent')
+})
+
+test('missed messages appear once and in order after Rakazo, the network or the daemon restarts', async t => {
+  const s = await lab(t, { before: r => { r.text('user', 'one'); r.text('bot', 'two') } })
+  await s.live()
+  // The network: the stream breaks and more is said before it is back.
+  s.rakazo.cut(); s.rakazo.text('bot', 'three')
+  await s.until('three', async () => (await s.texts()).includes('three'))
+  // Rakazo itself goes away and comes back with news.
+  s.rakazo.down = true; s.rakazo.cut()
+  await s.until('unreachable', async () => (await s.view()).link === 'unreachable')
+  assert.deepEqual(await s.texts(), ['one', 'two', 'three'], 'the loaded history stays')
+  s.rakazo.text('bot', 'four'); s.rakazo.text('user', 'five'); s.rakazo.down = false
+  await s.live()
+  assert.deepEqual(await s.texts(), ['one', 'two', 'three', 'four', 'five'])
+  await s.restart()
+  s.rakazo.text('bot', 'six')
+  await s.live()
+  await s.until('six', async () => (await s.texts()).includes('six'))
+  assert.deepEqual(await s.texts(), ['one', 'two', 'three', 'four', 'five', 'six'])
+  assert.equal(s.rakazo.listeners, 1, 'one connection, however often it came back')
+})
+
+test('a rejected session is reported once and not retried until the owner signs in again', async t => {
+  const s = await lab(t, { before: r => { r.text('bot', 'earlier') } })
+  const phone = s.watch('agent')
+  await s.live()
+  s.rakazo.valid = false; s.rakazo.cut()
+  await s.until('signed out', async () => (await s.view()).link === 'signed_out')
+  assert.deepEqual(await s.texts(), ['earlier'])
+  const calls = s.rakazo.calls.length
+  await delay(400)
+  // Only the phone's own reads reach the daemon; none reach Rakazo.
+  assert.equal(s.rakazo.calls.length, calls)
+  assert.deepEqual([(await s.api('agent/send', { id: 'abcdefgh1', text: 'hi' })).status, (await s.api('agent/page')).json.error], [503, 'unreachable'])
+  s.rakazo.valid = true; writeToken(s.files, TOKEN)
+  await s.live()
+  assert.ok(phone.some(f => f.link === 'signed_out'))
+})
+
+test('the session stays in an owner-only file, out of every answer and out of the log', async t => {
+  const s = await lab(t, { before: r => {
+    r.say('bot', [{ kind: 'tool_question', status: 'pending', publicKey: TOKEN, question: { message: 'Which?', fields: [] } }, { kind: 'future_kind', token: TOKEN }, { kind: 'image', name: 'plan.png', artifactId: TOKEN }])
+  } })
+  const phone = s.watch('agent'), list = s.watch('attention')
+  await s.live()
+  await s.api('agent'); await s.api('agent/page'); await s.api('agent/messages?before=5'); await s.api('health'); await s.api('attention')
+  s.rakazo.valid = false; s.rakazo.cut()
+  await s.until('signed out', async () => (await s.view()).link === 'signed_out')
+  assert.ok(phone.length && list.length)
+  assert.ok(s.logged.some(l => l.includes('sign-in')))
+  for (const text of [...s.seen, ...s.logged]) assert.ok(!text.includes(TOKEN) && !text.includes('fixture-s'), text.slice(0, 200))
+  assert.equal((await stat(join(s.files, 'agent-session.json'))).mode & 0o777, 0o600)
+  chmodSync(join(s.files, 'agent-session.json'), 0o644)
+  assert.throws(() => readToken(s.files), /0600/)
+})
+
+test('an untested release is named, by its revision or else its build', async t => {
+  const s = await lab(t)
+  assert.deepEqual((await s.live()).version, { name: '0.41.0', tested: true })
+  s.rakazo.revision = 'ffff0000aaaa1111bbbb'; s.rakazo.cut()
+  await s.until('named', async () => (await s.view()).version?.name === 'ffff0000aaaa' && !(await s.view()).version.tested)
+  s.rakazo.revision = undefined; s.rakazo.build = '20270101000000'; s.rakazo.cut()
+  await s.until('build', async () => (await s.api('agent/page')).json.version?.name === 'build 20270101000000')
+})
+
+test('older messages are read on demand and in order', async t => {
+  const s = await lab(t, { before: r => { r.pageSize = 3; for (let i = 0; i < 8; i++) r.text(i % 2 ? 'bot' : 'user', 'm' + i) } })
+  const v = await s.live(), all = [...v.messages]
+  for (let cursor = v.olderCursor; cursor !== null;) {
+    const { json } = await s.api('agent/messages?before=' + cursor)
+    all.unshift(...json.messages); cursor = json.olderCursor
+  }
+  assert.deepEqual(all.map(m => m.blocks[0].text), ['m0', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'])
+})
+
+test('a message is saved once although its answer was lost, and the whole reply arrives', async t => {
+  const s = await lab(t), phone = s.watch('agent')
+  await s.live()
+  s.rakazo.dropAfterSend = true
+  const message = { id: 'b6d1c0de-0001', text: 'Is it clear on Sunday?' }
+  assert.equal((await s.api('agent/send', message)).status, 503)
+  const again = await s.api('agent/send', message)
+  assert.equal(again.status, 200)
+  assert.equal((await s.texts()).filter((x: string) => x === message.text).length, 1)
+  assert.equal(s.rakazo.messages[again.json.seq].blocks[0].text, message.text)
+  // The reply as it is written, across a broken stream, then as saved.
+  const r = s.rakazo.run()
+  s.rakazo.emit('thread.progress', { text: 'Checking three calendars', activity: true }, r.id)
+  s.rakazo.emit('thread.progress', { thinkingDelta: 'private reasoning' }, r.id)
+  s.rakazo.emit('thread.progress', { delta: 'It is ' }, r.id)
+  await s.until('first words', () => phone.some(f => f.kind === 'live' && f.writing === 'It is '))
+  s.rakazo.emit('thread.progress', { delta: 'clear.' }, r.id)
+  await s.until('more words', () => phone.some(f => f.writing === 'It is clear.' && f.activity === 'Checking three calendars'))
+  s.rakazo.cut()
+  s.rakazo.text('bot', 'It is clear. Nothing is in the way.', r.id); s.rakazo.end(r)
+  await s.until('whole reply', async () => (await s.texts()).at(-1) === 'It is clear. Nothing is in the way.')
+  const v = await s.view()
+  assert.deepEqual([v.mood, v.writing, v.activity], ['idle', '', null])
+  assert.ok(!phone.some(f => JSON.stringify(f).includes('private reasoning')))
+})
+
+test('stopping ends the run and leaves a line that survives a restart', async t => {
+  const s = await lab(t)
+  await s.live()
+  const r = s.rakazo.run(); s.rakazo.text('user', 'keep going', r.id)
+  await s.until('working', async () => (await s.view()).mood === 'working')
+  assert.equal((await s.api('agent/stop', {})).status, 200)
+  assert.equal(r.status, 'cancelled')
+  const stopped = async () => (await s.view()).messages.filter((m: any) => m.blocks[0].note === 'stopped')
+  await s.until('line', async () => (await stopped()).length === 1)
+  assert.equal((await s.view()).mood, 'idle')
+  s.rakazo.text('user', 'next', 'other')
+  await s.restart(); await s.live()
+  const v = await s.view()
+  assert.deepEqual(v.messages.map((m: any) => m.blocks[0].note ?? m.blocks[0].text), ['keep going', 'stopped', 'next'])
+  // A queued run that a newer message replaced was not stopped by anyone.
+  const queued = s.rakazo.run('user', 'queued'); s.rakazo.end(queued, 'cancelled')
+  await delay(80)
+  assert.equal((await stopped()).length, 1)
+})
+
+test('a choice is recorded once', async t => {
+  const s = await lab(t)
+  await s.live()
+  const { r, m } = s.rakazo.ask({ text: 'Which city?', actions: [{ id: 'c1', label: 'Berlin' }, { id: 'c2', label: 'Seoul' }] })
+  const card = async () => (await s.view()).messages.find((x: any) => x.id === m.id)?.blocks[0]
+  await s.until('waits', async () => (await card())?.state === 'pending')
+  const answer = { messageId: m.id, runId: r.id, answer: 'c2' }
+  const first = (await s.api('agent/answer', answer)).json
+  assert.equal(first.accepted, true)
+  assert.deepEqual([first.message.blocks[0].state, first.message.blocks[0].answer], ['answered', 'Seoul'])
+  const second = (await s.api('agent/answer', { ...answer, answer: 'c1' })).json
+  assert.deepEqual([second.accepted, second.message.blocks[0].answer], [false, 'Seoul'])
+  assert.equal(s.rakazo.applied.length, 1)
+})
+
+test('an approval applies to one action: expired, changed, answered elsewhere or standing answers run nothing', async t => {
+  const s = await lab(t)
+  await s.live()
+  const block = { text: 'Allow Destination write → Note?', approvalEffectId: 'effect_1', detail: 'Collection: notes\nTitle: Result\n\nThe body.',
+    actions: [{ id: 'allow', label: 'Allow once' }, { id: 'always', label: 'Always allow this tool' }, { id: 'deny', label: 'Deny' }] }
+  const { r, m } = s.rakazo.ask(block)
+  const card = async () => (await s.view()).messages.find((x: any) => x.id === m.id)?.blocks[0]
+  await s.until('waits', async () => (await card())?.state === 'pending')
+  assert.deepEqual(await card(), { kind: 'approval', runId: r.id, effectId: 'effect_1', title: 'Allow Destination write → Note?',
+    facts: [{ label: 'Collection', value: 'notes' }, { label: 'Title', value: 'Result' }], body: 'The body.', approveLabel: 'Allow once', denyLabel: 'Deny', state: 'pending' })
+  const answer = (over: object = {}) => s.api('agent/answer', { messageId: m.id, runId: r.id, effectId: 'effect_1', answer: 'allow', ...over })
+  for (const wrong of [{ answer: 'always' }, { effectId: 'effect_0' }, { effectId: undefined }]) assert.equal((await answer(wrong)).json.accepted, false)
+  // It changed in Rakazo after the phone drew it.
+  m.blocks = [{ ...m.blocks[0], approvalEffectId: 'effect_2' }]
+  const changed = (await answer()).json
+  assert.deepEqual([changed.accepted, changed.message.blocks[0].effectId, changed.message.blocks[0].state], [false, 'effect_2', 'pending'])
+  // It was refused on another device, and another one expired.
+  m.blocks = [{ ...m.blocks[0], status: 'answered', answer: 'deny' }]; r.status = 'running'
+  assert.deepEqual((await answer({ effectId: 'effect_2' })).json.message.blocks[0].state, 'denied')
+  const old = s.rakazo.ask({ ...block, approvalEffectId: 'effect_3' })
+  old.m.blocks = [{ ...old.m.blocks[0], status: 'answered', answer: 'deny', expired: true }]; old.r.status = 'cancelled'
+  const expired = (await s.api('agent/answer', { messageId: old.m.id, runId: old.r.id, effectId: 'effect_3', answer: 'allow' })).json
+  assert.deepEqual([expired.accepted, expired.message.blocks[0].state], [false, 'expired'])
+  assert.equal(s.rakazo.applied.length, 0)
+})
+
+test('a message to send shows who gets it and what it says', async t => {
+  const s = await lab(t, { before: r => { r.ask({ text: 'Mail', approvalEffectId: 'e', outgoingDraft: { source: 'Mail', keys: { body: 'b' }, values: { kind: 'email', to: 'ana@example.test', subject: 'Quote', body: 'Hi Ana' } }, actions: [{ id: 'allow', label: 'Send' }, { id: 'deny', label: 'Discard' }] }) } })
+  const b = (await s.live()).messages[0].blocks[0]
+  assert.deepEqual([b.facts, b.body, b.approveLabel, b.denyLabel], [[{ label: 'To', value: 'ana@example.test' }, { label: 'Subject', value: 'Quote' }], 'Hi Ana', 'Send', 'Discard'])
+})
+
+test('content the app cannot draw is named and the rest of the message stays', async t => {
+  const s = await lab(t, { before: r => {
+    r.say('bot', [{ kind: 'text', text: 'Here it is.' }, { kind: 'chart', spec: { title: 'Rain' } }, { kind: 'brand_new', x: 1 }, { kind: 'text', text: 'Done.' }])
+    r.ask({ text: 'Example sign-in', input: 'secret', credential: { name: 'x' } })
+  } })
+  const v = await s.live()
+  assert.deepEqual(v.messages[0].blocks, [{ kind: 'text', text: 'Here it is.' }, { kind: 'unsupported', type: 'chart', label: 'Rain' }, { kind: 'unsupported', type: 'brand_new', label: '' }, { kind: 'text', text: 'Done.' }])
+  assert.deepEqual(v.messages[1].blocks, [{ kind: 'unsupported', type: 'secret', label: 'Example sign-in', waiting: true }])
+  assert.equal(v.mood, 'needs_you')
+  assert.equal(v.openUrl, 'https://rakazo.example.test/app/bot_1')
+})
+
+test('attention: he speaks first, asks and fails; reading clears it here and in Rakazo but not a waiting card', async t => {
+  const s = await lab(t), list = s.watch('attention')
+  await s.live()
+  const wants = (kind: string | undefined) => s.until('attention ' + kind, () => { const a = list.at(-1)?.agent?.attention; return (a?.kind === kind) && { a, ok: true } })
+  const routine = s.rakazo.run('routine'); s.rakazo.text('bot', 'A seat opened up.', routine.id)
+  await delay(60)
+  assert.equal(list.at(-1).agent.attention, null, 'he is still at it')
+  s.rakazo.end(routine)
+  assert.deepEqual((await wants('done')).a, { kind: 'done', at: Date.parse(s.rakazo.messages[0].createdAt), text: 'A seat opened up.', unprompted: true })
+  assert.deepEqual(list.at(-1).items, [], 'the list older apps read is untouched')
+  await s.api('agent/seen', { seq: 0 })
+  await wants(undefined)
+  assert.equal(s.rakazo.unread, false)
+  // An ordinary reply is not unprompted.
+  await s.api('agent/send', { id: 'b6d1c0de-0002', text: 'Book it' })
+  const reply = s.rakazo.run('user'); s.rakazo.text('bot', 'Booked.', s.rakazo.messages.at(-1)!.runId); s.rakazo.end(reply)
+  assert.equal((await wants('done')).a.unprompted, false)
+  const { r } = s.rakazo.ask({ text: 'Pay 12 euros?', approvalEffectId: 'pay', actions: [{ id: 'allow', label: 'Pay' }, { id: 'deny', label: 'No' }] }, 'routine')
+  assert.equal((await wants('question')).a.text, 'Pay 12 euros?')
+  await s.api('agent/seen', { seq: 9 })
+  await s.until('read', () => !s.rakazo.unread)
+  assert.equal((await s.api('attention')).json.agent.attention.kind, 'question')
+  s.rakazo.end(r, 'failed', 'The model is out of credit')
+  await wants('failed')
+  await s.api('agent/seen', { seq: 9 })
+  await wants(undefined)
+  await s.restart(); await s.live()
+  assert.equal((await s.api('attention')).json.agent.attention, null, 'a failure seen once stays seen')
+})
+
+test('the page shows each value or says it is unavailable, and an old approval is still found', async t => {
+  const s = await lab(t, { before: r => {
+    r.pageSize = 2
+    r.ask({ text: 'Old one?', approvalEffectId: 'old', actions: [{ id: 'allow', label: 'Yes' }, { id: 'deny', label: 'No' }] })
+    for (let i = 0; i < 4; i++) r.text('user', 'later ' + i)
+  } })
+  await s.live()
+  let { json } = await s.api('agent/page')
+  assert.equal(json.waiting[0].blocks[0].title, 'Old one?')
+  assert.deepEqual(json.checkIns.value.map((c: any) => c.name), ['Noon', 'Evening'])
+  assert.deepEqual(json.work.value, [{ title: 'Get a quote', notes: 'Waiting for a reply', parked: false }])
+  assert.deepEqual(json.notes.value.map((n: any) => n.title), ['places'])
+  assert.deepEqual([json.files.value, json.approvals.value, json.hours.value, json.computer], [{ count: 1, more: false }, 'ask', { from: '09:00', to: '21:30' }, 'suspended'])
+  s.rakazo.broken.add('memory/list'); s.rakazo.instructions = 'Be brief.'
+  json = (await s.api('agent/page')).json
+  assert.deepEqual([json.notes, json.hours, json.work.ok], [{ ok: false }, { ok: false }, true])
+  const answered = (await s.api('agent/answer', { messageId: json.waiting[0].id, runId: json.waiting[0].runId, effectId: 'old', answer: 'deny' })).json
+  assert.equal(answered.accepted, true)
+  assert.equal((await s.api('agent/page')).json.waiting.length, 0)
+})
+
+test('interruption hours come from one kind of sentence only', () => {
+  assert.deepEqual(interruptionHours('Proactive messages only between 9:00 and 21:30 local time'), { from: '09:00', to: '21:30' })
+  assert.equal(interruptionHours('The shop is open between 09:00 and 21:30'), null)
+  assert.equal(interruptionHours('Do not interrupt between 25:00 and 26:00'), null)
+})
+
+test('artwork is served from the private folder, or not at all', async t => {
+  const s = await lab(t)
+  assert.equal((await s.api('agent/artwork')).status, 404)
+  assert.equal((await s.live()).artwork, null)
+  const dir = join(s.files, 'agent-artwork'); await mkdir(dir)
+  const pose = { frames: [[0, 0, 200]], loop: true, still: 0 }
+  await writeFile(join(dir, 'sheet.png'), Buffer.from([1, 2, 3]))
+  await writeFile(join(dir, 'artwork.json'), JSON.stringify({ sheet: '../agent-session.json', cell: { width: 8, height: 8 }, poses: { idle: pose } }))
+  assert.equal(readArtwork(s.files), null, 'never a file outside the folder')
+  await writeFile(join(dir, 'artwork.json'), JSON.stringify({ sheet: 'sheet.png', cell: { width: 8, height: 8 }, poses: { idle: pose } }))
+  const { json } = await s.api('agent/artwork')
+  assert.deepEqual(json.poses, { idle: pose })
+  assert.equal(json.version, (await s.api('agent')).json.agent.artwork)
+  assert.ok(!('file' in json))
+})
+
+test('sign-in keeps the session and never the password', async t => {
+  const s = await lab(t, { configured: false })
+  await assert.rejects(rakazoSignIn(s.rakazo.url, 'https://rakazo.example.test', 'owner@example.test', 'wrong'), /sign-in 401/)
+  writeToken(s.files, await rakazoSignIn(s.rakazo.url, 'https://rakazo.example.test', 'owner@example.test', PASSWORD))
+  assert.equal(readToken(s.files), TOKEN)
+  assert.equal(readSettings(s.files), null)
+  for (const f of await readdir(s.files)) assert.ok(!(await readFile(join(s.files, f), 'utf8')).includes(PASSWORD))
+  assert.throws(() => writeSettings(s.files, { apiUrl: 'http://192.168.1.4:3100', webUrl: 'https://x.example.test', spaceId: 's', botId: 'b' }), 'the session never leaves this Mac')
+})

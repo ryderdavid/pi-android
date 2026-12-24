@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import { join, isAbsolute } from 'node:path'
+import { dirname, join, isAbsolute } from 'node:path'
 import { readFileSync, lstatSync } from 'node:fs'
 import { z } from 'zod'
 import { DEFAULT_CONFIRM_TOOLS } from './confirm-gate.ts'
@@ -48,6 +48,9 @@ export const schema = z.object({
   ringBufferSize:z.int().min(1).max(2000).default(2000),
   // A newer daemon moves idle sessions off the previous one (migrate-sessions-on-daemon-rollout).
   adoptSessions:z.boolean().default(true),
+  // Where the owner's agent is configured (openspec add-agent-chat). loadConfig: beside the configuration file.
+  agentFiles:absolutePath.optional(),
+  agentRetryMs:z.int().min(20).max(60000).default(1000),
   adoptIntervalMs:z.int().min(50).max(600000).default(10000),
   // A session moves only after this long with no turn, terminal or frame.
   handoverQuietMs:z.int().min(0).max(600000).default(20000),
@@ -60,5 +63,6 @@ export function loadConfig(path=configPath) {
   if (!stat.isFile() || stat.uid!==process.getuid!() || (stat.mode & 0o077)) throw Error('Private user-owned 0600 config required')
   const result=schema.safeParse(JSON.parse(readFileSync(path,'utf8')))
   if (!result.success) throw Error('Invalid daemon configuration')
-  return result.data
+  // Only the real entry points come through here, so a test never finds the owner's own agent.
+  return {...result.data,agentFiles:result.data.agentFiles??dirname(path)}
 }
