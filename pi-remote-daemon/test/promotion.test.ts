@@ -121,12 +121,11 @@ test('SDK Knowledge conversation → approved isolated worktree → dependent Be
   await open(project.sessionId)
   assert.equal((await api('sessions/'+project.sessionId+'/history')).history.length,0)
   assert.equal((await api('sessions/'+sessionId+'/history')).history.length,2)
-  // Route the personal-board fallback into the test's embedded database only.
+  // The personal board is never used: calling it fails the setup.
   const bin=join(root,'.bin')
   await mkdir(bin)
-  await writeFile(join(bin,'bdg'),'#!/bin/sh\nexport BEADS_DIR="$STUDIO_LAB_BOARD"\nexec bd "$@"\n',{mode:0o700})
+  await writeFile(join(bin,'bdg'),'#!/bin/sh\nexit 1\n',{mode:0o700})
   const oldPath=process.env.PATH
-  process.env.STUDIO_LAB_BOARD=bdEnv.BEADS_DIR
   process.env.PATH=bin+':'+oldPath
   try{
     const elsewhere={...input,targetRepo:'new-reader',targetMode:'new_repo'}
@@ -139,13 +138,14 @@ test('SDK Knowledge conversation → approved isolated worktree → dependent Be
     await api(prepare,approve(refused.nonce,{repo:'new-reader'}),409)
     assert.ok(!(await readdir(root)).includes('new-reader'))
     const fresh=await api(preview,elsewhere)
-    assert.equal(fresh.board,'personal')
+    assert.deepEqual([fresh.board,fresh.createsBoard],['local',true])
     const created=await api(prepare,approve(fresh.nonce,{repo:'new-reader'}))
     assert.equal(created.readiness.state,'ready')
     assert.equal(created.cwd,join(root,'new-reader','.worktrees','add-library'))
     const folder=join(created.cwd,'openspec/changes/add-library')
     assert.deepEqual((await readdir(folder)).sort(),['design.md','handoff.json','proposal.md','specs','tasks.md'])
-    assert.equal(JSON.parse(await readFile(join(folder,'handoff.json'),'utf8')).board,'bdg')
+    assert.equal(JSON.parse(await readFile(join(folder,'handoff.json'),'utf8')).board,'bd')
+    assert.ok(created.epic.startsWith('nr-'),'issues are on the new repository\'s own board')
     const next=await api('control/project',{id:created.workspaceId})
     assert.equal(next.work.length,2)
     assert.deepEqual(next.work.find((i:any)=>i.id===created.implementation).blockers,[created.review])
@@ -153,7 +153,7 @@ test('SDK Knowledge conversation → approved isolated worktree → dependent Be
     assert.equal(await git('-C',join(root,'new-reader'),'branch','--show-current'),'main')
     // Duplicate destination must never modify the new checkout.
     await api(preview,{...input,targetRepo:'new-reader',targetMode:'new_repo'},409)
-  }finally{process.env.PATH=oldPath;delete process.env.STUDIO_LAB_BOARD}
+  }finally{process.env.PATH=oldPath}
   await symlink(knowledgeRoot,join(repo,'openspec'))
   await git('add','openspec')
   await git('commit','-qm','Symlink fixture')

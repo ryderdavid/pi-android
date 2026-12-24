@@ -11,7 +11,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { schema } from '../src/config.ts'
-import { registerHandoff } from '../src/handoff.ts'
+import { boardPrefix, registerHandoff } from '../src/handoff.ts'
+import { issues } from '../src/project.ts'
 import { fingerprint } from '../src/handoff-spec.ts'
 
 const run=promisify(execFile)
@@ -28,7 +29,7 @@ async function lab(t:TestContext,cli?:string){
   await mkdir(bin)
   await writeFile(log,'')
   // A board that hands out lab-1, lab-2, … and logs what it was asked.
-  await writeFile(join(bin,'bd'),`#!/bin/sh\necho "$@" >> '${log}'\n[ "$1" = create ] && echo "lab-$(grep -c '^create' '${log}')"\nexit 0\n`,{mode:0o755})
+  await writeFile(join(bin,'bd'),`#!/bin/sh\necho "$@" >> '${log}'\n[ "$1" = init ] && { [ -e '${root}/init-fails' ] && { mkdir .beads; exit 1; }; mkdir .beads; echo '{}' > .beads/metadata.json; }\n[ "$1" = create ] && echo "lab-$(grep -c '^create' '${log}')"\nexit 0\n`,{mode:0o755})
   const path=process.env.PATH
   process.env.PATH=bin+':'+path
   t.after(()=>{process.env.PATH=path})
@@ -209,4 +210,108 @@ test('a failed setup removes only what it wrote, nested specs included',{timeout
   assert.equal(await f.git('reader','status','--porcelain'),'')
   assert.equal((await readFile(f.log,'utf8')).split('\n').filter(l=>l.startsWith('close ')).length,3)
   assert.deepEqual(f.provisioned,[])
+})
+
+/** Like the lab's repositories, without a board and with work in progress. */
+async function boardless(f:Awaited<ReturnType<typeof lab>>){
+  await rm(join(f.code,'reader/.beads'),{recursive:true,force:true})
+  await writeFile(join(f.code,'reader/staged.txt'),'staged')
+  await f.git('reader','add','staged.txt')
+  await writeFile(join(f.code,'reader/openspec/specs/library/spec.md'),'edited')
+  f.history.push(ask('Offline history'),say(fence(reading)))
+  return async()=>[await f.git('reader','rev-parse','main'),await f.git('reader','diff','--cached','--name-only'),
+    await f.git('reader','diff','--name-only'),await readFile(join(f.code,'reader/.git/config'),'utf8')]
+}
+
+test('a repository with a board uses it; the preview says so',{timeout:60000},async t=>{
+  const f=await lab(t)
+  await mkdir(join(f.code,'reader/.beads'),{recursive:true})
+  f.history.push(ask('Offline history'),say(fence(reading)))
+  const p=await f.preview(reading)
+  assert.deepEqual([p.json.board,p.json.createsBoard],['local',false])
+  assert.equal((await f.confirm(p.json.nonce)).status,200)
+  assert.doesNotMatch(await readFile(f.log,'utf8'),/^init/m)
+})
+
+test('a repository without a board gets its own, and Git is left alone',{timeout:60000},async t=>{
+  const f=await lab(t)
+  const git=await boardless(f)
+  const before=await git()
+  const p=await f.preview(reading)
+  assert.deepEqual([p.json.board,p.json.createsBoard],['local',true])
+  await f.untouched()
+  assert.ok(!existsSync(join(f.code,'reader/.beads')),'a preview creates no board')
+  const done=await f.confirm(p.json.nonce)
+  assert.equal(done.status,200)
+  assert.ok(existsSync(join(f.code,'reader/.beads/metadata.json')))
+  assert.deepEqual(await readdir(join(f.code,'reader/.worktrees')),['add-offline-history'],'no temporary folder is left')
+  assert.deepEqual(await git(),before)
+  assert.match(await readFile(f.log,'utf8'),/^init .*--prefix reader\ncreate /)
+  const dir=join(done.json.cwd,'openspec/changes/add-offline-history')
+  assert.match(await readFile(join(dir,'tasks.md'),'utf8'),/repository's own Beads board \(bd\) for epic lab-1/)
+  assert.equal(JSON.parse(await readFile(join(dir,'handoff.json'),'utf8')).board,'bd')
+})
+
+test('a board that cannot be created fails the setup and leaves nothing',{timeout:60000},async t=>{
+  const f=await lab(t)
+  const git=await boardless(f)
+  const before=await git()
+  await writeFile(join(f.code,'../init-fails'),'')
+  assert.equal((await f.confirm((await f.preview(reading)).json.nonce)).status,500)
+  assert.ok(!existsSync(join(f.code,'reader/.beads'))&&!existsSync(join(f.code,'reader/.worktrees')))
+  assert.equal(await f.git('reader','branch','--list','feat/*'),'')
+  assert.deepEqual(await git(),before)
+  assert.doesNotMatch(await readFile(f.log,'utf8'),/^create/m)
+})
+
+test('a board made after the preview needs a new preview',{timeout:60000},async t=>{
+  const f=await lab(t)
+  await boardless(f)
+  const p=await f.preview(reading)
+  await mkdir(join(f.code,'reader/.beads'))
+  assert.equal((await f.confirm(p.json.nonce)).status,409)
+})
+
+test('a new repository starts with its own board',{timeout:60000},async t=>{
+  const f=await lab(t)
+  f.history.push(ask('Offline history'),say(fence(reading)))
+  const p=await f.preview(reading,{targetMode:'new_repo',targetRepo:'shelf'})
+  assert.equal(p.json.createsBoard,true)
+  const accepted=Object.fromEntries(p.json.corrections.filter((c:any)=>c.accept).map((c:any)=>[c.field,c.to]))
+  assert.equal((await f.confirm(p.json.nonce,accepted)).status,200)
+  assert.ok(existsSync(join(f.code,'shelf/.beads/metadata.json')))
+})
+
+const realBd=await run('bd',['--version']).then(()=>true,()=>false)
+test('the real bd: board, epic and tasks, with Git left alone',{timeout:120000,skip:realBd?false:'bd is not installed'},async t=>{
+  const f=await lab(t)
+  await rm(join(f.code,'../bin/bd'))
+  const git=await boardless(f)
+  const before=await git()
+  const done=await f.confirm((await f.preview(reading)).json.nonce)
+  assert.equal(done.status,200)
+  assert.deepEqual(await git(),before)
+  const env={...process.env,BEADS_DIR:join(f.code,'reader/.beads')}
+  const issues=JSON.parse((await run('bd',['list','--all','--json'],{cwd:done.json.cwd,env})).stdout)
+  assert.deepEqual(issues.map((i:any)=>i.id).sort(),[done.json.epic,done.json.implementation,done.json.review].sort())
+  assert.match(done.json.epic,/^reader-/)
+})
+
+test('issue prefixes for new boards',()=>{
+  assert.deepEqual(['obsidian-knowledge-skills','reader','thought_journal','3d-print','visualisation','x','Pi.Studio'].map(boardPrefix),
+    ['oks','reader','tj','proj','visualis','proj','ps'])
+})
+
+test('a project prepared on the personal board is still read there after its repository gets a board',async t=>{
+  const f=await lab(t)
+  const cwd=join(f.code,'reader'),bin=join(f.code,'../bin')
+  const board=(name:string)=>writeFile(join(bin,name),`#!/bin/sh\necho '[{"id":"${name}-1","title":"T","status":"open","priority":2,"updated_at":"2026-12-24T00:00:00Z"}]'\n`,{mode:0o755})
+  await board('bd');await board('bdg')
+  const config={projectEpics:{}} as any
+  const ids=async(local:boolean)=>(await issues(config,cwd,{epic:'e-1',local,repo:cwd}))?.map(i=>i.id)
+  assert.deepEqual(await ids(false),['bdg-1'])
+  assert.deepEqual(await ids(true),['bd-1'])
+  await rm(join(cwd,'.beads'),{recursive:true})
+  assert.deepEqual(await ids(false),['bdg-1'])
+  assert.equal(await ids(true),undefined)
 })

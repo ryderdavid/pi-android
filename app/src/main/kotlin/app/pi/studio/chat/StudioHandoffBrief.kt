@@ -103,9 +103,10 @@ internal fun briefRewriteDraft(title: String?, change: String?, diagnostics: Lis
 /** The first message offered (never sent) in the new session when OpenSpec accepted the plan. */
 internal fun codeStarter(change: String): String =
     tr(
-        "请先阅读 openspec/changes/$change 中的提案、设计、规范、tasks.md 和 handoff.json，并检查仓库。这份计划在设置时已通过 OpenSpec 严格验证；如果与代码不符，请先修正计划。完成 Beads 审核后再实现约定范围并测试。仅在范围或权限不明确时询问。",
+        "请先阅读 openspec/changes/$change 中的提案、设计、规范、tasks.md 和 handoff.json，并检查仓库。这份计划在设置时已通过 OpenSpec 严格验证；如果与代码不符，请先修正计划。用这个仓库自己的 Beads 看板（bd）跟踪工作；如果没有就创建一个，不要用个人看板。完成 Beads 审核后再实现约定范围并测试。仅在范围或权限不明确时询问。",
         "Read the proposal, design, specs, tasks.md and handoff.json in openspec/changes/$change and inspect the repository. " +
             "The plan passed strict OpenSpec validation when it was set up; if the code contradicts it, correct the plan first. " +
+            "Track the work on this repository’s own Beads board (bd); create one if it has none, and don’t use the personal board. " +
             "Resolve the Beads review before implementing and testing the agreed scope. " +
             "Ask only about unclear scope or permissions.",
     )
@@ -119,3 +120,14 @@ internal fun codeRepairStarter(change: String, problems: List<String>): String {
             "Correct only the planning files until openspec validate $change --strict passes and apply is ready, then tell me the result. Do not implement anything yet.",
     )
 }
+
+/**
+ * [message] as a `/goal` (pi-goal-loop), which keeps Pi working until a check of the conversation agrees that the
+ * end state holds. Still a draft: the owner sends it.
+ */
+internal fun asGoal(change: String, message: String): String =
+    tr(
+        "/goal OpenSpec 变更 $change 已完成：tasks.md 的每项任务都已勾选，openspec validate $change --strict 通过，项目测试通过，对应的 Beads 任务都已关闭，并且对话里能看到这些证据。",
+        "/goal The OpenSpec change $change is finished: every task in its tasks.md is checked off, " +
+            "openspec validate $change --strict passes, the project’s tests pass and its Beads issues are closed, with the evidence shown in this chat.",
+    ) + "\n\n" + message

@@ -96,6 +96,8 @@ internal class StudioHandoffState(val brief: GenBlock.Brief) {
     var preview by mutableStateOf<HandoffPreview?>(null)
     /** The owner agreed to the corrections of [preview]. A new preview asks again. */
     var accepted by mutableStateOf(false)
+    /** Write the first message as a `/goal`. */
+    var goal by mutableStateOf(false)
     var result by mutableStateOf<HandoffResult?>(null)
     var busy by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
@@ -276,7 +278,8 @@ internal fun ColumnScope.StudioHandoffFlow(
                 state.busy = false
                 return@launch
             }
-            open(saved, result, codeStarter(changeName))
+            val starter = codeStarter(changeName)
+            open(saved, result, if (state.goal) asGoal(changeName, starter) else starter)
         }
     }
 
@@ -337,6 +340,8 @@ internal fun ColumnScope.StudioHandoffFlow(
                     "Opening it puts a message about correcting the plan in the composer, for you to send. The review task still blocks implementation."),
             )
         } else if (stage == HandoffStage.Preview && plan != null) {
+            // Above the files, which can be a long list.
+            if (plan.nonce != null) GoalChoice(state.goal, { state.goal = it }, enabled = !busy)
             HandoffReview(plan, repoName, state.newRepo, state.accepted, { state.accepted = it }, enabled = !busy)
         } else {
             if (state.supported == false) {
@@ -741,15 +746,31 @@ internal fun HandoffReview(
         add(Triple(PiIcons.History,
             plan.head?.take(10) ?: tr("空仓库的第一个提交", "first commit of the new repo"),
             tr("基于", "base")))
-        add(Triple(PiIcons.Checklist,
-            if (plan.board == "local") tr("项目的 Beads 看板：1 个史诗、2 个任务", "Project Beads board: 1 epic, 2 tasks")
-            else tr("个人 Beads 看板：1 个史诗、2 个任务", "Personal Beads board: 1 epic, 2 tasks"),
-            tr("将创建", "will create")))
+        add(Triple(PiIcons.Checklist, tr("Beads：1 个史诗、2 个任务", "Beads: 1 epic, 2 tasks"), when {
+            plan.createsBoard -> tr("新的项目看板", "new project board")
+            plan.board == "local" -> tr("项目看板", "project board")
+            else -> tr("个人看板", "personal board")
+        }))
     }
     PreviewGroup(rows)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PiIcon(PiIcons.Schedule, size = PiIconSize.Inline, tint = palette.muted)
         Text(tr("此预览在 $until 前有效。", "This preview is valid until $until."), style = PiType.caption, color = palette.muted)
+    }
+}
+
+/** Whether the first message, which the owner still sends, is written as a `/goal`. */
+@Composable
+internal fun GoalChoice(goal: Boolean, onGoal: (Boolean) -> Unit, enabled: Boolean) {
+    PiSectionHeader(tr("第一条消息", "First message"))
+    PiCard(Modifier.fillMaxWidth(), containerColor = PiSheetChromeMetrics.sheetCardBg, contentPadding = PaddingValues(0.dp)) {
+        PiSwitchRow(
+            title = tr("设为目标，做完为止", "Keep going until it’s done"),
+            supporting = tr("用 /goal 写这条消息。发送之前可以修改。", "Writes the message as a /goal. You can edit it before sending."),
+            checked = goal,
+            onCheckedChange = onGoal,
+            enabled = enabled,
+        )
     }
 }
 

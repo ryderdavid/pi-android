@@ -31,11 +31,13 @@ async function specs(cwd:string){
 }
 
 type Prepared={epic:string,local:boolean,repo:string}
-async function issues(config:Config,cwd:string,prepared?:Prepared){
+export async function issues(config:Config,cwd:string,prepared?:Prepared){
   if(prepared)cwd=prepared.repo
   const board=join(cwd,'.beads')
-  const local=(await lstat(board).catch(()=>null))?.isDirectory()===true
-  if(prepared&&prepared.local!==local)return null
+  const own=(await lstat(board).catch(()=>null))?.isDirectory()===true
+  // A project prepared on the personal board stays there when its repository gets its own board later.
+  if(prepared?.local&&!own)return null
+  const local=prepared?prepared.local:own
   const epic=prepared?.epic??config.projectEpics[basename(cwd)]
   if(!local && !epic)return null
   const args=['list','--readonly','--all','--json','--limit','120']

@@ -166,6 +166,22 @@ class StudioContinueStateTest {
         assertTrue("nothing was sent", ports.prompts.isEmpty())
     }
 
+    // handoff-board-and-goal: off unless chosen, and still only a draft
+    @Test fun theNoteCanBeAGoal() = runBlocking {
+        val ports = FakePorts()
+        val s = flow(ports, preset = "repo:reader", change = "add-dock")
+        s.load()
+        val plain = s.draft()!!
+        assertTrue(plain.startsWith("# Continue OpenSpec change: add-dock"))
+        assertTrue("Use this repository's own Beads board (bd). Create one if it has none" in plain)
+        s.goal = true
+        s.confirm()
+        val sent = ports.opened.single().second
+        assertTrue(sent, sent.startsWith("/goal ") && "add-dock" in sent.lineSequence().first())
+        assertTrue(sent.endsWith("\n\n" + plain))
+        assertTrue("nothing was sent", ports.prompts.isEmpty())
+    }
+
     // 5.2 prepared but not opened
     @Test fun aFailedSwitchIsReportedAsPreparedNotOpened() = runBlocking {
         val ports = FakePorts().apply { openResult = false }
