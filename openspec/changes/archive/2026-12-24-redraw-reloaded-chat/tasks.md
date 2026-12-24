@@ -2,5 +2,5 @@
 - [x] 1.2 Redraw on `session.reloaded` in the app (D3).
 - [x] 1.2b Remove a message an extension handled (D4), with reducer tests.
 - [x] 1.3 Check on a phone or emulator against a lab daemon with `pi-turn-lock`: take over a chat continued elsewhere, and after a stopped card tap.
-- [ ] 1.4 Run all checks, push and verify CI.
-- [ ] 1.5 With the owner's approval, roll out the daemon and install the app on the Fold8. Then drop the reopen hint from `pi-turn-lock`.
+- [x] 1.4 Run all checks, push and verify CI.
+- [x] 1.5 With the owner's approval, roll out the daemon and install the app on the Fold8. Then drop the reopen hint from `pi-turn-lock`.
