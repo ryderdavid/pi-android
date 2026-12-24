@@ -11,6 +11,9 @@ A project left with no rows leaves By project, except Scratch and the current pr
 ### D3. Attention
 Pinned chats are left out of Needs attention. Their rows show the same pill and text as they would there. A folded card shows the most urgent pill, or Replying. "Mark all read" covers only the chats listed under its own heading.
 
+### D4. Separators
+Separators in every session list run edge to edge. They were inset by 12 dp while the active row's tint was not, so the tint stuck out past them.
+
 ## Risks
 
 - A question from a pinned chat no longer sits above the other pins. Pins are few and at the top of the drawer, and the pill is filled.

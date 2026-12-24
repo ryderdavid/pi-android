@@ -1,7 +1,7 @@
 /* On the dock */
 .dock{background:var(--hi);border-radius:var(--dock-r) var(--dock-r) 0 0;box-shadow:var(--sh),inset 0 1px 0 var(--line)}
 .agent{position:relative;width:100%;min-height:60px;display:flex;align-items:center;gap:12px;padding:9px 16px 9px calc(26px + var(--char)*.66)}
-.agent::after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:1px;background:var(--line)}
+.agent::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--line)}
 .agent .cap{position:absolute;left:15px;bottom:0}
 .msg{display:block;white-space:nowrap;text-overflow:ellipsis}
 .new .msg,.ask .msg{color:var(--text)}.ask{min-height:68px;padding-top:6px;padding-bottom:6px}.ask .msg{line-height:18px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}

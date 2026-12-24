@@ -176,7 +176,7 @@ internal fun slimSegmentShape(position: PiCardGroupPosition, radius: Dp = SLIM_G
 
 /**
  * One row's share of a hairline-divided rounded container: rows placed one after another
- * ([PiCardGroupPosition.of]) read as a single card with a hairline border and inset dividers,
+ * ([PiCardGroupPosition.of]) read as a single card with a hairline border and full-width dividers,
  * while each row stays its own LazyColumn item. Pure drawing, no subcomposition.
  */
 internal fun Modifier.slimGroupSegment(
@@ -205,8 +205,8 @@ internal fun Modifier.slimGroupSegment(
             style = Stroke(width = sw),
         )
         if (!closedTop) {
-            val inset = SLIM_ROW_START.toPx()
-            drawLine(divider, Offset(inset, sw / 2), Offset(size.width - inset, sw / 2), sw)
+            // Edge to edge, like the active row's tint, so the two always end in the same place.
+            drawLine(divider, Offset(sw, sw / 2), Offset(size.width - sw, sw / 2), sw)
         }
     }
 
