@@ -152,5 +152,11 @@ class HostStateStore {
     /** 变更命令的应答是 `{…, state}`。 */
     fun offerReply(reply: JsonObject): Boolean = offer(reply["state"] as? JsonObject)
 
+    /**
+     * Takes [raw] whatever its number. For a state read again after a resync: the host may be another process,
+     * whose `(epoch, seq)` cannot be compared with the old one's (openspec follow-moved-session-events D2).
+     */
+    fun replace(raw: JsonObject) { _state.value = HostState(raw) }
+
     fun reset() { _state.value = null }
 }

@@ -205,8 +205,12 @@ class StudioApi internal constructor(
     /** Without [messages], only what is needed to attach. A daemon from before the parameter sends them anyway. */
     internal fun history(session: String, messages: Boolean = true) = execute(request("api","v1","sessions",session,"history",
         query = if (messages) emptyMap() else mapOf("messages" to "0")))
-    internal fun socket(session: String, cursor: Long) =
-        request("ws","v1","sessions",session,query=mapOf("afterSeq" to cursor.toString())).build()
+    /** [host] is the process [cursor] counts in, when known: a position never carries over to another one. */
+    internal fun socket(session: String, cursor: Long, host: String?) =
+        request("ws","v1","sessions",session,query=buildMap {
+            put("afterSeq",cursor.toString())
+            host?.let { put("host",it) }
+        }).build()
     /** Which Mac this is, for telling a file sent there from one kept elsewhere. */
     val host: String get() = root.host + ":" + root.port
 

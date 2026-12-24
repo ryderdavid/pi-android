@@ -98,6 +98,14 @@ class PiHostClient(
     }
 
     private fun onEvent(e: HostFrame.Evt) {
+        // `host.ready` is the first event of a host process. A chat that moved to another process counts from
+        // the start again, so its numbers are taken, not compared (openspec follow-moved-session-events D1).
+        if (e.name == "host.ready") {
+            lastSeq = e.seq
+            _epoch.value = e.epoch
+            emit(HostSignal.Event(e.seq, e.epoch, e.name, e.data))
+            return
+        }
         // 1. seq：在 epoch 过滤**之前**，丢掉的旧 epoch 事件也占序号。
         val expected = lastSeq + 1
         if (e.seq > expected && lastSeq > 0) emit(HostSignal.Resync("seq gap: $lastSeq -> ${e.seq}"))

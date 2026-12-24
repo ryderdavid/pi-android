@@ -62,7 +62,7 @@ test('rolling update keeps authenticated old SDK, shell, history and cursor, sta
   const snap=await (await fetch(next+'/api/v1/sessions/'+sessionId+'/history',{headers})).json() as any
   assert.equal(snap.state.sessionId,JSON.parse(opened.payload).data.sessionId)
   const second=attach(next,event.seq)
-  await second.wait(m=>m.kind==='caught_up')
+  assert.equal((await second.wait(m=>m.kind==='caught_up')).host,snap.host,'the relay names the process that holds the session')
   second.send({kind:'pty_input',tab,payload:'printf "resumed-%s\\n" "$ROLL_TEST"\r'})
   await second.wait(m=>m.kind==='pty_output'&&m.payload.includes('resumed-8642'))
   assert.ok(second.events.every(e=>!e.seq||e.seq>event.seq))

@@ -197,6 +197,12 @@ test('a newer daemon moves idle sessions onto itself and clients follow the same
   const idle=await open(old,await conversation(join(root,'reader')))
   const busy=await open(old,await conversation(join(root,'reader')))
   // A client stays attached to the idle one; an open terminal keeps the other from moving.
+  const first=(base:string,query:string)=>new Promise<any>(resolve=>{
+    const ws=new WebSocket(base.replace('http:','ws:')+'/ws/v1/sessions/'+idle.sessionId+'?'+query,{headers})
+    cleanup.push(()=>ws.terminate())
+    ws.on('message',raw=>{const m=JSON.parse(raw.toString());if(m.kind!=='pi_frame')resolve(m)})
+  })
+  const {host:process1}=await first(old,'afterSeq=0')
   const socket=new WebSocket(old.replace('http:','ws:')+'/ws/v1/sessions/'+idle.sessionId+'?afterSeq=0',{headers})
   const closed=new Promise<number>(resolve=>socket.on('close',code=>resolve(code)))
   const term=new WebSocket(old.replace('http:','ws:')+'/ws/v1/sessions/'+busy.sessionId+'?afterSeq=0',{headers})
@@ -214,6 +220,11 @@ test('a newer daemon moves idle sessions onto itself and clients follow the same
   assert.equal(await health(old),1,'the session with a terminal stayed')
   const moved=await (await fetch(next+'/api/v1/sessions/'+idle.sessionId+'/history',{headers})).json() as any
   assert.ok(moved.state.sessionFile,'the same ID answers on the newer daemon, with its conversation open')
+  // A phone that slept through the move: its position fits the new process, but was counted in the old one.
+  assert.ok(process1&&moved.host&&moved.host!==process1)
+  assert.equal((await first(next,'afterSeq=1&host='+process1)).kind,'resync_required')
+  assert.equal((await first(next,'afterSeq=1&host='+moved.host)).kind,'caught_up')
+  assert.equal((await first(next,'afterSeq=1')).kind,'caught_up','a client that does not say keeps the old behaviour')
   // Closing the terminal lets the second one move too.
   term.send(JSON.stringify({kind:'pty_close',tab}))
   for(let i=0;i<200&&await health(old)>0;i++)await new Promise(r=>setTimeout(r,100))
