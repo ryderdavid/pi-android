@@ -1,6 +1,6 @@
 ## Evidence
 
-On 2026-12-24 roll56 went live at 08:32:37. The affected chat was busy with the rollout, so it moved once idle: its new host process started at 08:35:38. The owner's screenshot, with a sent message and no activity, is from 08:35.
+On 2026-12-24 roll56 went live at 08:32:37. The affected chat ran the rollout and finished its reply at 08:33:57. Once idle it moved: its new host process started at 08:34:19. The owner's next message arrived at 08:34:57 and Pi worked on it until 08:35:44, while the owner's 08:35 screenshot shows the sent message and no activity.
 
 ## Decisions
 
