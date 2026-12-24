@@ -1,6 +1,7 @@
 package app.pi.ui.screens
 
 import app.pi.session.SessionSummary
+import app.pi.studio.attention.AttentionKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -134,16 +135,38 @@ class SessionsRecentViewTest {
                 activeFile = "a1.jsonl",
             ),
         )
-        val flat = flattenRecentSessions(partition.active)
-        val flatIds = ids(flat)
+        val pinned = resolvePinnedSessions(pinnedKeys, drawer)
+        val flatIds = ids(flattenRecentSessions(withoutPinned(partition.active, pinned)))
         // Archived rows (manual and auto > 30d) stay behind the bottom Archived row.
         assertFalse("a2" in flatIds)
         assertFalse("a3" in flatIds)
         assertEquals(setOf(archivedKey, key(appRows[2])), partition.reasons.keys)
-        // Pinned rows stay in the top Pinned section and, as By project shows them under their folder, in the list.
-        assertEquals(listOf(pinnedKey), resolvePinnedSessions(pinnedKeys, drawer).map { key(it.summary) })
-        assertTrue("v2" in flatIds)
-        assertEquals(listOf("a1", "v1", "w1", "s1", "v2"), flatIds)
+        // A pinned row is in the Pinned card and nowhere else.
+        assertEquals(listOf(pinnedKey), pinned.map { key(it.summary) })
+        assertEquals(listOf("a1", "v1", "w1", "s1"), flatIds)
+    }
+
+    @Test fun projectsKeepOnlyWhatIsNotPinned() {
+        fun shown(vararg rows: SessionSummary) = resolvePinnedSessions(rows.map(::key), drawer)
+        // Nothing pinned: the very same groups.
+        assertTrue(withoutPinned(drawer, emptyList()) === drawer)
+        // A folder whose chats are all pinned goes; Scratch and the current project keep their header.
+        val groups = withoutPinned(drawer, shown(*voiceRows.toTypedArray(), *scratchRows.toTypedArray(), *appRows.toTypedArray()))
+        assertEquals(listOf("Scratch", "pi-android", "fix"), groups.map { it.label })
+        assertEquals(listOf(0, 0, 1), groups.map { it.rows.size })
+        // A fork whose parent moved up stands on its own.
+        val fork = withoutPinned(drawer, shown(appRows[0])).single { it.current }.rows.first()
+        assertEquals("a2" to 0, fork.id to fork.depth)
+        // A pin that is not shown, such as one outside the Current filter, hides nothing.
+        val hidden = resolvePinnedSessions(listOf(key(voiceRows[0])), visibleSessionGroups(drawer, currentProjectOnly = true))
+        assertTrue("v1" in ids(flattenRecentSessions(withoutPinned(drawer, hidden))))
+    }
+
+    @Test fun foldedPinnedHeaderShowsTheMostUrgent() {
+        assertEquals(null, pinnedHeaderChip(emptyList(), running = false))
+        assertEquals(SlimRowChip.Replying, pinnedHeaderChip(listOf(AttentionKind.Done), running = true))
+        assertEquals(SlimRowChip.Attention(AttentionKind.Question), pinnedHeaderChip(listOf(AttentionKind.Done, AttentionKind.Question), running = true))
+        assertEquals(SlimRowChip.Attention(AttentionKind.Failed), pinnedHeaderChip(listOf(AttentionKind.Done, AttentionKind.Failed), running = false))
     }
 
     @Test fun pinnedRowOfARolledUpFolderOnlyShowsInPinned() {

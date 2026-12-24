@@ -335,14 +335,19 @@ fun SessionsScreen(
     }
     val activeVisibleGroups = remember(archivePartition, currentProjectOnly) {
         visibleSessionGroups(archivePartition.active, currentProjectOnly)
-    }
-    val activeVisibleRowCount = remember(activeVisibleGroups) { activeVisibleGroups.sumOf { it.rows.size } }
+    }.let { groups -> remember(groups, pinnedEntries) { withoutPinned(groups, pinnedEntries) } }
+    val activeVisibleRowCount = remember(activeVisibleGroups, pinnedEntries) { activeVisibleGroups.sumOf { it.rows.size } + pinnedEntries.size }
     val archivedFooter = remember(archivePartition) { archivedFooterCounts(archivePartition) }
     // Recent / By project (D8), persisted beside the archive state.
     val viewMode = ArchivedSessionsStore.drawerViewMode
     val recentRows = remember(activeVisibleGroups) { flattenRecentSessions(activeVisibleGroups) }
     // Chats that need the owner (openspec chat-attention), with the drawer's own row where it has one.
-    val attentionShown = StudioAttention.shown
+    // A pinned chat shows what it needs in the Pinned card instead (openspec sessions-drawer-pinned-card D3).
+    val attentionAll = StudioAttention.shown
+    val attentionShown = remember(attentionAll, pinnedEntries) {
+        val inPinned = pinnedEntries.mapTo(HashSet()) { sessionRecordKey(it.summary.file.absolutePath) }
+        attentionAll.filterNot { it.id in inPinned }
+    }
     val attentionRows = remember(attentionShown, allGroups) {
         val known = HashMap<String, Pair<SessionSummary, SessionGroup>>()
         if (attentionShown.isNotEmpty()) for (g in allGroups) for (r in g.rows) known.putIfAbsent(sessionRecordKey(r.file.path), r to g)
@@ -703,12 +708,12 @@ fun SessionsScreen(
                                     }
                                     if (pinnedEntries.isNotEmpty()) {
                                         item(key = "pinned-section", contentType = "pinned_section") {
-                                            PinnedSessionsSection(
+                                            PinnedSessionsCard(
                                                 entries = pinnedEntries,
                                                 activeFile = activeFile,
                                                 activeTurnRunning = activeRunning,
                                                 runningSessionKeys = runningSessionKeys,
-                                                pinnedKeys = pinnedKeySet,
+                                                attention = attentionAll,
                                                 showPath = list.showPath,
                                                 collapsed = pinnedCollapsed,
                                                 onToggle = {
@@ -731,7 +736,7 @@ fun SessionsScreen(
                                     }
                                     if (viewMode == DrawerViewMode.Recent) {
                                         // Flat Recent view (D8): no folder headers; every row carries its project chip.
-                                        if (recentRows.isEmpty()) {
+                                        if (recentRows.isEmpty() && pinnedEntries.isEmpty()) {
                                             item(key = "recent-empty", contentType = "recent_empty") {
                                                 Text(
                                                     tr("没有可显示的会话", "No sessions to show"),
@@ -824,7 +829,9 @@ fun SessionsScreen(
                                                         .padding(horizontal = 16.dp, vertical = 14.dp),
                                                 ) {
                                                     Text(
-                                                        if (onNewInGroup != null) {
+                                                        if (pinnedEntries.any { it.group.cwd == group.cwd }) {
+                                                            tr("这个项目的会话都已置顶", "This project's chats are pinned above")
+                                                        } else if (onNewInGroup != null) {
                                                             tr("这个项目还没有会话，点上方的 + 开始新对话", "No sessions in this project yet — tap + above to start one")
                                                         } else {
                                                             tr("这个项目还没有会话，点下方的 + 开始新对话", "No sessions in this project yet — tap + below to start one")
@@ -1103,9 +1110,9 @@ fun SessionsScreen(
                         icon = if (actingPinned) PiIcons.PinOff else PiIcons.Pin,
                         label = if (actingPinned) tr("取消置顶", "Unpin") else tr("置顶到顶部", "Pin to top"),
                         subtitle = if (actingPinned) {
-                            tr("从顶部置顶区移除，仍保留在所属项目中", "Remove from the top Pinned section; stays in its project")
+                            tr("移出置顶，回到会话列表", "Move back to the list below")
                         } else {
-                            tr("固定到会话列表最上方，方便快速切换", "Keep at the top of the Sessions drawer for quick access")
+                            tr("移到会话列表最上方的置顶区", "Move to Pinned at the top of the drawer")
                         },
                         destructive = false,
                     ) {
@@ -1507,11 +1514,13 @@ internal fun DrawerSessionRow(
     onTrailing: () -> Unit,
     modifier: Modifier = Modifier,
     tree: Boolean = false,
+    /** Inside a card that brings its own margins, such as Pinned. */
+    contained: Boolean = false,
     /** Inside a project folder: the folder guide rail's color (null outside folders). */
     folderRail: Color? = null,
     /** The last row of its folder, where the rail stops at the card's bottom edge. */
     folderRailLast: Boolean = false,
-    /** What the chat asked or last said; only the attention section shows it. */
+    /** What the chat asked or last said; the attention section and the Pinned card show it. */
     note: String? = null,
     attention: AttentionKind? = StudioAttention.shown.firstOrNull { it.id == sessionRecordKey(summary.file.path) }?.kind,
 ) {
@@ -1521,10 +1530,13 @@ internal fun DrawerSessionRow(
         modifier = modifier
             .fillMaxWidth()
             .then(if (folderRail != null) Modifier.sessionFolderRail(folderRail, folderRailLast) else Modifier)
-            .padding(
-                start = if (folderRail != null) SESSION_FOLDER_CARD_START else PiSettingsMetrics.pageHorizontal,
-                end = PiSettingsMetrics.pageHorizontal,
-                bottom = if (closesCard) 8.dp else 0.dp,
+            .then(
+                if (contained) Modifier
+                else Modifier.padding(
+                    start = if (folderRail != null) SESSION_FOLDER_CARD_START else PiSettingsMetrics.pageHorizontal,
+                    end = PiSettingsMetrics.pageHorizontal,
+                    bottom = if (closesCard) 8.dp else 0.dp,
+                ),
             ),
     ) {
         SlimSessionRow(
@@ -1547,142 +1559,13 @@ internal fun DrawerSessionRow(
             onTrailing = onTrailing,
             position = position,
             active = active,
-            // The Pinned section itself says the row is pinned.
+            // The Pinned card itself says the row is pinned.
             pinned = pinned && context != SlimRowContext.Pinned,
             named = !summary.name.isNullOrBlank(),
             tree = if (tree) SlimRowTree(summary.depth, summary.isLast, summary.ancestorContinues) else null,
             detail = if (showPath) summary.pathShort else null,
             note = note,
         )
-    }
-}
-
-/**
- * The collapsible Pinned section at the very top of the drawer (openspec
- * sessions-drawer-pinned-section): a header, then slim 2-line rows in one hairline-divided card
- * beside a guide rail, each with its project chip, Active/Replying chip and a trailing `×` unpin.
- */
-@Composable
-private fun PinnedSessionsSection(
-    entries: List<PinnedSessionEntry>,
-    activeFile: String?,
-    activeTurnRunning: Boolean,
-    runningSessionKeys: Set<String>,
-    pinnedKeys: Set<String>,
-    showPath: Boolean,
-    collapsed: Boolean,
-    onToggle: () -> Unit,
-    onOpen: (PinnedSessionEntry, Boolean) -> Unit,
-    onLongPress: (PinnedSessionEntry) -> Unit,
-    onUnpin: (PinnedSessionEntry) -> Unit,
-) {
-    val angle by animateFloatAsState(if (collapsed) 0f else 90f, PiMotion.tweenQuick(), label = "pinned-chevron")
-    val palette = PiTheme.palette
-    val accent = palette.accent
-    val isDark = PiTheme.isDark
-    val hasActive = entries.any { e -> e.summary.isCurrent || (activeFile != null && e.summary.file.name == activeFile) }
-    val railColor = if (hasActive) {
-        accent.copy(alpha = if (isDark) 0.36f else 0.28f)
-    } else {
-        palette.borderMuted.copy(alpha = if (isDark) 0.55f else 0.65f)
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = if (collapsed) 4.dp else 6.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = PiSettingsMetrics.pageHorizontal)
-                .padding(bottom = 6.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .piClickable(
-                    onClickLabel = if (collapsed) tr("展开置顶", "Expand pinned") else tr("收起置顶", "Collapse pinned"),
-                    pressedScale = PiMotion.pressScaleSubtle,
-                    haptic = PiHaptic.Tick,
-                    onClick = onToggle,
-                )
-                .padding(horizontal = 4.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(
-                        if (hasActive) {
-                            accent.copy(alpha = if (isDark) 0.18f else 0.12f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                PiIcon(
-                    icon = PiIcons.Pin,
-                    size = PiIconSize.Inline,
-                    tint = if (hasActive) accent else palette.muted,
-                    contentDescription = null,
-                )
-            }
-            Text(
-                text = tr("置顶会话", "Pinned"),
-                modifier = Modifier.weight(1f),
-                style = PiType.rowTitle.copy(
-                    fontSize = 13.5.sp,
-                    fontWeight = if (hasActive) FontWeight.SemiBold else FontWeight.Medium,
-                ),
-                color = if (hasActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = "${entries.size}",
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f))
-                    .padding(horizontal = 7.dp, vertical = 1.5.dp),
-                style = PiType.monoSmall.copy(fontFeatureSettings = "tnum"),
-                color = palette.muted,
-                maxLines = 1,
-            )
-            PiIcon(
-                icon = PiIcons.ChevronRight,
-                modifier = Modifier.graphicsLayer { rotationZ = angle },
-                size = PiIconSize.Inline,
-                tint = palette.muted,
-                contentDescription = null,
-            )
-        }
-        if (!collapsed) {
-            Column(Modifier.fillMaxWidth()) {
-                entries.forEachIndexed { index, entry ->
-                    val summary = entry.summary
-                    val key = summary.file.absolutePath
-                    val isActive = summary.isCurrent || (activeFile != null && summary.file.name == activeFile)
-                    DrawerSessionRow(
-                        summary = summary,
-                        context = SlimRowContext.Pinned,
-                        position = PiCardGroupPosition.of(index, entries.size),
-                        active = isActive,
-                        running = (isActive && activeTurnRunning) || key in runningSessionKeys,
-                        pinned = sessionRecordKey(key) in pinnedKeys,
-                        project = SlimRowProject(entry.group.label, entry.group.scratch, !entry.group.available),
-                        forkedFrom = null,
-                        archiveLabel = null,
-                        showPath = showPath,
-                        folderRail = railColor,
-                        folderRailLast = index == entries.lastIndex,
-                        onOpen = { onOpen(entry, isActive) },
-                        onLongPress = { onLongPress(entry) },
-                        onTrailing = { onUnpin(entry) },
-                    )
-                }
-            }
-        }
     }
 }
 
