@@ -38,11 +38,15 @@ The daemon SHALL record for each chat it runs whether it asked something, failed
 - **THEN** its unread reply, failure or ended question is cleared on every device
 
 ### Requirement: Chats that need attention stand out
-The Sessions drawer SHALL list chats that need the owner, failed or have a new reply in a section on top, most urgent first, and SHALL mark their rows in every list. The chat's Sessions button SHALL show their number.
+The Sessions drawer SHALL list chats that need the owner, failed or have a new reply in a section on top, most urgent first, and SHALL mark their rows in every list. A pinned chat SHALL instead show its status and text in the Pinned card. The chat's Sessions button SHALL show their number.
 
 #### Scenario: Folded project
 - **WHEN** a chat in a folded project asks something
 - **THEN** it is visible at the top of the drawer without unfolding the project
+
+#### Scenario: Pinned chat
+- **WHEN** a pinned chat asks something
+- **THEN** its row in the Pinned card shows the status and the question, and the header shows the status while the card is folded
 
 #### Scenario: Nothing waiting
 - **WHEN** no chat needs attention
