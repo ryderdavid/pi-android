@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.pi.i18n.tr
 import app.pi.studio.attention.AttentionKind
 import app.pi.studio.attention.ChatAttention
@@ -112,7 +111,7 @@ internal fun PinnedSessionsCard(
             PiIcon(icon = PiIcons.Pin, size = PiIconSize.Inline, tint = palette.muted, contentDescription = null)
             Text(
                 text = tr("置顶会话", "Pinned"),
-                style = PiType.rowTitle.copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
+                style = PiType.body.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
             )
