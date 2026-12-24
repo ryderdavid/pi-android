@@ -341,6 +341,8 @@ The API address must be `http://127.0.0.1:<port>`; the web address is the one op
 
 **Artwork** is private and never part of the app or this repository. `DIR` holds a PNG or WebP spritesheet and `artwork.json`: `{"sheet":"name.png","cell":{"width":192,"height":208},"poses":{"idle":{"frames":[[column,row,milliseconds]],"loop":true,"still":0}}}`. The poses are `idle` (required), `greet`, `work`, `ask`, `done` and `sad`; a missing one shows `idle`. `still` is the frame shown while Android's animations are off. One artwork pixel is drawn on one screen pixel. Without artwork there is a neutral icon.
 
+Released 2026-12-24: `com.pi.remote-daemon.roll56` on 4206 runs `releases/b9c23ac98480` (backup `config.before56.json`), with the artwork installed. No app build has been released with it yet, and the A35 run is open (`pia-9co.3`).
+
 **Limits.** One agent. Tested with Rakazo 0.41.0; any other release is named as untested on his page, because the daemon uses the connection of Rakazo's own apps, which is not a public API. All of it is in `src/rakazo.ts`. Approvals offer only yes and no to the action shown: "Always allow" is left to Rakazo, and so are passwords, codes, forms, files and his computer. No voice and no attachments. Alerts need the app running in the background, and battery saving can delay them. The hours he may interrupt are read from a sentence about proactive messages "between HH:MM and HH:MM" in his instructions; nothing enforces them.
 
 **When something is wrong**
