@@ -3,5 +3,5 @@
 - [x] 1.3 The ten cards from shared parts, in the catalog and the gallery
 - [x] 1.4 Teach the agent, within the room he has
 - [x] 1.5 Live test with real taps; compare with the board; `check-ui-consistency` and the other guards
-- [ ] 1.6 Release build, CI
-- [ ] 1.7 Install on the Fold and release the daemon with the owner's approval
+- [x] 1.6 Release build, CI
+- [x] 1.7 Install on the Fold and release the daemon with the owner's approval
