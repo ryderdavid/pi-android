@@ -33,6 +33,8 @@ class StudioControlTest {
         assertEquals("/Users/me/Code/reader/.worktrees/add-library", plan.destination)
         assertEquals("4b825dc642cb6eb9a060e54bf8d69288fbee4904", plan.head)
         assertEquals("local", plan.board)
+        assertFalse("a Mac that does not say so creates none", plan.createsBoard)
+        assertTrue(StudioControlJson.preview(json(complete.replace("\"board\":\"local\"", "\"board\":\"local\",\"createsBoard\":true")), now)!!.createsBoard)
         assertEquals(now + StudioControlJson.PREVIEW_LIFETIME_MS, plan.expiresAtMs)
         assertEquals(HandoffArtifact("openspec/changes/add-library/proposal.md", "# Library"), plan.artifacts.first())
         assertEquals(listOf(HandoffCorrection("repo", "/Users/me/Code/reader", "reader", false),

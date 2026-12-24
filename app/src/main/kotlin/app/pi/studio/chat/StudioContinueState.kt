@@ -40,6 +40,8 @@ internal class StudioContinueState(
     var preview by mutableStateOf<ContinuePreview?>(null)
     var result by mutableStateOf<ContinueResult?>(null)
     var note by mutableStateOf("")
+    /** Write the note as a `/goal`. */
+    var goal by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
         private set
@@ -110,7 +112,13 @@ internal class StudioContinueState(
         }
     }
 
-    fun draft(): String? = preview?.let { StudioContinueJson.draft(it, note) }
+    fun draft(): String? = preview?.let(::draftFor)
+
+    private fun draftFor(plan: ContinuePreview): String {
+        val text = StudioContinueJson.draft(plan, note).trimEnd() + "\n\n## Tracking\n\n" +
+            "- Use this repository's own Beads board (bd). Create one if it has none; do not use the personal board.\n"
+        return if (goal) asGoal(plan.change, text) else text
+    }
 
     /**
      * One confirmation. A second tap while one runs does nothing. After a lost response, tapping
@@ -132,7 +140,7 @@ internal class StudioContinueState(
             return@guarded
         }
         stage = ContinueStage.Opening
-        val opened = try { ports.open(confirmed, StudioContinueJson.draft(plan, note)) } catch (e: Exception) {
+        val opened = try { ports.open(confirmed, draftFor(plan)) } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             false
         }

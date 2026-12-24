@@ -26,6 +26,8 @@ internal data class HandoffPreview(
     val head: String?,
     /** "local" (the repository's own Beads board) or "personal". */
     val board: String,
+    /** The repository has no board yet; creating the change gives it one. */
+    val createsBoard: Boolean,
     val diagnostics: List<HandoffDiagnostic>,
     val corrections: List<HandoffCorrection>,
     /** The planning files, exactly as they will be written. */
@@ -102,6 +104,7 @@ internal object StudioControlJson {
             destination = obj.string("destination")?.takeIf { it.isNotBlank() } ?: return null,
             head = obj.string("head")?.takeIf { it.isNotBlank() },
             board = obj.string("board") ?: "personal",
+            createsBoard = (obj["createsBoard"] as? JsonPrimitive)?.booleanOrNull == true,
             diagnostics = diagnostics,
             corrections = corrections,
             artifacts = artifacts,

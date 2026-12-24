@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
-import { lstat, mkdir, realpath, writeFile, readFile, readdir, rename, unlink, rmdir } from 'node:fs/promises'
+import { lstat, mkdir, realpath, writeFile, readFile, readdir, rename, rm, unlink, rmdir } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
@@ -26,6 +26,7 @@ export const planSchema=z.object({
   autoStartGoalLoop:z.literal(false)
 }).strict()
 type Input=z.infer<typeof planSchema>
+/** `local`: the repository already has its own Beads board. Otherwise setup creates one. */
 type Plan={repo:string,head:string|null,local:boolean,input:Input,nonce:string,hash:string,artifacts:Artifact[],corrections:Correction[],expires:number}
 const fail=(statusCode:number)=>Object.assign(new Error('Could not prepare project'),{statusCode})
 
@@ -145,6 +146,31 @@ async function destination(config:Config,input:Input){
   return {repo,head:await git(repo,'rev-parse','--verify','HEAD'),local:!!(await lstat(board).catch(()=>null))}
 }
 
+/** Issue prefix for a new board: initials of a name with several words, else the start of the name. */
+export function boardPrefix(repo:string){
+  const words=repo.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+  const short=words.length>1?words.map(w=>w[0]).join(''):words[0]??''
+  const prefix=short.replace(/^[0-9]+/,'').slice(0,8)
+  return prefix.length>1?prefix:'proj'
+}
+/**
+ * Gives the repository its own Beads board. `bd init` in the checkout would commit to its current branch,
+ * with whatever is staged, so the board is made where bd finds no repository and moved in when complete.
+ * No remote is configured: nothing leaves this Mac.
+ */
+async function createBoard(repo:string,parent:string,env:NodeJS.ProcessEnv){
+  const board=join(repo,'.beads')
+  const temp=join(parent,'.board-'+randomUUID())
+  await mkdir(temp,{mode:0o700})
+  try {
+    await run('bd',['init','--non-interactive','--quiet','--skip-agents','--skip-hooks','--role','maintainer',
+      '--prefix',boardPrefix(basename(repo))],{cwd:temp,timeout:60000,env:{...env,GIT_CEILING_DIRECTORIES:parent}})
+    await exactDir(join(temp,'.beads'))
+    await missing(board)
+    await rename(join(temp,'.beads'),board)
+  } finally { await rm(temp,{recursive:true,force:true}) }
+}
+
 async function prepare(config:Config,plan:Plan) {
   const {targetRepo,targetMode,branchOrWorktree:name}=plan.input
   const {repo,head,local}=await destination(config,plan.input)
@@ -158,8 +184,7 @@ async function prepare(config:Config,plan:Plan) {
   const issued:string[]=[]
   const env={...process.env}
   delete env.BEADS_DIR
-  if(local)env.BEADS_DIR=join(repo,'.beads')
-  const bd=(...args:string[])=>run(local?'bd':'bdg',args,{cwd:repo,timeout:30000,env})
+  const bd=(...args:string[])=>run('bd',args,{cwd:repo,timeout:30000,env:{...env,BEADS_DIR:join(repo,'.beads')}})
   async function create(...args:string[]){
     const {stdout}=await bd('create','--silent',...args)
     const id=stdout.trim()
@@ -202,18 +227,18 @@ async function prepare(config:Config,plan:Plan) {
       await writeFile(path,body,{flag:'wx',mode:0o600})
       files.set(path,body)
     }
+    if(!local)await createBoard(repo,parent,env)
     const parentId=await create('--type=epic','--title='+targetRepo+' · '+name,'--description=Review '+change)
     const review=await create('--type=task','--title=Confirm '+name+' requirements and acceptance evidence','--parent='+parentId)
     const implementation=await create('--type=task','--title=Implement approved scope in '+branch,'--parent='+parentId)
     await bd('dep','add',implementation,'--blocked-by',review)
-    const board=local?'bd':'bdg'
     for(const {path:file,body} of plan.artifacts) {
-      const tracking=file==='tasks.md'?'\n## Execution tracking\n\nUse '+board+' for epic '+parentId+
+      const tracking=file==='tasks.md'?'\n## Execution tracking\n\nUse the repository\'s own Beads board (bd) for epic '+parentId+
         '. Review '+review+' blocks implementation '+implementation+'. Preparation alone does not authorize execution.\n':''
       await save(file,body+tracking)
     }
-    await save('handoff.json',JSON.stringify({parentId,review,implementation,board,base,branch})+'\n')
-    const item={id:workspaceId,epic:parentId,local,checkout:await checkoutId(cwd)}
+    await save('handoff.json',JSON.stringify({parentId,review,implementation,board:'bd',base,branch})+'\n')
+    const item={id:workspaceId,epic:parentId,local:true,checkout:await checkoutId(cwd)}
     const dir=join(config.agentDir,'studio-projects')
     await mkdir(dir,{recursive:true,mode:0o700})
     const temp=join(dir,randomUUID())
@@ -256,7 +281,7 @@ export function registerHandoff(app:FastifyInstance,config:Config,lookup:(id:str
     const folder='openspec/changes/'+input.branchOrWorktree+'/'
     const preview={planning:diagnostics.length?'blocked':'complete',diagnostics,corrections,
       artifacts:artifacts.map(a=>({path:folder+a.path,body:a.body})),
-      head:target.head,board:target.local?'local':'personal',
+      head:target.head,board:'local',createsBoard:!target.local,
       destination:join(target.repo,'.worktrees',input.branchOrWorktree),branch:'feat/'+input.branchOrWorktree}
     if(diagnostics.length)return {...preview,nonce:null}
     const nonce=randomUUID()

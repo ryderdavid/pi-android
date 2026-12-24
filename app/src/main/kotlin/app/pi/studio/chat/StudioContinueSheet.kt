@@ -245,6 +245,7 @@ private fun PreviewBody(s: StudioContinueState, p: ContinuePreview) {
         placeholder = tr("例如：先做布局", "For example: start with the layout"),
         enabled = !s.busy,
     )
+    GoalChoice(s.goal, { s.goal = it }, enabled = !s.busy)
 }
 
 /** Lets screens outside this package ask whether the Continue action applies. */
