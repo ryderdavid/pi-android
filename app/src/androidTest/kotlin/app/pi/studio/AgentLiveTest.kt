@@ -1,0 +1,290 @@
+package app.pi.studio
+
+import android.app.NotificationManager
+import android.graphics.Bitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.pi.MainActivity
+import app.pi.studio.agent.AgentPose
+import app.pi.studio.agent.AgentRules
+import app.pi.studio.agent.AgentStore
+import app.pi.ui.NavRequest
+import app.pi.ui.PiSessionViewModel
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * openspec add-agent-chat with real taps, against `LAB_AGENT=1 node pi-remote-daemon/scripts/idea-lab.ts 4299`.
+ * Opt-in (`-e agentLab yes`), after pairing with StudioPairingTest. `adb reverse` ports 4299 and 4300.
+ */
+@RunWith(AndroidJUnit4::class)
+class AgentLiveTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private lateinit var scenario: ActivityScenario<MainActivity>
+    private lateinit var vm: PiSessionViewModel
+    private val target get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun lab(word: String): JSONObject {
+        val c = URL("http://127.0.0.1:4300/$word").openConnection() as HttpURLConnection
+        return c.inputStream.bufferedReader().readText().let { JSONObject(it) }.also { c.disconnect() }
+    }
+    private fun until(what: String, ms: Long = 20_000, test: () -> Boolean) = try {
+        compose.waitUntil(ms) { test() }
+    } catch (e: Throwable) {
+        shot("agent-failed"); throw AssertionError("Never: $what. view=${AgentStore.view} outbox=${AgentStore.outbox}", e)
+    }
+    private fun there(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    private fun says(text: String) = compose.onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    private fun plate() = compose.onAllNodes(hasTestTag("agent-plate"), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()
+        ?.children?.firstOrNull()?.config?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
+    private fun pose() = AgentRules.pose(AgentStore.view, AgentStore.heard)
+    private fun input() = compose.onNodeWithTag("agent-input")
+    private fun shot(name: String) {
+        repeat(4) { compose.waitForIdle(); Thread.sleep(200) } // Compose draws only while the test waits for it.
+        val i = InstrumentationRegistry.getInstrumentation()
+        File(i.targetContext.filesDir, "$name.png").outputStream().use { i.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+    private fun back() { InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK) }
+    private fun hideKeyboard() {
+        scenario.onActivity { androidx.core.view.WindowCompat.getInsetsController(it.window, it.window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime()) }
+        Thread.sleep(500); compose.waitForIdle()
+    }
+    private fun sessions() { scenario.onActivity { vm.requestNav(NavRequest.SessionList) }; until("agent in Sessions") { there("agent-session") } }
+    private fun open() { sessions(); compose.onNodeWithTag("agent-session").performClick(); until("agent chat") { there("agent-screen") && AgentStore.view?.link == "live" } }
+    private fun notices() = target.getSystemService(NotificationManager::class.java).activeNotifications.filter { it.tag?.startsWith("chat:agent:") == true }
+
+    @Before fun start() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("agentLab") == "yes")
+        InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(target.packageName, "android.permission.POST_NOTIFICATIONS")
+        lab("reset")
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario.onActivity { vm = ViewModelProvider(it)[PiSessionViewModel::class.java] }
+        until("the agent is known", 90_000) { AgentStore.summary?.link == "live" }
+        // What an earlier test left is brought back once the Mac is known, as it should be.
+        scenario.onActivity { AgentStore.edit(""); AgentStore.outbox.forEach { o -> AgentStore.discard(o.id) } }
+    }
+    @After fun end() { if (::scenario.isInitialized) { lab("reset"); runCatching { scenario.close() } } } // A tapped notification brings the activity forward itself, which the scenario does not expect.
+
+    @Test fun heSpeaksFirst_isAnnouncedOnce_andReadingClearsIt() {
+        lab("greet")
+        until("one notification") { notices().size == 1 }
+        sessions()
+        compose.onNodeWithTag("agent-session").assertTextContains("Test Agent")
+        assertTrue(says("A seat opened up"))
+        shot("agent-sessions")
+        compose.onNodeWithTag("agent-session").performClick()
+        until("message") { there("agent-screen") && says("A seat opened up") }
+        until("read here") { notices().isEmpty() && AgentStore.summary?.attention == null }
+        assertFalse("read in Rakazo", lab("state").getBoolean("unread"))
+        lab("ask")
+        until("options") { there("agent-option:c1") }
+        assertEquals(AgentPose.Ask, pose())
+        Thread.sleep(1500)
+        assertEquals("nothing is announced for what is on screen", 0, notices().size)
+        shot("agent-chat")
+        // A waiting card stays wanted after its chat was read.
+        scenario.onActivity { vm.requestNav(NavRequest.Chat) }
+        until("still wanted") { !there("agent-screen") && AgentStore.summary?.attention?.kind == "question" }
+        assertEquals("seen once is not announced again", 0, notices().size)
+        lab("approve")
+        until("the next one is announced") { notices().size == 1 }
+        // Tapping the notification opens his chat.
+        notices().single().notification.contentIntent.send()
+        until("opened from the notification") { there("agent-screen") }
+    }
+
+    @Test fun aChoiceIsRecordedOnce() {
+        open(); lab("ask")
+        until("options") { there("agent-option:c2") }
+        compose.onNodeWithTag("agent-option:c2").performClick()
+        until("recorded") { lab("state").getJSONArray("applied").length() == 1 && AgentStore.view?.mood != "needs_you" }
+        for (option in listOf("c1", "c2", "c3")) compose.onNodeWithTag("agent-option:$option").assertIsNotEnabled()
+        shot("agent-answered")
+    }
+
+    @Test fun anApprovalAppliesOnlyToWhatIsShown() {
+        open(); lab("approve")
+        until("card") { there("agent-approve") }
+        assertTrue(says("ana@example.test") && says("January planning"))
+        assertFalse("nothing reaches past this action", says("Always"))
+        shot("agent-ask")
+        lab("change") // The phone still shows the earlier one.
+        compose.onNodeWithTag("agent-approve").performClick()
+        until("told that it changed or shown the new one") { lab("state").getJSONArray("applied").length() == 0 && there("agent-approve") }
+        Thread.sleep(800)
+        assertEquals(0, lab("state").getJSONArray("applied").length())
+        compose.onNodeWithTag("agent-refuse").performClick()
+        until("refused") { says("Nothing was done") }
+        assertEquals("deny", lab("state").getJSONArray("applied").getJSONObject(0).getString("answer"))
+        assertFalse(there("agent-approve"))
+    }
+
+    @Test fun aMessageWrittenOfflineIsSentOnceWhenTheConnectionReturns() {
+        open(); lab("down")
+        until("trouble in words") { plate()?.startsWith("Can’t reach") == true }
+        assertEquals(AgentPose.Sad, pose())
+        input().performTextInput("Tell her yes, 6 to midnight")
+        compose.onNodeWithTag("agent-send").performClick()
+        until("marked as not sent") { there("agent-unsent") }
+        hideKeyboard()
+        shot("agent-offline")
+        assertEquals(0, lab("state").getJSONArray("sent").length())
+        // It survives the app going away.
+        scenario.recreate()
+        until("still there") { there("agent-unsent") }
+        lab("up")
+        until("sent", 40_000) { lab("state").getJSONArray("sent").length() == 1 && !there("agent-outgoing") }
+        assertEquals("Tell her yes, 6 to midnight", lab("state").getJSONArray("sent").getString(0))
+        lab("reply"); until("answered") { says("Dropped it") }
+    }
+
+    @Test fun workIsVisibleAndCanBeStopped() {
+        open()
+        input().performTextInput("Is anything in the way on Sunday?")
+        shot("agent-typing")
+        compose.onNodeWithTag("agent-send").performClick()
+        until("sent") { lab("state").getJSONArray("sent").length() == 1 }
+        hideKeyboard()
+        lab("work"); until("in words") { plate() == "Checking three calendars" }
+        assertEquals(AgentPose.Work, pose())
+        lab("say"); until("as it is written") { says("and the forecast.") }
+        shot("agent-working")
+        compose.onNodeWithTag("agent-stop").performClick()
+        until("says it stopped") { there("agent-note:stopped") }
+        assertEquals("cancelled", lab("state").getJSONArray("runs").getString(0))
+        lab("long"); until("long work") { pose() == AgentPose.Work }
+        lab("finish"); until("celebrates") { pose() == AgentPose.Done && says("Nothing is in the way") }
+        lab("fail"); until("failure") { there("agent-note:failed") }
+    }
+
+    @Test fun hisPageOpensAndTheConversationComesBackAsItWas() {
+        lab("many"); open()
+        until("history") { says("Earlier message 120") }
+        repeat(12) { compose.onNodeWithTag("agent-feed").performTouchInput { swipeDown(startY = centerY * 0.8f, endY = bottom - 10f) } }
+        until("older pages") { (AgentStore.history.messages.firstOrNull()?.seq ?: 99.0) < 60.0 }
+        val order = AgentStore.history.messages.map { it.seq }
+        assertEquals(order.sorted().distinct(), order)
+        compose.waitForIdle()
+        fun visible() = compose.onAllNodes(SemanticsMatcher("message") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("agent-message:") == true }).fetchSemanticsNodes()
+            .associate { it.config[SemanticsProperties.TestTag] to it.boundsInRoot.top }
+        input().performTextInput("a draft")
+        hideKeyboard(); Thread.sleep(800)
+        val before = visible(); assertTrue(before.isNotEmpty())
+        lab("approve")
+        Thread.sleep(1200)
+        assertEquals("a new message does not move what is being read", before, visible().filterKeys { it in before })
+        compose.onNodeWithTag("agent-who").performClick()
+        until("page") { there("agent-need") && says("What he knows") && says("1 note") }
+        for (row in listOf("check-ins", "work", "notes", "files", "computer", "approvals", "hours")) assertTrue(row, there("agent-row:$row"))
+        assertTrue(says("1 thing") && says("1 file") && says("Asleep") && says("Always asks") && says("9:00 AM to 9:30 PM") && says("doesn’t enforce"))
+        assertFalse(there("agent-untested"))
+        shot("agent-page")
+        back()
+        until("back") { !there("agent-page") }
+        compose.waitForIdle()
+        assertEquals(before, visible().filterKeys { it in before })
+        input().assertTextContains("a draft")
+        // From his page straight to the card that waits.
+        compose.onNodeWithTag("agent-who").performClick(); until("page") { there("agent-need") }
+        compose.onNodeWithTag("agent-need").performClick(); until("card") { !there("agent-page") && there("agent-approve") }
+        compose.onNodeWithTag("agent-who").performClick(); until("page") { there("agent-row:notes") }
+        compose.onNodeWithTag("agent-row:notes").performClick(); until("notes") { says("Likes quiet ones") }
+        shot("agent-notes")
+        back()
+        lab("untested"); until("untested version is named", 40_000) { AgentStore.page?.version?.name == "ffff0000aaaa" || AgentStore.view?.version?.name == "ffff0000aaaa" }
+        until("said") { there("agent-untested") }
+    }
+
+    @Test fun foldingKeepsTheDraftAndTheReadingPosition() {
+        fun window(size: String) { InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("wm size $size").close(); Thread.sleep(2500); compose.waitForIdle() }
+        fun reading() = compose.onAllNodes(SemanticsMatcher("message") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("agent-message:") == true }).fetchSemanticsNodes()
+            .map { it.config[SemanticsProperties.TestTag] }.toSet()
+        try {
+            window("1102x1741"); lab("many"); open()
+            until("history") { says("Earlier message 120") }
+            repeat(5) { compose.onNodeWithTag("agent-feed").performTouchInput { swipeDown(startY = centerY * 0.9f, endY = bottom - 10f) } }
+            input().performTextInput("half a thought"); hideKeyboard()
+            val before = reading(); assertFalse("agent-message:" + AgentStore.history.messages.last().id in before)
+            window("2126x1606"); until("page beside") { there("agent-row:rakazo") && there("agent-feed") }
+            assertTrue("$before then ${reading()}", reading().intersect(before).isNotEmpty())
+            input().assertTextContains("half a thought")
+            window("1102x1741"); until("one pane") { !there("agent-row:rakazo") }
+            assertTrue("$before then ${reading()}", reading().intersect(before).isNotEmpty())
+            input().assertTextContains("half a thought")
+            // Folding with his page open shows it again when folded back.
+            compose.onNodeWithTag("agent-who").performClick(); until("page") { there("agent-page") }
+            window("2126x1606"); until("beside") { there("agent-row:rakazo") }
+            window("1102x1741"); until("still his page") { there("agent-page") && !there("agent-row:rakazo") }
+        } finally { window("reset") }
+    }
+
+    /** Every screen of the board, for looking at: `-e tour <prefix>`. Needs a wide window for the last one. */
+    @Test fun tour() {
+        val prefix = InstrumentationRegistry.getArguments().getString("tour"); assumeTrue(prefix != null)
+        fun take(name: String) = shot("agent-tour-$prefix-$name")
+        val wide = target.resources.configuration.screenWidthDp >= 600
+        lab("greet"); sessions(); take("sessions")
+        open(); lab("ask"); until("options") { there("agent-option:c1") }; take("chat")
+        if (wide) { until("beside") { there("agent-row:rakazo") }; take("open") }
+        lab("reset"); until("empty") { AgentStore.view?.messages?.isEmpty() == true }
+        input().performTextInput("Nudge Ana about the quote"); compose.onNodeWithTag("agent-send").performClick(); until("sent") { !there("agent-outgoing") && says("Nudge Ana") }
+        hideKeyboard(); lab("approve"); until("card") { there("agent-approve") }; take("ask")
+        if (!wide) { compose.onNodeWithTag("agent-who").performClick(); until("page") { says("1 thing") }; take("page"); back(); until("back") { !there("agent-page") } }
+        compose.onNodeWithTag("agent-refuse").performClick(); until("refused") { says("Nothing was done") }
+        input().performTextInput("Is anything in the way of a hike on Sunday? Same place as last time"); take("typing")
+        compose.onNodeWithTag("agent-send").performClick(); hideKeyboard(); until("sent") { !there("agent-outgoing") }
+        lab("work"); lab("say"); until("writing") { says("and the forecast.") }; take("working")
+        lab("finish"); until("done") { says("Nothing is in the way") }; take("done")
+        lab("down"); until("trouble") { plate()?.startsWith("Can’t") == true }
+        input().performTextInput("Tell her yes, 6 to midnight"); compose.onNodeWithTag("agent-send").performClick(); hideKeyboard(); until("unsent") { there("agent-unsent") }; take("offline")
+    }
+
+    @Test fun anExpiredSignInIsSaidAndHistoryStays() {
+        lab("greet"); open(); until("message") { says("A seat opened up") }
+        lab("signout")
+        until("in words") { plate() == "Sign in again on the Mac" }
+        assertTrue(says("A seat opened up"))
+        shot("agent-signed-out")
+        lab("signin"); until("back") { AgentStore.view?.link == "live" }
+    }
+
+    @Test fun whatCannotBeDrawnIsNamed_andOnlyHisControlsAreThere() {
+        open(); lab("secret")
+        until("named") { there("agent-unsupported") && says("Library sign-in") }
+        for (word in listOf("model", "context", "tool", "attach", "Talk")) assertEquals(word, 0, compose.onAllNodes(hasContentDescription(word, substring = true, ignoreCase = true)).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodes(hasText("Idea", substring = true)).fetchSemanticsNodes().size)
+        shot("agent-secret")
+    }
+}

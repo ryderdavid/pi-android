@@ -8,6 +8,7 @@
 // "compare" → a comparison block, "update?" → the progress report as taught, and its Proceed names the step it starts (openspec progress-report-card), "archive" → a call to archive_chat (openspec archive-on-mac), "sleep" → a 40 s command (openspec reconnect-running-turn), anything else → one line. It reports whether the Idea prompt was sent.
 // For the live bench (openspec add-live-bench), in `reader`: "bench" → claims an issue, changes files, ticks a task and runs a pretend Gradle test, "stay" → a Shortlist, "next" → lists ready issues, "share" → reads the change whose spec and issues disagree.
 // For setting up a brief (openspec fix-openspec-brief-handoff): "brief" → a complete plan for `reader` whose change name is too long and whose repository is a path, "partial" → a plan with gaps. LAB_OPENSPEC=<command> replaces the OpenSpec command that checks the result.
+// LAB_AGENT=1 adds the owner's agent with a control port on [port]+1 (agent-lab.ts, openspec add-agent-chat); LAB_AGENT_ARTWORK=<folder> gives him a character.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
@@ -17,6 +18,7 @@ import { join } from 'node:path'
 import { schema } from '../src/config.ts'
 import { buildServer } from '../src/server.ts'
 import { Heartbeat } from '../src/heartbeat.ts'
+import { agentLab } from './agent-lab.ts'
 // @ts-expect-error: a plain .mjs module, loaded as-is
 import { baselinePrompt } from '../src/idea-prompt.mjs'
 
@@ -177,8 +179,10 @@ await writeFile(join(agentDir, 'extensions', 'slow-new.ts'), `export default (pi
 const config = schema.parse({ codeRoot: code, agentDir, knowledgeRoot: join(root, 'knowledge'), attachmentsRoot: join(root, 'attachments'), port, watchedProjects: [], adoptSessions: false, bearerToken: randomBytes(32).toString('hex'), ...(process.env.LAB_OPENSPEC ? { openspecCli: process.env.LAB_OPENSPEC } : {}) })
 // One "For you" briefing, which opens in Scratch.
 await new Heartbeat(config).publish('repo', 'lab-briefing', 'reader: search proposal changed', 'The offline search proposal gained two tasks.', join(code, 'reader'), 'What changed in the reader search proposal?')
-const app = await buildServer(config)
+const agentFiles = join(root, 'agent-files')
+const endAgent = process.env.LAB_AGENT ? await agentLab(agentFiles, port + 1, process.env.LAB_AGENT_ARTWORK) : undefined
+const app = await buildServer({ ...config, agentFiles })
 await app.listen({ host: '127.0.0.1', port })
 console.log(JSON.stringify({ endpoint: `http://127.0.0.1:${port}`, token: config.bearerToken, root }))
-const end = async () => { await app.close(); model.close(); await rm(root, { recursive: true, force: true }); process.exit(0) }
+const end = async () => { await app.close(); await endAgent?.(); model.close(); await rm(root, { recursive: true, force: true }); process.exit(0) }
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void end())

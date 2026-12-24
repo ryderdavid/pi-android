@@ -12,7 +12,9 @@ export class FakeRakazo {
   messages:Any[]=[]; events:Any[]=[]; runs:Any[]=[]; nonces=new Map<string,Any>(); calls:{path:string,input:any}[]=[]
   unread=false; instructions='Be brief.\nProactive messages only between 09:00 and 21:30, unless asked.'
   revision:string|undefined=REVISION; build='20261223052205'
-  valid=true; down=false; pageSize=50; broken=new Set<string>(); dropAfterSend=false; applied:Any[]=[]
+  valid=true; down=false; pageSize=50; broken=new Set<string>(); dropAfterSend=false;
+  /** Message times follow the clock instead of a fixed day. */
+  live=false; applied:Any[]=[]
   private streams=new Set<{res:ServerResponse,cursor:number}>()
   private server=createServer((req,res)=>void this.handle(req,res))
   private clock=Date.parse('2026-12-24T16:00:00Z'); private ids=0
@@ -20,7 +22,7 @@ export class FakeRakazo {
   async listen(port=0){ await new Promise<void>(r=>this.server.listen(port,'127.0.0.1',r)); this.url='http://127.0.0.1:'+(this.server.address() as AddressInfo).port; return this }
   async close(){ this.cut(); this.server.closeAllConnections(); await new Promise(r=>this.server.close(r)) }
   get port(){ return Number(new URL(this.url).port) }
-  now(){ this.clock+=1000; return new Date(this.clock).toISOString() }
+  now(){ if(this.live)return new Date().toISOString(); this.clock+=1000; return new Date(this.clock).toISOString() }
   id(p:string){ return p+'_'+ ++this.ids }
   cut(){ for(const s of this.streams)s.res.destroy(); this.streams.clear() }
   get listeners(){ return this.streams.size }

@@ -187,6 +187,12 @@ test('stopping ends the run and leaves a line that survives a restart', async t 
   const queued = s.rakazo.run('user', 'queued'); s.rakazo.end(queued, 'cancelled')
   await delay(80)
   assert.equal((await stopped()).length, 1)
+  // Clearing the conversation in Rakazo takes the line with it.
+  s.rakazo.messages = []; s.rakazo.emit('thread.cleared')
+  await s.until('cleared', async () => (await s.view()).messages.length === 0)
+  s.rakazo.text('user', 'afresh', 'new')
+  await s.until('afresh', async () => (await s.texts()).length === 1)
+  assert.equal((await stopped()).length, 0)
 })
 
 test('a choice is recorded once', async t => {

@@ -33,7 +33,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.pi.ui.components.PiIcons
-import app.pi.ui.theme.PiTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -52,6 +51,14 @@ internal fun AgentCharacter(pose: AgentPose, modifier: Modifier = Modifier, scal
     val version = AgentStore.view?.artwork ?: AgentStore.summary?.artwork
     LaunchedEffect(version, AgentStore.heard, AgentArtwork.sprite == null) { AgentArtwork.load(context, AgentStore.artworkSource(), version) }
     val sprite = AgentArtwork.sprite
+    // A pose that plays once is finished even if its reason is gone meanwhile: opening the chat marks it read
+    // at once, often before the artwork has been read from the cache, and he should still wave.
+    var held by remember { mutableStateOf(pose) }
+    var once by remember { mutableStateOf(pose.once) }
+    LaunchedEffect(pose, once) {
+        if (pose != AgentPose.Idle && pose != held) { held = pose; once = pose.once } else if (pose == AgentPose.Idle && !once) held = pose
+    }
+    LaunchedEffect(sprite == null, once) { if (sprite == null && once) { delay(4_000); once = false } }
     val height = if (sprite == null) NEUTRAL_HEIGHT * scale else with(LocalDensity.current) { (sprite.rules.cell.height * scale).roundToInt().toDp() }
     val width = if (sprite == null) height else with(LocalDensity.current) { (sprite.rules.cell.width * scale).roundToInt().toDp() }
     Box(
@@ -64,7 +71,7 @@ internal fun AgentCharacter(pose: AgentPose, modifier: Modifier = Modifier, scal
             Icon(PiIcons.Bot, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (dimmed) 0.6f else 1f),
                 modifier = Modifier.testTag("agent-neutral").then(if (disc) Modifier.align(Alignment.TopCenter).offset(y = height * 0.23f) else Modifier).size(height * 0.42f))
         } else {
-            val shown = rememberFrame(sprite, pose)
+            val shown = rememberFrame(sprite, held) { once = false }
             Canvas(Modifier.size(width, height).clearAndSetSemantics { }) {
                 val image = shown ?: return@Canvas
                 val exact = image.width == size.width.roundToInt() && image.height == size.height.roundToInt()
@@ -77,18 +84,17 @@ internal fun AgentCharacter(pose: AgentPose, modifier: Modifier = Modifier, scal
 
 @Composable
 private fun Disc(size: Dp, modifier: Modifier) {
-    val fill = if (PiTheme.isDark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh
-    Box(modifier.size(size).clip(CircleShape).background(fill))
+    Box(modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest))
 }
 
-/** Plays [pose], and after one that plays once goes on with idling. */
+/** Plays [pose]. After one that plays once he goes on idling, and [onPlayed] is called. */
 @Composable
-private fun rememberFrame(sprite: AgentSprite, pose: AgentPose): ImageBitmap? {
+private fun rememberFrame(sprite: AgentSprite, pose: AgentPose, onPlayed: () -> Unit): ImageBitmap? {
     var shown by remember(sprite) { mutableStateOf(sprite.rules.pose(AgentPose.Idle)?.let { it.frames[it.still] }?.let(sprite::ready)) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(sprite, pose) {
         var now = sprite.rules.pose(pose) ?: return@LaunchedEffect
-        if (!withContext(Dispatchers.IO) { sprite.prepare(now) }) return@LaunchedEffect
+        if (!withContext(Dispatchers.IO) { sprite.prepare(now) }) return@LaunchedEffect onPlayed()
         shown = sprite.ready(now.frames[now.still]) ?: shown
         val idle = sprite.rules.pose(AgentPose.Idle)!!
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -96,6 +102,7 @@ private fun rememberFrame(sprite: AgentSprite, pose: AgentPose): ImageBitmap? {
             if (!ValueAnimator.areAnimatorsEnabled()) {
                 val still = sprite.rules.pose(pose)!!
                 shown = sprite.ready(still.frames[still.still]) ?: shown
+                if (pose.once) { delay(2_000); onPlayed() }
                 return@repeatOnLifecycle
             }
             while (true) {
@@ -104,7 +111,7 @@ private fun rememberFrame(sprite: AgentSprite, pose: AgentPose): ImageBitmap? {
                     if (shown !== image) shown = image
                     delay(frame[2].toLong())
                 }
-                if (!now.loop) now = idle
+                if (!now.loop) { now = idle; onPlayed() }
                 else if (now.frames.size == 1) return@repeatOnLifecycle
             }
         }

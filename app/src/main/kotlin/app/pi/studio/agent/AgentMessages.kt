@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -51,9 +52,9 @@ private val OWNER_SHAPE = RoundedCornerShape(ROUND, ROUND, TAIL, ROUND)
 private val OPTION_SHAPE = RoundedCornerShape(14.dp)
 
 @Composable
-private fun bubbleFill() = if (PiTheme.isDark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+private fun bubbleFill() = MaterialTheme.colorScheme.surfaceContainerLow
 @Composable
-private fun controlFill() = if (PiTheme.isDark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerLowest
+private fun controlFill() = if (PiTheme.isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
 
 /** One message of the agent or the owner, drawn part by part. */
 @Composable
@@ -104,7 +105,7 @@ private fun QuestionCard(message: AgentMessage, block: AgentBlock, busy: Boolean
             for (option in block.options) {
                 val chosen = block.state == "answered" && block.answer == option.label
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 0.dp)
+                    Modifier.fillMaxWidth()
                         .alpha(if (block.pending || chosen) 1f else 0.5f)
                         .clip(OPTION_SHAPE).background(controlFill())
                         .piClickable(enabled = block.pending && !busy, role = Role.Button, haptic = PiHaptic.Click) {
@@ -142,9 +143,11 @@ private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(block.title, Modifier.semantics { heading() }, style = PiType.sectionTitle, color = MaterialTheme.colorScheme.onSurface)
+        // One column for the labels, as wide as the longest needs at the owner's text size.
+        val labels = (block.facts.maxOfOrNull { it.label.length } ?: 0).let { (it * 8).coerceIn(20, 110).dp * LocalDensity.current.fontScale }
         if (block.facts.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             for (fact in block.facts) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(fact.label, Modifier.widthIn(min = 56.dp, max = 120.dp), style = PiType.body, color = palette.muted)
+                Text(fact.label, Modifier.width(labels), style = PiType.body, color = palette.muted)
                 Text(fact.value, Modifier.weight(1f), style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
             }
         }
@@ -233,7 +236,8 @@ internal fun OutgoingMessage(item: AgentOutgoing, reachable: Boolean, onDiscard:
         OwnerBubble(item.text, Modifier.alpha(if (item.seq == null) 0.75f else 1f))
         val state = when {
             item.refused -> tr("Rakazo 没有接受。点按删除。", "Not sent: Rakazo didn’t accept it. Tap to remove.")
-            item.seq == null && !reachable -> tr("尚未发送。电脑恢复连接后会自动发送。", "Not sent yet. It goes when the Mac is back.")
+            item.seq == null && !AgentStore.heard -> tr("尚未发送。电脑恢复连接后会自动发送。", "Not sent yet. It goes when the Mac is back.")
+            item.seq == null && !reachable -> tr("尚未发送。Rakazo 恢复连接后会自动发送。", "Not sent yet. It goes when Rakazo is back.")
             else -> null
         }
         if (state != null) Text(state, Modifier.clip(OPTION_SHAPE).then(if (item.refused) Modifier.piClickable(role = Role.Button, onClick = onDiscard) else Modifier)

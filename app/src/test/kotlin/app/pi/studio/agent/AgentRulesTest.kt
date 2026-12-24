@@ -57,6 +57,10 @@ class AgentRulesTest {
         val v = view(emptyList()).copy(now = 1_000_000)
         assertEquals(AgentPose.Idle, AgentRules.pose(v, true))
         assertEquals(AgentPose.Greet, AgentRules.pose(v.copy(unprompted = true, unread = true), true))
+        // Opening the chat marks it read, so what Sessions knew decides at first.
+        val spoke = AgentWish("done", 1, "Hi", unprompted = true)
+        assertEquals(AgentPose.Greet, AgentRules.pose(null, true, spoke)); assertEquals(AgentPose.Greet, AgentRules.pose(v, true, spoke))
+        assertEquals(AgentPose.Idle, AgentRules.pose(null, true, spoke.copy(unprompted = false))); assertEquals(AgentPose.Sad, AgentRules.pose(null, false, spoke))
         assertEquals(AgentPose.Work, AgentRules.pose(v.copy(mood = "working", unprompted = true), true))
         assertEquals(AgentPose.Ask, AgentRules.pose(v.copy(mood = "needs_you"), true))
         assertEquals(AgentPose.Done, AgentRules.pose(v.copy(finishedLongAt = 990_000), true))

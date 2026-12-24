@@ -3,7 +3,11 @@ package app.pi.studio.agent
 import app.pi.i18n.tr
 
 /** What the character does. [wire] is the pose's name in the artwork's rules. */
-internal enum class AgentPose(val wire: String) { Idle("idle"), Greet("greet"), Work("work"), Ask("ask"), Done("done"), Sad("sad") }
+internal enum class AgentPose(val wire: String) {
+    Idle("idle"), Greet("greet"), Work("work"), Ask("ask"), Done("done"), Sad("sad");
+    /** Marks a moment rather than a state. */
+    val once: Boolean get() = this == Greet || this == Done
+}
 
 /** The name plate: his name, or in words what he is doing or what is wrong. */
 internal data class AgentPlate(val text: String, val tone: Tone) { enum class Tone { Name, Busy, Trouble } }
@@ -48,17 +52,20 @@ internal object AgentRules {
         return view.waiting.filter { it.id !in known }
     }
 
-    /** [heard]: the Mac answers. */
-    fun pose(view: AgentView?, heard: Boolean): AgentPose = when {
-        view == null -> if (heard) AgentPose.Idle else AgentPose.Sad
-        !heard || view.link == "unreachable" || view.link == "signed_out" -> AgentPose.Sad
+    /** [heard]: the Mac answers. [wish]: what Sessions knew when the chat was opened, which marks it read. */
+    fun pose(view: AgentView?, heard: Boolean, wish: AgentWish? = null): AgentPose = when {
+        !heard -> AgentPose.Sad
+        // Just opened: Sessions knows already why he is wanted.
+        view == null -> if (greets(wish)) AgentPose.Greet else if (wish?.kind == "question") AgentPose.Ask else AgentPose.Idle
+        view.link == "unreachable" || view.link == "signed_out" -> AgentPose.Sad
         view.mood == "needs_you" -> AgentPose.Ask
         view.mood == "working" -> AgentPose.Work
         view.mood == "failed" -> AgentPose.Sad
         view.finishedLongAt != null && view.now - view.finishedLongAt < FRESH_MS -> AgentPose.Done
-        view.unprompted -> AgentPose.Greet
+        view.unprompted || greets(wish) -> AgentPose.Greet
         else -> AgentPose.Idle
     }
+    private fun greets(wish: AgentWish?) = wish?.kind == "done" && wish.unprompted
 
     fun plate(name: String, view: AgentView?, heard: Boolean): AgentPlate = when {
         !heard -> AgentPlate(tr("连不上电脑", "Can’t reach the Mac"), AgentPlate.Tone.Trouble)

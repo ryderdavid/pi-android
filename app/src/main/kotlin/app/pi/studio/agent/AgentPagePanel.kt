@@ -103,7 +103,8 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
                 tr("${hour(h.from)} 至 ${hour(h.to)}", "${hour(h.from)} to ${hour(h.to)}")
             } ?: none, "hours", note = tr("写在他的指示里，应用不会强制执行。", "From his instructions. The app doesn’t enforce it."), outside = true) { onOpenRakazo("chat") }
         }
-        val version = page?.version ?: view?.version
+        // The live connection knows first; the page may have been read before Rakazo was updated.
+        val version = view?.version ?: page?.version
         if (version != null && !version.tested) Text(
             tr("此版本的 Rakazo（${version.name}）未经本应用测试，部分内容可能显示不正确。", "This app wasn’t tested with this version of Rakazo (${version.name}). Some things may not show correctly."),
             Modifier.padding(horizontal = 6.dp, vertical = 4.dp).testTag("agent-untested"), style = PiType.caption, color = PiTheme.palette.warning,

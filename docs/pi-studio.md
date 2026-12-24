@@ -324,6 +324,36 @@ From `pi-remote-daemon`, run `STUDIO_REQUIRE_FASTMAIL=1 node --test test/fastmai
 
 For a diagnostic run that also accepts safely reported provider failures, use `STUDIO_CHECK_FASTMAIL=1 npm test`. Only the strict check above establishes live access.
 
+### The owner's Rakazo agent
+
+One agent from a Rakazo server on the same Mac can appear above all sessions, as one ongoing chat with its own screen (openspec `add-agent-chat`). The daemon signs in to Rakazo and relays; the phone never receives the session. Without the setup below, or with an older daemon, Sessions looks as before.
+
+**Set up**, on the Mac, from the running release or a checkout:
+
+```bash
+cd pi-remote-daemon
+node scripts/agent-setup.ts                  # API address, web address, email, password (not shown), agent
+node scripts/agent-setup.ts --artwork DIR    # optional: the character
+node scripts/agent-setup.ts --remove         # forget the agent and its session
+```
+
+The API address must be `http://127.0.0.1:<port>`; the web address is the one opened in a browser, and Rakazo must accept it as its own. The running daemon notices the files within a few seconds. They are owner-only and lie beside the daemon configuration: `agent.json` (addresses and agent), `agent-session.json` (the session; the password is not kept), `agent-state.json` (stopped runs and the last failure seen) and `agent-artwork/`.
+
+**Artwork** is private and never part of the app or this repository. `DIR` holds a PNG or WebP spritesheet and `artwork.json`: `{"sheet":"name.png","cell":{"width":192,"height":208},"poses":{"idle":{"frames":[[column,row,milliseconds]],"loop":true,"still":0}}}`. The poses are `idle` (required), `greet`, `work`, `ask`, `done` and `sad`; a missing one shows `idle`. `still` is the frame shown while Android's animations are off. One artwork pixel is drawn on one screen pixel. Without artwork there is a neutral icon.
+
+**Limits.** One agent. Tested with Rakazo 0.41.0; any other release is named as untested on his page, because the daemon uses the connection of Rakazo's own apps, which is not a public API. All of it is in `src/rakazo.ts`. Approvals offer only yes and no to the action shown: "Always allow" is left to Rakazo, and so are passwords, codes, forms, files and his computer. No voice and no attachments. Alerts need the app running in the background, and battery saving can delay them. The hours he may interrupt are read from a sentence about proactive messages "between HH:MM and HH:MM" in his instructions; nothing enforces them.
+
+**When something is wrong**
+
+- *Sign in again on the Mac*: Rakazo rejected the session, which lasts seven days and is extended by use. Run `agent-setup.ts` again; Enter keeps the addresses. The daemon does not retry by itself.
+- *Can't reach Rakazo*: start Rakazo. The daemon reconnects and missed messages arrive once, in order.
+- *Can't reach the Mac*: messages written meanwhile stay on the phone and are sent once when it is back.
+- *Untested version*: run the contract suite against that release before trusting it, then add its revision and build to `TESTED` in `src/rakazo.ts`.
+
+**Contract suite.** `DOCKER_CONTEXT=<a Docker that does not run your own Rakazo> npm run contract` starts a disposable Rakazo (`contract/rakazo.compose.yml`, scripted replies, no keys), runs the daemon against it and removes it. `RAKAZO_CONTRACT_TAG=vX.Y.Z RAKAZO_CONTRACT_VERSION=<expected name>` checks another release. It refuses the Colima profile `rakazo`.
+
+**On a test phone.** `LAB_AGENT=1 node scripts/idea-lab.ts 4299` adds a made-up agent to the throwaway lab, with a control port on 4300 (`curl localhost:4300/greet`; words in `scripts/agent-lab.ts`) and `LAB_AGENT_ARTWORK=DIR` for a character. `adb reverse` both ports, pair through `StudioPairingTest`, then run `AgentLiveTest` with `-e agentLab yes`. `-e tour <prefix>` captures every screen of the board.
+
 ### Review the interface
 
 There is no mode switch: the empty chat shows the session's folder, and the composer's bulb is Idea mode. The server icon in Settings opens the target picker. There is no separate client: `StudioRoot` shows `PiRoot`, and the Studio pieces live in `app/src/main/kotlin/app/pi/studio`. Keep the SDK, authentication and provider responses out of the UI layer. Use PiTheme, PiType, PiSpacing and existing components for new surfaces.
