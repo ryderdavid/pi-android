@@ -374,6 +374,8 @@ Released 2026-12-23: `com.pi.remote-daemon.roll50` on 4200 runs `releases/478cd7
 
 `com.pi.remote-daemon.roll54` on 4204 runs `releases/8c7bc87b2801` (2026-12-23). Backup: `config.before54.json`. New Mac chats go to Pi's standard folders and both layouts are listed (openspec `standard-session-storage`). No app update.
 
+Released 2026-12-24: build 73 (0.4.3-studio.51, target 36) is on the Fold8 over build 72 with its data kept, built from `92c8a241` on `feat/build-73`. The activity card says Working before and between tools (openspec `working-in-activity-card`). It does not contain `share-composer-parts` (`pia-0ge`), which reached `main` just before. App only.
+
 Released 2026-12-24: `com.pi.remote-daemon.roll57` on 4207 runs `releases/c5842b5fc269` (backup `config.before57.json`), with build 72 already on the Fold8. A phone keeps receiving a chat's events after the chat moves to a new daemon, and a stream position counted in another host process gets a resync (openspec `follow-moved-session-events`). Apps before build 72 go silent after a move until they are restarted, so install the app before the next rollout.
 
 Released 2026-12-24: `com.pi.remote-daemon.roll55` on 4205 runs `releases/f1ba298cb250` (backup `config.before55.json`), and build 71 (0.4.3-studio.49, target 36) is installed on the Fold8 over build 70 with its data kept. A chat an extension reloads, such as with `/sync` from `pi-turn-lock`, is redrawn, and a message an extension refuses is not shown as sent (openspec `redraw-reloaded-chat`). `ReloadedChatLiveTest` checks this against `idea-lab.ts` with `pi-turn-lock` in the lab's `agent/extensions`, a debug build paired as for `StudioMoveTest` (`-e reloadLab yes`), and `tools/reload-lab.sh <lab root>` running on the Mac.
