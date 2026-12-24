@@ -1,0 +1,7 @@
+- [x] 1.1 Compose the section from the shared card reference, within the size Rakazo allows
+- [x] 1.2 Keep it in the agent's instructions, with tests for concurrent edits, versions and lack of room
+- [x] 1.3 Send answers and turn them into receipts; keep card source out of previews and notifications
+- [x] 1.4 Give the surface store a link that is not tied to the SDK host, unchanged for the main chat
+- [x] 1.5 Draw cards and receipts in the agent's chat and answer them
+- [x] 1.6 Contract test against a disposable Rakazo; live test on an emulator; guards and CI
+- [ ] 1.7 Release the daemon and install on the Fold

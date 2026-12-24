@@ -2,6 +2,7 @@
 // own apps use, which is not a public API and may change with any release: keep every call, field name and
 // quirk in this file. The calls are recorded in openspec/changes/add-agent-chat/rakazo-0.41.0.md.
 import { z } from 'zod'
+import { readAnswer, withoutCards, type CardAnswer } from './agent-cards.ts'
 
 /** The releases this build was tested with, by the revision and the web build Rakazo reports. */
 const TESTED=[{name:'0.41.0',revision:'a581d7f9c894f74652ae522080fdf0af654a5c8c',build:'20261223052205'}]
@@ -24,7 +25,7 @@ const message=z.object({id:z.string(),seq:z.number(),role:z.enum(['user','bot','
 const thread=z.object({threadId:id,cursor:z.number(),messages:z.array(message),olderCursor:z.number().nullable(),
   run:run.nullish(),activeRuns:z.array(run).default([]),computer:z.object({state:z.string()}).optional()})
 const bot=z.object({id,spaceId:id,name:z.string(),threadId:id,unread:z.boolean().default(false),
-  instructions:z.string().default(''),archivedAt:z.string().nullish()})
+  instructions:z.string().default(''),canEdit:z.boolean().optional(),archivedAt:z.string().nullish()})
 const event=z.object({type:z.string(),seq:z.number(),runId:z.string().optional(),createdAt:z.string().optional(),
   payload:z.record(z.string(),z.unknown()).default({})})
 export type RakazoThread=z.infer<typeof thread>
@@ -38,6 +39,7 @@ export type CardState='pending'|'answered'|'approved'|'denied'|'expired'|'inacti
 export type AgentBlock=
   |{kind:'text',text:string}
   |{kind:'steps',notes:string[]}
+  |{kind:'receipt',card:CardAnswer}
   |{kind:'question',runId:string,text:string,detail?:string,options:{id:string,label:string}[],state:CardState,answer?:string}
   |{kind:'approval',runId:string,effectId:string,title:string,facts:{label:string,value:string}[],body?:string,code?:boolean,
      approveLabel:string,denyLabel:string,state:CardState}
@@ -105,7 +107,11 @@ function reduce(m:z.infer<typeof message>,waitingRuns:Set<string>,runningRuns:Se
   const blocks:AgentBlock[]=[]
   for(const b of m.blocks as (Block&Record<string,any>)[]){
     if(SILENT.has(b.kind))continue
-    if(b.kind==='text'){ if(text(b.text).trim())blocks.push({kind:'text',text:text(b.text)}) }
+    if(b.kind==='text'){
+      const said=text(b.text), answer=m.role==='user'?readAnswer(said):null
+      if(answer){ if('receipt' in answer)blocks.push({kind:'receipt',card:answer.receipt}) }
+      else if(said.trim())blocks.push({kind:'text',text:said})
+    }
     else if(b.kind==='card')blocks.push({kind:'text',text:list(b.lines).map(l=>'**'+plain(l?.k,200)+'** '+plain(l?.v,2000)).join('  \n')})
     else if(b.kind==='steps'){
       // A step is named after an internal tool ("Recall memory"). Only what he wrote about it is for the owner.
@@ -175,7 +181,7 @@ export type AgentPage={
 }
 /** The agent's instructions are the only place its hours exist (design C9). */
 export function interruptionHours(instructions:string):{from:string,to:string}|null{
-  for(const line of instructions.split('\n')){
+  for(const line of withoutCards(instructions).split('\n')){
     if(!/proactive|interrupt/i.test(line))continue
     const m=/between (\d{1,2}):(\d{2}) and (\d{1,2}):(\d{2})/i.exec(line)
     if(m&&+m[1]<24&&+m[3]<24&&+m[2]<60&&+m[4]<60)return {from:m[1].padStart(2,'0')+':'+m[2],to:m[3].padStart(2,'0')+':'+m[4]}
@@ -232,6 +238,8 @@ export class RakazoClient {
     return {name:revision?.slice(0,12)??(this.build?'build '+this.build:'unknown'),tested:false}
   }
   bot(){ return this.call('bots/get',this.botId,bot) }
+  /** Changes his instructions, unless somebody else did meanwhile: then it throws and nothing is overwritten. */
+  async instruct(before:string,after:string){ await this.call('bots/update',{...this.botId,instructions:after,expectedInstructions:before},z.unknown()) }
   /** Every agent the account can use, in all its spaces. */
   async agents(){
     const {spaces}=await this.call('spaces/list',{},z.object({spaces:z.array(z.object({id,bots:z.array(z.object({id,name:z.string()}))}))}))

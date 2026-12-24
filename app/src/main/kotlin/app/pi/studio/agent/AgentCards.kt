@@ -1,0 +1,59 @@
+package app.pi.studio.agent
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
+import app.pi.protocol.AssistantText
+import app.pi.protocol.HookMessage
+import app.pi.protocol.TranscriptItem
+import app.pi.protocol.a2ui.A2uiActions
+import app.pi.studio.chat.StudioExpandedSheet
+import app.pi.studio.chat.webUrl
+import app.pi.ui.a2ui.A2uiLinkConfirm
+import app.pi.ui.a2ui.LocalA2uiStore
+import app.pi.ui.genui.GenBlock
+import app.pi.ui.genui.GenSource
+import app.pi.ui.genui.GenUiHost
+import app.pi.ui.genui.LocalGenUiHost
+
+// Cards in the agent's chat (openspec agent-rich-replies): the main chat's renderers, wired to him.
+
+/** Names one text of a message for the surfaces it creates. */
+internal fun cardKey(message: AgentMessage, block: Int) = "${message.id}/$block"
+
+/** The conversation as the surface store reads it: his texts, and the owner's answers as receipts. */
+internal fun cardTranscript(messages: List<AgentMessage>): List<TranscriptItem> = buildList {
+    for (m in messages) m.blocks.forEachIndexed { i, b ->
+        when {
+            b.kind == "text" && !m.mine -> add(AssistantText(cardKey(m, i), m.at, b.text))
+            b.kind == "receipt" -> receiptOf(m, i, b)?.let(::add)
+        }
+    }
+}
+internal fun receiptOf(message: AgentMessage, index: Int, block: AgentBlock): HookMessage? =
+    block.card?.let { HookMessage(cardKey(message, index), message.at, A2uiActions.ACTION_TYPE, details = it) }
+
+/** Everything a card in his chat may ask for. What belongs to coding chats stays switched off. */
+private class AgentGenUiHost(private val open: (String) -> Unit, private val onExpand: (GenBlock) -> Unit) : GenUiHost {
+    override val canReply: Boolean get() = AgentStore.heard && AgentStore.view?.link == "live"
+    override fun reply(text: String) = AgentStore.say(text)
+    override fun openSource(source: GenSource) { webUrl(source)?.let(open) }
+    override fun expand(block: GenBlock) = onExpand(block)
+    override fun act(action: A2uiActions.Outgoing): Boolean = AgentStore.surfaces.act(action)
+}
+
+@Composable
+internal fun AgentCards(content: @Composable () -> Unit) {
+    val uri = LocalUriHandler.current
+    var large by remember { mutableStateOf<GenBlock?>(null) }
+    val host = remember(uri) { AgentGenUiHost({ url -> runCatching { uri.openUri(url) } }, { large = it }) }
+    CompositionLocalProvider(LocalGenUiHost provides host, LocalA2uiStore provides { AgentStore.surfaces }) {
+        content()
+        large?.let { StudioExpandedSheet(it, onDismiss = { large = null }) }
+        if (AgentStore.surfacesStarted) A2uiLinkConfirm(AgentStore.surfaces)
+    }
+}

@@ -120,6 +120,18 @@ test('a request for a secret is only named', async () => {
   await rakazo('threads/stop', { botId })
 })
 
+test('he is taught the cards beside his own instructions, and an answer to one reads as a receipt', async () => {
+  await until('taught', async () => (await rakazo('bots/get', { botId })).instructions.includes('# End of cards in Pi Studio'))
+  const { instructions } = await rakazo('bots/get', { botId })
+  assert.ok(instructions.startsWith('Proactive messages only between 09:00 and 21:30.\n\n# Cards in Pi Studio'))
+  await idle()
+  const answer = { id: randomUUID(), name: 'when.set', surfaceId: 'when1', sourceComponentId: 'go', context: { at: '2027-01-02T10:00' }, summary: 'Jan 2, 10:00' }
+  assert.equal((await api('/card', answer)).status, 200)
+  assert.equal((await api('/card', answer)).status, 200)
+  const receipts = (await blocks()).filter((b: any) => b.kind === 'receipt')
+  assert.deepEqual(receipts.map((b: any) => b.card), [answer])
+})
+
 test('stopping ends the run and the chat says so', async () => {
   await idle(); await say('keep working until i stop you')
   await until('at work', async () => { const v = await view(); return v.mood === 'working' && /still working/i.test(v.activity ?? '') })

@@ -132,4 +132,22 @@ class AgentRulesTest {
     }
 
     private fun json(s: String): JsonObject = AgentJson.parseToJsonElement(s).jsonObject
+
+    @Test fun `cards stand between his words, and code stays inside them`() {
+        val card = "```a2ui\n{\"version\":\"1.0\"}\n```"
+        assertEquals(listOf(AgentRules.Part(false, "Two fit."), AgentRules.Part(true, card), AgentRules.Part(false, "Tell me.")), AgentRules.parts("Two fit.\n\n$card\n\nTell me.\n"))
+        assertEquals(listOf(AgentRules.Part(true, card)), AgentRules.parts(card))
+        assertEquals(listOf(AgentRules.Part(false, "```kotlin\nval a = 1\n```")), AgentRules.parts("```kotlin\nval a = 1\n```"))
+        // Still being written: the end is missing.
+        assertEquals(listOf(AgentRules.Part(false, "Look:"), AgentRules.Part(true, "```pi-ui\n{\"type\":\"ch")), AgentRules.parts("Look:\n```pi-ui\n{\"type\":\"ch"))
+        assertEquals(emptyList<AgentRules.Part>(), AgentRules.parts("\n"))
+    }
+
+    @Test fun `the surfaces see his texts and the owner's answers, not the owner's words`() {
+        val answer = AgentJson.parseToJsonElement("""{"id":"r1","name":"shortlist.submit","surfaceId":"stay1","sourceComponentId":"root","context":{"id":"a"},"summary":"Pine Lodge"}""").jsonObject
+        val items = cardTranscript(listOf(said(1), said(2, mine = true), said(3, true, AgentBlock(kind = "receipt", card = answer))))
+        assertEquals(listOf("m1/0", "m3/0"), items.map { it.key })
+        val receipt = app.pi.protocol.a2ui.A2uiActions.receipt(items[1].key, (items[1] as app.pi.protocol.HookMessage).details)!!
+        assertEquals(listOf("r1", "stay1", "Pine Lodge"), listOf(receipt.id, receipt.surfaceId, receipt.summary))
+    }
 }

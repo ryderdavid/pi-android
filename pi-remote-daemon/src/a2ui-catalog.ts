@@ -83,7 +83,8 @@ function entriesFor(entries: Entry[], name: string) {
   return [{ ...own, component: `pi.${name}`, useWhen: own.useWhen ?? base?.useWhen }]
 }
 
-function linesFor(names: readonly string[], entries: Entry[], agentFunctions: boolean): string[] {
+/** The reference lines of [names], in that order. */
+export function linesFor(names: readonly string[], entries: Entry[], agentFunctions: boolean): string[] {
   return names.filter(name => agentFunctions || name !== 'PeoplePick').map(name => {
     const variants = entriesFor(entries, name)
     const descriptions = variants.map(e => {

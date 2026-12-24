@@ -123,7 +123,7 @@ class StudioApi internal constructor(
     // ---- the owner's agent (openspec add-agent-chat). Every call is a 404 from a daemon without it.
     internal fun agentSocket() = request("ws","v1","agent").build()
     private fun agentPost(call: String, body: JsonObject) =
-        execute(request("api","v1","agent",call).post(body.toString().toRequestBody("application/json".toMediaType())))
+        execute(request("api","v1","agent",*call.split('/').toTypedArray()).post(body.toString().toRequestBody("application/json".toMediaType())))
     /** `{messages, olderCursor}` before the message at [before]. */
     fun agentOlder(before: Long): JsonObject = execute(request("api","v1","agent","messages",query=mapOf("before" to before.toString())))
     fun agentPage(): JsonObject = execute(request("api","v1","agent","page"))
@@ -135,6 +135,10 @@ class StudioApi internal constructor(
     fun agentAnswer(message: String, run: String, effect: String?, answer: String): JsonObject = agentPost("answer", buildJsonObject {
         put("messageId",message); put("runId",run); put("answer",answer); effect?.let { put("effectId",it) }
     })
+    /** The owner's answer to a card. Once however often it is repeated with the same `id`. */
+    fun agentCard(answer: JsonObject) { agentPost("card", answer) }
+    /** Asks him to send a card again that could not be drawn. */
+    fun agentCardFailed(report: JsonObject) { agentPost("card/failed", report) }
     fun agentSeen(seq: Double) { agentPost("seen", buildJsonObject { put("seq",seq) }) }
     /** How to cut the character's spritesheet, or null when the Mac has none. */
     fun agentArtwork(): JsonObject? = try { execute(request("api","v1","agent","artwork")) }

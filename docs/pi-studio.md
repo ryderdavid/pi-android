@@ -389,3 +389,7 @@ To check Idea mode and moves on the test phone without the Mac's accounts, run `
 Asking where the work stands ("update?", "where are we?") gets a progress report card, with the bulb on or off: the steps, one suggested next step and Proceed, which sends `progress.proceed` with that step (openspec `progress-report-card`). When all is done, the card ends with Archive chat instead, which calls `archive_chat` (openspec `offer-archive-when-done`; Mac sessions only). `ProgressReportLiveTest` taps it against the same lab daemon; `idea-trigger-eval.ts --bucket progress` measures how reliably models draw it.
 
 The retired `chatImplementation` and `chatPackagePath` settings are still accepted and ignored; the daemon logs a warning when they are set.
+
+`com.pi.remote-daemon.roll58` on 4208 runs `releases/50946ca85568`, which sends the agent's own step notes instead of tool names. Backup: `config.before58.json`.
+
+The linked agent is always taught to answer with cards: the daemon keeps one marked section at the end of his instructions in Rakazo (`src/agent-cards.ts`, openspec `agent-rich-replies`). Raise `CARDS_VERSION` whenever its text changes. To take it out for good, deploy a daemon without it first and then delete the section in Rakazo; otherwise it is added again.

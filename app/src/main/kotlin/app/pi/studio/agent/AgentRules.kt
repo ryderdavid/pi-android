@@ -80,4 +80,28 @@ internal object AgentRules {
         return if (said.isEmpty() || said.equals("working", ignoreCase = true)) tr("工作中", "Working")
         else said.replaceFirstChar { it.uppercase() }
     }
+
+    /** A stretch of a reply: his words, or one card, which is drawn at full width outside the bubble. */
+    data class Part(val card: Boolean, val text: String)
+
+    private val OPEN = Regex(""" {0,3}(`{3,}|~{3,})\s*(pi-ui|a2ui|mermaid)\s*""", RegexOption.IGNORE_CASE)
+
+    /** Splits a reply at its cards. A card whose end is missing runs to the end of the text. */
+    fun parts(text: String): List<Part> {
+        val out = ArrayList<Part>()
+        val words = StringBuilder()
+        fun flush() { if (words.isNotBlank()) out += Part(false, words.toString().trim('\n')); words.clear() }
+        val lines = text.split('\n')
+        var i = 0
+        while (i < lines.size) {
+            val fence = OPEN.matchEntire(lines[i].trimEnd('\r'))?.groupValues?.get(1)
+            if (fence == null) { words.append(lines[i++]).append('\n'); continue }
+            flush()
+            val end = (i + 1 until lines.size).firstOrNull { lines[it].trim().let { l -> l.length >= fence.length && l.all { c -> c == fence[0] } } }
+            out += Part(true, lines.subList(i, (end ?: lines.lastIndex) + 1).joinToString("\n"))
+            i = (end ?: lines.lastIndex) + 1
+        }
+        flush()
+        return out
+    }
 }
