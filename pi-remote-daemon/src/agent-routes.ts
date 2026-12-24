@@ -1,0 +1,87 @@
+// The phone's side of the owner's agent (openspec add-agent-chat): routes and one live socket. The phone
+// never talks to Rakazo and never receives its session.
+import type { FastifyInstance } from 'fastify'
+import type { WebSocket } from 'ws'
+import { readFile } from 'node:fs/promises'
+import { z } from 'zod'
+import type { Config } from './config.ts'
+import { agentDir, readArtwork } from './agent-config.ts'
+import { AgentLink, type AgentSummary } from './agent-link.ts'
+import { RakazoError } from './rakazo.ts'
+
+const nonce=z.string().regex(/^[A-Za-z0-9-]{8,64}$/)
+const key=z.string().min(1).max(200)
+/** A phone that cannot keep up is dropped; it reconnects and starts from the current state. */
+const MAX_BUFFERED=8*1024*1024
+
+/** [changed] is called when the attention list may have a new answer. */
+export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void){
+  const dir=agentDir(config)
+  const phones=new Set<WebSocket>()
+  const send=(line:string)=>{
+    for(const p of phones){
+      if(p.readyState!==p.OPEN)continue
+      if(p.bufferedAmount>MAX_BUFFERED)p.terminate(); else p.send(line)
+    }
+  }
+  let last=''
+  const link=new AgentLink(dir,{
+    view:frame=>{ if(phones.size)send(JSON.stringify(frame)) },
+    live:frame=>{ if(phones.size)send(JSON.stringify(frame)) },
+    summary:()=>{ const next=JSON.stringify(link.summary()); if(next!==last){ last=next; changed() } },
+  },()=>readArtwork(dir)?.version??null,config.agentRetryMs)
+  app.addHook('onReady',async()=>link.start())
+  app.addHook('preClose',async()=>{ link.close(); for(const p of phones)p.close(1001,'Closing') })
+
+  const fail=(status:number,reason:string)=>Object.assign(new Error('Request rejected'),{statusCode:status,reason})
+  /** Rakazo's answers in the phone's terms. 503: try again later, nothing is lost. */
+  const through=async<T>(work:()=>Promise<T>):Promise<T>=>{
+    if(!link.configured)throw fail(404,'no_agent')
+    try { return await work() }
+    catch(e){
+      if(!(e instanceof RakazoError))throw e
+      // A refusal of the request itself. Repeating it would only be refused again.
+      if([400,404,409,413,422].includes(e.status))throw fail(422,'refused')
+      throw fail(503,e.status===401?'signed_out':'unreachable')
+    }
+  }
+  const guarded=<T>(work:(req:any)=>Promise<T>)=>async(req:any,reply:any)=>{
+    try { return await through(()=>work(req)) }
+    catch(e:any){ if(e.reason)return reply.code(e.statusCode).send({error:e.reason}); throw e }
+  }
+
+  app.get('/api/v1/agent',async()=>({agent:link.summary()}))
+  app.get('/api/v1/agent/view',guarded(async()=>link.view()))
+  app.get('/api/v1/agent/messages',guarded(async req=>link.older(z.object({before:z.coerce.number().int().min(0).max(1e12)}).parse(req.query).before)))
+  app.get('/api/v1/agent/page',guarded(async()=>link.page()))
+  app.post('/api/v1/agent/send',guarded(async req=>{
+    const {id,text}=z.object({id:nonce,text:z.string().trim().min(1).max(50_000)}).strict().parse(req.body)
+    return link.send('pi-studio-'+id,text)
+  }))
+  app.post('/api/v1/agent/stop',guarded(async()=>{ await link.stop(); return {} }))
+  app.post('/api/v1/agent/answer',guarded(async req=>link.answer(
+    z.object({messageId:key,runId:key,effectId:key.optional(),answer:z.string().trim().min(1).max(20_000)}).strict().parse(req.body))))
+  app.post('/api/v1/agent/seen',guarded(async req=>{
+    await link.seen(z.object({seq:z.number().min(0).max(1e12)}).strict().parse(req.body).seq); return {}
+  }))
+  app.get('/api/v1/agent/artwork',async(_req,reply)=>{
+    const art=readArtwork(dir)
+    if(!art)return reply.code(404).send({error:'no_artwork'})
+    const {file:_file,...rules}=art
+    return rules
+  })
+  app.get('/api/v1/agent/artwork/sheet',async(_req,reply)=>{
+    const art=readArtwork(dir)
+    if(!art)return reply.code(404).send({error:'no_artwork'})
+    return reply.type(art.sheet.endsWith('.webp')?'image/webp':'image/png').header('x-artwork-version',art.version).send(await readFile(art.file))
+  })
+  app.get('/ws/v1/agent',{websocket:true},socket=>{
+    socket.on('error',()=>socket.terminate())
+    socket.on('close',()=>phones.delete(socket))
+    if(!link.configured)return socket.close(4004,'No agent')
+    phones.add(socket)
+    const view=link.view()
+    if(view)socket.send(JSON.stringify(view))
+  })
+  return {summary:():AgentSummary|null=>link.summary()}
+}

@@ -1,0 +1,337 @@
+// Everything this daemon knows about Rakazo (openspec add-agent-chat). It speaks the connection Rakazo's
+// own apps use, which is not a public API and may change with any release: keep every call, field name and
+// quirk in this file. The calls are recorded in openspec/changes/add-agent-chat/rakazo-0.41.0.md.
+import { z } from 'zod'
+
+/** The releases this build was tested with, by the revision and the web build Rakazo reports. */
+const TESTED=[{name:'0.41.0',revision:'a581d7f9c894f74652ae522080fdf0af654a5c8c',build:'20261223052205'}]
+
+/** [status] 0: Rakazo could not be reached. Never carries a request, a header or a body: errors get logged. */
+export class RakazoError extends Error {
+  readonly status:number
+  constructor(status:number,call:string){ super('Rakazo '+call+' '+(status||'unreachable')); this.status=status }
+}
+
+// ---------------------------------------------------------------- what Rakazo sends
+
+const id=z.string().min(1).max(200)
+const run=z.object({id,status:z.string(),trigger:z.string().optional(),error:z.string().nullish(),
+  startedAt:z.string().nullish(),completedAt:z.string().nullish(),createdAt:z.string()})
+/** A block of a kind this build does not know must never cost the whole message. */
+const block=z.looseObject({kind:z.string()})
+const message=z.object({id:z.string(),seq:z.number(),role:z.enum(['user','bot','system']),blocks:z.array(block),
+  runId:z.string().optional(),createdAt:z.string()})
+const thread=z.object({threadId:id,cursor:z.number(),messages:z.array(message),olderCursor:z.number().nullable(),
+  run:run.nullish(),activeRuns:z.array(run).default([]),computer:z.object({state:z.string()}).optional()})
+const bot=z.object({id,spaceId:id,name:z.string(),threadId:id,unread:z.boolean().default(false),
+  instructions:z.string().default(''),archivedAt:z.string().nullish()})
+const event=z.object({type:z.string(),seq:z.number(),runId:z.string().optional(),createdAt:z.string().optional(),
+  payload:z.record(z.string(),z.unknown()).default({})})
+export type RakazoThread=z.infer<typeof thread>
+export type RakazoBot=z.infer<typeof bot>
+export type RakazoEvent=z.infer<typeof event>
+type Block=z.infer<typeof block>
+
+// ---------------------------------------------------------------- what the phone gets
+
+export type CardState='pending'|'answered'|'approved'|'denied'|'expired'|'inactive'
+export type AgentBlock=
+  |{kind:'text',text:string}
+  |{kind:'steps',labels:string[]}
+  |{kind:'question',runId:string,text:string,detail?:string,options:{id:string,label:string}[],state:CardState,answer?:string}
+  |{kind:'approval',runId:string,effectId:string,title:string,facts:{label:string,value:string}[],body?:string,code?:boolean,
+     approveLabel:string,denyLabel:string,state:CardState}
+  |{kind:'unsupported',label:string,type:string,waiting?:boolean}
+  |{kind:'note',note:'stopped'|'failed',text?:string}
+export type AgentMessage={id:string,seq:number,role:'user'|'agent',at:number,runId?:string,blocks:AgentBlock[]}
+
+const text=(v:unknown,limit=100_000)=>typeof v==='string'?v.slice(0,limit):''
+const list=(v:unknown)=>Array.isArray(v)?v as any[]:[]
+/** Rakazo escapes Markdown in the one-line titles of its cards. */
+const plain=(v:unknown,limit=2000)=>text(v,limit).replace(/\\([\\!"#$%&'()*+,\-./:;<=>?@[\]^_`{|}~])/g,'$1').trim()
+
+/** Blocks that only drive Rakazo's own screens. */
+const SILENT=new Set(['meta','progress','thinking','feedback_receipt','delivery'])
+/** Kinds the app names but does not draw. The label is what the block is about, if it says. */
+const NAMED:Record<string,(b:any)=>unknown>={
+  image:b=>b.name, file:b=>b.name, page:b=>b.title, chart:b=>b.spec?.title??b.title, app_connect:b=>b.name, connect:b=>b.name,
+  computer:b=>b.text, voice_call:b=>b.title, call_request:b=>b.reason, phone_call:b=>b.toLabel, subagent:b=>b.name,
+  child_bot:b=>b.name, cloud_agent:b=>b.title, skill_draft:b=>b.name, mcp_approval:b=>b.name, app:b=>b.tool,
+  tool_question:b=>b.question?.message, routine_event:b=>b.name, handoff:b=>b.text, channel_message:b=>b.fromLabel,
+  bot_message_sent:b=>b.toBotName, bot_message_received:b=>b.fromBotName,
+}
+
+/** Splits a detail of "Key: value" lines, as Rakazo writes it for connected apps, into facts and the rest. */
+function facts(detail:string){
+  const found:{label:string,value:string}[]=[]
+  const lines=detail.split('\n')
+  while(lines.length){
+    const m=/^([A-Z][\w /-]{0,30}): (\S.{0,300})$/.exec(lines[0])
+    if(!m)break
+    found.push({label:m[1],value:m[2]}); lines.shift()
+  }
+  return {facts:found,body:lines.join('\n').trim()||undefined}
+}
+
+function ask(b:any,runId:string|undefined,waiting:boolean):AgentBlock{
+  const done=b.status==='answered'
+  if(b.input==='secret'||b.credential||b.oneTimeCode)
+    return {kind:'unsupported',type:'secret',label:plain(b.text,300),...(waiting&&!done?{waiting:true}:{})}
+  const open:CardState=waiting?'pending':'inactive'
+  if(b.approvalEffectId){
+    const state:CardState=b.expired?'expired':done?(b.answer==='deny'?'denied':'approved'):open
+    const label=(id:string)=>plain(list(b.actions).find(a=>a?.id===id)?.label,60)
+    const draft=b.outgoingDraft?.values
+    const shape=draft
+      ?{facts:[...(draft.to?[{label:'To',value:text(draft.to,300)}]:[]),...(draft.replyTo?[{label:'Reply to',value:text(draft.replyTo,300)}]:[]),
+          ...(draft.subject?[{label:'Subject',value:text(draft.subject,1000)}]:[])],body:[text(draft.body,20_000),plain(b.detail,4000)].filter(Boolean).join('\n\n')||undefined}
+      :b.emailEnvelope
+        ?{facts:[{label:'To',value:list(b.emailEnvelope.to).join(', ')},...(list(b.emailEnvelope.cc).length?[{label:'Cc',value:list(b.emailEnvelope.cc).join(', ')}]:[])],body:text(b.detail,20_000)||undefined}
+        :b.detailFormat==='code'?{facts:[],body:text(b.detail,20_000)||undefined}:facts(text(b.detail,20_000))
+    // "Always allow" reaches past the action shown, so it is never offered (design C3).
+    return {kind:'approval',runId:runId??'',effectId:String(b.approvalEffectId),title:plain(b.text,600),...shape,
+      ...(b.detailFormat==='code'&&!draft?{code:true}:{}),approveLabel:label('allow'),denyLabel:label('deny'),state}
+  }
+  const options=list(b.actions).filter(a=>typeof a?.id==='string').map(a=>({id:a.id as string,label:plain(a.label,300)}))
+  const answer=done?options.find(o=>o.id===b.answer)?.label??plain(b.answer,2000):undefined
+  return {kind:'question',runId:runId??'',text:text(b.text,8000),...(b.detail?{detail:text(b.detail,8000)}:{}),options,
+    state:b.expired?'expired':done?'answered':open,...(answer?{answer}:{})}
+}
+
+/** One Rakazo message as the phone gets it, built from known fields only, or null when it shows nothing. */
+function reduce(m:z.infer<typeof message>,waitingRuns:Set<string>,runningRuns:Set<string>):AgentMessage|null{
+  // A message that woke the agent holds its whole prompt; Rakazo's own chat leaves it out as well.
+  if(m.role==='system'||m.id.startsWith('progress:')||m.blocks.some(b=>b.kind==='delivery'))return null
+  const blocks:AgentBlock[]=[]
+  for(const b of m.blocks as (Block&Record<string,any>)[]){
+    if(SILENT.has(b.kind))continue
+    if(b.kind==='text'){ if(text(b.text).trim())blocks.push({kind:'text',text:text(b.text)}) }
+    else if(b.kind==='card')blocks.push({kind:'text',text:list(b.lines).map(l=>'**'+plain(l?.k,200)+'** '+plain(l?.v,2000)).join('  \n')})
+    else if(b.kind==='steps')blocks.push({kind:'steps',labels:list(b.steps).map(s=>plain(s?.label,200)).filter(Boolean)})
+    else if(b.kind==='ask')blocks.push(ask(b,m.runId,!!m.runId&&waitingRuns.has(m.runId)))
+    else {
+      const waiting=b.kind==='tool_question'&&b.status==='pending'&&!!m.runId&&runningRuns.has(m.runId)
+        ||b.kind==='computer'&&!!m.runId&&waitingRuns.has(m.runId)
+      blocks.push({kind:'unsupported',type:b.kind,label:plain(NAMED[b.kind]?.(b),300),...(waiting?{waiting:true}:{})})
+    }
+  }
+  if(!blocks.length)return null
+  return {id:m.id,seq:m.seq,role:m.role==='user'?'user':'agent',at:Date.parse(m.createdAt)||0,...(m.runId?{runId:m.runId}:{}),blocks}
+}
+
+const WORKING=new Set(['queued','leased','running'])
+const WAITING=new Set(['waiting_input','waiting_takeover'])
+export type AgentThread={threadId:string,cursor:number,messages:AgentMessage[],olderCursor:number|null,
+  working:{runId:string,trigger?:string,since:number,running:boolean}|null,waitingRuns:string[],failed:{runId:string,error:string,at:number}|null,
+  activity:string|null,writing:string,computer:string|null}
+
+/** What the agent is doing, from the message Rakazo keeps for a run in progress. */
+function live(t:RakazoThread){
+  const blocks=t.messages.filter(m=>m.id.startsWith('progress:')).flatMap(m=>m.blocks) as any[]
+  const status=blocks.findLast(b=>b.kind==='progress'&&b.activity)
+  const step=blocks.findLast(b=>b.kind==='steps')?.steps?.at(-1)?.label
+  return {activity:plain(status?.text,120)||plain(step,120)||null,
+    writing:blocks.filter(b=>b.kind==='text'||(b.kind==='progress'&&!b.activity)).map(b=>text(b.text)).join('')}
+}
+
+export function reduceThread(t:RakazoThread):AgentThread{
+  const waiting=new Set(t.activeRuns.filter(r=>WAITING.has(r.status)).map(r=>r.id))
+  const running=new Set(t.activeRuns.filter(r=>WORKING.has(r.status)).map(r=>r.id))
+  const work=t.activeRuns.find(r=>WORKING.has(r.status))
+  const failed=t.run?.status==='failed'?t.run:null
+  return {threadId:t.threadId,cursor:t.cursor,olderCursor:t.olderCursor,
+    messages:t.messages.map(m=>reduce(m,waiting,running)).filter(m=>m!==null).sort((a,b)=>a.seq-b.seq),
+    working:work?{runId:work.id,trigger:work.trigger,since:Date.parse(work.startedAt??work.createdAt),running:work.status==='running'}:null,
+    waitingRuns:[...waiting],failed:failed?{runId:failed.id,error:plain(failed.error,300),at:Date.parse(failed.completedAt??failed.createdAt)}:null,
+    ...(work?live(t):{activity:null,writing:''}),computer:t.computer?.state??null}
+}
+
+/** What a stream event says about the text being written; null when it says nothing about it. */
+export function reduceProgress(e:RakazoEvent):{activity?:string,append?:string,replace?:string}|null{
+  if(e.type==='agent.tool.called'){
+    const name=text(e.payload.name,80).replace(/[_.]+/g,' ').trim()
+    return name&&name!=='ask user'?{activity:name[0].toUpperCase()+name.slice(1)}:null
+  }
+  if(e.type!=='thread.progress'||typeof e.payload.thinkingDelta==='string')return null
+  if(e.payload.activity===true)return {activity:plain(e.payload.text,120)}
+  if(typeof e.payload.delta==='string')return e.payload.reset===true?{replace:e.payload.delta}:{append:e.payload.delta}
+  return {replace:text(e.payload.text)}
+}
+
+// ---------------------------------------------------------------- the agent's page
+
+export type PageRow<T>={ok:true,value:T}|{ok:false}
+export type AgentPage={
+  checkIns:PageRow<{name:string,nextAt:number|null}[]>
+  work:PageRow<{title:string,notes:string,parked:boolean}[]>
+  notes:PageRow<{title:string,content:string,at:number}[]>
+  files:PageRow<{count:number,more:boolean}>
+  approvals:PageRow<'ask'|'auto'|'never'>
+  hours:PageRow<{from:string,to:string}>
+}
+/** The agent's instructions are the only place its hours exist (design C9). */
+export function interruptionHours(instructions:string):{from:string,to:string}|null{
+  for(const line of instructions.split('\n')){
+    if(!/proactive|interrupt/i.test(line))continue
+    const m=/between (\d{1,2}):(\d{2}) and (\d{1,2}):(\d{2})/i.exec(line)
+    if(m&&+m[1]<24&&+m[3]<24&&+m[2]<60&&+m[4]<60)return {from:m[1].padStart(2,'0')+':'+m[2],to:m[3].padStart(2,'0')+':'+m[4]}
+  }
+  return null
+}
+
+// ---------------------------------------------------------------- the client
+
+export type RakazoVersion={name:string,tested:boolean}
+export type RakazoTarget={apiUrl:string,webUrl:string,spaceId:string,botId:string}
+
+const TIMEOUT_MS=20_000
+/** Rakazo sends a heartbeat after 20 s of silence. */
+const SILENCE_MS=60_000
+
+export class RakazoClient {
+  private readonly target:RakazoTarget
+  private readonly token:string
+  private build:string|null=null
+  constructor(target:RakazoTarget,token:string){ this.target=target; this.token=token }
+
+  private async open(call:string,input:unknown,signal:AbortSignal){
+    let answer:Response
+    try {
+      answer=await fetch(this.target.apiUrl+'/rpc/'+call,{method:'POST',redirect:'error',signal,
+        headers:{'content-type':'application/json',authorization:'Bearer '+this.token,...(this.target.spaceId?{'x-rakazo-space-id':this.target.spaceId}:{})},
+        body:JSON.stringify({json:input})})
+    } catch { throw new RakazoError(0,call) }
+    this.build=answer.headers.get('x-rakazo-build')??this.build
+    if(!answer.ok){ await answer.body?.cancel().catch(()=>{}); throw new RakazoError(answer.status,call) }
+    return answer
+  }
+  private async call<T>(name:string,input:unknown,shape:z.ZodType<T>):Promise<T>{
+    const answer=await this.open(name,input,AbortSignal.timeout(TIMEOUT_MS))
+    let body:unknown
+    try { body=JSON.parse(await answer.text()).json } catch { throw new RakazoError(0,name) }
+    const parsed=shape.safeParse(body)
+    // 502: an answer this build does not understand, which is what an untested release looks like.
+    if(!parsed.success)throw new RakazoError(502,name)
+    return parsed.data
+  }
+  private get botId(){ return {botId:this.target.botId} }
+
+  /** Rakazo names its revision only to callers on this Mac, and a build id on every answer. */
+  async version():Promise<RakazoVersion>{
+    let revision:string|undefined
+    try {
+      const answer=await fetch(this.target.apiUrl+'/internal/health',{redirect:'error',signal:AbortSignal.timeout(5000)})
+      if(answer.ok)revision=z.object({revision:z.string().max(80).nullish()}).parse(await answer.json()).revision??undefined
+    } catch {}
+    const known=TESTED.find(t=>revision?t.revision===revision:t.build===this.build)
+    if(known)return {name:known.name,tested:true}
+    return {name:revision?.slice(0,12)??(this.build?'build '+this.build:'unknown'),tested:false}
+  }
+  bot(){ return this.call('bots/get',this.botId,bot) }
+  /** Every agent the account can use, in all its spaces. */
+  async agents(){
+    const {spaces}=await this.call('spaces/list',{},z.object({spaces:z.array(z.object({id,bots:z.array(z.object({id,name:z.string()}))}))}))
+    return spaces.flatMap(s=>s.bots.map(b=>({id:b.id,spaceId:s.id,name:b.name})))
+  }
+  thread(){ return this.call('threads/get',this.botId,thread) }
+  async older(before:number):Promise<{messages:AgentMessage[],olderCursor:number|null}>{
+    const page=await this.call('threads/messages',{...this.botId,before},z.object({messages:z.array(message),olderCursor:z.number().nullable()}))
+    const none=new Set<string>()
+    return {messages:page.messages.map(m=>reduce(m,none,none)).filter(m=>m!==null),olderCursor:page.olderCursor}
+  }
+  /** Cards that still wait but are older than the first page of the conversation. */
+  async waiting(shown:Set<string>,waitingRuns:string[]):Promise<AgentMessage[]>{
+    const {runs}=await this.call('runs/list',{filter:'active',status:'waiting_input'},z.object({runs:z.array(z.object({runId:id,botId:id,waitingMessageId:id.optional()}))}))
+    const out:AgentMessage[]=[]
+    for(const r of runs){
+      if(r.botId!==this.target.botId||!r.waitingMessageId||shown.has(r.waitingMessageId)||out.length>=10)continue
+      const page=await this.call('threads/messages',{...this.botId,around:{messageId:r.waitingMessageId}},z.object({messages:z.array(message)}))
+      const found=page.messages.find(m=>m.id===r.waitingMessageId)
+      const card=found&&reduce(found,new Set([...waitingRuns,r.runId]),new Set())
+      if(card)out.push(card)
+    }
+    return out
+  }
+  /** Sending the same [nonce] again returns the first send and saves nothing. */
+  async send(threadId:string,nonce:string,body:string){
+    return this.call('threads/send',{...this.botId,text:body,clientNonce:nonce,expectedThreadId:threadId},z.object({seq:z.number()}))
+  }
+  async stop(){ await this.call('threads/stop',this.botId,z.unknown()) }
+  /** Throws 409 when the card is answered, expired, or [effectId] is no longer the action it asks about. */
+  async answer(threadId:string,card:{messageId:string,runId:string,effectId?:string,answer:string}){
+    await this.call('threads/answer',{...this.botId,expectedThreadId:threadId,messageId:card.messageId,runId:card.runId,answer:card.answer,
+      ...(card.effectId?{approvalEffectId:card.effectId}:{})},z.unknown())
+  }
+  async markRead(seq:number){ await this.call('threads/markRead',{...this.botId,displayedSeq:seq},z.unknown()) }
+
+  async page():Promise<AgentPage>{
+    // One part Rakazo cannot answer must not hide the others. A rejected session is not such a part.
+    const row=async<T>(work:Promise<T|null>):Promise<PageRow<T>>=>{
+      try { const value=await work; return value===null?{ok:false}:{ok:true,value} }
+      catch(e){ if(e instanceof RakazoError&&(e.status===401||e.status===0))throw e; return {ok:false} }
+    }
+    const at=(s:string|null|undefined)=>s?Date.parse(s)||null:null
+    const [checkIns,work,notes,files,approvals,hours]=await Promise.all([
+      row(this.call('routines/list',this.botId,z.array(z.object({name:z.string(),active:z.boolean(),nextRunAt:z.string().nullish()})))
+        .then(r=>r.filter(x=>x.active).map(x=>({name:x.name.slice(0,200),nextAt:at(x.nextRunAt)})).sort((a,b)=>(a.nextAt??Infinity)-(b.nextAt??Infinity)))),
+      row(this.call('scratchpad/list',this.botId,z.array(z.object({title:z.string(),notes:z.string(),status:z.string()})))
+        .then(r=>r.filter(x=>x.status!=='done').map(x=>({title:x.title,notes:x.notes,parked:x.status==='parked'})))),
+      row(this.call('memory/list',this.botId,z.array(z.object({path:z.string(),content:z.string(),updatedAt:z.string()})))
+        // A new agent's memory holds only its own name as a heading.
+        .then(r=>r.filter(x=>x.content.replace(/^# .*\n?/,'').trim()).map(x=>({title:x.path.replace(/\.md$/i,''),content:x.content.slice(0,200_000),at:at(x.updatedAt)??0})))),
+      row(this.call('artifacts/listSpace',{...this.botId,madeByBots:true,limit:60},z.object({items:z.array(z.unknown()),nextCursor:z.string().nullable()}))
+        .then(r=>({count:r.items.length,more:r.nextCursor!==null}))),
+      row(this.call('autoReview/get',{},z.object({mode:z.enum(['ask','auto','never'])})).then(r=>r.mode)),
+      row(this.bot().then(b=>interruptionHours(b.instructions))),
+    ])
+    return {checkIns,work,notes,files,approvals,hours}
+  }
+
+  /** Every event after [cursor], until the stream ends or [signal] stops it. */
+  async *follow(cursor:number,signal:AbortSignal):AsyncGenerator<RakazoEvent>{
+    const quiet=new AbortController()
+    let timer=setTimeout(()=>quiet.abort(),SILENCE_MS)
+    try {
+      const answer=await this.open('threads/subscribe',{...this.botId,cursor},AbortSignal.any([signal,quiet.signal]))
+      let rest=''
+      const decoder=new TextDecoder()
+      for await(const chunk of answer.body!){
+        clearTimeout(timer); timer=setTimeout(()=>quiet.abort(),SILENCE_MS)
+        rest+=decoder.decode(chunk as Uint8Array,{stream:true})
+        const frames=rest.split(/\r?\n\r?\n/); rest=frames.pop()!
+        for(const frame of frames){
+          const lines=frame.split(/\r?\n/)
+          const data=lines.filter(l=>l.startsWith('data:')).map(l=>l.slice(5).trimStart()).join('\n')
+          const kind=lines.find(l=>l.startsWith('event:'))?.slice(6).trim()
+          if(kind==='error'){
+            let status=0
+            try { status=JSON.parse(data).json?.status??0 } catch {}
+            throw new RakazoError(status,'threads/subscribe')
+          }
+          if(kind==='done')return
+          if(!data)continue
+          let parsed
+          try { parsed=event.safeParse(JSON.parse(data).json) } catch { continue }
+          if(parsed.success&&parsed.data.type!=='heartbeat')yield parsed.data
+        }
+      }
+    } catch(e){
+      if(signal.aborted)return
+      throw e instanceof RakazoError?e:new RakazoError(0,'threads/subscribe')
+    } finally { clearTimeout(timer) }
+  }
+}
+
+/** Exchanges a password for a session. The password is used once and kept nowhere. */
+export async function rakazoSignIn(apiUrl:string,webUrl:string,email:string,password:string):Promise<string>{
+  let answer:Response
+  try {
+    answer=await fetch(apiUrl+'/api/auth/sign-in/email',{method:'POST',redirect:'error',signal:AbortSignal.timeout(TIMEOUT_MS),
+      // Rakazo refuses a sign-in that does not name one of its own addresses.
+      headers:{'content-type':'application/json',origin:webUrl,'user-agent':'Pi Studio daemon'},body:JSON.stringify({email,password})})
+  } catch { throw new RakazoError(0,'sign-in') }
+  if(!answer.ok)throw new RakazoError(answer.status,'sign-in')
+  const token=z.object({token:z.string().min(20).max(4096)}).safeParse(await answer.json().catch(()=>null))
+  if(!token.success)throw new RakazoError(502,'sign-in')
+  return token.data.token
+}

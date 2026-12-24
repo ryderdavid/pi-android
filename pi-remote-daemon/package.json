@@ -9,6 +9,7 @@
   "scripts": {
     "test": "node --test test/*.test.ts",
     "check": "tsc --noEmit",
+    "contract": "contract/run.sh",
     "start": "node src/main.ts",
     "setup": "node scripts/setup.ts"
   },

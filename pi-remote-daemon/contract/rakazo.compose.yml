@@ -1,0 +1,55 @@
+# A disposable Rakazo for the contract suite (openspec add-agent-chat). Nothing here is a real secret:
+# the server only answers on loopback, has no model, no sandbox and no app connections, and its data
+# goes away with `down -v`. Replies come from Rakazo's own scripted runtime.
+name: rakazo-contract
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: rakazo
+      POSTGRES_PASSWORD: contract
+      POSTGRES_DB: rakazo
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U rakazo -d rakazo"]
+      interval: 2s
+      timeout: 5s
+      retries: 40
+  migrate:
+    image: &app ghcr.io/elie222/rakazo/app:${RAKAZO_CONTRACT_TAG:-v0.41.0}
+    working_dir: /app/apps/api
+    command: ["pnpm", "db:deploy"]
+    environment:
+      DATABASE_URL: postgres://rakazo_app:contract-app@postgres:5432/rakazo
+      DATABASE_MIGRATION_URL: postgres://rakazo:contract@postgres:5432/rakazo
+    depends_on:
+      postgres: { condition: service_healthy }
+  api:
+    image: *app
+    working_dir: /app/apps/api
+    command: ["node", "--enable-source-maps", "dist/index.js"]
+    init: true
+    user: root
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://rakazo_app:contract-app@postgres:5432/rakazo
+      DATA_DIR: /data
+      ENCRYPTION_KEY: contract-only-contract-only-contract-only-0001
+      BETTER_AUTH_SECRET: contract-only-contract-only-contract-only-0002
+      SCREEN_PROXY_SECRET: contract-only-contract-only-contract-only-0003
+      BETTER_AUTH_URL: http://127.0.0.1:${RAKAZO_CONTRACT_PORT:-14496}
+      WEB_ORIGIN: http://127.0.0.1:${RAKAZO_CONTRACT_PORT:-14496}
+      API_URL: http://127.0.0.1:${RAKAZO_CONTRACT_PORT:-14496}
+      API_HOST: "0.0.0.0"
+      AGENT_RUNTIME: scripted
+      # Runs happen in this one process, so there is no worker.
+      WAKEUP_DRIVER: memory
+      SANDBOX_PROVIDER: fake
+      SIGNUPS_ENABLED: "true"
+      AUTH_RATE_LIMIT_ENABLED: "false"
+      RELEASE_CHECK_ENABLED: "false"
+      LOG_LEVEL: warn
+    ports:
+      - "127.0.0.1:${RAKAZO_CONTRACT_PORT:-14496}:3100"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    tmpfs: ["/data"]
