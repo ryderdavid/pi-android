@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "title": "Working card: one card from send to done",
+  "brief": "On the Fold8's cover screen in the owner's cream theme, the owner sends a message and must see at once that Pi is working. The Working state uses the same card, size and place as the folded tool card, and becomes that card when the first tool starts, so nothing jumps. It also covers pauses between tools and long waits.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/chat/activity/ActivityGroupBlock.kt",
+    "app/src/main/kotlin/app/pi/ui/chat/activity/ActivityGroupProjector.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/theme/PiThemeStudio.kt",
+    "design/boards/live-bench-jump/board.json"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "One card",
+      "idea": "The folded tool card appears the moment you send, says Working, and stays in place until the turn is done."
+    }
+  ],
+  "screens": [
+    {
+      "id": "sent",
+      "title": "1. Just sent: nothing back yet",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "tool",
+      "title": "2. First tool: same card, same place",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "between",
+      "title": "3. Between tools",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "slow",
+      "title": "4. Slow reply, dark",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "done",
+      "title": "5. Done",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    }
+  ],
+  "tweaks": []
+}
