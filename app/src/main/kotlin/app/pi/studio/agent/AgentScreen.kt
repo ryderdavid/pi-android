@@ -82,6 +82,7 @@ import app.pi.ui.components.PiType
 import app.pi.ui.components.piClickable
 import app.pi.ui.screens.PiSidebarBarsGlyph
 import app.pi.ui.render.PiMarkdownText
+import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.contrastOn
 import app.pi.ui.theme.piWidthClass
@@ -229,18 +230,20 @@ private fun Header(name: String, view: AgentView?, page: Boolean, canOpenPage: B
     val ground = MaterialTheme.colorScheme.background
     val small = !page && WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val plate = AgentRules.plate(name, view, AgentStore.heard)
-    val pose = AgentRules.pose(view, AgentStore.heard)
+    val pose = AgentRules.pose(view, AgentStore.heard, AgentStore.summary?.attention)
     Row(
         Modifier.fillMaxWidth()
-            .background(Brush.verticalGradient(0f to ground, 0.8f to ground, 0.9f to ground.copy(alpha = 0.7f), 1f to ground.copy(alpha = 0f)))
-            .windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = if (small) 20.dp else 34.dp),
+            // The conversation passes beneath him; his page starts below him.
+            .then(if (page) Modifier else Modifier.background(Brush.verticalGradient(0f to ground, 0.8f to ground, 0.9f to ground.copy(alpha = 0.7f), 1f to ground.copy(alpha = 0f))))
+            .windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = if (page) 0.dp else if (small) 20.dp else 34.dp),
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top,
     ) {
         val waiting = StudioAttention.shown.isNotEmpty()
         if (page) RoundButton(PiIcons.Close, tr("返回对话", "Back to chat"), onClick = onPage)
         else RoundButton(null, if (waiting) tr("会话，有内容需要关注", "Sessions, something needs attention") else tr("会话", "Sessions"), dot = waiting, onClick = onSessions)
         val who = Modifier.weight(1f).padding(horizontal = 4.dp)
-        val press = Modifier.clip(RoundedCornerShape(26.dp)).piClickable(enabled = canOpenPage, role = Role.Button, haptic = PiHaptic.Click,
+        // No press tint: it would show as a box around him. He moves a little instead.
+        val press = Modifier.piClickable(enabled = canOpenPage, role = Role.Button, haptic = PiHaptic.Click, indication = null, pressedScale = PiMotion.pressScale,
             onClickLabel = if (page) tr("返回对话", "Back to chat") else tr("打开${name}的页面", "Open $name’s page"), onClick = onPage).testTag("agent-who")
         val dimmed = plate.tone == AgentPlate.Tone.Trouble
         if (small) Box(who, contentAlignment = Alignment.TopCenter) {
@@ -268,7 +271,7 @@ private fun NamePlate(plate: AgentPlate, modifier: Modifier) {
     val palette = PiTheme.palette; val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(26.dp)
     val busy = plate.tone == AgentPlate.Tone.Busy
-    val fill = if (PiTheme.isDark) scheme.surfaceContainerHighest else scheme.surfaceContainerLowest
+    val fill = scheme.surfaceContainerHigh
     Box(
         modifier.shadow(6.dp, shape).clip(shape).background(fill)
             .then(if (busy) Modifier.background(palette.accent.copy(alpha = 0.12f)) else Modifier)
@@ -281,12 +284,16 @@ private fun NamePlate(plate: AgentPlate, modifier: Modifier) {
     }
 }
 
+/** The message box and the round buttons lie on the page like the bubbles do. */
+@Composable
+private fun chromeFill() = if (PiTheme.isDark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerHigh
+
 @Composable
 private fun RoundButton(icon: ImageVector?, label: String, dot: Boolean = false, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Box(Modifier.size(48.dp)) {
         Box(
-            Modifier.size(48.dp).clip(CircleShape).background(scheme.surfaceContainer).border(1.dp, scheme.outlineVariant, CircleShape)
+            Modifier.size(48.dp).clip(CircleShape).background(chromeFill()).border(1.dp, scheme.outlineVariant, CircleShape)
                 .piClickable(role = Role.Button, haptic = PiHaptic.Tick, onClick = onClick).semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
@@ -305,7 +312,7 @@ private fun MessageBox(name: String, view: AgentView?, reachable: Boolean, onSen
     val shape = RoundedCornerShape(26.dp)
     Row(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
-            .shadow(6.dp, shape).clip(shape).background(scheme.surfaceContainer).border(1.dp, scheme.outlineVariant, shape)
+            .shadow(6.dp, shape).clip(shape).background(chromeFill()).border(1.dp, scheme.outlineVariant, shape)
             .heightIn(min = 54.dp).padding(2.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
@@ -321,7 +328,7 @@ private fun MessageBox(name: String, view: AgentView?, reachable: Boolean, onSen
         )
         val stop = view?.mood == "working" && reachable && draft.isBlank()
         val send = draft.isNotBlank()
-        val fill = when { stop -> scheme.onSurface; send -> palette.accent; else -> scheme.surfaceContainerHighest }
+        val fill = when { stop -> scheme.onSurface; send -> palette.accent; else -> androidx.compose.ui.graphics.Color.Transparent }
         Box(
             Modifier.size(48.dp).clip(CircleShape).background(fill)
                 .piClickable(enabled = (stop && !view.stopping) || send, role = Role.Button, haptic = PiHaptic.Click) {

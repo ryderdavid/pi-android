@@ -188,6 +188,8 @@ export class AgentLink {
       this.atWork.add(e.runId)
       if(typeof e.payload.trigger==='string')this.triggers.set(e.runId,e.payload.trigger)
     }
+    // The lines about stopped runs belong to the conversation that is gone.
+    if(e.type==='thread.cleared'){ this.finishedLongAt=null; if(this.state.stopped.length)this.keep({...this.state,stopped:[]}) }
     if(e.type==='run.cancelled'&&e.runId)this.noteStopped(e.runId,Date.parse(e.createdAt??'')||Date.now())
     if(/^(thread\.(message\.|cleared|ask|choice)|run\.|computer\.)/.test(e.type))
       void this.read(client).catch(error=>{ if(!(error instanceof RakazoError))console.warn('agent read:',(error as Error).message) })
