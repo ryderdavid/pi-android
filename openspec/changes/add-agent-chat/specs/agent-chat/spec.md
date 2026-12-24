@@ -1,15 +1,15 @@
 ## Purpose
 
-Add the owner's Rakazo assistant to Pi Studio as one ongoing chat at the top of Sessions, with its own minimal screen, live replies, unprompted messages, approvals and an animated character whose page opens when tapped. The Mac daemon holds the Rakazo sign-in and relays everything to the phone.
+Add the owner's Rakazo assistant to Pi Studio as one ongoing chat in Sessions, with its own minimal screen, live replies, unprompted messages, approvals and an animated character whose page opens when tapped. The Mac daemon holds the Rakazo sign-in and relays everything to the phone.
 
 ## ADDED Requirements
 
 ### Requirement: Agent in Sessions
-The system SHALL show a configured agent above all other entries in Sessions and leave Sessions unchanged when none is configured or the daemon is older
+The system SHALL show a configured agent in Sessions, apart from the sessions, and leave Sessions unchanged when none is configured or the daemon is older
 
 #### Scenario: Agent in Sessions
 - **WHEN** the phone is paired with a Mac that has an agent configured
-- **THEN** its name, character and latest message appear at the top and open the agent chat
+- **THEN** its name, character and latest message appear and open the agent chat
 
 ### Requirement: One ongoing conversation
 The system SHALL show the agent's Rakazo conversation with older messages loaded on demand

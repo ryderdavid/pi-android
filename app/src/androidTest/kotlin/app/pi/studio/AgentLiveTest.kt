@@ -32,6 +32,9 @@ import app.pi.studio.agent.AgentStore
 import app.pi.ui.NavRequest
 import app.pi.ui.PiSessionViewModel
 import org.json.JSONObject
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performScrollToIndex
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -296,6 +299,50 @@ class AgentLiveTest {
             window("2126x1606"); until("beside") { there("agent-row:rakazo") }
             window("1102x1741"); until("still his page") { there("agent-page") && !there("agent-row:rakazo") }
         } finally { window("reset") }
+    }
+
+    /** openspec agent-in-sessions-dock: he is within reach, and makes room while the owner searches. */
+    @Test fun heStandsOnTheDockAndMakesRoomForSearching() {
+        lab("greet"); sessions()
+        until("on the dock") { there("agent-dock") && says("A seat opened up") }
+        val row = compose.onNodeWithTag("agent-session").fetchSemanticsNode().boundsInRoot
+        val search = compose.onNodeWithTag("sessions-search").fetchSemanticsNode().boundsInRoot
+        assertTrue("directly above the controls", row.bottom < search.top)
+        shot("agent-dock-new")
+        lab("ask"); until("asks") { AgentStore.summary?.attention?.kind == "question" }; shot("agent-dock-asks")
+        compose.onNodeWithTag("sessions-search").performClick()
+        until("room for the results") { !there("agent-session") }
+        shot("agent-dock-search")
+        assertTrue(there("sessions-search"))
+        hideKeyboard()
+        until("back again") { there("agent-session") }
+        lab("down"); until("trouble") { AgentStore.summary?.link == "unreachable" }; shot("agent-dock-offline")
+    }
+
+    /** openspec sessions-drawer-pinned-card, on the lab's own chats. */
+    @Test fun aPinnedChatMovesUpAndIsListedOnce() {
+        lab("ask"); sessions(); until("chats are listed") { there("slim-row-title") }
+        // Whichever is listed first, so that it is on screen however many there are.
+        val title = compose.onAllNodesWithTag("slim-row-title", useUnmergedTree = true)[0].fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
+        fun rows() = compose.onAllNodes(hasTestTag("slim-row-title") and androidx.compose.ui.test.hasText(title), useUnmergedTree = true)
+        until("the chat is listed once") { rows().fetchSemanticsNodes().size == 1 && !there("pinned-card") }
+        rows()[0].performTouchInput { longClick() }
+        until("its menu") { says("Pin to top") }
+        compose.onNodeWithText("Pin to top", useUnmergedTree = true).performClick()
+        until("pinned") { there("pinned-card") && !says("Pin to top") }
+        assertEquals("nowhere else", 1, rows().fetchSemanticsNodes().size)
+        compose.onNodeWithTag("pinned-card").assertIsDisplayed()
+        shot("pinned-open")
+        compose.onAllNodesWithTag("sessions-list")[0].performScrollToIndex(compose.onAllNodesWithTag("sessions-list")[0].fetchSemanticsNode().config[SemanticsProperties.CollectionInfo].rowCount.coerceAtLeast(1) - 1)
+        shot("pinned-end")
+        compose.onAllNodesWithTag("sessions-list")[0].performScrollToIndex(0)
+        compose.onNodeWithTag("pinned-header", useUnmergedTree = true).performClick()
+        until("folded") { rows().fetchSemanticsNodes().isEmpty() }
+        shot("pinned-folded")
+        compose.onNodeWithTag("pinned-header", useUnmergedTree = true).performClick()
+        until("unfolded") { there("slim-row-unpin") }
+        compose.onAllNodesWithTag("slim-row-unpin", useUnmergedTree = true)[0].performClick()
+        until("back in its project") { !there("pinned-card") && rows().fetchSemanticsNodes().size == 1 }
     }
 
     /** Every screen of the board, for looking at: `-e tour <prefix>`. Needs a wide window for the last one. */
