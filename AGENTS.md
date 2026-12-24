@@ -34,6 +34,7 @@ Node 宿主 sdk-host（app/src/main/assets/guest/sdk-host/host.bundle.mjs）  �
   - `bridge/`：`DeviceBridgeController` 与 Android 设备能力（无障碍/通知/剪贴板/位置/相机/Shizuku）。
   - `ui/`：`PiRoot`、`PiSessionViewModel`、`PiMemoryTrimmer`、`chat/`、`blocks/`、`settings/`、`workspace/`、`tui/`、`theme/`。
   - `ui/render/`：自研 GFM Markdown 管线（`PiMarkdown.kt`、`PiMarkdownComponents.kt`、`PiInlineMath.kt`、`PiLatex.kt`、`PiFastCodeHighlighter.kt`、`RowHeightCache.kt`、`rich/`、`rich/svg/`）。
+  - `ui/map/`：地图（MapLibre Native + OpenFreeMap，无密钥）。聊天行内只放 `PiMapPicture` 静态图，实时地图只在 `PiMapScreen` 里；首个地图出现前不得初始化 MapLibre；署名 `PiMapStyle.CREDIT` 必须可见。
 - `protocol/`：纯 Kotlin 协议模型、ANSI/Diff/JSONL/Transcript 及单元测试（`:protocol:test`）。
 - `docs/sdk-host/`：`architecture.md`、`protocol.md`、`upgrading.md`；`docs/runtime-engines.md`。
 

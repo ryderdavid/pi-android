@@ -368,7 +368,7 @@ test('the cards are added after the owner\'s own words, once, and only replaced 
 
 test('what he is taught: only his final reply carries a card, and a card is never permission', () => {
   const text = cardsSection()
-  for (const must of ['never in message_user', 'A card is never permission', 'Never put a password', '"type":"choice"', '- Shortlist:', 'never from memory', 'It never pays', ...AGENT_COMPONENTS.map(name => `- ${name}: `)]) assert.ok(text.includes(must), must)
+  for (const must of ['never in message_user', 'A card is never permission', 'Never put a password', '"type":"choice"', '- Shortlist:', 'never from memory', 'It never pays', 'put the date in it', ...AGENT_COMPONENTS.map(name => `- ${name}: `)]) assert.ok(text.includes(must), must)
   for (const never of ['confirm.approve', 'archive_chat', 'design_board', '- brief', '- move', 'callAgentFunction']) assert.ok(!text.includes(never), never)
   for (const m of text.matchAll(/```(?:pi-ui|a2ui)\n(.*)\n```/g)) assert.doesNotThrow(() => JSON.parse(m[1]))
 })
