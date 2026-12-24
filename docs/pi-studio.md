@@ -393,3 +393,5 @@ The retired `chatImplementation` and `chatPackagePath` settings are still accept
 `com.pi.remote-daemon.roll58` on 4208 runs `releases/50946ca85568`, which sends the agent's own step notes instead of tool names. Backup: `config.before58.json`.
 
 The linked agent is always taught to answer with cards: the daemon keeps one marked section at the end of his instructions in Rakazo (`src/agent-cards.ts`, openspec `agent-rich-replies`). Raise `CARDS_VERSION` whenever its text changes. To take it out for good, deploy a daemon without it first and then delete the section in Rakazo; otherwise it is added again.
+
+`com.pi.remote-daemon.roll59` on 4209 runs `releases/9f358b3ef04b` with the cards for the linked agent. Backups: `config.before59.json`, and his earlier instructions in `~/.config/pi-remote-daemon/agent-instructions.before-cards.md`. Build 74 (0.4.3-studio.52, target 36) draws and answers them and is installed on the Fold8 over build 73 with its data kept.
