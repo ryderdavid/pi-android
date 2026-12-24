@@ -4,4 +4,4 @@
 - [x] 1.4 Give the surface store a link that is not tied to the SDK host, unchanged for the main chat
 - [x] 1.5 Draw cards and receipts in the agent's chat and answer them
 - [x] 1.6 Contract test against a disposable Rakazo; live test on an emulator; guards and CI
-- [ ] 1.7 Release the daemon and install on the Fold
+- [x] 1.7 Release the daemon and install on the Fold
