@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "title": "Sessions drawer: the agent within reach",
+  "brief": "The owner opens the Sessions drawer one-handed on a Fold8 cover screen to jump to a chat or to talk to his agent, Cpt. Barnacles. Today the agent is an ordinary session card at the far top, outside the scrolling list. He must be reachable by thumb, look attached to the drawer rather than dropped on it, take no more list space than he earns, and be unmistakable when he needs an answer. Pinned is one foldable card and pinned chats are listed once.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/screens/SessionsScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/SessionSlimRow.kt",
+    "app/src/main/kotlin/app/pi/studio/agent/AgentSessionRow.kt",
+    "app/src/main/kotlin/app/pi/ui/theme/PiThemeStudio.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiType.kt"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "On the dock",
+      "idea": "He stands on the edge of the bottom dock. His strip, the filters and search become one surface under your thumb."
+    },
+    {
+      "id": "b",
+      "name": "Beside the search",
+      "idea": "He is a round button in the search row, like +. Only when he has something new does he speak, in a bubble above."
+    }
+  ],
+  "screens": [
+    {
+      "id": "quiet",
+      "title": "Nothing new",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "asks",
+      "title": "He needs an answer, Pinned folded",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "dark",
+      "title": "New message, dark",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "offline",
+      "title": "Mac out of reach",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "char",
+      "label": "Character size",
+      "var": "--char",
+      "min": 44,
+      "max": 84,
+      "step": 2,
+      "unit": "px"
+    },
+    {
+      "id": "radius",
+      "label": "Dock corner",
+      "var": "--dock-r",
+      "min": 14,
+      "max": 32,
+      "step": 2,
+      "unit": "px"
+    }
+  ]
+}

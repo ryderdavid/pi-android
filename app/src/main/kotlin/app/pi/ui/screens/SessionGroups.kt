@@ -197,10 +197,8 @@ internal data class FlatSessionRow(val summary: SessionSummary, val group: Sessi
  * The flat Recent view: every row of [groups] in one list, newest `lastActivityAt` first.
  *
  * Pass the groups the By-project view would show, i.e. already archive-partitioned and narrowed by
- * the Current filter (Named is applied by the session list query), so both views list the same
- * sessions. Pinned rows are kept, exactly as By project keeps them under their folder with a pin
- * marker; pinned rows in rolled-up folders are already gone from the active groups and only show in
- * the top Pinned section. Archived rows are never here: they stay behind the bottom `Archived` row.
+ * the Current filter (Named is applied by the session list query) and without the chats in the Pinned
+ * card ([withoutPinned]), so both views list the same sessions. Archived rows are never here: they stay behind the bottom `Archived` row.
  *
  * Ties fall back to the newer `startedAt`, then the file path, so the order does not depend on how
  * folders were sorted. A row listed twice keeps its first folder. Fork-tree data is dropped
@@ -225,6 +223,24 @@ internal fun flattenRecentSessions(groups: List<SessionGroup>): List<FlatSession
             .thenByDescending { it.summary.startedAt }
             .thenBy { it.summary.file.absolutePath },
     )
+}
+
+/**
+ * [groups] without the chats the Pinned card shows (openspec sessions-drawer-pinned-card D2). It takes
+ * what is [shown], not the stored pins, so a pin that is filtered out never hides a chat altogether.
+ * A project whose chats are all pinned leaves the drawer; the current one and Scratch keep their header.
+ */
+internal fun withoutPinned(groups: List<SessionGroup>, shown: List<PinnedSessionEntry>): List<SessionGroup> {
+    if (shown.isEmpty()) return groups
+    val pinned = shown.mapTo(HashSet()) { app.pi.studio.library.sessionRecordKey(it.summary.file.absolutePath) }
+    return groups.mapNotNull { group ->
+        val kept = group.rows.filterNot { app.pi.studio.library.sessionRecordKey(it.file.absolutePath) in pinned }
+        when {
+            kept.size == group.rows.size -> group
+            kept.isEmpty() && !group.current && !group.scratch -> null
+            else -> group.copy(rows = relinkSessionTree(group.rows, kept))
+        }
+    }
 }
 
 // ------------------------------------------------- archive partition (sessions-archive-and-chat-pin) --

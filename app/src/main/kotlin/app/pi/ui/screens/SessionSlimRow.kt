@@ -431,7 +431,7 @@ private fun Modifier.slimChipWeight(chip: SlimRowChip, scope: androidx.compose.f
     }
 
 @Composable
-private fun SlimChip(chip: SlimRowChip, modifier: Modifier = Modifier) {
+internal fun SlimChip(chip: SlimRowChip, modifier: Modifier = Modifier) {
     val palette = PiTheme.palette
     val isDark = PiTheme.isDark
     when (chip) {
