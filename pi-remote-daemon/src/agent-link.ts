@@ -9,8 +9,9 @@ export type LinkState='connecting'|'live'|'unreachable'|'signed_out'
 export type AgentMood='idle'|'working'|'needs_you'|'failed'
 /** What the agent wants from the owner, for the attention list. `unprompted`: he spoke first (design C8). */
 export type AgentAttention={kind:'question'|'failed'|'done',at:number,text:string,unprompted:boolean}
-export type AgentSummary={id:string,name:string,link:LinkState,mood:AgentMood,preview:string,at:number,unread:boolean,artwork:string|null,attention:AgentAttention|null}
-export type AgentView={kind:'agent',id:string,name:string,link:LinkState,mood:AgentMood,version:RakazoVersion|null,openUrl:string,
+export type AgentSummary={id:string,name:string,link:LinkState,mood:AgentMood,preview:string,at:number,seq:number,unread:boolean,artwork:string|null,attention:AgentAttention|null}
+/** `now`: the Mac's clock, for the phone to judge how long ago something was. */
+export type AgentView={kind:'agent',now:number,id:string,name:string,link:LinkState,mood:AgentMood,version:RakazoVersion|null,openUrl:string,
   activity:string|null,writing:string,unread:boolean,unprompted:boolean,finishedLongAt:number|null,stopping:boolean,
   messages:AgentMessage[],waiting:AgentMessage[],olderCursor:number|null,artwork:string|null}
 export type AgentLive={kind:'live',activity:string|null,writing:string}
@@ -242,13 +243,13 @@ export class AgentLink {
   summary():AgentSummary|null{
     if(!this.settings)return null
     const last=this.thread?.messages.at(-1)
-    return {id:this.settings.botId,name:this.name,link:this.link,mood:this.mood(),preview:last?clip(words(last),160):'',at:last?.at??0,
+    return {id:this.settings.botId,name:this.name,link:this.link,mood:this.mood(),preview:last?clip(words(last),160):'',at:last?.at??0,seq:last?.seq??0,
       unread:this.unread,artwork:this.artwork(),attention:this.attention()}
   }
   view():AgentView|null{
     if(!this.settings)return null
     const last=this.newest()
-    return {kind:'agent',id:this.settings.botId,name:this.name,link:this.link,mood:this.mood(),version:this.version,
+    return {kind:'agent',now:Date.now(),id:this.settings.botId,name:this.name,link:this.link,mood:this.mood(),version:this.version,
       openUrl:this.settings.webUrl+'/app/'+encodeURIComponent(this.settings.botId),
       activity:this.activity,writing:this.writing,unread:this.unread,unprompted:this.unread&&!!last&&this.isUnprompted(last),
       finishedLongAt:this.finishedLongAt,stopping:this.stopping,messages:this.withNotes(this.thread?.messages??[],true),waiting:this.waiting,

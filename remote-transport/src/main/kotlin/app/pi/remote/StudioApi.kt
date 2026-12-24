@@ -74,6 +74,7 @@ class StudioApi internal constructor(
         require(token.matches(Regex("[0-9a-f]{64}")))
     }
     companion object {
+        private const val MAX_SHEET_BYTES = 8L * 1024 * 1024
         /**
          * Debug builds only: a daemon on this device's own loopback, or on the emulator's
          * host alias 10.0.2.2, so a test image without tailnet DNS can still be exercised.
@@ -119,6 +120,34 @@ class StudioApi internal constructor(
             .toString().toRequestBody("application/json".toMediaType())))
     }
     internal fun attentionSocket() = request("ws","v1","attention").build()
+    // ---- the owner's agent (openspec add-agent-chat). Every call is a 404 from a daemon without it.
+    internal fun agentSocket() = request("ws","v1","agent").build()
+    private fun agentPost(call: String, body: JsonObject) =
+        execute(request("api","v1","agent",call).post(body.toString().toRequestBody("application/json".toMediaType())))
+    /** `{messages, olderCursor}` before the message at [before]. */
+    fun agentOlder(before: Long): JsonObject = execute(request("api","v1","agent","messages",query=mapOf("before" to before.toString())))
+    fun agentPage(): JsonObject = execute(request("api","v1","agent","page"))
+    /** Sends once however often it is repeated with the same [id]; returns the message's position. */
+    fun agentSend(id: String, text: String): Long =
+        agentPost("send", buildJsonObject { put("id",id); put("text",text) }).text("seq").toDouble().toLong()
+    fun agentStop() { agentPost("stop", buildJsonObject { }) }
+    /** `{accepted, message}`: whether this answer was applied, and the card as it is now. */
+    fun agentAnswer(message: String, run: String, effect: String?, answer: String): JsonObject = agentPost("answer", buildJsonObject {
+        put("messageId",message); put("runId",run); put("answer",answer); effect?.let { put("effectId",it) }
+    })
+    fun agentSeen(seq: Double) { agentPost("seen", buildJsonObject { put("seq",seq) }) }
+    /** How to cut the character's spritesheet, or null when the Mac has none. */
+    fun agentArtwork(): JsonObject? = try { execute(request("api","v1","agent","artwork")) }
+        catch (e: StudioHttpException) { if (e.status == 404) null else throw e }
+    fun agentSheet(): ByteArray = http.newCall(request("api","v1","agent","artwork","sheet").build()).execute().use { r ->
+        if (!r.isSuccessful) throw StudioHttpException(r.code)
+        val length = r.body.contentLength()
+        if (length > MAX_SHEET_BYTES) throw IOException("Artwork too large")
+        val bytes = r.body.source().let { it.request(MAX_SHEET_BYTES + 1); it.buffer.readByteArray() }
+        if (bytes.size > MAX_SHEET_BYTES) throw IOException("Artwork too large")
+        bytes
+    }
+
     /** Progress on a project's OpenSpec changes and Beads issues. 404 from a daemon that has no such route. */
     fun plan(workspace: String): JsonObject = execute(request("api","v1","workspaces",workspace,"plan"))
     /** `{chats}`: per change with open tasks, the chats that worked on it. 404 from a daemon without the route. */

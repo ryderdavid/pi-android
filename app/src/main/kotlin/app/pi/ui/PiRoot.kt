@@ -691,6 +691,15 @@ fun PiRoot() {
         }
     }
 
+    val openAgent: () -> Unit = remember(backStack) {
+        {
+            latestDismissIme()
+            closeOverlay()
+            backStack.popToRoot(PiRoute.Chat)
+            backStack.navigateSingleTop(PiRoute.Agent)
+        }
+    }
+
     // The theme picker lists what pi would load, not only what the `themes`
     // setting names, and the active theme's caveats are shown with it. Both come
     // from the ViewModel, which is the one place that reads pi's theme files.
@@ -739,7 +748,8 @@ fun PiRoot() {
         if (!sessionDrawer.dragging) sessionDrawer.settleTo(overlayState?.slot == OverlaySlot.SessionList)
     }
     var pendingTerminalCwd by remember { mutableStateOf<String?>(null) }
-    ChatAttentionEffects(session, chatShown = current == PiRoute.Chat && overlayState == null, onOpenChat = openChatFromOverlay)
+    ChatAttentionEffects(session, chatShown = current == PiRoute.Chat && overlayState == null,
+        agentShown = current == PiRoute.Agent && overlayState == null, onOpenChat = openChatFromOverlay, onOpenAgent = openAgent)
     var navImeInitialized by remember { mutableStateOf(false) }
     LaunchedEffect(current, overlayState?.slot) {
         if (navImeInitialized) {
@@ -819,7 +829,7 @@ fun PiRoot() {
     // contentPadding.calculateBottomPadding() 叠加在软键盘上方留出多余空白带。
     // 切屏瞬间若上一页软键盘尚在收起动画中（suppressStaleImePadding），暂缓挂载 Scaffold.imePadding()，
     // 彻底避免目标页（如设置页）先被退场中的输入法顶起、再猛地落回原位。
-    val ownIme = (current == PiRoute.Chat && overlayState == null) ||
+    val ownIme = ((current == PiRoute.Chat || current == PiRoute.Agent) && overlayState == null) ||
         overlayState?.slot == OverlaySlot.Terminal
     Scaffold(
         modifier = if (ownIme || suppressStaleImePadding) Modifier else Modifier.imePadding(),
@@ -873,6 +883,17 @@ fun PiRoot() {
                         )
                     }
 
+                    }
+                    entry<PiRoute.Agent> {
+                        app.pi.studio.agent.AgentScreen(
+                            contentPadding = padding,
+                            covered = overlayState != null,
+                            onOpenSessions = {
+                                latestDismissIme()
+                                session.raiseOverlay(OverlaySlot.SessionList, OverlayView.List)
+                            },
+                            onLeave = openChat,
+                        )
                     }
                     entry<PiRoute.Settings> {
                         val settingsVm: SettingsRouteViewModel = viewModel()
@@ -992,6 +1013,7 @@ fun PiRoot() {
                     contentPadding = padding,
                     session = session,
                     onOpenChat = openChatFromOverlay,
+                    onOpenAgent = openAgent,
                     onBack = closeOverlay,
                     initialView = if (view == OverlayView.Tree) SessionsView.Tree else SessionsView.List,
                 )

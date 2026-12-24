@@ -15,6 +15,7 @@ import com.composables.icons.lucide.ArrowUp
 import com.composables.icons.lucide.ArrowUpDown
 import com.composables.icons.lucide.AtSign
 import com.composables.icons.lucide.Bookmark
+import com.composables.icons.lucide.Bell
 import com.composables.icons.lucide.Bot
 import com.composables.icons.lucide.Braces
 import com.composables.icons.lucide.Brain
@@ -87,6 +88,7 @@ import com.composables.icons.lucide.Maximize2
 import com.composables.icons.lucide.Megaphone
 import com.composables.icons.lucide.Mic
 import com.composables.icons.lucide.MicOff
+import com.composables.icons.lucide.Monitor
 import com.composables.icons.lucide.Minimize2
 import com.composables.icons.lucide.Minus
 import com.composables.icons.lucide.Moon
@@ -311,6 +313,8 @@ object PiIcons {
     val Layers: ImageVector get() = Lucide.Layers
     val Network: ImageVector get() = Lucide.Network
     val Server: ImageVector get() = Lucide.Server
+    val Monitor: ImageVector get() = Lucide.Monitor
+    val Bell: ImageVector get() = Lucide.Bell
     val Memory: ImageVector get() = Lucide.Cpu
     val Phone: ImageVector get() = Lucide.Smartphone
     val Key: ImageVector get() = Lucide.Key

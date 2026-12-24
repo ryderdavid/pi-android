@@ -474,7 +474,7 @@ private fun PiTerminalGlyph(color: Color) {
 }
 
 @Composable
-private fun PiSidebarBarsGlyph(color: Color) {
+internal fun PiSidebarBarsGlyph(color: Color) {
     Canvas(modifier = Modifier.size(width = 14.5.dp, height = 11.dp)) {
         val stroke = 1.5.dp.toPx()
         val inset = stroke * 0.5f

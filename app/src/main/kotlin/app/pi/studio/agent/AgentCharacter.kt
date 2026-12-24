@@ -1,0 +1,113 @@
+package app.pi.studio.agent
+
+import android.animation.ValueAnimator
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import app.pi.ui.components.PiIcons
+import app.pi.ui.theme.PiTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+
+/** How tall the character stands when there is no artwork to say so. */
+private val NEUTRAL_HEIGHT = 66.dp
+
+/**
+ * The character. At [scale] 1 every artwork pixel covers exactly one screen pixel. With Android's animations
+ * off he holds one still pose per state. Without artwork a neutral icon takes his place, in the same space.
+ */
+@Composable
+internal fun AgentCharacter(pose: AgentPose, modifier: Modifier = Modifier, scale: Float = 1f, disc: Boolean = true, dimmed: Boolean = false) {
+    val context = LocalContext.current
+    val version = AgentStore.view?.artwork ?: AgentStore.summary?.artwork
+    LaunchedEffect(version, AgentStore.heard, AgentArtwork.sprite == null) { AgentArtwork.load(context, AgentStore.artworkSource(), version) }
+    val sprite = AgentArtwork.sprite
+    val height = if (sprite == null) NEUTRAL_HEIGHT * scale else with(LocalDensity.current) { (sprite.rules.cell.height * scale).roundToInt().toDp() }
+    val width = if (sprite == null) height else with(LocalDensity.current) { (sprite.rules.cell.width * scale).roundToInt().toDp() }
+    Box(
+        modifier.size(width, height).testTag("agent-character").semantics { stateDescription = pose.wire },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (disc) Disc(height * 0.76f, Modifier.align(Alignment.TopCenter).offset(y = height * 0.06f))
+        if (sprite == null) {
+            if (!disc) Disc(height * 0.86f, Modifier)
+            Icon(PiIcons.Bot, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (dimmed) 0.6f else 1f),
+                modifier = Modifier.testTag("agent-neutral").then(if (disc) Modifier.align(Alignment.TopCenter).offset(y = height * 0.23f) else Modifier).size(height * 0.42f))
+        } else {
+            val shown = rememberFrame(sprite, pose)
+            Canvas(Modifier.size(width, height).clearAndSetSemantics { }) {
+                val image = shown ?: return@Canvas
+                val exact = image.width == size.width.roundToInt() && image.height == size.height.roundToInt()
+                drawImage(image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = if (dimmed) 0.6f else 1f,
+                    filterQuality = if (exact) FilterQuality.None else FilterQuality.Medium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Disc(size: Dp, modifier: Modifier) {
+    val fill = if (PiTheme.isDark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh
+    Box(modifier.size(size).clip(CircleShape).background(fill))
+}
+
+/** Plays [pose], and after one that plays once goes on with idling. */
+@Composable
+private fun rememberFrame(sprite: AgentSprite, pose: AgentPose): ImageBitmap? {
+    var shown by remember(sprite) { mutableStateOf(sprite.rules.pose(AgentPose.Idle)?.let { it.frames[it.still] }?.let(sprite::ready)) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(sprite, pose) {
+        var now = sprite.rules.pose(pose) ?: return@LaunchedEffect
+        if (!withContext(Dispatchers.IO) { sprite.prepare(now) }) return@LaunchedEffect
+        shown = sprite.ready(now.frames[now.still]) ?: shown
+        val idle = sprite.rules.pose(AgentPose.Idle)!!
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // Read each time the screen comes back, because the owner may have switched animations off meanwhile.
+            if (!ValueAnimator.areAnimatorsEnabled()) {
+                val still = sprite.rules.pose(pose)!!
+                shown = sprite.ready(still.frames[still.still]) ?: shown
+                return@repeatOnLifecycle
+            }
+            while (true) {
+                for (frame in now.frames) {
+                    val image = sprite.ready(frame) ?: return@repeatOnLifecycle
+                    if (shown !== image) shown = image
+                    delay(frame[2].toLong())
+                }
+                if (!now.loop) now = idle
+                else if (now.frames.size == 1) return@repeatOnLifecycle
+            }
+        }
+    }
+    return shown
+}

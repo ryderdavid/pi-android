@@ -1,0 +1,128 @@
+package app.pi.studio.agent
+
+import app.pi.i18n.tr
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
+
+// The owner's Rakazo agent as the Mac describes it (openspec add-agent-chat). Unknown fields and kinds from
+// a newer Mac are ignored or shown as unsupported, never guessed at.
+internal val AgentJson = Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false; encodeDefaults = true }
+
+@Serializable internal data class AgentFact(val label: String = "", val value: String = "")
+@Serializable internal data class AgentOption(val id: String = "", val label: String = "")
+
+/** One part of a message. Which fields are set depends on [kind]. */
+@Serializable
+internal data class AgentBlock(
+    val kind: String = "",
+    val text: String = "",
+    val labels: List<String> = emptyList(),
+    val runId: String = "",
+    val effectId: String = "",
+    val title: String = "",
+    val facts: List<AgentFact> = emptyList(),
+    val body: String = "",
+    val detail: String = "",
+    val code: Boolean = false,
+    val options: List<AgentOption> = emptyList(),
+    val state: String = "",
+    val answer: String = "",
+    val approveLabel: String = "",
+    val denyLabel: String = "",
+    val type: String = "",
+    val label: String = "",
+    val waiting: Boolean = false,
+    val note: String = "",
+) {
+    val pending: Boolean get() = (kind == "question" || kind == "approval") && state == "pending"
+}
+
+@Serializable
+internal data class AgentMessage(
+    val id: String = "",
+    /** Its place in the conversation. A line the Mac adds itself, such as "stopped", has a fraction. */
+    val seq: Double = 0.0,
+    val role: String = "agent",
+    val at: Long = 0,
+    val runId: String = "",
+    val blocks: List<AgentBlock> = emptyList(),
+) {
+    val mine: Boolean get() = role == "user"
+    val waits: Boolean get() = blocks.any { it.pending || it.waiting }
+}
+
+@Serializable internal data class AgentVersion(val name: String = "", val tested: Boolean = true)
+@Serializable internal data class AgentWish(val kind: String = "", val at: Long = 0, val text: String = "", val unprompted: Boolean = false)
+
+/** What Sessions shows of the agent. It travels with the attention list. */
+@Serializable
+internal data class AgentSummary(
+    val id: String = "", val name: String = "", val link: String = "", val mood: String = "", val preview: String = "",
+    val at: Long = 0, val seq: Double = 0.0, val unread: Boolean = false, val artwork: String? = null, val attention: AgentWish? = null,
+)
+
+@Serializable
+internal data class AgentView(
+    val now: Long = 0, val id: String = "", val name: String = "", val link: String = "connecting", val mood: String = "idle",
+    val version: AgentVersion? = null, val openUrl: String = "", val activity: String? = null, val writing: String = "",
+    val unread: Boolean = false, val unprompted: Boolean = false, val finishedLongAt: Long? = null, val stopping: Boolean = false,
+    val messages: List<AgentMessage> = emptyList(), val waiting: List<AgentMessage> = emptyList(),
+    val olderCursor: Long? = null, val artwork: String? = null,
+)
+
+// ---- the agent's page. A row the Mac could not read is null and shown as unavailable.
+
+@Serializable internal data class AgentCheckIn(val name: String = "", val nextAt: Long? = null)
+@Serializable internal data class AgentWork(val title: String = "", val notes: String = "", val parked: Boolean = false)
+@Serializable internal data class AgentNote(val title: String = "", val content: String = "", val at: Long = 0)
+@Serializable internal data class AgentFiles(val count: Int = 0, val more: Boolean = false)
+@Serializable internal data class AgentHours(val from: String = "", val to: String = "")
+
+internal data class AgentPage(
+    val waiting: List<AgentMessage>, val checkIns: List<AgentCheckIn>?, val work: List<AgentWork>?, val notes: List<AgentNote>?,
+    val files: AgentFiles?, val computer: String?, val approvals: String?, val hours: AgentHours?, val version: AgentVersion?,
+) {
+    companion object {
+        fun parse(o: JsonObject) = AgentPage(
+            waiting = o["waiting"]?.let { read<List<AgentMessage>>(it) }.orEmpty(),
+            checkIns = o.row("checkIns"), work = o.row("work"), notes = o.row("notes"), files = o.row("files"),
+            computer = (o["computer"] as? JsonPrimitive)?.contentOrNull, approvals = o.row("approvals"), hours = o.row("hours"),
+            version = o["version"]?.let { read<AgentVersion>(it) },
+        )
+        private inline fun <reified T> read(e: JsonElement): T? = runCatching { AgentJson.decodeFromJsonElement<T>(e) }.getOrNull()
+        private inline fun <reified T> JsonObject.row(key: String): T? = (this[key] as? JsonObject)?.get("value")?.let { read<T>(it) }
+    }
+}
+
+/** A message the owner wrote. It is kept on the phone until the conversation contains it. */
+@Serializable
+internal data class AgentOutgoing(
+    /** Names this message to the Mac, which saves it once however often it is sent. */
+    val id: String, val text: String, val at: Long,
+    /** Its place in the conversation, once Rakazo has it. */
+    val seq: Long? = null,
+    /** Rakazo turned it down; sending it again would not help. */
+    val refused: Boolean = false,
+)
+
+/** Where a file, a form or anything else the app cannot draw is named. */
+internal fun unsupportedLabel(block: AgentBlock): String {
+    val kind = when (block.type) {
+        "image" -> tr("图片", "Picture")
+        "file" -> tr("文件", "File")
+        "page" -> tr("页面", "Page")
+        "chart" -> tr("图表", "Chart")
+        "secret" -> tr("需要密码或验证码", "Needs a password or code")
+        "tool_question" -> tr("需要填写表单", "Needs a form filled in")
+        "computer" -> tr("电脑画面", "Computer screen")
+        "app_connect", "connect", "mcp_approval" -> tr("连接应用", "App connection")
+        "voice_call", "call_request", "phone_call" -> tr("通话", "Call")
+        else -> tr("此处无法显示的内容", "Content this app can't show")
+    }
+    return if (block.label.isBlank()) kind else kind + ": " + block.label
+}

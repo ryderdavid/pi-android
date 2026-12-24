@@ -1,0 +1,200 @@
+package app.pi.studio.agent
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.pi.i18n.tr
+import app.pi.ui.components.PiDivider
+import app.pi.ui.components.PiHaptic
+import app.pi.ui.components.PiIcons
+import app.pi.ui.components.PiSheet
+import app.pi.ui.components.PiType
+import app.pi.ui.components.piClickable
+import app.pi.ui.render.PiMarkdownText
+import app.pi.ui.theme.PiTheme
+import java.util.Calendar
+import java.util.Date
+import kotlinx.coroutines.delay
+
+private enum class Detail { CheckIns, Work, Notes }
+
+/** The agent's page: what needs a yes, what is next, what he knows (openspec add-agent-chat, agent-page). */
+@Composable
+internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCard: (AgentMessage) -> Unit, onOpenRakazo: (String) -> Unit, modifier: Modifier = Modifier) {
+    val view = AgentStore.view
+    // Read again whenever something happened in the conversation, but not for every word of it.
+    LaunchedEffect(view?.messages?.lastOrNull()?.id, view?.mood, view?.link, AgentStore.heard) {
+        delay(if (AgentStore.page == null) 0 else 600)
+        AgentStore.loadPage()
+    }
+    val page = AgentStore.page
+    val none = if (page == null && !AgentStore.pageFailed) "…" else tr("暂时读不到", "Unavailable")
+    var detail by rememberSaveable { mutableStateOf<Detail?>(null) }
+    Column(modifier.verticalScroll(rememberScrollState()).testTag("agent-page"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (message in waiting) NeedRow(message) { onOpenCard(message) }
+        Column {
+            val next = page?.checkIns?.firstOrNull { it.nextAt != null }?.nextAt
+            PageRow(PiIcons.Schedule, tr("下次主动查看", "Next check-in"), when {
+                page?.checkIns == null -> none
+                next == null -> tr("没有安排", "None planned")
+                else -> clock(next)
+            }, "check-ins") { detail = Detail.CheckIns }
+            PageRow(PiIcons.List, tr("进行中的事", "Open work"), page?.work?.size?.let {
+                if (it == 0) tr("没有", "Nothing open") else tr("$it 件", if (it == 1) "1 thing" else "$it things")
+            } ?: none, "work") { detail = Detail.Work }
+        }
+        PiDivider()
+        Column {
+            PageRow(PiIcons.FileText, tr("他知道的事", "What he knows"), page?.notes?.size?.let {
+                if (it == 0) tr("还没有", "Nothing yet") else tr("$it 条笔记", if (it == 1) "1 note" else "$it notes")
+            } ?: none, "notes") { detail = Detail.Notes }
+            PageRow(PiIcons.Folder, tr("他做的文件", "Files he made"), page?.files?.let {
+                val n = it.count.toString() + if (it.more) "+" else ""
+                if (it.count == 0) tr("还没有", "None yet") else tr("$n 个文件", if (it.count == 1) "1 file" else "$n files")
+            } ?: none, "files", outside = true) { onOpenRakazo("files") }
+            PageRow(PiIcons.Monitor, tr("他的电脑", "His computer"), when (page?.computer) {
+                null -> none
+                "running" -> tr("已唤醒", "Awake")
+                "booting" -> tr("正在启动", "Starting")
+                "suspended", "stopped" -> tr("休眠中", "Asleep")
+                else -> tr("有问题", "Has a problem")
+            }, "computer", outside = true) { onOpenRakazo("chat") }
+        }
+        PiDivider()
+        Column {
+            PageRow(PiIcons.Verified, tr("行动之前", "Before he acts"), when (page?.approvals) {
+                "ask" -> tr("总是先问", "Always asks")
+                "auto" -> tr("不确定时先问", "Asks when unsure")
+                "never" -> tr("不会先问", "Doesn’t ask")
+                else -> none
+            }, "approvals", outside = true) { onOpenRakazo("chat") }
+            PageRow(PiIcons.Bell, tr("可以打扰我", "Can interrupt me"), page?.hours?.let { h ->
+                tr("${hour(h.from)} 至 ${hour(h.to)}", "${hour(h.from)} to ${hour(h.to)}")
+            } ?: none, "hours", note = tr("写在他的指示里，应用不会强制执行。", "From his instructions. The app doesn’t enforce it."), outside = true) { onOpenRakazo("chat") }
+        }
+        val version = page?.version ?: view?.version
+        if (version != null && !version.tested) Text(
+            tr("此版本的 Rakazo（${version.name}）未经本应用测试，部分内容可能显示不正确。", "This app wasn’t tested with this version of Rakazo (${version.name}). Some things may not show correctly."),
+            Modifier.padding(horizontal = 6.dp, vertical = 4.dp).testTag("agent-untested"), style = PiType.caption, color = PiTheme.palette.warning,
+        )
+        if (wide) PageRow(PiIcons.OpenInNew, tr("其余都在 Rakazo 中", "Everything else in Rakazo"), "", "rakazo", quiet = true) { onOpenRakazo("chat") }
+    }
+    when (detail) {
+        Detail.CheckIns -> DetailSheet(tr("主动查看", "Check-ins"), page?.checkIns, tr("没有安排。", "None planned."), { detail = null }) { c ->
+            Entry(c.name, c.nextAt?.let { tr("下次：", "Next: ") + clock(it) } ?: tr("有事发生时才运行", "Runs when something happens"))
+        }
+        Detail.Work -> DetailSheet(tr("进行中的事", "Open work"), page?.work, tr("没有进行中的事。", "Nothing is open."), { detail = null }) { w ->
+            Entry(if (w.parked) w.title + tr("（已搁置）", " (parked)") else w.title, w.notes)
+        }
+        Detail.Notes -> DetailSheet(tr("他知道的事", "What he knows"), page?.notes, tr("还没有笔记。", "He hasn’t kept any notes yet."), { detail = null }) { n ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(n.title, Modifier.semantics { heading() }, style = PiType.sectionTitle, color = MaterialTheme.colorScheme.onSurface)
+                PiMarkdownText(n.content)
+            }
+        }
+        null -> Unit
+    }
+}
+
+@Composable
+private fun NeedRow(message: AgentMessage, onClick: () -> Unit) {
+    val palette = PiTheme.palette
+    val block = message.blocks.firstOrNull { it.pending || it.waiting } ?: return
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(palette.accent.copy(alpha = if (PiTheme.isDark) 0.16f else 0.12f))
+            .piClickable(role = Role.Button, haptic = PiHaptic.Click, onClick = onClick)
+            .heightIn(min = 56.dp).padding(start = 16.dp, end = 12.dp, top = 9.dp, bottom = 9.dp).testTag("agent-need"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(block.title.ifBlank { block.text.ifBlank { unsupportedLabel(block) } }, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val since = agentTime(message.at)
+            Text(if (block.kind == "approval") tr("$since 起等你同意", "Waiting for your yes since $since") else tr("$since 起等你回答", "Waiting for your answer since $since"),
+                style = PiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(PiIcons.ChevronRight, null, Modifier.size(20.dp), tint = palette.accent)
+    }
+}
+
+@Composable
+private fun PageRow(icon: ImageVector, title: String, value: String, tag: String, note: String? = null, outside: Boolean = false, quiet: Boolean = false, onClick: () -> Unit) {
+    val palette = PiTheme.palette
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .piClickable(role = Role.Button, onClickLabel = if (outside) tr("在 Rakazo 中打开", "Open in Rakazo") else null, haptic = PiHaptic.Click, onClick = onClick)
+            .heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 4.dp).testTag("agent-row:$tag"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(icon, null, Modifier.size(21.dp), tint = palette.muted)
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(title, Modifier.weight(1f), style = PiType.prose, color = if (quiet) palette.muted else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (value.isNotEmpty()) Text(value, style = PiType.body, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (note != null) Text(note, style = PiType.caption, color = palette.muted)
+        }
+    }
+}
+
+@Composable
+private fun <T> DetailSheet(title: String, rows: List<T>?, empty: String, onDismiss: () -> Unit, row: @Composable (T) -> Unit) {
+    PiSheet(onDismiss = onDismiss) {
+        Text(title, Modifier.padding(horizontal = 18.dp, vertical = 10.dp).semantics { heading() }, style = PiType.sectionTitle, color = MaterialTheme.colorScheme.onSurface)
+        if (rows.isNullOrEmpty()) Text(if (rows == null) tr("暂时读不到。", "This can’t be read right now.") else empty,
+            Modifier.padding(horizontal = 18.dp).padding(bottom = 24.dp), style = PiType.body, color = PiTheme.palette.muted)
+        else LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 18.dp).testTag("agent-detail"), verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) { items(rows) { row(it) } }
+    }
+}
+
+@Composable
+private fun Entry(title: String, detail: String) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Text(title, style = PiType.rowTitle, color = MaterialTheme.colorScheme.onSurface)
+    if (detail.isNotBlank()) Text(detail, style = PiType.body, color = PiTheme.palette.muted)
+}
+
+@Composable
+private fun clock(at: Long): String {
+    val c = Calendar.getInstance().apply { timeInMillis = at }
+    val noon = c.get(Calendar.HOUR_OF_DAY) == 12 && c.get(Calendar.MINUTE) == 0
+    return if (noon && android.text.format.DateUtils.isToday(at)) tr("中午", "Noon") else agentTime(at)
+}
+/** "21:30" in the phone's own way of writing a time. */
+@Composable
+private fun hour(raw: String): String {
+    val (h, m) = raw.split(':').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } ?: return raw
+    val at = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, m) }.time
+    return android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(Date(at.time))
+}

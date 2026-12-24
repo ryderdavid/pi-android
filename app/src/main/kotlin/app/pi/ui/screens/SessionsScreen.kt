@@ -1,6 +1,8 @@
 package app.pi.ui.screens
 
 import app.pi.studio.attention.AttentionKind
+import app.pi.studio.agent.AgentSessionRow
+import app.pi.studio.agent.AgentStore
 import app.pi.studio.attention.AttentionRules
 import app.pi.studio.attention.StudioAttention
 import app.pi.studio.chat.openSessionRow
@@ -184,6 +186,7 @@ fun SessionsScreen(
     contentPadding: PaddingValues,
     session: PiSessionViewModel,
     onOpenChat: () -> Unit,
+    onOpenAgent: () -> Unit,
     onBack: () -> Unit,
     initialView: SessionsView = SessionsView.List,
 ) {
@@ -573,6 +576,10 @@ fun SessionsScreen(
                 Column(Modifier.fillMaxSize()) {
                     val searching = list.query.query.isNotBlank()
 
+                    // The owner's agent, above everything and also when there are no sessions yet.
+                    val agent = AgentStore.summary
+                    if (agent != null && !searching) AgentSessionRow(agent, onOpen = onOpenAgent)
+
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         val rows = remember(uniqueRows, currentProjectOnly, currentCwds) {
                             if (!currentProjectOnly) uniqueRows
@@ -678,7 +685,7 @@ fun SessionsScreen(
                                         item(key = "attention-section", contentType = "attention_section") {
                                             AttentionSection(
                                                 rows = attentionRows,
-                                                total = attentionShown.size,
+                                                total = attentionShown.count { !it.agent },
                                                 showPath = list.showPath,
                                                 pinnedKeys = pinnedKeySet,
                                                 onClear = {

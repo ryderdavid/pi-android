@@ -64,6 +64,7 @@ internal object PiMemoryTrimmer {
             PiImageCache.clear()
             RecentRows.clear()
             app.pi.studio.board.BoardImages.clear()
+            app.pi.studio.agent.AgentArtwork.trim()
             app.pi.ui.a2ui.A2uiImageCache.clear()
             PiGuestImageTransformer.clearBitmapCache()
             clearPiMermaidDrawCache()
