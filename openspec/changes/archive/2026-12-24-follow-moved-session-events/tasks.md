@@ -2,4 +2,4 @@
 - [x] 1.2 Daemon and app: tie a stream position to its process (D3), with tests.
 - [x] 1.3 Run all checks, push and verify CI.
 - [x] 1.4 With the owner's approval, install the app on the Fold8 and roll out the daemon.
-- [ ] 1.5 Confirm on the Fold8 that a message after a move shows its activity.
+- [x] 1.5 Confirm on the Fold8 that a message after a move shows its activity.
