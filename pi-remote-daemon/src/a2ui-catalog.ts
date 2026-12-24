@@ -23,6 +23,12 @@ export const A2UI_COMPONENTS: readonly string[] = [
   'Canvas',
 ]
 
+/**
+ * The owner's agent's own cards (openspec agent-everyday-cards). The app draws them everywhere, but coding chats
+ * are not taught them, so their instructions do not grow: the reference is in agent-cards.ts.
+ */
+export const AGENT_COMPONENTS: readonly string[] = ['Places', 'DayOut', 'Trip', 'Waiting', 'Watch', 'Deadline', 'BuyCheck', 'Offers', 'FamilyWeek', 'Proof']
+
 type Entry = { id: string, component: string, purpose: string, useWhen: string, props: string, actions: string | null, a2uiSketch: string }
 
 const catalogPath = resolve(import.meta.dirname, '../../docs/design/genui-library/catalog.json')

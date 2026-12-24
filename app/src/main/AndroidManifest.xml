@@ -5,6 +5,8 @@
     <!-- The agent talks to LLM providers over the network. No inbound ports. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- MapLibre asks for it and does not need it. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
 
     <!--
       On-demand device location for the `get_location` tool (coarse city/region by default,
