@@ -920,6 +920,14 @@ internal fun PiSessionViewModel.attach(engine: PiEngineSession) {
                     }
                 }
             }
+            if (ev.name == "session.reloaded") {
+                // 扩展把当前会话从文件重读了一遍、或换了分支（例如 pi-turn-lock 的 /sync）：会话 id 不变，
+                // 上面的 session.bound 不会触发重放。App 自己发起的操作宿主不发这个事件。
+                viewModelScope.launch {
+                    if (session !== engine) return@launch
+                    afterSessionReplaced()
+                }
+            }
             if (ev.name == "agent.error" || ev.name == "host.fatal") {
                 val obj = ev.data as? JsonObject
                 val msg = (obj?.get("message") as? JsonPrimitive)?.content

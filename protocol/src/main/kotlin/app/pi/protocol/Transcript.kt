@@ -3120,23 +3120,39 @@ class TranscriptReducer(
     }
 
     /**
+     * An extension dealt with the message itself (`disposition: "handled"`): pi adds no user message, so
+     * the optimistic row goes, as pi's own TUI never shows one (openspec redraw-reloaded-chat D4). The
+     * extension has usually said why by now, so its notice may already follow the row.
+     */
+    fun onUserPromptHandled(text: String): TranscriptChange {
+        val at = pendingUserEchoes.indexOfLast { it.text == text }
+        if (at < 0) return TranscriptChange.None
+        val removed = removeEcho(pendingUserEchoes.removeAt(at)) ?: return TranscriptChange.None
+        currentDay = items.lastOrNull()?.let { epochDay(it.ts) }
+        return TranscriptChange.RemovedFrom(removed)
+    }
+
+    /** Removes [echo]'s rows when only notices follow them. Returns the first index removed, or null. */
+    private fun removeEcho(echo: PendingUserEcho): Int? {
+        val end = echo.start + echo.count
+        if (echo.start < 0 || end > items.size || (end until items.size).any { items[it] !is Notice }) return null
+        val day = echo.addedDaySeparator && end == items.size && items.getOrNull(echo.start - 1) is DateSeparator
+        val first = if (day) echo.start - 1 else echo.start
+        repeat(end - first) { items.removeAt(first) }
+        summarizationNoticeIndex = summarizationNoticeIndex?.let { if (it >= end) it - (end - first) else it }
+        return first
+    }
+
+    /**
      * Retract unconfirmed trailing optimistic user rows when the host rejects a prompt before
-     * accepting it, so no ghost bubble stays in the chat. Only removes rows strictly at the
-     * tail of [items] so earlier indices (tool/diff maps) can never shift.
+     * accepting it, so no ghost bubble stays in the chat. Only removes rows with nothing but
+     * notices after them, so indices held elsewhere (tool/diff maps) can never shift.
      */
     private fun retractRejectedEchoes(): TranscriptChange {
         var firstRemoved: Int? = null
         while (pendingUserEchoes.isNotEmpty()) {
-            val echo = pendingUserEchoes.removeLast()
-            if (echo.start + echo.count == items.size && echo.start >= 0) {
-                repeat(echo.count) { items.removeAt(echo.start) }
-                var removedIdx = echo.start
-                if (echo.addedDaySeparator && items.lastOrNull() is DateSeparator) {
-                    items.removeAt(items.lastIndex)
-                    removedIdx = items.size
-                }
-                firstRemoved = firstRemoved?.let { minOf(it, removedIdx) } ?: removedIdx
-            }
+            val removedIdx = removeEcho(pendingUserEchoes.removeLast()) ?: continue
+            firstRemoved = firstRemoved?.let { minOf(it, removedIdx) } ?: removedIdx
         }
         if (firstRemoved != null) {
             currentDay = items.lastOrNull()?.let { epochDay(it.ts) }

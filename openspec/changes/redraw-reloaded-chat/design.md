@@ -8,3 +8,6 @@ From the command actions given to extensions: after `switchSession` when the ses
 
 ### D3. What the app does
 The same steps as after a switch made by an extension (`afterSessionReplaced`), for the engine on screen only.
+
+### D4. A message an extension refused
+Found while testing D3. The app draws a sent message at once and removes it when Pi rejects it, but not when an extension handles it (`disposition: "handled"`), so a message refused by `pi-turn-lock` stayed on screen as sent. Remove it then too. The extension's notice may already follow it, so rows are removed when only notices come after them.

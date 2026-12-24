@@ -147,6 +147,9 @@ export class Controller {
     this.unsubscribe = null;
     this.unsubscribeBackpressure = null;
     this.firstBind = true;
+    /** 扩展发起、还没做完的 `ctx.switchSession` 个数；期间的分支跳转并到它完成时一起通知。 */
+    this.extensionSwitches = 0;
+    this.movedInSwitch = false;
     this.extensionsBound = false;
     this.pushState = createStatePusher(this);
     this.trustOverride = undefined;
@@ -777,6 +780,16 @@ export class Controller {
     });
   }
 
+  /**
+   * 扩展把**同一个**会话从文件重读了一遍，或跳到了别的分支：会话 id 没变，App 光看 `session.bound` 看不出来
+   * （openspec redraw-reloaded-chat）。先发最新状态，再发事件；整个操作做完才发，只发一次。
+   */
+  #emitReloaded() {
+    if (!this.session) return;
+    this.hub.emit("state", { reason: "reloaded", state: snapshotOf(this) });
+    this.hub.emit("session.reloaded", { sessionId: this.session.sessionId });
+  }
+
   #commandActions() {
     const runtime = this.runtime;
     return {
@@ -799,9 +812,24 @@ export class Controller {
         if (!res.cancelled && typeof res.editorText === "string" && res.editorText.length > 0) {
           this.ui.context.setEditorText(res.editorText);
         }
+        if (!res.cancelled) {
+          if (this.extensionSwitches > 0) this.movedInSwitch = true;
+          else this.#emitReloaded();
+        }
         return { cancelled: res.cancelled };
       },
-      switchSession: async (sessionPath, options) => runtime.switchSession(sessionPath, options),
+      switchSession: async (sessionPath, options) => {
+        const before = this.session?.sessionId;
+        this.extensionSwitches += 1;
+        try {
+          const res = await runtime.switchSession(sessionPath, options);
+          if (!res.cancelled && (this.session?.sessionId === before || this.movedInSwitch)) this.#emitReloaded();
+          return res;
+        } finally {
+          this.extensionSwitches -= 1;
+          if (this.extensionSwitches === 0) this.movedInSwitch = false;
+        }
+      },
       reload: async () => {
         await this.reloadSession();
       },
