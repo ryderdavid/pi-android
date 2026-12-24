@@ -1190,7 +1190,13 @@ class PiEngineSession(
         val effectiveTimeoutMs = timeoutMs ?: if (cmd == "session.prompt" || cmd == "chat.send") 0L else null
         scope.launch {
             try {
-                commands.call(cmd, args, timeoutMs = effectiveTimeoutMs)
+                val reply = commands.call(cmd, args, timeoutMs = effectiveTimeoutMs)
+                val handled = (reply.data["disposition"] as? JsonPrimitive)?.content == "handled"
+                val text = (args["message"] as? JsonPrimitive)?.content
+                if (handled && text != null) synchronized(transcriptLock) {
+                    val change = transcript.onUserPromptHandled(text)
+                    if (change != TranscriptChange.None) publish(change)
+                }
             } catch (e: HostException) {
                 if (e.code != HostException.CLOSED) {
                     val response = PiEvent.Response(

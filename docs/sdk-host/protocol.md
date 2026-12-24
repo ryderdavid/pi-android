@@ -101,6 +101,7 @@ stderr 是日志，不是协议。源码：`app/src/main/assets/guest/sdk-host/p
 | `host.ready` | `{pid,node,cwd}` | 进程活了（SDK 还没加载） |
 | `host.fatal` / `host.log` | `{code?,message}` | 致命 / 日志 |
 | `session.bound` | `{sessionId,sessionFile,first}` | 会话绑定（epoch 已 +1，这条事件带着新 epoch） |
+| `session.reloaded` | `{sessionId}` | 扩展把**同一个**会话从文件重读了一遍（`ctx.switchSession` 指向当前文件）或跳了分支（`ctx.navigateTree`）。前面紧跟一条最新的 `state`；整个操作完成后只发一次。App 收到后重读消息。App 自己发起的操作不发 |
 | `ext.bound` | `{ok,first,error?}` | 扩展绑定完成（含所有 `session_start` 处理器） |
 | `catalog.changed` | `{reason:"reload"}` | 宿主完成了一次 `session.reload()`（命令面板、包管理、资源中心、MCP、扩展的 `ctx.reload()` 都走同一处）：命令表 / 工具表 / 资源目录可能变了，**App 重读**。失败的重载也发 |
 | `ext.error` | `{extensionPath,event,error}` | 扩展处理器抛错 |

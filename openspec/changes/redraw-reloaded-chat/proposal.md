@@ -5,7 +5,7 @@
 ## What Changes
 
 - **SDK host**: after an extension reloads the same session or moves to another branch, send the new state and one `session.reloaded` event.
-- **App**: on that event, load the messages again. The composer text stays.
+- **App**: on that event, load the messages again. The composer text stays. A message an extension refused is no longer shown as sent.
 
 ## Capabilities
 

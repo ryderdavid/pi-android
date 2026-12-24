@@ -507,6 +507,32 @@ class TranscriptReducerTest {
     }
 
     @Test
+    fun `a message an extension handled leaves its notice but no bubble`() {
+        val r = reducer()
+        r.onUserPrompt("hello")
+        r.onEvent(userEnd("hello"))
+        r.onUserPrompt("refused")
+        r.appendExtensionNotice("Your message wasn't sent.", Notice.Tone.Warning)
+        assertTrue(r.onUserPromptHandled("refused") is TranscriptChange.RemovedFrom)
+        assertEquals(listOf("hello"), r.transcript.filterIsInstance<UserMessage>().map { it.text })
+        assertEquals("Your message wasn't sent.", (r.transcript.last() as Notice).text)
+        // The same words sent again are drawn and confirmed once.
+        r.onUserPrompt("refused")
+        r.onEvent(userEnd("refused"))
+        assertEquals(listOf("hello", "refused"), r.transcript.filterIsInstance<UserMessage>().map { it.text })
+        assertEquals(TranscriptChange.None, r.onUserPromptHandled("refused"))
+    }
+
+    @Test
+    fun `a handled message behind tool rows is left alone`() {
+        val r = reducer()
+        r.onUserPrompt("queued")
+        r.onEvent(toolStart("t1"))
+        assertEquals(TranscriptChange.None, r.onUserPromptHandled("queued"))
+        assertTrue(r.transcript[1] is ToolCall)
+    }
+
+    @Test
     fun `image-only prompt confirms cleanly on message_end and retracts cleanly on rejection`() {
         val img = PiImage("AAAA", "image/png")
         val r = reducer()

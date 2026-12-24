@@ -11,7 +11,7 @@
 import { basename, dirname, join, resolve } from "node:path";
 import { createServer } from "node:http";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { startHost } from "./client.mjs";
 
@@ -2700,6 +2700,56 @@ try {
       hs.stop();
       rmSync(hs.root, { recursive: true, force: true });
       rmSync(sRoot, { recursive: true, force: true });
+    }
+  }
+
+  // ---- 扩展重读同一个会话 / 换分支：session.reloaded（openspec redraw-reloaded-chat）----
+  {
+    const rRoot = realpathSync(mkdtempSync(join(tmpdir(), "pi-reload-")));
+    const ext = join(rRoot, "resync.ts");
+    writeFileSync(ext, `export default (pi) => {
+      pi.registerCommand("resync", { handler: async (_a, ctx) => { await ctx.switchSession(ctx.sessionManager.getSessionFile()); } });
+      pi.registerCommand("resync-hop", { handler: async (_a, ctx) => { await ctx.switchSession(ctx.sessionManager.getSessionFile(), { withSession: async (n) => { await n.navigateTree("m2", { summarize: false }); } }); } });
+      pi.registerCommand("hop", { handler: async (_a, ctx) => { await ctx.navigateTree("m2", { summarize: false }); } });
+    };`);
+    const hr = startHost({ hostEntry: join(hostDir, "host.bundle.mjs"), extensions: [ext], extraArgs: ["--pi-dir", pi] });
+    const ts = "2026-12-24T12:00:00.000Z";
+    const m = (id, parentId, role, text) =>
+      JSON.stringify({ type: "message", id, parentId, timestamp: ts, message: { role, content: [{ type: "text", text }], timestamp: 1700000001000, ...(role === "assistant" ? { stopReason: "stop", provider: "x", model: "y", api: "z", usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } } : {}) } }) + "\n";
+    const file = join(rRoot, "2026-12-24T12-00-00-000Z_reload-1.jsonl");
+    writeFileSync(file, JSON.stringify({ type: "session", version: 3, id: "reload-1", timestamp: ts, cwd: hr.work }) + "\n" + m("m1", null, "user", "one") + m("m2", "m1", "assistant", "two"));
+    const reloaded = (from) => hr.frames.slice(from).filter(hr.evt("session.reloaded"));
+    const texts = async () => (await hr.call("session.entries", { branchOnly: true })).data.entries.filter((e) => e.type === "message").map((e) => e.id).join();
+    const run = async (cmd) => {
+      const from = hr.frames.length;
+      await hr.call("session.prompt", { message: cmd });
+      await hr.waitFor((f) => hr.frames.indexOf(f) >= from && hr.evt("session.reloaded")(f), 5000).catch(() => {});
+      await new Promise((r) => setTimeout(r, 200));
+      return from;
+    };
+    try {
+      await hr.waitFor(hr.evt("host.ready"), 5000);
+      await hr.call("session.open", { session: { file } });
+      await hr.waitFor(hr.evt("ext.bound"), 15000);
+      appendFileSync(file, m("m3", "m2", "user", "three") + m("m4", "m3", "assistant", "four"));
+      let from = await run("/resync");
+      expect("session.reloaded: 重读同一个会话发一次，且之后读得到新消息", reloaded(from).length === 1 && (await texts()) === "m1,m2,m3,m4", `${reloaded(from).length} ${await texts()}`);
+      const at = hr.frames.findIndex((f, i) => i >= from && hr.evt("session.reloaded")(f));
+      expect("session.reloaded: 前一帧就是最新 state", hr.frames[at - 1]?.name === "state" && hr.frames[at - 1].data.reason === "reloaded");
+      from = await run("/resync-hop");
+      expect("session.reloaded: 重读并换分支合成一次，读到换过去的分支", reloaded(from).length === 1 && (await texts()) === "m1,m2", `${reloaded(from).length} ${await texts()}`);
+      await hr.call("session.switch", { sessionPath: file });
+      from = await run("/hop");
+      expect("session.reloaded: 单独换分支发一次", reloaded(from).length === 1 && (await texts()) === "m1,m2", `${reloaded(from).length} ${await texts()}`);
+      from = hr.frames.length;
+      await hr.call("session.switch", { sessionPath: file });
+      await hr.call("session.navigate", { targetId: "m2" });
+      await new Promise((r) => setTimeout(r, 200));
+      expect("session.reloaded: App 自己发起的切换 / 跳转不发", reloaded(from).length === 0);
+    } finally {
+      hr.stop();
+      rmSync(hr.root, { recursive: true, force: true });
+      rmSync(rRoot, { recursive: true, force: true });
     }
   }
 } catch (error) {
