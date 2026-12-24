@@ -42,10 +42,15 @@ termuxTerminal = "v0.118.1"
 # through app/pi/ui/a2ui (the adapter) and app.pi.protocol.a2ui, so it stays replaceable.
 a2ui = "0.3.0"
 
+# Maps (openspec agent-everyday-cards): MapLibre Native, BSD-2. OpenGL, not MapLibre Compose (D2).
+maplibre = "13.8.1"
+
 [libraries]
 # --- A2UI (pinned; see [versions] a2ui) ---
 a2ui-core = { module = "dev.ynagai.a2ui:a2ui-core", version.ref = "a2ui" }
 a2ui-compose = { module = "dev.ynagai.a2ui:a2ui-compose", version.ref = "a2ui" }
+
+maplibre = { module = "org.maplibre.gl:android-sdk-opengl", version.ref = "maplibre" }
 
 # --- protocol core ---
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serializationJson" }

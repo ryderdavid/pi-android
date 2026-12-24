@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { chmodSync } from 'node:fs'
+import { chmodSync, readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,6 +11,7 @@ import { schema } from '../src/config.ts'
 import { buildServer } from '../src/server.ts'
 import { readArtwork, readSettings, readToken, writeSettings, writeToken } from '../src/agent-config.ts'
 import { interruptionHours, rakazoSignIn } from '../src/rakazo.ts'
+import { AGENT_COMPONENTS } from '../src/a2ui-catalog.ts'
 import { CARDS_VERSION, cardsSection, readAnswer, withCards } from '../src/agent-cards.ts'
 import { FakeRakazo, PASSWORD, TOKEN } from './fixtures/fake-rakazo.ts'
 
@@ -358,13 +359,16 @@ test('the cards are added after the owner\'s own words, once, and only replaced 
   // His words after the section stay, and two sections become one.
   assert.equal((withCards(older + '\nAnd cats.\n' + cardsSection('short', 0)) as { text: string }).text, own + '\nAnd cats.\n\n' + cardsSection())
   assert.ok(cardsSection().length < 11_000, 'fits beside the owner\'s text: ' + cardsSection().length)
-  assert.ok((withCards('x'.repeat(16_000)) as { text: string }).text.length < 20_000)
+  // His own cards stay when the general ones no longer fit.
+  const tight = (withCards('x'.repeat(19_900 - cardsSection('own').length)) as { text: string }).text
+  assert.ok(tight.includes('- Places:') && !tight.includes('- Rank:') && tight.length <= 20_000)
+  assert.ok(!(withCards('x'.repeat(17_000)) as { text: string }).text.includes('- Places:'))
   assert.deepEqual(withCards('x'.repeat(19_900)), { text: null, noRoom: true })
 })
 
 test('what he is taught: only his final reply carries a card, and a card is never permission', () => {
   const text = cardsSection()
-  for (const must of ['never in message_user', 'A card is never permission', 'Never put a password', '"type":"choice"', 'shortlist.submit']) assert.ok(text.includes(must), must)
+  for (const must of ['never in message_user', 'A card is never permission', 'Never put a password', '"type":"choice"', '- Shortlist:', 'never from memory', 'It never pays', ...AGENT_COMPONENTS.map(name => `- ${name}: `)]) assert.ok(text.includes(must), must)
   for (const never of ['confirm.approve', 'archive_chat', 'design_board', '- brief', '- move', 'callAgentFunction']) assert.ok(!text.includes(never), never)
   for (const m of text.matchAll(/```(?:pi-ui|a2ui)\n(.*)\n```/g)) assert.doesNotThrow(() => JSON.parse(m[1]))
 })
@@ -410,4 +414,10 @@ test('an answer to a card arrives once, reads as a receipt and is never shown as
   assert.match(s.rakazo.messages.at(-1)!.blocks[0].text, /^A2UI error: .*stay1/)
   assert.equal((await s.api('agent/card', { ...answer, id: 'c0ffee00-0004', context: { x: 'y'.repeat(17_000) } })).status, 400)
   assert.equal(readAnswer('A2UI action: is a phrase'), null, 'his own words stay his own')
+})
+
+test('every action the app wires for his own cards is in what he is told', () => {
+  const kotlin = readFileSync(new URL('../../protocol/src/main/kotlin/app/pi/protocol/a2ui/PiChatCatalog.kt', import.meta.url), 'utf8'), text = cardsSection('own')
+  for (const [, name, actions] of kotlin.matchAll(/Spec\("(\w+)".*?actions = listOf\(([^)]*)\)/g)) if (AGENT_COMPONENTS.includes(name))
+    for (const [, action] of actions.matchAll(/"([\w.]+)"/g)) assert.ok(text.includes(action), action)
 })

@@ -1,9 +1,9 @@
 // The owner's agent in the throwaway lab (openspec add-agent-chat): a stand-in for Rakazo with a made-up
 // agent, and a control port that makes him do things. Used by idea-lab.ts when LAB_AGENT is set.
 //   GET /<word> on the control port: greet, reply, ask, approve, work, say, finish, long, fail, secret, many,
-//   card, pick, broken, down, up, signout, signin, untested, change, state, reset
+//   card, pick, broken, everyday-<name> (the agent-* cards of the golden gallery), down, up, signout, signin, untested, change, state, reset
 import { createServer } from 'node:http'
-import { cpSync, mkdirSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { writeSettings, writeToken } from '../src/agent-config.ts'
 import { FakeRakazo, TOKEN } from '../test/fixtures/fake-rakazo.ts'
@@ -44,6 +44,8 @@ export async function agentLab(files: string, control: number, artwork?: string)
     reset() { r.messages = []; r.runs = []; r.applied = []; r.nonces.clear(); r.unread = false; r.down = false; r.revision = undefined; r.valid = true; r.emit('thread.cleared') },
     state() { return { applied: r.applied, sent: r.messages.filter(m => m.role === 'user').map(m => m.blocks[0].text), runs: r.runs.map(x => x.status), unread: r.unread } },
   }
+  for (const { name, prompt, fence: body } of JSON.parse(readFileSync(new URL('../../protocol/src/test/resources/a2ui-golden/gallery.json', import.meta.url), 'utf8'))) if (name.startsWith('agent-'))
+    words['everyday-' + name.slice(6)] = () => { const run = r.run('user'); r.text('bot', 'Here’s where it stands.\n\n```a2ui\n' + body + '\n```', run.id); r.end(run) }
   const server = createServer((req, res) => {
     const word = words[req.url!.slice(1)]
     res.writeHead(req.url!.slice(1) in words ? 200 : 404, { 'content-type': 'application/json' })

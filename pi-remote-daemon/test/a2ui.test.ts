@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { A2UI_COMPONENTS, A2UI_FUNCTIONS, a2uiInstructions, componentLines, loadCatalog } from '../src/a2ui-catalog.ts'
+import { A2UI_COMPONENTS, AGENT_COMPONENTS, A2UI_FUNCTIONS, a2uiInstructions, componentLines, loadCatalog } from '../src/a2ui-catalog.ts'
 import { confirmCard, confirmGate, confirmMatcher, DEFAULT_CONFIRM_TOOLS, parseConfirmList } from '../src/confirm-gate.ts'
 import { schema } from '../src/config.ts'
 
@@ -59,7 +59,8 @@ for (const [, name, actions] of kotlin.matchAll(/Spec\("(\w+)".*?actions = listO
 
 test('taught catalog matches what the app draws',()=>{
   const appNames=[...kotlin.matchAll(/Spec\("([A-Za-z]+)"/g)].map(m=>m[1])
-  assert.deepEqual([...A2UI_COMPONENTS],appNames,'daemon A2UI_COMPONENTS must equal PiChatCatalog.CUSTOM')
+  assert.deepEqual([...A2UI_COMPONENTS,...AGENT_COMPONENTS],appNames,'the daemon must know exactly PiChatCatalog.CUSTOM')
+  for(const name of AGENT_COMPONENTS) assert.ok(!a2uiInstructions().includes(`- ${name}:`),`${name} is for the agent only`)
   const appFunctions=new Set([...kotlin.matchAll(/functions = listOf\(([^)]*)\)/g)].flatMap(m=>[...m[1].matchAll(/"([A-Za-z]+)"/g)].map(x=>x[1])))
   for(const name of appFunctions) assert.ok((A2UI_FUNCTIONS as readonly string[]).includes(name),`app function ${name} is not declared to the daemon`)
 })
@@ -73,6 +74,7 @@ test('the full catalog keeps clean useWhen triggers, props and app actions in ca
   }
   assert.match(lines[0], /When: 2 to 4 options on shared criteria\. Props:/)
   for (const [name, actions] of appActions) {
+    if (AGENT_COMPONENTS.includes(name)) continue
     const line = lines.find(line => line.startsWith(`- ${name}:`))!
     for (const action of actions) assert.ok(line.includes(action), action)
   }

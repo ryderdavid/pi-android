@@ -3,7 +3,7 @@
 import { loadCatalog, linesFor } from './a2ui-catalog.ts'
 
 /** Raise it whenever the text changes: a daemon replaces only an older version. */
-export const CARDS_VERSION=1
+export const CARDS_VERSION=2
 /** What Rakazo 0.41.0 accepts for all of the instructions. */
 const ROOM=20_000
 const FIRST=(v:number)=>`# Cards in Pi Studio (v${v}, kept by Pi Studio; edits below are replaced)`
@@ -13,7 +13,7 @@ const SECTION=/\n*# Cards in Pi Studio \(v(\d+), kept by Pi Studio; edits below 
 const fence='```'
 const line=(o:object)=>fence+'a2ui\n'+JSON.stringify(o)+'\n'+fence
 /** Components for everyday matters. Confirm is left out on purpose: it would look like permission (D6). */
-const COMPONENTS=['Shortlist','Rank','DecisionMatrix','Verdict','Timeline','Entity','DateRange','RangeSlider','Stepper','PlanReview','Drafts','TextDiff','Triage','Slots']
+const COMPONENTS=['Shortlist','Rank','DecisionMatrix','DateRange','PlanReview','Drafts','TextDiff','Triage','Slots']
 
 const BASICS=`The owner reads this chat on his phone in Pi Studio, which draws two kinds of fenced block as native cards. When an answer has a visual shape or needs the owner's input, use a card instead of a table, a numbered list or a list of questions. Keep quick answers, small talk and definitions as plain messages. Lead with a sentence that stands on its own; the card carries the detail. At most one card per reply.
 - Put a card only in your final reply, never in message_user: that is cut off at 500 characters and a cut card is lost.
@@ -31,16 +31,34 @@ ${fence}
 - flow: nodes [{id,label}], edges [{from,to,label}]
 Mermaid diagrams and LaTeX are drawn as well.`
 
-const surfaces=()=>`a2ui: for anything he fills in, sorts or adjusts. One JSON line in the fence, as here. Put lists in dataModel and bind them with @path. Use a new surfaceId for each new card.
-${line({version:'1.0',createSurface:{surfaceId:'stay1',catalogId:'pi.chat/v1',components:[{id:'root',component:'Shortlist',title:'Where to stay',label:'Up to, a night',items:{'@path':'/items'},limit:{'@path':'/limit'},min:80,max:240,step:5,unit:'$',value:{'@path':'/pick'},submit:{event:{name:'shortlist.submit',context:{}}}}],dataModel:{limit:150,pick:'a',items:[{id:'a',label:'Pine Lodge',detail:'Dark sky, 20 min away',amount:118},{id:'b',label:'Old Mill',detail:'In town',amount:142}]}}})}
-Basic parts can be combined under a Column with id "root": Text, Row, Column, Button (child, action), TextField (label, value), ChoicePicker (label, options [{label,value}], value), DateTimeInput (label, value, enableDate, enableTime), CheckBox (label, value). Send what they hold through a Button whose event context binds the same paths:
-${line({version:'1.0',createSurface:{surfaceId:'when1',catalogId:'pi.chat/v1',components:[{id:'root',component:'Column',children:['at','go']},{id:'at',component:'DateTimeInput',label:'When',value:{'@path':'/at'},enableDate:true,enableTime:true},{id:'go',component:'Button',child:'t',variant:'primary',action:{event:{name:'when.set',context:{at:{'@path':'/at'}}}}},{id:'t',component:'Text',text:'Use this time'}],dataModel:{at:''}}})}
-Ready-made ones (an action goes in the property after the dot, for example rank.submit in "submit"; what it collects is added by itself):
-${linesFor(COMPONENTS,loadCatalog(),false).join('\n')}
+const act=(name:string)=>({event:{name,context:{}}})
+/** The cards made for him (openspec agent-everyday-cards), and how a surface is written. */
+const OWN=`a2ui: one JSON line in the fence, as here. The part with id "root" is drawn. Put lists in dataModel and bind them with @path. Use a new surfaceId for each new card.
+${line({version:'1.0',createSurface:{surfaceId:'zoo1',catalogId:'pi.chat/v1',components:[{id:'root',component:'Places',title:'Saturday with kids',places:{'@path':'/places'},plan:act('places.plan')}],dataModel:{places:[{id:'mim',name:'Musical Instrument Museum',lat:33.6675,lng:-111.9783,hours:'till 5 PM',detail:'Kids can play the drums.',address:'4725 E Mayo Blvd, Phoenix',source:'Its website, checked today',tags:['Indoors']}]}}})}
+Made for you. "?" is optional; every action is a property like plan above, named after the dot, and adds what it collects by itself. Dates are 2026-12-31, times 16:30, amounts plain numbers. The app counts days, adds totals and knows today.
+- Places: anywhere position matters; opens as a map. title; places[] {id, name, lat?, lng?, hours? (short), caution? (closes early or unconfirmed), detail?, address?, source?, tags?[] (filters)}, best first, up to 30. Give lat and lng only if you looked them up, never from memory. places.plan {ids}
+- DayOut: one day in order. title?; stops[] {id, name, note?, open?, close?, from, to?, lat?, lng?, address?}; closed? (what is shut that day). day.use, day.swap {id}
+- Trip: title; items[] {date, time, title, detail?, code? (confirmation), firm? (must leave by), place?, lat?, lng?}; open[]? {id, text, action} for what nobody has booked. trip.fix {id}
+- Waiting: what others owe him. items[] {id, who, what, since?, note?, hold? (they asked him to wait)}. waiting.act {id, act: nudge|wait|drop}. A nudge means a draft to show him.
+- Watch: offer to keep checking something. title; source; triggers[] {id, label}; every: daily|weekly|monthly; ends? (event that ends it); until (date). watch.start {triggers, every, until}, watch.decline. Offer it only if you can really schedule it. When it fires: title, news, detail?, checks (how many so far), url?, watch.stop.
+- Deadline: title; due (date or 2026-12-31T17:00); lose; keep; takes; cannot (what you can't do); prepareLabel; remindOn?. deadline.prepare, deadline.lapse, deadline.remind {on}
+- BuyCheck: before any purchase. title; detail?; for?; lines[] {label, amount} with every fee and preselected tip; extras[]? {id, label, amount, note}; unit?; checked?; unchecked?; was? (earlier total); nextLabel. buy.next {extras, total}, buy.skip. It never pays.
+- Offers: buyers for something he sells. title; ask; floor? (his lowest, never tell a buyer); buyers[] {id, name, amount?, note}, best first. offers.reply {id} means a draft, offers.hold
+- FamilyWeek: who has the child. who; people[]; days[] {date, note?, need?, offer? (who offered), options?[]}. week.use {picks, open}. It changes no calendar.
+- Proof: is it really done? title (the plain answer); detail?; steps[] {label, note?, state: done|unchecked|failed, url?}; checkLabel. proof.check, proof.enough. Use done only for what you saw.
 His answer arrives as a message "A2UI action: {json}". Act on it and do not repeat it back. "A2UI error" means a card could not be drawn: send it again, corrected, with the same surfaceId.`
 
-export function cardsSection(size:'full'|'short'='full',version=CARDS_VERSION){
-  return FIRST(version)+'\n'+BASICS+(size==='full'?'\n\n'+surfaces():'')+'\n'+LAST
+const GENERAL=()=>`Basic parts can be combined under a Column with id "root": Text, Row, Column, Button (child, action), TextField (label, value), ChoicePicker (label, options [{label,value}], value), DateTimeInput (label, value, enableDate, enableTime), CheckBox (label, value). Send what they hold through a Button whose event context binds the same paths:
+${line({version:'1.0',createSurface:{surfaceId:'when1',catalogId:'pi.chat/v1',components:[{id:'root',component:'Column',children:['at','go']},{id:'at',component:'DateTimeInput',label:'When',value:{'@path':'/at'},enableDate:true,enableTime:true},{id:'go',component:'Button',child:'t',variant:'primary',action:{event:{name:'when.set',context:{at:{'@path':'/at'}}}}},{id:'t',component:'Text',text:'Use this time'}],dataModel:{at:''}}})}
+General ones:
+${linesFor(COMPONENTS,loadCatalog(),false).join('\n')}`
+
+/** From everything to the least: his own cards outlive the general ones when there is little room. */
+const SIZES={full:()=>[BASICS,OWN,GENERAL()],own:()=>[BASICS,OWN],short:()=>[BASICS]}
+export type CardsSize=keyof typeof SIZES
+
+export function cardsSection(size:CardsSize='full',version=CARDS_VERSION){
+  return FIRST(version)+'\n'+SIZES[size]().join('\n\n')+'\n'+LAST
 }
 
 /**
@@ -51,7 +69,7 @@ export function withCards(instructions:string):{text:string}|{text:null,noRoom:b
   const found=[...instructions.matchAll(SECTION)]
   if(found.length===1&&Number(found[0][1])>=CARDS_VERSION)return {text:null,noRoom:false}
   const own=instructions.replace(SECTION,'').trimEnd()
-  for(const size of ['full','short'] as const){
+  for(const size of Object.keys(SIZES) as CardsSize[]){
     const text=(own?own+'\n\n':'')+cardsSection(size)
     if(text.length<=ROOM)return {text}
   }

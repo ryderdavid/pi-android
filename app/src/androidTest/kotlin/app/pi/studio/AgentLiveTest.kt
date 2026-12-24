@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.swipeDown
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
@@ -183,6 +184,111 @@ class AgentLiveTest {
         compose.onNodeWithText("Try again", useUnmergedTree = true).performClick()
         until("asked again") { lab("state").getJSONArray("sent").let { it.length() == 2 && it.getString(1).startsWith("A2UI error: ") } }
         until("no source in the chat") { !says("A2UI error") }
+    }
+
+    /** Pin 8 of the example as a share of the screen: the same arithmetic the map uses, with the panel measured. */
+    private val pin8: Pair<Float, Float> get() {
+        val d = target.resources.displayMetrics.density
+        val screen = compose.onNodeWithTag("map-screen").fetchSemanticsNode().size
+        val top = compose.onNodeWithTag("map-panel").fetchSemanticsNode().layoutInfo.density.density * 104f / d; val bottom = screen.height / d - compose.onNodeWithTag("map-panel").fetchSemanticsNode().positionInRoot.y / d
+        val w = screen.width / d; val h = screen.height / d - top - bottom
+        val all = AgentStore.history.messages.last().blocks.first { "places1" in it.text }.text.lines().first { it.startsWith("{") }
+        val list = JSONObject(all).getJSONObject("createSurface").getJSONObject("dataModel").getJSONArray("places")
+        val places = app.pi.ui.a2ui.EverydayLogic.places(List(list.length()) { kotlinx.serialization.json.Json.parseToJsonElement(list.getJSONObject(it).toString()) as kotlinx.serialization.json.JsonObject })
+        val p = places[7]; val (x, y) = app.pi.ui.map.PiMapMath.project(p.lat!!, p.lng!!, app.pi.ui.map.PiMapMath.fit(places, w, h, 36f)!!, w, h)
+        return x / w to (y + top) * d / screen.height
+    }
+    private fun sent(): List<String> = lab("state").getJSONArray("sent").let { a -> List(a.length()) { a.getString(it) } }
+    private fun tap(tag: String) { runCatching { compose.onNodeWithTag(tag).performScrollTo() }; compose.onNodeWithTag(tag).performClick() }
+
+    /** openspec agent-everyday-cards: a real map from the real source. */
+    @Test fun aMapOpens_aPinIsChosen_andAQuestionReachesHim() {
+        open(); lab("everyday-places")
+        until("card") { there("map-picture") && says("Arizona Science Center") }
+        assertTrue("the source is credited", says("OpenStreetMap"))
+        Thread.sleep(6000); shot("every-places")
+        assertFalse("the picture arrived", says("didn’t load"))
+        compose.onNodeWithTag("map-picture").performClick()
+        until("map") { there("map-screen") && says("Live bat feeding") }
+        Thread.sleep(6000); shot("every-map")
+        compose.onNodeWithTag("map-add").performClick()
+        compose.onNodeWithText("Free").performClick()
+        until("filtered to two") { (says("1 of 2") || says("2 places")) && says("Rio Salado trails") }
+        Thread.sleep(2500); shot("every-map-free")
+        compose.onNodeWithText("Free").performClick()
+        until("all again, on the same place") { (says("5 of 10") || !says("2 places") && there("place:9")) && says("Flat, easy trails") }
+        // A pin on the map itself: 8 lies alone. Beside the list, its row is tapped instead.
+        if (!there("map-panel")) compose.onNodeWithTag("place:8").performClick()
+        else compose.onNodeWithTag("map-screen").performTouchInput { click(androidx.compose.ui.geometry.Offset(pin8.first * width, pin8.second * height)) }
+        until("the pin is chosen") { says("rides are") }
+        Thread.sleep(1500); shot("every-map-pin")
+        compose.onNodeWithTag("map-ask").performTextInput("Is there parking?")
+        shot("every-map-ask")
+        compose.onNodeWithTag("map-send").performClick()
+        until("asked about that place, and back in the chat") { !there("map-screen") && sent().singleOrNull()?.endsWith(": Is there parking?") == true }
+        tap("places-plan")
+        until("planned with the added one") { sent().size == 2 && "places.plan" in sent()[1] && "\"sci\"" in sent()[1] }
+        assertTrue("the map stays", there("map-picture"))
+    }
+
+    @Test fun withoutNetwork_theListStays_andTheMapCanBeTriedAgain() {
+        val shell = { c: String -> InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(c).close() }
+        target.filesDir.listFiles()?.filter { it.name.startsWith("mbgl-offline") }?.forEach { it.delete() }
+        app.pi.ui.map.PiMapPictures.clear()
+        try {
+            shell("svc wifi disable"); shell("svc data disable"); Thread.sleep(3000)
+            open(); lab("everyday-places")
+            until("says so", 40_000) { says("didn’t load") }
+            shot("every-offline")
+            assertTrue(says("Arizona Science Center"))
+        } finally { shell("svc wifi enable"); shell("svc data enable") }
+        Thread.sleep(6000)
+        compose.onNodeWithText("didn’t load", substring = true).performClick()
+        until("loaded", 40_000) { !says("didn’t load") }
+        Thread.sleep(3000); shot("every-online")
+    }
+
+    @Test fun waiting_eachRowIsAnswered_andRemembersIt() {
+        open(); lab("everyday-waiting")
+        until("card") { there("waiting-nudge") }
+        shot("every-waiting"); tap("waiting-nudge")
+        until("noted in the row") { sent().size == 1 && says("Draft asked for") }
+        assertTrue("\"act\":\"nudge\"" in sent()[0] && "\"id\":\"quote\"" in sent()[0])
+        tap("waiting:ship")
+        until("on hold offers no nudge") { there("waiting-drop") && !there("waiting-nudge") }
+        tap("waiting-drop")
+        until("second") { sent().size == 2 && says("Dropped") }
+        scenario.recreate(); open()
+        until("still there after a restart") { says("Draft asked for") && says("Dropped") && says("2 open") }
+        shot("every-waiting-done")
+    }
+
+    @Test fun theOtherCards_sendWhatTheyShow() {
+        open()
+        fun card(name: String, shown: String, act: () -> Unit, vararg expect: String) {
+            lab("everyday-$name"); until(name) { says(shown) }; hideKeyboard()
+            shot("every-$name"); val before = sent().size; act()
+            until("$name sent") { sent().size == before + 1 }
+            for (e in expect) assertTrue("$name: ${sent().last()}", e in sent().last())
+            lab("reset"); until("cleared") { AgentStore.history.messages.isEmpty() }
+        }
+        card("buy", "You’d pay", {
+            compose.onNodeWithTag("buy-total").assertTextContains("$70.20")
+            compose.onNodeWithText("Aftercare until 6 PM", substring = true).performClick()
+            compose.onNodeWithTag("buy-total").assertTextContains("$105.20")
+            tap("buy-next")
+        }, "\"total\":105.2", "after")
+        card("offers", "Mini PC", { compose.onNodeWithText("Casey").performClick(); tap("offers-reply") }, "\"id\":\"c\"")
+        card("week", "Parade", {
+            tap("day:2026-12-31"); compose.onNodeWithText("Taylor").performClick()
+            until("two left") { says("2 days open") }; shot("every-week-picked"); tap("week-use")
+        }, "\"2026-12-31\":\"Taylor\"", "\"open\":[\"2026-12-28\",\"2026-12-29\"]")
+        card("deadline", "Appeal the approval", { tap("deadline-lapse") }, "deadline.lapse")
+        card("watch", "Data center", { compose.onNodeWithText("Daily").performClick(); compose.onNodeWithText("An appeal is accepted").performClick(); tap("watch-start") }, "\"every\":\"daily\"", "\"triggers\":[\"hearing\"]")
+        card("watch-hit", "February 9", { tap("watch-stop") }, "watch.stop")
+        card("proof", "seen it at your bank", { tap("proof-check") }, "proof.check")
+        card("trip", "Houston", { tap("trip-fix") }, "\"id\":\"ride\"")
+        card("dayout", "Hole-in-the-Rock", { tap("day-use") }, "\"rio\"")
     }
 
     @Test fun anApprovalAppliesOnlyToWhatIsShown() {

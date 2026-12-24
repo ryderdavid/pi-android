@@ -249,6 +249,16 @@ internal fun componentLabel(type: String): String = when (type) {
     "Confirm" -> tr("确认", "Confirm")
     "Drafts" -> tr("草稿", "Drafts")
     "Shortlist" -> tr("候选", "Shortlist")
+    "Places" -> tr("地点", "Places")
+    "DayOut" -> tr("一日行程", "Day out")
+    "Trip" -> tr("旅行", "Trip")
+    "Waiting" -> tr("在等别人", "Waiting on")
+    "Watch" -> tr("盯着", "Watch")
+    "Deadline" -> tr("期限", "Deadline")
+    "BuyCheck" -> tr("购买核对", "Buy check")
+    "Offers" -> tr("报价", "Offers")
+    "FamilyWeek" -> tr("家庭一周", "Family week")
+    "Proof" -> tr("办妥的证据", "Proof of done")
     else -> tr("表单", "Form")
 }
 

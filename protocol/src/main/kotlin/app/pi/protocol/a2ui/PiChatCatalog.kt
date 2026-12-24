@@ -94,6 +94,17 @@ object PiChatCatalog {
         Spec("PeoplePick", 140, actions = listOf("people.done"), functions = listOf("searchContacts"), phase = 3),
         // Phase 4: the canvas tier's conversation card (D8). Live: each approved submit leaves a receipt.
         Spec("Canvas", 96, live = true, actions = listOf("canvas.submit"), phase = 4),
+        // The agent's everyday cards (openspec agent-everyday-cards). Only he is taught them; every chat can draw them.
+        Spec("Places", 340, live = true, actions = listOf("places.plan"), phase = 5),
+        Spec("DayOut", 280, actions = listOf("day.use", "day.swap"), phase = 5),
+        Spec("Trip", 260, live = true, actions = listOf("trip.fix"), phase = 5),
+        Spec("Waiting", 200, live = true, actions = listOf("waiting.act"), phase = 5),
+        Spec("Watch", 260, actions = listOf("watch.start", "watch.decline", "watch.stop"), phase = 5),
+        Spec("Deadline", 240, actions = listOf("deadline.prepare", "deadline.lapse", "deadline.remind"), phase = 5),
+        Spec("BuyCheck", 260, actions = listOf("buy.next", "buy.skip"), phase = 5),
+        Spec("Offers", 280, actions = listOf("offers.reply", "offers.hold"), phase = 5),
+        Spec("FamilyWeek", 280, actions = listOf("week.use"), phase = 5),
+        Spec("Proof", 220, actions = listOf("proof.check", "proof.enough"), phase = 5),
     )
 
     private val byName: Map<String, Spec> = CUSTOM.associateBy { it.name }
