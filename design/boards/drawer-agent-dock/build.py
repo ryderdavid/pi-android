@@ -43,14 +43,13 @@ S = dict(
 def strip(s):
     ask, new, off = s.get('ask'), s.get('new'), s.get('off')
     badge = '<span class="pill">Needs you</span>' if ask else '<u class="dot"></u>' if new else ''
-    end = '<span class="go">Answer</span>' if ask else f'<span class="at">{s["at"]}</span>'
-    return f'''<button class="agent{' ask' if ask else ''}{' new' if new else ''}{' off' if off else ''}" data-id="agent" data-label="Cpt. Barnacles">{cap(s['pose'])}<span class="who"><span class="nm"><b>Cpt. Barnacles</b>{badge}</span><span class="msg">{s['text']}</span></span>{end}</button>'''
+    return f'''<button class="agent{' ask' if ask else ''}{' new' if new else ''}{' off' if off else ''}" data-id="agent" data-label="Cpt. Barnacles">{cap(s['pose'])}<span class="who"><span class="nm"><b>Cpt. Barnacles</b>{badge}<span class="at">{s["at"]}</span></span><span class="msg">{s['text']}</span></span></button>'''
 def dock_a(s): return f'<footer class="dock" data-id="dock">{strip(s)}{FILTERS}<div class="bar">{SEARCH}{ORB}</div></footer>'
 def dock_b(s):
     ask, new, off = s.get('ask'), s.get('new'), s.get('off')
     bubble = ''
     if ask or new:
-        bubble = f'''<button class="bubble{' ask' if ask else ''}" data-id="bubble" data-label="What he says"><span class="who"><span class="nm"><b>Cpt. Barnacles</b>{'<span class="pill">Needs you</span>' if ask else ''}<span class="at">{s['at']}</span></span><span class="msg">{s['text']}</span></span>{'<span class="go">Answer</span>' if ask else ''}</button>'''
+        bubble = f'''<button class="bubble{' ask' if ask else ''}" data-id="bubble" data-label="What he says"><span class="who"><span class="nm"><b>Cpt. Barnacles</b>{'<span class="pill">Needs you</span>' if ask else ''}<span class="at">{s['at']}</span></span><span class="msg">{s['text']}</span></span></button>'''
     return f'''<footer class="dock" data-id="dock">{FILTERS}{bubble}<div class="bar"><button class="face{' ask' if ask else ''}{' off' if off else ''}" data-id="agent" data-label="Cpt. Barnacles">{cap(s['pose'])}{'<u class="badge"></u>' if ask or new else ''}{'<u class="badge warn"></u>' if off else ''}</button>{SEARCH}{ORB}</div></footer>'''
 BASE = (ROOT/'base.css').read_text()
 for d, dock in (('a', dock_a), ('b', dock_b)):
