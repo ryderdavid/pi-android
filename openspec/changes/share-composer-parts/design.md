@@ -7,6 +7,7 @@
 - D5 `ui/components` and `ui/theme` are where shared parts are made, so they are exempt
 - D6 The rule is also in `openspec/config.yaml`, so every new design is asked for it before any code exists, and in AGENTS.md
 - D7 The daemon sends the note Rakazo stores with a step instead of the step's label. An app with an older daemon shows no steps
+- D8 The shared text style uses `LineHeightStyle.Mode.Minimum` instead of `PerLine`. Compared on replies, lists, headings, quotes, code, tables, formulas, Chinese, emoji, stacked accents and every text role, in Plex and the system typeface: blocks get 0 to 11 dp shorter in total and nothing is cut off. `Fixed` crowds tall lines
 
 ## Component inventory
 

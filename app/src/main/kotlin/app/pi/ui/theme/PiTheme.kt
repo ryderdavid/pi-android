@@ -387,6 +387,10 @@ val PiProseFamily: FontFamily = FontFamily(
  * split evenly above and below the glyph rather than by Latin font metrics.
  * `Trim.Both` then removes the halves that hang outside the first and last line.
  *
+ * `Mode.Minimum`: every line is at least the line height and grows for tall content such as a formula or
+ * stacked accents. `Mode.PerLine` left the last line untrimmed and the first two closer together (up to 7 dp
+ * more space under a bubble's text than above it, see `PiComposerPartsTest`); `Mode.Fixed` crowds tall lines.
+ *
  * `@file:OptIn(ExperimentalTextApi::class)` at the top of this file covers the
  * API-level question: if a Compose bump makes one of these types experimental
  * again, the annotation is already there (an unnecessary opt-in is a warning, not
@@ -396,7 +400,7 @@ val PiProseFamily: FontFamily = FontFamily(
 internal val piLineHeightStyle: LineHeightStyle = LineHeightStyle(
     alignment = LineHeightStyle.Alignment.Center,
     trim = LineHeightStyle.Trim.Both,
-    mode = LineHeightStyle.Mode.PerLine,
+    mode = LineHeightStyle.Mode.Minimum,
 )
 
 /**
