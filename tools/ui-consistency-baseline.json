@@ -1,0 +1,299 @@
+{
+ "app/src/main/kotlin/app/pi/studio/PinnedFoldersStore.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/studio/bench/LiveBenchCards.kt": {
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/studio/board/BoardCard.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/studio/board/BoardLive.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/studio/board/BoardViewer.kt": {
+  "corner": 4
+ },
+ "app/src/main/kotlin/app/pi/studio/chat/StudioHandoffSheet.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/studio/chat/StudioSourcesSheet.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/PiRoot.kt": {
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/blocks/BlockChrome.kt": {
+  "corner": 3
+ },
+ "app/src/main/kotlin/app/pi/ui/blocks/BranchSummaryBlock.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/blocks/CompactionBlock.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/blocks/DateSeparatorBlock.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/blocks/DiffBlock.kt": {
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/blocks/ErrorBlock.kt": {
+  "corner": 4
+ },
+ "app/src/main/kotlin/app/pi/ui/blocks/ImageGridBlock.kt": {
+  "colour": 1,
+  "text-size": 3,
+  "corner": 3
+ },
+ "app/src/main/kotlin/app/pi/ui/blocks/NoticeBlock.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/blocks/PiImageViewer.kt": {
+  "gradient": 2,
+  "colour": 6,
+  "corner": 6
+ },
+ "app/src/main/kotlin/app/pi/ui/blocks/PiMediaPlayer.kt": {
+  "colour": 5,
+  "corner": 14,
+  "material": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/blocks/ThinkingBlockBlock.kt": {
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/chat/BashPanel.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/chat/ChatSessionSheets.kt": {
+  "corner": 15,
+  "text-field": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/chat/ChatSheets.kt": {
+  "corner": 15,
+  "text-field": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/chat/ChatStatsAndContextSheets.kt": {
+  "text-size": 1,
+  "corner": 9,
+  "text-field": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/chat/MessageActions.kt": {
+  "corner": 3,
+  "text-field": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/chat/MessageTextSelect.kt": {
+  "corner": 5,
+  "text-field": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/chat/SlashPalette.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/chat/activity/ActivityGroupBlock.kt": {
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/device/DeviceCapabilityScreen.kt": {
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/extension/ChromeColor.kt": {
+  "colour": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/extension/ExtensionDialogs.kt": {
+  "text-size": 4,
+  "text-field": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/extension/ExtensionPanels.kt": {
+  "text-size": 1,
+  "corner": 5
+ },
+ "app/src/main/kotlin/app/pi/ui/extension/ExtensionSurfaces.kt": {
+  "corner": 19,
+  "text-field": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/models/ModelsKit.kt": {
+  "corner": 8
+ },
+ "app/src/main/kotlin/app/pi/ui/models/ModelsScreen.kt": {
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/models/ModelsSheets.kt": {
+  "corner": 3
+ },
+ "app/src/main/kotlin/app/pi/ui/models/ProviderConnectSheet.kt": {
+  "corner": 6
+ },
+ "app/src/main/kotlin/app/pi/ui/models/ProviderFormSheet.kt": {
+  "corner": 4
+ },
+ "app/src/main/kotlin/app/pi/ui/render/PiCodeChrome.kt": {
+  "gradient": 3,
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/render/PiMarkdownComponents.kt": {
+  "gradient": 2,
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/render/PiMarkdownDetails.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/render/PiMarkdownInline.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/render/PiMediaCard.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/render/rich/PiLinkCardView.kt": {
+  "text-size": 1,
+  "corner": 3
+ },
+ "app/src/main/kotlin/app/pi/ui/render/rich/PiTreeChrome.kt": {
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/render/rich/html/PiHtmlRenderer.kt": {
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/render/rich/svg/PiSvgFenceView.kt": {
+  "colour": 1,
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/resources/PackagesScreen.kt": {
+  "corner": 4
+ },
+ "app/src/main/kotlin/app/pi/ui/resources/ProjectTrustHost.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/resources/ResourceFileEditor.kt": {
+  "corner": 1,
+  "text-field": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/resources/ResourceTypeScreen.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/resources/ResourcesHubScreen.kt": {
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/ArchivedSessionsSheet.kt": {
+  "text-size": 1,
+  "corner": 3
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/BootScreen.kt": {
+  "gradient": 1,
+  "corner": 13
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/ChatAttachments.kt": {
+  "colour": 1,
+  "corner": 6
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/ChatComposer.kt": {
+  "text-size": 1,
+  "text-field": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/ChatScreenComponents.kt": {
+  "gradient": 1,
+  "corner": 4
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/ChatSearch.kt": {
+  "corner": 2,
+  "text-field": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/ChatStatusRows.kt": {
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/ChatTopBar.kt": {
+  "corner": 9
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/IdeaModeSheet.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/ProjectRows.kt": {
+  "corner": 13,
+  "text-field": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/ProjectSheets.kt": {
+  "text-size": 5,
+  "corner": 15,
+  "text-field": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/SessionSlimRow.kt": {
+  "text-size": 1,
+  "corner": 4
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/SessionsAttentionUi.kt": {
+  "text-size": 1,
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/SessionsScreen.kt": {
+  "text-size": 3,
+  "corner": 11
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/TerminalScreen.kt": {
+  "text-size": 1,
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/WorkspaceChrome.kt": {
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/WorkspaceExternalPicker.kt": {
+  "text-size": 2,
+  "text-field": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/screens/WorkspaceViewer.kt": {
+  "colour": 2,
+  "corner": 8,
+  "text-field": 3
+ },
+ "app/src/main/kotlin/app/pi/ui/settings/AppUpdateSheet.kt": {
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/settings/AppearanceScreen.kt": {
+  "colour": 8,
+  "text-size": 2,
+  "corner": 20
+ },
+ "app/src/main/kotlin/app/pi/ui/settings/CompactionScreen.kt": {
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/settings/McpServersScreen.kt": {
+  "corner": 11
+ },
+ "app/src/main/kotlin/app/pi/ui/settings/McpSheets.kt": {
+  "corner": 7
+ },
+ "app/src/main/kotlin/app/pi/ui/settings/PackageCommandOptionsScreen.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/settings/PiSettingsEditors.kt": {
+  "text-size": 1,
+  "corner": 3,
+  "text-field": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/settings/PiSettingsModernControls.kt": {
+  "corner": 3
+ },
+ "app/src/main/kotlin/app/pi/ui/settings/PiSettingsRows.kt": {
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/settings/PiThemeStudioSheet.kt": {
+  "gradient": 1,
+  "text-size": 2,
+  "corner": 14
+ },
+ "app/src/main/kotlin/app/pi/ui/settings/RuntimeEngineScreen.kt": {
+  "corner": 13
+ },
+ "app/src/main/kotlin/app/pi/ui/settings/SettingsHome.kt": {
+  "corner": 2
+ },
+ "app/src/main/kotlin/app/pi/ui/terminal/TerminalKeyBar.kt": {
+  "text-size": 2,
+  "corner": 1
+ },
+ "app/src/main/kotlin/app/pi/ui/terminal/TerminalPane.kt": {
+  "text-size": 5,
+  "corner": 3
+ },
+ "app/src/main/kotlin/app/pi/ui/tree/SessionTreeView.kt": {
+  "corner": 10,
+  "text-field": 2
+ }
+}

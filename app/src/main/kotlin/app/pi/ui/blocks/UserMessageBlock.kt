@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.layout.layout
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -130,10 +129,10 @@ fun UserMessageBlock(
             Surface(
                 color = Color.Transparent,
                 contentColor = contentColorFor(palette.userMessageBg),
-                shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 6.dp, bottomStart = 18.dp),
+                shape = PiShapes.bubbleOwner,
                 modifier = Modifier.piSurface(
                     depth = PiDepth.Flat,
-                    shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 6.dp, bottomStart = 18.dp),
+                    shape = PiShapes.bubbleOwner,
                     containerColor = palette.userMessageBg,
                     borderColor = palette.borderMuted.copy(alpha = 0.42f),
                     borderWidth = 0.5.dp,

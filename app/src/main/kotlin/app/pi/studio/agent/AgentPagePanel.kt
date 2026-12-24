@@ -1,6 +1,5 @@
 package app.pi.studio.agent
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,13 +33,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
+import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiDivider
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiSheet
 import app.pi.ui.components.PiType
 import app.pi.ui.components.piClickable
+import app.pi.ui.components.piInteractiveSurface
 import app.pi.ui.render.PiMarkdownText
+import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiTheme
 import java.util.Calendar
 import java.util.Date
@@ -133,8 +134,9 @@ private fun NeedRow(message: AgentMessage, onClick: () -> Unit) {
     val palette = PiTheme.palette
     val block = message.blocks.firstOrNull { it.pending || it.waiting } ?: return
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(palette.accent.copy(alpha = if (PiTheme.isDark) 0.16f else 0.12f))
-            .piClickable(role = Role.Button, haptic = PiHaptic.Click, onClick = onClick)
+        Modifier.fillMaxWidth()
+            .piInteractiveSurface(depth = PiDepth.Flat, shape = PiShapes.card, containerColor = palette.accent.copy(alpha = if (PiTheme.isDark) 0.16f else 0.12f),
+                role = Role.Button, haptic = PiHaptic.Click, onClick = onClick)
             .heightIn(min = 56.dp).padding(start = 16.dp, end = 12.dp, top = 9.dp, bottom = 9.dp).testTag("agent-need"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -153,7 +155,7 @@ private fun NeedRow(message: AgentMessage, onClick: () -> Unit) {
 private fun PageRow(icon: ImageVector, title: String, value: String, tag: String, note: String? = null, outside: Boolean = false, quiet: Boolean = false, onClick: () -> Unit) {
     val palette = PiTheme.palette
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth().clip(PiShapes.cardInner)
             .piClickable(role = Role.Button, onClickLabel = if (outside) tr("在 Rakazo 中打开", "Open in Rakazo") else null, haptic = PiHaptic.Click, onClick = onClick)
             .heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 4.dp).testTag("agent-row:$tag"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),

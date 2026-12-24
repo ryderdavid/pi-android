@@ -21,7 +21,7 @@ internal val AgentJson = Json { ignoreUnknownKeys = true; coerceInputValues = tr
 internal data class AgentBlock(
     val kind: String = "",
     val text: String = "",
-    val labels: List<String> = emptyList(),
+    val notes: List<String> = emptyList(),
     val runId: String = "",
     val effectId: String = "",
     val title: String = "",

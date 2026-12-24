@@ -109,6 +109,8 @@ jobs:
         run: node tools/check-i18n.mjs
       - name: Verify cold-startup speed invariants
         run: node tools/check-startup-perf.mjs
+      - name: Screens are built from shared UI parts
+        run: node --test tools/check-ui-consistency.test.mjs && node tools/check-ui-consistency.mjs
 
   tawcroot:
     runs-on: ubuntu-latest

@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,10 +34,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,9 +49,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
@@ -70,21 +62,29 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.pi.i18n.tr
 import app.pi.studio.attention.StudioAttention
+import app.pi.ui.components.PiComposerField
+import app.pi.ui.components.PiComposerSendButton
+import app.pi.ui.components.PiComposerShell
+import app.pi.ui.components.PiComposerStopButton
+import app.pi.ui.components.PiEdgeScrim
 import app.pi.ui.components.PiHaptic
+import app.pi.ui.components.PiIcon
+import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiType
 import app.pi.ui.components.piClickable
+import app.pi.ui.components.piComposerCrown
+import app.pi.ui.components.piFloatingCapsule
 import app.pi.ui.screens.PiSidebarBarsGlyph
 import app.pi.ui.render.PiMarkdownText
 import app.pi.ui.theme.PiMotion
+import app.pi.ui.theme.PiShapes
+import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
-import app.pi.ui.theme.contrastOn
 import app.pi.ui.theme.piWidthClass
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -227,118 +227,90 @@ private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, fo
 
 @Composable
 private fun Header(name: String, view: AgentView?, page: Boolean, canOpenPage: Boolean, onSessions: () -> Unit, onPage: () -> Unit, onRakazo: () -> Unit) {
-    val ground = MaterialTheme.colorScheme.background
     val small = !page && WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val plate = AgentRules.plate(name, view, AgentStore.heard)
     val pose = AgentRules.pose(view, AgentStore.heard, AgentStore.summary?.attention)
-    Row(
-        Modifier.fillMaxWidth()
-            // The conversation passes beneath him; his page starts below him.
-            .then(if (page) Modifier else Modifier.background(Brush.verticalGradient(0f to ground, 0.8f to ground, 0.9f to ground.copy(alpha = 0.7f), 1f to ground.copy(alpha = 0f))))
-            .windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = if (page) 0.dp else if (small) 20.dp else 34.dp),
-        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top,
-    ) {
-        val waiting = StudioAttention.shown.isNotEmpty()
-        if (page) RoundButton(PiIcons.Close, tr("返回对话", "Back to chat"), onClick = onPage)
-        else RoundButton(null, if (waiting) tr("会话，有内容需要关注", "Sessions, something needs attention") else tr("会话", "Sessions"), dot = waiting, onClick = onSessions)
-        val who = Modifier.weight(1f).padding(horizontal = 4.dp)
-        // No press tint: it would show as a box around him. He moves a little instead.
-        val press = Modifier.piClickable(enabled = canOpenPage, role = Role.Button, haptic = PiHaptic.Click, indication = null, pressedScale = PiMotion.pressScale,
-            onClickLabel = if (page) tr("返回对话", "Back to chat") else tr("打开${name}的页面", "Open $name’s page"), onClick = onPage).testTag("agent-who")
-        val dimmed = plate.tone == AgentPlate.Tone.Trouble
-        if (small) Box(who, contentAlignment = Alignment.TopCenter) {
-            Row(press, verticalAlignment = Alignment.CenterVertically) {
-                AgentCharacter(pose, scale = 0.8f, disc = AgentArtwork.sprite == null, dimmed = dimmed)
-                NamePlate(plate, Modifier.offset(x = (-8).dp).weight(1f, fill = false))
+    Box {
+        // The conversation passes beneath him; his page starts below him.
+        if (!page) PiEdgeScrim(isTop = true, color = MaterialTheme.colorScheme.background, modifier = Modifier.matchParentSize())
+        Row(
+            Modifier.fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = if (page) 0.dp else if (small) 20.dp else 34.dp),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top,
+        ) {
+            val waiting = StudioAttention.shown.isNotEmpty()
+            if (page) RoundButton(PiIcons.Close, tr("返回对话", "Back to chat"), onClick = onPage)
+            else RoundButton(null, if (waiting) tr("会话，有内容需要关注", "Sessions, something needs attention") else tr("会话", "Sessions"), dot = waiting, onClick = onSessions)
+            val who = Modifier.weight(1f).padding(horizontal = 4.dp)
+            // No press tint: it would show as a box around him. He moves a little instead.
+            val press = Modifier.piClickable(enabled = canOpenPage, role = Role.Button, haptic = PiHaptic.Click, indication = null, pressedScale = PiMotion.pressScale,
+                onClickLabel = if (page) tr("返回对话", "Back to chat") else tr("打开${name}的页面", "Open $name’s page"), onClick = onPage).testTag("agent-who")
+            val dimmed = plate.tone == AgentPlate.Tone.Trouble
+            if (small) Box(who, contentAlignment = Alignment.TopCenter) {
+                Row(press, verticalAlignment = Alignment.CenterVertically) {
+                    AgentCharacter(pose, scale = 0.8f, disc = AgentArtwork.sprite == null, dimmed = dimmed)
+                    NamePlate(plate, Modifier.offset(x = (-8).dp).weight(1f, fill = false))
+                }
+            } else Box(who, contentAlignment = Alignment.TopCenter) {
+                Column(press, horizontalAlignment = Alignment.CenterHorizontally) {
+                    // He stands on his plate, so the plate starts a little above his feet.
+                    AgentCharacter(pose, dimmed = dimmed)
+                    val overlap = characterHeight() * 0.055f
+                    NamePlate(plate, Modifier.layout { measurable, constraints ->
+                        val placed = measurable.measure(constraints); val up = overlap.roundToPx()
+                        layout(placed.width, placed.height - up) { placed.place(0, -up) }
+                    })
+                }
             }
-        } else Box(who, contentAlignment = Alignment.TopCenter) {
-            Column(press, horizontalAlignment = Alignment.CenterHorizontally) {
-                // He stands on his plate, so the plate starts a little above his feet.
-                AgentCharacter(pose, dimmed = dimmed)
-                val overlap = characterHeight() * 0.055f
-                NamePlate(plate, Modifier.layout { measurable, constraints ->
-                    val placed = measurable.measure(constraints); val up = overlap.roundToPx()
-                    layout(placed.width, placed.height - up) { placed.place(0, -up) }
-                })
-            }
+            if (page) RoundButton(PiIcons.OpenInNew, tr("打开 Rakazo", "Open Rakazo"), onClick = onRakazo) else Spacer(Modifier.size(48.dp))
         }
-        if (page) RoundButton(PiIcons.OpenInNew, tr("打开 Rakazo", "Open Rakazo"), onClick = onRakazo) else Spacer(Modifier.size(48.dp))
     }
 }
 
 @Composable
 private fun NamePlate(plate: AgentPlate, modifier: Modifier) {
-    val palette = PiTheme.palette; val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(26.dp)
+    val palette = PiTheme.palette
     val busy = plate.tone == AgentPlate.Tone.Busy
-    val fill = scheme.surfaceContainerHigh
     Box(
-        modifier.shadow(6.dp, shape).clip(shape).background(fill)
-            .then(if (busy) Modifier.background(palette.accent.copy(alpha = 0.12f)) else Modifier)
-            .border(1.dp, if (busy) palette.accent else scheme.outlineVariant, shape)
-            .heightIn(min = 32.dp).padding(horizontal = 15.dp, vertical = 4.dp).testTag("agent-plate").semantics { liveRegion = LiveRegionMode.Polite },
+        modifier.piFloatingCapsule(shape = PiShapes.chip, lifted = true, borderColor = palette.accent.takeIf { busy })
+            .heightIn(min = 32.dp).padding(horizontal = 14.dp, vertical = 4.dp).testTag("agent-plate").semantics { liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.Center,
     ) {
-        Text(plate.text, style = PiType.rowTitle.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = when (plate.tone) { AgentPlate.Tone.Busy -> palette.accent; AgentPlate.Tone.Trouble -> palette.warning; else -> scheme.onSurface })
+        Text(plate.text, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = when (plate.tone) { AgentPlate.Tone.Busy -> palette.accent; AgentPlate.Tone.Trouble -> palette.warning; else -> MaterialTheme.colorScheme.onSurface })
     }
 }
 
-/** The message box and the round buttons lie on the page like the bubbles do. */
-@Composable
-private fun chromeFill() = if (PiTheme.isDark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerHigh
-
+/** A header pill like the main chat's, as a circle. */
 @Composable
 private fun RoundButton(icon: ImageVector?, label: String, dot: Boolean = false, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Box(Modifier.size(48.dp)) {
-        Box(
-            Modifier.size(48.dp).clip(CircleShape).background(chromeFill()).border(1.dp, scheme.outlineVariant, CircleShape)
-                .piClickable(role = Role.Button, haptic = PiHaptic.Tick, onClick = onClick).semantics { contentDescription = label },
-            contentAlignment = Alignment.Center,
-        ) {
+    Box(Modifier.size(48.dp).piClickable(role = Role.Button, haptic = PiHaptic.Tick, indication = null, pressedScale = PiMotion.pressScale, onClick = onClick)
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(PiSpacing.chatTopBarAction).piFloatingCapsule(shape = CircleShape, lifted = false), contentAlignment = Alignment.Center) {
             // The Sessions glyph is the same as in every other chat.
-            if (icon == null) PiSidebarBarsGlyph(color = scheme.onSurface) else Icon(icon, null, Modifier.size(21.dp), tint = scheme.onSurface)
+            if (icon == null) PiSidebarBarsGlyph(color = scheme.onSurface) else PiIcon(icon, size = PiIconSize.Tile, tint = scheme.onSurface)
         }
-        if (dot) Box(Modifier.align(Alignment.TopEnd).size(11.dp).clip(CircleShape).background(scheme.background).padding(2.dp).clip(CircleShape).background(PiTheme.palette.accent))
+        if (dot) Box(Modifier.align(Alignment.TopEnd).padding(2.dp).size(11.dp).clip(CircleShape).background(scheme.background).padding(2.dp).clip(CircleShape).background(PiTheme.palette.accent))
     }
 }
 
-/** Text, and Send or Stop. Nothing else: he brings his own model and tools. */
+/** The main composer's own parts, with only text and Send or Stop: he brings his own model and tools. */
 @Composable
 private fun MessageBox(name: String, view: AgentView?, reachable: Boolean, onSent: () -> Unit) {
-    val palette = PiTheme.palette; val scheme = MaterialTheme.colorScheme
     val draft = AgentStore.draft
-    val shape = RoundedCornerShape(26.dp)
-    Row(
-        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
-            .shadow(6.dp, shape).clip(shape).background(chromeFill()).border(1.dp, scheme.outlineVariant, shape)
-            .heightIn(min = 54.dp).padding(2.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        BasicTextField(
-            draft, AgentStore::edit,
-            Modifier.weight(1f).padding(start = 18.dp, end = 4.dp, top = 12.dp, bottom = 12.dp).testTag("agent-input")
-                .semantics { contentDescription = tr("给${name}发消息", "Message $name") },
-            textStyle = PiType.prose.copy(color = scheme.onSurface), cursorBrush = SolidColor(palette.accent),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), maxLines = 6,
-            decorationBox = { field ->
-                Box { if (draft.isEmpty()) Text(tr("给${name}发消息", "Message $name"), style = PiType.prose, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis); field() }
-            },
-        )
-        val stop = view?.mood == "working" && reachable && draft.isBlank()
-        val send = draft.isNotBlank()
-        val fill = when { stop -> scheme.onSurface; send -> palette.accent; else -> androidx.compose.ui.graphics.Color.Transparent }
-        Box(
-            Modifier.size(48.dp).clip(CircleShape).background(fill)
-                .piClickable(enabled = (stop && !view.stopping) || send, role = Role.Button, haptic = PiHaptic.Click) {
-                    if (stop) AgentStore.stop() else { AgentStore.send(); onSent() }
-                }
-                .testTag(if (stop) "agent-stop" else "agent-send").semantics { contentDescription = if (stop) tr("停止", "Stop") else tr("发送", "Send") },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (stop) Box(Modifier.size(13.dp).clip(RoundedCornerShape(3.dp)).background(scheme.surface))
-            else Icon(PiIcons.Send, null, Modifier.size(20.dp), tint = if (send) palette.contrastOn(palette.accent) else palette.muted)
+    val working = view?.mood == "working" && reachable
+    var focused by remember { mutableStateOf(false) }
+    val hint = tr("给${name}发消息", "Message $name")
+    PiComposerShell(focused = focused, busy = working, modifier = Modifier.padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, bottom = PiSpacing.composerBottomGap)) {
+        Box(Modifier.piComposerCrown(focused = focused)) {
+            PiComposerField(draft, AgentStore::edit, hint, Modifier.testTag("agent-input").semantics { contentDescription = hint }, onFocus = { focused = it }) {
+                val stop = tr("停止", "Stop"); val send = tr("发送", "Send")
+                if (working && draft.isBlank()) PiComposerStopButton(stop, ringColor = PiTheme.palette.accent, onStop = AgentStore::stop,
+                    modifier = Modifier.testTag("agent-stop").semantics { contentDescription = stop }, enabled = !view.stopping)
+                else PiComposerSendButton(ready = draft.isNotBlank(), label = send, onSend = { AgentStore.send(); onSent() },
+                    modifier = Modifier.testTag("agent-send").semantics { contentDescription = send })
+            }
         }
     }
 }

@@ -1,1 +1,8 @@
 schema: spec-driven
+rules:
+  design:
+    - "If the change adds or alters anything visible, include a 'Component inventory' table: each new element, and the existing part in app/src/main/kotlin/app/pi/ui/components or ui/theme that it is built from"
+    - "Where no existing part fits, say why, and plan a new shared part in ui/components instead of drawing it in the screen"
+    - "A simpler variant of an existing element shares that element's parts; extract them if they are private"
+  tasks:
+    - "If the change adds or alters anything visible, include a task that compares it with the nearest existing element on the owner's theme, typeface and text size, and runs node tools/check-ui-consistency.mjs"

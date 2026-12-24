@@ -266,6 +266,10 @@ object PiShapes {
     /** §7.2 Snackbar (`:753`): 12dp. */
     val snackbar = RoundedCornerShape(12.dp)
 
+    /** Chat bubbles: the corner towards the speaker is tight. */
+    val bubbleOwner = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 6.dp, bottomStart = 18.dp)
+    val bubbleAgent = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 6.dp)
+
     /** 行内小标签（「已命名」「来自 X」）：设计稿 §6 的 6dp。 */
     val tag = RoundedCornerShape(6.dp)
 }

@@ -52,6 +52,7 @@ import app.pi.protocol.PiResponses
 import app.pi.ui.components.PiCardGroupPosition
 import app.pi.ui.components.PiType
 import app.pi.ui.theme.PiPalette
+import app.pi.ui.components.composerTextStyleOf
 import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.PiTypographyProfile
 import org.junit.Assert.assertTrue
