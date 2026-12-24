@@ -341,7 +341,7 @@ The API address must be `http://127.0.0.1:<port>`; the web address is the one op
 
 **Artwork** is private and never part of the app or this repository. `DIR` holds a PNG or WebP spritesheet and `artwork.json`: `{"sheet":"name.png","cell":{"width":192,"height":208},"poses":{"idle":{"frames":[[column,row,milliseconds]],"loop":true,"still":0}}}`. The poses are `idle` (required), `greet`, `work`, `ask`, `done` and `sad`; a missing one shows `idle`. `still` is the frame shown while Android's animations are off. One artwork pixel is drawn on one screen pixel. Without artwork there is a neutral icon.
 
-Released 2026-12-24: `com.pi.remote-daemon.roll56` on 4206 runs `releases/b9c23ac98480` (backup `config.before56.json`), with the artwork installed. Build 72 (0.4.3-studio.50, target 36) is on the Fold8 over build 71 with its data kept; it also contains the app half of `follow-moved-session-events` (`pia-1bk`), whose daemon half is not in roll56. The A35 run is open (`pia-9co.3`).
+Released 2026-12-24: `com.pi.remote-daemon.roll56` on 4206 runs `releases/b9c23ac98480` (backup `config.before56.json`), with the artwork installed. Build 72 (0.4.3-studio.50, target 36) is on the Fold8 over build 71 with its data kept; it also contains the app half of `follow-moved-session-events` (`pia-1bk`), whose daemon half is in roll57. The A35 run is open (`pia-9co.3`).
 
 A release built in a fresh worktree needs the files git ignores under `app/src/main/assets` and `app/src/main/jniLibs` copied from the main checkout first. `build-studio-release.sh` notices only some of them when they are missing, so compare the APK's `assets/` and `lib/` with the previous build.
 
@@ -373,6 +373,8 @@ Live test counts need `pi-remote-daemon/scripts/pi-live-tests.init.gradle` in `~
 Released 2026-12-23: `com.pi.remote-daemon.roll50` on 4200 runs `releases/478cd746ec1d` (backup `config.before50.json`), the init script is installed on the Mac, and build 65 (0.4.3-studio.43, target 36) is on the Fold8 over build 64 with its data kept. Port 4199 belongs to `idea-lab.ts`, so `rollout.sh` skips it and any other port in use.
 
 `com.pi.remote-daemon.roll54` on 4204 runs `releases/8c7bc87b2801` (2026-12-23). Backup: `config.before54.json`. New Mac chats go to Pi's standard folders and both layouts are listed (openspec `standard-session-storage`). No app update.
+
+Released 2026-12-24: `com.pi.remote-daemon.roll57` on 4207 runs `releases/c5842b5fc269` (backup `config.before57.json`), with build 72 already on the Fold8. A phone keeps receiving a chat's events after the chat moves to a new daemon, and a stream position counted in another host process gets a resync (openspec `follow-moved-session-events`). Apps before build 72 go silent after a move until they are restarted, so install the app before the next rollout.
 
 Released 2026-12-24: `com.pi.remote-daemon.roll55` on 4205 runs `releases/f1ba298cb250` (backup `config.before55.json`), and build 71 (0.4.3-studio.49, target 36) is installed on the Fold8 over build 70 with its data kept. A chat an extension reloads, such as with `/sync` from `pi-turn-lock`, is redrawn, and a message an extension refuses is not shown as sent (openspec `redraw-reloaded-chat`). `ReloadedChatLiveTest` checks this against `idea-lab.ts` with `pi-turn-lock` in the lab's `agent/extensions`, a debug build paired as for `StudioMoveTest` (`-e reloadLab yes`), and `tools/reload-lab.sh <lab root>` running on the Mac.
 
