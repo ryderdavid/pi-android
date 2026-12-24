@@ -367,3 +367,6 @@ private fun SearchNavButton(
  * the reducer, not to lengthen this window.
  */
 internal const val SEARCH_RESCAN_MS: Long = 200L
+
+/** How long a turn must be silent after a paragraph before the chat says it is working: replies end with a paragraph. */
+internal const val WORKING_AFTER_TEXT_MS: Long = 500L

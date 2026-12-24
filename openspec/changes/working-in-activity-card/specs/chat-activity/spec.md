@@ -1,0 +1,31 @@
+## ADDED Requirements
+
+### Requirement: A running turn is always visible
+While a turn runs, the chat SHALL show that Pi is working whenever no thinking, tool or reply is in progress on screen. It SHALL use the folded tool card, in the place where that card appears.
+
+#### Scenario: Just sent
+- **WHEN** the owner sends a message and the turn starts
+- **THEN** the card says "Working…" below the message before any output arrives
+
+#### Scenario: First tool
+- **WHEN** the first tool starts
+- **THEN** the card names the tool, at the same position and height
+
+#### Scenario: Between tools
+- **WHEN** a tool has finished and the turn is still running
+- **THEN** the card stays in its running look and says "Working…" with the number of steps
+
+#### Scenario: Reply without tools
+- **WHEN** the reply starts without thinking or tools
+- **THEN** the card is gone and the reply takes its place
+
+#### Scenario: Turn ends
+- **WHEN** the turn ends or is stopped
+- **THEN** no "Working…" is left, and it does not flash after the reply's last paragraph
+
+### Requirement: A long wait is counted
+The card SHALL show how long the wait has lasted once it reaches 10 seconds.
+
+#### Scenario: Slow model
+- **WHEN** no output has arrived for 10 seconds
+- **THEN** the card shows the elapsed time and updates it every second

@@ -97,6 +97,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.Velocity
@@ -816,15 +817,42 @@ internal fun ChatBody(
             }
         }
     }
-    val displayRows = remember(visibleItems, pairedDiffByCallId, prefs.toolDisplayMode, prefs.hideThinkingBlock) {
+    val displayRows = remember(
+        visibleItems, pairedDiffByCallId, prefs.toolDisplayMode, prefs.hideThinkingBlock,
+        prefs.thinkingCollapsedByDefault, state.streaming,
+    ) {
         if (prefs.toolDisplayMode == ActivityDisplayMode.COMPACT) {
             ActivityGroupProjector.project(
                 items = visibleItems,
                 pairedDiffByCallId = pairedDiffByCallId,
                 hideThinking = prefs.hideThinkingBlock,
-            )
+            ).let { if (state.streaming) ActivityGroupProjector.whileRunning(it, prefs.thinkingCollapsedByDefault) else it }
         } else {
             visibleItems.map { ChatRow.Single(it) }
+        }
+    }
+    // Pi is at work with nothing to show for it: a card of its own after the rows, or the last card
+    // waiting between tools (openspec working-in-activity-card D2, D3, D5).
+    val lastRow = displayRows.lastOrNull()
+    val workUnseen = state.streaming && !ActivityGroupProjector.showsWork(lastRow)
+    val afterOwner = (lastRow as? ChatRow.Single)?.item is UserMessage
+    // A reply ends with a paragraph (or an error) just before its turn does: only then is it worth a pause.
+    val mayBeOver = (lastRow as? ChatRow.Single)?.item.let { it is AssistantText || it is app.pi.protocol.ErrorText }
+    var workSettled by remember(lastRow?.key, workUnseen) { mutableStateOf(false) }
+    LaunchedEffect(lastRow?.key, workUnseen) {
+        if (workUnseen) { delay(WORKING_AFTER_TEXT_MS); workSettled = true }
+    }
+    val showWorking = workUnseen && (!mayBeOver || workSettled)
+    val waitingInCard = (lastRow as? ChatRow.ActivityGroup)?.summary?.activeStepKind == app.pi.ui.chat.activity.ActiveStepKind.Waiting
+    val waitSecondsState = remember { mutableIntStateOf(0) }
+    val waitSeconds: () -> Int = remember { { waitSecondsState.intValue } }
+    LaunchedEffect(workUnseen || waitingInCard, state.transcript.lastOrNull()?.key) {
+        waitSecondsState.intValue = 0
+        if (!workUnseen && !waitingInCard) return@LaunchedEffect
+        val since = android.os.SystemClock.elapsedRealtime()
+        while (true) {
+            delay(1_000)
+            waitSecondsState.intValue = ((android.os.SystemClock.elapsedRealtime() - since) / 1_000).toInt()
         }
     }
     // The ViewModel's coarse tool clock (`UiState.nowMs`): what every 「已运行 N 秒」 in the
@@ -1766,9 +1794,20 @@ internal fun ChatBody(
                                 onForkFromMessage = onForkFromMessage,
                                 onImageClick = onImageClick,
                                 nowMs = if (row.summary.hasPendingTool) nowMs else null,
+                                waitSeconds = waitSeconds,
                             )
                         }
                     }
+                }
+                if (showWorking) item(key = "activity-working", contentType = "activity-working") {
+                    // The gap the first tool's card will have here, so it lands in the same place.
+                    val gap = prefs.typographyProfile.gapFor(
+                        if (afterOwner) app.pi.ui.render.TranscriptGap.AssistantMessage else app.pi.ui.render.TranscriptGap.SameMessage,
+                    )
+                    app.pi.ui.chat.activity.ActivityWorkingCard(
+                        waitSeconds,
+                        Modifier.testTag("activity-working").padding(horizontal = PiSpacing.pageHorizontal).padding(top = (gap - blockSpacing).coerceAtLeast(0.dp)),
+                    )
                 }
             }
             }
@@ -1880,7 +1919,7 @@ internal fun ChatBody(
                                 reArmTail()
                                 if (displayRows.isNotEmpty()) {
                                     listState.requestScrollToItem(
-                                        displayRows.lastIndex,
+                                        listState.layoutInfo.totalItemsCount - 1,
                                         app.pi.ui.chat.PIN_TO_END_PX,
                                     )
                                 }

@@ -100,7 +100,10 @@ const briefs = JSON.parse(await readFile(new URL('../test/fixtures/handoff-brief
 const { tasks: _tasks, ...gaps } = briefs.reading
 gaps.requirements = gaps.requirements.map(({ when, ...r }: any, i: number) => i ? { when, ...r } : r)
 const card = (o: object) => `${fence}pi-ui\n${JSON.stringify(o)}\n${fence}`
-const SCRIPTS: Record<string, { calls: { name: string, arguments: string }[], answer: string }> = {
+const SCRIPTS: Record<string, { calls: { name: string, arguments: string }[], answer: string, waits?: number[] }> = {
+  // A model that takes its time before every step (openspec working-in-activity-card).
+  patient: { waits: [13000, 4000, 4000], calls: [call('bash', { command: 'sleep 4; echo one' }), call('bash', { command: 'sleep 4; echo two' })], answer: 'Both commands ran.' },
+  plain: { waits: [2500], calls: [], answer: 'A plain reply without tools.' },
   brief: { calls: [], answer: `The plan is agreed. Set it up when you are ready.\n\n${card({ ...briefs.original, repo: reader })}` },
   partial: { calls: [], answer: `Here is what we have so far.\n\n${card(gaps)}` },
   bench: { calls: [
@@ -137,11 +140,12 @@ function answer(body: any) {
 const model = createServer((req, res) => {
   let raw = ''
   req.on('data', c => raw += c)
-  req.on('end', () => {
+  req.on('end', async () => {
     const body = JSON.parse(raw || '{}')
     const script = scripted(body.messages ?? [])
     const content = script?.answer ?? answer(body)
     const last = body.messages?.at(-1)
+    if (script?.waits) await new Promise(done => setTimeout(done, script.waits![script.ran] ?? 0))
     const asks = (word: string) => last?.role === 'user' && JSON.stringify(last.content).toLowerCase().includes(word)
     const call = script ? script.calls[script.ran]
       : asks('archive') ? { name: 'archive_chat', arguments: '{}' }
