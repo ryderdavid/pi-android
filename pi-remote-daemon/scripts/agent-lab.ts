@@ -26,7 +26,7 @@ export async function agentLab(files: string, control: number, artwork?: string)
     change() { const m = r.messages.findLast(m => m.blocks.some((b: any) => b.approvalEffectId && b.status === 'pending'))!; m.blocks = [{ ...mail(), kind: 'ask', status: 'pending' }] },
     work() { const last = r.messages.findLast(m => m.role === 'user'); work = r.run('user'); if (last) last.runId = work.id; r.emit('thread.progress', { text: 'Checking three calendars', activity: true }, work.id) },
     say() { for (const delta of ['Looking at the family calendar, ', 'the club calendar ', 'and the forecast.']) r.emit('thread.progress', { delta }, work.id) },
-    finish() { r.say('bot', [{ kind: 'steps', steps: [{ label: 'Family calendar is clear Sunday evening', count: 1 }] }, { kind: 'text', text: 'Nothing is in the way on Sunday.' }], work.id); r.end(work) },
+    finish() { r.say('bot', [{ kind: 'steps', steps: [{ label: 'Recall memory', count: 1 }, { label: 'Shell', count: 1, note: 'The family calendar is clear on Sunday evening.' }] }, { kind: 'text', text: 'Nothing is in the way on Sunday.' }], work.id); r.end(work) },
     long() { work = r.run('user'); work.startedAt = new Date(Date.now() - 200_000).toISOString(); r.emit('thread.progress', { text: 'Reading 40 pages', activity: true }, work.id) },
     fail() { const run = r.run('user'); r.end(run, 'failed', 'The model is out of credit') },
     secret() { r.ask({ text: 'Library sign-in', input: 'secret', credential: { name: 'x' } }) },

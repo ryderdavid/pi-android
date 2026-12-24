@@ -1,0 +1,23 @@
+## ADDED Requirements
+
+### Requirement: Shared composer parts
+Every message box in the app SHALL be drawn from the same surface, rim, text style, Send and Stop parts.
+
+#### Scenario: One line
+- **WHEN** a message box holds one line or its placeholder
+- **THEN** the text is centred on the button beside it at every text size and typeface
+
+#### Scenario: Main composer unchanged
+- **WHEN** the main composer is drawn after the parts were extracted
+- **THEN** it looks the same as before
+
+### Requirement: Screens are built from shared parts
+CI SHALL fail when code outside the shared component and theme folders adds its own shadow, gradient, colour, text size, corner radius, text field or stock Material control without a written reason.
+
+#### Scenario: Something new is drawn by hand
+- **WHEN** a screen adds one of these beyond what is recorded for its file
+- **THEN** the guard fails, names the line and names the shared part to use
+
+#### Scenario: Recorded uses become fewer
+- **WHEN** a file has fewer than recorded
+- **THEN** the guard asks to lower the record, and never raises one by itself

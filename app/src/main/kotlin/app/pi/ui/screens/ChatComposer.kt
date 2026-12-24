@@ -1,22 +1,13 @@
 package app.pi.ui.screens
 
-import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.togetherWith
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -31,7 +22,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +38,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -63,9 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.graphics.shadow.Shadow
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -79,13 +65,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -97,7 +81,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
@@ -113,27 +96,27 @@ import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiType
-import app.pi.ui.components.piClickable
 import app.pi.ui.components.piPressScale
 import app.pi.ui.components.piSurface
 import app.pi.ui.components.piInteractiveSurface
-import app.pi.ui.components.piFloatingCapsuleShadow
-import app.pi.ui.components.piAccentOrb
-import app.pi.ui.components.piCeramicSurface
-import app.pi.ui.theme.PiContrast
+import app.pi.ui.components.PiComposerSendButton
+import app.pi.ui.components.PiComposerShell
+import app.pi.ui.components.PiComposerStopButton
+import app.pi.ui.components.PiSendArrowGlyph
+import app.pi.ui.components.PiStopSquareGlyph
+import app.pi.ui.components.composerHintColor
+import app.pi.ui.components.composerTextStyleOf
+import app.pi.ui.components.piComposerCrown
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
-import app.pi.ui.theme.contrastOn
 import java.util.Locale
 import androidx.compose.ui.platform.LocalView
 import app.pi.ui.components.PiTactile
 
 private const val COMPOSER_BORDER_MS = 160
 private const val COMPOSER_FADE_MS = 160
-private const val COMPOSER_PULSE_MS = 1500
-private const val COMPOSER_PULSE_MIN = 0.42f
 private const val COMPOSER_MAX_LINES = 7
 
 /**
@@ -149,12 +132,6 @@ internal data class ComposerExtensionChipState(
     val label: String,
     val count: Int,
     val hasInteractive: Boolean,
-)
-
-/** The draft's text style: the transcript prose face at Normal weight with a 1.52× leading. */
-internal fun composerTextStyleOf(prose: TextStyle): TextStyle = prose.copy(
-    fontWeight = FontWeight.Normal,
-    lineHeight = (prose.fontSize.value * 1.52f).sp,
 )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -224,109 +201,17 @@ internal fun Composer(
     val isBash = bashModeOf(draft)
     val isBashExcluded = isBash && bashExcludedOf(draft)
 
-    val composerCornerRadius = 26.dp
-    val inputShape = RoundedCornerShape(composerCornerRadius)
     val composerTextStyle = composerTextStyleOf(PiTheme.text.prose)
     val composerLineHeight = composerTextStyle.lineHeight
     val lineHeightDp = with(LocalDensity.current) { composerLineHeight.toDp() }
     val fieldMaxHeight = lineHeightDp * COMPOSER_MAX_LINES
 
     var focused by remember { mutableStateOf(false) }
-    // 边框遵循当前主题的 border / borderMuted（Bash 模式下切为语义绿 bashMode），
-    // 避免非 off 思考档位的固定色相覆盖用户在主题工坊或自定义主题中选定的配色。
-    val targetBorderColor = when {
-        isBash -> palette.bashMode
-        streaming -> lerp(palette.borderMuted, palette.border, 0.82f)
-        focused -> lerp(palette.borderMuted, palette.border, 0.72f)
-        else -> lerp(palette.borderMuted, palette.border, 0.35f)
-    }
-    val borderColor by animateColorAsState(
-        targetValue = targetBorderColor,
-        animationSpec = PiMotion.quick(),
-        label = "composerBorderColor",
-    )
-    val borderWidth by animateDpAsState(
-        targetValue = when {
-            isBash -> 1.25.dp
-            focused || streaming -> 1.dp
-            else -> 0.75.dp
-        },
-        animationSpec = PiMotion.quick(),
-        label = "composerBorderWidth",
-    )
-
-    val animationsEnabled = ValueAnimator.areAnimatorsEnabled()
-    // 仅在流式输出且未聚焦时启动呼吸动画，且只传 State 到绘制阶段读取：空闲零开销、流式零重组。
-    val pulseState: androidx.compose.runtime.State<Float>? = if (streaming && !focused && animationsEnabled) {
-        rememberInfiniteTransition(label = "composerPulse").animateFloat(
-            initialValue = 1f,
-            targetValue = COMPOSER_PULSE_MIN,
-            animationSpec = infiniteRepeatable(
-                animation = tween(COMPOSER_PULSE_MS, easing = PiMotion.emphasized),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "composerPulseAlpha",
-        )
-    } else {
-        null
-    }
-    val idleAlpha = when {
-        isBash -> 0.85f
-        streaming -> 0.82f
-        focused -> 0.86f
-        else -> 1f
-    }
-
     val isDark = PiTheme.isDark
-    val elevatedBase = MaterialTheme.colorScheme.surfaceContainerHigh
-    val activeGlowTint: Color? = when {
-        isBash -> palette.bashMode
-        focused || streaming -> palette.accent
-        else -> null
-    }
-    val dockShadowIntensity = when {
-        focused || isBash -> if (isDark) 1.05f else 0.96f
-        streaming -> if (isDark) 0.95f else 0.88f
-        else -> if (isDark) 0.86f else 0.78f
-    }
+    val bashTone = if (isBash) palette.bashMode else null
     val textFocusRequester = remember { FocusRequester() }
     var focusAfterExpand by remember { mutableStateOf(false) }
-    // Light themes share the header capsule's surface: mixing in white bleaches the paper tint.
-    val monoblockBase = remember(elevatedBase, isDark) {
-        if (isDark) {
-            lerp(elevatedBase, Color.White, 0.025f)
-        } else {
-            elevatedBase
-        }
-    }
-
-    val paperSheen = remember(palette.pageBg) {
-        PiContrast.mixOklab(Color.White, palette.pageBg, 0.30f).copy(alpha = 0.55f)
-    }
-    val crownTint = when {
-        isBash -> palette.bashMode.copy(alpha = if (isDark) 0.09f else 0.06f)
-        focused -> palette.accent.copy(alpha = if (isDark) 0.07f else 0.045f)
-        isDark -> Color.White.copy(alpha = 0.045f)
-        else -> paperSheen
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .piFloatingCapsuleShadow(
-                shape = inputShape,
-                isDark = isDark,
-                glowColor = activeGlowTint,
-                intensity = dockShadowIntensity,
-            )
-            .piCeramicSurface(
-                shape = inputShape,
-                containerColor = monoblockBase,
-                drawBorder = false,
-                topHighlightAlpha = if (isDark) (if (focused) 0.30f else 0.24f) else 0.98f,
-                surfaceAlpha = if (isDark) 0.99f else 0.995f,
-            ),
-    ) {
+    PiComposerShell(focused = focused, busy = streaming, tone = bashTone) {
         AnimatedContent(
             targetState = folded,
             transitionSpec = {
@@ -348,17 +233,7 @@ internal fun Composer(
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .testTag("composer-folded-bar")
-                        .drawWithCache {
-                            val crownBrush = Brush.verticalGradient(
-                                0.00f to crownTint,
-                                0.45f to Color.Transparent,
-                                startY = 0f,
-                                endY = size.height.coerceAtLeast(1f),
-                            )
-                            onDrawBehind {
-                                drawRect(brush = crownBrush)
-                            }
-                        }
+                        .piComposerCrown(focused = focused, tone = bashTone, reach = 0.45f)
                         .clickable(
                             interactionSource = foldedInteraction,
                             indication = LocalIndication.current,
@@ -487,18 +362,7 @@ internal fun Composer(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("composer-expanded")
-                .drawWithCache {
-                    // 柔和顶部釉面天光反射：缓存在 drawWithCache 中，零逐帧对象分配
-                    val crownBrush = Brush.verticalGradient(
-                        0.00f to crownTint,
-                        0.36f to Color.Transparent,
-                        startY = 0f,
-                        endY = size.height.coerceAtLeast(1f),
-                    )
-                    onDrawBehind {
-                        drawRect(brush = crownBrush)
-                    }
-                },
+                .piComposerCrown(focused = focused, tone = bashTone),
         ) {
         // 1) Bash 模式横幅（仅在 `!` / `!!` 开头时平滑滑出）
         AnimatedVisibility(
@@ -750,7 +614,7 @@ internal fun Composer(
                                     tr("发消息给 pi，/ 命令 · @ 文件 · ! 终端", "Message pi · / commands · @ files · ! bash")
                                 },
                                 style = composerTextStyle,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.64f),
+                                color = composerHintColor(),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -908,50 +772,11 @@ internal fun Composer(
                     Spacer(Modifier.width(4.dp))
                 }
                 // 同位 40dp 高对比墨色停止圆钮（与空闲发送钮零跳跃）+ 外围极细流式旋转微环
-                val stopInteraction = remember { MutableInteractionSource() }
-                val stopPressed by stopInteraction.collectIsPressedAsState()
-                val stopScale by animateFloatAsState(
-                    targetValue = if (stopPressed) PiMotion.pressScaleStrong else 1f,
-                    animationSpec = PiMotion.press(),
-                    label = "stopScale",
+                PiComposerStopButton(
+                    label = tr("停止生成", "Stop generating"),
+                    ringColor = palette.thinking(thinkingLevel),
+                    onStop = onStop,
                 )
-                val stopCoreBg = palette.text
-                val stopCoreFg = palette.pageBg
-                Box(
-                    modifier = Modifier
-                        .size(PiSpacing.composerSendSize)
-                        .graphicsLayer {
-                            scaleX = stopScale
-                            scaleY = stopScale
-                        }
-                        .clip(CircleShape)
-                        .clickable(
-                            interactionSource = stopInteraction,
-                            indication = LocalIndication.current,
-                            role = Role.Button,
-                            onClickLabel = tr("停止生成", "Stop generating"),
-                            onClick = {
-                                PiTactile.reject(view)
-                                onStop()
-                            },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    app.pi.ui.components.PiSpinner(
-                        size = PiSpacing.composerSendSize,
-                        strokeWidth = 1.5.dp,
-                        color = palette.thinking(thinkingLevel).copy(alpha = 0.72f),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(stopCoreBg),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        PiStopSquareGlyph(color = stopCoreFg)
-                    }
-                }
             } else {
                 val bashCommandText = remember(draft, isBash) {
                     if (!isBash) "" else draft.trimStart().let { t ->
@@ -960,139 +785,18 @@ internal fun Composer(
                 }
                 val isBashReady = isBash && bashCommandText.isNotEmpty()
                 val hasPayload = if (isBash) isBashReady else (draft.isNotBlank() || canClear)
-                val sendInteraction = remember { MutableInteractionSource() }
-                val sendPressed by sendInteraction.collectIsPressedAsState()
-                val sendScale by animateFloatAsState(
-                    targetValue = when {
-                        sendPressed && hasPayload -> PiMotion.pressScaleStrong
-                        hasPayload -> 1f
-                        else -> PiMotion.pressScale
-                    },
-                    animationSpec = PiMotion.quick(),
-                    label = "sendScale",
+                PiComposerSendButton(
+                    ready = hasPayload,
+                    label = if (isBash) tr("运行命令", "Run command") else tr("发送", "Send"),
+                    onSend = onSend,
+                    tone = if (isBashReady) palette.bashMode else palette.accent,
+                    glyph = { if (isBash) PiPlayTriangleGlyph(it) else PiSendArrowGlyph(it) },
                 )
-                val sendBg by animateColorAsState(
-                    targetValue = when {
-                        isBashReady -> palette.bashMode
-                        hasPayload -> palette.accent
-                        else -> if (isDark) Color.White.copy(alpha = 0.065f) else Color.Black.copy(alpha = 0.055f)
-                    },
-                    animationSpec = PiMotion.quick(),
-                    label = "sendBtnBg",
-                )
-                val sendFg = when {
-                    isBashReady -> palette.contrastOn(palette.bashMode)
-                    hasPayload -> palette.contrastOn(palette.accent)
-                    else -> palette.muted.copy(alpha = 0.54f)
-                }
-                val sendFillBrush = remember(sendBg, hasPayload, isDark) {
-                    if (hasPayload) {
-                        Brush.verticalGradient(
-                            0.00f to lerp(sendBg, Color.White, 0.18f),
-                            0.48f to sendBg,
-                            1.00f to lerp(sendBg, Color.Black, 0.16f),
-                        )
-                    } else {
-                        Brush.verticalGradient(listOf(sendBg, sendBg))
-                    }
-                }
-                val sendRimBrush = remember(sendBg, hasPayload, palette.borderMuted, isDark) {
-                    if (hasPayload) {
-                        Brush.verticalGradient(
-                            0.00f to lerp(sendBg, Color.White, 0.42f).copy(alpha = 0.78f),
-                            0.55f to sendBg.copy(alpha = 0.25f),
-                            1.00f to lerp(sendBg, Color.Black, 0.34f).copy(alpha = 0.65f),
-                        )
-                    } else {
-                        val idleRim = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.10f)
-                        Brush.verticalGradient(listOf(idleRim, idleRim.copy(alpha = idleRim.alpha * 0.5f)))
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .size(PiSpacing.composerSendSize)
-                        .graphicsLayer {
-                            scaleX = sendScale
-                            scaleY = sendScale
-                        }
-                        .then(
-                            if (hasPayload) Modifier.piAccentOrb(sendBg, isDark)
-                            else Modifier.clip(CircleShape).background(sendFillBrush).border(0.65.dp, sendRimBrush, CircleShape),
-                        )
-                        .clickable(
-                            interactionSource = sendInteraction,
-                            indication = LocalIndication.current,
-                            enabled = hasPayload,
-                            role = Role.Button,
-                            onClickLabel = if (isBash) tr("运行命令", "Run command") else tr("发送", "Send"),
-                            onClick = {
-                                PiTactile.confirm(view)
-                                onSend()
-                            },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (isBash) {
-                        PiPlayTriangleGlyph(color = sendFg)
-                    } else {
-                        PiSendArrowGlyph(color = sendFg)
-                    }
-                }
             }
         }
         }
             }
         }
-        // 独立边框叠加层：将 60/120Hz 流式呼吸动画与外层阴影、BasicTextField 完全隔离，且零逐帧 Brush 分配。
-        val baseRimAlpha = (borderColor.alpha * idleAlpha).coerceIn(0.24f, 1f)
-        val baseRim = borderColor.copy(alpha = baseRimAlpha)
-        val rimTop = when {
-            isBash -> lerp(palette.bashMode, Color.White, if (isDark) 0.28f else 0.36f).copy(alpha = baseRimAlpha)
-            else -> lerp(baseRim, Color.White, if (isDark) 0.34f else 0.48f)
-        }
-        val rimBottom = if (isDark) {
-            lerp(baseRim, Color.Black, 0.24f)
-        } else {
-            lerp(baseRim, Color.Black, if (focused || isBash) 0.08f else 0.14f)
-        }
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .drawWithCache {
-                    val strokePx = borderWidth.coerceAtLeast(0.85.dp).toPx()
-                    val half = strokePx / 2f
-                    val radiusPx = (composerCornerRadius.toPx() - half).coerceAtLeast(0f)
-                    val rectTopLeft = Offset(half, half)
-                    val rectSize = Size(
-                        (size.width - strokePx).coerceAtLeast(0f),
-                        (size.height - strokePx).coerceAtLeast(0f),
-                    )
-                    val corner = CornerRadius(radiusPx, radiusPx)
-                    val stroke = Stroke(width = strokePx)
-                    val rimBrush = if (focused) {
-                        Brush.verticalGradient(
-                            0.00f to rimTop,
-                            0.40f to baseRim,
-                            1.00f to rimBottom,
-                            startY = 0f,
-                            endY = size.height.coerceAtLeast(1f),
-                        )
-                    } else {
-                        SolidColor(baseRim)
-                    }
-                    onDrawBehind {
-                        val factor = pulseState?.value ?: 1f
-                        drawRoundRect(
-                            brush = rimBrush,
-                            topLeft = rectTopLeft,
-                            size = rectSize,
-                            cornerRadius = corner,
-                            alpha = factor.coerceIn(0.24f, 1f),
-                            style = stroke,
-                        )
-                    }
-                },
-        )
     }
 }
 
@@ -1668,30 +1372,6 @@ private fun UnifiedDeliveryCapsule(
 }
 
 @Composable
-private fun PiSendArrowGlyph(color: Color) {
-    Canvas(modifier = Modifier.size(PiSpacing.composerSendIcon)) {
-        val stroke = 1.9.dp.toPx()
-        val cx = size.width * 0.5f
-        val top = 2.6.dp.toPx()
-        val bottom = size.height - 2.6.dp.toPx()
-        val wing = 4.2.dp.toPx()
-        drawLine(
-            color = color,
-            start = Offset(cx, bottom),
-            end = Offset(cx, top),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round,
-        )
-        val head = Path().apply {
-            moveTo(cx - wing, top + wing)
-            lineTo(cx, top)
-            lineTo(cx + wing, top + wing)
-        }
-        drawPath(head, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
-}
-
-@Composable
 private fun PiPlayTriangleGlyph(color: Color) {
     Canvas(modifier = Modifier.size(16.dp)) {
         val path = Path().apply {
@@ -1701,19 +1381,6 @@ private fun PiPlayTriangleGlyph(color: Color) {
             close()
         }
         drawPath(path, color)
-    }
-}
-
-@Composable
-private fun PiStopSquareGlyph(color: Color) {
-    Canvas(modifier = Modifier.size(11.dp)) {
-        val r = 2.dp.toPx()
-        drawRoundRect(
-            color = color,
-            topLeft = Offset.Zero,
-            size = size,
-            cornerRadius = CornerRadius(r, r),
-        )
     }
 }
 

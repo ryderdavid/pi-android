@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,9 +25,11 @@ import app.pi.i18n.tr
 import app.pi.studio.attention.AttentionKind
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiType
-import app.pi.ui.components.piClickable
+import app.pi.ui.components.PiDepth
+import app.pi.ui.components.piInteractiveSurface
 import app.pi.ui.screens.AttentionPill
 import app.pi.ui.settings.PiSettingsMetrics
+import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiTheme
 
 /** The agent above every session: who he is, what he last said, and whether he wants something. */
@@ -44,8 +45,8 @@ internal fun AgentSessionRow(agent: AgentSummary, onOpen: () -> Unit) {
     }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = PiSettingsMetrics.pageHorizontal).padding(top = 2.dp, bottom = 8.dp)
-            .clip(RoundedCornerShape(16.dp)).background(scheme.surfaceContainerLow)
-            .piClickable(role = Role.Button, haptic = PiHaptic.Click, onClick = onOpen)
+            .piInteractiveSurface(depth = PiDepth.Flat, shape = PiShapes.card, containerColor = scheme.surfaceContainerLow,
+                role = Role.Button, haptic = PiHaptic.Click, onClick = onOpen)
             .heightIn(min = 72.dp).padding(horizontal = 12.dp, vertical = 8.dp).testTag("agent-session"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

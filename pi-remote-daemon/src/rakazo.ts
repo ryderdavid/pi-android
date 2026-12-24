@@ -37,7 +37,7 @@ type Block=z.infer<typeof block>
 export type CardState='pending'|'answered'|'approved'|'denied'|'expired'|'inactive'
 export type AgentBlock=
   |{kind:'text',text:string}
-  |{kind:'steps',labels:string[]}
+  |{kind:'steps',notes:string[]}
   |{kind:'question',runId:string,text:string,detail?:string,options:{id:string,label:string}[],state:CardState,answer?:string}
   |{kind:'approval',runId:string,effectId:string,title:string,facts:{label:string,value:string}[],body?:string,code?:boolean,
      approveLabel:string,denyLabel:string,state:CardState}
@@ -107,7 +107,11 @@ function reduce(m:z.infer<typeof message>,waitingRuns:Set<string>,runningRuns:Se
     if(SILENT.has(b.kind))continue
     if(b.kind==='text'){ if(text(b.text).trim())blocks.push({kind:'text',text:text(b.text)}) }
     else if(b.kind==='card')blocks.push({kind:'text',text:list(b.lines).map(l=>'**'+plain(l?.k,200)+'** '+plain(l?.v,2000)).join('  \n')})
-    else if(b.kind==='steps')blocks.push({kind:'steps',labels:list(b.steps).map(s=>plain(s?.label,200)).filter(Boolean)})
+    else if(b.kind==='steps'){
+      // A step is named after an internal tool ("Recall memory"). Only what he wrote about it is for the owner.
+      const notes=list(b.steps).map(s=>text(s?.note,400).trim()).filter(Boolean)
+      if(notes.length)blocks.push({kind:'steps',notes})
+    }
     else if(b.kind==='ask')blocks.push(ask(b,m.runId,!!m.runId&&waitingRuns.has(m.runId)))
     else {
       const waiting=b.kind==='tool_question'&&b.status==='pending'&&!!m.runId&&runningRuns.has(m.runId)

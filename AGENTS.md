@@ -93,6 +93,8 @@ Node 宿主 sdk-host（app/src/main/assets/guest/sdk-host/host.bundle.mjs）  �
 
 ---
 
+4. **先用现有组件，再谈新画**（openspec `share-composer-parts`）：新界面必须由 `ui/components` 与 `ui/theme` 的现有组件和令牌组成。阴影、渐变、颜色、字号、圆角、输入框与 Material 原生控件不得在屏幕文件里自行绘制。缺少合适组件时，先在 `ui/components` 里加一个再使用。由 `tools/check-ui-consistency.mjs` 把关：旧文件的存量只减不增，新文件从零开始；确有例外时写明理由 `// ui-check: allow <rule>: <why>`。
+
 ## 七、验证清单
 
 | 改动范围 | 验证命令 |
@@ -100,7 +102,7 @@ Node 宿主 sdk-host（app/src/main/assets/guest/sdk-host/host.bundle.mjs）  �
 | 修改 `sdk-host/**` 打包 | `node tools/sdk-host/build-bundle.mjs` |
 | 宿主契约与运行态套件（326 项 + `import-audit`） | `node tools/sdk-host/contract.mjs && node tools/sdk-host/test.mjs` |
 | `:protocol` 核心模型单测 | `./gradlew :protocol:test` |
-| Kotlin / Android API / 双语 / 冷启动 12 项守卫 | `python3 tools/check-nested-comments.py && bash tools/check-android-apis.sh && node tools/check-i18n.mjs && node tools/check-startup-perf.mjs` |
+| Kotlin / Android API / 双语 / 冷启动 12 项守卫 | `python3 tools/check-nested-comments.py && bash tools/check-android-apis.sh && node tools/check-i18n.mjs && node tools/check-startup-perf.mjs && node tools/check-ui-consistency.mjs` |
 | 完整编译、JVM 单测、TAWCROOT 与双签名 APK | GitHub Actions CI 全 6 项（`tawcroot`、`SDK Host`、`Static safety guards`、`JVM unit tests`、`APK modern36`、`APK sideload28`） |
 
 - 直接推送 `main` 分支，推送前先同步 `origin/main`；禁止提交 `session-*.jsonl` 或任何密钥/Token。
@@ -114,6 +116,7 @@ Node 宿主 sdk-host（app/src/main/assets/guest/sdk-host/host.bundle.mjs）  �
 - **Always commit finished work.** Commit completed, verified changes (and push `main` after syncing `origin/main`) rather than leaving them uncommitted in the working tree, unless the owner explicitly asks not to commit.
 - **No pull requests.** This is a solo project. Work on a branch if useful, rebase it onto `origin/main`, merge it into `main` and push `main` with a plain `git push` (never force). Never open a pull request or wait for a review. If one is ever needed, approve and merge it yourself.
 - **Always use OpenSpec + Beads before implementing.** For every new feature or bug fix in this repo, create an OpenSpec change under `openspec/changes/<name>/` (`proposal.md`, `design.md`, delta `specs/`, `tasks.md`) and matching Beads issues in `.beads/` before modifying project code, unless the owner explicitly asks to skip planning.
+- **Build new UI from what exists.** Before drawing anything, find the component the app already uses for it in `ui/components` and `ui/theme`, and list it in the change's `design.md` under "Component inventory". Only add a shared part when nothing fits, and use it from there. A simpler version of an existing element (such as a smaller composer) shares that element's parts instead of copying its look. Compare the result with the existing element on the same theme, typeface and text size before calling it done. `tools/check-ui-consistency.mjs` enforces the drawing part in CI; never raise its record to get past it.
 - **Beads board.** This repository's issues live on its own board in `.beads/` (prefix `pia`). Commit `.beads/` changes with the work they describe, then run `bd dolt push`. The board syncs to `refs/dolt/data` on `origin`.
 - **npm in Studio sessions.** Sessions started by the 2026-12-18 release (roll31 and later) no longer inherit the daemon's `NODE_ENV=production`. Sessions still running on older daemon processes do, and there npm removes dev packages, so run npm in `pi-remote-daemon` with `--include=dev` when in doubt.
 - **Validate on the test phone, not the owner's phone.** On-device checks, instrumented tests, screenshots and UI driving happen on the Galaxy A35 test phone (`adb -s RFCX40K712T`, Android 16, USB). The Fold8 (`100.70.101.118:5555`) is the owner's daily phone: install there only when the owner asks for a deploy, and do not drive its UI or change its settings for testing. Changing display size, font scale, navigation mode or installing debug builds is fine on the A35. Use target-36 builds there (`-Ppi.targetSdk=36` for debug and androidTest, `PI_TARGET_SDK=36 tools/build-studio-release.sh` for release): Play Protect blocks target-28 installs on it and allowing them needs the owner's fingerprint. Instrumented tests: `./gradlew :app:assembleDebug :app:assembleDebugAndroidTest -Ppi.targetSdk=36`, then `am instrument -w -e class <test> pi.mac.test/androidx.test.runner.AndroidJUnitRunner` (the A2UI gallery needs `-e gallery yes`). Debug and release builds are signed differently, so switching between them on the A35 means uninstalling first. The A35 has no Tailscale; checks that need the Mac connection go through a debug build and `adb reverse`, or are left to the owner.

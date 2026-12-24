@@ -1,6 +1,5 @@
 package app.pi.studio.agent
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -23,8 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -33,8 +29,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
+import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiDivider
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcons
@@ -42,19 +40,26 @@ import app.pi.ui.components.PiPrimaryButton
 import app.pi.ui.components.PiSecondaryButton
 import app.pi.ui.components.PiType
 import app.pi.ui.components.piClickable
+import app.pi.ui.components.piInteractiveSurface
+import app.pi.ui.components.piSurface
 import app.pi.ui.render.PiMarkdownText
+import app.pi.ui.theme.PiShapes
+import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 
-private val ROUND = 20.dp
-private val TAIL = 6.dp
-private val AGENT_SHAPE = RoundedCornerShape(ROUND, ROUND, ROUND, TAIL)
-private val OWNER_SHAPE = RoundedCornerShape(ROUND, ROUND, TAIL, ROUND)
-private val OPTION_SHAPE = RoundedCornerShape(14.dp)
-
-@Composable
-private fun bubbleFill() = MaterialTheme.colorScheme.surfaceContainerLow
+/** What lies in a bubble and can be pressed. */
 @Composable
 private fun controlFill() = if (PiTheme.isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
+
+/** The same bubble the main chat draws for the owner, turned to the speaker. */
+@Composable
+private fun Modifier.bubble(owner: Boolean = false): Modifier = piSurface(
+    depth = PiDepth.Flat,
+    shape = if (owner) PiShapes.bubbleOwner else PiShapes.bubbleAgent,
+    containerColor = if (owner) PiTheme.palette.userMessageBg else MaterialTheme.colorScheme.surfaceContainerLow,
+    borderColor = PiTheme.palette.borderMuted.copy(alpha = 0.42f),
+    borderWidth = PiSpacing.hairlineThin,
+)
 
 /** One message of the agent or the owner, drawn part by part. */
 @Composable
@@ -66,9 +71,8 @@ internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (A
     ) {
         for (block in message.blocks) when (block.kind) {
             "text" -> if (message.mine) OwnerBubble(block.text) else AgentBubble { PiMarkdownText(block.text) }
-            "steps" -> if (block.labels.isNotEmpty()) Text(
-                block.labels.joinToString(" · "), Modifier.padding(horizontal = 15.dp), style = PiType.caption, color = PiTheme.palette.muted, maxLines = 3,
-            )
+            // What he wrote while working. The tools he used are his business (openspec share-composer-parts D7).
+            "steps" -> for (note in block.notes) Text(note, Modifier.padding(horizontal = 14.dp), style = PiType.caption, color = PiTheme.palette.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
             "question" -> QuestionCard(message, block, busy, onAnswer)
             "approval" -> ApprovalCard(block, busy, onAnswer)
             "note" -> NoteLine(block)
@@ -80,7 +84,7 @@ internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (A
 @Composable
 internal fun AgentBubble(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxWidth(0.88f)) {
-        Box(modifier.clip(AGENT_SHAPE).background(bubbleFill()).padding(horizontal = 15.dp, vertical = 10.dp)) { content() }
+        Box(modifier.bubble().padding(horizontal = 14.dp, vertical = 10.dp)) { content() }
     }
 }
 
@@ -89,7 +93,7 @@ internal fun OwnerBubble(text: String, modifier: Modifier = Modifier) {
     val palette = PiTheme.palette
     Box(Modifier.fillMaxWidth(0.88f), contentAlignment = Alignment.CenterEnd) {
         SelectionContainer {
-            Text(text, modifier.clip(OWNER_SHAPE).background(palette.userMessageBg).padding(horizontal = 15.dp, vertical = 10.dp),
+            Text(text, modifier.bubble(owner = true).padding(horizontal = 14.dp, vertical = 10.dp),
                 style = PiType.prose, color = palette.userMessageText)
         }
     }
@@ -107,8 +111,8 @@ private fun QuestionCard(message: AgentMessage, block: AgentBlock, busy: Boolean
                 Row(
                     Modifier.fillMaxWidth()
                         .alpha(if (block.pending || chosen) 1f else 0.5f)
-                        .clip(OPTION_SHAPE).background(controlFill())
-                        .piClickable(enabled = block.pending && !busy, role = Role.Button, haptic = PiHaptic.Click) {
+                        .piInteractiveSurface(depth = PiDepth.Flat, shape = PiShapes.cardInner, containerColor = controlFill(),
+                            enabled = block.pending && !busy, role = Role.Button, haptic = PiHaptic.Click) {
                             onAnswer(block, option.id) { notice = noticeOf(it) }
                         }
                         .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp)
@@ -139,7 +143,7 @@ private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock
     var notice by remember(block.effectId, block.state) { mutableStateOf<String?>(null) }
     val palette = PiTheme.palette
     Column(
-        Modifier.fillMaxWidth().clip(AGENT_SHAPE).background(bubbleFill()).padding(horizontal = 16.dp, vertical = 14.dp).testTag("agent-approval:" + block.effectId),
+        Modifier.fillMaxWidth().bubble().padding(horizontal = 14.dp, vertical = 14.dp).testTag("agent-approval:" + block.effectId),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(block.title, Modifier.semantics { heading() }, style = PiType.sectionTitle, color = MaterialTheme.colorScheme.onSurface)
@@ -187,9 +191,10 @@ private fun noticeOf(result: AgentStore.AnswerResult): String? = when (result) {
 @Composable
 private fun UnsupportedRow(block: AgentBlock, onOpenRakazo: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth(0.88f).clip(AGENT_SHAPE).background(bubbleFill())
-            .piClickable(role = Role.Button, onClickLabel = tr("在 Rakazo 中打开", "Open in Rakazo"), haptic = PiHaptic.Click, onClick = onOpenRakazo)
-            .heightIn(min = 48.dp).padding(horizontal = 15.dp, vertical = 10.dp).testTag("agent-unsupported"),
+        Modifier.fillMaxWidth(0.88f)
+            .piInteractiveSurface(depth = PiDepth.Flat, shape = PiShapes.bubbleAgent, containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                borderColor = PiTheme.palette.borderMuted.copy(alpha = 0.42f), role = Role.Button, onClickLabel = tr("在 Rakazo 中打开", "Open in Rakazo"), haptic = PiHaptic.Click, onClick = onOpenRakazo)
+            .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp).testTag("agent-unsupported"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
@@ -208,7 +213,7 @@ private fun NoteLine(block: AgentBlock) {
         failed -> tr("没有完成。", "That didn’t work.")
         else -> tr("已停止", "Stopped")
     }
-    Text(text, Modifier.fillMaxWidth().padding(horizontal = 15.dp).testTag("agent-note:" + block.note), style = PiType.caption,
+    Text(text, Modifier.fillMaxWidth().padding(horizontal = 14.dp).testTag("agent-note:" + block.note), style = PiType.caption,
         color = if (failed) PiTheme.palette.warning else PiTheme.palette.muted, textAlign = if (failed) TextAlign.Start else TextAlign.Center)
 }
 
@@ -240,7 +245,7 @@ internal fun OutgoingMessage(item: AgentOutgoing, reachable: Boolean, onDiscard:
             item.seq == null && !reachable -> tr("尚未发送。Rakazo 恢复连接后会自动发送。", "Not sent yet. It goes when Rakazo is back.")
             else -> null
         }
-        if (state != null) Text(state, Modifier.clip(OPTION_SHAPE).then(if (item.refused) Modifier.piClickable(role = Role.Button, onClick = onDiscard) else Modifier)
+        if (state != null) Text(state, Modifier.then(if (item.refused) Modifier.piClickable(role = Role.Button, onClick = onDiscard) else Modifier)
             .padding(horizontal = 4.dp, vertical = 2.dp).testTag("agent-unsent"), style = PiType.caption, color = PiTheme.palette.warning)
     }
 }

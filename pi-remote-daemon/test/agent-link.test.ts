@@ -254,6 +254,16 @@ test('content the app cannot draw is named and the rest of the message stays', a
   assert.equal(v.openUrl, 'https://rakazo.example.test/app/bot_1')
 })
 
+test('steps show what he wrote about them, never the names of his tools', async t => {
+  const s = await lab(t, { before: r => {
+    r.say('bot', [{ kind: 'steps', steps: [{ label: 'Recall memory', count: 1 }, { label: 'Shell', count: 2, note: 'The family calendar is clear.' }] }, { kind: 'text', text: 'Sunday works.' }])
+    r.say('bot', [{ kind: 'steps', steps: [{ label: 'Remember', count: 1 }] }])
+  } })
+  const v = await s.live()
+  assert.deepEqual(v.messages.map((m: any) => m.blocks), [[{ kind: 'steps', notes: ['The family calendar is clear.'] }, { kind: 'text', text: 'Sunday works.' }]])
+  assert.ok(!JSON.stringify(v).includes('Recall memory'))
+})
+
 test('attention: he speaks first, asks and fails; reading clears it here and in Rakazo but not a waiting card', async t => {
   const s = await lab(t), list = s.watch('attention')
   await s.live()
