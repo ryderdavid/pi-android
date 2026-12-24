@@ -24,6 +24,11 @@ sealed interface PiRoute : NavKey {
     @Keep
     @Serializable
     data object Settings : PiRoute
+
+    /** The owner's Rakazo agent (openspec add-agent-chat). */
+    @Keep
+    @Serializable
+    data object Agent : PiRoute
 }
 
 /**

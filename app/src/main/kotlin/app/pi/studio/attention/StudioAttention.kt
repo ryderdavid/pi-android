@@ -5,10 +5,11 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import app.pi.remote.AttentionWatch
 import app.pi.remote.Link
 import app.pi.remote.RemoteTailscaleTransport
 import app.pi.remote.StudioApi
+import app.pi.remote.StudioWatch
+import app.pi.studio.agent.AgentStore
 import app.pi.studio.library.SessionLibrarySync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +28,7 @@ internal object StudioAttention {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var app: Context? = null
     private var api: StudioApi? = null
-    private var watch: AttentionWatch? = null
+    private var watch: StudioWatch? = null
     private var linkJob: Job? = null
     private var items: List<ChatAttention> = emptyList()
     private var macAhead = 0L
@@ -48,6 +49,7 @@ internal object StudioAttention {
         app = context.applicationContext
         linkJob?.cancel()
         val next = transport?.api
+        AgentStore.connect(context, next)
         if (next == null) {
             watch?.close(); watch = null; api = null; items = emptyList(); received = true
             return publish()
@@ -56,7 +58,9 @@ internal object StudioAttention {
             watch?.close()
             items = emptyList(); received = false
             shown = emptyList()
-            watch = AttentionWatch(next) { list -> scope.launch { if (api === next || api?.host == next.host) take(list) } }
+            watch = StudioWatch.attention(next, onLink = { up -> scope.launch { if (api?.host == next.host) AgentStore.link(up) } }) { list ->
+                scope.launch { if (api === next || api?.host == next.host) take(list) }
+            }
         }
         api = next
         linkJob = scope.launch { transport.status.collect { if (it == Link.LIVE) watch?.nudge() } }
@@ -64,7 +68,8 @@ internal object StudioAttention {
 
     private fun take(list: kotlinx.serialization.json.JsonObject) {
         (list["now"] as? JsonPrimitive)?.longOrNull?.let { macAhead = it - System.currentTimeMillis() }
-        items = AttentionRules.parse(list)
+        AgentStore.take(list)
+        items = AttentionRules.parse(list) + listOfNotNull(AttentionRules.ofAgent(AgentStore.summary))
         received = true
         publish()
     }
@@ -93,13 +98,17 @@ internal object StudioAttention {
             .forEach { AttentionNotifier.raise(context, it) }
         // Everything listed now is dealt with: raised, on screen, or seen in the app.
         val keys = items.mapTo(HashSet()) { it.key }
+        // While the Mac is still reconnecting to the agent it reports nothing for it. That is not "dealt with".
+        if (AgentStore.summary?.link != "live") raised.filterTo(keys) { it.startsWith(AttentionRules.agentKey("")) }
         if (keys != raised) prefs.edit().putStringSet("raised", keys).apply()
     }
 
     /** Tells the Mac these were seen. The Mac's next list removes them here and on other devices. */
     fun seen(chats: List<ChatAttention>) {
         val link = api ?: return
-        val marks = chats.filter { it.kind != AttentionKind.Question }
+        // Rakazo keeps the agent's read state.
+        if (chats.any { it.agent && it.kind != AttentionKind.Question }) AgentStore.seen()
+        val marks = chats.filter { it.kind != AttentionKind.Question && !it.agent }
         val batch = marks.joinToString { it.key }
         if (marks.isEmpty() || batch == clearing) return
         clearing = batch

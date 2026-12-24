@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import app.pi.i18n.tr
 import app.pi.remote.RemoteTailscaleTransport
+import app.pi.studio.agent.AgentStore
 import app.pi.studio.chat.engineLive
 import app.pi.studio.chat.openSessionRow
 import app.pi.studio.library.sessionRecordKey
@@ -35,21 +36,36 @@ import kotlinx.coroutines.withTimeoutOrNull
  * and asks once for permission to notify. [chatShown]: the chat is the visible page, with nothing over it.
  */
 @Composable
-internal fun ChatAttentionEffects(session: PiSessionViewModel, chatShown: Boolean, onOpenChat: () -> Unit) {
+internal fun ChatAttentionEffects(
+    session: PiSessionViewModel,
+    chatShown: Boolean,
+    /** The owner's agent is the visible page, with nothing over it. */
+    agentShown: Boolean,
+    onOpenChat: () -> Unit,
+    onOpenAgent: () -> Unit,
+) {
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val foreground = lifecycle.isAtLeast(Lifecycle.State.STARTED)
     val chat by remember(session) {
         // While another chat is being opened, the page already shows that one, not the attached session.
         session.state.map { s -> if (s.fresh != null) null else s.meta.sessionFile?.let(::sessionRecordKey) }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = null)
-    LaunchedEffect(chat, chatShown, foreground) {
-        StudioAttention.looking(chat.takeIf { chatShown && foreground }, foreground)
+    val agent = AgentStore.summary?.id
+    LaunchedEffect(chat, chatShown, agentShown, agent, foreground) {
+        val page = if (agentShown) agent?.let(AttentionRules::agentKey) else chat.takeIf { chatShown }
+        StudioAttention.looking(page.takeIf { foreground }, foreground)
     }
     DisposableEffect(Unit) { onDispose { StudioAttention.looking(null, false) } }
 
     val opening = StudioAttention.opening
     LaunchedEffect(opening) {
         val wanted = opening ?: return@LaunchedEffect
+        if (wanted.agent) {
+            // Its page shows by itself whether the Mac can be reached.
+            StudioAttention.opening = null
+            onOpenAgent()
+            return@LaunchedEffect
+        }
         onOpenChat()
         // After a cold start the Mac is still being connected.
         val ready = withTimeoutOrNull(45_000L) {

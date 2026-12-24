@@ -1,0 +1,76 @@
+package app.pi.studio.agent
+
+import app.pi.i18n.tr
+
+/** What the character does. [wire] is the pose's name in the artwork's rules. */
+internal enum class AgentPose(val wire: String) { Idle("idle"), Greet("greet"), Work("work"), Ask("ask"), Done("done"), Sad("sad") }
+
+/** The name plate: his name, or in words what he is doing or what is wrong. */
+internal data class AgentPlate(val text: String, val tone: Tone) { enum class Tone { Name, Busy, Trouble } }
+
+/** The conversation as far as it is loaded, oldest first. */
+internal data class AgentHistory(val messages: List<AgentMessage> = emptyList(), val olderCursor: Long? = null)
+
+internal object AgentRules {
+    /** A celebration older than this is not worth showing any more. */
+    private const val FRESH_MS = 60_000L
+
+    /**
+     * Puts the newest page on what was already loaded. If the two do not touch, because much was said while
+     * the phone was away, the older part is dropped and read again on demand: a gap must never look complete.
+     */
+    fun merge(loaded: AgentHistory, view: AgentView): AgentHistory {
+        val newest = view.messages
+        val first = newest.firstOrNull()?.seq ?: return AgentHistory(olderCursor = view.olderCursor)
+        val before = loaded.messages.filter { it.seq < first }
+        val touches = loaded.messages.any { it.seq >= first }
+        return if (before.isEmpty() || !touches) AgentHistory(newest, view.olderCursor)
+        else AgentHistory(before + newest, loaded.olderCursor)
+    }
+
+    /** Puts an older page in front. A page that no longer fits, because the start moved meanwhile, is ignored. */
+    fun prepend(loaded: AgentHistory, asked: Long, page: List<AgentMessage>, olderCursor: Long?): AgentHistory {
+        if (loaded.olderCursor != asked) return loaded
+        val known = loaded.messages.mapTo(HashSet()) { it.id }
+        return AgentHistory(page.filter { it.id !in known } + loaded.messages, olderCursor)
+    }
+
+    /** Written messages the conversation does not contain yet. */
+    fun unsent(outbox: List<AgentOutgoing>, messages: List<AgentMessage>): List<AgentOutgoing> {
+        val places = messages.filter { it.mine }.mapTo(HashSet()) { it.seq.toLong() }
+        val newest = messages.lastOrNull()?.seq ?: -1.0
+        return outbox.filter { it.seq == null || (it.seq !in places && it.seq > newest) }
+    }
+
+    /** Cards that wait but belong to a part of the conversation that is not loaded. */
+    fun stray(view: AgentView, messages: List<AgentMessage>): List<AgentMessage> {
+        val known = messages.mapTo(HashSet()) { it.id }
+        return view.waiting.filter { it.id !in known }
+    }
+
+    /** [heard]: the Mac answers. */
+    fun pose(view: AgentView?, heard: Boolean): AgentPose = when {
+        view == null -> if (heard) AgentPose.Idle else AgentPose.Sad
+        !heard || view.link == "unreachable" || view.link == "signed_out" -> AgentPose.Sad
+        view.mood == "needs_you" -> AgentPose.Ask
+        view.mood == "working" -> AgentPose.Work
+        view.mood == "failed" -> AgentPose.Sad
+        view.finishedLongAt != null && view.now - view.finishedLongAt < FRESH_MS -> AgentPose.Done
+        view.unprompted -> AgentPose.Greet
+        else -> AgentPose.Idle
+    }
+
+    fun plate(name: String, view: AgentView?, heard: Boolean): AgentPlate = when {
+        !heard -> AgentPlate(tr("连不上电脑", "Can’t reach the Mac"), AgentPlate.Tone.Trouble)
+        view?.link == "signed_out" -> AgentPlate(tr("请在电脑上重新登录", "Sign in again on the Mac"), AgentPlate.Tone.Trouble)
+        view?.link == "unreachable" -> AgentPlate(tr("连不上 Rakazo", "Can’t reach Rakazo"), AgentPlate.Tone.Trouble)
+        view?.stopping == true -> AgentPlate(tr("正在停止", "Stopping"), AgentPlate.Tone.Busy)
+        view?.mood == "working" -> AgentPlate(activity(view.activity), AgentPlate.Tone.Busy)
+        else -> AgentPlate(name, AgentPlate.Tone.Name)
+    }
+    private fun activity(raw: String?): String {
+        val said = raw?.trim()?.trimEnd('.', '…').orEmpty()
+        return if (said.isEmpty() || said.equals("working", ignoreCase = true)) tr("工作中", "Working")
+        else said.replaceFirstChar { it.uppercase() }
+    }
+}

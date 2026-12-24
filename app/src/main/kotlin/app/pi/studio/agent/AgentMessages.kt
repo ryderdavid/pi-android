@@ -1,0 +1,242 @@
+package app.pi.studio.agent
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import app.pi.i18n.tr
+import app.pi.ui.components.PiDivider
+import app.pi.ui.components.PiHaptic
+import app.pi.ui.components.PiIcons
+import app.pi.ui.components.PiPrimaryButton
+import app.pi.ui.components.PiSecondaryButton
+import app.pi.ui.components.PiType
+import app.pi.ui.components.piClickable
+import app.pi.ui.render.PiMarkdownText
+import app.pi.ui.theme.PiTheme
+
+private val ROUND = 20.dp
+private val TAIL = 6.dp
+private val AGENT_SHAPE = RoundedCornerShape(ROUND, ROUND, ROUND, TAIL)
+private val OWNER_SHAPE = RoundedCornerShape(ROUND, ROUND, TAIL, ROUND)
+private val OPTION_SHAPE = RoundedCornerShape(14.dp)
+
+@Composable
+private fun bubbleFill() = if (PiTheme.isDark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+@Composable
+private fun controlFill() = if (PiTheme.isDark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerLowest
+
+/** One message of the agent or the owner, drawn part by part. */
+@Composable
+internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (AgentBlock, String, (AgentStore.AnswerResult) -> Unit) -> Unit, onOpenRakazo: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().testTag("agent-message:" + message.id),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = if (message.mine) Alignment.End else Alignment.Start,
+    ) {
+        for (block in message.blocks) when (block.kind) {
+            "text" -> if (message.mine) OwnerBubble(block.text) else AgentBubble { PiMarkdownText(block.text) }
+            "steps" -> if (block.labels.isNotEmpty()) Text(
+                block.labels.joinToString(" · "), Modifier.padding(horizontal = 15.dp), style = PiType.caption, color = PiTheme.palette.muted, maxLines = 3,
+            )
+            "question" -> QuestionCard(message, block, busy, onAnswer)
+            "approval" -> ApprovalCard(block, busy, onAnswer)
+            "note" -> NoteLine(block)
+            else -> UnsupportedRow(block, onOpenRakazo)
+        }
+    }
+}
+
+@Composable
+internal fun AgentBubble(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth(0.88f)) {
+        Box(modifier.clip(AGENT_SHAPE).background(bubbleFill()).padding(horizontal = 15.dp, vertical = 10.dp)) { content() }
+    }
+}
+
+@Composable
+internal fun OwnerBubble(text: String, modifier: Modifier = Modifier) {
+    val palette = PiTheme.palette
+    Box(Modifier.fillMaxWidth(0.88f), contentAlignment = Alignment.CenterEnd) {
+        SelectionContainer {
+            Text(text, modifier.clip(OWNER_SHAPE).background(palette.userMessageBg).padding(horizontal = 15.dp, vertical = 10.dp),
+                style = PiType.prose, color = palette.userMessageText)
+        }
+    }
+}
+
+@Composable
+private fun QuestionCard(message: AgentMessage, block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock, String, (AgentStore.AnswerResult) -> Unit) -> Unit) {
+    var notice by remember(block) { mutableStateOf<String?>(null) }
+    AgentBubble {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (block.text.isNotBlank()) PiMarkdownText(block.text)
+            if (block.detail.isNotBlank()) Text(block.detail, style = PiType.caption, color = PiTheme.palette.muted)
+            for (option in block.options) {
+                val chosen = block.state == "answered" && block.answer == option.label
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 0.dp)
+                        .alpha(if (block.pending || chosen) 1f else 0.5f)
+                        .clip(OPTION_SHAPE).background(controlFill())
+                        .piClickable(enabled = block.pending && !busy, role = Role.Button, haptic = PiHaptic.Click) {
+                            onAnswer(block, option.id) { notice = noticeOf(it) }
+                        }
+                        .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp)
+                        .testTag("agent-option:" + option.id),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(option.label, Modifier.weight(1f), style = PiType.prose.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurface)
+                    if (chosen) Icon(PiIcons.Check, tr("你的选择", "Your choice"), Modifier.size(18.dp), tint = PiTheme.palette.accent)
+                }
+            }
+            val state = when {
+                notice != null -> notice
+                block.pending && block.options.isEmpty() -> tr("在下方输入回答。", "Answer in the message box below.")
+                block.state == "answered" && block.options.none { it.label == block.answer } && block.answer.isNotBlank() -> tr("你的回答：", "You answered: ") + block.answer
+                block.state == "expired" -> tr("已过期，无法再回答。", "Expired. It can’t be answered any more.")
+                block.state == "inactive" -> tr("已不再等待回答。", "No longer waiting for an answer.")
+                else -> null
+            }
+            if (state != null) Text(state, style = PiType.caption, color = PiTheme.palette.muted)
+        }
+    }
+}
+
+/** What an action will do, and the two answers that apply to it alone. */
+@Composable
+private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock, String, (AgentStore.AnswerResult) -> Unit) -> Unit) {
+    // Kept with the effect, so a notice never carries over to a card that changed.
+    var notice by remember(block.effectId, block.state) { mutableStateOf<String?>(null) }
+    val palette = PiTheme.palette
+    Column(
+        Modifier.fillMaxWidth().clip(AGENT_SHAPE).background(bubbleFill()).padding(horizontal = 16.dp, vertical = 14.dp).testTag("agent-approval:" + block.effectId),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(block.title, Modifier.semantics { heading() }, style = PiType.sectionTitle, color = MaterialTheme.colorScheme.onSurface)
+        if (block.facts.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (fact in block.facts) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(fact.label, Modifier.widthIn(min = 56.dp, max = 120.dp), style = PiType.body, color = palette.muted)
+                Text(fact.value, Modifier.weight(1f), style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+        if (block.body.isNotBlank()) {
+            if (block.facts.isNotEmpty()) PiDivider()
+            // Never shortened: what is approved has to be readable in full.
+            SelectionContainer { Text(block.body, style = if (block.code) PiType.mono else PiType.body, color = MaterialTheme.colorScheme.onSurface) }
+        }
+        if (block.pending) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp)) {
+                PiPrimaryButton(block.approveLabel.ifBlank { tr("批准", "Approve") }, { onAnswer(block, "allow") { notice = noticeOf(it) } },
+                    Modifier.weight(1f).testTag("agent-approve"), enabled = !busy)
+                PiSecondaryButton(block.denyLabel.ifBlank { tr("拒绝", "Refuse") }, { onAnswer(block, "deny") { notice = noticeOf(it) } },
+                    Modifier.weight(1f).testTag("agent-refuse"), enabled = !busy, containerColor = controlFill())
+            }
+            notice?.let { Text(it, style = PiType.caption, color = palette.warning) }
+        } else Text(
+            when (block.state) {
+                "approved" -> tr("已批准", "Approved")
+                "denied" -> tr("已拒绝，未执行。", "Refused. Nothing was done.")
+                "expired" -> tr("已过期，未执行。", "Expired. Nothing was done.")
+                else -> tr("已不再等待批准，未执行。", "No longer waiting. Nothing was done.")
+            },
+            Modifier.testTag("agent-approval-state"), style = PiType.chipLabel,
+            color = if (block.state == "approved") palette.success else palette.muted,
+        )
+    }
+}
+
+private fun noticeOf(result: AgentStore.AnswerResult): String? = when (result) {
+    AgentStore.AnswerResult.Applied -> null
+    // The card is still open, so it is not what was answered: say so before the owner taps again.
+    AgentStore.AnswerResult.TooLate -> tr("内容已变化，请重新查看后再决定。", "This changed. Read it again before you decide.")
+    AgentStore.AnswerResult.Failed -> tr("没有送达，请重试。", "That didn’t get through. Try again.")
+}
+
+@Composable
+private fun UnsupportedRow(block: AgentBlock, onOpenRakazo: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(0.88f).clip(AGENT_SHAPE).background(bubbleFill())
+            .piClickable(role = Role.Button, onClickLabel = tr("在 Rakazo 中打开", "Open in Rakazo"), haptic = PiHaptic.Click, onClick = onOpenRakazo)
+            .heightIn(min = 48.dp).padding(horizontal = 15.dp, vertical = 10.dp).testTag("agent-unsupported"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(unsupportedLabel(block), style = PiType.rowTitle, color = MaterialTheme.colorScheme.onSurface)
+            Text(tr("在 Rakazo 中打开", "Open in Rakazo"), style = PiType.caption, color = PiTheme.palette.muted)
+        }
+        Icon(PiIcons.OpenInNew, null, Modifier.size(18.dp), tint = if (block.waiting) PiTheme.palette.accent else PiTheme.palette.muted)
+    }
+}
+
+@Composable
+private fun NoteLine(block: AgentBlock) {
+    val failed = block.note == "failed"
+    val text = when {
+        failed && block.text.isNotBlank() -> tr("没有完成：", "That didn’t work: ") + block.text
+        failed -> tr("没有完成。", "That didn’t work.")
+        else -> tr("已停止", "Stopped")
+    }
+    Text(text, Modifier.fillMaxWidth().padding(horizontal = 15.dp).testTag("agent-note:" + block.note), style = PiType.caption,
+        color = if (failed) PiTheme.palette.warning else PiTheme.palette.muted, textAlign = if (failed) TextAlign.Start else TextAlign.Center)
+}
+
+/** When something was said: the time alone today, with the day otherwise. */
+@Composable
+internal fun agentTime(at: Long, dayWord: Boolean = false): String {
+    val context = LocalContext.current
+    val time = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(at))
+    if (android.text.format.DateUtils.isToday(at)) return if (dayWord) tr("今天 ", "Today ") + time else time
+    val near = kotlin.math.abs(at - System.currentTimeMillis()) < 6 * 86_400_000L
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(app.pi.i18n.PiLocale.currentResources().configuration.locales[0], if (near) "EEE" else "MMMd")
+    val day = java.text.SimpleDateFormat(pattern, app.pi.i18n.PiLocale.currentResources().configuration.locales[0]).format(java.util.Date(at))
+    return "$day $time"
+}
+@Composable
+internal fun AgentTimeLine(at: Long) = Text(
+    agentTime(at, dayWord = true), Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp),
+    style = PiType.caption, color = PiTheme.palette.muted, textAlign = TextAlign.Center,
+)
+
+/** A message that is still only on this phone. */
+@Composable
+internal fun OutgoingMessage(item: AgentOutgoing, reachable: Boolean, onDiscard: () -> Unit) {
+    Column(Modifier.fillMaxWidth().testTag("agent-outgoing"), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OwnerBubble(item.text, Modifier.alpha(if (item.seq == null) 0.75f else 1f))
+        val state = when {
+            item.refused -> tr("Rakazo 没有接受。点按删除。", "Not sent: Rakazo didn’t accept it. Tap to remove.")
+            item.seq == null && !reachable -> tr("尚未发送。电脑恢复连接后会自动发送。", "Not sent yet. It goes when the Mac is back.")
+            else -> null
+        }
+        if (state != null) Text(state, Modifier.clip(OPTION_SHAPE).then(if (item.refused) Modifier.piClickable(role = Role.Button, onClick = onDiscard) else Modifier)
+            .padding(horizontal = 4.dp, vertical = 2.dp).testTag("agent-unsent"), style = PiType.caption, color = PiTheme.palette.warning)
+    }
+}

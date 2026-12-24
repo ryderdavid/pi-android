@@ -1,6 +1,7 @@
 package app.pi.studio.attention
 
 import app.pi.session.SessionSummary
+import app.pi.studio.agent.AgentSummary
 import java.io.File
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -21,6 +22,9 @@ internal enum class AttentionKind(val wire: String) {
     val needsOwner: Boolean get() = this == Question || this == Answer
 }
 
+/** Stands in for a workspace in the attention entry of the owner's agent. */
+internal const val AGENT_WORKSPACE = "agent"
+
 internal data class ChatAttention(
     /** The chat's record key, the same one archives and pins use. */
     val id: String,
@@ -32,8 +36,12 @@ internal data class ChatAttention(
     val workspaceId: String,
     /** The conversation file as the Mac names it. */
     val sessionFile: String,
+    /** The owner's agent spoke without being asked (openspec add-agent-chat C8). */
+    val unprompted: Boolean = false,
 ) {
     val key: String get() = "$id:$at:${kind.wire}"
+    /** This is the owner's agent, not a Pi chat: it has no session file and opens its own page. */
+    val agent: Boolean get() = workspaceId == AGENT_WORKSPACE
 
     /** A drawer row for a chat that is not in the session list yet. */
     fun row(file: File = File(sessionFile)) = SessionSummary(
@@ -63,6 +71,16 @@ internal object AttentionRules {
         )
     }
 
+    /** The agent's own entry (openspec add-agent-chat). The Mac sends it beside the list, where older apps ignore it. */
+    fun ofAgent(agent: AgentSummary?): ChatAttention? {
+        val wish = agent?.attention ?: return null
+        return ChatAttention(
+            id = agentKey(agent.id), kind = AttentionKind.entries.firstOrNull { it.wire == wish.kind } ?: return null, at = wish.at,
+            name = agent.name, text = wish.text, workspaceId = AGENT_WORKSPACE, sessionFile = "", unprompted = wish.unprompted,
+        )
+    }
+    fun agentKey(id: String) = "agent:$id"
+
     /** What is shown: not the chat on screen, archived chats only for a question (D9), most urgent first. */
     fun shown(items: List<ChatAttention>, onScreen: String?, archived: Set<String>): List<ChatAttention> = items
         .filter { it.id != onScreen && (it.kind == AttentionKind.Question || it.id !in archived) }
@@ -70,11 +88,12 @@ internal object AttentionRules {
 
     /** The drawer's top section: everything that needs the owner and the latest unread replies. */
     fun section(shown: List<ChatAttention>): List<ChatAttention> {
-        val (replies, urgent) = shown.partition { it.kind == AttentionKind.Done }
+        // The agent has its own row above everything, which shows the same.
+        val (replies, urgent) = shown.filterNot { it.agent }.partition { it.kind == AttentionKind.Done }
         return urgent + replies.take(SHOWN_REPLIES)
     }
 
     /** What to raise now (D7). [raised] holds the keys already dealt with. [now] is on the Mac's clock. */
     fun toNotify(shown: List<ChatAttention>, raised: Set<String>, foreground: Boolean, now: Long): List<ChatAttention> =
-        shown.filter { it.key !in raised && (it.kind != AttentionKind.Done || !foreground) && now - it.at < NOTIFY_WITHIN_MS }
+        shown.filter { it.key !in raised && (it.kind != AttentionKind.Done || !foreground || it.unprompted) && now - it.at < NOTIFY_WITHIN_MS }
 }

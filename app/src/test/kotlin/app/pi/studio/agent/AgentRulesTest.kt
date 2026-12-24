@@ -1,0 +1,131 @@
+package app.pi.studio.agent
+
+import app.pi.studio.attention.AttentionKind
+import app.pi.studio.attention.AttentionRules
+import app.pi.studio.attention.ChatAttention
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AgentRulesTest {
+    private fun said(seq: Int, mine: Boolean = false, vararg blocks: AgentBlock = arrayOf(AgentBlock(kind = "text", text = "m$seq"))) =
+        AgentMessage(id = "m$seq", seq = seq.toDouble(), role = if (mine) "user" else "agent", blocks = blocks.toList())
+    private fun view(messages: List<AgentMessage>, older: Long? = null) = AgentView(link = "live", messages = messages, olderCursor = older)
+    private fun ids(h: AgentHistory) = h.messages.map { it.id }
+
+    @Test fun `new messages follow the loaded ones once and in order`() {
+        var h = AgentRules.merge(AgentHistory(), view((5..8).map(::said), older = 5))
+        h = AgentRules.prepend(h, 5, (2..4).map(::said), 2)
+        assertEquals((2..8).map { "m$it" }, ids(h))
+        h = AgentRules.merge(h, view((7..10).map(::said), older = 7))
+        assertEquals((2..10).map { "m$it" }, ids(h))
+        assertEquals(2L, h.olderCursor)
+    }
+
+    @Test fun `a gap is never hidden - the older part is read again`() {
+        val h = AgentRules.merge(AgentHistory((2..8).map(::said), 2), view((20..24).map(::said), older = 20))
+        assertEquals((20..24).map { "m$it" }, ids(h))
+        assertEquals(20L, h.olderCursor)
+        // A page asked for before that no longer fits.
+        assertEquals(h, AgentRules.prepend(h, 2, listOf(said(1)), null))
+    }
+
+    @Test fun `a cleared conversation is empty`() =
+        assertEquals(AgentHistory(), AgentRules.merge(AgentHistory((2..8).map(::said), 2), view(emptyList())))
+
+    @Test fun `a written message leaves the outbox only when the conversation has it`() {
+        val waiting = AgentOutgoing("a", "one", 1); val sent = AgentOutgoing("b", "two", 2, seq = 9)
+        assertEquals(listOf(waiting, sent), AgentRules.unsent(listOf(waiting, sent), (5..8).map(::said)))
+        assertEquals(listOf(waiting), AgentRules.unsent(listOf(waiting, sent), (5..8).map(::said) + said(9, mine = true)))
+        // It arrived, and so much was said since that its place is no longer loaded.
+        assertEquals(listOf(waiting), AgentRules.unsent(listOf(waiting, sent), (20..24).map(::said)))
+    }
+
+    @Test fun `an old card that waits is still offered`() {
+        val old = said(1, false, AgentBlock(kind = "approval", state = "pending")); val v = view((5..8).map(::said)).copy(waiting = listOf(old))
+        assertEquals(listOf(old), AgentRules.stray(v, v.messages))
+        assertEquals(emptyList<AgentMessage>(), AgentRules.stray(v, listOf(old) + v.messages))
+        assertTrue(old.waits)
+    }
+
+    @Test fun `the pose follows the state`() {
+        val v = view(emptyList()).copy(now = 1_000_000)
+        assertEquals(AgentPose.Idle, AgentRules.pose(v, true))
+        assertEquals(AgentPose.Greet, AgentRules.pose(v.copy(unprompted = true, unread = true), true))
+        assertEquals(AgentPose.Work, AgentRules.pose(v.copy(mood = "working", unprompted = true), true))
+        assertEquals(AgentPose.Ask, AgentRules.pose(v.copy(mood = "needs_you"), true))
+        assertEquals(AgentPose.Done, AgentRules.pose(v.copy(finishedLongAt = 990_000), true))
+        assertEquals(AgentPose.Idle, AgentRules.pose(v.copy(finishedLongAt = 900_000), true))
+        for (sad in listOf(v.copy(mood = "failed"), v.copy(link = "unreachable"), v.copy(link = "signed_out", mood = "working"))) assertEquals(AgentPose.Sad, AgentRules.pose(sad, true))
+        assertEquals(AgentPose.Sad, AgentRules.pose(v.copy(mood = "working"), heard = false))
+    }
+
+    @Test fun `the plate says in words what he does or what is wrong`() {
+        val v = view(emptyList()); fun text(view: AgentView, heard: Boolean = true) = AgentRules.plate("Test Agent", view, heard).let { it.text to it.tone }
+        assertEquals("Test Agent" to AgentPlate.Tone.Name, text(v))
+        assertEquals("Checking three calendars" to AgentPlate.Tone.Busy, text(v.copy(mood = "working", activity = "checking three calendars…")))
+        assertEquals("Working" to AgentPlate.Tone.Busy, text(v.copy(mood = "working", activity = "working…")))
+        assertEquals("Stopping" to AgentPlate.Tone.Busy, text(v.copy(mood = "working", stopping = true)))
+        assertEquals("Can’t reach the Mac" to AgentPlate.Tone.Trouble, text(v.copy(mood = "working"), heard = false))
+        assertEquals("Can’t reach Rakazo" to AgentPlate.Tone.Trouble, text(v.copy(link = "unreachable")))
+        assertEquals("Sign in again on the Mac" to AgentPlate.Tone.Trouble, text(v.copy(link = "signed_out")))
+    }
+
+    @Test fun `frames from a newer Mac are read as far as they are known`() {
+        val v = AgentJson.decodeFromJsonElement<AgentView>(json("""{"kind":"agent","id":"b","link":"live","brandNew":{"x":1},"finishedLongAt":null,"olderCursor":null,
+            "messages":[{"id":"m","seq":3.5,"role":"agent","at":1,"blocks":[{"kind":"hologram","label":"Hi","x":[]},{"kind":"approval","effectId":"e","runId":"r","title":"T","facts":[{"label":"To","value":"A"}],"state":"pending"}]}]}"""))
+        assertEquals(3.5, v.messages[0].seq, 0.0)
+        assertEquals("Content this app can't show: Hi", unsupportedLabel(v.messages[0].blocks[0]))
+        assertTrue(v.messages[0].blocks[1].pending)
+    }
+
+    @Test fun `each row of the page is a value or unavailable`() {
+        val p = AgentPage.parse(json("""{"checkIns":{"ok":true,"value":[{"name":"Noon","nextAt":5}]},"work":{"ok":false},"notes":{"ok":true,"value":[]},"files":{"ok":true,"value":{"count":2,"more":false}},
+            "approvals":{"ok":true,"value":"ask"},"hours":{"ok":true,"value":{"from":"09:00","to":"21:30"}},"computer":null,"version":{"name":"x","tested":false},"waiting":[]}"""))
+        assertEquals(5L, p.checkIns!![0].nextAt)
+        assertNull(p.work); assertNull(p.computer)
+        assertEquals(0, p.notes!!.size)
+        assertEquals(listOf("ask", "09:00", false), listOf(p.approvals, p.hours!!.from, p.version!!.tested))
+    }
+
+    @Test fun `artwork rules that do not fit are refused`() {
+        val idle = ArtworkPose(listOf(listOf(0, 0, 200)))
+        val good = ArtworkRules("abc1", ArtworkCell(192, 208), mapOf("idle" to idle))
+        assertTrue(good.usable)
+        assertEquals(idle, good.pose(AgentPose.Sad))
+        assertFalse(good.copy(version = "../x").usable)
+        assertFalse(good.copy(poses = mapOf("sad" to idle)).usable)
+        assertFalse(good.copy(poses = mapOf("idle" to idle.copy(still = 3))).usable)
+        assertFalse(good.copy(poses = mapOf("idle" to ArtworkPose(listOf(listOf(0, 0, 1))))).usable)
+    }
+
+    // ---- attention
+
+    private fun agent(kind: String, unprompted: Boolean = false) = AgentSummary(id = "b", name = "Test Agent", attention = AgentWish(kind, 100, "Hello", unprompted))
+
+    @Test fun `the agent joins the one attention list but keeps its own row`() {
+        val a = AttentionRules.ofAgent(agent("question"))!!
+        assertEquals(listOf("agent:b", "Test Agent", "Hello", true), listOf(a.id, a.name, a.text, a.agent))
+        val chat = ChatAttention("11111111", AttentionKind.Done, 200, "n", "t", "repo:x", "/f")
+        val shown = AttentionRules.shown(listOf(chat, a), null, emptySet())
+        assertEquals(listOf(a, chat), shown)
+        assertEquals(listOf(chat), AttentionRules.section(shown))
+        assertEquals(listOf(chat), AttentionRules.shown(listOf(chat, a), "agent:b", emptySet()))
+        assertNull(AttentionRules.ofAgent(null)); assertNull(AttentionRules.ofAgent(AgentSummary(id = "b"))); assertNull(AttentionRules.ofAgent(agent("hologram")))
+    }
+
+    @Test fun `he is announced once - unprompted also while the app is open, a reply only in the background`() {
+        fun raised(a: ChatAttention, foreground: Boolean, known: Set<String> = emptySet()) = AttentionRules.toNotify(listOf(a), known, foreground, now = 1000).size
+        val first = AttentionRules.ofAgent(agent("done", unprompted = true))!!; val reply = AttentionRules.ofAgent(agent("done"))!!
+        assertEquals(1, raised(first, foreground = true))
+        assertEquals(0, raised(first, foreground = true, known = setOf(first.key)))
+        assertEquals(0, raised(reply, foreground = true)); assertEquals(1, raised(reply, foreground = false))
+    }
+
+    private fun json(s: String): JsonObject = AgentJson.parseToJsonElement(s).jsonObject
+}

@@ -52,7 +52,8 @@ internal object AttentionNotifier {
                 .putExtra("workspace", chat.workspaceId).putExtra("file", chat.sessionFile),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val urgent = chat.kind != AttentionKind.Done
+        // An agent that speaks first has a reason to; an ordinary reply can wait quietly.
+        val urgent = chat.kind != AttentionKind.Done || chat.unprompted
         val channel = if (urgent) CHANNEL_NEEDS_YOU else CHANNEL_REPLIES
         val name = chat.name ?: tr("未命名会话", "Untitled chat")
         fun builder() = NotificationCompat.Builder(context, channel)
@@ -63,15 +64,16 @@ internal object AttentionNotifier {
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setCategory(if (chat.kind == AttentionKind.Failed) NotificationCompat.CATEGORY_ERROR else NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(if (urgent) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
-        val body = chat.text.ifBlank { title(chat.kind) }
+        val heading = if (chat.agent && chat.kind == AttentionKind.Done) tr("新消息", "New message") else title(chat.kind)
+        val body = chat.text.ifBlank { heading }
         val notification = builder()
             .setContentTitle(name)
             .setContentText(body)
-            .setSubText(title(chat.kind) + " · " + projectLabel(chat.workspaceId))
+            .setSubText(if (chat.agent) heading else heading + " · " + projectLabel(chat.workspaceId))
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             // Shown instead while the lock screen hides content.
-            .setPublicVersion(builder().setContentTitle(title(chat.kind)).build())
+            .setPublicVersion(builder().setContentTitle(heading).build())
             .build()
         try {
             manager.notify(TAG + chat.id, ID, notification)
