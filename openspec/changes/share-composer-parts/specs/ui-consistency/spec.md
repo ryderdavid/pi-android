@@ -21,3 +21,10 @@ CI SHALL fail when code outside the shared component and theme folders adds its 
 #### Scenario: Recorded uses become fewer
 - **WHEN** a file has fewer than recorded
 - **THEN** the guard asks to lower the record, and never raises one by itself
+
+### Requirement: Even space around text
+Text of several lines SHALL have the same space above its first line as below its last, and the same distance between all its lines, in every typeface and text size.
+
+#### Scenario: A bubble of several lines
+- **WHEN** a message bubble holds several lines in Plex or the system typeface at 90, 100 or 130 percent
+- **THEN** the space above and below the text differs by at most 3 dp

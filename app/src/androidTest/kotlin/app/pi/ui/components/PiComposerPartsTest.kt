@@ -23,6 +23,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.pi.studio.agent.AgentBlock
+import app.pi.studio.agent.AgentMessage
+import app.pi.studio.agent.AgentMessageView
 import app.pi.ui.theme.PiPalette
 import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.PiTypographyProfile
@@ -83,6 +86,34 @@ class PiComposerPartsTest {
                 val above = lines.first / px; val below = (shot.height - lines.last) / px
                 if (above < 10 || below < 10 || abs(above - below) > 6f) wrong += "$l three lines: $above dp above, $below dp below"
             }
+        }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    @Test fun aBubbleHasTheSameSpaceAboveAndBelowItsText() {
+        var look by mutableStateOf(looks[0]); var mine by mutableStateOf(true)
+        rule.setContent {
+            key(look, mine) {
+                val d = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(d.density, look.scale)) {
+                    PiTheme(dark = false, palette = paper, typographyProfile = PiTypographyProfile.build(density = look.density, proseFont = look.font)) {
+                        Box(Modifier.width(380.dp).background(paper.pageBg)) {
+                            Box(Modifier.testTag("bubble")) {
+                                AgentMessageView(AgentMessage(id = "m", role = if (mine) "user" else "agent", blocks = listOf(AgentBlock(kind = "text", text = "HxoH xoxo Hxoxo xoxo Hxoxo xoxo xoxo Hxoxo xoxo xoxo Hxox xoxo xoxo Hxo Hxoxo HxH"))),
+                                    busy = false, onAnswer = { _, _, _ -> }, onOpenRakazo = {})
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val wrong = mutableListOf<String>()
+        for (l in looks) for (m in listOf(true, false)) {
+            look = l; mine = m; rule.waitForIdle()
+            val shot = rule.onNodeWithTag("bubble").captureToImage().asAndroidBitmap(); val px = rule.density.density
+            val lines = ink(shot, 0.2f, 0.6f)
+            val above = lines.first / px; val below = (shot.height - 1 - lines.last) / px
+            if (abs(above - below) > 3f) wrong += "$l ${if (m) "owner" else "agent"}: $above dp above, $below dp below"
         }
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }

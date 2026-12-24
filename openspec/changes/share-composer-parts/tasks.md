@@ -1,6 +1,7 @@
-- [ ] 1.1 Extract the composer parts and use them in the main composer, unchanged to the pixel
-- [ ] 1.2 Build the agent's message box, header, bubbles and choices from shared parts
-- [ ] 1.3 Replace tool names with the agent's own notes, in the daemon and the app
-- [ ] 1.4 Add the guard with its baseline and tests, to CI, AGENTS.md and openspec/config.yaml
-- [ ] 1.5 Check at the Fold's size, text scale, typeface and theme, and run all guards and tests
+- [x] 1.1 Extract the composer parts and use them in the main composer, unchanged to the pixel
+- [x] 1.2 Build the agent's message box, header, bubbles and choices from shared parts
+- [x] 1.3 Replace tool names with the agent's own notes, in the daemon and the app
+- [x] 1.4 Add the guard with its baseline and tests, to CI, AGENTS.md and openspec/config.yaml
+- [x] 1.5 Check at the Fold's size, text scale, typeface and theme, and run all guards and tests
+- [x] 1.7 Even out the space around text app-wide, compared before and after
 - [ ] 1.6 Install on the Fold and release the daemon part with the owner's approval

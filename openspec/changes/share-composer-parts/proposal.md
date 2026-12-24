@@ -10,6 +10,7 @@ The agent's message box was built from scratch. It has its own shadow, border, p
 - The agent's header buttons, name plate, bubbles and edge fade use the app's existing surfaces and shapes
 - Text in the agent's message box is centred on its buttons on one line and grows upwards on several
 - The agent's steps show what he wrote about them, and nothing when he wrote nothing
+- Text everywhere in the app has the same space above its first line as below its last. Since a library upgrade the last line kept extra space (the owner asked for the app-wide fix on 2026-12-24)
 - A guard in CI fails when a screen adds its own shadow, gradient, colour, text size, corner radius, text field or stock Material control instead of a shared one. Today's uses are recorded and may only become fewer
 - Planning rules: a design that adds UI names the existing component for each new element and says why where there is none
 
@@ -26,4 +27,4 @@ The agent's message box was built from scratch. It has its own shadow, border, p
 ## Out of Scope
 
 - Reworking the older screens the guard records
-- Changing how the main composer looks
+- Changing how the main composer looks, apart from the space around text of several lines
