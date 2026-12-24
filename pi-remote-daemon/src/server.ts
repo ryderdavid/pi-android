@@ -498,16 +498,16 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     return reply.code(204).send()
   })
   app.get('/ws/v1/sessions/:id',{websocket:true},(socket,req)=>{
-    const parsed=z.object({afterSeq:z.coerce.number().int().safe().nonnegative().default(0)}).safeParse(req.query)
+    const parsed=z.object({afterSeq:z.coerce.number().int().safe().nonnegative().default(0),host:z.uuid().optional()}).safeParse(req.query)
     const {id}=req.params as {id:string}
     const session=sessions.get(id)
     if(!session&&previous&&parsed.success){
-      void previous.attach(id,parsed.data.afterSeq,socket).catch(()=>socket.terminate())
+      void previous.attach(id,parsed.data.afterSeq,socket,parsed.data.host).catch(()=>socket.terminate())
       return
     }
     if(!session || session.closed) return socket.close(4004,'Session unavailable')
     if(!parsed.success) return socket.close(1008,'Invalid cursor')
-    session.attach(socket,parsed.data.afterSeq)
+    session.attach(socket,parsed.data.afterSeq,parsed.data.host)
   })
   // Move a Scratch conversation into a project (unify-chat-into-idea-mode D6). A copy, never a move: the
   // original stays in Scratch with a note naming where it continued. Nothing happens unless the source is an

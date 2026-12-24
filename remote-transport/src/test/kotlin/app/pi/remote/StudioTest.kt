@@ -115,11 +115,13 @@ class StudioTest {
                     // A cursor from zero is older than the 16-frame test window.
                     RemoteTailscaleTransport(api,workspace.id,id).use { stale ->
                         val recovered = CompletableDeferred<String>()
-                        stale.onSnapshot = { recovered.complete(it.text("sessionId")) }
+                        stale.onSnapshot = { state, resynced -> if (resynced) recovered.complete(state.text("sessionId")) }
                         stale.connect()
                         withTimeout(10000) {
                             assertEquals(sdkSession,recovered.await())
                             stale.status.first { it == Link.LIVE }
+                            // What tells the client to count from the start again.
+                            assertEquals("host.ready",Json.parseToJsonElement(stale.inputStream.bufferedReader().readLine()).jsonObject.text("name"))
                         }
                     }
                     val again=api.open(workspace.id,id)
@@ -128,7 +130,7 @@ class StudioTest {
                     assertFalse(again.resumes(null))
                     RemoteTailscaleTransport(api,workspace.id,id).use { second ->
                         var restored: String? = null
-                        second.onSnapshot = { restored = it.text("sessionId") }
+                        second.onSnapshot = { state, _ -> restored = state.text("sessionId") }
                         second.connect(restore = true)
                         withTimeout(10000) { second.status.first { it == Link.LIVE } }
                         assertEquals(sdkSession,restored)

@@ -90,6 +90,8 @@ export function sessionEnv(env:NodeJS.ProcessEnv=process.env):NodeJS.ProcessEnv 
 
 export class Session {
   id = 'sess_' + randomUUID()
+  /** This process. A moved session keeps its ID but counts its frames from 1 again. */
+  readonly host = randomUUID()
   replay: Replay
   workspace: string
   cwd: string
@@ -216,8 +218,8 @@ export class Session {
   /** Without [messages] the reply is only what a client needs to attach; it reads the messages in pages. */
   async snapshot(messages=true) {
     const state = await this.request('session.snapshot',{messages})
-    if(!messages)return {headSeq:this.replay.head,ready:this.ready,state}
-    return {headSeq:this.replay.head,ready:this.ready,state,history:state.messages ?? []}
+    if(!messages)return {host:this.host,headSeq:this.replay.head,ready:this.ready,state}
+    return {host:this.host,headSeq:this.replay.head,ready:this.ready,state,history:state.messages ?? []}
   }
   /** Opens [file] in this host, as the client's own `session.open` would. Waits for `host.ready` first. */
   async openFile(file:string, timeoutMs=30000) {
@@ -241,8 +243,9 @@ export class Session {
     this.socket=undefined
     this.stop()
   }
-  attach(socket:WebSocket, cursor:number) {
-    const missed = this.replay.after(cursor)
+  /** [host] names the process [cursor] was counted in, when the client knows it. */
+  attach(socket:WebSocket, cursor:number, host?:string) {
+    const missed = host && host!==this.host ? null : this.replay.after(cursor)
     if (!missed) {
       socket.send(JSON.stringify({kind:'resync_required'}))
       socket.close(4009,'Snapshot required')
@@ -284,7 +287,7 @@ export class Session {
       } catch { socket.close(1008,'Invalid command') }
     })
     for (const line of missed) socket.send(line)
-    socket.send(JSON.stringify({kind:'caught_up',headSeq:this.replay.head}))
+    socket.send(JSON.stringify({kind:'caught_up',host:this.host,headSeq:this.replay.head}))
     // A client that starts from a snapshot has not seen a question asked before it. The app knows a
     // question by its ID, so one it already shows is not shown twice (openspec chat-attention D10).
     for (const line of this.attention.waiting()) this.emit('pi_frame',line)

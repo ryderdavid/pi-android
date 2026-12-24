@@ -492,9 +492,9 @@ class PiEngineSession(
 
     fun start() {
         if (process is app.pi.remote.RemoteTailscaleTransport) {
-            process.onSnapshot = { state ->
+            process.onSnapshot = { state, resynced ->
                 client.failPending("Studio replay expired")
-                commands.stateStore.offer(state)
+                if (resynced) commands.stateStore.replace(state) else commands.stateStore.offer(state)
                 extUiReducer.restoreStatuses(state["extensionStatuses"])?.let { _extUi.value = it }
                 // Absent when attaching: the view model then reads the newest page itself.
                 val entries = (state["messages"] as? JsonArray)?.map { message ->

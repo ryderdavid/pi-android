@@ -31,6 +31,8 @@ class RemoteTailscaleTransport(
     val status = link.asStateFlow()
     @Volatile private var socket: WebSocket? = null
     @Volatile private var cursor = 0L
+    /** The host process [cursor] counts in. Null with a daemon that does not say. */
+    @Volatile private var hostId: String? = null
     private var failures = 0
     private var exitCode = 0
     private val channel = Pipe(256L*1024)
@@ -38,7 +40,8 @@ class RemoteTailscaleTransport(
     override val inputStream = channel.source.buffer().inputStream()
     override val errorStream = ByteArrayInputStream(ByteArray(0))
     override val isAlive get() = !stopped.get()
-    @Volatile var onSnapshot: (JsonObject) -> Unit = {}
+    /** The host's state, and whether it was read for a resync: the host may then be another process. */
+    @Volatile var onSnapshot: (state: JsonObject, resynced: Boolean) -> Unit = { _, _ -> }
     @Volatile var onTerminal: (String, String, Boolean) -> Unit = { _, _, _ -> }
     override val outputStream = object : ByteArrayOutputStream() {
         override fun flush() {
@@ -84,7 +87,8 @@ class RemoteTailscaleTransport(
             check(state.containsKey("sessionId"))
             resumed = true
             cursor = snapshot.text("headSeq").toLong()
-            onSnapshot(state)
+            hostId = snapshot["host"]?.jsonPrimitive?.contentOrNull
+            onSnapshot(state, false)
             executor.execute {
                 try { line(ready); open() } catch (_: IOException) { finish(1) }
             }
@@ -93,12 +97,12 @@ class RemoteTailscaleTransport(
     /** Reads the host's current state again. For a connection that was kept open while nothing listened. */
     fun refresh() {
         check(link.value == Link.LIVE)
-        onSnapshot(api.history(sessionId, messages = false).getValue("state").jsonObject)
+        onSnapshot(api.history(sessionId, messages = false).getValue("state").jsonObject, false)
     }
     @Synchronized private fun open() {
         if (!isAlive) return
         link.value=Link.CONNECTING
-        socket=api.http.newWebSocket(api.socket(sessionId,cursor),object : WebSocketListener() {
+        socket=api.http.newWebSocket(api.socket(sessionId,cursor,hostId),object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket,response: Response) {
                 synchronized(this@RemoteTailscaleTransport) {
                     if (socket===webSocket) link.value=Link.REPLAYING
@@ -112,6 +116,7 @@ class RemoteTailscaleTransport(
                         "resync_required" -> retry(webSocket, true)
                         "caught_up" -> {
                             check(data.text("headSeq").toLong()==cursor)
+                            data["host"]?.jsonPrimitive?.contentOrNull?.let { hostId=it }
                             failures=0
                             link.value=Link.LIVE
                         }
@@ -156,8 +161,11 @@ class RemoteTailscaleTransport(
             try {
                 if (resync) {
                     val snapshot=api.history(sessionId)
-                    onSnapshot(snapshot.getValue("state").jsonObject)
+                    // First in the stream: the events after it may come from a new process, counting from 1.
+                    snapshot["ready"]?.jsonPrimitive?.contentOrNull?.let(::line)
+                    onSnapshot(snapshot.getValue("state").jsonObject, true)
                     cursor=snapshot.text("headSeq").toLong()
+                    hostId=snapshot["host"]?.jsonPrimitive?.contentOrNull
                 }
                 open()
             } catch(e: StudioHttpException) {

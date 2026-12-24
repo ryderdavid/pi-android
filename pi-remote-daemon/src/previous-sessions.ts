@@ -73,13 +73,13 @@ export class PreviousSessions {
   async owns(id:string) {
     try { await this.request(id,'GET'); return true } catch { return false }
   }
-  async attach(id:string,cursor:number,client:WebSocket) {
+  async attach(id:string,cursor:number,client:WebSocket,process?:string) {
     client.on('error',()=>client.terminate())
     client.pause()
     let host
     try {host=await this.origin(id)} catch {client.close(4004,'Session unavailable');client.resume();return}
     if(client.readyState!==WebSocket.OPEN)return
-    const upstream=new WebSocket('ws://'+host+'/ws/v1/sessions/'+id+'?afterSeq='+cursor,
+    const upstream=new WebSocket('ws://'+host+'/ws/v1/sessions/'+id+'?afterSeq='+cursor+(process?'&host='+process:''),
       {headers:this.headers,followRedirects:false,handshakeTimeout:5000,maxPayload:64*1024*1024})
     upstream.on('error',()=>client.terminate())
     for(const [from,to] of [[client,upstream],[upstream,client]]){
