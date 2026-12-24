@@ -2,7 +2,7 @@
 
 Collected 2026-12-24 on `feat/add-agent-chat`. **D**: `pi-remote-daemon/test/agent-link.test.ts` (18 tests, fake Rakazo). **C**: `contract/rakazo.contract.ts` (12 tests, disposable Rakazo 0.41.0). **J**: `AgentRulesTest` (JVM). **L**: `AgentLiveTest` (10 instrumented tests with real taps against the lab). **S**: screenshots compared with revision 7 of the board.
 
-L and S ran on an Android 16 emulator with the A35's size and density (1080 x 2340, 450 dpi), and at the board's cover (392 x 619 dp) and unfolded (756 x 571 dp) sizes. The A35 itself was locked, so its own run (task 1.20) is still open.
+L and S ran on an Android 16 emulator with the A35's size and density (1080 x 2340, 450 dpi), and at the board's cover (392 x 619 dp) and unfolded (756 x 571 dp) sizes. The A35 itself was locked and the owner deferred its run, so task 1.20 stays open.
 
 | Scenario | Evidence |
 |---|---|
