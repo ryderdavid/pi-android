@@ -1,6 +1,7 @@
 package app.pi.studio.agent
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
@@ -9,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import app.pi.remote.StudioApi
 import java.io.File
@@ -36,6 +38,9 @@ internal class AgentSprite(val rules: ArtworkRules, private val sheet: File) {
     private val frames = HashMap<Long, ImageBitmap>()
     private fun key(column: Int, row: Int) = (row.toLong() shl 32) or column.toLong()
 
+    /** The rows his body fills in the idle frame, measured once. The rest of a cell is empty margin. */
+    var body: IntRange = 0 until rules.cell.height; private set
+
     fun ready(frame: List<Int>): ImageBitmap? = synchronized(frames) { frames[key(frame[0], frame[1])] }
 
     /** Cuts out what [pose] needs. Blocking; false when the sheet cannot be read. */
@@ -51,8 +56,16 @@ internal class AgentSprite(val rules: ArtworkRules, private val sheet: File) {
                 val cut = decoder.decodeRegion(area, BitmapFactory.Options().apply { inScaled = false }) ?: return false
                 synchronized(frames) { frames[key(column, row)] = cut.asImageBitmap() }
             }
+            if (pose === rules.poses[AgentPose.Idle.wire]) ready(pose.frames[pose.still])?.let { body = bodyOf(it.asAndroidBitmap()) }
             return true
         } finally { decoder.recycle() }
+    }
+    private fun bodyOf(image: Bitmap): IntRange {
+        val pixels = IntArray(image.width * image.height)
+        image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+        // Nearly transparent pixels are left over from cutting him out.
+        val first = pixels.indexOfFirst { it ushr 24 > 32 }; val last = pixels.indexOfLast { it ushr 24 > 32 }
+        return if (first < 0) 0 until image.height else first / image.width..last / image.width
     }
     @Suppress("DEPRECATION")
     private fun open(): BitmapRegionDecoder =

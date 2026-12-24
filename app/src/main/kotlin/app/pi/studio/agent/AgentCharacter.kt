@@ -18,6 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -44,9 +46,10 @@ private val NEUTRAL_HEIGHT = 66.dp
 /**
  * The character. At [scale] 1 every artwork pixel covers exactly one screen pixel. With Android's animations
  * off he holds one still pose per state. Without artwork a neutral icon takes his place, in the same space.
+ * With [stand] his body is that tall instead, and his feet are on the lower edge of what he is given.
  */
 @Composable
-internal fun AgentCharacter(pose: AgentPose, modifier: Modifier = Modifier, scale: Float = 1f, disc: Boolean = true, dimmed: Boolean = false) {
+internal fun AgentCharacter(pose: AgentPose, modifier: Modifier = Modifier, scale: Float = 1f, disc: Boolean = true, dimmed: Boolean = false, stand: Dp? = null) {
     val context = LocalContext.current
     val version = AgentStore.view?.artwork ?: AgentStore.summary?.artwork
     LaunchedEffect(version, AgentStore.heard, AgentArtwork.sprite == null) { AgentArtwork.load(context, AgentStore.artworkSource(), version) }
@@ -59,10 +62,12 @@ internal fun AgentCharacter(pose: AgentPose, modifier: Modifier = Modifier, scal
         if (pose != AgentPose.Idle && pose != held) { held = pose; once = pose.once } else if (pose == AgentPose.Idle && !once) held = pose
     }
     LaunchedEffect(sprite == null, once) { if (sprite == null && once) { delay(4_000); once = false } }
-    val height = if (sprite == null) NEUTRAL_HEIGHT * scale else with(LocalDensity.current) { (sprite.rules.cell.height * scale).roundToInt().toDp() }
-    val width = if (sprite == null) height else with(LocalDensity.current) { (sprite.rules.cell.width * scale).roundToInt().toDp() }
+    val drawn = if (sprite != null && stand != null) with(LocalDensity.current) { stand.toPx() } / sprite.body.count() else scale
+    val ground = if (sprite != null && stand != null) with(LocalDensity.current) { ((sprite.rules.cell.height - 1 - sprite.body.last) * drawn).toDp() } else 0.dp
+    val height = if (sprite == null) NEUTRAL_HEIGHT * scale else with(LocalDensity.current) { (sprite.rules.cell.height * drawn).roundToInt().toDp() }
+    val width = if (sprite == null) height else with(LocalDensity.current) { (sprite.rules.cell.width * drawn).roundToInt().toDp() }
     Box(
-        modifier.size(width, height).testTag("agent-character").semantics { stateDescription = pose.wire },
+        modifier.offset(y = ground).size(width, height).testTag("agent-character").semantics { stateDescription = pose.wire },
         contentAlignment = Alignment.Center,
     ) {
         if (disc) Disc(height * 0.76f, Modifier.align(Alignment.TopCenter).offset(y = height * 0.06f))
@@ -75,12 +80,18 @@ internal fun AgentCharacter(pose: AgentPose, modifier: Modifier = Modifier, scal
             Canvas(Modifier.size(width, height).clearAndSetSemantics { }) {
                 val image = shown ?: return@Canvas
                 val exact = image.width == size.width.roundToInt() && image.height == size.height.roundToInt()
-                drawImage(image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = if (dimmed) 0.6f else 1f,
+                drawImage(image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), colorFilter = if (dimmed) Faded else null,
                     filterQuality = if (exact) FilterQuality.None else FilterQuality.Medium)
             }
         }
     }
 }
+
+/** Out of reach. Paler rather than transparent, because he may stand in front of something. */
+private val Faded = ColorFilter.colorMatrix(ColorMatrix().apply {
+    setToSaturation(0.25f)
+    for (row in 0..2) { for (column in 0..2) this[row, column] *= 0.84f; this[row, 4] = 36f }
+})
 
 @Composable
 private fun Disc(size: Dp, modifier: Modifier) {

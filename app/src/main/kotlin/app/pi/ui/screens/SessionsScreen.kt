@@ -1,7 +1,8 @@
 package app.pi.ui.screens
 
 import app.pi.studio.attention.AttentionKind
-import app.pi.studio.agent.AgentSessionRow
+import app.pi.studio.agent.AGENT_DOCK_OVERLAP
+import app.pi.studio.agent.AgentDock
 import app.pi.studio.agent.AgentStore
 import app.pi.studio.attention.AttentionRules
 import app.pi.studio.attention.StudioAttention
@@ -30,6 +31,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,6 +53,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -180,7 +185,7 @@ enum class SessionsView {
  *  - 严格保留全部防回退不变量：常驻 VM 缓存秒开、0 消息新会话即时置顶、局部进度不抹除缓存、
  *    中文拼音 IME 独立状态、搜索态保持官方相关度平铺排序、多路径 CWD 兼容。
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun SessionsScreen(
     contentPadding: PaddingValues,
@@ -433,6 +438,13 @@ fun SessionsScreen(
 
     val tree = list.query.sort == SessionSort.Threaded && list.query.query.isBlank()
     val listState = rememberLazyListState()
+    // A list keeps its first visible row in place, which would leave a new Pinned card just above the screen.
+    val hasPinned = pinnedEntries.isNotEmpty()
+    val hadPinned = remember { booleanArrayOf(hasPinned) }
+    SideEffect {
+        if (hasPinned && !hadPinned[0] && !listState.canScrollBackward) listState.requestScrollToItem(0)
+        hadPinned[0] = hasPinned
+    }
     val played = remember { mutableSetOf<Any>() }
     val listScrolled by remember {
         computedStateOf { listState.canScrollBackward }
@@ -581,9 +593,9 @@ fun SessionsScreen(
                 Column(Modifier.fillMaxSize()) {
                     val searching = list.query.query.isNotBlank()
 
-                    // The owner's agent, above everything and also when there are no sessions yet.
+                    // The owner's agent stands on the dock, also when there are no sessions yet.
                     val agent = AgentStore.summary
-                    if (agent != null && !searching) AgentSessionRow(agent, onOpen = onOpenAgent)
+                    val underDock = if (agent != null) AGENT_DOCK_OVERLAP else 0.dp
 
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         val rows = remember(uniqueRows, currentProjectOnly, currentCwds) {
@@ -645,10 +657,10 @@ fun SessionsScreen(
                             )
                             else -> LazyColumn(
                                 state = listState,
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier.fillMaxSize().testTag("sessions-list"),
                                 contentPadding = PaddingValues(
-                                    top = 2.dp,
-                                    bottom = PiSpacing.scrollBottom,
+                                    top = if (agent != null) 10.dp else 2.dp,
+                                    bottom = PiSpacing.scrollBottom + underDock,
                                 ),
                             ) {
                                 if (searching) {
@@ -890,7 +902,7 @@ fun SessionsScreen(
                         archiveUndo?.let { undo ->
                             WorkspaceSnackBar(
                                 message = WorkspaceSnack(undo.message, StateTone.Muted),
-                                modifier = Modifier.align(Alignment.BottomCenter),
+                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = underDock),
                                 action = WorkspaceSnackAction(tr("撤销", "Undo")) {
                                     undo.undo()
                                     archiveUndo = null
@@ -898,125 +910,131 @@ fun SessionsScreen(
                             )
                         }
                     }
-                    // 轻量单行筛选胶囊 + 右端等宽计数
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = PiSettingsMetrics.pageHorizontal,
-                                end = PiSettingsMetrics.pageHorizontal,
-                                top = 8.dp,
-                                bottom = 6.dp,
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .horizontalScroll(rememberScrollState()),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        ) {
-                            if (!searching) {
-                                val recent = viewMode == DrawerViewMode.Recent
-                                SessionFilterPill(
-                                    text = if (recent) tr("最近", "Recent") else tr("按项目", "By project"),
-                                    icon = if (recent) PiIcons.History else PiIcons.Layers,
-                                    active = recent,
-                                    onClick = {
-                                        ArchivedSessionsStore.setDrawerViewMode(
-                                            context,
-                                            if (recent) DrawerViewMode.ByProject else DrawerViewMode.Recent,
+                    val controls = @Composable {
+                        Column {
+                            // 轻量单行筛选胶囊 + 右端等宽计数
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        start = PiSettingsMetrics.pageHorizontal,
+                                        end = PiSettingsMetrics.pageHorizontal,
+                                        top = 8.dp,
+                                        bottom = 6.dp,
+                                    ),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .horizontalScroll(rememberScrollState()),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                ) {
+                                    if (!searching) {
+                                        val recent = viewMode == DrawerViewMode.Recent
+                                        SessionFilterPill(
+                                            text = if (recent) tr("最近", "Recent") else tr("按项目", "By project"),
+                                            icon = if (recent) PiIcons.History else PiIcons.Layers,
+                                            active = recent,
+                                            onClick = {
+                                                ArchivedSessionsStore.setDrawerViewMode(
+                                                    context,
+                                                    if (recent) DrawerViewMode.ByProject else DrawerViewMode.Recent,
+                                                )
+                                            },
                                         )
-                                    },
-                                )
-                            }
-                            if (allGroups.size > 1 || currentProjectOnly) {
-                                SessionFilterPill(
-                                    text = if (currentProjectOnly) tr("当前项目", "Current") else tr("全部项目", "All projects"),
-                                    icon = PiIcons.FolderOpen,
-                                    active = currentProjectOnly,
-                                    onClick = { currentProjectOnly = !currentProjectOnly },
-                                )
-                            }
-                            if (!searching && viewMode == DrawerViewMode.ByProject && !currentProjectOnly && allGroups.count { !it.scratch && !it.current } >= 2) {
-                                val alphabetical = projectSort == ProjectGroupSort.Alphabetical
-                                SessionFilterPill(
-                                    text = if (alphabetical) tr("项目：A–Z", "Projects: A–Z") else tr("项目：最近", "Projects: Recent"),
-                                    icon = if (alphabetical) PiIcons.Sort else PiIcons.Schedule,
-                                    active = alphabetical,
-                                    onClick = {
-                                        SessionGroupCollapse.projectSort =
-                                            if (alphabetical) ProjectGroupSort.Recent else ProjectGroupSort.Alphabetical
-                                    },
-                                )
-                            }
-                            val effectiveSort = if (!searching && list.query.sort == SessionSort.Relevance) {
-                                SessionSort.Threaded
-                            } else {
-                                list.query.sort
-                            }
-                            // The flat Recent view is always newest first, so Threaded / Recent does nothing there.
-                            if (searching || viewMode == DrawerViewMode.ByProject) SessionFilterPill(
-                                text = when (effectiveSort) {
-                                    SessionSort.Threaded -> if (searching) tr("按时间", "Recent") else tr("按分支", "Threaded")
-                                    SessionSort.Recent -> tr("按时间", "Recent")
-                                    SessionSort.Relevance -> tr("最相关", "Relevance")
-                                },
-                                icon = when (effectiveSort) {
-                                    SessionSort.Threaded -> if (searching) PiIcons.Schedule else PiIcons.Tree
-                                    SessionSort.Recent -> PiIcons.Schedule
-                                    SessionSort.Relevance -> PiIcons.Sort
-                                },
-                                active = false,
-                                onClick = {
-                                    val next = if (searching) {
-                                        if (effectiveSort == SessionSort.Relevance) SessionSort.Recent else SessionSort.Relevance
-                                    } else {
-                                        if (effectiveSort == SessionSort.Threaded) SessionSort.Recent else SessionSort.Threaded
                                     }
-                                    session.setSessionSort(next)
+                                    if (allGroups.size > 1 || currentProjectOnly) {
+                                        SessionFilterPill(
+                                            text = if (currentProjectOnly) tr("当前项目", "Current") else tr("全部项目", "All projects"),
+                                            icon = PiIcons.FolderOpen,
+                                            active = currentProjectOnly,
+                                            onClick = { currentProjectOnly = !currentProjectOnly },
+                                        )
+                                    }
+                                    if (!searching && viewMode == DrawerViewMode.ByProject && !currentProjectOnly && allGroups.count { !it.scratch && !it.current } >= 2) {
+                                        val alphabetical = projectSort == ProjectGroupSort.Alphabetical
+                                        SessionFilterPill(
+                                            text = if (alphabetical) tr("项目：A–Z", "Projects: A–Z") else tr("项目：最近", "Projects: Recent"),
+                                            icon = if (alphabetical) PiIcons.Sort else PiIcons.Schedule,
+                                            active = alphabetical,
+                                            onClick = {
+                                                SessionGroupCollapse.projectSort =
+                                                    if (alphabetical) ProjectGroupSort.Recent else ProjectGroupSort.Alphabetical
+                                            },
+                                        )
+                                    }
+                                    val effectiveSort = if (!searching && list.query.sort == SessionSort.Relevance) {
+                                        SessionSort.Threaded
+                                    } else {
+                                        list.query.sort
+                                    }
+                                    // The flat Recent view is always newest first, so Threaded / Recent does nothing there.
+                                    if (searching || viewMode == DrawerViewMode.ByProject) SessionFilterPill(
+                                        text = when (effectiveSort) {
+                                            SessionSort.Threaded -> if (searching) tr("按时间", "Recent") else tr("按分支", "Threaded")
+                                            SessionSort.Recent -> tr("按时间", "Recent")
+                                            SessionSort.Relevance -> tr("最相关", "Relevance")
+                                        },
+                                        icon = when (effectiveSort) {
+                                            SessionSort.Threaded -> if (searching) PiIcons.Schedule else PiIcons.Tree
+                                            SessionSort.Recent -> PiIcons.Schedule
+                                            SessionSort.Relevance -> PiIcons.Sort
+                                        },
+                                        active = false,
+                                        onClick = {
+                                            val next = if (searching) {
+                                                if (effectiveSort == SessionSort.Relevance) SessionSort.Recent else SessionSort.Relevance
+                                            } else {
+                                                if (effectiveSort == SessionSort.Threaded) SessionSort.Recent else SessionSort.Threaded
+                                            }
+                                            session.setSessionSort(next)
+                                        },
+                                    )
+                                    SessionFilterPill(
+                                        text = tr("已命名", "Named"),
+                                        icon = PiIcons.Bookmark,
+                                        active = list.query.namedOnly,
+                                        onClick = { session.setSessionNamedOnly(!list.query.namedOnly) },
+                                    )
+                                }
+                                Spacer(Modifier.width(PiSpacing.inline))
+                                val searchFilteredRows = remember(uniqueRows, currentProjectOnly, currentCwds) {
+                                    if (!currentProjectOnly) uniqueRows
+                                    else uniqueRows.filter { it.cwd.trimEnd('/') in currentCwds }
+                                }
+                                Text(
+                                    text = sessionCountText(
+                                        list = list,
+                                        // Not searching: the active sessions shown above; archived ones sit behind the footer row (D7).
+                                        visibleCount = if (searching) searchFilteredRows.size else activeVisibleRowCount,
+                                    ),
+                                    style = PiType.monoSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = if (list.loading) PiTheme.palette.accent else PiTheme.palette.dim,
+                                    maxLines = 1,
+                                )
+                            }
+
+
+                            // Every list control sits at the bottom, within thumb reach: filters, then search and +.
+                            SessionsDock(
+                                query = list.query.query,
+                                loading = list.loading && searching,
+                                error = list.queryError,
+                                onQueryChange = session::setSessionQuery,
+                                onNewSession = {
+                                    PiTactile.click(hostView)
+                                    keyboard?.hide()
+                                    session.newSession()
+                                    onOpenChat()
                                 },
-                            )
-                            SessionFilterPill(
-                                text = tr("已命名", "Named"),
-                                icon = PiIcons.Bookmark,
-                                active = list.query.namedOnly,
-                                onClick = { session.setSessionNamedOnly(!list.query.namedOnly) },
+                                bottomInset = contentPadding.calculateBottomPadding(),
                             )
                         }
-                        Spacer(Modifier.width(PiSpacing.inline))
-                        val searchFilteredRows = remember(uniqueRows, currentProjectOnly, currentCwds) {
-                            if (!currentProjectOnly) uniqueRows
-                            else uniqueRows.filter { it.cwd.trimEnd('/') in currentCwds }
-                        }
-                        Text(
-                            text = sessionCountText(
-                                list = list,
-                                // Not searching: the active sessions shown above; archived ones sit behind the footer row (D7).
-                                visibleCount = if (searching) searchFilteredRows.size else activeVisibleRowCount,
-                            ),
-                            style = PiType.monoSmall.copy(fontFeatureSettings = "tnum"),
-                            color = if (list.loading) PiTheme.palette.accent else PiTheme.palette.dim,
-                            maxLines = 1,
-                        )
                     }
-
-
-                    // Every list control sits at the bottom, within thumb reach: filters, then search and +.
-                    SessionsDock(
-                        query = list.query.query,
-                        loading = list.loading && searching,
-                        error = list.queryError,
-                        onQueryChange = session::setSessionQuery,
-                        onNewSession = {
-                            PiTactile.click(hostView)
-                            keyboard?.hide()
-                            session.newSession()
-                            onOpenChat()
-                        },
-                        bottomInset = contentPadding.calculateBottomPadding(),
-                    )
+                    if (agent == null) controls()
+                    else AgentDock(agent, showAgent = !searching && !WindowInsets.isImeVisible, onOpen = onOpenAgent, controls = controls)
                 }
             }
         }

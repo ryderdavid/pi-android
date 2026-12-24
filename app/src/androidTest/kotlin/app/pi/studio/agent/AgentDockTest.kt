@@ -1,0 +1,129 @@
+package app.pi.studio.agent
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.pi.ui.screens.SessionsDock
+import app.pi.ui.theme.PiTheme
+import java.io.File
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The agent on the Sessions dock (openspec agent-in-sessions-dock), with a plain figure in place of his private artwork. */
+@RunWith(AndroidJUnit4::class)
+class AgentDockTest {
+    @get:Rule val rule = createComposeRule()
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val dir get() = File(context.cacheDir, "agent")
+
+    private val quiet = AgentSummary(id = "a", name = "Test Agent", link = "live", mood = "idle", preview = "Your memory is up to date, and both lines now say the same thing.", at = System.currentTimeMillis() - 60_000, artwork = VERSION)
+    private val asks = quiet.copy(mood = "needs_you", attention = AgentWish("question", 1, "Shall I move Friday’s dentist to 14:30? The 10:00 slot clashes with the school play."))
+
+    /** One cell of 192 by 208 with a figure from row 33 to row 204, as far from the edges as the real one. */
+    @Before fun figure() {
+        dir.mkdirs()
+        val sheet = Bitmap.createBitmap(192, 208, Bitmap.Config.ARGB_8888)
+        Canvas(sheet).drawRect(44f, 33f, 148f, 205f, Paint().apply { color = Color.MAGENTA })
+        File(dir, "$VERSION.sheet").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val pose = """{"frames":[[0,0,1000]],"loop":true,"still":0}"""
+        File(dir, "$VERSION.json").writeText("""{"version":"$VERSION","cell":{"width":192,"height":208},"poses":{"idle":$pose}}""")
+        AgentArtwork.trim()
+        AgentStore.take(JsonObject(mapOf("agent" to AgentJson.encodeToJsonElement(AgentSummary.serializer(), quiet))))
+    }
+    @After fun clean() { AgentStore.take(buildJsonObject { }); AgentArtwork.trim(); File(dir, "$VERSION.sheet").delete(); File(dir, "$VERSION.json").delete() }
+
+    @Test fun hisHeadClearsTheEdgeAndHisFeetAreOnTheLineInEveryState() {
+        var agent by mutableStateOf(quiet)
+        var large by mutableStateOf(false)
+        var shown by mutableStateOf(true)
+        var opened = 0
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, if (large) 1.6f else 1f)) {
+                PiTheme(dark = false) {
+                    Column(Modifier.width(380.dp).background(MaterialTheme.colorScheme.surface).testTag("page")) {
+                        Box(Modifier.fillMaxWidth().height(120.dp))
+                        AgentDock(agent, showAgent = shown, onOpen = { opened++ }) { SessionsDock("", false, null, {}, {}, 0.dp) }
+                    }
+                }
+            }
+        }
+        rule.waitUntil(5_000) { AgentArtwork.sprite != null }
+        assertEquals("margins are left out", 33..204, AgentArtwork.sprite!!.body)
+
+        assertEquals("one line", 16f, headroom("quiet"), 1f)
+        agent = asks
+        assertEquals("two lines", 8f, headroom("asks"), 1f)
+        large = true
+        assertEquals("large text", 8f, headroom("large"), 1f)
+        large = false
+        agent = quiet.copy(link = "unreachable")
+        assertEquals("out of reach", 16f, headroom("offline"), 1f)
+        rule.onNodeWithTag("agent-session").assertTextContains("Can’t reach Rakazo")
+
+        // Anywhere opens his chat, he himself too.
+        rule.onNodeWithTag("agent-session").performClick()
+        rule.onNodeWithTag("agent-session").performTouchInput { click(Offset(40.dp.toPx(), centerY)) }
+        rule.waitForIdle()
+        assertEquals(2, opened)
+
+        shown = false
+        rule.waitForIdle()
+        rule.onAllNodesWithTag("agent-session").assertCountEquals(0)
+        rule.onNodeWithTag("sessions-search").assertExists()
+    }
+
+    /** How far his head is above the dock, in dp. */
+    private fun headroom(name: String): Float {
+        rule.waitForIdle()
+        val image = rule.onNodeWithTag("page").captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+        val out = File(context.filesDir, "agent-dock").apply { mkdirs() }
+        File(out, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val density = rule.density.density
+        val x = (40 * density).toInt()
+        val his = (0 until image.height).filter { y -> image.getPixel(x, y).let { Color.red(it) > Color.green(it) + 90 && Color.blue(it) > Color.green(it) + 90 || name == "offline" && Color.red(it) > Color.green(it) + 25 && Color.blue(it) > Color.green(it) + 25 } }
+        assertTrue("he is drawn", his.isNotEmpty())
+        val row = rule.onNodeWithTag("agent-session").getBoundsInRoot()
+        assertEquals("feet on the line", row.bottom.value, (his.last() + 1) / density, 1.2f)
+        return row.top.value - his.first() / density
+    }
+
+    private companion object { const val VERSION = "docktestfigure" }
+}

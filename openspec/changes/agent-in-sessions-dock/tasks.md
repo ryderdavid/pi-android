@@ -1,0 +1,5 @@
+- [x] 1.1 Measure the character's body; draw him by height on a ground line; lose colour when out of reach
+- [x] 1.2 `AgentDock.kt` with the strip and the raised dock; remove `AgentSessionRow.kt`
+- [x] 1.3 Sessions: dock, list padding, hide while searching
+- [x] 2.1 Device test: overhang in every state, tap, sizes with large text, light and dark pictures
+- [x] 2.2 Unit tests, guards, and the whole drawer on the Galaxy A35

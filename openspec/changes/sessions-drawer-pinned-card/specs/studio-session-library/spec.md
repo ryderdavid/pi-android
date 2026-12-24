@@ -21,6 +21,10 @@ While a chat is shown in the Pinned card, the drawer SHALL NOT list it in Recent
 - **WHEN** the owner pins a chat, and later unpins it
 - **THEN** it moves from the list to the Pinned card, and then back to its place in the list
 
+#### Scenario: First pin
+- **WHEN** the owner pins the first chat while the list is at its top
+- **THEN** the new card is in view
+
 #### Scenario: Every chat of a project is pinned
 - **WHEN** all chats of a project that is neither current nor Scratch are pinned
 - **THEN** its folder is not shown until one is unpinned
