@@ -223,8 +223,8 @@
   "corner": 2
  },
  "app/src/main/kotlin/app/pi/ui/screens/SessionsScreen.kt": {
-  "text-size": 3,
-  "corner": 11
+  "text-size": 2,
+  "corner": 9
  },
  "app/src/main/kotlin/app/pi/ui/screens/TerminalScreen.kt": {
   "text-size": 1,

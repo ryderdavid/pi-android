@@ -23,15 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
@@ -41,14 +34,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pi.i18n.tr
 import app.pi.studio.attention.AttentionKind
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiType
+import app.pi.ui.components.piBottomDock
 import app.pi.ui.components.piClickable
+import app.pi.ui.components.piHairline
 import app.pi.ui.screens.AttentionPill
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiSpacing
@@ -66,9 +60,6 @@ private val PEEP = 8.dp
  */
 @Composable
 internal fun AgentDock(agent: AgentSummary, showAgent: Boolean, onOpen: () -> Unit, controls: @Composable () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val dark = PiTheme.isDark
-    val line = scheme.outlineVariant.copy(alpha = if (dark) 0.42f else 0.62f)
     Column(
         Modifier
             .layout { measurable, constraints ->
@@ -77,16 +68,7 @@ internal fun AgentDock(agent: AgentSummary, showAgent: Boolean, onOpen: () -> Un
                 layout(placed.width, (placed.height - over).coerceAtLeast(0)) { placed.place(0, -over) }
             }
             .fillMaxWidth()
-            .dropShadow(DockShape, Shadow(radius = 24.dp, color = Color.Black.copy(alpha = if (dark) 0.34f else 0.09f), offset = DpOffset(0.dp, (-6).dp)))
-            .background(scheme.surfaceContainerHigh, DockShape)
-            .drawBehind {
-                // Only the upper edge is drawn; the other sides are the screen's.
-                val sw = PiSpacing.hairlineThin.toPx().coerceAtLeast(1f)
-                val r = AGENT_DOCK_OVERLAP.toPx()
-                clipRect(bottom = r) {
-                    drawRoundRect(line, Offset(0f, sw / 2), Size(size.width, size.height + 2 * r), CornerRadius(r), Stroke(sw))
-                }
-            }
+            .piBottomDock(AGENT_DOCK_OVERLAP)
             .testTag("agent-dock"),
     ) {
         AnimatedVisibility(
@@ -94,15 +76,15 @@ internal fun AgentDock(agent: AgentSummary, showAgent: Boolean, onOpen: () -> Un
             // Unclipped: his head is above the row.
             enter = expandVertically(PiMotion.tweenStandard(), clip = false) + fadeIn(PiMotion.tweenQuick()),
             exit = shrinkVertically(PiMotion.tweenQuick(), clip = false) + fadeOut(PiMotion.tweenFast()),
-        ) { AgentStrip(agent, line, onOpen) }
+        ) { AgentStrip(agent, onOpen) }
         controls()
     }
 }
 
 /** Who he is, what he last said, and whether he wants something. Anywhere on it opens his chat. */
 @Composable
-private fun AgentStrip(agent: AgentSummary, line: Color, onOpen: () -> Unit) {
-    val palette = PiTheme.palette; val scheme = MaterialTheme.colorScheme
+private fun AgentStrip(agent: AgentSummary, onOpen: () -> Unit) {
+    val palette = PiTheme.palette; val scheme = MaterialTheme.colorScheme; val line = piHairline()
     val wish = AttentionKind.entries.firstOrNull { it.wire == agent.attention?.kind }?.takeIf { it != AttentionKind.Done }
     val trouble = when {
         !AgentStore.heard -> tr("连不上电脑", "Can’t reach the Mac")
