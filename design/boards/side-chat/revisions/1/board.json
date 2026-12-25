@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "title": "/btw side chat with pins",
+  "brief": "The owner is on a Fold8 while Pi works. A /btw pill next to Ext opens or reopens a side chat in a drawer, and lights up when it has answered something they have not read. Nothing reaches the main chat until they send it. An idea can be pinned to the project's Beads board without leaving the drawer, and found again later.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/screens/ChatComposer.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatTopBar.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiSheetChrome.kt",
+    "app/src/main/kotlin/app/pi/studio/chat/StudioCanvasPane.kt",
+    "design/boards/composer-glow/base.css",
+    "design/boards/composer-glow/b.css",
+    "pi-remote-daemon/src/plan-progress.ts"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "/btw pill and drawer",
+      "idea": "One pill beside Ext opens the side chat. Every answer can go two ways: back to the main chat, or pinned to the board."
+    }
+  ],
+  "screens": [
+    {
+      "id": "quiet",
+      "title": "1. The pill, nothing waiting",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "drawer",
+      "title": "2. The drawer",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "lit",
+      "title": "3. It answered while you were away",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "folded",
+      "title": "4. Lit, message box folded",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "pinned",
+      "title": "5. Pin an idea",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "pins",
+      "title": "6. Find it again",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "review",
+      "title": "7. Bring an answer back",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "unfolded",
+      "title": "Unfolded, light theme",
+      "device": "fold"
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "sheet",
+      "label": "Drawer height",
+      "var": "--sheet",
+      "min": 60,
+      "max": 94,
+      "step": 1,
+      "unit": "%"
+    },
+    {
+      "id": "space",
+      "label": "Space between messages",
+      "var": "--space",
+      "min": 6,
+      "max": 20,
+      "step": 1,
+      "unit": "px"
+    }
+  ]
+}
