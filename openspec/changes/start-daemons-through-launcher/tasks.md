@@ -1,5 +1,0 @@
-- [x] 1.1 Start new daemons through the launcher and find the daemon behind it (D1, D2, D3), with unit and fixture tests.
-- [x] 1.2 Document it in `docs/pi-studio.md`.
-- [ ] 1.3 Run the daemon tests and checks, push and verify CI.
-- [ ] 1.4 With the owner's approval, roll out and check status, attribution and a moved chat.
-- [ ] 1.5 Move the login agent's job behind the launcher.

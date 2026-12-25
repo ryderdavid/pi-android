@@ -423,3 +423,7 @@ It needs a daemon with `sdk-host/commands/side.mjs` and an app from build 80; wi
 Released 2026-12-25: `com.pi.remote-daemon.roll63` on 4213 runs `releases/c7cb5c644760`. Backup: `config.before63.json`. The app half is in build 81, already on the Fold8; build 80 was never installed there. Checked right after the deploy: a new `pi-android` chat has the side chat and reads that project's board.
 
 Build 81 (0.4.3-studio.59, target 36) is on the Fold8 over build 79 with its data kept (2026-12-25): the agent is in a pill in Sessions that becomes the message box of his chat (openspec `agent-pill-becomes-composer`), and text passes behind the message box in both chats (openspec `agent-text-behind-composer`). It contains build 80, whose side chat (`/btw`) needs a daemon with the same change.
+
+### Release 1083fe48 rollout (2026-12-25)
+
+`com.pi.remote-daemon.roll64` on 4214 runs `releases/1083fe48115d`, the first daemon behind Studio Launcher. Eight idle chats moved within a minute and macOS attributes all of their processes to the launcher. roll49 to roll62 were empty and are retired. The login agent's plist starts through the launcher too; it takes effect at the next login. Backup: `config.before64.json`.
