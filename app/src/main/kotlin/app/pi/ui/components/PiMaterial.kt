@@ -263,19 +263,15 @@ fun Modifier.piSurface(
 
 /**
  * Multi-layer floating shadow for capsules, composer shells, and floating action pills.
- * Supports an optional ambient [glowColor] (for focus, thinking, or bash mode).
  */
 fun Modifier.piFloatingCapsuleShadow(
     shape: Shape,
     isDark: Boolean,
-    glowColor: Color? = null,
     intensity: Float = 1f,
 ): Modifier {
     val k = intensity.coerceIn(0f, 1.5f)
     if (k <= 0f) return this
-    val ambientColor = (glowColor ?: Color.Black).copy(
-        alpha = (if (glowColor != null) (if (isDark) 0.30f else 0.14f) else (if (isDark) 0.42f else 0.11f)) * k,
-    )
+    val ambientColor = Color.Black.copy(alpha = (if (isDark) 0.42f else 0.11f) * k)
     return this.dropShadow(
         shape = shape,
         shadow = Shadow(
@@ -290,6 +286,12 @@ fun Modifier.piFloatingCapsuleShadow(
 /** The hairline between the parts of one surface. */
 @Composable
 fun piHairline(): Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (PiTheme.isDark) 0.42f else 0.62f)
+
+/** A soft shadow on what is above and beside the surface. It ends at the lower edge. */
+fun Modifier.piUpwardShadow(shape: Shape, isDark: Boolean): Modifier = this.dropShadow(
+    shape = shape,
+    shadow = Shadow(radius = 14.dp, color = Color.Black.copy(alpha = if (isDark) 0.34f else 0.14f), spread = (-6).dp, offset = DpOffset(0.dp, (-8).dp)),
+)
 
 /** Subtle recessed well shadow for segmented-control tracks and switch troughs. */
 fun Modifier.piTrackRecess(

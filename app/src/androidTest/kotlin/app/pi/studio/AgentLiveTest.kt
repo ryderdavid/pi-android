@@ -38,6 +38,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.performTextClearance
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -417,6 +418,7 @@ class AgentLiveTest {
         input().performClick()
         until("level") { kotlin.math.abs(middle("agent-plate") - middle("agent-round-button")) <= 2f }
         shot("agent-header-small")
+        input().performTextInput("Is the small room free?"); shot("agent-writing"); input().performTextClearance()
         lab("work"); until("busy") { plate() != "Test Agent" }; shot("agent-header-busy")
         assertTrue(kotlin.math.abs(middle("agent-plate") - middle("agent-round-button")) <= 2f)
         lab("finish"); hideKeyboard()

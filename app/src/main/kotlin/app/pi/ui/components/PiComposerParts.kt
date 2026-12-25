@@ -84,7 +84,7 @@ internal fun composerTextStyleOf(prose: TextStyle): TextStyle = prose.copy(
 internal fun composerHintColor(): Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.64f)
 
 /**
- * The floating surface of a message box, with its shadow and its rim. [busy] makes the rim breathe while
+ * The floating surface of a message box, with its shadow and its rim. Nothing falls below it, where the keyboard is. [busy] makes the rim breathe while
  * nothing is being typed. [tone] recolours it for a special mode, such as Bash.
  */
 @Composable
@@ -103,8 +103,8 @@ internal fun PiComposerShell(
     val borderColor by animateColorAsState(
         targetValue = when {
             tone != null -> tone
+            focused -> palette.accent
             busy -> lerp(palette.borderMuted, palette.border, 0.82f)
-            focused -> lerp(palette.borderMuted, palette.border, 0.72f)
             else -> lerp(palette.borderMuted, palette.border, 0.35f)
         },
         animationSpec = PiMotion.quick(),
@@ -132,15 +132,9 @@ internal fun PiComposerShell(
     }
     val idleAlpha = when {
         tone != null -> 0.85f
+        focused -> 0.70f
         busy -> 0.82f
-        focused -> 0.86f
         else -> 1f
-    }
-    val glow: Color? = tone ?: if (focused || busy) palette.accent else null
-    val intensity = when {
-        focused || tone != null -> if (isDark) 1.05f else 0.96f
-        busy -> if (isDark) 0.95f else 0.88f
-        else -> if (isDark) 0.86f else 0.78f
     }
     // Light themes share the header capsule's surface: mixing in white bleaches the paper tint.
     val base = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -149,7 +143,7 @@ internal fun PiComposerShell(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .piFloatingCapsuleShadow(shape = shape, isDark = isDark, glowColor = glow, intensity = intensity)
+            .piUpwardShadow(shape = shape, isDark = isDark)
             .piCeramicSurface(
                 shape = shape,
                 containerColor = fill,
@@ -164,9 +158,12 @@ internal fun PiComposerShell(
         val baseRim = borderColor.copy(alpha = baseRimAlpha)
         val rimTop = when {
             tone != null -> lerp(tone, Color.White, if (isDark) 0.28f else 0.36f).copy(alpha = baseRimAlpha)
+            focused -> baseRim
             else -> lerp(baseRim, Color.White, if (isDark) 0.34f else 0.48f)
         }
-        val rimBottom = if (isDark) {
+        val rimBottom = if (focused && tone == null) {
+            lerp(palette.borderMuted, palette.accent, 0.6f).copy(alpha = baseRimAlpha)
+        } else if (isDark) {
             lerp(baseRim, Color.Black, 0.24f)
         } else {
             lerp(baseRim, Color.Black, if (focused || tone != null) 0.08f else 0.14f)
@@ -185,7 +182,7 @@ internal fun PiComposerShell(
                     val rimBrush = if (focused) {
                         Brush.verticalGradient(
                             0.00f to rimTop,
-                            0.40f to baseRim,
+                            0.40f to if (tone == null) lerp(rimTop, rimBottom, 0.4f) else baseRim,
                             1.00f to rimBottom,
                             startY = 0f,
                             endY = size.height.coerceAtLeast(1f),
@@ -260,7 +257,7 @@ internal fun PiComposerSendButton(
             .size(PiSpacing.composerSendSize)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .then(
-                if (ready) Modifier.piAccentOrb(fill, isDark)
+                if (ready) Modifier.piAccentOrb(fill)
                 else Modifier.clip(CircleShape).background(fill).border(0.65.dp, idleRim, CircleShape),
             )
             .clickable(

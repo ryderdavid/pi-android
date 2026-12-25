@@ -34,3 +34,14 @@ Text of several lines SHALL have the same space above its first line as below it
 #### Scenario: A bubble of several lines
 - **WHEN** a message bubble holds several lines in Plex or the system typeface at 90, 100 or 130 percent
 - **THEN** the space above and below the text differs by at most 3 dp
+
+### Requirement: Message boxes do not glow
+A message box SHALL NOT cast light or shadow below its lower edge, and SHALL show focus with a rim in the accent colour.
+
+#### Scenario: Keyboard open
+- **WHEN** the owner writes in any message box
+- **THEN** the space between the box and the keyboard has the page's own colour
+
+#### Scenario: Working
+- **WHEN** a turn is running
+- **THEN** the rim breathes and nothing glows around the box
