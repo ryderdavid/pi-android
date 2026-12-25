@@ -26,6 +26,10 @@ The owner SHALL be able to control the screen and to hand it back.
 - **WHEN** the owner takes control
 - **THEN** he can tap and type on the screen, and the agent's own actions there are held
 
+#### Scenario: Buttons out of the way
+- **WHEN** the owner has control on an upright phone and no keyboard is open
+- **THEN** no button covers the picture
+
 #### Scenario: Handed back
 - **WHEN** the owner hands back or closes the screen
 - **THEN** the agent has control again and touching the screen changes nothing

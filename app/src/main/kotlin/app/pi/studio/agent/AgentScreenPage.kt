@@ -43,6 +43,21 @@ internal object AgentScreenPage {
             "font-src data: $base; connect-src $socket $base; base-uri 'none'; form-action 'none'"
     }
 
+    /**
+     * Rakazo's page floats its zoom and scroll buttons, 60 px each, over the middle of his screen, and keeps a
+     * bar of keys in front of it. Here they are small, in one row with its other buttons, and the keys come with
+     * the keyboard. A page without these parts is not changed.
+     */
+    private const val STYLE = """<style>
+#mobile-paste,#mobile-keyboard,#mobile-trackpad,#mobile-view-controls button{width:40px;height:40px;padding:9px;border-radius:12px}
+#mobile-controls{gap:6px;top:calc(var(--mobile-visual-top,0px) + var(--mobile-visual-height,100dvh) - 48px)}
+#mobile-view-controls{left:12px;right:auto;transform:none;grid-template-columns:repeat(4,40px);gap:6px;top:calc(var(--mobile-visual-top,0px) + var(--mobile-visual-height,100dvh) - 48px)}
+#mobile-key-bar{top:calc(var(--mobile-visual-top,0px) + var(--mobile-visual-height,100dvh) - 94px)}
+@media (orientation:landscape){#mobile-view-controls{grid-template-columns:repeat(2,40px);top:calc(var(--mobile-visual-top,0px) + var(--mobile-visual-height,100dvh) - 94px)}}
+html:not(.mobile-keyboard-open) body:not(.mobile-keyboard-open) #mobile-key-bar{display:none}
+</style>"""
+    fun tidy(html: String): String = if ("id=\"mobile-controls\"" in html) html.replaceFirst("</head>", "$STYLE</head>") else html
+
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     fun view(context: Context, url: String, control: Boolean, onWord: (String) -> Unit): WebView? {
         val base = base(url) ?: return null
@@ -52,7 +67,11 @@ internal object AgentScreenPage {
         return object : WebView(context) {
             // Neither the Sessions drawer nor a scroll above it may take a gesture that began on his screen.
             override fun onTouchEvent(event: MotionEvent): Boolean {
-                if (event.actionMasked == MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    // Without it the page's keyboard button does nothing when it is the first thing touched.
+                    if (control && !hasFocus()) requestFocus()
+                }
                 return super.onTouchEvent(event)
             }
         }.apply {
@@ -107,7 +126,7 @@ internal object AgentScreenPage {
             if (body.size > MAX_PAGE_BYTES) return@runCatching null
             val sent = connection.getHeaderField("Content-Security-Policy")
             val policy = listOfNotNull(sent, policy(base)).joinToString(", ")
-            WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Content-Security-Policy" to policy, "Cache-Control" to "no-store"), ByteArrayInputStream(body))
+            WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Content-Security-Policy" to policy, "Cache-Control" to "no-store"), ByteArrayInputStream(tidy(body.decodeToString()).toByteArray()))
         } finally { connection.disconnect() }
     }.getOrNull()
     private const val MAX_PAGE_BYTES = 1024 * 1024
