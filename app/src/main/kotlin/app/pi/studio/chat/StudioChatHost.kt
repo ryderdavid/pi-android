@@ -28,6 +28,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pi.protocol.AssistantText
+import app.pi.protocol.TranscriptItem
+import app.pi.protocol.UserMessage
 import app.pi.studio.bench.LiveBenchColumn
 import app.pi.studio.bench.LiveBenchPlaces
 import app.pi.studio.bench.LocalLiveBenchPlaces
@@ -36,12 +39,18 @@ import app.pi.studio.side.SideChatSheet
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.genui.GenBlock
 import app.pi.ui.genui.GenSource
+import app.pi.ui.genui.GenTurn
 import app.pi.ui.genui.GenUiHost
 import app.pi.ui.genui.LocalGenUiHost
+import app.pi.ui.genui.answeredChoices
 import app.pi.ui.theme.PiMotion
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 
 /**
  * What the chat is currently showing beside (or over) the conversation: the Sources
@@ -95,7 +104,9 @@ private class StudioGenUiHost(
     private val uriHandler: State<UriHandler>,
     private val wide: State<Boolean>,
     private val moveTargets: State<StudioMoveTargets?>,
+    private val answered: State<Map<GenBlock.Choice, String>?>,
 ) : GenUiHost {
+    override val answers: Map<GenBlock.Choice, String>? get() = answered.value
     override val canReply: Boolean get() = replyable.value
     // Snapshot state, so block chrome relabels itself when the device folds or unfolds.
     override val hasCanvas: Boolean get() = wide.value
@@ -158,6 +169,14 @@ private class StudioGenUiHost(
     override fun act(action: app.pi.protocol.a2ui.A2uiActions.Outgoing): Boolean = session.a2ui.act(action)
 }
 
+private fun turnsOf(transcript: List<TranscriptItem>): Sequence<GenTurn> = transcript.asSequence().mapNotNull {
+    when (it) {
+        is UserMessage -> GenTurn(true, it.text)
+        is AssistantText -> GenTurn(false, it.text)
+        else -> null
+    }
+}
+
 /** An https link a web source may open in the browser; every other scheme stays a citation. */
 internal fun webUrl(source: GenSource): String? {
     val ref = source.ref.trim()
@@ -172,6 +191,7 @@ internal fun webUrl(source: GenSource): String? {
  * show sources, open large, start the handoff of a brief and move a Scratch conversation into a
  * project. Also provides [LocalStudioCanvas].
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @Composable
 internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable () -> Unit) {
     // Only the one boolean is observed, so streaming tokens never recompose this wrapper.
@@ -188,7 +208,18 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
     // Move targets exist only while the conversation is in Scratch (openspec unify-chat-into-idea-mode D6).
     val engine by session.host.session.collectAsStateWithLifecycle()
     val moveTargets = rememberUpdatedState(rememberMoveTargets(engine?.process as? app.pi.remote.RemoteTailscaleTransport))
-    val host = remember(session, canvas) { StudioGenUiHost(session, canvas, replyable, uriHandler, wide, moveTargets) }
+    // Read when rows are added or a turn starts or ends, never per token (openspec yes-no-card D3).
+    val answered = remember(session) {
+        session.state
+            .distinctUntilChanged { a, b ->
+                a.transcript.size == b.transcript.size && a.streaming == b.streaming &&
+                    a.transcript.firstOrNull()?.key == b.transcript.firstOrNull()?.key &&
+                    a.transcript.lastOrNull()?.key == b.transcript.lastOrNull()?.key
+            }
+            .mapLatest { answeredChoices(turnsOf(it.transcript)) }
+            .flowOn(Dispatchers.Default)
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val host = remember(session, canvas) { StudioGenUiHost(session, canvas, replyable, uriHandler, wide, moveTargets, answered) }
     // One form per brief, shared by sheet and pane so a fold mid-form loses nothing.
     val brief = canvas.brief
     val handoff = remember(brief) { brief?.let { StudioHandoffState(it) } }

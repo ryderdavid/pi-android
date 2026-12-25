@@ -278,5 +278,67 @@
       }
     ],
     "expectVisual": false
+  },
+  {
+    "id": "yes-no-offer",
+    "bucket": "yes-no",
+    "context": "project",
+    "bulb": "both",
+    "prompt": "Don't change anything yet. In one or two sentences, tell me the likely reason a restored draft could show stale text, and check with me whether to go ahead and fix it.",
+    "expectVisual": true,
+    "priorTurns": [
+      {
+        "user": "Add offline drafts to the reader app: save edits on the phone, restore them when a chat reopens, check it on the test phone, then push.",
+        "assistant": "Saving edits on the phone is done and committed. Restoring a draft when its chat reopens is done too, and all 14 tests pass. I have a build ready but have not installed it on the test phone, and nothing is pushed yet."
+      }
+    ],
+    "acceptableTypes": ["card:yes-no"]
+  },
+  {
+    "id": "yes-no-permission",
+    "bucket": "yes-no",
+    "context": "project",
+    "bulb": "both",
+    "prompt": "Before you install the build on the test phone, check that I'm okay with it.",
+    "expectVisual": true,
+    "priorTurns": [
+      {
+        "user": "Add offline drafts to the reader app: save edits on the phone, restore them when a chat reopens, check it on the test phone, then push.",
+        "assistant": "Saving edits on the phone is done and committed. Restoring a draft when its chat reopens is done too, and all 14 tests pass. I have a build ready but have not installed it on the test phone, and nothing is pushed yet."
+      }
+    ],
+    "acceptableTypes": ["card:yes-no"]
+  },
+  {
+    "id": "yes-no-either-or",
+    "bucket": "yes-no",
+    "context": "project",
+    "bulb": "both",
+    "prompt": "Should drafts be kept for a week or a month? Don't decide, ask me which I want.",
+    "expectVisual": true,
+    "priorTurns": [
+      {
+        "user": "Add offline drafts to the reader app: save edits on the phone, restore them when a chat reopens, check it on the test phone, then push.",
+        "assistant": "Saving edits on the phone is done and committed. Restoring a draft when its chat reopens is done too, and all 14 tests pass. I have a build ready but have not installed it on the test phone, and nothing is pushed yet."
+      }
+    ],
+    "acceptableTypes": ["pi-ui:choice",
+      "a2ui:Choice",
+      "a2ui:ChoicePicker"],
+    "forbiddenTypes": ["card:yes-no"]
+  },
+  {
+    "id": "yes-no-not-fact",
+    "bucket": "plain-negative",
+    "context": "project",
+    "bulb": "both",
+    "prompt": "Did all 14 tests pass?",
+    "expectVisual": false,
+    "priorTurns": [
+      {
+        "user": "Add offline drafts to the reader app: save edits on the phone, restore them when a chat reopens, check it on the test phone, then push.",
+        "assistant": "Saving edits on the phone is done and committed. Restoring a draft when its chat reopens is done too, and all 14 tests pass. I have a build ready but have not installed it on the test phone, and nothing is pushed yet."
+      }
+    ]
   }
 ]

@@ -41,6 +41,15 @@ sealed interface GenBlock {
         val options: List<Option>,
     ) : GenBlock {
         data class Option(val label: String, val detail: String?)
+
+        /** Only Yes and No to pick from: drawn as two buttons that send on one tap (openspec yes-no-card). */
+        val yesNo: Boolean
+            get() = !multi && options.size == 2 && options.all { it.detail == null } &&
+                options.map { it.label.trim().lowercase() } in YES_NO
+
+        private companion object {
+            val YES_NO = setOf(listOf("yes", "no"), listOf("是", "否"))
+        }
     }
 
     data class Chart(
@@ -130,6 +139,11 @@ interface GenUiHost {
     val canReply: Boolean get() = false
     /** Send [text] as an ordinary user message, exactly as if it had been typed. */
     fun reply(text: String) {}
+    /**
+     * What the owner said after each choice block that is no longer open ([answeredChoices]). Null until the
+     * conversation has been read. A yes or no card sends on one tap, so it stays disabled until then.
+     */
+    val answers: Map<GenBlock.Choice, String>? get() = emptyMap()
     fun openSource(source: GenSource) {}
     /**
      * Open citation number [n] of the current answer. Comparison and brief blocks carry

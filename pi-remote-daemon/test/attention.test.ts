@@ -18,6 +18,7 @@ test('a reply that ends in a question or a card needs an answer; offers and rhet
   assert.equal(judgeReply('**要继续吗？**').kind, 'answer')
   assert.equal(judgeReply('Why did it fail? The clock was wrong.').kind, 'done')
   assert.equal(judgeReply(`Pick one.\n\n${f}pi-ui\n{"type":"choice","options":[]}\n${f}`).kind, 'answer')
+  assert.deepEqual(judgeReply(`All tests pass.\n\n${f}pi-ui\n{"type":"choice","title":"Push this to main?","options":[{"label":"Yes"},{"label":"No"}]}\n${f}`), { kind: 'answer', text: 'Push this to main?' })
   assert.equal(judgeReply(`Here.\n\n${f}pi-ui\n{"type":"comparison"}\n${f}`).kind, 'done')
   assert.equal(judgeReply(`Here.\n\n${f}bash\necho done?\n${f}`).kind, 'done')
   const surface = (name: string) => `Ready.\n\n${f}a2ui\n{"action":{"event":{"name":"${name}","context":{}}}}\n${f}`

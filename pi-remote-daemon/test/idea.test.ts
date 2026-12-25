@@ -69,7 +69,7 @@ test('the prompt teaches research, blocks, diagrams, surfaces, and the move offe
 test('both prompts teach one progress report card, wired for the app', () => {
   const off = baselinePrompt(), on = ideaPrompt({ surfaces: a2uiInstructions() })
   for (const prompt of [off, on]) {
-    assert.match(prompt, /Progress reports are the exception/)
+    assert.match(prompt, /Progress reports and yes\/no questions are the exceptions/)
     const cards = [...prompt.matchAll(/```a2ui\n(.*progress\.proceed.*)\n```/g)]
     assert.equal(cards.length, 1)
     const { version, createSurface: { catalogId, components, dataModel } } = JSON.parse(cards[0][1])
@@ -88,6 +88,18 @@ test('both prompts teach one progress report card, wired for the app', () => {
   }
   assert.match(on, /plain, except progress reports/)
   assert.ok(off.length < 6500, `the coding set is ${off.length} characters`)
+})
+
+test('both prompts teach the yes or no card in the shape the app draws', () => {
+  for (const prompt of [baselinePrompt(), ideaPrompt()]) {
+    const cards = [...prompt.matchAll(/```pi-ui\n(.*"label":"Yes".*)\n```/g)]
+    assert.equal(cards.length, 1)
+    const { type, title, options, ...rest } = JSON.parse(cards[0][1])
+    assert.equal(type, 'choice')
+    assert.match(title, /\?$/)
+    assert.deepEqual(options, [{ label: 'Yes' }, { label: 'No' }])
+    assert.deepEqual(rest, {})
+  }
 })
 
 test('both prompts teach a brief that setup accepts', () => {

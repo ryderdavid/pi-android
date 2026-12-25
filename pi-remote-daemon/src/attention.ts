@@ -32,11 +32,15 @@ const FENCE=/^[ \t]*(`{3,})([^\n`]*)\n([\s\S]*?)(?:^[ \t]*\1`*[ \t]*$|$(?![\s\S]
 
 /** Whether a reply ends by asking the owner something, and a line of plain text for a notification (D2). */
 export function judgeReply(text:string):{kind:'answer'|'done',text:string}{
-  let card=false
+  let card=false,question=''
   const prose=text.replace(FENCE,(_all,_ticks,info:string,body:string)=>{
     const kind=info.trim().split(/\s/)[0]
     if(kind==='pi-ui'){
-      try { if(['choice','brief'].includes(JSON.parse(body)?.type))card=true } catch {}
+      try {
+        const block=JSON.parse(body)
+        if(['choice','brief'].includes(block?.type))card=true
+        if(block?.type==='choice'&&typeof block.title==='string')question=block.title
+      } catch {}
     } else if(kind==='a2ui'){
       for(const m of body.matchAll(/"event"\s*:\s*\{\s*"name"\s*:\s*"([^"]+)"/g))if(!OFFERS.has(m[1]))card=true
     }
@@ -44,7 +48,7 @@ export function judgeReply(text:string):{kind:'answer'|'done',text:string}{
   }).split('\n').map(l=>l.replace(/^\s*(?:#{1,6}|>|[-*+]|\d+\.)\s+/,'').replace(/[*_`]+/g,'').trim()).filter(Boolean)
   const last=prose.at(-1)??''
   const asks=/[?？]["'”’)\]]*$/.test(last)
-  return {kind:card||asks?'answer':'done',text:clip(asks?last:prose[0])}
+  return {kind:card||asks?'answer':'done',text:clip(asks?last:question||prose[0])}
 }
 
 /** Follows one host's frames. Never looks at streaming deltas or at history. */
