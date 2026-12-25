@@ -16,7 +16,7 @@ import { CARDS_VERSION, cardsSection, readAnswer, withCards } from '../src/agent
 import { FakeRakazo, PASSWORD, TOKEN } from './fixtures/fake-rakazo.ts'
 
 /** A daemon connected to the fake Rakazo, and a phone on its live socket. */
-async function lab(t: TestContext, { configured = true, token = TOKEN, before = (_: FakeRakazo) => {} } = {}) {
+async function lab(t: TestContext, { configured = true, token = TOKEN, before = (_: FakeRakazo) => {}, linger = 180_000 } = {}) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'pi-agent-')))
   const files = join(root, 'private')
   for (const d of ['code/demo', 'agent', 'knowledge', 'private']) await mkdir(join(root, d), { recursive: true })
@@ -24,7 +24,7 @@ async function lab(t: TestContext, { configured = true, token = TOKEN, before = 
   before(rakazo)
   if (configured) { writeSettings(files, { apiUrl: rakazo.url, webUrl: 'https://rakazo.example.test', spaceId: 'space_1', botId: 'bot_1' }); writeToken(files, token) }
   const config = schema.parse({ codeRoot: join(root, 'code'), agentDir: join(root, 'agent'), knowledgeRoot: join(root, 'knowledge'), agentFiles: files,
-    agentRetryMs: 25, watchedProjects: [], adoptSessions: false, ideaClassifier: 'off', bearerToken: randomBytes(32).toString('hex') })
+    agentRetryMs: 25, agentLingerMs: linger, watchedProjects: [], adoptSessions: false, ideaClassifier: 'off', bearerToken: randomBytes(32).toString('hex') })
   const logged: string[] = []
   for (const level of ['log', 'info', 'warn', 'error'] as const) t.mock.method(console, level, (...a: unknown[]) => { logged.push(a.map(String).join(' ')) })
   const seen: string[] = []
@@ -273,6 +273,29 @@ test('a request for help is answered once, and stays open when the screen is onl
   assert.deepEqual([(await s.view()).mood, (await block()).waiting], ['idle', undefined])
   assert.deepEqual(s.rakazo.applied.map(a => a.reason), ['done'])
   assert.equal((await s.api('agent/computer/give', { answer: { reason: 'skipped', runId: r.id } })).status, 422, 'too late')
+})
+
+test('driving: named while he uses his screen, while he waits, and a little longer', async t => {
+  const s = await lab(t, { linger: 300 })
+  const phone = s.watch('agent')
+  assert.equal((await s.live()).driving, null)
+  const quiet = s.rakazo.run(); s.rakazo.emit('agent.tool.called', { name: 'recall_memory' }, quiet.id)
+  await delay(60); assert.equal((await s.view()).driving, null, 'other tools need no screen')
+  s.rakazo.end(quiet)
+  const r = s.rakazo.run(); s.rakazo.emit('agent.tool.called', { name: 'browser_navigate' }, r.id)
+  await s.until('driving', () => phone.some(f => f.driving === r.id))
+  await delay(450); assert.equal((await s.view()).driving, r.id, 'as long as he works')
+  s.rakazo.emit('agent.tool.called', { name: 'browser_act' }, r.id)
+  s.rakazo.text('bot', 'Which plan?', r.id); s.rakazo.end(r)
+  await s.until('idle', async () => (await s.view()).mood === 'idle')
+  assert.equal((await s.view()).driving, r.id, 'his question is about what is there')
+  await s.until('over', () => phone.at(-1).driving === null && phone.at(-1).mood === 'idle')
+  const { r: asked } = s.rakazo.ask({ text: 'Monthly or yearly?', actions: [{ id: 'm', label: 'Monthly' }] })
+  s.rakazo.emit('agent.tool.called', { name: 'computer_act' }, asked.id)
+  await s.until('waiting', async () => (await s.view()).driving === asked.id)
+  await delay(450); assert.equal((await s.view()).driving, asked.id, 'and while he waits for the owner')
+  assert.equal((await s.api('agent/clear', {})).status, 200)
+  assert.equal((await s.view()).driving, null)
 })
 
 test('a choice is recorded once', async t => {

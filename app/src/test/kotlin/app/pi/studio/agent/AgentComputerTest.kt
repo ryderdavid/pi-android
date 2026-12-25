@@ -125,6 +125,20 @@ class AgentComputerTest {
         computer.back(); live()
     }
 
+    @Test fun `a glance neither wakes his computer nor keeps it awake`() {
+        mac.state = "booting"
+        computer.open(glance = true); advance(5_000)
+        assertNull(computer.page); assertEquals(Phase.Connecting, computer.phase)
+        mac.state = "running"; advance(2_000); live()
+        advance(5 * 60_000)
+        assertEquals(0, mac.count("wake") + mac.count("keep"))
+        computer.close(); mac.state = "suspended"
+        computer.open(glance = true); advance(60_000)
+        assertEquals(Phase.Failed, computer.phase); assertEquals(0, mac.count("wake"))
+        computer.close(); computer.open()
+        assertEquals("the full screen wakes it", 1, mac.count("wake"))
+    }
+
     @Test fun `control that ended elsewhere is said and the picture goes on`() {
         controlled(); mac.lease = "someone"
         advance(30_000)

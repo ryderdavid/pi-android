@@ -156,6 +156,9 @@ export function reduceThread(t:RakazoThread):AgentThread{
     ...(work?live(t):{activity:null,writing:''}),computer:t.computer?.state??null}
 }
 
+/** Tools that show or move something on his screen (openspec live-view-in-chat D1). */
+export const drives=(e:RakazoEvent)=>e.type==='agent.tool.called'&&/^(browser_\w+|computer_\w+|open_path|launch_app)$/.test(text(e.payload.name,80))
+
 /** What a stream event says about the text being written; null when it says nothing about it. */
 export function reduceProgress(e:RakazoEvent):{activity?:string,append?:string,replace?:string}|null{
   if(e.type==='agent.tool.called'){

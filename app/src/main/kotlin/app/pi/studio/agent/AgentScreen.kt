@@ -159,6 +159,12 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
     val cleared = { pageOpen = false; follow = true }
     var computerOpen by rememberSaveable { mutableStateOf(false) }
     val computer = if (computerOpen) AgentStore.computer() else null
+    // Closed by the owner: until he has stopped using his screen (openspec live-view-in-chat D4).
+    var liveClosed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(view?.driving == null) { if (view != null && view.driving == null) liveClosed = false }
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val live = if (view?.screen == true && view.driving != null && !liveClosed && !showPage && !computerOpen && !covered && !typing &&
+        LocalConfiguration.current.screenHeightDp >= 480) AgentStore.computer() else null
     val openComputer: (() -> Unit)? = if (view?.screen == true) ({ computerOpen = true }) else null
 
     Box(Modifier.fillMaxSize()) {
@@ -173,7 +179,12 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
                 val under = PiSpacing.composerBottomGap + with(density) { WindowInsets.navigationBars.exclude(WindowInsets.ime).getBottom(density).toDp() }
                 PiDockScrim(fade = boxHeight - under, solid = under, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
                 Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { boxHeight = with(density) { it.height.toDp() } }
-                    .windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))) { MessageBox(name, view, reachable, onSent = { follow = true; scope.launch { list.scrollToItem(0) } }) }
+                    .windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (live != null) AgentLivePanel(live, name, onOpen = { computerOpen = true }, onClose = { liveClosed = true }, Modifier.padding(horizontal = PiSpacing.composerPageMargin))
+                        MessageBox(name, view, reachable, onSent = { follow = true; scope.launch { list.scrollToItem(0) } })
+                    }
+                }
             }
             PageLayer(showPage) {
                 AgentPagePanel(waiting, wide = false, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, modifier =

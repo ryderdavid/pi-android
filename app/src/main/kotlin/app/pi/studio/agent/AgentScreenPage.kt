@@ -59,7 +59,7 @@ html:not(.mobile-keyboard-open) body:not(.mobile-keyboard-open) #mobile-key-bar{
     fun tidy(html: String): String = if ("id=\"mobile-controls\"" in html) html.replaceFirst("</head>", "$STYLE</head>") else html
 
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
-    fun view(context: Context, url: String, control: Boolean, onWord: (String) -> Unit): WebView? {
+    fun view(context: Context, url: String, control: Boolean, glance: Boolean = false, onWord: (String) -> Unit): WebView? {
         val base = base(url) ?: return null
         PiWebViewBootstrap.ensureWholeDocumentDraw()
         val main = Handler(Looper.getMainLooper())
@@ -76,7 +76,7 @@ html:not(.mobile-keyboard-open) body:not(.mobile-keyboard-open) #mobile-key-bar{
             }
         }.apply {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            keepScreenOn = true
+            keepScreenOn = !glance
             settings.apply {
                 javaScriptEnabled = true
                 allowFileAccess = false
@@ -88,7 +88,7 @@ html:not(.mobile-keyboard-open) body:not(.mobile-keyboard-open) #mobile-key-bar{
                 setSupportMultipleWindows(false)
                 cacheMode = WebSettings.LOAD_NO_CACHE
                 // Pinching enlarges the picture while watching. In control, two fingers belong to his screen.
-                setSupportZoom(!control); builtInZoomControls = !control; displayZoomControls = false
+                setSupportZoom(!control && !glance); builtInZoomControls = !control && !glance; displayZoomControls = false
             }
             android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
             webChromeClient = object : WebChromeClient() {

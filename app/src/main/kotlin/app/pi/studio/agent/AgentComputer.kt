@@ -59,12 +59,15 @@ internal class AgentComputer(
     private var liveSince = 0L
     private var used = false
     private var awaySince: Long? = null
+    private var glance = false
 
-    fun open() {
+    /** [glance]: only a look at what he does right now. It neither wakes his computer nor keeps it awake. */
+    fun open(glance: Boolean = false) {
         if (isOpen) return
-        isOpen = true; awaySince = null; trouble = null
+        this.glance = glance
+        isOpen = true; awaySince = null; trouble = null; phase = Phase.Connecting
         restart()
-        beat = scope.launch { while (true) { wait(BEAT_MS); beat() } }
+        if (!glance) beat = scope.launch { while (true) { wait(BEAT_MS); beat() } }
     }
 
     /** Closing gives control back and answers nothing. */
@@ -99,7 +102,11 @@ internal class AgentComputer(
             if (phase != Phase.Waking) phase = Phase.Connecting
             try {
                 var status = link.status()
-                if (status.state != "running") { phase = Phase.Waking; status = link.wake() }
+                if (glance) {
+                    // He has just begun, and his computer may still be starting for him.
+                    for (i in 1..GLANCES) if (status.state != "running") { wait(RETRY_MS); status = link.status() }
+                    if (status.state != "running") return@launch fail()
+                } else if (status.state != "running") { phase = Phase.Waking; status = link.wake() }
                 var url = if (status.screen) address() else null
                 // A computer that has just started may need a moment before it has a picture.
                 for (i in 1..5) if (url == null) { wait(RETRY_MS); url = address() }
@@ -185,5 +192,6 @@ internal class AgentComputer(
         const val SILENT_MS = 15_000L
         const val STEADY_MS = 10_000L
         const val TRIES = 3
+        const val GLANCES = 15
     }
 }

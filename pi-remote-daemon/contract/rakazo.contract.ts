@@ -201,6 +201,16 @@ test('his screen is woken, watched, controlled and handed back', async () => {
   assert.equal((await api('/computer/screen', { leaseId })).status, 422)
 })
 
+test('he is seen to drive as soon as he uses his screen, and not for other work', async () => {
+  await idle(); const from = frames.length
+  await say('hello again'); await idle()
+  assert.ok(!frames.slice(from).some(f => f.driving))
+  await say('please observe your screen')
+  const seen: any = await until('driving', () => frames.slice(from).find(f => f.driving))
+  await idle()
+  assert.equal((await view()).driving, seen.driving, 'still worth a look')
+})
+
 test('his request for help is answered with done, with skip, and not twice', async () => {
   for (const reason of ['done', 'skipped']) {
     await idle(); await say('please take over')

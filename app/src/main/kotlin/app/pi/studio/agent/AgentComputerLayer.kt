@@ -3,7 +3,9 @@ package app.pi.studio.agent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,11 +20,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +35,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -39,13 +47,19 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.pi.i18n.tr
+import app.pi.ui.components.PiDepth
+import app.pi.ui.components.PiHaptic
+import app.pi.ui.components.PiIconSquareButton
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiPrimaryButton
 import app.pi.ui.components.PiSecondaryButton
 import app.pi.ui.components.PiSheetActionBar
 import app.pi.ui.components.PiSpinner
 import app.pi.ui.components.PiType
+import app.pi.ui.components.piInteractiveSurface
+import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiTheme
+import kotlinx.coroutines.delay
 
 /** What he asks the owner to do on his screen, and the run that waits for it. */
 internal data class ComputerRequest(val run: String, val reason: String)
@@ -75,19 +89,59 @@ internal fun AgentComputerLayer(computer: AgentComputer, request: ComputerReques
             } else Spacer(Modifier.size(48.dp))
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val page = computer.page
-            if (page != null) key(page.serial) {
-                AndroidView(
-                    { context -> AgentScreenPage.view(context, page.url, page.control) { computer.heard(page.serial, it) } ?: android.view.View(context).also { computer.heard(page.serial, "failed") } },
-                    Modifier.fillMaxSize().testTag("agent-computer-page"),
-                    onRelease = { (it as? android.webkit.WebView)?.run { stopLoading(); destroy() } },
-                )
-            }
+            Picture(computer)
             if (computer.phase != AgentComputer.Phase.Live) Waiting(computer)
         }
         if (!low) Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Note(computer, request, lines = 4)
             PiSheetActionBar { Actions(computer, request, onClose) }
+        }
+    }
+}
+
+@Composable
+private fun Picture(computer: AgentComputer, glance: Boolean = false) {
+    val page = computer.page ?: return
+    key(page.serial) {
+        AndroidView(
+            { context -> AgentScreenPage.view(context, page.url, page.control, glance) { computer.heard(page.serial, it) } ?: android.view.View(context).also { computer.heard(page.serial, "failed") } },
+            Modifier.fillMaxSize().testTag("agent-computer-page"),
+            onRelease = { (it as? android.webkit.WebView)?.run { stopLoading(); destroy() } },
+        )
+    }
+}
+
+/**
+ * What he does on his screen right now, above the message box (openspec live-view-in-chat). A touch opens the
+ * full screen. While there is no picture the panel is not there either; the full screen explains why.
+ */
+@Composable
+internal fun AgentLivePanel(computer: AgentComputer, name: String, onOpen: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val activity = LocalActivity.current
+    DisposableEffect(computer) { computer.open(glance = true); onDispose { if (activity?.isChangingConfigurations != true) computer.close() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { computer.away() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { computer.back() }
+    val failed = computer.phase == AgentComputer.Phase.Failed
+    // He still drives, or this would not be here: look again now and then.
+    LaunchedEffect(failed) { if (failed) { delay(10_000); computer.restart() } }
+    if (failed) return
+    val label = tr("${name}的实时画面。点按以全屏打开。", "$name’s live screen. Tap to open it in full.")
+    Column(
+        modifier.widthIn(max = 480.dp).fillMaxWidth()
+            .piInteractiveSurface(depth = PiDepth.Raised, shape = PiShapes.card, containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                borderColor = PiTheme.palette.borderMuted, role = Role.Button, haptic = PiHaptic.Click, onClick = onOpen).testTag("agent-live"),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            val live = computer.phase == AgentComputer.Phase.Live
+            Box(Modifier.size(8.dp).background(if (live) PiTheme.palette.success else PiTheme.palette.muted, CircleShape))
+            Text(if (live) tr("实时画面", "Live") else tr("正在连接…", "Connecting…"), Modifier.weight(1f), style = PiType.caption, color = PiTheme.palette.muted, maxLines = 1)
+            PiIconSquareButton(PiIcons.Close, tr("关闭实时画面", "Close the live screen"), onClose, Modifier.testTag("agent-live-close"), size = 40.dp, iconSize = 16.dp)
+        }
+        Box(Modifier.fillMaxWidth().aspectRatio(1.6f)) {
+            Picture(computer, glance = true)
+            // Takes the touch, so that it never reaches his screen.
+            Box(Modifier.matchParentSize().testTag("agent-live-picture").clickable(interactionSource = null, indication = null, onClickLabel = label, role = Role.Button, onClick = onOpen)
+                .clearAndSetSemantics { contentDescription = label })
         }
     }
 }

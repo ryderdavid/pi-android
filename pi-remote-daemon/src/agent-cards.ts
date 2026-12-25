@@ -3,7 +3,7 @@
 import { loadCatalog, linesFor } from './a2ui-catalog.ts'
 
 /** Raise it whenever the text changes: a daemon replaces only an older version. */
-export const CARDS_VERSION=2
+export const CARDS_VERSION=3
 /** What Rakazo 0.41.0 accepts for all of the instructions. */
 const ROOM=20_000
 const FIRST=(v:number)=>`# Cards in Pi Studio (v${v}, kept by Pi Studio; edits below are replaced)`
@@ -19,6 +19,7 @@ const BASICS=`The owner reads this chat on his phone in Pi Studio, which draws t
 - Put a card only in your final reply, never in message_user: that is cut off at 500 characters and a cut card is lost.
 - A card is never permission. To send, spend, book, change or delete, call the tool as usual and let Rakazo ask him. Do not draw your own confirmation.
 - Never put a password, code or key in a card, and never ask for one there.
+- While you use your browser or desktop, this chat shows him your live screen by itself. Do not send screenshots of it. If he asks to see it, say that it is above the message box, and that a tap opens it and lets him take control.
 
 pi-ui: one JSON object in the fence, "type" set to the block. Plain strings, optional title.
 ${fence}pi-ui
