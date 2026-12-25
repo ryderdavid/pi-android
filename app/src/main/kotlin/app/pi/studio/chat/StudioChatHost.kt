@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -30,6 +31,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pi.studio.bench.LiveBenchColumn
 import app.pi.studio.bench.LiveBenchPlaces
 import app.pi.studio.bench.LocalLiveBenchPlaces
+import app.pi.studio.side.SideChatPane
+import app.pi.studio.side.SideChatSheet
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.genui.GenBlock
 import app.pi.ui.genui.GenSource
@@ -73,6 +76,9 @@ internal class StudioCanvasState {
         source = null
     }
 }
+
+/** What the slot beside the chat is showing. */
+private enum class Slot { Canvas, Side, Bench }
 
 /** The chat's canvas state, or null outside the chat screen. */
 internal val LocalStudioCanvas = staticCompositionLocalOf<StudioCanvasState?> { null }
@@ -199,6 +205,9 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
         canvas.expanded = null
     }
     val benchShown = wide.value && !bench.collapsed && bench.cards.isNotEmpty()
+    // The side chat takes the same slot and covers the bench until it is closed (openspec btw-side-chat D15).
+    val side = session.sideChat
+    LaunchedEffect(side.open) { if (side.open) places.reveal() }
     CompositionLocalProvider(
         LocalGenUiHost provides host,
         LocalStudioCanvas provides canvas,
@@ -211,7 +220,7 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
             Box(Modifier.weight(1f).fillMaxHeight()) { content() }
             val animate = remember { ValueAnimator.areAnimatorsEnabled() }
             AnimatedVisibility(
-                visible = wide.value && (view != null || benchShown),
+                visible = wide.value && (view != null || side.open || benchShown),
                 // Slide and fade only: resizing the pane every frame would re-measure the
                 // transcript every frame. The chat column changes width once.
                 enter = if (animate) {
@@ -223,12 +232,17 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
             ) {
                 val paneWidth = StudioCanvasLayout.paneWidthDp(widthDp)
                 // While the slot closes it keeps drawing what it showed last.
-                val showsBench = remember { booleanArrayOf(false) }
-                if (view != null) showsBench[0] = false else if (benchShown) showsBench[0] = true
-                if (showsBench[0]) LiveBenchColumn(session, places, paneWidth) else StudioCanvasPane(session, canvas, handoff, paneWidth)
+                val shows = remember { arrayOf(Slot.Canvas) }
+                if (view != null) shows[0] = Slot.Canvas else if (side.open) shows[0] = Slot.Side else if (benchShown) shows[0] = Slot.Bench
+                when (shows[0]) {
+                    Slot.Canvas -> StudioCanvasPane(session, canvas, handoff, paneWidth)
+                    Slot.Side -> SideChatPane(session, paneWidth)
+                    Slot.Bench -> LiveBenchColumn(session, places, paneWidth)
+                }
             }
         }
         if (!wide.value) StudioCanvasSheets(session, canvas, handoff, view)
+        if (!wide.value && view == null && side.open) SideChatSheet(session)
         canvas.board?.let { path ->
             app.pi.studio.board.BoardViewer(path, canSend = host.canReply, onSend = host::reply, onClose = { canvas.board = null })
         }

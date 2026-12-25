@@ -96,6 +96,7 @@ import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiType
+import app.pi.ui.components.piClickable
 import app.pi.ui.components.piPressScale
 import app.pi.ui.components.piSurface
 import app.pi.ui.components.piInteractiveSurface
@@ -111,6 +112,7 @@ import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
+import app.pi.ui.theme.contrastOn
 import java.util.Locale
 import androidx.compose.ui.platform.LocalView
 import app.pi.ui.components.PiTactile
@@ -193,6 +195,9 @@ internal fun Composer(
     folded: Boolean = false,
     stagedAttachmentCount: Int = 0,
     onExpand: () -> Unit = {},
+    /** The `/btw` pill (openspec btw-side-chat): null hides it, true lights it. */
+    sideChat: Boolean? = null,
+    onOpenSide: () -> Unit = {},
 ) {
     val palette = PiTheme.palette
     val haptic = LocalHapticFeedback.current
@@ -296,6 +301,7 @@ internal fun Composer(
                             )
                         }
                     }
+                    if (sideChat == true) ComposerSidePill(lit = true, onClick = onOpenSide)
                     if (streaming) {
                         val stopFoldedInteraction = remember { MutableInteractionSource() }
                         val stopDesc = tr("停止生成", "Stop generating")
@@ -439,6 +445,7 @@ internal fun Composer(
                 if (ideaMode != null) {
                     IdeaModeChip(on = ideaMode, onToggle = onToggleIdea, onInfo = onIdeaInfo)
                 }
+                if (sideChat != null) ComposerSidePill(lit = sideChat, onClick = onOpenSide)
                 if (extensionChip != null && onOpenExtensions != null) {
                     ComposerExtensionChip(
                         chip = extensionChip,
@@ -1105,6 +1112,38 @@ private fun ComposerExtensionChip(
                 )
             }
         }
+    }
+}
+
+/**
+ * The `/btw` pill (openspec btw-side-chat D14): the extension pill's surface. Lit, it is filled and carries a dot,
+ * because the side chat has answered something that was not on screen yet.
+ */
+@Composable
+private fun ComposerSidePill(lit: Boolean, onClick: () -> Unit) {
+    val palette = PiTheme.palette
+    val label = if (lit) tr("旁聊，有新回答", "Side chat, new answer") else tr("旁聊", "Side chat")
+    val fill = if (lit) palette.accent else lerp(palette.pageBg, palette.cardBg, 0.35f)
+    val ink = if (lit) palette.contrastOn(palette.accent) else palette.text
+    Row(
+        modifier = Modifier
+            .heightIn(min = 28.dp)
+            .piSurface(
+                depth = PiDepth.Flat,
+                shape = PiShapes.chip,
+                containerColor = fill,
+                borderColor = if (lit) palette.accent else palette.borderMuted.copy(alpha = 0.58f),
+                borderWidth = PiSpacing.hairlineThin,
+            )
+            .piClickable(role = Role.Button, pressedScale = PiMotion.pressScale, onClick = onClick)
+            .semantics { contentDescription = label }
+            .testTag(if (lit) "composer-side-lit" else "composer-side")
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (lit) Box(Modifier.size(6.5.dp).clip(CircleShape).background(ink))
+        Text(text = "/btw", style = PiType.monoSmall.copy(fontWeight = if (lit) FontWeight.SemiBold else FontWeight.Medium), color = ink, maxLines = 1)
     }
 }
 

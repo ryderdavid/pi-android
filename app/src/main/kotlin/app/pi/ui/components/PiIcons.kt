@@ -227,6 +227,7 @@ object PiIcons {
     val Flag: ImageVector get() = Lucide.Flag
     val Bookmark: ImageVector get() = Lucide.Bookmark
     val Pin: ImageVector get() = Lucide.Pin
+    val Reply: ImageVector get() = Lucide.CornerDownLeft
     val PinOff: ImageVector get() = Lucide.PinOff
     val Touch: ImageVector get() = Lucide.Hand
 
