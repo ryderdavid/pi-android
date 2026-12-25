@@ -68,7 +68,8 @@ private fun Modifier.bubble(owner: Boolean = false): Modifier = piSurface(
 
 /** One message of the agent or the owner, drawn part by part. */
 @Composable
-internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (AgentBlock, String, (AgentStore.AnswerResult) -> Unit) -> Unit, onOpenRakazo: () -> Unit) {
+internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (AgentBlock, String, (AgentStore.AnswerResult) -> Unit) -> Unit, onOpenRakazo: () -> Unit,
+    onOpenComputer: (() -> Unit)? = null) {
     Column(
         Modifier.fillMaxWidth().testTag("agent-message:" + message.id),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -82,7 +83,7 @@ internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (A
             "question" -> QuestionCard(message, block, busy, onAnswer)
             "approval" -> ApprovalCard(block, busy, onAnswer)
             "note" -> NoteLine(block)
-            else -> UnsupportedRow(block, onOpenRakazo)
+            else -> if (block.type == "computer" && onOpenComputer != null) ComputerCard(block, onOpenComputer) else UnsupportedRow(block, onOpenRakazo)
         } }
     }
 }
@@ -204,6 +205,18 @@ private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock
             color = if (block.state == "approved") palette.success else palette.muted,
         )
     }
+}
+
+/** What he needs the owner to do on his screen, and the way there (openspec agent-live-view). */
+@Composable
+private fun ComputerCard(block: AgentBlock, onOpen: () -> Unit) = Column(
+    Modifier.fillMaxWidth().bubble().padding(horizontal = 14.dp, vertical = 14.dp).testTag("agent-computer-card"), verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    Text(if (block.waiting) tr("他需要你操作他的电脑", "He needs you on his computer") else tr("他的电脑", "His computer"),
+        Modifier.semantics { heading() }, style = PiType.sectionTitle, color = MaterialTheme.colorScheme.onSurface)
+    if (block.label.isNotBlank()) SelectionContainer { Text(block.label, style = PiType.body, color = MaterialTheme.colorScheme.onSurface) }
+    if (block.waiting) PiPrimaryButton(tr("打开他的画面", "Open his screen"), onOpen, Modifier.fillMaxWidth().padding(top = 2.dp).testTag("agent-computer-open"))
+    else Text(tr("已不再等待你。", "No longer waiting for you."), style = PiType.chipLabel, color = PiTheme.palette.muted)
 }
 
 private fun noticeOf(result: AgentStore.AnswerResult): String? = when (result) {

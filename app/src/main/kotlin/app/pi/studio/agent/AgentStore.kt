@@ -69,6 +69,7 @@ internal object AgentStore {
         api = next
         if (next == null || other) {
             closeWatch()
+            computer?.close(); computer = null
             summary = null; view = null; history = AgentHistory(); writing = ""; page = null; heard = next != null
             if (next != null) restore()
         }
@@ -198,6 +199,30 @@ internal object AgentStore {
         view = view?.copy(messages = view!!.messages.with(), waiting = view!!.waiting.with())
     }
 
+    // -------------------------------------------------------------- his screen
+
+    private var computer: AgentComputer? = null
+    /** His screen on the Mac now attached, made when it is first looked at (openspec agent-live-view). */
+    fun computer(): AgentComputer? = computer ?: api?.let { AgentComputer(scope, MacComputer(it)) }?.also { computer = it }
+
+    private class MacComputer(private val to: StudioApi) : ComputerLink {
+        private suspend fun <T> ask(work: () -> T): T = withContext(Dispatchers.IO) {
+            try { work() }
+            catch (e: StudioHttpException) { if (e.status == 422) throw ComputerRefused() else throw e }
+            catch (e: IllegalArgumentException) { throw java.io.IOException("unreadable") }
+        }
+        private fun JsonObject.word(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
+        private fun read(o: JsonObject) = ComputerStatus(o.word("state").orEmpty(), o.word("screen") == "true", o.word("leaseId"))
+        private fun body(vararg fields: Pair<String, kotlinx.serialization.json.JsonElement?>) = JsonObject(fields.mapNotNull { (k, v) -> v?.let { k to it } }.toMap())
+        override suspend fun status() = ask { read(to.agentComputer()) }
+        override suspend fun wake() = ask { read(to.agentComputer("wake", body())) }
+        override suspend fun screen(lease: String?) = ask { to.agentComputer("screen", body("leaseId" to lease?.let(::JsonPrimitive))).word("url") }
+        override suspend fun take() = ask { to.agentComputer("take", body()).word("leaseId") ?: throw java.io.IOException("unreadable") }
+        override suspend fun keep(lease: String?, used: Boolean) { ask { to.agentComputer("keep", body("leaseId" to lease?.let(::JsonPrimitive), "used" to JsonPrimitive(used))) } }
+        override suspend fun give(lease: String?, run: String?, done: Boolean) { ask { to.agentComputer("give", body("leaseId" to lease?.let(::JsonPrimitive),
+            "answer" to run?.let { body("reason" to JsonPrimitive(if (done) "done" else "skipped"), "runId" to JsonPrimitive(it)) })) } }
+    }
+
     // -------------------------------------------------------------- cards
 
     var surfacesStarted = false; private set
@@ -305,6 +330,7 @@ internal object AgentStore {
     }
 
     internal fun resetForTest(context: Context?) {
+        computer?.close(); computer = null
         closeWatch(); api = null; app = context; viewers = 0
         summary = null; view = null; history = AgentHistory(); outbox = emptyList(); draft = ""; page = null; writing = ""; heard = true; answering = emptySet()
     }

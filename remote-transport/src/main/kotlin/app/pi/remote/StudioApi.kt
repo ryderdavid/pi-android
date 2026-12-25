@@ -131,6 +131,12 @@ class StudioApi internal constructor(
     fun agentSend(id: String, text: String): Long =
         agentPost("send", buildJsonObject { put("id",id); put("text",text) }).text("seq").toDouble().toLong()
     fun agentStop() { agentPost("stop", buildJsonObject { }) }
+    // His computer (openspec agent-live-view). 422: refused; asking again would not help.
+    fun agentComputer(): JsonObject = execute(request("api","v1","agent","computer"))
+    /** [call] is one of wake, screen, take, keep, give. Waking may build the computer again, which takes a while. */
+    fun agentComputer(call: String, body: JsonObject): JsonObject =
+        execute(request("api","v1","agent","computer",call).post(body.toString().toRequestBody("application/json".toMediaType())),
+            if (call == "wake") http.newBuilder().readTimeout(130, TimeUnit.SECONDS).build() else http)
     /** Deletes the conversation for good. */
     fun agentClear() { agentPost("clear", buildJsonObject { }) }
     /** `{accepted, message}`: whether this answer was applied, and the card as it is now. */
