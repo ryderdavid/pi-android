@@ -131,6 +131,8 @@ class StudioApi internal constructor(
     fun agentSend(id: String, text: String): Long =
         agentPost("send", buildJsonObject { put("id",id); put("text",text) }).text("seq").toDouble().toLong()
     fun agentStop() { agentPost("stop", buildJsonObject { }) }
+    /** Deletes the conversation for good. */
+    fun agentClear() { agentPost("clear", buildJsonObject { }) }
     /** `{accepted, message}`: whether this answer was applied, and the card as it is now. */
     fun agentAnswer(message: String, run: String, effect: String?, answer: String): JsonObject = agentPost("answer", buildJsonObject {
         put("messageId",message); put("runId",run); put("answer",answer); effect?.let { put("effectId",it) }

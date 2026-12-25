@@ -75,6 +75,8 @@ internal data class AgentView(
     val unread: Boolean = false, val unprompted: Boolean = false, val finishedLongAt: Long? = null, val stopping: Boolean = false,
     val messages: List<AgentMessage> = emptyList(), val waiting: List<AgentMessage> = emptyList(),
     val olderCursor: Long? = null, val artwork: String? = null,
+    /** Whether the Mac can clear the conversation. An older one does not say. */
+    val canClear: Boolean = false,
 )
 
 // ---- the agent's page. A row the Mac could not read is null and shown as unavailable.

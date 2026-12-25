@@ -185,6 +185,23 @@ test('every row of the page has a value', async () => {
   assert.ok(json.computer)
 })
 
+test('clearing deletes the conversation while he works and keeps what he knows', async () => {
+  const kept = async () => { const { json } = await api('/page'); return [json.checkIns, json.work, json.notes, json.files] }
+  const before = await kept(), { instructions } = await rakazo('bots/get', { botId })
+  await idle(); await say('keep working until i stop you')
+  await until('at work', async () => { const v = await view(); return v.mood === 'working' && /still working/i.test(v.activity ?? '') })
+  assert.equal((await api('/clear', {})).status, 200)
+  const v = await idle()
+  assert.deepEqual([v.messages, v.olderCursor, v.mood], [[], null, 'idle'])
+  assert.equal((await rakazo('threads/messages', { botId })).messages.length, 0)
+  assert.equal((await rakazo('runs/list', { filter: 'active' })).runs.length, 0)
+  assert.deepEqual(await kept(), before)
+  assert.equal((await rakazo('bots/get', { botId })).instructions, instructions)
+  await say('hello afresh')
+  await until('reply', async () => (await blocks()).some((b: any) => b.kind === 'text' && b.m.role === 'agent' && b.text.includes('hello afresh')))
+  assert.equal((await blocks()).filter((b: any) => b.m.role === 'user').length, 1)
+})
+
 test('a session ended in Rakazo needs a new sign-in', async () => {
   const out = await fetch(url + '/api/auth/sign-out', { method: 'POST', headers: { authorization: 'Bearer ' + token, origin: url, 'content-type': 'application/json' }, body: '{}' })
   assert.equal(out.status, 200)

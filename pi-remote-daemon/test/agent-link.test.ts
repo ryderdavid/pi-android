@@ -197,6 +197,36 @@ test('stopping ends the run and leaves a line that survives a restart', async t 
   assert.equal((await stopped()).length, 0)
 })
 
+test('clearing deletes the conversation in Rakazo, also while he works, and nothing of it comes back', async t => {
+  const s = await lab(t)
+  const phone = s.watch('agent')
+  assert.equal((await s.live()).canClear, true)
+  const failed = s.rakazo.run(); s.rakazo.text('user', 'fail', failed.id); s.rakazo.end(failed, 'failed', 'No model')
+  await s.until('failed', async () => (await s.view()).mood === 'failed')
+  assert.equal((await s.api('agent/clear', {})).status, 200)
+  assert.deepEqual([(await s.view()).messages, (await s.view()).mood], [[], 'idle'], 'an old failure is gone too')
+  const r = s.rakazo.run(); s.rakazo.text('user', 'keep going', r.id)
+  await s.until('working', async () => (await s.view()).mood === 'working')
+  assert.equal((await s.api('agent/clear', {})).status, 200)
+  assert.equal(r.status, 'cancelled')
+  assert.equal(phone.findLast(f => f.kind === 'agent').messages.length, 0, 'the phone is told')
+  assert.equal((await s.api('agent/clear', {})).status, 200, 'again is harmless')
+  await s.api('agent/send', { id: 'afresh-0001', text: 'afresh' })
+  await s.until('afresh', async () => (await s.texts()).length === 1)
+  await s.restart(); await s.live()
+  assert.deepEqual((await s.view()).messages.map((m: any) => m.blocks[0].note ?? m.blocks[0].text), ['afresh'])
+})
+
+test('a conversation that could not be cleared is kept', async t => {
+  const s = await lab(t, { before: r => { r.text('bot', 'still here') } })
+  await s.live()
+  s.rakazo.broken.add('threads/clear')
+  assert.deepEqual([(await s.api('agent/clear', {})).status, await s.texts()], [503, ['still here']])
+  s.rakazo.down = true; s.rakazo.cut()
+  assert.equal((await s.api('agent/clear', {})).status, 503)
+  assert.deepEqual(await s.texts(), ['still here'])
+})
+
 test('a choice is recorded once', async t => {
   const s = await lab(t)
   await s.live()
