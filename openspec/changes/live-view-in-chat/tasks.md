@@ -1,4 +1,4 @@
 - [x] 1.1 Daemon: `driving` (D1) and the instructions (D6), with tests for working, waiting, finished, another run and a restart, and a contract test.
 - [x] 1.2 App: the row (D2 to D8) in both languages, with unit and instrumented tests. The real stream was proven with `agent-live-view`; the owner's agent is not given work for a test.
 - [x] 1.3 All checks, documentation, push and CI.
-- [ ] 1.4 Roll out and install on the Fold8 with the owner's approval, and renew the sign-off of `agent-live-view`.
+- [x] 1.4 Roll out and install on the Fold8 with the owner's approval, and renew the sign-off of `agent-live-view`.

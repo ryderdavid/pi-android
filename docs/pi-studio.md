@@ -453,3 +453,7 @@ The Pi package `pi-sign-off` (`~/Code/pi-studio-extensions/packages/pi-sign-off`
 ### Release agent-live-view (2026-12-25)
 
 `com.pi.remote-daemon.roll68` on 4218 runs `releases/411526621917`. Backup: `config.before68.json`. Build 85 (0.4.3-studio.63, target 36) is on the Fold8 over build 84 with its data kept. The agent's screen opens in the app, with control and his requests for help (openspec `agent-live-view`).
+
+### Release live-view-in-chat (2026-12-25)
+
+`com.pi.remote-daemon.roll69` on 4219 runs `releases/9cfc8222baf3`. Backup: `config.before69.json`. Build 87 (0.4.3-studio.65, target 36) is on the Fold8 over build 85 with its data kept; build 86 was never installed. While the agent uses his screen, a slim row above the message box shows it live and unfolds (openspec `live-view-in-chat`).
