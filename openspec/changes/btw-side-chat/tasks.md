@@ -1,10 +1,10 @@
 ## 1. Host
 
-- [ ] 1.1 Side session: read-only tools, conversation as text, thread stored in the chat file, unread, stop, start over
-- [ ] 1.2 Pins: create, edit, undo, list, and picking a project when there is no board
-- [ ] 1.3 Summary for bringing back
-- [ ] 1.4 Daemon: a working side chat is not idle
-- [ ] 1.5 Tests against the real SDK and a real `bd`; protocol document; bundle
+- [x] 1.1 Side session: read-only tools, conversation as text, thread stored in the chat file, unread, stop, start over
+- [x] 1.2 Pins: create, edit, undo, list, and picking a project when there is no board
+- [x] 1.3 Summary for bringing back
+- [x] 1.4 Daemon: a working side chat is not idle
+- [x] 1.5 Tests against the real SDK and a real `bd`; protocol document; bundle
 
 ## 2. App
 

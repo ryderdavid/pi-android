@@ -682,6 +682,7 @@ export class Controller {
     this.extensionsBound = false;
     this.ui.reset();
     this.clearToolRenderCache?.();
+    this.onSideRebind?.();
     this.footerData?.setCwd?.(this.cwd);
     this.syncFooterProviders();
     hub.bumpEpoch();

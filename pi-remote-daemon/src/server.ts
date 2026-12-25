@@ -325,7 +325,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   /** Starts a session process, making room by ending the longest-idle unattached one when at the cap. */
   const start=(workspaceId:string,cwd:string)=>{
     if(sessions.size>=config.maxConcurrentSessions){
-      const spare=[...sessions.values()].filter(s=>!s.socket&&!s.running&&!s.terminals.size&&!s.frozen)
+      const spare=[...sessions.values()].filter(s=>!s.socket&&!s.running&&!s.side&&!s.terminals.size&&!s.frozen)
         .sort((a,b)=>a.lastActivity-b.lastActivity)[0]
       if(!spare)throw fail(429)
       spare.stop(); sessions.delete(spare.id)
@@ -631,7 +631,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const commit=await code.prepare(next)
     if(expected!==config.codeRoot||changingScratch||scratch!==chatFolders.get(config))throw fail(409)
     for(const session of sessions.values()){
-      if(session.running||session.terminals.size||session.frozen)throw fail(409)
+      if(session.running||session.side||session.terminals.size||session.frozen)throw fail(409)
     }
     commit()
     rootGeneration++

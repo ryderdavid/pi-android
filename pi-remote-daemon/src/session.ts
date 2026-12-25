@@ -108,6 +108,8 @@ export class Session {
   opening=0
   /** True from `agent_start` until `agent_end` / `agent_settled`. The daemon spawned the host, so it saw every turn. */
   running=false
+  /** The side chat is answering (openspec btw-side-chat D13). It is not a turn, but ending the host would end it. */
+  side=false
   /** Last frame in either direction, for the idle check before a handover. */
   lastActivity=Date.now()
   /** While a handover is in progress, client frames wait here instead of reaching the host. */
@@ -191,6 +193,7 @@ export class Session {
       if (named !== undefined) this.sessionName = named || null
     }
     if (idea === 'on' || idea === 'off') this.ideaOn = idea === 'on'
+    if (name === 'side') this.side = data?.running === true
     if (name === 'agent') {
       if (data?.type === 'agent_start') this.running = true
       else if (data?.type === 'agent_end' || data?.type === 'agent_settled') this.running = false
@@ -202,9 +205,9 @@ export class Session {
       }
     }
   }
-  /** Idle enough to hand over: no turn, no terminal, and nothing moving for [quietMs]. */
+  /** Idle enough to hand over: no turn, no side answer, no terminal, and nothing moving for [quietMs]. */
   idle(quietMs:number, now=Date.now()) {
-    return !this.closed && !this.running && this.terminals.size===0 && now-this.lastActivity>=quietMs
+    return !this.closed && !this.running && !this.side && this.terminals.size===0 && now-this.lastActivity>=quietMs
   }
   /** One host command issued by the daemon itself (`daemon:` IDs never reach a client). */
   request(cmd:string, args:object, timeoutMs=15000) {
