@@ -2,4 +2,4 @@
 - [x] 1.2 App: the `SignOff` card and `PiVerdictToggle` (D1, D2), in the catalog on both sides and in both languages, with unit tests and instrumented tests on the A35: mixed answers, leaving and coming back after the process ended, largest text, TalkBack labels.
 - [x] 1.3 App: the count in the sessions list and one notification for each hold (D4, D5), with tests.
 - [x] 1.4 Compare the card and the list with the board on the A35, in light and dark. Run all checks, push and verify CI.
-- [ ] 1.5 With the owner's approval, roll out the daemon and install the app on the Fold8. Use the first sign-off for this change itself.
+- [x] 1.5 With the owner's approval, roll out the daemon and install the app on the Fold8. Use the first sign-off for this change itself.

@@ -427,3 +427,9 @@ Build 81 (0.4.3-studio.59, target 36) is on the Fold8 over build 79 with its dat
 ### Release 1083fe48 rollout (2026-12-25)
 
 `com.pi.remote-daemon.roll64` on 4214 runs `releases/1083fe48115d`, the first daemon behind Studio Launcher. Eight idle chats moved within a minute and macOS attributes all of their processes to the launcher. roll49 to roll62 were empty and are retired. The login agent's plist starts through the launcher too; it takes effect at the next login. Backup: `config.before64.json`.
+
+### Release sign-off (2026-12-25)
+
+The Pi package `pi-sign-off` (`~/Code/pi-studio-extensions/packages/pi-sign-off`) gives the owner a checklist after an install or deploy. The app draws it as the `SignOff` card, and the chat stays under "Needs attention" with "N to check" until it is settled (openspec `add-sign-off-card`). Packages can use the same reminder: emit `attention:hold {id, count, text}` and `attention:release {id}` on Pi's event bus.
+
+`com.pi.remote-daemon.roll65` on 4215 runs `releases/8b2fd9d19815`. Backup: `config.before65.json`. Build 82 (0.4.3-studio.60, target 36) is on the Fold8 over build 81 with its data kept. It also holds the short model names of `40b94235`. The package is in `~/.pi/agent/settings.json` (before: `settings.json.before-sign-off`). A chat has the tool once its process starts after that. To check the live service, don't open the workspace `knowledge` through the API: it continues the last Scratch chat.

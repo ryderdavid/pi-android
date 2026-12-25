@@ -1,4 +1,6 @@
-import { A2UI_COMPONENTS } from './a2ui-catalog.ts'
+import { A2UI_COMPONENTS, AGENT_COMPONENTS, PACKAGE_COMPONENTS } from './a2ui-catalog.ts'
+
+const DRAWN=new Set([...A2UI_COMPONENTS,...AGENT_COMPONENTS,...PACKAGE_COMPONENTS])
 
 export interface IdeaBucketMetrics {
   turns: number
@@ -42,7 +44,7 @@ function countComponents(line: string, counts: Record<string, number>) {
     if (!Array.isArray(op?.components)) continue
     for (const item of op.components) {
       const name = typeof item?.component === 'string' ? item.component.replace(/^pi\./, '') : ''
-      increment(counts, A2UI_COMPONENTS.includes(name) ? name : basic.has(name) ? 'basic' : 'invalid')
+      increment(counts, DRAWN.has(name) ? name : basic.has(name) ? 'basic' : 'invalid')
     }
   }
 }
