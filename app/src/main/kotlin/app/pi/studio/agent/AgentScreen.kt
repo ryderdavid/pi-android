@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -49,7 +48,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -63,6 +64,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.studio.attention.StudioAttention
@@ -205,7 +208,7 @@ private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, fo
             .collectLatest { if (it) AgentStore.loadOlder() }
     }
     val small = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val top = if (small) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp else headerHeight() + 24.dp
+    val top = if (small) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 70.dp else headerHeight() + 24.dp
     LazyColumn(
         modifier.fillMaxWidth().testTag("agent-feed"), state = state, reverseLayout = true,
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = top, bottom = 12.dp),
@@ -246,10 +249,7 @@ private fun Header(name: String, view: AgentView?, page: Boolean, canOpenPage: B
                 onClickLabel = if (page) tr("返回对话", "Back to chat") else tr("打开${name}的页面", "Open $name’s page"), onClick = onPage).testTag("agent-who")
             val dimmed = plate.tone == AgentPlate.Tone.Trouble
             if (small) Box(who, contentAlignment = Alignment.TopCenter) {
-                Row(press, verticalAlignment = Alignment.CenterVertically) {
-                    AgentCharacter(pose, scale = 0.8f, disc = AgentArtwork.sprite == null, dimmed = dimmed)
-                    NamePlate(plate, Modifier.offset(x = (-8).dp).weight(1f, fill = false))
-                }
+                AgentPill(plate, pose, dimmed, press)
             } else Box(who, contentAlignment = Alignment.TopCenter) {
                 Column(press, horizontalAlignment = Alignment.CenterHorizontally) {
                     // He stands on his plate, so the plate starts a little above his feet.
@@ -266,13 +266,37 @@ private fun Header(name: String, view: AgentView?, page: Boolean, canOpenPage: B
     }
 }
 
+/** The small header (openspec agent-pill-alignment): he stands in his plate, as he does on the Sessions dock. */
 @Composable
-private fun NamePlate(plate: AgentPlate, modifier: Modifier) {
+internal fun AgentPill(plate: AgentPlate, pose: AgentPose, dimmed: Boolean, modifier: Modifier = Modifier) {
+    Layout(modifier = modifier, content = {
+        NamePlate(plate, Modifier, height = PILL, start = 48.dp)
+        AgentCharacter(pose, scale = 0.5f, disc = false, dimmed = dimmed, stand = PILL_STAND)
+    }) { (name, him), constraints ->
+        val pill = name.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val body = him.measure(Constraints())
+        // As tall as the round buttons beside it, so that both have the same centre line.
+        val height = maxOf(pill.height, 48.dp.roundToPx())
+        val lower = (height + pill.height) / 2
+        layout(pill.width, height) {
+            pill.place(0, lower - pill.height)
+            val grown = pill.height / PILL.toPx()
+            val middle = 28.dp.roundToPx() - body.width / 2
+            if (AgentArtwork.sprite == null) body.place(middle, (height - body.height) / 2)
+            else body.placeWithLayer(middle, lower - body.height) { transformOrigin = TransformOrigin(0.5f, 1f); scaleX = grown; scaleY = grown }
+        }
+    }
+}
+private val PILL = 40.dp
+private val PILL_STAND = 46.dp
+
+@Composable
+private fun NamePlate(plate: AgentPlate, modifier: Modifier, height: Dp = 32.dp, start: Dp = 14.dp) {
     val palette = PiTheme.palette
     val busy = plate.tone == AgentPlate.Tone.Busy
     Box(
         modifier.piFloatingCapsule(shape = PiShapes.chip, lifted = true, borderColor = palette.accent.takeIf { busy })
-            .heightIn(min = 32.dp).padding(horizontal = 14.dp, vertical = 4.dp).testTag("agent-plate").semantics { liveRegion = LiveRegionMode.Polite },
+            .heightIn(min = height).padding(start = start, end = if (start > 14.dp) 18.dp else 14.dp, top = 4.dp, bottom = 4.dp).testTag("agent-plate").semantics { liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.Center,
     ) {
         Text(plate.text, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -284,7 +308,7 @@ private fun NamePlate(plate: AgentPlate, modifier: Modifier) {
 @Composable
 private fun RoundButton(icon: ImageVector?, label: String, dot: Boolean = false, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Box(Modifier.size(48.dp).piClickable(role = Role.Button, haptic = PiHaptic.Tick, indication = null, pressedScale = PiMotion.pressScale, onClick = onClick)
+    Box(Modifier.size(48.dp).testTag("agent-round-button").piClickable(role = Role.Button, haptic = PiHaptic.Tick, indication = null, pressedScale = PiMotion.pressScale, onClick = onClick)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         Box(Modifier.size(PiSpacing.chatTopBarAction).piFloatingCapsule(shape = CircleShape, lifted = false), contentAlignment = Alignment.Center) {
             // The Sessions glyph is the same as in every other chat.

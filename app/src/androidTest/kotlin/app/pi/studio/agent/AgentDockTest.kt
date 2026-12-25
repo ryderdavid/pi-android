@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -108,6 +109,36 @@ class AgentDockTest {
         rule.waitForIdle()
         rule.onAllNodesWithTag("agent-session").assertCountEquals(0)
         rule.onNodeWithTag("sessions-search").assertExists()
+    }
+
+    /** openspec agent-pill-alignment. */
+    @Test fun inTheSmallHeaderHeStandsInThePill() {
+        var large by mutableStateOf(false)
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, if (large) 1.6f else 1f)) {
+                PiTheme(dark = true) {
+                    Box(Modifier.width(300.dp).testTag("page").background(MaterialTheme.colorScheme.background).padding(24.dp)) {
+                        AgentPill(AgentPlate("Test Agent", AgentPlate.Tone.Name), AgentPose.Idle, dimmed = false, Modifier.testTag("pill"))
+                    }
+                }
+            }
+        }
+        rule.waitUntil(5_000) { AgentArtwork.sprite != null }
+        for (size in listOf(false, true)) {
+            large = size
+            rule.waitForIdle()
+            val image = rule.onNodeWithTag("page").captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+            File(File(context.filesDir, "agent-dock").apply { mkdirs() }, "pill-$size.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val density = rule.density.density
+            val his = (0 until image.height).filter { y -> image.getPixel((56 * density).toInt(), y).let { Color.red(it) > 200 && Color.green(it) < 60 } }
+            val plate = rule.onNodeWithTag("agent-plate", useUnmergedTree = true).getBoundsInRoot()
+            val row = rule.onNodeWithTag("pill", useUnmergedTree = true).getBoundsInRoot()
+            assertEquals("level with the button", (row.top + row.bottom).value / 2, (plate.top + plate.bottom).value / 2, 0.5f)
+            assertTrue("full touch target", row.bottom - row.top >= 48.dp)
+            // The tag is inside the plate's 4 dp of padding.
+            assertEquals("feet on the edge", plate.bottom.value + 4f, (his.last() + 1) / density, 1f)
+            assertTrue("head above it", plate.top.value - 4f - his.first() / density in 5f..9f)
+        }
     }
 
     /** How far his head is above the dock, in dp. */

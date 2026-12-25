@@ -407,6 +407,19 @@ class AgentLiveTest {
         } finally { window("reset") }
     }
 
+    /** openspec agent-pill-alignment. */
+    @Test fun whileWritingHisPillIsLevelWithTheSessionsButton() {
+        fun middle(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot.center.y
+        lab("greet"); open(); until("message") { says("A seat opened up") }
+        shot("agent-header-large")
+        input().performClick()
+        until("level") { kotlin.math.abs(middle("agent-plate") - middle("agent-round-button")) <= 2f }
+        shot("agent-header-small")
+        lab("work"); until("busy") { plate() != "Test Agent" }; shot("agent-header-busy")
+        assertTrue(kotlin.math.abs(middle("agent-plate") - middle("agent-round-button")) <= 2f)
+        lab("finish"); hideKeyboard()
+    }
+
     /** openspec agent-in-sessions-dock: he is within reach, and makes room while the owner searches. */
     @Test fun heStandsOnTheDockAndMakesRoomForSearching() {
         lab("greet"); sessions()
