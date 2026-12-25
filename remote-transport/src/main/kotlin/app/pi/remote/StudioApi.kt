@@ -156,6 +156,8 @@ class StudioApi internal constructor(
     fun plan(workspace: String): JsonObject = execute(request("api","v1","workspaces",workspace,"plan"))
     /** `{chats}`: per change with open tasks, the chats that worked on it. 404 from a daemon without the route. */
     fun specChats(workspace: String): JsonObject = execute(request("api","v1","workspaces",workspace,"spec-chats"))
+    /** `{chats}`: the change and bead each chat is on, by conversation file. 404 from a daemon without the route. */
+    fun work(): JsonObject = execute(request("api","v1","work"))
     /** `{run}`: the newest Gradle test task the session started, or null. */
     fun tests(session: String): JsonObject = execute(request("api","v1","sessions",session,"tests"))
     fun branch(workspace: String) = execute(request("api","v1","workspaces",workspace,"branch")).text("branch")

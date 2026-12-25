@@ -71,18 +71,21 @@ try {
   sh('bd', 'close', add('task', 'share-sheet §1 Share an article'))
   add('bug', 'Bookmarks lose their order after a sync', '--priority=1')
   add('feature', 'Let the reading width follow the text size')
+  // Claimed beads (openspec show-session-work): one by a saved chat below, one by nobody known.
+  issues.held = add('bug', 'Bookmarks open at the wrong place', '--priority=2')
+  for (const id of [issues.held, add('task', 'Sort highlights by page')]) sh('bd', 'update', id, '--claim')
   sh('/usr/bin/git', 'add', '-A')
   sh('/usr/bin/git', '-c', 'user.name=Lab', '-c', 'user.email=lab@localhost', '-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'Reader')
 } catch (error) { console.error('The lab has no Beads board:', String(error).slice(0, 200)) }
 
 // Saved chats that worked on the changes (openspec bench-jump-and-gutter): an open one, and one that is archived.
-const saved = async (id: string, name: string, change: string, daysAgo: number) => {
+const saved = async (id: string, name: string, change: string, daysAgo: number, command?: string) => {
   const at = new Date(Date.now() - daysAgo * 86400000).toISOString()
   const entry = (n: number, message: object) => ({ type: 'message', id: id.slice(0, 7) + n, parentId: n ? id.slice(0, 7) + (n - 1) : null, timestamp: at, message: { timestamp: Date.parse(at), ...message } })
   const usage = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }
   const lines = [{ type: 'session', version: 3, id, timestamp: at, cwd: reader },
     entry(0, { role: 'user', content: [{ type: 'text', text: 'Work on ' + change }] }),
-    entry(1, { role: 'assistant', api: 'openai-completions', provider: 'lab', model: 'general', usage, stopReason: 'toolUse', content: [{ type: 'toolCall', id: 'c1', name: 'edit', arguments: { path: `openspec/changes/${change}/tasks.md`, edits: [] } }] }),
+    entry(1, { role: 'assistant', api: 'openai-completions', provider: 'lab', model: 'general', usage, stopReason: 'toolUse', content: [{ type: 'toolCall', id: 'c1', ...(command ? { name: 'bash', arguments: { command } } : { name: 'edit', arguments: { path: `openspec/changes/${change}/tasks.md`, edits: [] } }) }] }),
     entry(2, { role: 'toolResult', toolCallId: 'c1', toolName: 'edit', isError: false, content: [{ type: 'text', text: 'ok' }] }),
     entry(3, { role: 'assistant', api: 'openai-completions', provider: 'lab', model: 'general', usage, stopReason: 'stop', content: [{ type: 'text', text: `This is the earlier chat about ${change}.` }] }),
     { type: 'session_info', id: id.slice(0, 7) + 'n', parentId: id.slice(0, 7) + '3', timestamp: at, name }]
@@ -91,6 +94,7 @@ const saved = async (id: string, name: string, change: string, daysAgo: number) 
 }
 await saved('01a2a000-0000-7000-8000-00000000000a', 'Search index and first results', 'offline-search', 2)
 await saved('01a2a000-0000-7000-8000-00000000000b', 'Share button', 'share-sheet', 5)
+await saved('01a2a000-0000-7000-8000-00000000000c', 'Bookmark positions', 'bookmarks', 0, `bd update ${issues.held ?? 'demo-0'} --claim`)
 await writeFile(join(agentDir, 'studio-library.json'), JSON.stringify({ v: 1, revision: 1, sessions: { '01a2a000-0000-7000-8000-00000000000b': { at: Date.now() - 1000 } }, projects: {}, pins: [], policy: null, applied: [] }))
 
 /** Tool calls a word sets off, one after another, then the answer. */

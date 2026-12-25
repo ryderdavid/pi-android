@@ -167,7 +167,7 @@ internal object LiveBench {
         val cards = buildList {
             if (change != null) add(BenchCard.Change(change.name))
             chosen.forEach { add(BenchCard.Surface(it.id)) }
-            if (change == null && facts.lookedAtPlan && plan != null && (plan.changes.any { it.inProgress } || plan.ready.isNotEmpty())) add(BenchCard.Next)
+            if (change == null && facts.lookedAtPlan && plan != null && (plan.changes.any { it.inProgress } || plan.ready.isNotEmpty() || plan.claimed.isNotEmpty())) add(BenchCard.Next)
             if (facts.files.isNotEmpty()) add(BenchCard.Files)
             if (facts.pages.size >= MIN_PAGES) add(BenchCard.Pages)
         }
@@ -207,6 +207,7 @@ internal object LiveBench {
             BenchCard.Next -> plan?.let { p ->
                 val open = p.changes.count { it.inProgress }
                 if (open > 0) add(tr("规范: $open 个进行中", "specs: $open open"))
+                if (p.claimed.isNotEmpty()) add(tr("处理中: ${p.claimed.size}", "claimed: ${p.claimed.size}"))
                 if (p.readyTotal > 0) add(tr("可开始: ${p.readyTotal}", "ready: ${p.readyTotal}"))
             }
             BenchCard.Running -> {

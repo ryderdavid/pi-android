@@ -280,6 +280,14 @@ fun SessionsScreen(
     // Shared with Settings → Messages so `Manage archived (N)` matches this drawer (SessionArchiveSource.kt).
     val studioIndex = rememberStudioWorkspaceIndex(studio)
     val liveRunningFiles = rememberLiveRunningFiles(studio, uniqueRows.size)
+    // What each chat is on. Composed only while the drawer is open.
+    LaunchedEffect(studio) {
+        while (true) {
+            app.pi.studio.StudioWork.refresh(studio?.api)
+            if (studio == null) break
+            kotlinx.coroutines.delay(20_000)
+        }
+    }
     // Running Studio sessions, by drawer key, so auto-archive never hides a reply in flight.
     val runningSessionKeys = remember(uniqueRows, liveRunningFiles) {
         runningSessionKeysOf(uniqueRows, liveRunningFiles, session::guestSessionPath)
@@ -1485,6 +1493,7 @@ internal fun DrawerSessionRow(
     note: String? = null,
     attention: AttentionKind? = StudioAttention.shown.firstOrNull { it.id == sessionRecordKey(summary.file.path) }?.kind,
     left: Int? = StudioAttention.shown.firstOrNull { it.id == sessionRecordKey(summary.file.path) }?.left,
+    work: app.pi.studio.ChatWork? = app.pi.studio.StudioWork.byChat[sessionRecordKey(summary.file.path)],
 ) {
     val zh = PiLocale.isZh
     val closesCard = position == PiCardGroupPosition.Bottom || position == PiCardGroupPosition.Single
@@ -1528,6 +1537,7 @@ internal fun DrawerSessionRow(
             tree = if (tree) SlimRowTree(summary.depth, summary.isLast, summary.ancestorContinues) else null,
             detail = if (showPath) summary.pathShort else null,
             note = note,
+            work = work,
         )
     }
 }

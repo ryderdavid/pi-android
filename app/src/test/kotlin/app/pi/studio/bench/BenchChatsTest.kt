@@ -42,6 +42,23 @@ class BenchChatsTest {
         assertTrue(parsed.getValue("fix-dock").isEmpty())
     }
 
+    // openspec show-session-work D5.
+    @Test fun `a running chat that moved on is not working on this now, and is not named as another chat on it`() {
+        val moved = newest.copy(current = false)
+        assertEquals(SpecJump.Open(moved, false), jump(listOf(moved), running = setOf("aaaaaaaa")))
+        assertEquals(older, BenchChats.alsoOn(listOf(moved, older), null) { false })
+        assertEquals(null, BenchChats.alsoOn(listOf(newest, older), "aaaaaaaa") { it.key == "bbbbbbbb" })
+    }
+
+    @Test fun `claims name one chat per bead, and are unknown from an older Mac service`() {
+        val chat = """{"file":"/s/2026-01-01T00-00-00-000Z_aaaaaaaa.jsonl","workspaceId":"repo:reader","current":false}"""
+        fun claims(json: String) = BenchChats.claims(Json.parseToJsonElement(json).jsonObject)
+        val read = claims("""{"chats":{},"claims":{"demo-1":$chat,"demo-2":{}}}""")!!
+        assertEquals(setOf("demo-1"), read.keys)
+        assertFalse(read.getValue("demo-1").current)
+        assertEquals(null, claims("""{"chats":{}}"""))
+    }
+
     @Test fun `only the healthy Beads status is quiet`() {
         assertTrue(isQuietStatus("beads", "\u001b[2mbeads: enabled\u001b[0m"))
         assertFalse(isQuietStatus("beads", "beads: init needed"))

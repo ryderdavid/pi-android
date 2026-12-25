@@ -112,6 +112,17 @@ class LiveBenchTest {
         assertTrue(wanted(facts(bash("bd ready")), p = null).isEmpty())
     }
 
+    // openspec show-session-work D5.
+    @Test fun `a claimed bead is listed under its open change, else alone`() {
+        val p = BenchPlan.parse(Json.parseToJsonElement("""{"openspec":true,"beads":true,"changes":[
+          {"name":"add-store","completedTasks":0,"totalTasks":1,"issues":["demo-1"]},{"name":"done","completedTasks":1,"totalTasks":1,"issues":["demo-2"]}],
+          "claimed":[{"id":"demo-1","title":"a","status":"in_progress","claimedAt":5},{"id":"demo-2","title":"b","status":"in_progress"}]}""").jsonObject)!!
+        assertEquals(listOf("add-store", null, null), listOf("demo-1", "demo-2", "demo-3").map(p::openChangeOf))
+        assertEquals(listOf(5L, null), p.claimed.map { it.claimedAt })
+        assertEquals(listOf(BenchCard.Next), wanted(facts(bash("bd list")), p.copy(changes = emptyList())))
+        assertTrue(plan.claimed.isEmpty())
+    }
+
     @Test fun `open questions and live surfaces move, display and answered ones stay`() {
         val s = listOf(BenchSurface("old", question = true, live = false, latest = false), BenchSurface("steps", false, true, false),
             BenchSurface("shown", false, false, true), BenchSurface("ask", true, false, true))

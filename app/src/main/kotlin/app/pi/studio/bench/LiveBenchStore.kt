@@ -49,6 +49,11 @@ internal class LiveBenchStore(private val vm: PiSessionViewModel) {
     /** The chats that worked on each change, or null while unknown. */
     var chats by mutableStateOf<Map<String, List<SpecChat>>?>(null)
         private set
+    /** The chat that holds each claimed bead, or null while unknown. */
+    var claims by mutableStateOf<Map<String, SpecChat>?>(null)
+        private set
+    /** The project the plan is of, as the app names it. */
+    val project: String? get() = transport?.let { app.pi.studio.projectLabel(it.workspace) }
     /** Record keys of the chats Pi is working in now. */
     var runningChats by mutableStateOf<Set<String>>(emptySet())
         private set
@@ -144,6 +149,7 @@ internal class LiveBenchStore(private val vm: PiSessionViewModel) {
         if (!moved) return
         plan = null
         chats = null
+        claims = null
         pinned = emptySet()
         later = null
         cards = emptyList()
@@ -232,16 +238,30 @@ internal class LiveBenchStore(private val vm: PiSessionViewModel) {
         }
     }
 
-    /** Reads which chats worked on the changes on show. Called when their list appears or the plan changes. */
-    suspend fun readChats() {
-        val mac = transport ?: return
+    /**
+     * Reads which chats worked on the changes on show, when their list appears or the plan changes. A read lost to
+     * a reconnect is asked again, since nothing else would.
+     */
+    suspend fun followChats() {
+        var pause = 1_000L
+        while (!readChats()) {
+            delay(pause)
+            pause = (pause * 2).coerceAtMost(30_000L)
+        }
+    }
+
+    private suspend fun readChats(): Boolean {
+        val mac = transport ?: return false
         val (found, live) = withContext(Dispatchers.IO) {
-            runCatching { BenchChats.parse(mac.api.specChats(mac.workspace)) }.getOrNull() to
+            runCatching { mac.api.specChats(mac.workspace).let { BenchChats.parse(it) to BenchChats.claims(it) } }
+                .onFailure { android.util.Log.i("PiStudio", "spec chats failed: " + it.javaClass.simpleName) } to
                 runCatching { mac.api.liveSessions() }.getOrNull().orEmpty()
         }
-        if (transport !== mac) return
-        if (found != null) chats = found
+        if (transport !== mac) return false
+        found.getOrNull()?.let { chats = it.first; claims = it.second }
         runningChats = live.filter { it.running }.mapNotNullTo(HashSet()) { s -> s.sessionFile?.let { sessionRecordKey(it) } }
+        // An older Mac service has no such route, and never will while it runs.
+        return found.isSuccess || (found.exceptionOrNull() as? StudioHttpException)?.status == 404
     }
 
     private fun followTests() {
