@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "title": "Short model names in the message box",
+  "brief": "The owner writes on a Fold8 and its narrow cover. The model pill should take as little of the message box's top row as possible: one small provider icon and a short model name such as Opus 5.6, still telling apart every model in the list.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/screens/ChatComposer.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/chat/ChatSheets.kt",
+    "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt",
+    "design/boards/side-chat/a/theme.css"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Icon and short name",
+      "idea": "The provider becomes one small single-colour icon and the model keeps only the words that identify it."
+    },
+    {
+      "id": "b",
+      "name": "Tightest",
+      "idea": "Also drops the arrow, and the family name when the icon already says it: 6.2 Astra beside the OpenAI icon."
+    }
+  ],
+  "screens": [
+    {
+      "id": "new",
+      "title": "1. New chat",
+      "device": {
+        "width": 447,
+        "height": 707
+      }
+    },
+    {
+      "id": "compare",
+      "title": "2. Today and new, real size",
+      "device": {
+        "width": 447,
+        "height": 707
+      }
+    },
+    {
+      "id": "cover",
+      "title": "3. Narrow screen, local model",
+      "device": {
+        "width": 360,
+        "height": 707
+      }
+    },
+    {
+      "id": "picker",
+      "title": "4. Choosing a model",
+      "device": {
+        "width": 447,
+        "height": 707
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "icon",
+      "label": "Icon size",
+      "var": "--pi",
+      "min": 11,
+      "max": 18,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "gap",
+      "label": "Icon to name",
+      "var": "--pg",
+      "min": 3,
+      "max": 9,
+      "step": 1,
+      "unit": "px"
+    }
+  ]
+}
