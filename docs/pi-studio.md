@@ -126,6 +126,8 @@ After a deploy, the new daemon moves each session off the earlier daemons when i
 
 Rollback: `tailscale serve --bg --https=8455 http://127.0.0.1:<previous port>`, restore `config.beforeN.json`, and `launchctl bootout gui/$UID/com.pi.remote-daemon.rollN`. Sessions already moved run on the newer daemon until it stops; their conversations are on disk.
 
+From 2026-12-25, `deploy` starts the daemon through Studio Launcher (`~/Applications/Studio Launcher.app`, source in `~/Code/studio-launcher`), a signed app with Full Disk Access. macOS then attributes file access by the daemon and its chats to the launcher, so a new Node version or tool does not raise a privacy prompt. launchd shows the launcher's process ID; the daemon is its child, and `status` shows the daemon's. If the launcher is missing, the daemon starts directly and `deploy` says so. AppleScript that controls another app does not work in chats on these daemons.
+
 ### Release bb608722 rollout (2026-12-18)
 
 The first rollout with `rollout.sh`: `com.pi.remote-daemon.roll32` on 4182 runs `~/.local/share/pi-remote-daemon/releases/bb608722c85c` (live-session listing, open-on-file, handover, adoption). It relays to roll31 on 4181, which keeps the chain down to the login agent on 4173. The tailnet 8455 listener targets 4182 and `current` points at the release. roll24 to roll31 predate handover, so nothing moved automatically; they are listed by `rollout.sh status` as `legacy` and are retired only with the owner's approval (`retire --legacy`). Backup: `config.before32.json`.

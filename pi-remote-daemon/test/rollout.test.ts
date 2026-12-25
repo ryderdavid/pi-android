@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process'
 import {mkdtempSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {LAB_PORT, LOGIN_AGENT, listeningPorts, nextRoll, retirable, rollingPlist, type Daemon} from '../src/rollout.ts'
+import {LAB_PORT, LOGIN_AGENT, daemonPid, listeningPorts, nextRoll, retirable, rollingPlist, type Daemon} from '../src/rollout.ts'
 
 const d = (port: number, o: Partial<Daemon> = {}): Daemon =>
   ({label: `${LOGIN_AGENT}.roll${port - 4150}`, pid: port, port, sessions: 0, handover: true, connections: 0, ...o})
@@ -46,4 +46,19 @@ test('the job runs the release rolling script linked to the previous daemon', ()
   assert.equal(json.EnvironmentVariables.PATH, '/a&b')
   assert.equal(json.KeepAlive, true)
   assert.equal(json.StandardErrorPath, '/c/roll32.err.log')
+})
+
+test('behind the launcher the job names itself and keeps the same command', () => {
+  const xml = rollingPlist({label: `${LOGIN_AGENT}.roll33`, node: '/n/node', release: '/r/abc', previousPid: 7, previousPort: 4181,
+    logDir: '/c', n: 33, env: {}, launcher: '/A/Studio Launcher.app/Contents/MacOS/studio-launcher'})
+  const json = JSON.parse(execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '-'], {encoding: 'utf8', input: xml}))
+  assert.deepEqual(json.ProgramArguments, ['/A/Studio Launcher.app/Contents/MacOS/studio-launcher', `${LOGIN_AGENT}.roll33`, '--',
+    '/n/node', '/r/abc/pi-remote-daemon/scripts/rolling.ts', '7', '4181'])
+})
+
+test('the daemon is the child of the launcher, or the job itself', () => {
+  const ps = ['  100     1 /A/Studio Launcher.app/Contents/MacOS/studio-launcher com.pi.remote-daemon.roll33 -- /n/node x', '  101   100 /n/node x', '  102   101 pi-sdk-host', '  200     1 /n/node y', '  201   200 pi-sdk-host'].join('\n')
+  assert.equal(daemonPid(100, ps), 101)
+  assert.equal(daemonPid(200, ps), 200, 'a daemon started directly has children of its own')
+  assert.equal(daemonPid(300, ps), 300)
 })
