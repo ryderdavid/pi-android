@@ -3,4 +3,4 @@
 - [x] 1.3 App: the layer, the page's WebView (D2, D8) and the request in the chat, in both languages. Instrumented tests with a stand-in page: state words, a refused foreign request, control and answers.
 - [x] 1.4 On the A35 against the real screen: watch, take control, tap, type, turn the phone, lose the connection. Compare with the agent's page in light, dark and largest text. Run `node tools/check-ui-consistency.mjs`.
 - [x] 1.5 Documentation, all checks, push and verify CI.
-- [ ] 1.6 With the owner's approval, roll out the daemon and install the app on the Fold8.
+- [x] 1.6 With the owner's approval, roll out the daemon and install the app on the Fold8.

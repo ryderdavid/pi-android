@@ -447,3 +447,7 @@ The Pi package `pi-sign-off` (`~/Code/pi-studio-extensions/packages/pi-sign-off`
 ### Release clear-agent-chat (2026-12-25)
 
 `com.pi.remote-daemon.roll67` on 4217 runs `releases/f2c2ea1cdf37`. Backup: `config.before67.json`. Build 84 (0.4.3-studio.62, target 36) is on the Fold8 over build 83 with its data kept. "Clear chat" is at the end of the agent's page (openspec `clear-agent-chat`).
+
+### Release agent-live-view (2026-12-25)
+
+`com.pi.remote-daemon.roll68` on 4218 runs `releases/411526621917`. Backup: `config.before68.json`. Build 85 (0.4.3-studio.63, target 36) is on the Fold8 over build 84 with its data kept. The agent's screen opens in the app, with control and his requests for help (openspec `agent-live-view`).
