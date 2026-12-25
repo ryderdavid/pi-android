@@ -1,0 +1,4 @@
+/* Two lines, then settles */
+:root{--char:78px;--h0:72}
+.box .msg{white-space:normal;line-height:18px;display:-webkit-box}
+.drawer .low{height:calc(var(--nb) + 92px)}

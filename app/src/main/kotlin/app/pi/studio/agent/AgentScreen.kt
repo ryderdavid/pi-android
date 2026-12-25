@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
@@ -25,7 +27,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -73,6 +74,7 @@ import app.pi.ui.components.PiComposerField
 import app.pi.ui.components.PiComposerSendButton
 import app.pi.ui.components.PiComposerShell
 import app.pi.ui.components.PiComposerStopButton
+import app.pi.ui.components.PiDockScrim
 import app.pi.ui.components.PiEdgeScrim
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcon
@@ -153,12 +155,15 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
 
     Row(Modifier.fillMaxSize().sessionDrawerSwipe(sessionDrawer, opening = true).background(MaterialTheme.colorScheme.background).testTag("agent-screen")) {
         Box(Modifier.weight(1f).fillMaxHeight()) {
-            Column(
-                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
-                    .then(if (showPage) Modifier.clearAndSetSemantics { } else Modifier),
-            ) {
-                Box(Modifier.weight(1f)) { AgentCards { Feed(items, list, Modifier.fillMaxSize(), follow, { follow = it }, reachable, openRakazo = { openRakazo("chat") }) } }
-                MessageBox(name, view, reachable, onSent = { follow = true; scope.launch { list.scrollToItem(0) } })
+            val density = LocalDensity.current
+            var boxHeight by remember { mutableStateOf(110.dp) }
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime).then(if (showPage) Modifier.clearAndSetSemantics { } else Modifier)) {
+                AgentCards { Feed(items, list, Modifier.fillMaxSize(), boxHeight, follow, { follow = it }, reachable, openRakazo = { openRakazo("chat") }) }
+                // The conversation passes behind the message box and is gone below it. Nothing darkens above it.
+                val under = PiSpacing.composerBottomGap + with(density) { WindowInsets.navigationBars.exclude(WindowInsets.ime).getBottom(density).toDp() }
+                PiDockScrim(fade = boxHeight - under, solid = under, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
+                Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { boxHeight = with(density) { it.height.toDp() } }
+                    .windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))) { MessageBox(name, view, reachable, onSent = { follow = true; scope.launch { list.scrollToItem(0) } }) }
             }
             PageLayer(showPage) {
                 AgentPagePanel(waiting, wide = false, openCard, openRakazo,
@@ -197,7 +202,7 @@ private fun headerHeight() = WindowInsets.statusBars.asPaddingValues().calculate
 private fun characterHeight() = AgentArtwork.sprite?.let { with(LocalDensity.current) { it.rules.cell.height.toDp() } } ?: 66.dp
 
 @Composable
-private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, follow: Boolean, onFollow: (Boolean) -> Unit, reachable: Boolean, openRakazo: () -> Unit) {
+private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, below: Dp, follow: Boolean, onFollow: (Boolean) -> Unit, reachable: Boolean, openRakazo: () -> Unit) {
     val near = with(LocalDensity.current) { 48.dp.toPx() }
     // Only the owner's own scrolling decides whether the newest message is followed.
     LaunchedEffect(state) {
@@ -213,7 +218,7 @@ private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, fo
     val top = if (small) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 70.dp else headerHeight() + 24.dp
     LazyColumn(
         modifier.fillMaxWidth().testTag("agent-feed"), state = state, reverseLayout = true,
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = top, bottom = 12.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = top, bottom = below + 12.dp),
     ) {
         items(items, key = { it.key }, contentType = { it::class }) { item ->
             Box(Modifier.padding(top = if (item is Item.Said && item.close) 5.dp else 10.dp)) {

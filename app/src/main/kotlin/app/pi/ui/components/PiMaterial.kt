@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -312,6 +313,18 @@ fun Modifier.piUpwardShadow(shape: Shape, isDark: Boolean): Modifier = this.drop
     shape = shape,
     shadow = Shadow(radius = 14.dp, color = Color.Black.copy(alpha = if (isDark) 0.34f else 0.14f), spread = (-6).dp, offset = DpOffset(0.dp, (-8).dp)),
 )
+
+/**
+ * What hides a conversation behind a message box: it fades out over the [fade] behind the box, and nothing
+ * shows through in the [solid] rest below it (openspec agent-text-behind-composer).
+ */
+@Composable
+fun PiDockScrim(fade: Dp, solid: Dp, color: Color, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.Column(modifier.fillMaxWidth()) {
+        PiEdgeScrim(isTop = false, color = color, modifier = Modifier.fillMaxWidth().height(fade.coerceAtLeast(0.dp)))
+        Box(Modifier.fillMaxWidth().height(solid.coerceAtLeast(0.dp)).background(color))
+    }
+}
 
 /** Subtle recessed well shadow for segmented-control tracks and switch troughs. */
 fun Modifier.piTrackRecess(

@@ -22,6 +22,10 @@ import app.pi.i18n.tr
 import app.pi.ui.archiveOpenChat
 import app.pi.ui.components.PiDepth
 import app.pi.ui.setIdeaMode
+import app.pi.ui.components.PiDockScrim
+import kotlin.math.roundToInt
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onPlaced
 import app.pi.ui.components.PiEdgeScrim
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcons
@@ -344,6 +348,9 @@ internal fun ChatBody(
     val defaultDockHeightPx = with(density) { 128.dp.roundToPx() }
     var dockHeightPx by remember { mutableIntStateOf(defaultDockHeightPx) }
     val dockHeightDp = with(density) { dockHeightPx.toDp() }
+    // The composer's edges inside the dock.
+    var composerTopPx by remember { mutableIntStateOf(0) }
+    var composerBottomPx by remember { mutableIntStateOf(defaultDockHeightPx) }
     val listBottomPad = dockHeightDp + 12.dp
     val listBottomPadPx = dockHeightPx + with(density) { 12.dp.roundToPx() }
     var hiddenWidgetKeys by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -1855,15 +1862,15 @@ internal fun ChatBody(
             }
 
             // 底部零模糊 120Hz 丝滑渐变遮罩：单次 GPU 渐变绘制，消息在输入框后方柔和隐没，零离屏录屏开销。
-            val edgeFeather = 32.dp
-            val bottomScrimHeight = dockHeightDp + edgeFeather
-            PiEdgeScrim(
-                isTop = false,
+            // Rows above the composer have no surface of their own and need the fade to start before them. Without
+            // them it starts at the composer's edge, so nothing darkens over the text in view.
+            val edgeFeather = if (composerTopPx > with(density) { 8.dp.roundToPx() }) 32.dp else 0.dp
+            val belowComposer = with(density) { (dockHeightPx - composerBottomPx).coerceAtLeast(0).toDp() }
+            PiDockScrim(
+                fade = dockHeightDp - belowComposer + edgeFeather,
+                solid = belowComposer,
                 color = pageBackground,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(bottomScrimHeight),
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
 
             val showDown = !following && (canScrollForward || unseenRows > 0)
@@ -2248,7 +2255,8 @@ internal fun ChatBody(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = PiSpacing.composerPageMargin)
-                        .padding(top = 2.dp, bottom = PiSpacing.composerBottomGap),
+                        .padding(top = 2.dp, bottom = PiSpacing.composerBottomGap)
+                        .onPlaced { composerTopPx = it.positionInParent().y.roundToInt(); composerBottomPx = composerTopPx + it.size.height },
                 ) {
                     val activeCommands = remember(state.commands, state.commandsLoaded) {
                         if (state.commandsLoaded || state.commands.isNotEmpty()) state.commands

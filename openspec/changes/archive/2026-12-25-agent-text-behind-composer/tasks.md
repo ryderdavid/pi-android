@@ -1,0 +1,2 @@
+- [x] 1.1 List behind the box, with the fade behind it
+- [x] 1.2 Live test, unit tests, guards
