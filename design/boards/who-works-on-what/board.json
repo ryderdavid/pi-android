@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "title": "Who is working on what",
+  "brief": "The owner runs several Pi chats at once on a Fold8 cover screen. Scanning Sessions, he must see which spec or bead each chat holds. In the project's work list he must see which chat claimed each bead, and jump there. A chat without known work shows nothing; a claimed bead without a known chat says so. The project list must be reachable from a chat that is already on a spec.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/screens/SessionSlimRow.kt",
+    "app/src/main/kotlin/app/pi/studio/bench/LiveBenchCards.kt",
+    "app/src/main/kotlin/app/pi/studio/bench/LiveBenchViews.kt",
+    "design/boards/agent-pill-morph/build.py",
+    "design/boards/live-bench-jump/a/sheet.html"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Own line, own list",
+      "idea": "Work gets a third line in each chat's row, and claimed beads get their own card above the specs."
+    },
+    {
+      "id": "b",
+      "name": "Chip, nested",
+      "idea": "Work is a chip beside the project, so rows keep their height. Claimed beads sit inside the spec they belong to."
+    }
+  ],
+  "screens": [
+    {
+      "id": "sessions",
+      "title": "1. Sessions: each chat's work",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "project",
+      "title": "2. Project list: who claimed what",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "inchat",
+      "title": "3. From a chat already on a spec",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "dark",
+      "title": "4. Sessions, dark",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "work",
+      "label": "Work text size",
+      "var": "--work",
+      "min": 11,
+      "max": 15,
+      "step": 0.5,
+      "unit": "px"
+    },
+    {
+      "id": "jump",
+      "label": "Jump button size",
+      "var": "--jump",
+      "min": 32,
+      "max": 48,
+      "step": 1,
+      "unit": "px"
+    }
+  ]
+}

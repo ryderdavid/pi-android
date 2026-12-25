@@ -1,0 +1,21 @@
+.low{position:absolute;left:0;right:0;bottom:0;height:calc(var(--nb) + 74px);background:linear-gradient(transparent,var(--page) 62%)}
+:root{--work:12.5px;--jump:40px}
+.wl{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:var(--work);line-height:18px;color:var(--text);min-width:0}.wl svg{width:14px;height:14px;color:var(--accent)}
+.wl .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.id{flex:none;font:calc(var(--work) - .5px)/18px Geist,monospace;border-radius:6px;padding:0 6px;background:var(--on);color:var(--accent);white-space:nowrap}.id.q{background:var(--hi);color:var(--muted)}
+.chip.wk{background:var(--on);color:var(--accent);font-size:calc(var(--work) - .5px);flex:0 1 auto}.chip.pj{flex:0 1 auto}.chip.wk.mono i{font-family:Geist,monospace;letter-spacing:0}
+.l2>.chip.pj{max-width:42%}.l2 .rep,.l2 .pill{flex:none}
+.sc{position:absolute;inset:0;background:rgba(30,26,12,.36);z-index:4}
+.sheet{position:absolute;z-index:5;left:0;right:0;top:52px;bottom:0;background:var(--page);border-radius:28px 28px 0 0;padding:9px 12px 0;display:flex;flex-direction:column;gap:12px;overflow:hidden}.grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto;flex:none}
+.k{flex:none;background:var(--card);border-radius:16px;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.kh{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px}.kh svg{width:18px;height:18px;color:var(--accent)}.kh b{font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kh>span,.r .c{font-size:13px;color:var(--muted);white-space:nowrap}
+.r{display:flex;align-items:center;gap:4px;border-top:1px solid var(--line);padding:0 4px 0 14px;min-height:60px}.r.nest{border-top:0;min-height:52px;margin:0 0 4px 14px;padding-left:12px;position:relative}.r.nest::before{content:"";position:absolute;left:0;top:4px;bottom:4px;width:1.5px;background:var(--line);border-radius:1px}
+.m{flex:1;min-width:0;padding:9px 0;display:block}.r.nest .m{padding:4px 0}.t{display:flex;gap:8px;align-items:center}.t b{font-weight:500;font-size:14.5px;flex:1;min-width:0}.el{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:13px;line-height:18px;color:var(--text)}.w.none{color:var(--muted)}.sub{display:block;font-size:13px;line-height:18px;color:var(--muted)}
+.pulse{width:12px;height:12px;border-radius:50%;flex:none;display:grid;place-items:center;border:1.5px solid color-mix(in srgb,var(--accent) 40%,transparent)}.pulse::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.jb{width:max(48px,var(--jump));height:52px;display:grid;place-items:center;flex:none}.jb span{width:var(--jump);height:var(--jump);border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--onacc)}.jb.nw span{background:none;box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent)}.jb svg{width:19px;height:19px;stroke-width:1.75}
+.li{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:4px 14px;border-top:1px solid var(--line)}.li .el{flex:1;min-width:0}.li svg{color:var(--muted)}.li .c{font-size:13px;color:var(--muted)}
+.bar2{height:5px;border-radius:3px;background:var(--on);margin:0 14px 12px;overflow:hidden}.bar2 u{display:block;height:100%;background:var(--accent);border-radius:3px}
+.task{display:flex;gap:9px;padding:5px 14px 5px 16px;line-height:20px}.task svg{margin-top:2.5px;color:var(--ok)}.task.o svg{color:var(--dimt)}.task:last-child{padding-bottom:13px}
+.all{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:8px 14px}.all span{flex:1;min-width:0}.all b{display:block;font-weight:600}.all small{display:block;font-size:13px;line-height:18px;color:var(--muted)}.all svg{width:18px;height:18px;color:var(--accent)}
+.bk{position:absolute;inset:0;padding:calc(var(--st) + 20px) 14px;font-size:16px}.navb{position:absolute;z-index:6;left:0;right:0;bottom:0;height:var(--nb);background:var(--page)}
+.r.hd{min-height:0}.r.hd .m{padding:11px 0 3px}
