@@ -20,19 +20,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import app.pi.ui.screens.SessionsDock
 import app.pi.ui.theme.PiTheme
 import java.io.File
 import kotlinx.serialization.json.JsonObject
@@ -68,65 +65,53 @@ class AgentPlacesTest {
     }
     @After fun clean() { AgentStore.take(buildJsonObject { }); AgentArtwork.trim(); File(dir, "$VERSION.sheet").delete(); File(dir, "$VERSION.json").delete() }
 
-    /** openspec agent-beside-search. */
-    @Test fun besideTheSearchHeSpeaksOnlyWithSomethingNew() {
+    /** openspec sessions-controls-on-top. */
+    @Test fun onTheDockHisHeadIsAboveTheEdgeInEveryState() {
         var agent by mutableStateOf(quiet)
-        var searching by mutableStateOf(false)
+        var large by mutableStateOf(false)
         var opened = 0
         rule.setContent {
-            PiTheme(dark = false) {
-                Column(Modifier.width(380.dp).background(MaterialTheme.colorScheme.background).testTag("page")) {
-                    Box(Modifier.fillMaxWidth().height(60.dp))
-                    AgentBubble(agent, quiet = searching, onOpen = { opened++ })
-                    SessionsDock("", false, null, {}, {}, 0.dp, leading = { AgentFace(agent, { opened++ }) })
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, if (large) 1.6f else 1f)) {
+                PiTheme(dark = false) {
+                    Column(Modifier.width(380.dp).background(MaterialTheme.colorScheme.background).testTag("page")) {
+                        Box(Modifier.fillMaxWidth().height(80.dp))
+                        AgentDock(agent, bottomInset = 24.dp, onOpen = { opened++ })
+                    }
                 }
             }
         }
         rule.waitUntil(5_000) { AgentArtwork.sprite != null }
         assertEquals("margins are left out", 33..204, AgentArtwork.sprite!!.body)
-        fun bubbles(n: Int) { rule.waitForIdle(); rule.onAllNodesWithTag("agent-bubble").assertCountEquals(n) }
+        fun said(text: String) = rule.onNodeWithTag("agent-session").assertTextContains(text, substring = true)
 
-        bubbles(0); figure("quiet")
-        val face = rule.onNodeWithTag("agent-session").getBoundsInRoot()
-        val search = rule.onNodeWithTag("sessions-search").getBoundsInRoot()
-        assertTrue("left of the field", face.right < search.left)
-        assertEquals("level with it", (search.top + search.bottom).value, (face.top + face.bottom).value, 1f)
+        figure("quiet"); said("Your memory is up to date")
         rule.onNodeWithTag("agent-session").performClick()
+        assertEquals(1, opened)
+        agent = asks; figure("asks"); said("dentist")
+        large = true; figure("large"); large = false
+        agent = quiet.copy(mood = "working"); figure("working"); said("Working")
 
-        agent = quiet.copy(unread = true); bubbles(1); figure("news")
-        agent = asks; bubbles(1); figure("asks")
-        rule.onNodeWithTag("agent-bubble").assertTextContains("dentist", substring = true)
-        rule.onNodeWithTag("agent-bubble").performClick()
-        assertEquals("both open his chat", 2, opened)
-
-        searching = true; bubbles(0)
-        rule.onNodeWithTag("agent-session").assertExists()
-        searching = false; agent = quiet
-        bubbles(0)
         // A short interruption is not worth a word.
         rule.mainClock.autoAdvance = false
         agent = quiet.copy(link = "unreachable")
         rule.mainClock.advanceTimeBy(1_000)
-        rule.onAllNodesWithTag("agent-bubble").assertCountEquals(0)
+        said("Your memory is up to date")
         rule.mainClock.advanceTimeBy(2_000)
         rule.mainClock.autoAdvance = true
-        bubbles(1); figure("offline")
-        rule.onNodeWithTag("agent-bubble").assertTextContains("Can’t reach Rakazo")
+        figure("offline"); said("Can’t reach Rakazo")
     }
 
-    /** His head is above the circle and his feet are in it. */
+    /** His head is above the dock and his feet are at the end of the row, over the system's bar. */
     private fun figure(name: String) {
         rule.waitForIdle()
         val image = rule.onNodeWithTag("page").captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        val out = File(context.filesDir, "agent-dock").apply { mkdirs() }
-        File(out, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(File(context.filesDir, "agent-dock").apply { mkdirs() }, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val density = rule.density.density
-        val face = rule.onNodeWithTag("agent-session").getBoundsInRoot()
-        val x = ((face.left + face.right).value / 2 * density).toInt()
-        val his = (0 until image.height).filter { y -> image.getPixel(x, y).let { Color.red(it) > Color.green(it) + 25 && Color.blue(it) > Color.green(it) + 25 } }
+        val row = rule.onNodeWithTag("agent-session").getBoundsInRoot()
+        val his = (0 until image.height).filter { y -> image.getPixel((44 * density).toInt(), y).let { Color.red(it) > Color.green(it) + 25 && Color.blue(it) > Color.green(it) + 25 } }
         assertTrue("he is drawn", his.isNotEmpty())
-        assertEquals("head", 8f, face.top.value - his.first() / density, 1f)
-        assertEquals("feet", 4f, face.bottom.value - (his.last() + 1) / density, 1f)
+        assertEquals("head, $name", 10f, row.top.value - his.first() / density, 1.2f)
+        assertEquals("feet, $name", row.bottom.value - 24f, (his.last() + 1) / density, 1.2f)
     }
 
     /** openspec agent-pill-alignment. */

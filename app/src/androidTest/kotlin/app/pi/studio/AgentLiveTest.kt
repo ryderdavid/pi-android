@@ -108,7 +108,7 @@ class AgentLiveTest {
         lab("greet")
         until("one notification") { notices().size == 1 }
         sessions()
-        compose.onNodeWithTag("agent-bubble").assertTextContains("Test Agent")
+        compose.onNodeWithTag("agent-session").assertTextContains("Test Agent")
         assertTrue(says("A seat opened up"))
         shot("agent-sessions")
         compose.onNodeWithTag("agent-session").performClick()
@@ -424,31 +424,42 @@ class AgentLiveTest {
         lab("finish"); hideKeyboard()
     }
 
-    /** openspec agent-beside-search. */
-    @Test fun heIsBesideTheSearchAndSpeaksWhenThereIsNews() {
+    /** openspec sessions-controls-on-top. */
+    @Test fun heHasTheBottomToHimselfAndSearchIsOnTop() {
         lab("greet"); sessions()
-        until("he speaks") { there("agent-bubble") && says("A seat opened up") }
-        shot("agent-beside-new")
-        lab("ask"); until("asks") { AgentStore.summary?.attention?.kind == "question" }; shot("agent-beside-asks")
-        compose.onNodeWithTag("sessions-search").performClick()
-        until("room for the results") { !there("agent-bubble") }
-        assertTrue(there("agent-session")); shot("agent-beside-search")
-        hideKeyboard(); until("back again") { there("agent-bubble") }
-        lab("down"); until("trouble") { AgentStore.summary?.link == "unreachable" && says("Can’t reach Rakazo") }; shot("agent-beside-offline")
+        until("his words") { says("A seat opened up") }; shot("quiet-new")
+        lab("ask"); until("asks") { AgentStore.summary?.attention?.kind == "question" }; shot("quiet-asks")
+        compose.onNodeWithTag("sessions-view").performClick()
+        until("the menu") { there("sessions-view-menu") }; shot("quiet-view")
+        compose.onNodeWithText("Named only").performClick(); back()
+        until("a chip") { there("sessions-filters") && !there("sessions-view-menu") }; shot("quiet-filtered")
+        compose.onNodeWithText("Named only").performClick(); until("no chip") { !there("sessions-filters") }
+
+        compose.onNodeWithTag("sessions-search-open").performClick()
+        until("the field") { there("sessions-search") && !there("agent-session") }
+        val field = compose.onNode(androidx.compose.ui.test.hasSetTextAction() and androidx.compose.ui.test.hasAnyAncestor(hasTestTag("sessions-search")), useUnmergedTree = true)
+        until("ready to type") { field.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true }
+        field.performTextInput("share")
+        until("hits") { there("sessions-filters") && there("slim-row-title") }; shot("quiet-search")
+        hideKeyboard(); back()
+        until("back closes the search, not the drawer") { !there("sessions-search") && there("agent-session") && there("sessions-new") }
+
+        lab("reset"); lab("work"); until("what he does") { AgentStore.summary?.mood == "working" && says("Checking") }; shot("quiet-working")
+        lab("finish"); lab("down"); until("trouble") { AgentStore.summary?.link == "unreachable" && says("Can’t reach Rakazo") }; shot("quiet-offline")
     }
 
-    /** openspec agent-beside-search: the same swipe as in every other chat. */
+    /** openspec agent-beside-search, D4: the same swipe as in every other chat. */
     @Test fun aSwipeInHisChatPullsSessionsIn() {
         lab("greet"); open(); until("message") { says("A seat opened up") }
-        assertFalse(there("sessions-search"))
+        assertFalse(there("sessions-view"))
         compose.onNodeWithTag("agent-screen").performTouchInput { swipe(Offset(width * 0.3f, centerY), Offset(width * 0.9f, centerY), 250) }
-        until("Sessions") { there("sessions-search") }
+        until("Sessions") { there("sessions-view") }
         shot("agent-swiped")
         compose.onNodeWithTag("agent-session").performClick()
-        until("his chat again") { !there("sessions-search") && there("agent-screen") }
+        until("his chat again") { !there("sessions-view") && there("agent-screen") }
         compose.onNodeWithTag("agent-screen").performTouchInput { swipe(Offset(centerX, height * 0.4f), Offset(centerX, height * 0.7f), 250) }
         compose.waitForIdle()
-        assertFalse("reading does not open it", there("sessions-search"))
+        assertFalse("reading does not open it", there("sessions-view"))
     }
 
     /** openspec sessions-drawer-pinned-card, on the lab's own chats. */
