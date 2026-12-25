@@ -1,0 +1,2 @@
+- [x] 1.1 Pill with him inside, level with the Sessions button
+- [x] 1.2 Device test of the geometry, live test with the keyboard, unit tests and guards

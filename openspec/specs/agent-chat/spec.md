@@ -60,3 +60,10 @@ The system SHALL show a configured agent as the top row of the dock at the botto
 #### Scenario: Last session
 - **WHEN** the owner scrolls to the end of the list
 - **THEN** the last row is fully visible above the dock
+
+### Requirement: Small header in line
+While the keyboard is open, the agent's chat SHALL show him and his name in one pill that is level with the Sessions button, with his feet on the pill's lower edge and his head above its upper edge.
+
+#### Scenario: Writing to him
+- **WHEN** the owner opens the keyboard in the agent's chat
+- **THEN** the pill and the Sessions button have the same centre line, and he stands in the pill
