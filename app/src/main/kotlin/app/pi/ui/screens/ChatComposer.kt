@@ -89,12 +89,15 @@ import androidx.compose.ui.unit.sp
 import app.pi.i18n.tr
 import app.pi.protocol.PiResponses
 import app.pi.ui.chat.thinkingLabelOf
+import app.pi.ui.chat.thinkingShortLabelOf
 import app.pi.ui.components.PiContextRing
 import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
+import app.pi.ui.components.PiProviderIcons
+import app.pi.ui.models.ModelPill
 import app.pi.ui.components.PiType
 import app.pi.ui.components.piClickable
 import app.pi.ui.components.piPressScale
@@ -145,7 +148,7 @@ internal fun Composer(
     streaming: Boolean,
     canFollowUp: Boolean,
     canSteer: Boolean,
-    modelLabel: String?,
+    model: ModelPill?,
     onOpenModel: () -> Unit,
     onCycleModel: () -> Unit,
     onCycleThinking: () -> Unit,
@@ -434,7 +437,7 @@ internal fun Composer(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 UnifiedModelThinkingCapsule(
-                    modelLabel = modelLabel,
+                    model = model,
                     thinkingLevel = thinkingLevel,
                     thinkingSupported = thinkingSupported,
                     onOpenModel = onOpenModel,
@@ -809,14 +812,14 @@ internal fun Composer(
 
 /**
  * 模型与思考深度二合一精工胶囊：
- * - 左半：当前模型名 + 自绘极细下箭头（轻点选模型、长按在官方 scopedModels 间轮换）；
+ * - 左半：供应商图标 + 模型短名（openspec short-model-names；轻点选模型、长按在官方 scopedModels 间轮换）；
  * - 右半（仅当官方 SDK `supportsThinking()` 为 true 时展开）：0.5dp 细线分隔 + 自绘状态圆点（off 为空心环，其余为语义色实心圆点）+ 等宽档位名，
  *   去掉了原先扎眼的彩色背景块，仅让 6dp 圆点承载思考深度语义色；轻点轮换档位、长按打开档位面板。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun UnifiedModelThinkingCapsule(
-    modelLabel: String?,
+internal fun UnifiedModelThinkingCapsule(
+    model: ModelPill?,
     thinkingLevel: String,
     thinkingSupported: Boolean,
     onOpenModel: () -> Unit,
@@ -828,6 +831,7 @@ private fun UnifiedModelThinkingCapsule(
     val isDark = PiTheme.isDark
     val haptic = LocalHapticFeedback.current
     val shape = PiShapes.chip
+    val spokenModel = model?.let { listOfNotNull(it.fullName, it.provider).joinToString(", ") }
     val capsuleBg = if (isDark) {
         Color.White.copy(alpha = 0.065f)
     } else {
@@ -865,19 +869,21 @@ private fun UnifiedModelThinkingCapsule(
                         onCycleModel()
                     },
                 )
-                .padding(start = 11.dp, end = if (thinkingSupported) 7.dp else 9.dp),
+                .semantics { spokenModel?.let { contentDescription = it } }
+                .testTag("composer-model")
+                .padding(start = 10.dp, end = if (thinkingSupported) 8.dp else 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
+            if (model != null) PiIcon(icon = PiProviderIcons.of(model.provider), size = PiIconSize.Inline, tint = palette.text)
             Text(
-                text = modelLabel ?: tr("选择模型", "Select model"),
+                text = model?.name ?: tr("选择模型", "Select model"),
                 modifier = Modifier.weight(1f, fill = false),
                 style = PiType.chipLabel,
-                color = if (modelLabel != null) palette.text else palette.accent,
+                color = if (model != null) palette.text else palette.accent,
                 maxLines = 1,
                 overflow = TextOverflow.MiddleEllipsis,
             )
-            PiSmallChevronDown(color = palette.muted.copy(alpha = 0.85f))
         }
 
         if (thinkingSupported) {
@@ -919,7 +925,8 @@ private fun UnifiedModelThinkingCapsule(
                     mutedColor = palette.muted,
                 )
                 Text(
-                    text = thinkingLabelOf(thinkingLevel),
+                    text = thinkingShortLabelOf(thinkingLevel),
+                    modifier = Modifier.semantics { contentDescription = thinkingLabelOf(thinkingLevel) },
                     style = PiType.monoSmall.copy(
                         fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
                     ),
@@ -1144,26 +1151,6 @@ private fun ComposerSidePill(lit: Boolean, onClick: () -> Unit) {
     ) {
         if (lit) Box(Modifier.size(6.5.dp).clip(CircleShape).background(ink))
         Text(text = "/btw", style = PiType.monoSmall.copy(fontWeight = if (lit) FontWeight.SemiBold else FontWeight.Medium), color = ink, maxLines = 1)
-    }
-}
-
-@Composable
-private fun PiSmallChevronDown(color: Color) {
-    Canvas(modifier = Modifier.size(width = 8.dp, height = 5.dp)) {
-        val strokePx = 1.3.dp.toPx()
-        val insetX = strokePx * 0.7f
-        val topY = strokePx * 0.65f
-        val bottomY = size.height - strokePx * 0.65f
-        val path = Path().apply {
-            moveTo(insetX, topY)
-            lineTo(size.width * 0.5f, bottomY)
-            lineTo(size.width - insetX, topY)
-        }
-        drawPath(
-            path = path,
-            color = color,
-            style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
     }
 }
 

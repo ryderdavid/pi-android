@@ -49,6 +49,7 @@ import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
+import app.pi.ui.components.PiProviderIcons
 import app.pi.ui.components.PiSheet
 import app.pi.ui.components.PiSheetChromeMetrics
 import app.pi.ui.components.PiSpinner
@@ -56,6 +57,7 @@ import app.pi.ui.components.PiType
 import app.pi.ui.components.piClickable
 import app.pi.ui.components.piInteractiveSurface
 import app.pi.ui.components.piSurface
+import app.pi.ui.models.ModelNames
 import app.pi.ui.models.PinnedModelsStore
 import app.pi.ui.models.modelPinKey
 import app.pi.ui.models.resolvePinnedModels
@@ -89,6 +91,7 @@ fun ModelPickerSheet(
         filter.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
     }
     val query = filter.trim().lowercase()
+    val shortNames = remember(models) { models.zip(ModelNames.short(models)).toMap() }
     val shown = remember(tokens, models) {
         val matched = if (tokens.isEmpty()) {
             models
@@ -320,6 +323,7 @@ fun ModelPickerSheet(
                             val model = pinnedModels[idx]
                             ModelRow(
                                 model = model,
+                                name = shortNames[model] ?: model.name,
                                 selected = model.id == current?.id && model.provider == current.provider,
                                 pinned = true,
                                 onTogglePin = { PinnedModelsStore.toggle(context, model.provider, model.id) },
@@ -361,6 +365,7 @@ fun ModelPickerSheet(
                             val pinKey = modelPinKey(model.provider, model.id)
                             ModelRow(
                                 model = model,
+                                name = shortNames[model] ?: model.name,
                                 selected = model.id == current?.id && model.provider == current.provider,
                                 pinned = pinKey in pinnedSet,
                                 onTogglePin = { PinnedModelsStore.toggle(context, model.provider, model.id) },
@@ -427,6 +432,7 @@ fun ModelPickerSheet(
 @Composable
 private fun ModelRow(
     model: PiResponses.ModelInfo,
+    name: String,
     selected: Boolean,
     pinned: Boolean,
     onTogglePin: () -> Unit,
@@ -453,9 +459,15 @@ private fun ModelRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+            PiIcon(
+                icon = PiProviderIcons.of(model.provider),
+                size = PiIconSize.Row,
+                tint = palette.text,
+                contentDescription = model.provider,
+            )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    model.name,
+                    name,
                     style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold),
                     color = palette.text,
                     maxLines = 1,
@@ -801,6 +813,13 @@ internal fun MiniBadge(text: String, tone: Color) {
 fun thinkingLabelOf(level: String): String = when (level.lowercase()) {
     "off", "minimal", "low", "medium", "high", "xhigh", "max" -> level.lowercase()
     else -> level
+}
+
+/** The level in the message box's pill, where room is short. `xhigh` stays, so that it is not read as `high`. */
+fun thinkingShortLabelOf(level: String): String = when (level.lowercase()) {
+    "minimal" -> "min"
+    "medium" -> "med"
+    else -> thinkingLabelOf(level)
 }
 
 private fun formatTokens(tokens: Long): String = when {
