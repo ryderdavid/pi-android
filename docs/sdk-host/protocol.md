@@ -94,6 +94,17 @@ stderr 是日志，不是协议。源码：`app/src/main/assets/guest/sdk-host/p
 ### 服务（骨架，持续迁入）
 `packages.list` · `packages.updates`。其余按 [migration.md](migration.md) 步骤 5 加。
 
+### side（/btw 旁聊，openspec `btw-side-chat`）
+同一进程里的第二个只读 `AgentSession`，与主会话共用 `ModelRuntime`；内容以 `studio.side` 自定义条目存在主会话文件里，永不进模型上下文。旧宿主没有这些命令，App 按 `host.hello` 的命令表决定显不显示。
+
+| 命令 | 参数 | 返回 |
+|---|---|---|
+| `side.state` · `side.seen` · `side.stop` · `side.clear` | | 完整状态，同 `side` 事件 |
+| `side.ask` | `text`, `about?`（所指回答的 id） | 受理即应答；回答走事件。正在回答 → `busy` |
+| `side.digest` | `whole?` | `{text}`：给主会话的摘要或全文，**不发送** |
+| `side.pins` | | `{board, pins:[{id,title,note,at,from,chat}]}` |
+| `side.pinOn {id,project}` · `side.pinEdit {id,title,note}` · `side.pinUndo {id}` | | 完整状态 |
+
 ## 事件（`evt.name`）
 
 | name | data | 说明 |
@@ -110,6 +121,8 @@ stderr 是日志，不是协议。源码：`app/src/main/assets/guest/sdk-host/p
 | `agent` | **pi 的 `AgentSessionEvent` 原样**（`message_update` 去掉 `partial`） | 对话、工具执行、队列、压缩、重试、`agent_settled`… |
 | `agent.error` | `{message}` | `prompt` 整轮跑完后的失败 |
 | `project.trust.required` | `{cwd}` | 项目里有需要信任才加载的资源，且没有决定。宿主已按「不信任」启动，App 应弹窗并发 `project.trust` |
+| `side` | `{sessionId,items,running,writing,doing,unread,pins:{available,board}}` | 旁聊的完整状态；`items[]` 的 `role` 为 `owner` / `side` / `pin` |
+| `side.text` | `{id,delta}` | 正在写的旁聊回答的增量，接在 `writing` 后面 |
 | `bus` | `{name,data}` | `bus.subscribe` 订阅的扩展事件 |
 | `ui.notify` | `{message,tone}` | tone: info/warning/error |
 | `ui.status` | `{key,text\|null}` | |

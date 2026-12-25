@@ -27,6 +27,8 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
   let slowMs = 0
   let reply: string | null = null
   let failing = false
+  // A scripted answer to one request: a tool call, or text. Null leaves the usual "done".
+  let script: ((request: any) => { tool?: { name: string, args: object }, text?: string, slowMs?: number } | null) | null = null
   // The scripted decision model (classifier: true): a message answers with the label it starts with, else plain.
   const decisions: any[] = []
   let decisionMs = 0
@@ -48,6 +50,16 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
       if (failing) { res.writeHead(400, { 'content-type': 'application/json' }); res.end('{"error":{"message":"no such model"}}'); return }
       res.writeHead(200, { 'content-type': 'text/event-stream' })
       const send = (o: object) => res.write('data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 0, model: 's', ...o }) + '\n\n')
+      const scripted = script?.(requests.at(-1))
+      if (scripted) {
+        if (scripted.text) send({ choices: [{ index: 0, delta: { content: scripted.text }, finish_reason: null }] })
+        if (scripted.slowMs) await delay(scripted.slowMs)
+        if (scripted.tool) send({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call-' + requests.length, type: 'function',
+          function: { name: scripted.tool.name, arguments: JSON.stringify(scripted.tool.args) } }] }, finish_reason: null }] })
+        send({ choices: [{ index: 0, delta: {}, finish_reason: scripted.tool ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } })
+        res.end('data: [DONE]\n\n')
+        return
+      }
       send({ choices: [{ index: 0, delta: { content: 'do' }, finish_reason: null }] })
       if (slowMs) await delay(slowMs)
       send({ choices: [{ index: 0, delta: { content: reply === null ? 'ne' : 'ne. ' + reply }, finish_reason: null }] })
@@ -164,7 +176,7 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
     return { frames, wait, send: (cmd: string, args: object) => ws.send(JSON.stringify({ kind: 'pi_frame', payload: JSON.stringify({ cmd, id: 'x' + (++seq), args }) })) }
   }
 
-  return { root, code, watch, attach, says: (text: string | null) => { reply = text }, fails: (on: boolean) => { failing = on }, scratch, agentDir, config, api, open, requests, slow: (ms: number) => { slowMs = ms },
+  return { root, code, watch, attach, says: (text: string | null) => { reply = text }, fails: (on: boolean) => { failing = on }, scripts: (next: typeof script) => { script = next }, scratch, agentDir, config, api, open, requests, slow: (ms: number) => { slowMs = ms },
     decisions, slowDecisions: (ms: number) => { decisionMs = ms } }
 }
 
