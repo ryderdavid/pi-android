@@ -418,4 +418,6 @@ The thread is kept as `studio.side` entries in the chat's own file. "Bring back"
 
 It needs a daemon with `sdk-host/commands/side.mjs` and an app from build 80; with an older one on either side the pill does not appear. On a test phone, `scripts/idea-lab.ts` answers side questions that contain "pin", "slow" or "look" in its own way.
 
+Released 2026-12-25: `com.pi.remote-daemon.roll63` on 4213 runs `releases/c7cb5c644760`. Backup: `config.before63.json`. The app half is in build 81, already on the Fold8; build 80 was never installed there. Checked right after the deploy: a new `pi-android` chat has the side chat and reads that project's board.
+
 Build 81 (0.4.3-studio.59, target 36) is on the Fold8 over build 79 with its data kept (2026-12-25): the agent is in a pill in Sessions that becomes the message box of his chat (openspec `agent-pill-becomes-composer`), and text passes behind the message box in both chats (openspec `agent-text-behind-composer`). It contains build 80, whose side chat (`/btw`) needs a daemon with the same change.

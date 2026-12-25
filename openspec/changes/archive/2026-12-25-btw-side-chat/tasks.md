@@ -17,4 +17,4 @@
 
 - [x] 3.1 Host contract and tests, daemon tests, app unit tests, static guards
 - [x] 3.2 On the A35 against a lab daemon: ask during a turn, lit pill, pin, undo, bring back, dark and light, text size 1.3; compare with the board
-- [ ] 3.3 Roll out the daemon and install the build
+- [x] 3.3 Roll out the daemon and install the build
