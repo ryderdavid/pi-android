@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.ui.a2ui.A2uiReceiptRow
 import app.pi.ui.a2ui.LocalA2uiItemKey
+import app.pi.ui.chat.MessageActionTarget
+import app.pi.ui.chat.MessageRole
 import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiDivider
 import app.pi.ui.components.PiHaptic
@@ -92,8 +94,16 @@ internal fun AgentText(text: String, streaming: Boolean = false) {
     parts.forEachIndexed { i, part ->
         val growing = streaming && i == parts.lastIndex
         if (part.card) Box(Modifier.fillMaxWidth().testTag("agent-card")) { PiMarkdownText(part.text, streaming = growing) }
-        else AgentBubble { PiMarkdownText(part.text, streaming = growing) }
+        else AgentBubble { Copyable(part.text) { PiMarkdownText(part.text, streaming = growing) } }
     }
+}
+
+/** Press and hold for the same sheet as in every other chat, with what makes sense outside a Pi session: copy all, or select. */
+@Composable
+private fun Copyable(text: String, mine: Boolean = false, content: @Composable () -> Unit) {
+    val role = if (mine) MessageRole.User else MessageRole.Assistant
+    val name = AgentStore.summary?.name
+    MessageActionTarget(null, role, text, title = if (mine || name == null) role.title else tr("${name}的消息", "Message from $name"), content = content)
 }
 
 @Composable
@@ -107,7 +117,7 @@ internal fun AgentBubble(modifier: Modifier = Modifier, content: @Composable () 
 internal fun OwnerBubble(text: String, modifier: Modifier = Modifier) {
     val palette = PiTheme.palette
     Box(Modifier.fillMaxWidth(0.88f), contentAlignment = Alignment.CenterEnd) {
-        SelectionContainer {
+        Copyable(text, mine = true) {
             Text(text, modifier.bubble(owner = true).padding(horizontal = 14.dp, vertical = 10.dp),
                 style = PiType.prose, color = palette.userMessageText)
         }
@@ -119,7 +129,7 @@ private fun QuestionCard(message: AgentMessage, block: AgentBlock, busy: Boolean
     var notice by remember(block) { mutableStateOf<String?>(null) }
     AgentBubble {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (block.text.isNotBlank()) PiMarkdownText(block.text)
+            if (block.text.isNotBlank()) Copyable(block.text) { PiMarkdownText(block.text) }
             if (block.detail.isNotBlank()) Text(block.detail, style = PiType.caption, color = PiTheme.palette.muted)
             for (option in block.options) {
                 val chosen = block.state == "answered" && block.answer == option.label
@@ -164,12 +174,12 @@ private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock
         Text(block.title, Modifier.semantics { heading() }, style = PiType.sectionTitle, color = MaterialTheme.colorScheme.onSurface)
         // One column for the labels, as wide as the longest needs at the owner's text size.
         val labels = (block.facts.maxOfOrNull { it.label.length } ?: 0).let { (it * 8).coerceIn(20, 110).dp * LocalDensity.current.fontScale }
-        if (block.facts.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (block.facts.isNotEmpty()) SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             for (fact in block.facts) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(fact.label, Modifier.width(labels), style = PiType.body, color = palette.muted)
                 Text(fact.value, Modifier.weight(1f), style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
             }
-        }
+        } }
         if (block.body.isNotBlank()) {
             if (block.facts.isNotEmpty()) PiDivider()
             // Never shortened: what is approved has to be readable in full.
@@ -228,8 +238,11 @@ private fun NoteLine(block: AgentBlock) {
         failed -> tr("没有完成。", "That didn’t work.")
         else -> tr("已停止", "Stopped")
     }
-    Text(text, Modifier.fillMaxWidth().padding(horizontal = 14.dp).testTag("agent-note:" + block.note), style = PiType.caption,
-        color = if (failed) PiTheme.palette.warning else PiTheme.palette.muted, textAlign = if (failed) TextAlign.Start else TextAlign.Center)
+    val line = @Composable {
+        Text(text, Modifier.fillMaxWidth().padding(horizontal = 14.dp).testTag("agent-note:" + block.note), style = PiType.caption,
+            color = if (failed) PiTheme.palette.warning else PiTheme.palette.muted, textAlign = if (failed) TextAlign.Start else TextAlign.Center)
+    }
+    if (failed) Copyable(text, content = line) else line()
 }
 
 /** When something was said: the time alone today, with the day otherwise. */

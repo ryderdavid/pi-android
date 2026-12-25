@@ -1,3 +1,3 @@
-- [ ] 1.1 Put the agent's text, questions, approval facts and failure notes in `SelectableContent`. Add an instrumented test on the A35 that selects and copies a word from a reply, and one that a question's answer still works.
+- [x] 1.1 Open the message sheet from the agent chat (design.md). Add an instrumented test on the A35 that copies a reply and a part of it, and that a question's answer still works.
 - [ ] 1.2 Run all checks, push and verify CI.
 - [ ] 1.3 With the owner's approval, install it on the Fold8, together with `add-sign-off-card` if that is ready.
