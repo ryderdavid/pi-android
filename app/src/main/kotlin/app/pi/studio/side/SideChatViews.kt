@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -86,6 +87,8 @@ import kotlinx.coroutines.flow.map
 
 private val EDGE = 18.dp
 private val TOUCH = 48.dp
+/** The padding inside a PiTextAction, taken back so that its words line up with the text above. */
+private val ACTION_INSET = 10.dp
 
 /** The side chat over the chat, on a narrow screen (openspec btw-side-chat, board `side-chat`). */
 @Composable
@@ -217,7 +220,7 @@ private fun Answer(side: SideChatStore, item: SideItem, shown: Boolean, onPick: 
         if (item.text.isNotBlank()) Box(Modifier.piClickable(onClickLabel = tr("显示操作", "Show actions"), indication = null, onClick = onPick)) { PiMarkdownText(item.text) }
         item.error?.let { Note(tr("没能回答：$it", "It could not answer: $it"), trouble = true) }
         if (item.stopped) Note(tr("已停止", "Stopped"))
-        if (shown && item.text.isNotBlank()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (shown && item.text.isNotBlank()) Row(Modifier.offset(x = -ACTION_INSET), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PiTextAction(tr("带回主对话", "Bring back"), side::bringBack, Modifier.heightIn(min = TOUCH).testTag("side-bring-back"), leadingIcon = PiIcons.Reply)
             if (side.view?.pins?.available == true) PiTextAction(
                 tr("以后再说", "Pin for later"), { side.pinAnswer(item.id) }, Modifier.heightIn(min = TOUCH).testTag("side-pin"),
@@ -286,7 +289,7 @@ private fun PinCard(side: SideChatStore, id: String, pin: SidePin) {
                 if (!all && pin.projects.size > FEW) PiChip(tr("还有 ${pin.projects.size - FEW} 个", "${pin.projects.size - FEW} more"), { all = true })
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.offset(x = -ACTION_INSET), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val touch = Modifier.heightIn(min = TOUCH)
             if (pin.state == "saved") PiTextAction(tr("编辑", "Edit"), { editing = true }, touch, enabled = !busy)
             if (pin.state == "failed") pin.board?.let { board -> PiTextAction(tr("重试", "Try again"), { side.pinOn(id, board) }, touch, enabled = !busy) }
@@ -303,7 +306,7 @@ private fun EditPin(pin: SidePin, onCancel: () -> Unit, onSave: (String, String)
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PiTextField(title, { title = it }, label = tr("标题", "Title"), singleLine = false)
         PiTextField(note, { note = it }, label = tr("说明", "Note"), singleLine = false)
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.offset(x = -ACTION_INSET), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PiTextAction(tr("保存", "Save"), { onSave(title, note) }, Modifier.heightIn(min = TOUCH), enabled = title.isNotBlank())
             PiTextAction(tr("取消", "Cancel"), onCancel, Modifier.heightIn(min = TOUCH), tone = PiTheme.palette.muted)
         }

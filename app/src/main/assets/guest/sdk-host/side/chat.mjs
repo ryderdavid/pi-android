@@ -6,7 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { ERR, HostError, bad } from "../protocol.mjs";
 import { Board, boardOf, boardProjects, findBd } from "./board.mjs";
-import { SIDE_ENTRY, clip, foldThread, lastAnswer, newsSince, plainThread, questionText } from "./thread.mjs";
+import { SIDE_ENTRY, clip, foldThread, lastAnswer, newsSince, plainThread, questionText, withoutPins } from "./thread.mjs";
 import { join } from "node:path";
 
 const READ_TOOLS = ["read", "grep", "find", "ls"];
@@ -264,14 +264,14 @@ export class SideChat {
   /** The text for the main chat: all of the side chat, or a summary written by the model. Sends nothing. */
   async digest(whole) {
     const main = await this.#main();
-    const thread = plainThread(this.thread.items, { owner: "Me", side: "Answer" });
+    const thread = plainThread(withoutPins(this.thread.items), { owner: "Me", side: "Answer" });
     if (!thread) throw new HostError(ERR.REJECTED, "The side chat is empty.");
     if (whole) return { text: thread };
     await this.controller.ensureHttpSettings();
     const session = await this.#open(main, { tools: [], systemPrompt: SUMMARY_PROMPT });
     try {
       await session.prompt(
-        `<side-chat>\n${thread}\n</side-chat>\n\nWrite what the main chat's agent needs from this: decisions, facts and what should be done, in at most four short sentences, in the language of the side chat and in the owner's voice. Leave out questions that were settled, and ideas pinned for later. Reply with the message only.`,
+        `<side-chat>\n${thread}\n</side-chat>\n\nWrite what the main chat's agent needs from this: decisions, facts and what should be done, in at most four short sentences, in the language of the side chat and in the owner's voice. Leave out questions that were settled. Reply with the message only.`,
       );
       const last = session.messages.findLast((m) => m.role === "assistant");
       const out = text(last?.content).trim();

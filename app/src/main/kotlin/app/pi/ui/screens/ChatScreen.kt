@@ -2348,8 +2348,22 @@ internal fun ChatBody(
                             }
                         }
                     }
+                    // `/btw question` goes to the side chat whichever button sends it, also while Pi works
+                    // (openspec btw-side-chat). An extension's own /btw keeps its name.
+                    val askedAside: () -> Boolean = remember(session) {
+                        aside@{
+                            val question = app.pi.studio.side.SideRules.command(latestDraftRef.value) ?: return@aside false
+                            if (!session.sideChat.available || latestActiveCommandsRef.value.any { it.name == "btw" }) return@aside false
+                            historyIndex = -1
+                            setDraftWithCursor("")
+                            latestDismissKeys.value()
+                            session.sideChat.fromComposer(question)
+                            true
+                        }
+                    }
                     val stableOnSteer = remember(session) {
                         steer@{
+                            if (askedAside()) return@steer
                             if (session.holdForFiles(latestStagedFilesRef.value)) return@steer
                             val textToSend = app.pi.ui.chat.composePromptWithFiles(
                                 latestDraftRef.value,
@@ -2410,17 +2424,7 @@ internal fun ChatBody(
                                     latestDismissKeys.value()
                                     latestPickCommand.value(route.command, route.args)
                                 }
-                                is ComposerRoute.Unknown -> {
-                                    val aside = app.pi.studio.side.SideRules.command(d)
-                                    if (aside != null && session.sideChat.available) {
-                                        historyIndex = -1
-                                        setDraftWithCursor("")
-                                        latestDismissKeys.value()
-                                        session.sideChat.fromComposer(aside)
-                                    } else {
-                                        session.notifyUnknownCommand(route.name)
-                                    }
-                                }
+                                is ComposerRoute.Unknown -> if (!askedAside()) session.notifyUnknownCommand(route.name)
                             }
                         }
                     }
@@ -2443,6 +2447,7 @@ internal fun ChatBody(
                     }
                     val stableOnFollowUp = remember(session) {
                         followUp@{
+                            if (askedAside()) return@followUp
                             if (session.holdForFiles(latestStagedFilesRef.value)) return@followUp
                             val textToSend = app.pi.ui.chat.composePromptWithFiles(
                                 latestDraftRef.value,

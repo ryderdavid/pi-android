@@ -8,6 +8,7 @@
 // "compare" → a comparison block, "update?" → the progress report as taught, and its Proceed names the step it starts (openspec progress-report-card), "archive" → a call to archive_chat (openspec archive-on-mac), "sleep" → a 40 s command (openspec reconnect-running-turn), anything else → one line. It reports whether the Idea prompt was sent.
 // For the live bench (openspec add-live-bench), in `reader`: "bench" → claims an issue, changes files, ticks a task and runs a pretend Gradle test, "stay" → a Shortlist, "next" → lists ready issues, "share" → reads the change whose spec and issues disagree.
 // For setting up a brief (openspec fix-openspec-brief-handoff): "brief" → a complete plan for `reader` whose change name is too long and whose repository is a path, "partial" → a plan with gaps. LAB_OPENSPEC=<command> replaces the OpenSpec command that checks the result.
+// In the side chat (openspec btw-side-chat): "pin" → pins an idea, "slow" → an answer after 12 s, "look" → reads a file first, anything else → a plain answer.
 // LAB_AGENT=1 adds the owner's agent with a control port on [port]+1 (agent-lab.ts, openspec add-agent-chat); LAB_AGENT_ARTWORK=<folder> gives him a character.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -137,17 +138,30 @@ function answer(body: any) {
   if (text.includes('compare')) return `${idea} FTS5 wins on setup.\n\n${fence}pi-ui\n{"type":"comparison","title":"Search index","columns":["FTS5","Tantivy"],"rows":[["Setup","Low","High"],["Ranking","2/3","3/3"],["Offline","yes","yes"]],"recommended":0}\n${fence}\n\nPick FTS5 unless ranking matters most.`
   return `${idea} Done.`
 }
+/** The side chat's model, which has its own instructions. */
+function aside(body: any): { text?: string, call?: { name: string, arguments: string }, waitMs?: number } | undefined {
+  const system = JSON.stringify((body.messages ?? []).filter((m: any) => m.role === 'system' || m.role === 'developer'))
+  if (system.includes('outcome of a side conversation')) return { waitMs: 1500, text: 'Articles saved before the update must be searchable too. Rebuild the index once at the end of the migration, from the articles already on the phone.' }
+  if (!system.includes("owner's side questions")) return undefined
+  const last = body.messages.at(-1)
+  const said = JSON.stringify(last?.content ?? '').toLowerCase().split('the owner says on the side').at(-1)!
+  if (last?.role === 'user' && said.includes('pin')) return { waitMs: 800, call: { name: 'pin_idea', arguments: JSON.stringify({ title: 'Search inside highlights', note: 'Needs its own index. Came up while adding offline search.' }) } }
+  if (last?.role === 'user' && said.includes('look')) return { call: { name: 'read', arguments: JSON.stringify({ path: 'openspec/changes/offline-search/tasks.md' }) } }
+  return { waitMs: said.includes('slow') ? 12000 : 1000, text: 'Not yet. The migration creates an **empty index**, so only articles saved after the update would be found.\n\nRebuilding the index once at the end of the migration fixes that, with no download.' }
+}
 const model = createServer((req, res) => {
   let raw = ''
   req.on('data', c => raw += c)
   req.on('end', async () => {
     const body = JSON.parse(raw || '{}')
-    const script = scripted(body.messages ?? [])
-    const content = script?.answer ?? answer(body)
+    const side = aside(body)
+    if (side?.waitMs) await new Promise(done => setTimeout(done, side.waitMs))
+    const script = side ? undefined : scripted(body.messages ?? [])
+    const content = side ? side.text ?? '' : script?.answer ?? answer(body)
     const last = body.messages?.at(-1)
     if (script?.waits) await new Promise(done => setTimeout(done, script.waits![script.ran] ?? 0))
     const asks = (word: string) => last?.role === 'user' && JSON.stringify(last.content).toLowerCase().includes(word)
-    const call = script ? script.calls[script.ran]
+    const call = side ? side.call : script ? script.calls[script.ran]
       : asks('archive') ? { name: 'archive_chat', arguments: '{}' }
       : asks('sleep') ? { name: 'bash', arguments: JSON.stringify({ command: 'sleep 40; echo slept' }) } : undefined
     res.writeHead(200, { 'content-type': 'text/event-stream' })
