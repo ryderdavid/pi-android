@@ -10,5 +10,5 @@
 
 ## 3. Checks and delivery
 - [x] 3.1 Guards, unit and daemon tests; the whole flow on an emulator at the Fold8's cover size (the A35 was in use)
-- [ ] 3.2 Merge to main, push, CI
+- [x] 3.2 Merge to main, push, CI
 - [ ] 3.3 Daemon release and app build with the owner's agreement
