@@ -124,6 +124,8 @@ stderr 是日志，不是协议。源码：`app/src/main/assets/guest/sdk-host/p
 | `side` | `{sessionId,items,running,writing,doing,unread,pins:{available,board}}` | 旁聊的完整状态；`items[]` 的 `role` 为 `owner` / `side` / `pin` |
 | `side.text` | `{id,delta}` | 正在写的旁聊回答的增量，接在 `writing` 后面 |
 | `bus` | `{name,data}` | `bus.subscribe` 订阅的扩展事件 |
+| `attention.hold` | `{id,count,text}` | 扩展在事件总线上发 `attention:hold`：会话一直列入「需要关注」，直到释放。`count` 是剩余项数，可为 null |
+| `attention.release` | `{id}` | 扩展发 `attention:release`：不再等待 |
 | `ui.notify` | `{message,tone}` | tone: info/warning/error |
 | `ui.status` | `{key,text\|null}` | |
 | `ui.title` · `ui.editorText` · `ui.paste` | | |

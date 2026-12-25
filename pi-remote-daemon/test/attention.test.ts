@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { AttentionTracker, attentionFile, chatId, clearAttention, judgeReply, putAttention, readAttention } from '../src/attention.ts'
+import { AttentionTracker, attentionFile, chatId, clearAttention, holdAttention, judgeReply, putAttention, readAttention, withHold } from '../src/attention.ts'
 import { studio } from './studio-harness.ts'
 
 const f = '```'
@@ -125,4 +125,53 @@ test('a real host: replies, failures, dialogs, seen and answered', async t => {
   const later = await s.attach(a.id, (await s.api(`sessions/${a.id}/history?messages=0`)).json.headSeq)
   await delay(300)
   assert.equal(later.frames.filter(x => x.t === 'req').length, 0)
+})
+
+test('a wait outlives looking and other turns, and an older daemon keeps the rest of the record', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'pi-hold-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const wait = (count: number) => ({ count, text: `${count} to check` }), now = () => readAttention(dir)[0]
+  holdAttention(dir, item('a', 10), wait(4))
+  assert.deepEqual([now().kind, now().text, now().at, now().hold], ['answer', '4 to check', 10, wait(4)])
+  clearAttention(dir, 'a')
+  holdAttention(dir, item('a', 99), wait(3))
+  assert.deepEqual([now().at, now().hold], [10, wait(3)], 'the same occurrence, with fewer left')
+  putAttention(dir, withHold({ ...item('a', 20), kind: 'failed', text: 'no such model' }, wait(3)))
+  assert.equal(now().kind, 'failed')
+  clearAttention(dir, 'a', 20)
+  assert.deepEqual([now().kind, now().text, now().at], ['answer', '3 to check', 20], 'the failure was seen, the wait goes on')
+  putAttention(dir, withHold(item('a', 30), wait(3)))
+  assert.equal(now().text, '3 to check')
+  holdAttention(dir, item('a', 40), null)
+  assert.deepEqual(readAttention(dir), [])
+  // What the previous release does with the file: its schema knows no hold.
+  putAttention(dir, item('b', 1)); holdAttention(dir, item('a', 2), wait(2))
+  const older = JSON.parse(await readFile(attentionFile(dir), 'utf8'))
+  assert.ok(older.items.every((i: any) => ['answer', 'failed', 'done'].includes(i.kind)))
+})
+
+test('a real package holds its chat until it lets go', async t => {
+  const s = await studio(t)
+  await mkdir(join(s.agentDir, 'extensions'), { recursive: true })
+  await writeFile(join(s.agentDir, 'extensions', 'hold.ts'), `export default (pi: any) => {
+    pi.registerCommand('hold', { handler: async (a: any) => pi.events.emit('attention:hold', { id: 'x', count: Number(a), text: 'Check the release' }) })
+    pi.registerCommand('let-go', { handler: async () => pi.events.emit('attention:release', { id: 'x' }) })
+    pi.registerCommand('cards', { handler: async (_a: any, ctx: any) => { let c: any; pi.events.emit('signoff:client', { reply: (r: any) => (c = r) }); await ctx.ui.confirm(JSON.stringify(c), '') } })
+  }`)
+  const w = await s.watch()
+  const a = await s.open('repo:demo')
+  await a.turn('Install it')
+  await w.until(l => l[0]?.kind === 'done')
+  a.send('chat.send', { message: '/hold 4' })
+  const [first] = await w.until(l => l[0]?.hold?.count === 4)
+  assert.equal(first.kind, 'answer')
+  await s.api('attention/seen', { id: first.id, at: first.at })
+  await a.turn('Something else')
+  await w.until(l => l[0]?.hold?.count === 4 && l[0].at > first.at)
+  a.send('chat.send', { message: '/hold 1' })
+  await w.until(l => l[0]?.hold?.count === 1)
+  a.send('chat.send', { message: '/let-go' })
+  await w.until(l => l.length === 0)
+  a.send('chat.send', { message: '/cards' })
+  assert.equal(((await a.wait(x => x.t === 'req' as any)) as any).params.title, '{"cards":["SignOff"]}')
 })

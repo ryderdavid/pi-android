@@ -1,5 +1,5 @@
 import {changeLibrary,LibraryDamaged,libraryOp,libraryView,readLibrary} from './library-state.ts'
-import { attentionStamp, chatId, clearAttention, firstMessage, putAttention, readAttention, type AttentionItem } from './attention.ts'
+import { attentionStamp, chatId, clearAttention, firstMessage, holdAttention, putAttention, readAttention, withHold, type AttentionItem } from './attention.ts'
 import type { PreviousSessions, LiveSession } from './previous-sessions.ts'
 import {checkedFolder, codeChange, codeFolders} from './code-folder.ts'
 import Fastify from 'fastify'
@@ -293,7 +293,20 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       changed:()=>void tell(),
       started:()=>{
         const id=chatId(session.sessionFile)
-        if(id&&readAttention(config.agentDir).some(i=>i.id===id))record(()=>clearAttention(config.agentDir,id))
+        const item=id&&readAttention(config.agentDir).find(i=>i.id===id)
+        if(!item)return
+        // A wait nobody claims any more, because its package was removed, ends with the next turn.
+        if(item.hold&&!session.attention.hold)record(()=>holdAttention(config.agentDir,item,null))
+        else record(()=>clearAttention(config.agentDir,item.id))
+      },
+      held:()=>{
+        const file=session.sessionFile, id=chatId(file)
+        if(!file||!id)return
+        const at=Date.now()
+        void label(file,session.sessionName).then(name=>record(()=>{
+          const {hold}=session.attention
+          holdAttention(config.agentDir,{id,kind:'answer',at,name,text:hold?.text??'',workspaceId:session.workspace,sessionFile:file},hold)
+        }))
       },
       finished:(kind,text)=>{
         const file=session.sessionFile, id=chatId(file)
@@ -301,7 +314,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
         const at=Date.now()
         void label(file,session.sessionName).then(name=>{
           // A turn that began while the file was read has already cleared the chat.
-          if(!session.running)record(()=>putAttention(config.agentDir,{id,kind,at,name,text,workspaceId:session.workspace,sessionFile:file}))
+          if(!session.running)record(()=>putAttention(config.agentDir,withHold({id,kind,at,name,text,workspaceId:session.workspace,sessionFile:file},session.attention.hold)))
         })
       },
     }

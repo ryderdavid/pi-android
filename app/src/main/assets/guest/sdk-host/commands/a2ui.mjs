@@ -203,5 +203,21 @@ export function register(reg, { controller }) {
       if (!isObject(data) || typeof data.callId !== "string") return;
       settle(data.callId, data.error !== undefined ? { error: data.error } : { value: data.value });
     });
+    // 扩展请求会话持续列入「需要关注」，直到它自己释放（openspec add-sign-off-card D3）。只转发校验、截短后的字段。
+    const holdId = (data) => (isObject(data) && typeof data.id === "string" && /^[\w.:-]{1,64}$/.test(data.id) ? data.id : null);
+    bus.on("attention:hold", (data) => {
+      const id = holdId(data);
+      if (!id) return;
+      const count = Number.isInteger(data.count) && data.count > 0 ? Math.min(data.count, 99) : null;
+      controller.hub.emit("attention.hold", { id, count, text: String(data.text ?? "").replace(/\s+/g, " ").trim().slice(0, 240) });
+    });
+    bus.on("attention:release", (data) => {
+      const id = holdId(data);
+      if (id) controller.hub.emit("attention.release", { id });
+    });
+    // 扩展同步询问：这个客户端能画哪些卡片（D6）。
+    bus.on("signoff:client", (data) => {
+      if (typeof data?.reply === "function") data.reply({ cards: ["SignOff"] });
+    });
   };
 }
