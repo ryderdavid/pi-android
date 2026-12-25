@@ -42,7 +42,9 @@ def top(d, on=False, open=False):
         mid = find + view + plus
     else:
         mid = find + f'<button class="vp{" act" if on or open else ""}" data-id="view-button" data-label="View">{"By project" if on else "Recent"}{dot}{ic("down")}</button>'
-    return f'<header class="top"><button class="ib" aria-label="Back">{ic("back")}</button>{seg}<span class="gapx"></span>{mid}<button class="ib nar" data-id="more-menu" aria-label="Menu">{ic("more")}</button></header>'
+    dots = f'<button class="ib nar" data-id="more-menu" aria-label="Menu">{ic("more")}</button>'
+    mid = dots + mid if d == 'a' else mid + dots
+    return f'<header class="top"><button class="ib" aria-label="Back">{ic("back")}</button>{seg}<span class="gapx"></span>{mid}</header>'
 def sw(on): return f'<span class="sw{" on" if on else ""}"><u></u></span>'
 def menu(): return f'''<div class="menu" data-id="view-menu"><div class="two" data-id="group-by"><b>{ic("hist")}Recent</b><span>{ic("folder")}By project</span></div><div class="mi" data-id="only-project"><span>This project only<small>pi-android</small></span>{sw(False)}</div><div class="mi" data-id="only-named"><span>Named only</span>{sw(False)}</div><div class="mf"><span class="cnt">67 of 85 sessions</span></div></div>'''
 def dock(d, s):
