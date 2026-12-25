@@ -14,7 +14,7 @@ import {copyFileSync, existsSync, readFileSync, readdirSync, renameSync, rmSync,
 import {join, resolve} from 'node:path'
 import {homedir} from 'node:os'
 import {loadConfig, configPath} from '../src/config.ts'
-import {LOGIN_AGENT, listeningPorts, nextRoll, retirable, rollingPlist, type Daemon} from '../src/rollout.ts'
+import {LOGIN_AGENT, daemonPid, listeningPorts, nextRoll, retirable, rollingPlist, type Daemon} from '../src/rollout.ts'
 
 const args = process.argv.slice(2)
 const dry = args.includes('--dry-run')
@@ -24,6 +24,8 @@ const configDir = resolve(configPath, '..')
 const agents = process.env.PI_ROLLOUT_AGENTS ?? join(homedir(), 'Library/LaunchAgents')
 const launchctl = process.env.PI_ROLLOUT_LAUNCHCTL ?? '/bin/launchctl'
 const tailscale = process.env.PI_ROLLOUT_TAILSCALE ?? '/opt/homebrew/bin/tailscale'
+// One signed app with Full Disk Access that starts this Mac's background jobs (~/Code/studio-launcher).
+const launcherPath = process.env.PI_ROLLOUT_LAUNCHER ?? join(homedir(), 'Applications/Studio Launcher.app/Contents/MacOS/studio-launcher')
 const uid = process.getuid!()
 const here = resolve(import.meta.dirname, '..')
 const sh = (cmd: string, argv: string[], opts: object = {}) => execFileSync(cmd, argv, {encoding: 'utf8', ...opts}).trim()
@@ -38,9 +40,11 @@ function plistOf(label: string) {
 async function discover(): Promise<Daemon[]> {
   const config = loadConfig()
   const headers = {authorization: 'Bearer ' + config.bearerToken}
+  const ps = sh('/bin/ps', ['-Ao', 'pid=,ppid=,command='], {maxBuffer: 64 * 1024 * 1024})
   const jobs = sh(launchctl, ['list']).split('\n').map(l => l.split('\t'))
     .filter(c => c[2] === LOGIN_AGENT || c[2]?.startsWith(LOGIN_AGENT + '.roll'))
     .map(c => ({pid: Number(c[0]), label: c[2]})).filter(j => j.pid > 0)
+    .map(j => ({...j, pid: daemonPid(j.pid, ps)}))
   const out: Daemon[] = []
   for (const job of jobs) {
     let port = 0
@@ -90,8 +94,10 @@ async function deploy(ref: string) {
   const plist = join(configDir, `roll${n}.plist`)
   const backup = join(configDir, `config.before${n}.json`)
   console.log(`Previous daemon: ${running.label} (pid ${running.pid}, port ${running.port}). New: ${label} on ${port}.`)
+  const launcher = existsSync(launcherPath) ? launcherPath : undefined
+  console.log(launcher ? 'It starts through Studio Launcher.' : `Studio Launcher was not found at ${launcherPath}. The daemon starts directly, so macOS may ask for its file access.`)
   step(`Write ${plist}`, () => writeFileSync(plist, rollingPlist({label, node, release, previousPid: running.pid,
-    previousPort: running.port, logDir: configDir, n, env}), {mode: 0o600, flag: 'wx'}))
+    previousPort: running.port, logDir: configDir, n, env, launcher}), {mode: 0o600, flag: 'wx'}))
   step(`Back up the config to ${backup} and set port ${port}`, () => {
     copyFileSync(configPath, backup)
     const cfg = JSON.parse(readFileSync(configPath, 'utf8'))
