@@ -405,3 +405,5 @@ The linked agent is always taught to answer with cards: the daemon keeps one mar
 Build 77 (0.4.3-studio.55, target 36) is on the Fold8 over build 76 with its data kept (2026-12-24). App only: with the keyboard open the linked agent stands in his name pill (openspec `agent-pill-alignment`). Build 76 was packaged without `assets/runtime-payloads` and `runtime-revision.txt`, which matter only to the phone's own engine; build 77 has them again. `build-studio-release.sh` does not notice when they are missing.
 
 Build 78 (0.4.3-studio.56, target 36) is on the Fold8 over build 77 with its data kept (2026-12-24). App only: the agent is beside the search field in Sessions and speaks in a bubble when there is news, the drawer swipe works in his chat (openspec `agent-beside-search`), and message boxes no longer glow (openspec `composer-without-glow`).
+
+Build 79 (0.4.3-studio.57, target 36) is on the Fold8 over build 78 with its data kept (2026-12-25). App only: search, view and + are in the Sessions top bar, and the agent has the dock at the bottom to himself (openspec `sessions-controls-on-top`).

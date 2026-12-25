@@ -49,21 +49,25 @@ While the keyboard is open, the agent's chat SHALL show him and his name in one 
 - **WHEN** the owner opens the keyboard in the agent's chat
 - **THEN** the pill and the Sessions button have the same centre line, and he stands in the pill
 
-### Requirement: Agent beside the search field
-The system SHALL show a configured agent as a round button left of the Sessions search field that opens his chat, and SHALL show what he says in a bubble above it only when he needs the owner, failed, has an unread message or cannot be reached. Sessions SHALL have neither when no agent is configured.
+### Requirement: Agent alone on the Sessions dock
+The system SHALL show a configured agent as the only content of a dock at the bottom of the Sessions list, with his head above its edge, and SHALL open his chat from anywhere on it. There SHALL be no dock when no agent is configured.
 
 #### Scenario: Nothing new
-- **WHEN** his latest message has been read
-- **THEN** only the button is shown
+- **WHEN** the owner opens Sessions
+- **THEN** the dock shows his name, up to two lines of his latest message and its time
+
+#### Scenario: Working
+- **WHEN** he is working
+- **THEN** the dock says what he is doing
 
 #### Scenario: Needs the owner
 - **WHEN** he asks something or fails
-- **THEN** the button is ringed and the bubble shows the status and up to two lines of what he said
+- **THEN** the dock shows the status and what he said
 
 #### Scenario: Out of reach
 - **WHEN** the Mac or Rakazo cannot be reached for more than a moment
-- **THEN** he loses his colour and the bubble says what is wrong
+- **THEN** he loses his colour and the dock says what is wrong
 
 #### Scenario: Searching
-- **WHEN** the owner searches or the keyboard is open
-- **THEN** the bubble gives its space to the results and the button stays
+- **WHEN** the owner searches
+- **THEN** the dock gives its space to the results
