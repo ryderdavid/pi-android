@@ -1,14 +1,14 @@
 ## Cause
 
-`AgentText` and `QuestionCard` draw `PiMarkdownText` without a selection scope. In the main chat the block around it provides one (`SelectableContent` in `BlockChrome.kt`). `OwnerBubble` has its own, which is why only the owner's words can be selected.
+In the other chats a long press on a message opens a sheet with **Copy all** and **Select & copy** (`MessageActionTarget`). `AgentText` and `QuestionCard` draw the agent's words without it. `OwnerBubble` used Android's own text handles instead, so even there the gesture was a different one.
 
 ## Decisions
 
-- **One scope for each bubble**, with the shared `SelectableContent`. A selection can run through a whole bubble. It can't run into the next one, as in the main chat.
-- **Cards stay out of it.** They turn selection off themselves, and their buttons must keep the tap.
-- **Answer buttons in a question stay out too.** Only the question and its detail are in the scope.
-- **While he is writing**, do what the main chat does, so the text doesn't flicker.
+- **The same sheet, by the same component.** `MessageActionTarget` takes no session item here. The sheet then offers only copying: branches, labels, hiding from context and quoting belong to a Pi session.
+- **His name is the title** of the sheet, not "pi reply".
+- **One target for each bubble**, for both sides of the conversation. A question's answers stay outside it and keep their tap. Cards keep theirs too.
+- **An approval keeps Android's text handles** for its text, and gets them for its facts: what is about to happen should be readable in place.
 
 ## Component inventory
 
-`SelectableContent` from `ui/blocks/BlockChrome.kt`. Nothing new.
+`MessageActionTarget` and `MessageTextSelectDialog` from `ui/chat`. Nothing new.

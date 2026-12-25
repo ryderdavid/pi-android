@@ -1,10 +1,11 @@
 ## Why
 
-In the chat with the owner's agent, a long press on the agent's words does nothing. The owner's own bubbles can be selected, and so can every reply in the other chats. An address, a code or a command from the agent can't be copied.
+In every other chat, a long press on a message offers to copy it or to select part of it. In the chat with the owner's agent a long press on his words does nothing, so an address, a code or a command from him can't be copied.
 
 ## What Changes
 
-- The agent's words can be selected and copied like a reply in any other chat. So can his questions, the facts of an approval, and what he says about a failure.
+- A long press on a message in the agent chat opens the same sheet, with **Copy all** and **Select & copy**. It works for his words, his questions, what he says about a failure, and the owner's own messages.
+- The facts of an approval can be selected in place, like its text.
 
 ## Capabilities
 
@@ -18,4 +19,4 @@ In the chat with the owner's agent, a long press on the agent's words does nothi
 
 ## Impact
 
-- `app/src/main/kotlin/app/pi/studio/agent/AgentMessages.kt` and a test on the test phone. App build only.
+- `app/src/main/kotlin/app/pi/studio/agent/AgentMessages.kt`, `ui/chat/MessageActions.kt` and a test on the test phone. App build only.

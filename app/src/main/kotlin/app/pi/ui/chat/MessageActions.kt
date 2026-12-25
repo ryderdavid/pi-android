@@ -72,10 +72,12 @@ fun quoted(text: String): String =
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MessageActionTarget(
-    item: TranscriptItem,
+    /** Null outside a Pi session, such as the chat with the owner's agent: then only copying is offered. */
+    item: TranscriptItem?,
     role: MessageRole,
     text: String,
     modifier: Modifier = Modifier,
+    title: String = role.title,
     onEditAndFork: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -103,7 +105,7 @@ fun MessageActionTarget(
     if (open) {
         MessageActionSheet(
             item = item,
-            role = role,
+            title = title,
             text = text,
             onEditAndFork = onEditAndFork,
             onOpenSelect = {
@@ -138,8 +140,8 @@ private enum class Mode { Menu, Label }
 
 @Composable
 private fun MessageActionSheet(
-    item: TranscriptItem,
-    role: MessageRole,
+    item: TranscriptItem?,
+    title: String,
     text: String,
     onEditAndFork: (() -> Unit)?,
     onOpenSelect: () -> Unit,
@@ -162,7 +164,7 @@ private fun MessageActionSheet(
         ) {
             when (mode) {
                 Mode.Menu -> {
-                    Text(role.title, style = PiType.title, color = MaterialTheme.colorScheme.onSurface)
+                    Text(title, style = PiType.title, color = MaterialTheme.colorScheme.onSurface)
                     if (text.isNotBlank()) {
                         Text(
                             text = text.trim(),
@@ -214,7 +216,7 @@ private fun MessageActionSheet(
                         }
                     }
 
-                    if (actions != null && !actions.streaming) {
+                    if (actions != null && item != null && !actions.streaming) {
                         val sheetCardBg = app.pi.ui.components.PiSheetChromeMetrics.sheetCardBg
                         PiCardGroup {
                             if (onEditAndFork != null) {
@@ -318,7 +320,7 @@ private fun MessageActionSheet(
                             ),
                             keyboardActions = androidx.compose.foundation.text.KeyboardActions(
                                 onDone = {
-                                    actions?.label?.invoke(item, label.trim().takeIf { it.isNotEmpty() })
+                                    item?.let { node -> actions?.label?.invoke(node, label.trim().takeIf { it.isNotEmpty() }) }
                                     onDismiss()
                                 },
                             ),
@@ -347,7 +349,7 @@ private fun MessageActionSheet(
                             text = tr("保存", "Save"),
                             primary = true,
                             onClick = {
-                                actions?.label?.invoke(item, label.trim().takeIf { it.isNotEmpty() })
+                                item?.let { node -> actions?.label?.invoke(node, label.trim().takeIf { it.isNotEmpty() }) }
                                 onDismiss()
                             },
                         )
