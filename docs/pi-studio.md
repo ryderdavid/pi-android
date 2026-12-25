@@ -57,7 +57,7 @@ The fork installs as **Pi Studio** (pi.mac), alongside app.pi. The six-character
 4. In Project & Files, open the target selector to switch workspace or choose **Use local device**. Finish any active turn first. Settings → Engine & Runtime controls the independent Ubuntu and native Termux installations. Ubuntu ships in the APK. Termux requires a network connection for first install.
 5. Verify the execution target with `!uname -s`. The Mac returns Darwin and local execution returns Linux. Android saves the paired profile using a Keystore key and retains a session reference per endpoint and workspace.
 
-## Signing a sideload28 release on the Mac
+## Signing a release on the Mac
 
 The first private build uses `bash tools/build-studio-release.sh --init`. This Studio already has a signing identity. On subsequent builds run `bash tools/build-studio-release.sh`. Keep the private signing directory ~/.config/pi-studio-signing owner-only and back it up securely outside source control. Losing the key prevents in-place upgrades. Each build creates a temporary PKCS#12 for Gradle, verifies the signer fingerprint, package ID, target SDK, runtime payloads and native terminal helper, then removes the temporary keystore. The signed output is app/build/outputs/apk/release/app-release.apk.
 
@@ -72,7 +72,7 @@ Use `launchctl print gui/$(id -u)/com.pi.remote-daemon` to check service status.
 The opt-in StudioStreamTest uses a real provider and creates a new test conversation. Run only on a dedicated paired emulator with the pi-android workspace selected. It drops its own socket, checks SDK sequence continuity and verifies steering and follow-up exactly once.
 
 ```sh
-./gradlew :app:assembleDebugAndroidTest -Ppi.targetSdk=28
+./gradlew :app:assembleDebugAndroidTest
 adb -s "$TEST_SERIAL" install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb -s "$TEST_SERIAL" shell am instrument -w -e liveStudio yes \
   -e class app.pi.studio.StudioStreamTest pi.mac.test/androidx.test.runner.AndroidJUnitRunner
@@ -142,7 +142,7 @@ With the owner's approval (2026-12-18), `rollout.sh retire --legacy` stopped rol
 
 ### Modern release (target 36), build 52 (2026-12-19)
 
-`PI_TARGET_SDK=36 bash tools/build-studio-release.sh` builds the same privately signed app with target SDK 36 (default stays 28). It installs over a target-28 build in place and keeps all data, since the key is the same. Installed on the Fold8 over build 50 (first-install time unchanged, back in its Mac session) after an in-place 51 → 52 upgrade on the Galaxy A35 test phone kept its Ubuntu runtime and session. Under target 36, built-in Termux is unavailable (W^X) and Ubuntu runs through tawcroot. Google Play Protect on Android 16 blocks target-28 installs that are not already present ("built for an older version of Android"); the target-36 build installs without it. The Fold8 only uses the Mac, so it had no on-phone runtime to carry over.
+`PI_TARGET_SDK=36 bash tools/build-studio-release.sh` builds the same privately signed app with target SDK 36 (the default since 2026-12-25; CI no longer builds target 28). It installs over a target-28 build in place and keeps all data, since the key is the same. Installed on the Fold8 over build 50 (first-install time unchanged, back in its Mac session) after an in-place 51 → 52 upgrade on the Galaxy A35 test phone kept its Ubuntu runtime and session. Under target 36, built-in Termux is unavailable (W^X) and Ubuntu runs through tawcroot. Google Play Protect on Android 16 blocks target-28 installs that are not already present ("built for an older version of Android"); the target-36 build installs without it. The Fold8 only uses the Mac, so it had no on-phone runtime to carry over.
 
 ### Design boards: release d35f5cff and build 60 (2026-12-22)
 

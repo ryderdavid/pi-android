@@ -97,6 +97,7 @@ class HostEngineApi(private val commands: HostCommands) {
             hasMore = hasMore,
             nextBeforeId = nextBeforeId,
             totalCount = totalCount,
+            runningTools = (data["runningTools"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty(),
         )
     }
 
@@ -345,6 +346,8 @@ data class RawEntriesPage(
     val hasMore: Boolean = false,
     val nextBeforeId: String? = null,
     val totalCount: Int = entries.size,
+    /** The last `tool_execution_update` of each call still running; newest page only. */
+    val runningTools: List<JsonObject> = emptyList(),
 )
 
 private inline fun obj(build: MutableMap<String, JsonElement>.() -> Unit): JsonObject =

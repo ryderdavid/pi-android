@@ -2500,6 +2500,19 @@ class TranscriptReducer(
     }
 
     /**
+     * What the calls that are still running had printed before this reducer existed, as the last
+     * `tool_execution_update` of each (openspec open-running-commands). pi's entries hold a result
+     * only once its call has ended.
+     */
+    fun restoreRunningTools(updates: List<JsonObject>) {
+        for (raw in updates) {
+            val update = PiEvents.parse(raw.toString()) as? PiEvent.ToolExecutionUpdate ?: continue
+            val row = toolIndexByCallId[update.toolCallId]?.let(items::getOrNull) as? ToolCall ?: continue
+            if (row.status == ToolStatus.Pending) onToolUpdate(update)
+        }
+    }
+
+    /**
      * The rebuilt session is in the middle of a turn. Its `agent_start` came before this reducer
      * existed, so nothing else would say so; the turn ends with the usual `agent_end`.
      */

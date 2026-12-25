@@ -1,5 +1,5 @@
 #!/bin/bash
-# Produce a privately signed build (target 28 by default; PI_TARGET_SDK=36 for the modern target).
+# Produce a privately signed build (target 36; PI_TARGET_SDK=28 by hand for the old one).
 # The stable key stays outside the checkout.
 set -euo pipefail
 umask 077
@@ -30,7 +30,7 @@ export PI_KEYSTORE_PASSWORD
 export PI_KEY_PASSWORD="$PI_KEYSTORE_PASSWORD"
 openssl pkcs12 -export -in "$signing/cert.pem" -inkey "$signing/key.pem" \
   -name "$PI_KEY_ALIAS" -out "$PI_KEYSTORE" -passout env:PI_KEYSTORE_PASSWORD
-target="${PI_TARGET_SDK:-28}"
+target="${PI_TARGET_SDK:-36}"
 [[ "$target" == 28 || "$target" == 36 ]] || { echo "PI_TARGET_SDK must be 28 or 36" >&2; exit 1; }
 ./gradlew :app:assembleRelease -Ppi.targetSdk="$target" --no-daemon \
   -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -Dfile.encoding=UTF-8" \

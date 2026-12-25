@@ -54,8 +54,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - variant: sideload28
-            targetSdk: 28
           - variant: modern36
             targetSdk: 36
     steps:

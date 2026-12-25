@@ -503,7 +503,9 @@ class PiEngineSession(
                 // Before the rows: they take over the turn this says is running.
                 _state.value = if ((state["isStreaming"] as? JsonPrimitive)?.content == "true")
                     EngineState.Busy else EngineState.Ready
-                if (entries != null) kotlinx.coroutines.runBlocking { seedHistory(entries, attaching = true) }
+                if (entries != null) kotlinx.coroutines.runBlocking {
+                    seedHistory(entries, attaching = true, (state["runningTools"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty())
+                }
             }
         }
         // 先订阅、后开读：`host.ready` 是第一条事件，信号流没有 replay（PiHostClient 文档）。
@@ -1374,11 +1376,19 @@ class PiEngineSession(
      * @param attaching these rows belong to the session this engine has just connected
      *   to, so a turn that is running there goes on in them. Everywhere else the session
      *   is new to pi as well and starts idle.
+     * @param runningTools see [TranscriptReducer.restoreRunningTools].
      */
-    suspend fun seedHistory(entries: List<JsonObject>, attaching: Boolean = false) {
+    suspend fun seedHistory(
+        entries: List<JsonObject>,
+        attaching: Boolean = false,
+        runningTools: List<JsonObject> = emptyList(),
+    ) {
         val attempt = seedAttempts.incrementAndGet()
         val seeded = withContext(Dispatchers.Default) {
-            TranscriptReducer(messageDeltaThrottleMs = MESSAGE_DELTA_THROTTLE_MS).also { it.seedFromHistory(entries) }
+            TranscriptReducer(messageDeltaThrottleMs = MESSAGE_DELTA_THROTTLE_MS).also {
+                it.seedFromHistory(entries)
+                it.restoreRunningTools(runningTools)
+            }
         }
         adoptSeededTranscript(seeded, attempt, attaching)
     }

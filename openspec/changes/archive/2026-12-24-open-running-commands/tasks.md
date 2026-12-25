@@ -1,0 +1,6 @@
+- [x] 1.1 Build modern36 only: both workflows, Gradle and release script defaults, docs
+- [x] 1.2 `tools/watch-ci.sh` and the AGENTS.md rule
+- [x] 2.1 Host keeps running calls and sends them with history; host tests; bundle
+- [x] 2.2 App restores them; reducer tests
+- [x] 3.1 The shell card always opens and shows the whole command; device test
+- [x] 4.1 Guards, unit tests, CI, merge
