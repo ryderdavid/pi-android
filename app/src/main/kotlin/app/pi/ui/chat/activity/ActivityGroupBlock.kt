@@ -80,7 +80,7 @@ import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.PiShapes
 
-private val ACTIVITY_CARD_SHAPE = PiShapes.card
+internal val ACTIVITY_CARD_SHAPE = PiShapes.card
 private val SPINE_RAIL_X = 7.dp
 private val SPINE_CONTENT_INDENT = 20.dp
 private const val MAX_TRAIL_DOTS = 12
@@ -415,7 +415,7 @@ fun ActivityGroupBlock(
 }
 
 @Composable
-private fun rememberActivityPulse(): State<Float>? =
+internal fun rememberActivityPulse(): State<Float>? =
     if (!android.animation.ValueAnimator.areAnimatorsEnabled()) null
     else rememberInfiniteTransition(label = "activity-pulse").animateFloat(
         initialValue = 0f,
@@ -480,7 +480,7 @@ fun ActivityWorkingCard(waitSeconds: () -> Int, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ActivityStatusEmblem(
+internal fun ActivityStatusEmblem(
     isRunning: Boolean,
     activeTone: Color,
     pulse: State<Float>?,

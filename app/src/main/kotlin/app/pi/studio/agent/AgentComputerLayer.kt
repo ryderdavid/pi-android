@@ -2,10 +2,10 @@ package app.pi.studio.agent
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -22,16 +23,21 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -40,23 +46,32 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.pi.i18n.tr
+import app.pi.ui.chat.activity.ACTIVITY_CARD_SHAPE
+import app.pi.ui.chat.activity.ActivityStatusEmblem
+import app.pi.ui.chat.activity.rememberActivityPulse
 import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiHaptic
-import app.pi.ui.components.PiIconSquareButton
+import app.pi.ui.components.PiIcon
+import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiPrimaryButton
 import app.pi.ui.components.PiSecondaryButton
 import app.pi.ui.components.PiSheetActionBar
 import app.pi.ui.components.PiSpinner
 import app.pi.ui.components.PiType
-import app.pi.ui.components.piInteractiveSurface
+import app.pi.ui.components.piClickable
+import app.pi.ui.components.piSurface
+import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiTheme
 import kotlinx.coroutines.delay
@@ -112,11 +127,12 @@ private fun Picture(computer: AgentComputer, glance: Boolean = false) {
 }
 
 /**
- * What he does on his screen right now, above the message box (openspec live-view-in-chat). A touch opens the
- * full screen. While there is no picture the panel is not there either; the full screen explains why.
+ * His screen in small, on the message box, while he uses it (openspec live-view-in-chat). Folded it is one row, made like
+ * the "Working…" card of the main chat, with the live picture in it. Unfolded the same picture stands below the row, and
+ * a touch on it opens the full screen. While there is no picture the row is not there either.
  */
 @Composable
-internal fun AgentLivePanel(computer: AgentComputer, name: String, onOpen: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AgentLiveStrip(computer: AgentComputer, name: String, working: Boolean, unfolded: Boolean, onFold: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val activity = LocalActivity.current
     DisposableEffect(computer) { computer.open(glance = true); onDispose { if (activity?.isChangingConfigurations != true) computer.close() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { computer.away() }
@@ -125,26 +141,56 @@ internal fun AgentLivePanel(computer: AgentComputer, name: String, onOpen: () ->
     // He still drives, or this would not be here: look again now and then.
     LaunchedEffect(failed) { if (failed) { delay(10_000); computer.restart() } }
     if (failed) return
-    val label = tr("${name}的实时画面。点按以全屏打开。", "$name’s live screen. Tap to open it in full.")
-    Column(
-        modifier.widthIn(max = 480.dp).fillMaxWidth()
-            .piInteractiveSurface(depth = PiDepth.Raised, shape = PiShapes.card, containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                borderColor = PiTheme.palette.borderMuted, role = Role.Button, haptic = PiHaptic.Click, onClick = onOpen).testTag("agent-live"),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            val live = computer.phase == AgentComputer.Phase.Live
-            Box(Modifier.size(8.dp).background(if (live) PiTheme.palette.success else PiTheme.palette.muted, CircleShape))
-            Text(if (live) tr("实时画面", "Live") else tr("正在连接…", "Connecting…"), Modifier.weight(1f), style = PiType.caption, color = PiTheme.palette.muted, maxLines = 1)
-            PiIconSquareButton(PiIcons.Close, tr("关闭实时画面", "Close the live screen"), onClose, Modifier.testTag("agent-live-close"), size = 40.dp, iconSize = 16.dp)
-        }
-        Box(Modifier.fillMaxWidth().aspectRatio(1.6f)) {
-            Picture(computer, glance = true)
-            // Takes the touch, so that it never reaches his screen.
-            Box(Modifier.matchParentSize().testTag("agent-live-picture").clickable(interactionSource = null, indication = null, onClickLabel = label, role = Role.Button, onClick = onOpen)
-                .clearAndSetSemantics { contentDescription = label })
+    val palette = PiTheme.palette
+    val turn by animateFloatAsState(if (unfolded) 90f else 0f, PiMotion.tweenQuick(), label = "live-chevron")
+    val fold = if (unfolded) tr("收起画面", "Fold his screen") else tr("展开画面", "Unfold his screen")
+    val full = tr("以全屏打开${name}的画面", "Open $name’s screen in full")
+    // One layout for both, so that folding only moves the picture and never loads it again.
+    Layout(
+        modifier = modifier.widthIn(max = 480.dp).fillMaxWidth().piSurface(
+            depth = PiDepth.Flat, shape = ACTIVITY_CARD_SHAPE,
+            containerColor = if (working) lerp(palette.cardBg, palette.accent, 0.055f) else palette.cardBg,
+            borderColor = if (working) palette.accent.copy(alpha = 0.44f) else palette.borderMuted.copy(alpha = 0.64f),
+        ).testTag("agent-live"),
+        content = {
+            Row(
+                Modifier.fillMaxWidth().piClickable(role = Role.Button, onClickLabel = fold, haptic = PiHaptic.Tick, onClick = onFold)
+                    .heightIn(min = 48.dp).padding(horizontal = 12.dp).testTag("agent-live-row"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (working) ActivityStatusEmblem(isRunning = true, activeTone = palette.accent, pulse = rememberActivityPulse())
+                else PiIcon(PiIcons.Monitor, Modifier.padding(horizontal = 2.dp), size = PiIconSize.Control, tint = palette.muted)
+                Text(if (working) tr("正在使用他的电脑", "Using his computer") else tr("他的画面", "His screen"), Modifier.weight(1f).padding(start = 9.dp, end = if (unfolded) 9.dp else THUMB + 18.dp),
+                    style = PiTheme.text.meta.copy(fontWeight = FontWeight.Medium), color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                PiIcon(PiIcons.ChevronRight, Modifier.graphicsLayer { rotationZ = turn }, size = PiIconSize.Inline, tint = if (working) palette.accent.copy(alpha = 0.85f) else palette.muted)
+            }
+            Box(Modifier.clip(if (unfolded) PiShapes.cardInner else PiShapes.dialog).background(palette.pageBg)) {
+                Picture(computer, glance = true)
+                // Takes the touch, so that it never reaches his screen.
+                val touch = if (unfolded) onOpen else onFold
+                Box(Modifier.matchParentSize().testTag("agent-live-picture").clickable(interactionSource = null, indication = null, role = Role.Button, onClick = touch)
+                    .then(if (unfolded) Modifier.semantics { contentDescription = full } else Modifier.clearAndSetSemantics { testTag = "agent-live-picture" }))
+            }
+        },
+    ) { (row, picture), limits ->
+        val head = row.measure(limits.copy(minHeight = 0))
+        val margin = 8.dp.roundToPx()
+        // Always as large as unfolded. Folded it is only drawn small: a page that changes its size is zoomed and cut.
+        val wide = head.width - 2 * margin
+        val shown = picture.measure(Constraints.fixed(wide, (wide / 1.6f).toInt()))
+        layout(head.width, if (unfolded) head.height + shown.height + margin else head.height) {
+            head.place(0, 0)
+            if (unfolded) shown.place(margin, head.height)
+            else {
+                val small = THUMB.toPx() / shown.width
+                shown.placeWithLayer(head.width - THUMB.roundToPx() - 34.dp.roundToPx(), ((head.height - shown.height * small) / 2).toInt()) {
+                    transformOrigin = TransformOrigin(0f, 0f); scaleX = small; scaleY = small
+                }
+            }
         }
     }
 }
+private val THUMB = 56.dp
 
 /** What went wrong, or else what he asks for. */
 @Composable

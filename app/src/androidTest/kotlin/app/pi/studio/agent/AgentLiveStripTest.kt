@@ -30,7 +30,7 @@ import org.junit.runner.RunWith
 
 /** openspec live-view-in-chat, in the agent's whole chat with a small stand-in for the Mac and his screen. */
 @RunWith(AndroidJUnit4::class)
-class AgentLivePanelTest {
+class AgentLiveStripTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val mac = ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"))
@@ -80,28 +80,40 @@ class AgentLivePanelTest {
             .use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    @Test fun itComesByItselfOpensInFullAndStaysClosed() {
+    @Test fun itIsSmallUnfoldsWithoutLoadingAgainAndOpensInFull() {
         view(null)
         rule.setContent { PiTheme(dark = InstrumentationRegistry.getArguments().getString("liveDark") == "yes") { AgentScreen(PaddingValues(), covered = false, onOpenSessions = {}, onLeave = {}) } }
         rule.waitForIdle(); Thread.sleep(500)
         assertEquals("nothing is loaded for an agent who does not drive", 0, count("agent-live") + calls.size)
+        fun height() = rule.onNodeWithTag("agent-live").getBoundsInRoot().let { (it.bottom - it.top).value }
 
-        view("run1", mood = "working"); appears("agent-live"); live(); picture("panel")
-        val panel = rule.onNodeWithTag("agent-live").getBoundsInRoot(); val box = rule.onNodeWithTag("agent-input", useUnmergedTree = true).getBoundsInRoot(); val last = rule.onNodeWithTag("agent-message:m2").getBoundsInRoot()
-        assertTrue("between his last words and the message box", last.bottom <= panel.top && panel.bottom <= box.top)
+        view("run1", mood = "working"); appears("agent-live"); live(); picture("folded")
+        assertTrue("one row: ${height()}", height() in 44f..60f)
+        val strip = rule.onNodeWithTag("agent-live").getBoundsInRoot(); val box = rule.onNodeWithTag("agent-input", useUnmergedTree = true).getBoundsInRoot(); val last = rule.onNodeWithTag("agent-message:m2").getBoundsInRoot()
+        assertTrue("between his last words and the message box", last.bottom <= strip.top && strip.bottom <= box.top)
 
-        rule.onNodeWithTag("agent-live-picture").performClick()
+        val loads = calls.count { it == "/screen" }
+        rule.onNodeWithTag("agent-live-row").performClick(); rule.waitForIdle(); picture("unfolded")
+        assertTrue("unfolded: ${height()}", height() > 200f)
+        rule.onNodeWithTag("agent-live-row").performClick(); rule.waitForIdle()
+        assertTrue(height() < 60f)
+        rule.onNodeWithTag("agent-live-picture", useUnmergedTree = true).performClick(); rule.waitForIdle()
+        assertTrue("the small picture unfolds it too", height() > 200f)
+        assertEquals("the same picture all along", loads, calls.count { it == "/screen" })
+
+        view("run1"); rule.waitForIdle(); picture("asks"); assertTrue("his question is about it", height() > 200f)
+        rule.onNodeWithTag("agent-live-picture", useUnmergedTree = true).performClick()
         appears("agent-computer"); goes("agent-live"); live()
         rule.onNodeWithTag("agent-computer-take").assertExists()
         rule.onNodeWithContentDescription("Close the screen").performClick()
         goes("agent-computer"); appears("agent-live"); live()
 
-        view("run1"); rule.waitForIdle(); assertEquals("his question is about it", 1, count("agent-live"))
-        rule.onNodeWithTag("agent-live-close").performClick(); goes("agent-live")
-        view("run2", mood = "working"); rule.waitForIdle(); Thread.sleep(400)
-        assertEquals("closed is closed", 0, count("agent-live"))
-        view(null); rule.waitForIdle(); view("run3", mood = "working"); appears("agent-live")
-        assertEquals("never woken by a glance", 0, calls.count { it == "/take" || it == "/wake" })
-        view(null); goes("agent-live")
+        rule.onNodeWithTag("agent-input", useUnmergedTree = true).performClick()
+        rule.waitUntil(5_000) { height() < 60f }; picture("typing")
+        rule.onNodeWithTag("agent-live-row").performClick(); rule.waitUntil(5_000) { height() > 200f }
+
+        view(null); goes("agent-live"); view("run2", mood = "working"); appears("agent-live"); rule.waitForIdle()
+        assertTrue("small again the next time", height() < 60f)
+        assertEquals("never woken or taken by a glance", 0, calls.count { it == "/take" || it == "/wake" })
     }
 }

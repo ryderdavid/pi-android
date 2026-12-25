@@ -58,6 +58,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -159,12 +160,13 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
     val cleared = { pageOpen = false; follow = true }
     var computerOpen by rememberSaveable { mutableStateOf(false) }
     val computer = if (computerOpen) AgentStore.computer() else null
-    // Closed by the owner: until he has stopped using his screen (openspec live-view-in-chat D4).
-    var liveClosed by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(view?.driving == null) { if (view != null && view.driving == null) liveClosed = false }
+    // Small again each time he starts to use his screen (openspec live-view-in-chat D4).
+    var liveUnfolded by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(view?.driving == null) { if (view != null && view.driving == null) liveUnfolded = false }
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val live = if (view?.screen == true && view.driving != null && !liveClosed && !showPage && !computerOpen && !covered && !typing &&
-        LocalConfiguration.current.screenHeightDp >= 480) AgentStore.computer() else null
+    val low = LocalConfiguration.current.screenHeightDp < 480
+    val focus = LocalFocusManager.current
+    val live = if (view?.screen == true && view.driving != null && !showPage && !computerOpen && !covered) AgentStore.computer() else null
     val openComputer: (() -> Unit)? = if (view?.screen == true) ({ computerOpen = true }) else null
 
     Box(Modifier.fillMaxSize()) {
@@ -180,8 +182,10 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
                 PiDockScrim(fade = boxHeight - under, solid = under, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
                 Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { boxHeight = with(density) { it.height.toDp() } }
                     .windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (live != null) AgentLivePanel(live, name, onOpen = { computerOpen = true }, onClose = { liveClosed = true }, Modifier.padding(horizontal = PiSpacing.composerPageMargin))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (live != null) AgentLiveStrip(live, name, working = view?.mood == "working", unfolded = liveUnfolded && !typing && !low,
+                            // There is no room to unfold it on a phone on its side.
+                            onFold = { when { low -> computerOpen = true; typing -> { focus.clearFocus(); liveUnfolded = true }; else -> liveUnfolded = !liveUnfolded } }, onOpen = { computerOpen = true }, Modifier.padding(horizontal = PiSpacing.composerPageMargin))
                         MessageBox(name, view, reachable, onSent = { follow = true; scope.launch { list.scrollToItem(0) } })
                     }
                 }
