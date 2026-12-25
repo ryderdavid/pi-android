@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,6 +51,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
@@ -288,7 +291,7 @@ internal fun AgentPill(plate: AgentPlate, pose: AgentPose, dimmed: Boolean, modi
         layout(pill.width, height) {
             pill.place(0, lower - pill.height)
             val grown = pill.height / PILL.toPx()
-            val middle = 28.dp.roundToPx() - body.width / 2
+            val middle = 24.dp.roundToPx() - body.width / 2
             if (AgentArtwork.sprite == null) body.place(middle, (height - body.height) / 2)
             else body.placeWithLayer(middle, lower - body.height) { transformOrigin = TransformOrigin(0.5f, 1f); scaleX = grown; scaleY = grown }
         }
@@ -325,6 +328,20 @@ private fun RoundButton(icon: ImageVector?, label: String, dot: Boolean = false,
     }
 }
 
+/** The message box as it looks at rest, for the way between it and the pill in Sessions. Nothing in it can be used. */
+@Composable
+internal fun MessageBoxPicture(name: String, words: () -> Float) {
+    val working = AgentStore.view?.mood == "working" && AgentStore.heard
+    PiComposerShell(focused = false, busy = false) {
+        Box(Modifier.piComposerCrown(focused = false).graphicsLayer { alpha = words() }) {
+            PiComposerField(AgentStore.draft, { }, tr("给${name}发消息", "Message $name"), enabled = false) {
+                if (working && AgentStore.draft.isBlank()) PiComposerStopButton("", ringColor = PiTheme.palette.accent, onStop = { }, enabled = false)
+                else PiComposerSendButton(ready = AgentStore.draft.isNotBlank(), label = "", onSend = { })
+            }
+        }
+    }
+}
+
 /** The main composer's own parts, with only text and Send or Stop: he brings his own model and tools. */
 @Composable
 private fun MessageBox(name: String, view: AgentView?, reachable: Boolean, onSent: () -> Unit) {
@@ -332,7 +349,7 @@ private fun MessageBox(name: String, view: AgentView?, reachable: Boolean, onSen
     val working = view?.mood == "working" && reachable
     var focused by remember { mutableStateOf(false) }
     val hint = tr("给${name}发消息", "Message $name")
-    PiComposerShell(focused = focused, busy = working, modifier = Modifier.padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, bottom = PiSpacing.composerBottomGap)) {
+    PiComposerShell(focused = focused, busy = working, modifier = Modifier.padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, bottom = PiSpacing.composerBottomGap).onGloballyPositioned { AgentMorph.box = it.boundsInRoot() }) {
         Box(Modifier.piComposerCrown(focused = focused)) {
             PiComposerField(draft, AgentStore::edit, hint, Modifier.testTag("agent-input").semantics { contentDescription = hint }, onFocus = { focused = it }) {
                 val stop = tr("停止", "Stop"); val send = tr("发送", "Send")

@@ -1,0 +1,4 @@
+- [ ] 1.1 Pill, morph layer, message box bounds
+- [ ] 1.2 List behind the pill; no transition under the drawer; header pill centred
+- [ ] 2.1 Device and live tests, pictures of the way, guards
+- [ ] 2.2 Install on the Fold8
