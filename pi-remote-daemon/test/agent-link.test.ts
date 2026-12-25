@@ -227,6 +227,54 @@ test('a conversation that could not be cleared is kept', async t => {
   assert.deepEqual(await s.texts(), ['still here'])
 })
 
+test('his screen: woken, watched with one pass and controlled with another, never with the session', async t => {
+  const s = await lab(t)
+  const v = await s.live()
+  assert.equal(v.screen, true)
+  assert.deepEqual((await s.api('agent/computer')).json, { state: 'suspended', control: 'none', screen: false, width: 1280, height: 800 })
+  assert.deepEqual((await s.api('agent/computer/screen', {})).json, { url: null }, 'nothing to see while it sleeps')
+  assert.equal((await s.api('agent/computer/take', {})).status, 422)
+  assert.equal((await s.api('agent/computer/wake', {})).json.state, 'running')
+  const watch = (await s.api('agent/computer/screen', {})).json.url
+  assert.equal(watch, 'https://rakazo.example.test/novnc/session/view/1766700000000.SCREENPASS/embed.html?view_only=true', 'on the address the owner set')
+  assert.equal(s.rakazo.calls.findLast(c => c.path === 'computer/screenUrl')!.input.viewOnly, true, 'Rakazo itself refuses touches')
+  const { leaseId } = (await s.api('agent/computer/take', {})).json
+  assert.deepEqual([(await s.api('agent/computer')).json.control, (await s.api('agent/computer')).json.leaseId], ['owner', leaseId])
+  assert.match((await s.api('agent/computer/screen', { leaseId })).json.url, /\/session\/control\//)
+  assert.equal((await s.api('agent/computer/keep', { leaseId, used: true })).status, 200)
+  assert.equal((await s.api('agent/computer/give', { leaseId })).status, 200)
+  assert.equal((await s.api('agent/computer/keep', { leaseId })).status, 422, 'control has ended')
+  assert.equal((await s.api('agent/computer/screen', { leaseId })).status, 422)
+  s.rakazo.computer.other = true
+  assert.equal((await s.api('agent/computer')).json.control, 'other')
+  assert.equal((await s.api('agent/computer/take', {})).status, 422)
+  assert.ok(!s.logged.some(l => l.includes('SCREENPASS')))
+})
+
+test('a screen anywhere but behind a pass is not passed on', async t => {
+  const s = await lab(t)
+  await s.live(); s.rakazo.computer.state = 'running'
+  for (const path of ['/app/bot', '/novnc/session/KIND/1.x/../../app', '/novnc/session/control/1.x/embed.html', '//other.example.test/novnc/session/KIND/1.x/embed.html'])
+  { s.rakazo.computer.screenPath = path; assert.equal((await s.api('agent/computer/screen', {})).status, 503, path) }
+})
+
+test('a request for help is answered once, and stays open when the screen is only closed', async t => {
+  const s = await lab(t)
+  await s.live(); s.rakazo.computer.state = 'running'
+  const { r } = s.rakazo.takeover('Please solve the puzzle')
+  await s.until('asked', async () => (await s.view()).mood === 'needs_you')
+  const block = async () => (await s.view()).messages.at(-1).blocks[0]
+  assert.deepEqual(await block(), { kind: 'unsupported', type: 'computer', label: 'Please solve the puzzle', waiting: true }, 'as older apps know it')
+  assert.equal((await s.api('attention')).json.agent.attention.kind, 'question')
+  const { leaseId } = (await s.api('agent/computer/take', {})).json
+  assert.equal((await s.api('agent/computer/give', { leaseId })).status, 200)
+  assert.equal((await s.view()).mood, 'needs_you')
+  assert.equal((await s.api('agent/computer/give', { answer: { reason: 'done', runId: r.id } })).status, 200)
+  assert.deepEqual([(await s.view()).mood, (await block()).waiting], ['idle', undefined])
+  assert.deepEqual(s.rakazo.applied.map(a => a.reason), ['done'])
+  assert.equal((await s.api('agent/computer/give', { answer: { reason: 'skipped', runId: r.id } })).status, 422, 'too late')
+})
+
 test('a choice is recorded once', async t => {
   const s = await lab(t)
   await s.live()

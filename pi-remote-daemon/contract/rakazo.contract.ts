@@ -185,6 +185,38 @@ test('every row of the page has a value', async () => {
   assert.ok(json.computer)
 })
 
+test('his screen is woken, watched, controlled and handed back', async () => {
+  await idle()
+  assert.equal((await api('/computer/wake', {})).json.state, 'running')
+  const pass = /^http:\/\/127\.0\.0\.1:\d+\/novnc\/session\/(view|control)\/\d+\./
+  assert.equal(pass.exec((await api('/computer/screen', {})).json.url)?.[1], 'view')
+  const { leaseId } = (await api('/computer/take', {})).json
+  assert.deepEqual([(await api('/computer')).json.control, (await api('/computer')).json.leaseId], ['owner', leaseId])
+  assert.equal((await api('/computer/take', {})).json.leaseId, leaseId, 'again renews')
+  assert.equal(pass.exec((await api('/computer/screen', { leaseId })).json.url)?.[1], 'control')
+  assert.equal((await api('/computer/keep', { leaseId, used: true })).status, 200)
+  assert.equal((await api('/computer/give', { leaseId })).status, 200)
+  assert.notEqual((await api('/computer')).json.control, 'owner')
+  assert.equal((await api('/computer/keep', { leaseId })).status, 422)
+  assert.equal((await api('/computer/screen', { leaseId })).status, 422)
+})
+
+test('his request for help is answered with done, with skip, and not twice', async () => {
+  for (const reason of ['done', 'skipped']) {
+    await idle(); await say('please take over')
+    const asked: any = await until('asked', async () => (await blocks()).findLast((b: any) => b.type === 'computer' && b.waiting))
+    assert.match(asked.label, /Sign in to continue/)
+    const { leaseId } = (await api('/computer/take', {})).json
+    assert.equal((await api('/computer/give', { leaseId })).status, 200)
+    assert.equal((await view()).mood, 'needs_you', 'closing the screen answers nothing')
+    const answer = { reason, runId: asked.m.runId }
+    assert.equal((await api('/computer/give', { answer })).status, 200)
+    assert.equal((await api('/computer/give', { answer })).status, 422)
+    const v = await until('he went on', async () => { const v = await view(); return v.mood === 'idle' && v })
+    assert.equal(v.messages.some((m: any) => m.blocks.some((b: any) => b.waiting)), false)
+  }
+})
+
 test('clearing deletes the conversation while he works and keeps what he knows', async () => {
   const kept = async () => { const { json } = await api('/page'); return [json.checkIns, json.work, json.notes, json.files] }
   const before = await kept(), { instructions } = await rakazo('bots/get', { botId })
