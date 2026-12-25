@@ -1,4 +1,0 @@
-- [ ] 1.1 Top bar, search mode, view menu, chips
-- [ ] 1.2 Agent dock with activity; remove the bubble and the bottom row
-- [ ] 2.1 Device and live tests, unit tests, guards
-- [ ] 2.2 Install on the Fold8
