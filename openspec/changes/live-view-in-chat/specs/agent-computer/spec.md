@@ -5,19 +5,27 @@ While the agent uses his browser or desktop, his chat SHALL show his live screen
 
 #### Scenario: He starts
 - **WHEN** the agent opens a page in his browser while his chat is on screen
-- **THEN** his live screen appears above the message box and follows what he does
+- **THEN** one slim row appears above the message box, with his live screen in small
 
 #### Scenario: He asks about what is there
 - **WHEN** he stops with a question
 - **THEN** the live screen stays for the owner to look at
 
+#### Scenario: Unfold and fold
+- **WHEN** the owner taps the row
+- **THEN** the picture becomes as wide as the chat, without loading again, and another tap folds it
+
 #### Scenario: Full screen
-- **WHEN** the owner taps it
+- **WHEN** the owner taps the unfolded picture
 - **THEN** the full screen opens, where he can take control, and the tap does nothing on the agent's screen
 
-#### Scenario: Closed
-- **WHEN** the owner closes it
-- **THEN** it does not return until the agent has stopped using his screen and starts again
+#### Scenario: Typing
+- **WHEN** the keyboard is open
+- **THEN** the row is folded
+
+#### Scenario: Next time
+- **WHEN** the agent has stopped using his screen and starts again
+- **THEN** the row is folded again
 
 #### Scenario: Not driving
 - **WHEN** the agent works without his screen, or has finished some minutes ago
