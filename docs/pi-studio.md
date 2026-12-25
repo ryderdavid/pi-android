@@ -403,3 +403,5 @@ The linked agent is always taught to answer with cards: the daemon keeps one mar
 `com.pi.remote-daemon.roll61` on 4211 runs `releases/19f3b34e3c5e`, which sets up briefs on the repository’s own Beads board (openspec `handoff-board-and-goal`). Backup: `config.before61.json`. Build 76 (0.4.3-studio.54, target 36) adds the goal switch and is installed on the Fold8 with its data kept.
 
 Build 77 (0.4.3-studio.55, target 36) is on the Fold8 over build 76 with its data kept (2026-12-24). App only: with the keyboard open the linked agent stands in his name pill (openspec `agent-pill-alignment`). Build 76 was packaged without `assets/runtime-payloads` and `runtime-revision.txt`, which matter only to the phone's own engine; build 77 has them again. `build-studio-release.sh` does not notice when they are missing.
+
+Build 78 (0.4.3-studio.56, target 36) is on the Fold8 over build 77 with its data kept (2026-12-24). App only: the agent is beside the search field in Sessions and speaks in a bubble when there is news, the drawer swipe works in his chat (openspec `agent-beside-search`), and message boxes no longer glow (openspec `composer-without-glow`).
