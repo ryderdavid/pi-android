@@ -67,6 +67,9 @@ export function plainThread(items, { owner = "Owner", side = "Side chat" } = {})
     .join("\n\n");
 }
 
+/** The thread without the pins and the words that asked for them: they are on the board already. */
+export const withoutPins = (items) => items.filter((i, n) => i.role !== "pin" && !(i.role === "owner" && items[n + 1]?.role === "pin"));
+
 export const clip = (text, max) => {
   const line = String(text ?? "").replace(/\s+/g, " ").trim();
   return line.length > max ? line.slice(0, max - 1).trimEnd() + "…" : line;

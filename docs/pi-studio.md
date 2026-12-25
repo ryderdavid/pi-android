@@ -409,3 +409,11 @@ Build 78 (0.4.3-studio.56, target 36) is on the Fold8 over build 77 with its dat
 Build 79 (0.4.3-studio.57, target 36) is on the Fold8 over build 78 with its data kept (2026-12-25). App only: search, view and + are in the Sessions top bar, and the agent has the dock at the bottom to himself (openspec `sessions-controls-on-top`).
 
 `com.pi.remote-daemon.roll62` on 4212 runs `releases/b445279b6886` (2026-12-25). Backup: `config.before62.json`. With build 79, which has the app half, a chat opened mid-command shows what the command had already printed, and a running command can always be opened (openspec `open-running-commands`). CI builds modern36 only from here on. Two sessions built a build 79 at the same time; the one on the Fold8 is the one with `sessions-controls-on-top`, and it contains both changes. Fetch `main` right before installing on the Fold8.
+
+### The side chat (`/btw`)
+
+`/btw` beside Ext opens a side chat of the chat on screen (openspec `btw-side-chat`): a drawer on a narrow screen, a pane over the live bench on a wide one. It runs in the chat's own SDK host with the chat's model, reads the conversation and the project's files, and can change neither. The pill lights up when it has answered out of sight. `/btw question` in the message box asks it directly, also while Pi works.
+
+The thread is kept as `studio.side` entries in the chat's own file. "Bring back" sends a text the owner has seen and can edit. "Pin for later" creates a Beads issue with the label `pinned` and the status `deferred` on the project's board, so `bd ready` never offers it; `bd list --status=deferred --label=pinned` lists them. Scratch, and projects without a board, ask which project an idea belongs to. Chats on the phone have the side chat without pins.
+
+It needs a daemon with `sdk-host/commands/side.mjs` and an app from build 80; with an older one on either side the pill does not appear. On a test phone, `scripts/idea-lab.ts` answers side questions that contain "pin", "slow" or "look" in its own way.

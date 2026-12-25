@@ -75,7 +75,7 @@ internal object SideRules {
     }
 
     /** What the main chat receives. It says where it comes from, for the owner later as much as for Pi (D7). */
-    fun broughtBack(text: String): String = tr("来自旁聊：", "From the side chat:") + "\n" + text.trim()
+    fun broughtBack(text: String): String = tr("来自旁聊：", "From the side chat:") + "\n\n" + text.trim()
 
     /** The message that starts a pinned idea. It is a draft: the owner sends it (D12). */
     fun start(idea: PinnedIdea): String =

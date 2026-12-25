@@ -154,6 +154,8 @@ test('pinning, editing, undoing and listing ideas on the project board', { skip:
   assert.deepEqual([issue.title, issue.status, issue.labels], ['Search "inside" $(highlights)', 'deferred', ['pinned']])
   assert.deepEqual(await bd(demo, 'ready'), [])
 
+  assert.equal((await chat.call('side.digest', { whole: true })).ok, false, 'a pin alone is nothing to bring back')
+
   await chat.call('side.pinEdit', { id: item.id, title: '--force highlights', note: 'New note' })
   const { pins } = (await chat.call('side.pins')).data
   assert.deepEqual(pins.map((p: any) => [p.id, p.title, p.note, p.from]), [[item.pin.issue, '--force highlights', 'New note', 'Add offline search']])
