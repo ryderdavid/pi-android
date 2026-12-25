@@ -2410,7 +2410,17 @@ internal fun ChatBody(
                                     latestDismissKeys.value()
                                     latestPickCommand.value(route.command, route.args)
                                 }
-                                is ComposerRoute.Unknown -> session.notifyUnknownCommand(route.name)
+                                is ComposerRoute.Unknown -> {
+                                    val aside = app.pi.studio.side.SideRules.command(d)
+                                    if (aside != null && session.sideChat.available) {
+                                        historyIndex = -1
+                                        setDraftWithCursor("")
+                                        latestDismissKeys.value()
+                                        session.sideChat.fromComposer(aside)
+                                    } else {
+                                        session.notifyUnknownCommand(route.name)
+                                    }
+                                }
                             }
                         }
                     }
@@ -2457,6 +2467,12 @@ internal fun ChatBody(
                         }
                     }
                     val stableOnOpenExtensions = remember { { widgetsInspectorOpen = true } }
+                    val stableOnOpenSide = remember(session) {
+                        {
+                            latestDismissKeys.value()
+                            session.sideChat.show()
+                        }
+                    }
                     val stableOnQuickInteractExtension = remember(firstInteractivePanel != null) {
                         if (firstInteractivePanel != null) {
                             {
@@ -2605,6 +2621,8 @@ internal fun ChatBody(
                         folded = composerFolded,
                         stagedAttachmentCount = attachments.size + stagedFiles.size,
                         onExpand = stableOnExpandComposer,
+                        sideChat = if (session.sideChat.available) session.sideChat.lit else null,
+                        onOpenSide = stableOnOpenSide,
                     )
                     }
                 }

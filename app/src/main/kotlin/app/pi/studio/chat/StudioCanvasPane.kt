@@ -103,6 +103,7 @@ internal fun StudioCanvasHeader(
     backLabel: String = tr("返回", "Back"),
     onClose: (() -> Unit)? = null,
     enabled: Boolean = true,
+    actions: @Composable () -> Unit = {},
 ) {
     val palette = PiTheme.palette
     Row(
@@ -129,6 +130,7 @@ internal fun StudioCanvasHeader(
         meta?.let {
             Text(it, modifier = Modifier.padding(start = 8.dp), style = PiType.monoSmall, color = palette.dim, maxLines = 1)
         }
+        actions()
         if (onClose != null) {
             PiIconSquareButton(PiIcons.Close, tr("关闭", "Close"), onClose, enabled = enabled, size = 48.dp)
         }
