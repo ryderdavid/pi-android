@@ -44,4 +44,5 @@ svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:
 .gh{display:flex;align-items:center;gap:8px;padding:2px 4px;margin-bottom:-6px;color:var(--muted);font-size:13.5px}.gh b{color:var(--text);font-weight:600}.gh em{font-style:normal;font-size:12px;font-weight:500;color:var(--accent);background:var(--on);border-radius:6px;padding:0 6px}.gh .cnt{margin-left:auto}
 .sf{flex:1;height:44px;margin-right:10px;display:flex;align-items:center;gap:10px;padding:0 4px 0 13px;border-radius:16px;background:var(--card);border:1.5px solid var(--accent);font-size:15px}.sf em{width:1.5px;height:19px;background:var(--accent);margin-left:-8px}.sf button{margin-left:auto;width:36px;height:36px;display:grid;place-items:center;color:var(--muted)}
 .kb{flex:none;background:#E3E6E8;padding:8px 5px max(var(--safe-bottom),44px);color:#1D2529}.kr{display:flex;gap:6px;margin-bottom:7px}.kr i{flex:1;height:34px;border-radius:6px;background:#fff;display:grid;place-items:center;font-size:18px}.kr.in{padding:0 21px}.kr .m{background:#CDD3D7;font-size:14px}.kr .w{flex:1.5}.kr .sp{flex:5}.kr .go{background:#8FA9B4}
-/* Everything on top */
+/* Everything on top. The menu comes first and + has the corner, as in a chat. */
+.menu{right:52px}
