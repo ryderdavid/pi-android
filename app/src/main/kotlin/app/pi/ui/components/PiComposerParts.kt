@@ -72,6 +72,8 @@ import app.pi.ui.theme.contrastOn
 private const val PULSE_MS = 1500
 private const val PULSE_MIN = 0.42f
 private val COMPOSER_RADIUS = 26.dp
+/** The outline of every message box. */
+internal val COMPOSER_SHAPE = RoundedCornerShape(COMPOSER_RADIUS)
 
 /** The draft's text style: the transcript prose face at Normal weight with a 1.52× leading. */
 internal fun composerTextStyleOf(prose: TextStyle): TextStyle = prose.copy(
@@ -97,7 +99,7 @@ internal fun PiComposerShell(
 ) {
     val palette = PiTheme.palette
     val isDark = PiTheme.isDark
-    val shape = remember { RoundedCornerShape(COMPOSER_RADIUS) }
+    val shape = COMPOSER_SHAPE
     // 边框遵循当前主题的 border / borderMuted（Bash 模式下切为语义绿 bashMode），
     // 避免非 off 思考档位的固定色相覆盖用户在主题工坊或自定义主题中选定的配色。
     val borderColor by animateColorAsState(
@@ -356,6 +358,7 @@ internal fun PiComposerField(
     modifier: Modifier = Modifier,
     maxLines: Int = 7,
     onFocus: (Boolean) -> Unit = {},
+    enabled: Boolean = true,
     button: @Composable () -> Unit,
 ) {
     val style = composerTextStyleOf(PiTheme.text.prose).copy(color = MaterialTheme.colorScheme.onSurface)
@@ -368,6 +371,7 @@ internal fun PiComposerField(
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
+            enabled = enabled,
             modifier = modifier.weight(1f).onFocusChanged { onFocus(it.isFocused) },
             textStyle = style,
             maxLines = maxLines,

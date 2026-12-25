@@ -326,7 +326,7 @@ For a diagnostic run that also accepts safely reported provider failures, use `S
 
 ### The owner's Rakazo agent
 
-One agent from a Rakazo server on the same Mac can stand on the dock at the bottom of Sessions, as one ongoing chat with its own screen (openspec `add-agent-chat`). The daemon signs in to Rakazo and relays; the phone never receives the session. Without the setup below, or with an older daemon, Sessions looks as before.
+One agent from a Rakazo server on the same Mac can stand in a pill at the bottom of Sessions, as one ongoing chat with its own screen (openspec `add-agent-chat`). The daemon signs in to Rakazo and relays; the phone never receives the session. Without the setup below, or with an older daemon, Sessions looks as before.
 
 **Set up**, on the Mac, from the running release or a checkout:
 

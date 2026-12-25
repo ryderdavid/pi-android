@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CancellationException
@@ -849,8 +850,9 @@ fun PiRoot() {
                         rememberSaveableStateHolderNavEntryDecorator(),
                         rememberViewModelStoreNavEntryDecorator(),
                     ),
-                    transitionSpec = { PiNavTransition.horizontal(forward = true) },
-                    popTransitionSpec = { PiNavTransition.horizontal(forward = false) },
+                    // Under the Sessions drawer the destination just changes; the drawer uncovers it.
+                    transitionSpec = { if (sessionDrawer.shown) PiNavTransition.none() else PiNavTransition.horizontal(forward = true) },
+                    popTransitionSpec = { if (sessionDrawer.shown) PiNavTransition.none() else PiNavTransition.horizontal(forward = false) },
                     predictivePopTransitionSpec = { PiNavTransition.predictivePop() },
                     entryProvider = entryProvider {
                     entry<PiRoute.Chat> {
@@ -1005,8 +1007,14 @@ fun PiRoot() {
             }
 
             // Drawn from its own position, not AnimatedVisibility, so a finger can move it too.
+            val overAgent = current == PiRoute.Agent
+            androidx.compose.runtime.SideEffect {
+                app.pi.studio.agent.AgentMorph.overChat = overAgent
+                app.pi.studio.agent.AgentMorph.open = { if (overlayBack.progress > 0f) minOf(sessionDrawer.position, 0.999f) else sessionDrawer.position }
+            }
             SessionDrawerHost(
                 drawer = sessionDrawer,
+                bottomInset = padding.calculateBottomPadding(),
                 overlay = overlayState?.takeIf { it.slot == OverlaySlot.SessionList },
                 back = overlayBack,
             ) { view ->
@@ -1119,6 +1127,7 @@ fun PiRoot() {
 @Composable
 private fun SessionDrawerHost(
     drawer: SessionDrawerMotion,
+    bottomInset: Dp,
     overlay: OverlayState?,
     back: PiPredictiveBackState,
     content: @Composable (OverlayView) -> Unit,
@@ -1145,6 +1154,7 @@ private fun SessionDrawerHost(
         ) {
             content(view)
         }
+        app.pi.studio.agent.AgentStore.summary?.let { app.pi.studio.agent.AgentPillMorph(it, bottomInset) }
     }
 }
 

@@ -443,6 +443,40 @@ class AgentLiveTest {
         lab("finish"); hideKeyboard()
     }
 
+    private fun screen() = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+
+    /** openspec agent-pill-becomes-composer. A finger holds the drawer part way, so that the way can be looked at. */
+    @Test fun thePillAndTheMessageBoxAreOneThing() {
+        lab("greet"); sessions(); until("his words") { says("A seat opened up") }
+        val pill = compose.onNodeWithTag("agent-session").fetchSemanticsNode().boundsInRoot
+        shot("morph-0-pill")
+        compose.onNodeWithTag("agent-session").performClick()
+        until("his chat") { there("agent-screen") && !there("agent-session") && app.pi.studio.agent.AgentMorph.box != null }
+        compose.waitForIdle()
+        val box = app.pi.studio.agent.AgentMorph.box!!
+        for ((a, b) in listOf(pill.left to box.left, pill.top to box.top, pill.right to box.right, pill.bottom to box.bottom)) assertEquals("$pill is $box", a, b, 1.5f)
+        until("read") { AgentStore.summary?.unread == false }
+        repeat(5) { compose.waitForIdle(); Thread.sleep(150) }
+        val rest = screen(); shot("morph-4-chat")
+
+        val chat = compose.onNodeWithTag("agent-screen")
+        chat.performTouchInput { down(Offset(width * 0.2f, height * 0.35f)); moveBy(Offset(viewConfiguration.touchSlop + 3f, 0f)) }
+        until("the way has begun") { app.pi.studio.agent.AgentMorph.running }
+        repeat(3) { compose.waitForIdle(); Thread.sleep(150) }
+        // The first step away from the message box looks like the message box.
+        val near = screen(); var worst = 0
+        for (y in box.top.toInt() + 2 until box.bottom.toInt() - 2 step 3) for (x in box.left.toInt() + 40 until box.right.toInt() - 4 step 5) {
+            val a = rest.getPixel(x, y); val b = near.getPixel(x, y)
+            worst = maxOf(worst, kotlin.math.abs((a shr 16 and 255) - (b shr 16 and 255)), kotlin.math.abs((a shr 8 and 255) - (b shr 8 and 255)), kotlin.math.abs((a and 255) - (b and 255)))
+        }
+        assertTrue("nothing jumps: $worst", worst <= 24)
+        chat.performTouchInput { moveBy(Offset(width * 0.28f, 0f)) }; shot("morph-3-late")
+        chat.performTouchInput { moveBy(Offset(width * 0.40f, 0f)) }; shot("morph-1-early")
+        chat.performTouchInput { moveBy(Offset(-width * 0.66f, 0f)); up() }
+        until("back in his chat") { !app.pi.studio.agent.AgentMorph.running && !there("agent-session") }
+        assertTrue(there("agent-input"))
+    }
+
     /** openspec sessions-controls-on-top. */
     @Test fun heHasTheBottomToHimselfAndSearchIsOnTop() {
         lab("greet"); sessions()

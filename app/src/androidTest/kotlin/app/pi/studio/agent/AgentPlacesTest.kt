@@ -65,8 +65,8 @@ class AgentPlacesTest {
     }
     @After fun clean() { AgentStore.take(buildJsonObject { }); AgentArtwork.trim(); File(dir, "$VERSION.sheet").delete(); File(dir, "$VERSION.json").delete() }
 
-    /** openspec sessions-controls-on-top. */
-    @Test fun onTheDockHisHeadIsAboveTheEdgeInEveryState() {
+    /** openspec agent-pill-becomes-composer. */
+    @Test fun inThePillHisHeadIsAboveTheEdgeInEveryState() {
         var agent by mutableStateOf(quiet)
         var large by mutableStateOf(false)
         var opened = 0
@@ -75,7 +75,7 @@ class AgentPlacesTest {
                 PiTheme(dark = false) {
                     Column(Modifier.width(380.dp).background(MaterialTheme.colorScheme.background).testTag("page")) {
                         Box(Modifier.fillMaxWidth().height(80.dp))
-                        AgentDock(agent, bottomInset = 24.dp, onOpen = { opened++ })
+                        AgentPillRow(agent, bottomInset = 24.dp, onOpen = { opened++ })
                     }
                 }
             }
@@ -101,17 +101,23 @@ class AgentPlacesTest {
         figure("offline"); said("Can’t reach Rakazo")
     }
 
-    /** His head is above the dock and his feet are at the end of the row, over the system's bar. */
+    /** His head is above the pill, his feet are on its lower edge, and he is half way between its edge and his name. */
     private fun figure(name: String) {
         rule.waitForIdle()
         val image = rule.onNodeWithTag("page").captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
         File(File(context.filesDir, "agent-dock").apply { mkdirs() }, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val density = rule.density.density
         val row = rule.onNodeWithTag("agent-session").getBoundsInRoot()
-        val his = (0 until image.height).filter { y -> image.getPixel((44 * density).toInt(), y).let { Color.red(it) > Color.green(it) + 25 && Color.blue(it) > Color.green(it) + 25 } }
+        val his = (0 until image.height).filter { y -> image.getPixel((44.5 * density).toInt(), y).let { Color.red(it) > Color.green(it) + 25 && Color.blue(it) > Color.green(it) + 25 } }
         assertTrue("he is drawn", his.isNotEmpty())
-        assertEquals("head, $name", 10f, row.top.value - his.first() / density, 1.2f)
-        assertEquals("feet, $name", row.bottom.value - 24f, (his.last() + 1) / density, 1.2f)
+        assertEquals("head, $name", 8f, row.top.value - his.first() / density, 1.2f)
+        assertEquals("feet, $name", row.bottom.value, (his.last() + 1) / density, 1.2f)
+        if (name == "large") return
+        assertEquals("as tall as the message box", 54f, (row.bottom - row.top).value, 1f)
+        val y = ((row.top + row.bottom).value / 2 * density).toInt()
+        val wide = (0 until image.width).filter { x -> image.getPixel(x, y).let { Color.red(it) > Color.green(it) + 25 && Color.blue(it) > Color.green(it) + 25 } }
+        val gap = wide.first() / density - row.left.value
+        assertEquals("centred, $name", gap, row.left.value + 65f - (wide.last() + 1) / density, 1.5f)
     }
 
     /** openspec agent-pill-alignment. */

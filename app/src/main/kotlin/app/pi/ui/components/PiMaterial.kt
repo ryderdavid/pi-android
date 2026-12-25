@@ -288,26 +288,6 @@ fun Modifier.piFloatingCapsuleShadow(
 @Composable
 fun piHairline(): Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (PiTheme.isDark) 0.42f else 0.62f)
 
-/**
- * A surface that rises from the bottom of the screen over a list: round upper corners, a hairline and a
- * soft shadow upwards. Its other edges are the screen's.
- */
-@Composable
-fun Modifier.piBottomDock(radius: Dp): Modifier {
-    val shape = RoundedCornerShape(topStart = radius, topEnd = radius)
-    val line = piHairline()
-    return this
-        .dropShadow(shape, Shadow(radius = 24.dp, color = Color.Black.copy(alpha = if (PiTheme.isDark) 0.34f else 0.09f), offset = DpOffset(0.dp, (-6).dp)))
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
-        .drawBehind {
-            val sw = PiSpacing.hairlineThin.toPx().coerceAtLeast(1f)
-            val r = radius.toPx()
-            clipRect(bottom = r) {
-                drawRoundRect(line, Offset(0f, sw / 2), Size(size.width, size.height + 2 * r), CornerRadius(r), Stroke(sw))
-            }
-        }
-}
-
 /** A soft shadow on what is above and beside the surface. It ends at the lower edge. */
 fun Modifier.piUpwardShadow(shape: Shape, isDark: Boolean): Modifier = this.dropShadow(
     shape = shape,

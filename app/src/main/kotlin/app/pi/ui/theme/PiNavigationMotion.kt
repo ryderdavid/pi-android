@@ -40,6 +40,8 @@ import kotlinx.coroutines.flow.Flow
  */
 object PiNavTransition {
 
+    fun none(): ContentTransform = androidx.compose.animation.EnterTransition.None.togetherWith(androidx.compose.animation.ExitTransition.None)
+
     fun horizontal(forward: Boolean): ContentTransform {
         val slideSpec = PiMotion.standard<IntOffset>()
         val scaleSpec = PiMotion.standard<Float>()
