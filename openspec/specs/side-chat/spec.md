@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change btw-side-chat. Update Purpose after archive.
+A read-only side conversation of each chat, opened with `/btw`: what it knows, how the owner learns that it has answered, what may be brought back to the main chat, and how ideas are pinned to the project's board for later.
 
 ## Requirements
 
