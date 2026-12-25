@@ -15,6 +15,8 @@ export class FakeRakazo {
   valid=true; down=false; pageSize=50; broken=new Set<string>(); dropAfterSend=false;
   /** Message times follow the clock instead of a fixed day. */
   live=false; applied:Any[]=[]
+  /** His computer. `lease`: the owner's; `other`: somebody else holds it. */
+  computer={state:'suspended',lease:null as string|null,other:false,screenPath:'/novnc/session/KIND/1766700000000.SCREENPASS/embed.html'}
   private streams=new Set<{res:ServerResponse,cursor:number}>()
   private server=createServer((req,res)=>void this.handle(req,res))
   private clock=Date.parse('2026-12-24T16:00:00Z'); private ids=0; private nextSeq=0
@@ -48,6 +50,11 @@ export class FakeRakazo {
   end(r:Any,status='completed',error:string|null=null){ r.status=status; r.error=error; r.completedAt=new Date().toISOString(); this.emit('run.'+status,error?{error}:{},r.id) }
   ask(block:Any,trigger='user'){ const r=this.run(trigger); const m=this.say('bot',[{kind:'ask',status:'pending',...block}],r.id); r.status='waiting_input'; this.emit('run.waiting_input',{},r.id); return {r,m} }
 
+  /** He asks the owner to act on his screen. */
+  takeover(reason:string){ const r=this.run(); const m=this.say('bot',[{kind:'computer',state:'Needs you',text:reason}],r.id); r.status='waiting_takeover'; this.emit('run.waiting_takeover',{},r.id); return {r,m} }
+  private computerStatus(){ const c=this.computer; return {botId:'bot_1',computerId:'pc_1',mode:'team',kind:'docker',state:c.state,controlHolder:c.lease||c.other?'user':'none',controlBotId:null,
+    takeoverRequested:false,screenAvailable:c.state==='running',screenWidth:1280,screenHeight:800,homeRevision:null,busyBotName:null,...(c.lease?{controlLeaseId:c.lease}:{})} }
+
   private async handle(req:IncomingMessage,res:ServerResponse){
     if(this.down)return void res.destroy()
     let raw=''; for await(const c of req)raw+=c
@@ -63,7 +70,7 @@ export class FakeRakazo {
     const call=path.replace('/rpc/',''), input=raw?JSON.parse(raw).json:undefined, ok=(json:unknown)=>send(200,{json})
     this.calls.push({path:call,input})
     if(this.broken.has(call))return refuse(500,'INTERNAL_SERVER_ERROR')
-    const active=this.runs.filter(r=>/^(queued|running|waiting_input)$/.test(r.status))
+    const active=this.runs.filter(r=>/^(queued|running|waiting_input|waiting_takeover)$/.test(r.status))
     switch(call){
       case 'spaces/list': return ok({current:{},spaces:[{id:'space_1',bots:[{id:'bot_1',name:'Test Agent'}]}]})
       case 'bots/get': return ok({id:'bot_1',spaceId:'space_1',name:'Test Agent',threadId:'thread_1',unread:this.unread,instructions:this.instructions,archivedAt:null,secretField:TOKEN})
@@ -101,6 +108,29 @@ export class FakeRakazo {
         return ok({seq:m.seq})
       }
       case 'threads/stop': for(const r of active)this.end(r,'cancelled'); return ok({ok:true})
+      case 'computer/status': return ok(this.computerStatus())
+      case 'computer/boot': this.computer.state='running'; return ok(this.computerStatus())
+      case 'computer/screenUrl': {
+        if(input.controlLeaseId&&input.controlLeaseId!==this.computer.lease)return refuse(409,'CONFLICT')
+        const kind=input.controlLeaseId&&!input.viewOnly?'control':'view'
+        return ok({url:this.computer.state==='running'?'https://internal.example.test'+this.computer.screenPath.replace('KIND',kind)+'?view_only='+(kind==='view'):null})
+      }
+      case 'computer/takeover':
+        if(this.computer.state!=='running')return refuse(400,'BAD_REQUEST')
+        if(this.computer.other)return refuse(409,'CONFLICT')
+        this.computer.lease??=this.id('lease'); return ok({leaseId:this.computer.lease,expiresAt:new Date(Date.now()+90_000).toISOString()})
+      case 'computer/heartbeat':
+        if(input.controlLeaseId&&input.controlLeaseId!==this.computer.lease)return refuse(409,'CONFLICT')
+        return ok({ok:true})
+      case 'computer/release': {
+        if(input.runId){
+          const r=this.runs.find(x=>x.id===input.runId)
+          if(r?.status!=='waiting_takeover')return refuse(409,'CONFLICT')
+          this.applied.push(input); this.end(r,'completed')
+        }
+        if(!input.leaseId||input.leaseId===this.computer.lease)this.computer.lease=null
+        return ok({ok:true})
+      }
       case 'threads/clear':
         for(const r of active)this.end(r,'cancelled')
         this.messages=[]; this.emit('thread.cleared'); return ok({ok:true})

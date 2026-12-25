@@ -69,6 +69,19 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     return link.cardFailed(id,surfaceId,errors)
   }))
   app.post('/api/v1/agent/stop',guarded(async()=>{ await link.stop(); return {} }))
+  const lease=z.object({leaseId:key.optional()}).strict()
+  app.get('/api/v1/agent/computer',guarded(async()=>link.computer()))
+  app.post('/api/v1/agent/computer/wake',guarded(async()=>link.wake()))
+  app.post('/api/v1/agent/computer/screen',guarded(async req=>link.screen(lease.parse(req.body).leaseId)))
+  app.post('/api/v1/agent/computer/take',guarded(async()=>link.takeScreen()))
+  app.post('/api/v1/agent/computer/keep',guarded(async req=>{
+    const {leaseId,used}=lease.extend({used:z.boolean().optional()}).strict().parse(req.body)
+    await link.keepScreen(leaseId,used); return {}
+  }))
+  app.post('/api/v1/agent/computer/give',guarded(async req=>{
+    const {leaseId,answer}=lease.extend({answer:z.object({reason:z.enum(['done','skipped']),runId:key}).strict().optional()}).strict().parse(req.body)
+    await link.giveScreen(leaseId,answer); return {}
+  }))
   app.post('/api/v1/agent/clear',guarded(async()=>{ await link.clear(); return {} }))
   app.post('/api/v1/agent/answer',guarded(async req=>link.answer(
     z.object({messageId:key,runId:key,effectId:key.optional(),answer:z.string().trim().min(1).max(20_000)}).strict().parse(req.body))))

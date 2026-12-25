@@ -192,9 +192,22 @@ export function interruptionHours(instructions:string):{from:string,to:string}|n
 // ---------------------------------------------------------------- the client
 
 export type RakazoVersion={name:string,tested:boolean}
+/** His computer (openspec agent-live-view). `control`: who may act on the screen; `leaseId` when it is the owner. */
+export type AgentComputer={state:'stopped'|'booting'|'running'|'suspended'|'error',control:'none'|'agent'|'owner'|'other',leaseId?:string,
+  screen:boolean,width:number,height:number}
+const computer=z.object({state:z.enum(['stopped','booting','running','suspended','error']),controlHolder:z.enum(['bot','user','none']),
+  controlLeaseId:id.nullish(),screenAvailable:z.boolean(),runsOnUserMachine:z.boolean().optional(),screenWidth:z.number().int().positive(),screenHeight:z.number().int().positive()})
+const reduceComputer=(c:z.infer<typeof computer>):AgentComputer=>({state:c.state,
+  control:c.controlHolder==='none'?'none':c.controlHolder==='bot'?'agent':c.controlLeaseId?'owner':'other',
+  ...(c.controlLeaseId&&c.controlHolder==='user'?{leaseId:c.controlLeaseId}:{}),
+  screen:c.screenAvailable&&!c.runsOnUserMachine,width:c.screenWidth,height:c.screenHeight})
+/** The only addresses a screen may have: Rakazo's own viewer behind an encrypted pass (design D1). */
+const SCREEN_PATH=/^\/novnc\/session\/(view|control)\/\d+\.[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.html$/
 export type RakazoTarget={apiUrl:string,webUrl:string,spaceId:string,botId:string}
 
 const TIMEOUT_MS=20_000
+/** A computer that was stopped is built again from its last save. */
+const WAKE_MS=120_000
 /** Rakazo sends a heartbeat after 20 s of silence. */
 const SILENCE_MS=60_000
 
@@ -215,8 +228,8 @@ export class RakazoClient {
     if(!answer.ok){ await answer.body?.cancel().catch(()=>{}); throw new RakazoError(answer.status,call) }
     return answer
   }
-  private async call<T>(name:string,input:unknown,shape:z.ZodType<T>):Promise<T>{
-    const answer=await this.open(name,input,AbortSignal.timeout(TIMEOUT_MS))
+  private async call<T>(name:string,input:unknown,shape:z.ZodType<T>,ms=TIMEOUT_MS):Promise<T>{
+    const answer=await this.open(name,input,AbortSignal.timeout(ms))
     let body:unknown
     try { body=JSON.parse(await answer.text()).json } catch { throw new RakazoError(0,name) }
     const parsed=shape.safeParse(body)
@@ -271,6 +284,22 @@ export class RakazoClient {
   async stop(){ await this.call('threads/stop',this.botId,z.unknown()) }
   /** Deletes the conversation for good and stops what runs in it. Notes, files and routines stay. */
   async clear(){ await this.call('threads/clear',this.botId,z.unknown()) }
+  async computer(){ return reduceComputer(await this.call('computer/status',this.botId,computer)) }
+  async wake(){ return reduceComputer(await this.call('computer/boot',this.botId,computer,WAKE_MS)) }
+  /** Where his screen can be seen, or null while it cannot. Control needs the lease; without one Rakazo ignores every touch. */
+  async screen(leaseId?:string):Promise<string|null>{
+    const {url}=await this.call('computer/screenUrl',{...this.botId,...(leaseId?{controlLeaseId:leaseId}:{viewOnly:true})},z.object({url:z.string().nullable()}))
+    if(!url)return null
+    const at=URL.canParse(url)?new URL(url):null, kind=at&&SCREEN_PATH.exec(at.pathname)?.[1]
+    if(!at||kind!==(leaseId?'control':'view'))throw new RakazoError(502,'computer/screenUrl')
+    return this.target.webUrl+at.pathname+at.search
+  }
+  /** Takes the screen from him, or renews the owner's own lease. */
+  async takeScreen(){ return (await this.call('computer/takeover',this.botId,z.object({leaseId:id}))).leaseId }
+  /** Throws 409 when [leaseId] has ended. */
+  async keepScreen(leaseId?:string,used=false){ await this.call('computer/heartbeat',{...this.botId,...(leaseId?{controlLeaseId:leaseId,userInput:used}:{})},z.unknown()) }
+  /** Gives the screen back. With [answer] it also answers his request, and throws 409 when he no longer waits. */
+  async giveScreen(leaseId?:string,answer?:{reason:'done'|'skipped',runId:string}){ await this.call('computer/release',{...this.botId,...(leaseId?{leaseId}:{}),...answer},z.unknown()) }
   /** Throws 409 when the card is answered, expired, or [effectId] is no longer the action it asks about. */
   async answer(threadId:string,card:{messageId:string,runId:string,effectId?:string,answer:string}){
     await this.call('threads/answer',{...this.botId,expectedThreadId:threadId,messageId:card.messageId,runId:card.runId,answer:card.answer,

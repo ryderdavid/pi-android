@@ -17,7 +17,9 @@ export type AgentView={kind:'agent',now:number,id:string,name:string,link:LinkSt
   activity:string|null,writing:string,unread:boolean,unprompted:boolean,finishedLongAt:number|null,stopping:boolean,
   messages:AgentMessage[],waiting:AgentMessage[],olderCursor:number|null,artwork:string|null,
   /** This daemon can clear the conversation (openspec clear-agent-chat). */
-  canClear:true}
+  canClear:true,
+  /** This daemon can show his screen (openspec agent-live-view). */
+  screen:true}
 export type AgentLive={kind:'live',activity:string|null,writing:string}
 
 /** From when finished work is worth a celebration (design C10). */
@@ -285,7 +287,7 @@ export class AgentLink {
       openUrl:this.settings.webUrl+'/app/'+encodeURIComponent(this.settings.botId),
       activity:this.activity,writing:this.writing,unread:this.unread,unprompted:this.unread&&!!last&&this.isUnprompted(last),
       finishedLongAt:this.finishedLongAt,stopping:this.stopping,messages:this.withNotes(this.thread?.messages??[],true),waiting:this.waiting,
-      olderCursor:this.thread?.olderCursor??null,artwork:this.artwork(),canClear:true}
+      olderCursor:this.thread?.olderCursor??null,artwork:this.artwork(),canClear:true,screen:true}
   }
   private publish(){
     const view=this.view()
@@ -316,6 +318,16 @@ export class AgentLink {
     this.stopping=true; this.publish()
     try { await client.stop() } catch(e){ this.stopping=false; this.publish(); throw e }
     await this.read(client).catch(()=>{})
+  }) }
+  // His screen. Its address holds a pass: it goes to the phone that asked and nowhere else (design D1).
+  computer(){ return this.act(client=>client.computer()) }
+  wake(){ return this.act(client=>client.wake()) }
+  screen(leaseId?:string){ return this.act(async client=>({url:await client.screen(leaseId)})) }
+  takeScreen(){ return this.act(async client=>({leaseId:await client.takeScreen()})) }
+  keepScreen(leaseId?:string,used?:boolean){ return this.act(client=>client.keepScreen(leaseId,used)) }
+  giveScreen(leaseId?:string,answer?:{reason:'done'|'skipped',runId:string}){ return this.act(async client=>{
+    await client.giveScreen(leaseId,answer)
+    if(answer)await this.read(client).catch(()=>{})
   }) }
   /** Deletes the conversation in Rakazo. Repeating it is harmless. */
   clear(){ return this.act(async(client,thread)=>{
