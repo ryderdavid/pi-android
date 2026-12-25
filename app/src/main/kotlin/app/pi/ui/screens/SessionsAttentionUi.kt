@@ -43,7 +43,7 @@ internal data class AttentionRow(val chat: ChatAttention, val summary: SessionSu
 
 /** Why a chat needs the owner. Only what waits on the owner is filled in, so it stands out from the other chips. */
 @Composable
-internal fun AttentionPill(kind: AttentionKind, modifier: Modifier = Modifier) {
+internal fun AttentionPill(kind: AttentionKind, modifier: Modifier = Modifier, left: Int? = null) {
     val palette = PiTheme.palette
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(6.dp)
@@ -63,7 +63,11 @@ internal fun AttentionPill(kind: AttentionKind, modifier: Modifier = Modifier) {
     ) {
         if (kind == AttentionKind.Done) Box(Modifier.size(5.5.dp).clip(CircleShape).background(palette.accent))
         Text(
-            text = if (kind == AttentionKind.Failed) tr("出错", "Failed") else AttentionNotifier.title(kind),
+            text = when {
+                kind == AttentionKind.Failed -> tr("出错", "Failed")
+                kind == AttentionKind.Answer && left != null -> tr("$left 项待检查", "$left to check")
+                else -> AttentionNotifier.title(kind)
+            },
             style = PiType.label.copy(fontWeight = FontWeight.SemiBold),
             color = text,
             maxLines = 1,
@@ -132,7 +136,7 @@ internal fun AttentionSection(
                 maxLines = 1,
             )
             // A question that holds a turn cannot be put aside, only answered.
-            if (rows.any { it.chat.kind != AttentionKind.Question }) {
+            if (rows.any { it.chat.clearable }) {
                 Text(
                     text = tr("全部标为已读", "Mark all read"),
                     modifier = Modifier
@@ -160,6 +164,7 @@ internal fun AttentionSection(
                 showPath = showPath,
                 note = row.chat.text,
                 attention = row.chat.kind,
+                left = row.chat.left,
                 onOpen = { onOpen(row) },
                 onLongPress = { onActions(row) },
                 onTrailing = { onActions(row) },

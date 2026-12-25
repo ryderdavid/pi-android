@@ -90,7 +90,7 @@ internal object StudioAttention {
         if (next != shown) shown = next
         // Before the first list nothing is known, so nothing may be withdrawn either.
         if (!received) return
-        items.firstOrNull { it.id == onScreen && it.kind != AttentionKind.Question }?.let { seen(listOf(it)) }
+        items.firstOrNull { it.id == onScreen && it.clearable }?.let { seen(listOf(it)) }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val raised = prefs.getStringSet("raised", null).orEmpty()
         AttentionNotifier.withdraw(context, next.mapTo(HashSet()) { it.id })
@@ -108,7 +108,7 @@ internal object StudioAttention {
         val link = api ?: return
         // Rakazo keeps the agent's read state.
         if (chats.any { it.agent && it.kind != AttentionKind.Question }) AgentStore.seen()
-        val marks = chats.filter { it.kind != AttentionKind.Question && !it.agent }
+        val marks = chats.filter { it.clearable && !it.agent }
         val batch = marks.joinToString { it.key }
         if (marks.isEmpty() || batch == clearing) return
         clearing = batch

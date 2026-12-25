@@ -29,6 +29,9 @@ export const A2UI_COMPONENTS: readonly string[] = [
  */
 export const AGENT_COMPONENTS: readonly string[] = ['Places', 'DayOut', 'Trip', 'Waiting', 'Watch', 'Deadline', 'BuyCheck', 'Offers', 'FamilyWeek', 'Proof']
 
+/** Cards that a Pi package writes itself (openspec add-sign-off-card). The app draws them; no instructions teach them. */
+export const PACKAGE_COMPONENTS: readonly string[] = ['SignOff']
+
 type Entry = { id: string, component: string, purpose: string, useWhen: string, props: string, actions: string | null, a2uiSketch: string }
 
 const catalogPath = resolve(import.meta.dirname, '../../docs/design/genui-library/catalog.json')

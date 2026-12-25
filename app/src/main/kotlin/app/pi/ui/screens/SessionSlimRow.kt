@@ -75,7 +75,7 @@ internal sealed interface SlimRowChip {
     data object Active : SlimRowChip
 
     /** Why the session needs the owner (openspec chat-attention D1). */
-    data class Attention(val kind: AttentionKind) : SlimRowChip
+    data class Attention(val kind: AttentionKind, val left: Int? = null) : SlimRowChip
 
     /** Why the row is archived: `Archived`, `Auto > 30d`, `Project archived`. */
     data class Archive(val label: String) : SlimRowChip
@@ -113,6 +113,7 @@ internal fun slimRowChips(
     archiveLabel: String? = null,
     forkLabel: String? = null,
     attention: AttentionKind? = null,
+    left: Int? = null,
 ): List<SlimRowChip> = buildList {
     if (slimRowShowsProjectChip(context) && project != null && project.label.isNotBlank()) {
         add(SlimRowChip.Project(project.label, project.scratch))
@@ -122,7 +123,7 @@ internal fun slimRowChips(
         // A turn stopped on a question still counts as running; the question is what matters.
         attention == AttentionKind.Question -> add(SlimRowChip.Attention(attention))
         running -> add(SlimRowChip.Replying)
-        attention != null -> add(SlimRowChip.Attention(attention))
+        attention != null -> add(SlimRowChip.Attention(attention, left))
         active -> add(SlimRowChip.Active)
     }
     if (!archiveLabel.isNullOrBlank()) add(SlimRowChip.Archive(archiveLabel))
@@ -476,7 +477,7 @@ internal fun SlimChip(chip: SlimRowChip, modifier: Modifier = Modifier) {
             maxLines = 1,
             softWrap = false,
         )
-        is SlimRowChip.Attention -> AttentionPill(chip.kind, modifier.testTag(SlimRowTags.ATTENTION))
+        is SlimRowChip.Attention -> AttentionPill(chip.kind, modifier.testTag(SlimRowTags.ATTENTION), chip.left)
         is SlimRowChip.Archive -> SessionArchivePill(chip.label, modifier)
         is SlimRowChip.Fork -> SlimChipShell(
             text = chip.label,

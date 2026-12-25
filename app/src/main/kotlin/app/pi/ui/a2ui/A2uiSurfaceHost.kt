@@ -350,7 +350,11 @@ private fun piPlaceholder(streaming: Boolean) = A2uiPlaceholder { reason, modifi
  * actions then go nowhere.
  */
 @Composable
-internal fun A2uiStandaloneFence(body: String, closed: Boolean, modifier: Modifier, interactive: Boolean = false) {
+internal fun A2uiStandaloneFence(
+    body: String, closed: Boolean, modifier: Modifier, interactive: Boolean = false,
+    /** For tests: what a live chat would send, and its receipt line. */
+    onAction: (ActionMessage, String) -> Unit = { _, _ -> },
+) {
     val folded = remember(body, closed) {
         val fold = A2uiSessionFold()
         val delta = fold.feed(listOf(A2uiFenceSource("standalone#0", body, closed)))
@@ -359,7 +363,7 @@ internal fun A2uiStandaloneFence(body: String, closed: Boolean, modifier: Modifi
         renderer to delta.view
     }
     val (renderer, view) = folded
-    val env = remember(interactive) { A2uiSurfaceEnv("", interactive = interactive, connected = interactive, sending = false, sendFailed = null, toolUrls = emptySet()) { _, _, _ -> } }
+    val env = remember(interactive) { A2uiSurfaceEnv("", interactive = interactive, connected = interactive, sending = false, sendFailed = null, toolUrls = emptySet()) { action, summary, _ -> onAction(action, summary) } }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(PiSpacing.blockGap)) {
         val drawn = view.drawn["standalone#0"].orEmpty()
         val problems = view.problems["standalone#0"].orEmpty()
