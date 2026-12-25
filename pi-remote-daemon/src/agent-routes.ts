@@ -29,7 +29,7 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     view:frame=>{ if(phones.size)send(JSON.stringify(frame)) },
     live:frame=>{ if(phones.size)send(JSON.stringify(frame)) },
     summary:()=>{ const next=JSON.stringify(link.summary()); if(next!==last){ last=next; changed() } },
-  },()=>readArtwork(dir)?.version??null,config.agentRetryMs)
+  },()=>readArtwork(dir)?.version??null,config.agentRetryMs,config.agentLingerMs)
   app.addHook('onReady',async()=>link.start())
   app.addHook('preClose',async()=>{ link.close(); for(const p of phones)p.close(1001,'Closing') })
 

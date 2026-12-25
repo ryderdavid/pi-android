@@ -2,7 +2,7 @@
 // add-agent-chat). Rakazo owns the conversation: this only mirrors it. The live stream says that something
 // changed; messages and their order always come from the snapshot (design C5), so a dropped connection can
 // neither repeat a message nor reorder one.
-import { RakazoClient, RakazoError, reduceProgress, reduceThread, type AgentMessage, type AgentPage, type AgentThread, type RakazoBot, type RakazoEvent, type RakazoVersion } from './rakazo.ts'
+import { RakazoClient, RakazoError, drives, reduceProgress, reduceThread, type AgentMessage, type AgentPage, type AgentThread, type RakazoBot, type RakazoEvent, type RakazoVersion } from './rakazo.ts'
 import { judgeReply } from './attention.ts'
 import { answerText, errorText, withCards, type CardAnswer } from './agent-cards.ts'
 import { filesStamp, readSettings, readState, readToken, writeState, type AgentSettings, type AgentState } from './agent-config.ts'
@@ -19,12 +19,17 @@ export type AgentView={kind:'agent',now:number,id:string,name:string,link:LinkSt
   /** This daemon can clear the conversation (openspec clear-agent-chat). */
   canClear:true,
   /** This daemon can show his screen (openspec agent-live-view). */
-  screen:true}
+  screen:true,
+  /** The run that is using his screen, or was just now (openspec live-view-in-chat). */
+  driving:string|null}
 export type AgentLive={kind:'live',activity:string|null,writing:string}
 
 /** From when finished work is worth a celebration (design C10). */
 export const LONG_WORK_MS=120_000
 const TEACH_AGAIN_MS=600_000
+/** How long his screen stays worth showing after he last used it, and while he waits for the owner. */
+export const DRIVE_LINGER_MS=180_000
+const DRIVE_WAIT_MS=1_800_000
 const clip=(s:string,n:number)=>{const t=s.replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t}
 /** Everything a message says, for the rule that decides whether it asks something. */
 const said=(m:AgentMessage)=>m.blocks.flatMap(b=>b.kind==='text'?[b.text]:[]).join('\n\n')
@@ -72,13 +77,16 @@ export class AgentLink {
   private reading:Promise<void>|null=null
   private readAgain=false
   private liveTimer:NodeJS.Timeout|undefined
+  private drove:{runId:string,at:number}|null=null
+  private driveTimer:NodeJS.Timeout|undefined
+  private readonly lingerMs:number
   private waker:(()=>void)|undefined
 
-  constructor(dir:string,out:AgentLink['out'],artwork:()=>string|null,retryMs=1000){
-    this.dir=dir; this.out=out; this.artwork=artwork; this.retryMs=retryMs; this.state=readState(dir)
+  constructor(dir:string,out:AgentLink['out'],artwork:()=>string|null,retryMs=1000,lingerMs=DRIVE_LINGER_MS){
+    this.dir=dir; this.out=out; this.artwork=artwork; this.retryMs=retryMs; this.lingerMs=lingerMs; this.state=readState(dir)
   }
   start(){ void this.run() }
-  close(){ this.life.abort(); clearTimeout(this.liveTimer); this.waker?.() }
+  close(){ this.life.abort(); clearTimeout(this.liveTimer); clearTimeout(this.driveTimer); this.waker?.() }
   get configured(){ return !!this.settings }
 
   // -------------------------------------------------------------- the connection
@@ -205,6 +213,7 @@ export class AgentLink {
     return true
   }
   private take(client:RakazoClient,e:RakazoEvent){
+    if(e.runId&&drives(e))this.drive(e.runId,Date.parse(e.createdAt??'')||Date.now())
     // The snapshot already holds everything up to its cursor.
     if(e.seq<=(this.thread?.cursor??-1))return
     if(this.progress(e)){
@@ -218,10 +227,26 @@ export class AgentLink {
       if(typeof e.payload.trigger==='string')this.triggers.set(e.runId,e.payload.trigger)
     }
     // The lines about stopped runs belong to the conversation that is gone.
-    if(e.type==='thread.cleared'){ this.finishedLongAt=null; if(this.state.stopped.length)this.keep({...this.state,stopped:[]}) }
+    if(e.type==='thread.cleared'){ this.finishedLongAt=null; this.drove=null; if(this.state.stopped.length)this.keep({...this.state,stopped:[]}) }
     if(e.type==='run.cancelled'&&e.runId)this.noteStopped(e.runId,Date.parse(e.createdAt??'')||Date.now())
     if(/^(thread\.(message\.|cleared|ask|choice)|run\.|computer\.)/.test(e.type))
       void this.read(client).catch(error=>{ if(!(error instanceof RakazoError))console.warn('agent read:',(error as Error).message) })
+  }
+  private drive(runId:string,at:number){
+    const before=this.driving()
+    this.drove={runId,at}
+    if(this.driving()!==before)this.publish()
+  }
+  /** Says so again when his screen is no longer worth showing. */
+  private driving():string|null{
+    clearTimeout(this.driveTimer)
+    const {drove}=this
+    if(!drove)return null
+    if(this.thread?.working?.runId===drove.runId)return drove.runId
+    const left=drove.at+(this.needs().length?DRIVE_WAIT_MS:this.lingerMs)-Date.now()
+    if(left<=0)return null
+    this.driveTimer=setTimeout(()=>this.publish(),left+50).unref()
+    return drove.runId
   }
   private noteStopped(runId:string,at:number){
     if(this.state.stopped.some(s=>s.runId===runId))return
@@ -287,7 +312,7 @@ export class AgentLink {
       openUrl:this.settings.webUrl+'/app/'+encodeURIComponent(this.settings.botId),
       activity:this.activity,writing:this.writing,unread:this.unread,unprompted:this.unread&&!!last&&this.isUnprompted(last),
       finishedLongAt:this.finishedLongAt,stopping:this.stopping,messages:this.withNotes(this.thread?.messages??[],true),waiting:this.waiting,
-      olderCursor:this.thread?.olderCursor??null,artwork:this.artwork(),canClear:true,screen:true}
+      olderCursor:this.thread?.olderCursor??null,artwork:this.artwork(),canClear:true,screen:true,driving:this.driving()}
   }
   private publish(){
     const view=this.view()
@@ -332,7 +357,7 @@ export class AgentLink {
   /** Deletes the conversation in Rakazo. Repeating it is harmless. */
   clear(){ return this.act(async(client,thread)=>{
     await client.clear()
-    this.finishedLongAt=null
+    this.finishedLongAt=null; this.drove=null
     // Rakazo can go on naming the last failed run, whose message is gone.
     this.keep({...this.state,stopped:[],seenFailure:thread.failed?.runId??this.state.seenFailure})
     await this.read(client).catch(()=>{})

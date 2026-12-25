@@ -51,6 +51,7 @@ export const schema = z.object({
   // Where the owner's agent is configured (openspec add-agent-chat). loadConfig: beside the configuration file.
   agentFiles:absolutePath.optional(),
   agentRetryMs:z.int().min(20).max(60000).default(1000),
+  agentLingerMs:z.int().min(20).max(1800000).default(180000),
   adoptIntervalMs:z.int().min(50).max(600000).default(10000),
   // A session moves only after this long with no turn, terminal or frame.
   handoverQuietMs:z.int().min(0).max(600000).default(20000),

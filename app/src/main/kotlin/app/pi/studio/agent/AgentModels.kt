@@ -79,6 +79,8 @@ internal data class AgentView(
     val canClear: Boolean = false,
     /** Whether the Mac can show his screen (openspec agent-live-view). */
     val screen: Boolean = false,
+    /** The run that is using his screen, or was just now (openspec live-view-in-chat). */
+    val driving: String? = null,
 )
 
 // ---- the agent's page. A row the Mac could not read is null and shown as unavailable.
