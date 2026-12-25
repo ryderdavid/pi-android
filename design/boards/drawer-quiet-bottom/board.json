@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "title": "Sessions drawer: controls on top, the agent below",
+  "brief": "The owner opens Sessions one-handed on a Fold8 cover screen to jump to a chat or to his agent. The bottom has become crowded: filters, bubble, agent, search and +. He rarely searches. Move search and the view controls into the free space of the top bar, simplify the filters, and give the whole bottom to the agent as one easily tapped row that shows his last message or what he is doing. Where the new chat button belongs is undecided.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/screens/SessionsScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/SessionSlimRow.kt",
+    "app/src/main/kotlin/app/pi/studio/agent/AgentBeside.kt",
+    "app/src/main/kotlin/app/pi/ui/theme/PiThemeStudio.kt"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Everything on top",
+      "idea": "Search, view and + share the top bar. The bottom belongs to him alone."
+    },
+    {
+      "id": "b",
+      "name": "+ stays by the thumb",
+      "idea": "Search and view go up, with the current view named. New chat stays at the bottom right, beside him."
+    }
+  ],
+  "screens": [
+    {
+      "id": "home",
+      "title": "Nothing new",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "view",
+      "title": "View menu open",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "filtered",
+      "title": "Filtered, while he works",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "search",
+      "title": "Searching",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "asks",
+      "title": "He needs an answer, dark",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "char",
+      "label": "Character size",
+      "var": "--char",
+      "min": 64,
+      "max": 104,
+      "step": 2,
+      "unit": "px"
+    },
+    {
+      "id": "strip",
+      "label": "His row's height",
+      "var": "--strip",
+      "min": 60,
+      "max": 96,
+      "step": 2,
+      "unit": "px"
+    }
+  ]
+}
