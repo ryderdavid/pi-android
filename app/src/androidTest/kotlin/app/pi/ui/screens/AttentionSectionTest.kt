@@ -1,5 +1,9 @@
 package app.pi.ui.screens
 
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.background
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -56,5 +60,21 @@ class AttentionSectionTest {
         show(listOf(AttentionKind.Question))
         rule.onNodeWithText("Needs you", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithText("Mark all read").assertDoesNotExist()
+    }
+
+    /** openspec add-sign-off-card D5. The picture goes to files/sign-off. */
+    @Test fun aReleaseToCheckSaysHowManyAreLeftAndStays() {
+        val held = ChatAttention("v", AttentionKind.Answer, 1L, "Voicebar theme and comma key", "Voicebar 1.10.159: Round mic button, Comma key", "repo:BubbleKeyboard", "/s/2026_v.jsonl", held = true, left = 4)
+        rule.setContent {
+            PiTheme(dark = false) {
+                Column(androidx.compose.ui.Modifier.background(androidx.compose.material3.MaterialTheme.colorScheme.background).testTag("page")) {
+                    AttentionSection(listOf(AttentionRow(held, held.row(), null)), total = 1, showPath = false, pinnedKeys = emptySet(), onClear = {}, onOpen = {}, onActions = {})
+                }
+            }
+        }
+        rule.onNodeWithText("4 to check", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("Mark all read").assertDoesNotExist()
+        val dir = java.io.File(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "sign-off").apply { mkdirs() }
+        java.io.File(dir, "list.png").outputStream().use { rule.onNodeWithTag("page").captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
