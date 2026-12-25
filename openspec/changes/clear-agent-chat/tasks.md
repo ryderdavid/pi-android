@@ -1,4 +1,4 @@
 - [x] 1.1 Daemon: the call, the route and `canClear` (D1 to D3), with tests against the fake Rakazo and in the contract suite, including while he works and when Rakazo is unreachable.
 - [x] 1.2 App: the row and the dialog (D2 to D5) in both languages, with unit and instrumented tests. Compare the row with its neighbours and the dialog with the one for deleting a session. Run `node tools/check-ui-consistency.mjs`.
 - [x] 1.3 Documentation, all checks, push and verify CI.
-- [ ] 1.4 With the owner's approval, roll out the daemon and install the app on the Fold8.
+- [x] 1.4 With the owner's approval, roll out the daemon and install the app on the Fold8.

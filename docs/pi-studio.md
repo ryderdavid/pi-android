@@ -439,3 +439,7 @@ The Pi package `pi-sign-off` (`~/Code/pi-studio-extensions/packages/pi-sign-off`
 ### Release show-session-work (2026-12-25)
 
 `com.pi.remote-daemon.roll66` on 4216 runs `releases/f4b6f11f6301`. Backup: `config.before66.json`. Build 83 (0.4.3-studio.61, target 36) is on the Fold8 over build 82 with its data kept. Sessions name the spec and bead each Mac chat is on, from `GET /api/v1/work`, and the project list names the chat behind each claimed bead (openspec `show-session-work`). A claim counts when the chat's command or `bd`'s own output names the bead: don't send the output of `bd update --claim` to `/dev/null` when the id is in a variable. `SessionWorkLiveTest` covers the screens against `idea-lab.ts` (`-e ideaLab yes`).
+
+### Release clear-agent-chat (2026-12-25)
+
+`com.pi.remote-daemon.roll67` on 4217 runs `releases/f2c2ea1cdf37`. Backup: `config.before67.json`. Build 84 (0.4.3-studio.62, target 36) is on the Fold8 over build 83 with its data kept. "Clear chat" is at the end of the agent's page (openspec `clear-agent-chat`).
