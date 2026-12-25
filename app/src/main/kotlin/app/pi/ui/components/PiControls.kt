@@ -136,7 +136,7 @@ fun PiPrimaryButton(
             .height(if (compact) STUDIO_BUTTON_HEIGHT_COMPACT else STUDIO_BUTTON_HEIGHT)
             .graphicsLayer { alpha = if (enabled) 1f else 0.42f }
             .then(
-                if (glossy && enabled) Modifier.piAccentSurface(fill, PiTheme.isDark, STUDIO_BUTTON_SHAPE)
+                if (glossy && enabled) Modifier.piAccentGlow(fill, PiTheme.isDark, STUDIO_BUTTON_SHAPE).piAccentSurface(fill, STUDIO_BUTTON_SHAPE)
                 else Modifier.piSurface(
                     depth = if (enabled) PiDepth.Raised else PiDepth.Flat,
                     shape = STUDIO_BUTTON_SHAPE,

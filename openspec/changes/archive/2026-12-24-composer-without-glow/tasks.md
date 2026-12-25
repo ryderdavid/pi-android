@@ -1,0 +1,2 @@
+- [x] 1.1 Shadow, rim and buttons
+- [x] 1.2 Device test, unit tests, guards, and a look at both chats with the keyboard open

@@ -26,7 +26,7 @@ fun PiNewSessionOrb(onClick: () -> Unit, modifier: Modifier = Modifier) {
         modifier = modifier
             .size(42.dp)
             .piPressScale(interaction, pressedScale = PiMotion.pressScale)
-            .piAccentOrb(PiTheme.palette.accent, PiTheme.isDark)
+            .piAccentOrb(PiTheme.palette.accent)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
