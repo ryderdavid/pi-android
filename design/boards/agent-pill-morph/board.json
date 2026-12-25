@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "title": "The agent's pill becomes the composer",
+  "brief": "In the Sessions drawer the agent sits in a floating pill with exactly the size, shape and place of the composer in his chat, but made of the convex header pill material. Tapping it slides the drawer away while the pill stays put and turns into the composer. He does not travel: he fades in the pill and already stands in his place in the header. It must read as one object from start to end.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/studio/agent/AgentDock.kt",
+    "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/SessionDrawerMotion.kt"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Same size throughout",
+      "idea": "The pill is exactly the composer's height, so nothing changes size. He gets his name and one line."
+    },
+    {
+      "id": "b",
+      "name": "Two lines, then settles",
+      "idea": "Room for two lines of his message. The pill settles to the composer's height as it opens."
+    }
+  ],
+  "screens": [
+    {
+      "id": "tap",
+      "title": "Tap the pill to play it",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "early",
+      "title": "Opening, a third of the way",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "late",
+      "title": "Opening, two thirds",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "chat",
+      "title": "His chat, open",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "asks",
+      "title": "He needs an answer",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "light",
+      "title": "Light theme",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "ms",
+      "label": "Duration",
+      "var": "--ms",
+      "min": 200,
+      "max": 1200,
+      "step": 20,
+      "unit": "ms"
+    },
+    {
+      "id": "char",
+      "label": "Character size in the pill",
+      "var": "--char",
+      "min": 52,
+      "max": 84,
+      "step": 2,
+      "unit": "px"
+    }
+  ]
+}

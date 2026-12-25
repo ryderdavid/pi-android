@@ -84,6 +84,12 @@ class AgentLiveTest {
         File(i.targetContext.filesDir, "$name.png").outputStream().use { i.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
     private fun back() { InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK) }
+    /** The keyboard has stopped moving, so that a tap lands on what it was meant for. */
+    private fun settled() {
+        fun at() = compose.onNodeWithTag("agent-send").fetchSemanticsNode().boundsInRoot
+        var last = at(); var still = 0
+        while (still < 4) { Thread.sleep(100); compose.waitForIdle(); val now = at(); still = if (now == last) still + 1 else 0; last = now }
+    }
     private fun hideKeyboard() {
         scenario.onActivity { androidx.core.view.WindowCompat.getInsetsController(it.window, it.window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime()) }
         Thread.sleep(500); compose.waitForIdle()
@@ -316,6 +322,7 @@ class AgentLiveTest {
         until("trouble in words") { plate()?.startsWith("Can’t reach") == true }
         assertEquals(AgentPose.Sad, pose())
         input().performTextInput("Tell her yes, 6 to midnight")
+        settled()
         compose.onNodeWithTag("agent-send").performClick()
         until("marked as not sent") { there("agent-unsent") }
         hideKeyboard()
@@ -408,6 +415,18 @@ class AgentLiveTest {
             window("2126x1606"); until("beside") { there("agent-row:rakazo") }
             window("1102x1741"); until("still his page") { there("agent-page") && !there("agent-row:rakazo") }
         } finally { window("reset") }
+    }
+
+    /** openspec agent-text-behind-composer. */
+    @Test fun theConversationPassesBehindTheMessageBox() {
+        lab("many"); lab("greet"); open(); until("newest") { says("A seat opened up") }
+        fun box(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        fun newest() = compose.onAllNodesWithText("A seat opened up", substring = true, useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue("behind it", box("agent-feed").bottom > box("agent-input").bottom)
+        assertTrue("the newest rests above it", newest() < box("agent-input").top)
+        input().performClick(); input().performTextInput("one\ntwo\nthree\nfour")
+        until("above the taller box and the keyboard") { newest() < box("agent-input").top }
+        input().performTextClearance(); hideKeyboard()
     }
 
     /** openspec agent-pill-alignment. */
