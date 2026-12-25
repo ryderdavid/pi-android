@@ -11,7 +11,9 @@ import { locked } from './library-state.ts'
 
 export type FinishedKind='answer'|'failed'|'done'
 export type Asking={title:string,at:number}
-export type AttentionItem={id:string,kind:'question'|FinishedKind,at:number,name:string|null,text:string,workspaceId:string,sessionFile:string}
+/** Something a Pi package waits for, such as a release the owner has to check (openspec add-sign-off-card D3). */
+export type Hold={count:number|null,text:string}
+export type AttentionItem={id:string,kind:'question'|FinishedKind,at:number,name:string|null,text:string,workspaceId:string,sessionFile:string,hold?:Hold}
 
 /** A goal run or a follow-up starts the next turn at once, so a turn is only finished after this long. */
 export const SETTLE_MS=2000
@@ -51,8 +53,10 @@ export class AttentionTracker {
   private last:{text:string,stop?:string,error?:string}|undefined
   private timer:NodeJS.Timeout|undefined
   private report:(()=>void)|undefined
+  private readonly holds=new Map<string,Hold>()
+  private busy=false
   private readonly settleMs:number
-  private readonly out:{changed():void,started():void,finished(kind:FinishedKind,text:string):void}
+  private readonly out:{changed():void,started():void,finished(kind:FinishedKind,text:string):void,held?():void}
   constructor(out:AttentionTracker['out'],settleMs=SETTLE_MS){ this.out=out; this.settleMs=settleMs }
 
   /** The oldest question still waiting. */
@@ -60,6 +64,8 @@ export class AttentionTracker {
     const first=this.asks.values().next().value
     return first?{title:first.title,at:first.at}:null
   }
+  /** What a package waits for, the latest first. */
+  get hold():Hold|null { return [...this.holds.values()].at(-1)??null }
   /** The frames that asked what still waits, for a client that attached after they were sent. */
   waiting(){ return [...this.asks.values()].map(a=>a.line) }
 
@@ -87,6 +93,13 @@ export class AttentionTracker {
     }
     else if(frame.name==='ui.close'&&typeof data?.surfaceId==='string')this.withdraw('surface:'+data.surfaceId)
     else if(frame.name==='ui.reset'){ if(this.asks.size){this.asks.clear();this.out.changed()} }
+    else if(frame.name==='attention.hold'&&typeof data?.id==='string'){
+      this.holds.delete(data.id)
+      this.holds.set(data.id,{count:Number.isInteger(data.count)?data.count:null,text:clip(data.text)})
+      // The card itself comes at the end of the turn, and so does the reminder.
+      if(!this.busy)this.out.held?.()
+    }
+    else if(frame.name==='attention.release'&&typeof data?.id==='string'){ this.holds.delete(data.id); this.out.held?.() }
     else if(frame.name==='agent')this.agent(data)
   }
   /** A command from the client. */
@@ -98,6 +111,7 @@ export class AttentionTracker {
       clearTimeout(this.timer)
       this.report=undefined
       this.last=undefined
+      this.busy=true
       this.out.started()
     } else if(data?.type==='message_end'&&data.message?.role==='assistant'){
       const {content,stopReason,errorMessage}=data.message
@@ -107,7 +121,8 @@ export class AttentionTracker {
     } else if(data?.type==='agent_settled'){
       const last=this.last
       this.last=undefined
-      if(!last||last.stop==='aborted')return
+      this.busy=false
+      if(!last||last.stop==='aborted'){ if(this.holds.size)this.out.held?.(); return }
       clearTimeout(this.timer)
       this.report=()=>{
         this.report=undefined
@@ -123,7 +138,9 @@ export class AttentionTracker {
 }
 
 const itemSchema=z.object({id:z.string(),kind:z.enum(['answer','failed','done']),at:z.number(),name:z.string().nullable(),
-  text:z.string(),workspaceId:z.string(),sessionFile:z.string()})
+  text:z.string(),workspaceId:z.string(),sessionFile:z.string(),
+  // Not a kind of its own: an older daemon drops a field it doesn't know, but would reject the whole file for a kind.
+  hold:z.object({count:z.number().int().nullable(),text:z.string()}).optional()})
 const stateSchema=z.object({v:z.literal(1),items:z.array(itemSchema)})
 type Stored=z.infer<typeof itemSchema>
 export const attentionFile=(agentDir:string)=>join(agentDir,'studio-attention.json')
@@ -154,7 +171,32 @@ export function putAttention(agentDir:string,item:Stored){
 }
 /** Clears what was recorded up to [until], so a reply that came after the owner looked is kept (D5). */
 export function clearAttention(agentDir:string,id:string,until=Infinity){
-  change(agentDir,items=>items.some(i=>i.id===id&&i.at<=until)?items.filter(i=>i.id!==id||i.at>until):items)
+  change(agentDir,items=>{
+    const item=items.find(i=>i.id===id&&i.at<=until)
+    if(!item)return items
+    if(!item.hold)return items.filter(i=>i!==item)
+    // Seen, but not settled. It stays the same occurrence, so the phone doesn't notify again.
+    return isHeld(item)?items:items.map(i=>i===item?held(item,item.hold!):i)
+  })
+}
+const isHeld=(i:Stored)=>i.kind==='answer'&&i.text===i.hold?.text
+const held=(i:Stored,hold:Hold):Stored=>({...i,kind:'answer',text:hold.text,hold})
+/** What a finished turn leaves behind while a package waits: a failure is shown first, anything else is the wait itself. */
+export const withHold=(item:Stored,hold:Hold|null):Stored=>!hold?item:item.kind==='failed'?{...item,hold}:held(item,hold)
+/** Sets, changes or ends the wait of a chat outside a turn. [fresh] is the entry of a chat that had none. */
+export function holdAttention(agentDir:string,fresh:Stored,hold:Hold|null){
+  change(agentDir,items=>{
+    const item=items.find(i=>i.id===fresh.id)
+    if(!item)return hold?[held(fresh,hold),...items].slice(0,MAX_ITEMS):items
+    if(!hold){
+      if(!item.hold)return items
+      if(isHeld(item))return items.filter(i=>i!==item)
+      const {hold:_,...rest}=item
+      return items.map(i=>i===item?rest:i)
+    }
+    if(item.hold?.count===hold.count&&item.hold.text===hold.text)return items
+    return items.map(i=>i===item?(item.kind==='failed'?{...item,hold}:held(item,hold)):i)
+  })
 }
 
 /** What to call a chat with no name: its first message, as the app does. Reads only the start of the file. */

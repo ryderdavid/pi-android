@@ -123,13 +123,13 @@ export class Session {
   /** Questions waiting in this process, and how its turns end. */
   readonly attention: AttentionTracker
   /** Told about this chat's attention. Set by the server. */
-  onAttention: {changed():void,started():void,finished(kind:FinishedKind,text:string):void}|undefined
+  onAttention: {changed():void,started():void,finished(kind:FinishedKind,text:string):void,held():void}|undefined
   constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void, metrics?:IdeaMetricsTracker) {
     this.ideaOn = workspace === SCRATCH
     this.metrics = metrics
     this.tests = new LiveTests(config.agentDir)
     this.attention = new AttentionTracker({changed:()=>this.onAttention?.changed(),started:()=>this.onAttention?.started(),
-      finished:(kind,text)=>this.onAttention?.finished(kind,text)},config.attentionSettleMs)
+      finished:(kind,text)=>this.onAttention?.finished(kind,text),held:()=>this.onAttention?.held()},config.attentionSettleMs)
     this.replay = new Replay(config.ringBufferSize)
     this.cwd = cwd
     this.workspace = workspace
