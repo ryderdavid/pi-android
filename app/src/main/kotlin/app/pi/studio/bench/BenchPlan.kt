@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 
 /** A project's OpenSpec changes and Beads issues, from `GET workspaces/:id/plan` (openspec add-live-bench D7). */
 internal data class BenchPlan(
@@ -14,13 +15,15 @@ internal data class BenchPlan(
     val issues: Map<String, Issue>,
     val ready: List<Issue>,
     val readyTotal: Int,
+    /** Beads in progress, newest claim first. Empty from a Mac service that does not say. */
+    val claimed: List<Issue> = emptyList(),
 ) {
     data class Task(val text: String, val done: Boolean)
     data class Section(val title: String, val tasks: List<Task>, val issues: List<String>) {
         val done: Int get() = tasks.count { it.done }
         val complete: Boolean get() = tasks.all { it.done }
     }
-    data class Issue(val id: String, val title: String, val status: String, val priority: Int?) {
+    data class Issue(val id: String, val title: String, val status: String, val priority: Int?, val claimedAt: Long? = null) {
         val closed: Boolean get() = status == "closed"
     }
     enum class Disagreement { TasksOpen, IssuesOpen }
@@ -40,6 +43,9 @@ internal data class BenchPlan(
 
     fun change(name: String?): Change? = changes.firstOrNull { it.name == name }
 
+    /** The open change a claimed bead is listed under, or null when it stands alone. */
+    fun openChangeOf(issue: String): String? = changeOf(issue)?.takeIf { change(it)?.inProgress == true }
+
     /** The one change an issue belongs to, or null when there is none or more than one. */
     fun changeOf(issue: String): String? = changes.filter { issue in it.issues }.singleOrNull()?.name
 
@@ -48,7 +54,8 @@ internal data class BenchPlan(
         fun parse(obj: JsonObject): BenchPlan? {
             if (obj.flag("openspec") != true && obj.flag("beads") != true) return null
             fun issue(e: JsonElement): Issue? = (e as? JsonObject)?.let { o ->
-                Issue(o.text("id") ?: return null, o.text("title").orEmpty(), o.text("status").orEmpty(), o.int("priority"))
+                Issue(o.text("id") ?: return null, o.text("title").orEmpty(), o.text("status").orEmpty(), o.int("priority"),
+                    (o["claimedAt"] as? JsonPrimitive)?.longOrNull)
             }
             val changes = obj.list("changes").mapNotNull { e ->
                 val c = e as? JsonObject ?: return@mapNotNull null
@@ -77,7 +84,8 @@ internal data class BenchPlan(
                 )
             }
             val ready = obj.list("ready").mapNotNull(::issue)
-            return BenchPlan(changes, obj.list("issues").mapNotNull(::issue).associateBy { it.id }, ready, obj.int("readyTotal") ?: ready.size)
+            return BenchPlan(changes, obj.list("issues").mapNotNull(::issue).associateBy { it.id }, ready, obj.int("readyTotal") ?: ready.size,
+                obj.list("claimed").mapNotNull(::issue))
         }
 
         private fun JsonObject.list(key: String): List<JsonElement> = (get(key) as? JsonArray).orEmpty()

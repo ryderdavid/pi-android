@@ -40,11 +40,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pi.i18n.tr
 import app.pi.session.list.formatSessionDate
+import app.pi.studio.ChatWork
 import app.pi.studio.attention.AttentionKind
 import app.pi.ui.components.PiCardGroupPosition
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
+import app.pi.ui.components.PiIdTag
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiType
 import app.pi.ui.components.piClickable
@@ -261,6 +263,8 @@ internal fun SlimSessionRow(
     detail: String? = null,
     /** What the chat asked or last said, in plain text. */
     note: String? = null,
+    /** The spec and bead the chat is on (openspec show-session-work). */
+    work: ChatWork? = null,
     trailingMenu: @Composable () -> Unit = {},
 ) {
     val palette = PiTheme.palette
@@ -348,7 +352,8 @@ internal fun SlimSessionRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
+                // Without chips, as under a project's folder, the work takes their place.
+                if (chips.isEmpty() && work != null) SlimWorkLine(work, Modifier.weight(1f)) else Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -364,6 +369,7 @@ internal fun SlimSessionRow(
                     softWrap = false,
                 )
             }
+            if (chips.isNotEmpty() && work != null) SlimWorkLine(work, Modifier.fillMaxWidth())
             if (!note.isNullOrBlank()) {
                 Text(
                     text = note,
@@ -411,6 +417,31 @@ internal fun SlimSessionRow(
     }
 }
 
+@Composable
+private fun SlimWorkLine(work: ChatWork, modifier: Modifier) {
+    Row(
+        modifier = modifier.testTag(SlimRowTags.WORK),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        PiIcon(
+            icon = if (work.change != null) PiIcons.Checklist else PiIcons.Schedule,
+            size = PiIconSize.Inline,
+            tint = PiTheme.palette.accent,
+            contentDescription = tr("正在处理", "Working on"),
+        )
+        Text(
+            text = work.label,
+            modifier = Modifier.weight(1f, fill = false),
+            style = PiType.caption,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        work.issue?.let { PiIdTag(it, busy = true) }
+    }
+}
+
 /** Test tags on the slim row's parts (unmerged tree). */
 internal object SlimRowTags {
     const val ROW = "slim-row"
@@ -418,6 +449,7 @@ internal object SlimRowTags {
     const val AGE = "slim-row-age"
     const val COUNT = "slim-row-count"
     const val PROJECT = "slim-row-project"
+    const val WORK = "slim-row-work"
     const val NOTE = "slim-row-note"
     const val ATTENTION = "slim-row-attention"
     const val MORE = "slim-row-more"

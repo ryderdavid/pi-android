@@ -17,6 +17,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
@@ -53,6 +54,7 @@ class SlimSessionRowTest {
         position: PiCardGroupPosition = PiCardGroupPosition.Single,
         projectChip: SlimRowProject = project,
         archiveLabel: String? = null,
+        work: app.pi.studio.ChatWork? = null,
         onOpen: () -> Unit = {},
         onTrailing: () -> Unit = {},
     ) {
@@ -69,6 +71,7 @@ class SlimSessionRowTest {
             active = active,
             pinned = context == SlimRowContext.Recent,
             named = true,
+            work = work,
         )
     }
 
@@ -97,6 +100,46 @@ class SlimSessionRowTest {
         rule.waitForIdle()
         assertEquals("… opens the actions", 1, more)
         assertEquals("tapping the row opens it", 1, opened)
+    }
+
+    /** openspec show-session-work: the id keeps its width however long the name is. */
+    @Test fun workLineNamesTheSpecAndKeepsTheIdWhole() {
+        rule.setContent {
+            PiTheme(dark = false) {
+                Column(Modifier.width(360.dp).testTag("work-rows")) {
+                    Row(SlimRowContext.Recent, position = PiCardGroupPosition.Top, work = app.pi.studio.ChatWork("establish-container-first-agent-infrastructure-everywhere", "msi-lpc.18", "Set up"))
+                    Row(SlimRowContext.Recent, position = PiCardGroupPosition.Middle, work = app.pi.studio.ChatWork(null, "pia-08b", "Archive takes the System Prompt tile"))
+                    Row(SlimRowContext.Recent, position = PiCardGroupPosition.Bottom)
+                }
+            }
+        }
+        rule.onAllNodesWithTag(SlimRowTags.WORK, useUnmergedTree = true).assertCountEquals(2)
+        val line = rule.onAllNodesWithTag(SlimRowTags.WORK, useUnmergedTree = true)[0].getBoundsInRoot()
+        val id = rule.onNodeWithContentDescription("msi-lpc.18", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("the id ends inside the line", id.right <= line.right)
+        assertTrue("the id is whole, was ${id.right - id.left}", id.right - id.left >= 60.dp)
+        val plain = rule.onAllNodesWithTag(SlimRowTags.ROW, useUnmergedTree = true)[2].getBoundsInRoot()
+        assertTrue("a row without work keeps its height", plain.bottom - plain.top <= 72.dp)
+        val bitmap = rule.onNodeWithTag("work-rows").captureToImage().asAndroidBitmap()
+        InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)?.let { dir ->
+            File(dir, "slim-work-line.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    /** Under a project's folder there are no chips, so the work fills their line instead of adding one. */
+    @Test fun workTakesTheEmptyLineUnderAProjectFolder() {
+        rule.setContent {
+            PiTheme(dark = false) {
+                Column(Modifier.width(360.dp)) {
+                    SlimSessionRow("Search", "now", "4 msgs", emptyList(), SlimRowTrailing.More, {}, {}, {}, work = app.pi.studio.ChatWork("offline-search", "demo-2", "Find"))
+                }
+            }
+        }
+        val row = rule.onNodeWithTag(SlimRowTags.ROW, useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("two lines, was ${row.bottom - row.top}", row.bottom - row.top <= 72.dp)
+        val work = rule.onNodeWithTag(SlimRowTags.WORK, useUnmergedTree = true).getBoundsInRoot()
+        val count = rule.onNodeWithTag(SlimRowTags.COUNT, useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("on one line with the count", work.top < count.bottom && count.top < work.bottom)
     }
 
     @Test fun searchAndArchivedRowsShowTheProjectChip() {

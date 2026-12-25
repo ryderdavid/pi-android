@@ -6,8 +6,8 @@ import Fastify from 'fastify'
 import websocket from '@fastify/websocket'
 import { registerHandoff, worktreeRoot, preparedProjects, projectRecord } from './handoff.ts'
 import { ContinueHandoffs, listChanges, changesSchema } from './continue.ts'
-import { readPlan } from './plan-progress.ts'
-import { specChats } from './spec-chats.ts'
+import { readPlan, readWork } from './plan-progress.ts'
+import { chatWork, specChats } from './spec-chats.ts'
 import { timingSafeEqual, randomUUID } from 'node:crypto'
 import { open, readdir, realpath, stat, readFile, writeFile, mkdir, rename } from 'node:fs/promises'
 import { constants } from 'node:fs'
@@ -205,9 +205,10 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   // Spec and issue progress for the live bench (openspec add-live-bench D7). Scratch has neither.
   app.get('/api/v1/workspaces/:id/plan',async req=>{
     const {id}=idSchema.parse(req.params)
-    if(id===SCRATCH)return {openspec:false,beads:false,changes:[],issues:[],ready:[],readyTotal:0}
+    if(id===SCRATCH)return {openspec:false,beads:false,changes:[],issues:[],ready:[],readyTotal:0,claimed:[]}
     return readPlan(await workspace(config,id),{openspecCli:config.openspecCli})
   })
+  const chatRoots=[defaultSessionDir(config.agentDir),...(config.sessionRoot?[config.sessionRoot]:[])]
   // The chats that worked on each change (openspec bench-jump-and-gutter). The phone knows which are archived.
   app.get('/api/v1/workspaces/:id/spec-chats',async req=>{
     const {id}=idSchema.parse(req.params)
@@ -218,9 +219,15 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const project=id.startsWith('worktree:')?id.split(':')[1]:id.slice('repo:'.length)
     if(id!=='repo:'+project)folders.set(join(config.codeRoot,project),'repo:'+project)
     for(const p of await preparedProjects(config))if(p.id.startsWith('worktree:'+project+':'))folders.set(p.path,p.id)
-    const {changes}=await readPlan(cwd,{openspecCli:config.openspecCli})
-    const open=changes.filter(c=>c.totalTasks>0&&c.completedTasks<c.totalTasks)
-    return {chats:await specChats([defaultSessionDir(config.agentDir),...(config.sessionRoot?[config.sessionRoot]:[])],folders,open)}
+    return specChats(chatRoots,folders,await readPlan(cwd,{openspecCli:config.openspecCli}))
+  })
+  // The spec and bead each chat is on, across all projects, for the Sessions drawer (openspec show-session-work D4).
+  app.get('/api/v1/work',async()=>{
+    const prepared=(await preparedProjects(config)).filter(p=>p.id.startsWith('worktree:'))
+    return {chats:await chatWork(chatRoots,(await repositories()).map(r=>{
+      const worktrees=prepared.filter(p=>p.id.split(':')[1]===r.name).map(p=>p.path)
+      return {folders:new Set([r.path,...code.aliases(r.path),...worktrees]),read:()=>readWork(r.path,worktrees)}
+    }))}
   })
   function requireSession(id:string) {
     const session=sessions.get(id)
