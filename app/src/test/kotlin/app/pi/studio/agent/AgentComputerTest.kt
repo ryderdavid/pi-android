@@ -160,6 +160,14 @@ class AgentComputerTest {
         for (bad in listOf(null, "", "connected", """{"rakazoScreen":"take"}""", """{"rakazoScreen":"connected","x":1}""")) assertNull(AgentScreenPage.word(bad))
     }
 
+    @Test fun `only a page with Rakazo's touch buttons is tidied, after its own styles`() {
+        val page = "<html><head><style>#mobile-view-controls{}</style></head><body><div id=\"mobile-controls\"></div></body></html>"
+        val tidy = AgentScreenPage.tidy(page)
+        assertTrue(tidy.indexOf("repeat(4,40px)") in tidy.indexOf("</style>")..tidy.indexOf("</head>"))
+        val other = "<html><head></head><body></body></html>"
+        assertEquals(other, AgentScreenPage.tidy(other))
+    }
+
     @Test fun `the newest waiting request is the one to answer`() {
         fun asks(run: String, waiting: Boolean) = AgentMessage(id = run, runId = run, blocks = listOf(AgentBlock(kind = "unsupported", type = "computer", label = "why $run", waiting = waiting)))
         assertEquals(ComputerRequest("b", "why b"), AgentRules.request(listOf(asks("a", true), asks("b", true), asks("c", false))))
