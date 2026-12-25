@@ -1,0 +1,6 @@
+- [ ] 1.1 Daemon: the calls, routes and `screen` (D1, D3, D7), with tests against the fake Rakazo: sleeping, busy, refused, an unexpected address, and no pass in any log. Contract tests: wake, view and control pass, take, renew, hand back, and a request answered with done, skip and too late.
+- [ ] 1.2 App: the state of the screen, with leases, reconnecting and ten minutes in the background (D4 to D6), with unit tests on a fake clock.
+- [ ] 1.3 App: the layer, the page's WebView (D2, D8) and the request in the chat, in both languages. Instrumented tests with a stand-in page: state words, a refused foreign request, control and answers.
+- [ ] 1.4 On the A35 against the real screen: watch, take control, tap, type, turn the phone, lose the connection. Compare with the agent's page in light, dark and largest text. Run `node tools/check-ui-consistency.mjs`.
+- [ ] 1.5 Documentation, all checks, push and verify CI.
+- [ ] 1.6 With the owner's approval, roll out the daemon and install the app on the Fold8.
