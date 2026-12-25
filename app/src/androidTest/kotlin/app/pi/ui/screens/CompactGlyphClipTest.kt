@@ -51,6 +51,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.pi.protocol.PiResponses
 import app.pi.ui.components.PiCardGroupPosition
 import app.pi.ui.components.PiType
+import app.pi.ui.models.ModelPill
 import app.pi.ui.theme.PiPalette
 import app.pi.ui.components.composerTextStyleOf
 import app.pi.ui.theme.PiTheme
@@ -303,7 +304,7 @@ class CompactGlyphClipTest {
             streaming = false,
             canFollowUp = false,
             canSteer = false,
-            modelLabel = CHIP,
+            model = ModelPill(CHIP, CHIP, "anthropic"),
             onOpenModel = {},
             onCycleModel = {},
             onCycleThinking = {},

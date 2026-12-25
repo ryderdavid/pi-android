@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.pi.ui.models.ModelPill
 import app.pi.ui.theme.PiContrast
 import app.pi.ui.theme.PiPalette
 import app.pi.ui.theme.PiTheme
@@ -98,7 +99,7 @@ class ComposerThemeTintTest {
             streaming = false,
             canFollowUp = false,
             canSteer = false,
-            modelLabel = "model",
+            model = ModelPill("model", "model", "anthropic"),
             onOpenModel = {},
             onCycleModel = {},
             onCycleThinking = {},

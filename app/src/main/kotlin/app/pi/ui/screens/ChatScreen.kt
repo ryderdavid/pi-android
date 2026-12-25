@@ -163,6 +163,7 @@ import app.pi.ui.extension.ExtensionWidgetStack
 import app.pi.ui.extension.ExtensionWidgetSurfaceSheet
 import app.pi.ui.extension.PLACEMENT_BELOW
 import app.pi.ui.extension.toExtensionPalette
+import app.pi.ui.models.ModelNames
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
@@ -384,11 +385,18 @@ internal fun ChatBody(
             null
         } else {
             state.transcript.asReversed().firstNotNullOfOrNull { item ->
-                (item as? ModelChange)?.modelId?.takeIf { it.isNotBlank() }
+                (item as? ModelChange)?.takeIf { it.modelId.isNotBlank() }
             }
         }
     }
-    val modelLabel = state.meta.model?.id ?: state.meta.model?.name ?: lastModelChange
+    val modelPill = remember(state.meta.model, lastModelChange, state.models) {
+        val live = state.meta.model
+        when {
+            live != null -> ModelNames.pill(live.provider, live.id, live.name, state.models)
+            lastModelChange != null -> ModelNames.pill(lastModelChange.provider, lastModelChange.modelId, null, state.models)
+            else -> null
+        }
+    }
     // 悬浮输入框上方的渐隐要用的底色。在组合里读一次，交给 `drawBehind` 用 ——
     // `drawBehind` 的 lambda 不是 composable，不能在那里读 `MaterialTheme`。
     val pageBackground = MaterialTheme.colorScheme.background
@@ -2583,7 +2591,7 @@ internal fun ChatBody(
                         onPickAttachment = stableOnPickAttachment,
                         contextUsage = state.stats?.contextUsage,
                         onOpenContext = stableOnOpenContext,
-                        modelLabel = modelLabel,
+                        model = modelPill,
                         onOpenModel = stableOnOpenModel,
                         onCycleModel = stableOnCycleModel,
                         onDraftChange = stableOnDraftChange,

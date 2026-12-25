@@ -23,6 +23,7 @@ import app.pi.protocol.AssistantText
 import app.pi.protocol.UserMessage
 import app.pi.ui.blocks.AssistantTextBlock
 import app.pi.ui.blocks.UserMessageBlock
+import app.pi.ui.models.ModelPill
 import app.pi.ui.theme.ChatTextMargins
 import app.pi.ui.theme.LocalChatTextMarginDp
 import app.pi.ui.theme.PiSpacing
@@ -53,7 +54,7 @@ class ComposerFoldAndMarginsTest {
                     streaming = streaming,
                     canFollowUp = false,
                     canSteer = false,
-                    modelLabel = "gemini-4-neon",
+                    model = ModelPill("gemini-4-neon", "gemini-4-neon", "anthropic"),
                     onOpenModel = {},
                     onCycleModel = {},
                     onCycleThinking = {},
