@@ -67,7 +67,8 @@ svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:
 .send{position:absolute;right:8px;top:50%;width:38px;height:38px;margin-top:-19px;border-radius:50%;display:grid;place-items:center;color:var(--muted);background:var(--on);box-shadow:inset 0 0 0 1px var(--line);opacity:clamp(0,calc((var(--p) - .5)*2.4),1);transform:scale(calc(.6 + .4*var(--p)))}
 /* He goes nowhere: he fades out in the pill, and in the chat he already stands on his name plate. */
 .him,.there{position:absolute;pointer-events:none;width:calc(var(--c)*.66);height:var(--c)}.him img,.there img{position:absolute;height:calc(var(--c)*1.2164);top:calc(var(--c)*-.193);left:50%;transform:translateX(-50%)}
-.him{--c:var(--char);z-index:4;left:20px;bottom:calc(var(--nb) + 8px);opacity:clamp(0,calc(1 - var(--p)*2.1),1)}
+/* Centred between the edge of the pill and his name, at any size. */
+.him{--c:var(--char);z-index:4;left:24px;bottom:calc(var(--nb) + 8px);opacity:clamp(0,calc(1 - var(--p)*2.1),1)}
 .there{--c:62px;left:50%;margin-left:-20px;top:calc(var(--st) + 7px)}
 /* Two lines, then settles */
 :root{--char:78px;--h0:72}
