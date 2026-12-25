@@ -319,6 +319,27 @@ class TranscriptReducerTest {
                 """"result":{"content":[{"type":"text","text":"$text"}]}}""",
         )
 
+    @Test
+    fun `a call joined halfway keeps what it had printed, and goes on from there`() {
+        val r = reducer()
+        val update = { text: String ->
+            """{"type":"tool_execution_update","toolCallId":"tc1","partialResult":{"content":[{"type":"text","text":"$text"}]}}"""
+        }
+        r.seedFromHistory(listOf(
+            obj("""{"type":"message","id":"u","message":{"role":"user","content":"go"}}"""),
+            obj("""{"type":"message","id":"a","message":{"role":"assistant","content":[
+                {"type":"toolCall","id":"tc0","name":"bash","arguments":{}},{"type":"toolCall","id":"tc1","name":"bash","arguments":{}}]}}"""),
+            obj("""{"type":"message","id":"t","message":{"role":"toolResult","toolCallId":"tc0","content":[{"type":"text","text":"done"}]}}"""),
+        ))
+        r.restoreRunningTools(listOf(obj(update("one")), obj(update("late").replace("tc1", "tc0")), obj(update("x").replace("tc1", "gone"))))
+        val rows = { r.transcript.filterIsInstance<ToolCall>() }
+        assertEquals(listOf("done", "one"), rows().map { it.output })
+        assertEquals(ToolStatus.Pending, rows().last().status)
+        clock += 1_000
+        r.onEvent(PiEvents.parse(update("one two")))
+        assertEquals("one two", rows().last().output)
+    }
+
     /**
      * docs/pi-android-ui-spec.md:369 §4.3 asks for `tool_execution_update` to be
      * throttled to 200 ms; pi's own renderer coalesces for the same reason

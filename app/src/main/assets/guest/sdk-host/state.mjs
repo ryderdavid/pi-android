@@ -17,6 +17,31 @@ export const STATE_EVENTS = new Set([
   "compaction_start", "compaction_end", "auto_retry_start", "auto_retry_end",
 ]);
 
+/**
+ * The last `tool_execution_update` of every call that is still running. pi stores a result only when the
+ * call ends, so a client that joins halfway would otherwise never see what was printed before
+ * (openspec open-running-commands). Partial results are cumulative, so the last one is enough.
+ */
+export class RunningTools {
+  #calls = new Map();
+
+  observe(event) {
+    const id = event.toolCallId;
+    if (event.type === "tool_execution_start") this.#calls.delete(id);
+    else if (event.type === "tool_execution_update" && !event.parentToolCallId) this.#calls.set(id, event);
+    else if (event.type === "tool_execution_end") this.#calls.delete(id);
+    else if (event.type === "agent_end") this.clear();
+  }
+
+  clear() {
+    this.#calls.clear();
+  }
+
+  list() {
+    return [...this.#calls.values()];
+  }
+}
+
 const PUSH_DEBOUNCE_MS = 100;
 
 /** Built-in tools that the Android UI renders with dedicated native cards unless an extension overrides them. */
@@ -237,7 +262,7 @@ export function snapshotOf(controller, { messages = false } = {}) {
     // `ctx.ui.setStatus` values. Also sent as `ui.status` events; carried here so a client that
     // resynchronises from a snapshot (replay expired, process restart) still has them, e.g. Idea mode.
     extensionStatuses: Object.fromEntries(controller.ui?.state?.statuses ?? []),
-    ...(messages ? { messages: s.messages } : {}),
+    ...(messages ? { messages: s.messages, runningTools: controller.runningTools?.list() ?? [] } : {}),
   };
 }
 

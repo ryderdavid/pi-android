@@ -64,13 +64,21 @@ h.onRequest((req) => {
 // OpenAI-compatible 端点，再把它写进 agentDir 的 models.json（带 apiKey，模型才算
 // available）与 settings.json（默认模型指向它）。真实上游的失败模式不在这里验。
 const probeServer = createServer((req, res) => {
-  req.on("data", () => {});
+  let body = "";
+  req.on("data", (part) => { body += part; });
   req.on("end", () => {
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
     const chunk = (delta, finish = null) =>
       `data: ${JSON.stringify({ id: "probe-1", object: "chat.completion.chunk", created: 1, model: "probe-model", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
-    res.write(chunk({ role: "assistant", content: "hi" }));
-    res.write(chunk({}, "stop"));
+    const last = JSON.parse(body || "{}").messages?.at(-1);
+    if (last?.role === "user" && JSON.stringify(last.content).includes("JOIN-HALFWAY")) {
+      const args = JSON.stringify({ command: "echo printed-early; sleep 3; echo printed-late" });
+      res.write(chunk({ role: "assistant", tool_calls: [{ index: 0, id: "join-1", type: "function", function: { name: "bash", arguments: args } }] }));
+      res.write(chunk({}, "tool_calls"));
+    } else {
+      res.write(chunk({ role: "assistant", content: "hi" }));
+      res.write(chunk({}, "stop"));
+    }
     res.write("data: [DONE]\n\n");
     res.end();
   });
@@ -289,6 +297,23 @@ try {
   });
   expect("prompt 空 message + 非空 images 正常放行（纯图片发送）", imgOnlyPrompt.ok && imgOnlyPrompt.data.disposition === "started", JSON.stringify(imgOnlyPrompt));
   await h.waitFor((f) => h.frames.indexOf(f) >= markImg && h.evt("agent", (d) => d.type === "agent_settled")(f), 30000).catch(() => {});
+
+  // ---- A client that joins while a command runs（openspec open-running-commands）---------
+  {
+    const from = h.frames.length;
+    const since = (test) => (f) => h.frames.indexOf(f) >= from && h.evt("agent", test)(f);
+    await h.call("session.prompt", { message: "JOIN-HALFWAY" });
+    await h.waitFor(since((d) => d.type === "tool_execution_update" && /printed-early/.test(JSON.stringify(d.partialResult))), 15000);
+    const page = (await h.call("session.entries", { branchOnly: true, limit: 20 })).data;
+    const snap = (await h.call("session.snapshot", { messages: true })).data;
+    const slim = (await h.call("session.snapshot")).data;
+    const holds = (list) => list?.length === 1 && list[0].toolCallId === "join-1" && /printed-early/.test(JSON.stringify(list[0].partialResult));
+    expect("mid-command, the newest page and a snapshot with messages carry the output so far", holds(page.runningTools) && holds(snap.runningTools), JSON.stringify([page.runningTools, snap.runningTools]));
+    expect("an older page and routine state do not", !("runningTools" in slim) &&
+      !("runningTools" in (await h.call("session.entries", { branchOnly: true, beforeId: page.entries.at(-1).id, limit: 1 })).data));
+    await h.waitFor(since((d) => d.type === "agent_settled"), 30000);
+    expect("nothing is running after the call ends", (await h.call("session.entries", { branchOnly: true, limit: 20 })).data.runningTools?.length === 0);
+  }
 
   // ---- A2UI（openspec add-a2ui-chat-surfaces：D5 / D6 / D7 / D11）---------------------
   {
@@ -2318,7 +2343,7 @@ try {
       await b.call("host.shutdown");
     } finally {
       b.stop();
-      rmSync(b.root, { recursive: true, force: true });
+      rmSync(b.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
       rmSync(bundleAuditFile, { force: true });
     }
 
@@ -2381,7 +2406,7 @@ try {
         return { open: o2, cmds: cmds2, diag: diag2, note: note2?.data?.message ?? null };
       } finally {
         h2.stop();
-        rmSync(h2.root, { recursive: true, force: true });
+        rmSync(h2.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
       }
     };
 
@@ -2631,7 +2656,7 @@ try {
       expect("--extra-session-dir: session.delete 可删附加目录会话", delExtra.ok && !afterDel.data?.rows?.some((r) => r.id === "proj-1"));
     } finally {
       hx.stop();
-      rmSync(hx.root, { recursive: true, force: true });
+      rmSync(hx.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
       rmSync(xRoot, { recursive: true, force: true });
     }
   }
@@ -2698,7 +2723,7 @@ try {
       expect("标准存储：--agent-dir 压过继承来的 PI_CODING_AGENT_DIR", !existsSync(join(sRoot, "inherited")));
     } finally {
       hs.stop();
-      rmSync(hs.root, { recursive: true, force: true });
+      rmSync(hs.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
       rmSync(sRoot, { recursive: true, force: true });
     }
   }
@@ -2748,7 +2773,7 @@ try {
       expect("session.reloaded: App 自己发起的切换 / 跳转不发", reloaded(from).length === 0);
     } finally {
       hr.stop();
-      rmSync(hr.root, { recursive: true, force: true });
+      rmSync(hr.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
       rmSync(rRoot, { recursive: true, force: true });
     }
   }
@@ -2758,7 +2783,7 @@ try {
 } finally {
   probeServer.close();
   h.stop();
-  rmSync(h.root, { recursive: true, force: true });
+  rmSync(h.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   rmSync(importAuditFile, { force: true });
 }
 

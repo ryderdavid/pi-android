@@ -18,7 +18,7 @@ import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { loadSdk, sdkVia } from "./sdk.mjs";
 import { ERR, HostError } from "./protocol.mjs";
-import { STATE_EVENTS, createStatePusher, snapshotOf } from "./state.mjs";
+import { RunningTools, STATE_EVENTS, createStatePusher, snapshotOf } from "./state.mjs";
 
 /** 文件的 mtime；不存在（比如还没落盘的新会话）为 -1。 */
 function mtimeOf(file) {
@@ -152,6 +152,7 @@ export class Controller {
     this.movedInSwitch = false;
     this.extensionsBound = false;
     this.pushState = createStatePusher(this);
+    this.runningTools = new RunningTools();
     this.trustOverride = undefined;
     /** 表态只对表态时的项目有效；会话换到别的 cwd 后，那个项目走自己的信任库记录。 */
     this.trustOverrideCwd = undefined;
@@ -677,6 +678,7 @@ export class Controller {
 
     this.unsubscribe?.();
     this.unsubscribeBackpressure?.();
+    this.runningTools.clear();
     this.extensionsBound = false;
     this.ui.reset();
     this.clearToolRenderCache?.();
@@ -689,6 +691,7 @@ export class Controller {
     hub.emit("session.bound", { sessionId: session.sessionId, sessionFile: session.sessionFile ?? null, first: this.firstBind });
 
     this.unsubscribe = session.subscribe((event) => {
+      this.runningTools.observe(event);
       hub.emit("agent", toJsonEvent(event));
       if (
         STATE_EVENTS.has(event.type) ||

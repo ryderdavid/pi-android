@@ -28,11 +28,10 @@ android {
     //       the guest binaries itself. Reported working on API 35/36, but not
     //       proven on this device yet.
     //
-    // Default is 28 so a sideloaded build is known-good; CI also produces the
-    // 36 variant (`-Ppi.targetSdk=36`) so the modern path can be validated on
-    // hardware instead of guessed at.
+    // Default is 36, the only variant CI and releases build. `-Ppi.targetSdk=28`
+    // still works by hand; built-in Termux runs only there.
     // ---------------------------------------------------------------------
-    val piTargetSdk = (project.findProperty("pi.targetSdk") as String?)?.toInt() ?: 28
+    val piTargetSdk = (project.findProperty("pi.targetSdk") as String?)?.toInt() ?: 36
 
     defaultConfig {
         // Keep the six-byte application ID required by the Termux marker relocation.

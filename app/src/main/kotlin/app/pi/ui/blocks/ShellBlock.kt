@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.PiLocale
@@ -227,8 +228,20 @@ internal fun ShellBlock(
                         exitCode = exitCode,
                     ),
                     expanded = expanded,
-                    expandable = bodyText.isNotEmpty() || notice != null,
                 )
+                // Always openable: a silent command is exactly the one the reader wants to
+                // look into (openspec open-running-commands).
+                if (expanded) {
+                    ShellCommandBody(command)
+                    if (pending && bodyText.isEmpty()) {
+                        Text(
+                            text = tr("还没有输出", "No output yet"),
+                            style = PiTheme.text.meta,
+                            color = palette.muted,
+                            modifier = Modifier.padding(top = PiSpacing.tiny),
+                        )
+                    }
+                }
                 // The body is drawn **only while expanded** (D45): pi paints the collapsed tail
                 // too (`renderers/bash.js:56-70`), and that is the one shape here this app does
                 // not copy — see the class KDoc for why (phone height, and the footer already
@@ -310,6 +323,30 @@ private fun shellSubject(command: String, timeout: Int?): List<ToolCallPart> = b
     add(ToolCallPart(head, ToolCallToken.ToolTitle, bold = true))
     if (timeout != null) add(ToolCallPart(" (timeout ${timeout}s)", ToolCallToken.Muted))
 }
+
+/** The whole command, when the header's single line cannot be trusted to have shown it. */
+@Composable
+private fun ShellCommandBody(command: String) {
+    if (command.length <= SHELL_HEADER_SAFE_CHARS && '\n' !in command) return
+    var whole by rememberSaveable { mutableStateOf(false) }
+    // A long line wraps, so the limit is on painted lines, not on the command's own.
+    var cut by remember(command) { mutableStateOf(false) }
+    Text(
+        text = command,
+        style = PiTheme.text.mono,
+        color = PiTheme.palette.text,
+        maxLines = if (whole) Int.MAX_VALUE else SHELL_COMMAND_LINES,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { if (!whole) cut = it.hasVisualOverflow },
+        modifier = Modifier.padding(top = PiSpacing.tiny),
+    )
+    if (cut && !whole) {
+        ExpandAllLabel(text = tr("显示完整命令", "Show whole command"), onClick = { whole = true })
+    }
+}
+
+private const val SHELL_HEADER_SAFE_CHARS = 24
+private const val SHELL_COMMAND_LINES = 12
 
 /**
  * The card's body while it is expanded: pi's preview window, and the app's own second

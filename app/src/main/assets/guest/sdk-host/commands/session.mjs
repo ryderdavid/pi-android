@@ -472,7 +472,9 @@ export function register(reg, { controller }) {
       const page = entries.slice(start, end);
       const hasMore = start > 0;
       const nextBeforeId = hasMore && page.length > 0 ? (page[0]?.id ?? null) : null;
-      return { entries: page, leafId, hasMore, nextBeforeId, totalCount };
+      // Only the newest page can hold a call that is still running.
+      const running = beforeId === undefined ? { runningTools: controller.runningTools.list() } : {};
+      return { entries: page, leafId, hasMore, nextBeforeId, totalCount, ...running };
     }
 
     return { entries, leafId };

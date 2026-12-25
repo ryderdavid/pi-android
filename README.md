@@ -204,7 +204,7 @@ flowchart TB
 ```
 
 - **Docs**: [Architecture](docs/sdk-host/architecture.md) · [Wire Protocol](docs/sdk-host/protocol.md) · [SDK Upgrading](docs/sdk-host/upgrading.md) · [Runtime Engines](docs/runtime-engines.md) · [AGENTS.md](AGENTS.md)
-- **CI Gates (6 jobs per push)**: `tawcroot` NDK build, `SDK Host` contract + 394 runtime checks (including cold-start `import-audit`), `Static safety guards` (cold-start & i18n checks), `JVM unit tests`, `APK modern36`, and `APK sideload28`.
+- **CI Gates (5 jobs per push)**: `tawcroot` NDK build, `SDK Host` contract + 394 runtime checks (including cold-start `import-audit`), `Static safety guards` (cold-start & i18n checks), `JVM unit tests`, and `APK modern36`.
 
 ### Building from Source
 

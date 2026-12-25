@@ -488,7 +488,7 @@ internal suspend fun PiSessionViewModel.replayHistory(
         fail(tr("引擎没能返回这个会话的内容，可以重新打开这个会话再试一次。", "Engine did not return session contents. Reopen the session and try again."))
         return
     }
-    engine.seedHistory(page.entries, attaching)
+    engine.seedHistory(page.entries, attaching, page.runningTools)
     if (session !== engine) return
     _state.update { s ->
         s.copy(

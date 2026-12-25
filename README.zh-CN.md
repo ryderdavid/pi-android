@@ -223,7 +223,7 @@ flowchart TB
 ```
 
 - **技术文档**：[架构设计](docs/sdk-host/architecture.md) · [通信协议](docs/sdk-host/protocol.md) · [SDK 升级指南](docs/sdk-host/upgrading.md) · [运行时引擎说明](docs/runtime-engines.md) · [工程规范 AGENTS.md](AGENTS.md)
-- **自动化门禁（每次推送 6 项 CI）**：`tawcroot` NDK 编译、`SDK Host` 契约与 394 项运行态校验（含冷启动 `import-audit`）、`Static safety guards`（冷启动与双语守卫）、`JVM unit tests`、`APK modern36`、`APK sideload28`。
+- **自动化门禁（每次推送 5 项 CI）**：`tawcroot` NDK 编译、`SDK Host` 契约与 394 项运行态校验（含冷启动 `import-audit`）、`Static safety guards`（冷启动与双语守卫）、`JVM unit tests`、`APK modern36`。
 
 ### 从源码构建
 
