@@ -69,6 +69,7 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     return link.cardFailed(id,surfaceId,errors)
   }))
   app.post('/api/v1/agent/stop',guarded(async()=>{ await link.stop(); return {} }))
+  app.post('/api/v1/agent/clear',guarded(async()=>{ await link.clear(); return {} }))
   app.post('/api/v1/agent/answer',guarded(async req=>link.answer(
     z.object({messageId:key,runId:key,effectId:key.optional(),answer:z.string().trim().min(1).max(20_000)}).strict().parse(req.body))))
   app.post('/api/v1/agent/seen',guarded(async req=>{

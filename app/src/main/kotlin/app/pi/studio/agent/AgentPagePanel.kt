@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -34,6 +35,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.ui.components.PiDepth
+import app.pi.ui.components.PiDialog
+import app.pi.ui.components.PiDialogAction
+import app.pi.ui.components.PiDialogActions
+import app.pi.ui.components.PiDialogBody
+import app.pi.ui.components.PiDialogTitle
 import app.pi.ui.components.PiDivider
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcons
@@ -52,7 +58,7 @@ private enum class Detail { CheckIns, Work, Notes }
 
 /** The agent's page: what needs a yes, what is next, what he knows (openspec add-agent-chat, agent-page). */
 @Composable
-internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCard: (AgentMessage) -> Unit, onOpenRakazo: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCard: (AgentMessage) -> Unit, onOpenRakazo: (String) -> Unit, onCleared: () -> Unit, modifier: Modifier = Modifier) {
     val view = AgentStore.view
     // Read again whenever something happened in the conversation, but not for every word of it.
     LaunchedEffect(view?.messages?.lastOrNull()?.id, view?.mood, view?.link, AgentStore.heard) {
@@ -62,6 +68,7 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
     val page = AgentStore.page
     val none = if (page == null && !AgentStore.pageFailed) "…" else tr("暂时读不到", "Unavailable")
     var detail by rememberSaveable { mutableStateOf<Detail?>(null) }
+    var clearing by rememberSaveable { mutableStateOf(false) }
     Column(modifier.verticalScroll(rememberScrollState()).testTag("agent-page"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (message in waiting) NeedRow(message) { onOpenCard(message) }
         Column {
@@ -104,6 +111,10 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
                 tr("${hour(h.from)} 至 ${hour(h.to)}", "${hour(h.from)} to ${hour(h.to)}")
             } ?: none, "hours", note = tr("写在他的指示里，应用不会强制执行。", "From his instructions. The app doesn’t enforce it."), outside = true) { onOpenRakazo("chat") }
         }
+        if (view?.canClear == true) {
+            PiDivider()
+            PageRow(PiIcons.Delete, tr("清空对话", "Clear chat"), "", "clear") { clearing = true }
+        }
         // The live connection knows first; the page may have been read before Rakazo was updated.
         val version = view?.version ?: page?.version
         if (version != null && !version.tested) Text(
@@ -112,6 +123,7 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
         )
         if (wide) PageRow(PiIcons.OpenInNew, tr("其余都在 Rakazo 中", "Everything else in Rakazo"), "", "rakazo", quiet = true) { onOpenRakazo("chat") }
     }
+    if (clearing) ClearDialog(view?.name.orEmpty(), onDismiss = { clearing = false }) { clearing = false; onCleared() }
     when (detail) {
         Detail.CheckIns -> DetailSheet(tr("主动查看", "Check-ins"), page?.checkIns, tr("没有安排。", "None planned."), { detail = null }) { c ->
             Entry(c.name, c.nextAt?.let { tr("下次：", "Next: ") + clock(it) } ?: tr("有事发生时才运行", "Runs when something happens"))
@@ -126,6 +138,29 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
             }
         }
         null -> Unit
+    }
+}
+
+/** Asks before the conversation is deleted, and stays open if that did not work. */
+@Composable
+private fun ClearDialog(name: String, onDismiss: () -> Unit, onCleared: () -> Unit) {
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    PiDialog(onDismissRequest = onDismiss, modifier = Modifier.testTag("agent-clear")) {
+        PiDialogTitle(tr("清空对话？", "Clear chat?"), glyph = "!", glyphTone = PiTheme.palette.error)
+        PiDialogBody(tr(
+            "这里和 Rakazo 中的所有消息都会永久删除，正在进行的回答也会停止。$name 会保留他的笔记、文件、指示和定期查看。",
+            "All messages are permanently deleted, here and in Rakazo, and an answer in progress stops. $name keeps his notes, files, instructions and check-ins.",
+        ))
+        if (failed) PiDialogBody(tr("没有清空。请检查连接后重试。", "The chat was not cleared. Check the connection and try again."), Modifier.testTag("agent-clear-failed"))
+        PiDialogActions {
+            PiDialogAction(label = tr("取消", "Cancel"), primary = false, onClick = onDismiss)
+            PiDialogAction(label = if (busy) tr("正在清空…", "Clearing…") else tr("清空", "Clear"), primary = true, enabled = !busy, tone = PiTheme.palette.error,
+                modifier = Modifier.testTag("agent-clear-confirm"), onClick = {
+                    busy = true; failed = false
+                    AgentStore.clear { done -> busy = false; if (done) onCleared() else failed = true }
+                })
+        }
     }
 }
 

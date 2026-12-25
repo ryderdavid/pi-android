@@ -15,7 +15,9 @@ export type AgentSummary={id:string,name:string,link:LinkState,mood:AgentMood,pr
 /** `now`: the Mac's clock, for the phone to judge how long ago something was. */
 export type AgentView={kind:'agent',now:number,id:string,name:string,link:LinkState,mood:AgentMood,version:RakazoVersion|null,openUrl:string,
   activity:string|null,writing:string,unread:boolean,unprompted:boolean,finishedLongAt:number|null,stopping:boolean,
-  messages:AgentMessage[],waiting:AgentMessage[],olderCursor:number|null,artwork:string|null}
+  messages:AgentMessage[],waiting:AgentMessage[],olderCursor:number|null,artwork:string|null,
+  /** This daemon can clear the conversation (openspec clear-agent-chat). */
+  canClear:true}
 export type AgentLive={kind:'live',activity:string|null,writing:string}
 
 /** From when finished work is worth a celebration (design C10). */
@@ -283,7 +285,7 @@ export class AgentLink {
       openUrl:this.settings.webUrl+'/app/'+encodeURIComponent(this.settings.botId),
       activity:this.activity,writing:this.writing,unread:this.unread,unprompted:this.unread&&!!last&&this.isUnprompted(last),
       finishedLongAt:this.finishedLongAt,stopping:this.stopping,messages:this.withNotes(this.thread?.messages??[],true),waiting:this.waiting,
-      olderCursor:this.thread?.olderCursor??null,artwork:this.artwork()}
+      olderCursor:this.thread?.olderCursor??null,artwork:this.artwork(),canClear:true}
   }
   private publish(){
     const view=this.view()
@@ -313,6 +315,14 @@ export class AgentLink {
   stop(){ return this.act(async client=>{
     this.stopping=true; this.publish()
     try { await client.stop() } catch(e){ this.stopping=false; this.publish(); throw e }
+    await this.read(client).catch(()=>{})
+  }) }
+  /** Deletes the conversation in Rakazo. Repeating it is harmless. */
+  clear(){ return this.act(async(client,thread)=>{
+    await client.clear()
+    this.finishedLongAt=null
+    // Rakazo can go on naming the last failed run, whose message is gone.
+    this.keep({...this.state,stopped:[],seenFailure:thread.failed?.runId??this.state.seenFailure})
     await this.read(client).catch(()=>{})
   }) }
   /** Answers one card. Returns the card as it is afterwards; `accepted` is false when nothing was applied. */

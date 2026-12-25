@@ -161,6 +161,17 @@ internal object AgentStore {
         scope.launch { if (attempt("stop") { link.agentStop() } == null) view = view?.copy(stopping = false) }
     }
 
+    /** Deletes the conversation (openspec clear-agent-chat). The draft and what was not sent yet stay. */
+    fun clear(onResult: (Boolean) -> Unit) {
+        val link = api ?: return onResult(false)
+        scope.launch {
+            val done = attempt("clear") { link.agentClear() } != null
+            // These arrived, and are deleted with the rest: they must not wait to be seen.
+            if (done) keep(outbox.filter { it.seq == null })
+            onResult(done)
+        }
+    }
+
     /**
      * Answers one card. Whatever happens, the card on screen ends up as the Mac says it is: an answer that
      * came too late changes nothing and shows what was decided instead.

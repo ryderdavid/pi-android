@@ -156,6 +156,8 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
         if (at >= 0) scope.launch { list.scrollToItem(at) }
     }
 
+    val cleared = { pageOpen = false; follow = true }
+
     Row(Modifier.fillMaxSize().sessionDrawerSwipe(sessionDrawer, opening = true).background(MaterialTheme.colorScheme.background).testTag("agent-screen")) {
         Box(Modifier.weight(1f).fillMaxHeight()) {
             val density = LocalDensity.current
@@ -169,7 +171,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
                     .windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))) { MessageBox(name, view, reachable, onSent = { follow = true; scope.launch { list.scrollToItem(0) } }) }
             }
             PageLayer(showPage) {
-                AgentPagePanel(waiting, wide = false, openCard, openRakazo,
+                AgentPagePanel(waiting, wide = false, openCard, openRakazo, onCleared = cleared, modifier =
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(top = headerHeight() + 6.dp).padding(horizontal = 14.dp))
             }
@@ -178,7 +180,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
         if (wide) {
             val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             Box(Modifier.padding(top = top + 8.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
-            AgentPagePanel(waiting, wide = true, openCard, openRakazo,
+            AgentPagePanel(waiting, wide = true, openCard, openRakazo, onCleared = cleared, modifier =
                 Modifier.weight(1f).fillMaxHeight().padding(top = top + 8.dp, bottom = contentPadding.calculateBottomPadding()).padding(horizontal = 14.dp))
         }
     }

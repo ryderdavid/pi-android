@@ -17,7 +17,7 @@ export class FakeRakazo {
   live=false; applied:Any[]=[]
   private streams=new Set<{res:ServerResponse,cursor:number}>()
   private server=createServer((req,res)=>void this.handle(req,res))
-  private clock=Date.parse('2026-12-24T16:00:00Z'); private ids=0
+  private clock=Date.parse('2026-12-24T16:00:00Z'); private ids=0; private nextSeq=0
   url=''
   async listen(port=0){ await new Promise<void>(r=>this.server.listen(port,'127.0.0.1',r)); this.url='http://127.0.0.1:'+(this.server.address() as AddressInfo).port; return this }
   async close(){ this.cut(); this.server.closeAllConnections(); await new Promise(r=>this.server.close(r)) }
@@ -33,7 +33,7 @@ export class FakeRakazo {
     for(const s of this.streams)s.res.write('event: message\ndata: '+JSON.stringify({json:e})+'\n\n')
   }
   say(role:'user'|'bot',blocks:Any[],runId?:string){
-    const m={id:this.id('msg'),threadId:'thread_1',seq:this.messages.length,role,blocks,botId:'bot_1',createdAt:this.now(),...(runId?{runId}:{})}
+    const m={id:this.id('msg'),threadId:'thread_1',seq:this.nextSeq++,role,blocks,botId:'bot_1',createdAt:this.now(),...(runId?{runId}:{})}
     this.messages.push(m)
     if(role==='bot')this.unread=true
     // Rakazo leaves the position out for bot messages.
@@ -101,6 +101,9 @@ export class FakeRakazo {
         return ok({seq:m.seq})
       }
       case 'threads/stop': for(const r of active)this.end(r,'cancelled'); return ok({ok:true})
+      case 'threads/clear':
+        for(const r of active)this.end(r,'cancelled')
+        this.messages=[]; this.emit('thread.cleared'); return ok({ok:true})
       case 'threads/answer': {
         const m=this.messages.find(x=>x.id===input.messageId), b=m?.blocks.find((x:Any)=>x.kind==='ask'), r=this.runs.find(x=>x.id===input.runId)
         if(!b||b.status==='answered'||r?.status!=='waiting_input'||(b.approvalEffectId&&b.approvalEffectId!==input.approvalEffectId))return refuse(409,'CONFLICT')

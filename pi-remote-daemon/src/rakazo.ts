@@ -269,6 +269,8 @@ export class RakazoClient {
     return this.call('threads/send',{...this.botId,text:body,clientNonce:nonce,expectedThreadId:threadId},z.object({seq:z.number()}))
   }
   async stop(){ await this.call('threads/stop',this.botId,z.unknown()) }
+  /** Deletes the conversation for good and stops what runs in it. Notes, files and routines stay. */
+  async clear(){ await this.call('threads/clear',this.botId,z.unknown()) }
   /** Throws 409 when the card is answered, expired, or [effectId] is no longer the action it asks about. */
   async answer(threadId:string,card:{messageId:string,runId:string,effectId?:string,answer:string}){
     await this.call('threads/answer',{...this.botId,expectedThreadId:threadId,messageId:card.messageId,runId:card.runId,answer:card.answer,
