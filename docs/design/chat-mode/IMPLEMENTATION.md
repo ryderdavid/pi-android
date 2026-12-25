@@ -47,7 +47,8 @@ Strings are plain text, never markdown or HTML.
 Rules for the look (see `R-Blocks`): one chrome for every block, reading like a Pi tool card: glyph,
 name, meta on the right, card radius 16, hairline border, `cardBg`. Recommended column gets a
 `selectedBg` band. A choice's Send button sends the chosen label(s) as an ordinary user message via
-`LocalGenUiHost.reply`; when `canReply` is false, or once answered, the block is read-only. Charts use
+`LocalGenUiHost.reply`; when `canReply` is false, or once answered, the block is read-only. A choice of only Yes and No
+is the question with two buttons; one tap replies, and any later message from the owner locks it. Charts use
 the accent for the highlighted series and the thinking ramp colours for the rest. Flow v1 lays nodes
 out top to bottom in node order with chevrons between them; an edge label sits beside its chevron.
 Sketches are greyscale with dashed outline. The brief has an accent outline until started. A `move` block (Scratch only) has one button, "Continue in <project>", that is enabled only when the project is an available workspace; outside Scratch it is a plain record. Native

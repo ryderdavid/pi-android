@@ -12,7 +12,7 @@ const help = `Usage: node scripts/idea-trigger-eval.ts [options]
   --model <provider/id>  Repeat or comma-separate models (default: Pi's selection)
   --pi <path>            Pi CLI script or executable (default: ~/.local installation)
   --runs <n>             Repetitions per prompt, bulb setting and model (default: 1)
-  --bucket <name>        scratch-positive, project-positive, plain-negative, coding-turn, multi-turn, progress
+  --bucket <name>        scratch-positive, project-positive, plain-negative, coding-turn, multi-turn, progress, yes-no
   --id <id>              Only this fixture (still runs both settings for bulb: both)
   --out <json-path>      Save metrics and per-trial diagnostics, not transcripts
   --variant <label>      Report label only, e.g. baseline or candidate (default: current)
@@ -90,6 +90,7 @@ function validatePiUi(body: string, types: Set<string>) {
   const o = JSON.parse(body)
   const type = text(o?.type) ? o.type.trim().toLowerCase() : ''
   if (type) types.add(`pi-ui:${type}`)
+  if (type === 'choice' && Array.isArray(o.options) && o.options.map((i: any) => i?.label ?? i).join('/') === 'Yes/No') types.add('card:yes-no')
   switch (type) {
     case 'comparison':
       return list(o.columns, text) && list(o.rows, r => Array.isArray(r)

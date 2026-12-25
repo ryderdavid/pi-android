@@ -32,8 +32,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
+import app.pi.ui.components.PiCard
+import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiPrimaryButton
+import app.pi.ui.components.PiSecondaryButton
 import app.pi.ui.components.PiTactile
 import app.pi.ui.components.PiType
 import app.pi.ui.theme.PiShapes
@@ -95,6 +98,7 @@ internal fun GenStepsBlock(block: GenBlock.Steps, modifier: Modifier) {
  */
 @Composable
 internal fun GenChoiceBlock(block: GenBlock.Choice, modifier: Modifier) {
+    if (block.yesNo) return GenYesNoBlock(block, modifier)
     val palette = PiTheme.palette
     val host = LocalGenUiHost.current
     val view = LocalView.current
@@ -201,6 +205,65 @@ internal fun GenChoiceBlock(block: GenBlock.Choice, modifier: Modifier) {
                             Text(text = it, style = PiType.caption, color = palette.muted)
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A yes or no question (openspec yes-no-card): the whole question and both answers side by side. One tap sends
+ * the answer as the owner's message. Any reply locks the card, as the conversation tells it ([GenUiHost.answers]).
+ */
+@Composable
+private fun GenYesNoBlock(block: GenBlock.Choice, modifier: Modifier) {
+    val palette = PiTheme.palette
+    val host = LocalGenUiHost.current
+    var sent by rememberSaveable(block) { mutableStateOf<String?>(null) }
+    val answers = host.answers
+    val reply = answers?.get(block) ?: sent
+
+    PiCard(
+        modifier = modifier.fillMaxWidth(),
+        depth = PiDepth.Card,
+        shape = PiShapes.card,
+        containerColor = palette.cardBg,
+        borderWidth = PiSpacing.hairlineThin,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(PiSpacing.cardPadding),
+            verticalArrangement = Arrangement.spacedBy(PiSpacing.inner),
+        ) {
+            block.title?.let {
+                Text(text = it, style = PiType.body.copy(fontWeight = FontWeight.SemiBold), color = palette.text)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = GenTouchTarget),
+                horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (reply != null) {
+                    val picked = block.options.firstOrNull { it.label.equals(reply.trim().trimEnd('.', '!', '。', '！'), ignoreCase = true) }?.label
+                    Icon(
+                        imageVector = PiIcons.Check,
+                        contentDescription = null,
+                        tint = palette.success,
+                        modifier = Modifier.size(GenGlyphSize),
+                    )
+                    GenFooterText(
+                        if (picked != null) tr("你的回答：$picked", "You answered: $picked") else tr("已在对话中回复", "Answered in the chat"),
+                        Modifier.weight(1f),
+                    )
+                } else {
+                    val enabled = host.canReply && answers != null
+                    fun send(label: String) {
+                        if (sent != null || !host.canReply) return
+                        sent = label
+                        host.reply(label)
+                    }
+                    val (yes, no) = block.options.map { it.label }
+                    PiPrimaryButton(label = yes, onClick = { send(yes) }, modifier = Modifier.weight(1f), enabled = enabled)
+                    PiSecondaryButton(label = no, onClick = { send(no) }, modifier = Modifier.weight(1f), enabled = enabled)
                 }
             }
         }

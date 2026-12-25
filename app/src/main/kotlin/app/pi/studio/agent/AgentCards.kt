@@ -2,6 +2,7 @@ package app.pi.studio.agent
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,8 +18,10 @@ import app.pi.ui.a2ui.A2uiLinkConfirm
 import app.pi.ui.a2ui.LocalA2uiStore
 import app.pi.ui.genui.GenBlock
 import app.pi.ui.genui.GenSource
+import app.pi.ui.genui.GenTurn
 import app.pi.ui.genui.GenUiHost
 import app.pi.ui.genui.LocalGenUiHost
+import app.pi.ui.genui.answeredChoices
 
 // Cards in the agent's chat (openspec agent-rich-replies): the main chat's renderers, wired to him.
 
@@ -41,6 +44,11 @@ internal fun receiptOf(message: AgentMessage, index: Int, block: AgentBlock): Ho
 private class AgentGenUiHost(private val open: (String) -> Unit, private val onExpand: (GenBlock) -> Unit) : GenUiHost {
     override val canReply: Boolean get() = AgentStore.heard && AgentStore.view?.link == "live"
     override fun reply(text: String) = AgentStore.say(text)
+    override val answers by derivedStateOf {
+        answeredChoices(AgentStore.history.messages.asSequence().flatMap { m ->
+            m.blocks.asSequence().filter { it.kind == "text" }.map { GenTurn(m.mine, it.text) }
+        })
+    }
     override fun openSource(source: GenSource) { webUrl(source)?.let(open) }
     override fun expand(block: GenBlock) = onExpand(block)
     override fun act(action: A2uiActions.Outgoing): Boolean = AgentStore.surfaces.act(action)
