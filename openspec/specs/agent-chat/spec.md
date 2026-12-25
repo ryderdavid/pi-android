@@ -42,28 +42,28 @@ The system SHALL NOT teach the agent a card that looks like permission for an ac
 - **WHEN** the agent wants to send, spend, change or delete something
 - **THEN** he is told to use Rakazo's approval, and no card replaces it
 
-### Requirement: Agent on the Sessions dock
-The system SHALL show a configured agent as the top row of the dock at the bottom of the Sessions list, with the character's head above the dock's edge in every state, and SHALL open the agent's chat from anywhere on the row. Sessions SHALL be unchanged when no agent is configured.
-
-#### Scenario: Nothing new
-- **WHEN** the owner opens Sessions
-- **THEN** the agent's name, latest message in one line and its time are directly above the filters
-
-#### Scenario: Needs the owner
-- **WHEN** the agent asks something or fails
-- **THEN** the row shows the status and up to two lines of what he said
-
-#### Scenario: Searching
-- **WHEN** the owner searches or the keyboard is open
-- **THEN** the row gives its space to the results and returns afterwards
-
-#### Scenario: Last session
-- **WHEN** the owner scrolls to the end of the list
-- **THEN** the last row is fully visible above the dock
-
 ### Requirement: Small header in line
 While the keyboard is open, the agent's chat SHALL show him and his name in one pill that is level with the Sessions button, with his feet on the pill's lower edge and his head above its upper edge.
 
 #### Scenario: Writing to him
 - **WHEN** the owner opens the keyboard in the agent's chat
 - **THEN** the pill and the Sessions button have the same centre line, and he stands in the pill
+
+### Requirement: Agent beside the search field
+The system SHALL show a configured agent as a round button left of the Sessions search field that opens his chat, and SHALL show what he says in a bubble above it only when he needs the owner, failed, has an unread message or cannot be reached. Sessions SHALL have neither when no agent is configured.
+
+#### Scenario: Nothing new
+- **WHEN** his latest message has been read
+- **THEN** only the button is shown
+
+#### Scenario: Needs the owner
+- **WHEN** he asks something or fails
+- **THEN** the button is ringed and the bubble shows the status and up to two lines of what he said
+
+#### Scenario: Out of reach
+- **WHEN** the Mac or Rakazo cannot be reached for more than a moment
+- **THEN** he loses his colour and the bubble says what is wrong
+
+#### Scenario: Searching
+- **WHEN** the owner searches or the keyboard is open
+- **THEN** the bubble gives its space to the results and the button stays

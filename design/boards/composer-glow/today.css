@@ -1,0 +1,5 @@
+/* Today: matched to a screenshot from the Fold8 */
+.foc,.busy{box-shadow:0 5px 15px color-mix(in srgb,var(--accent) 46%,transparent),0 3px 26px color-mix(in srgb,var(--accent) 22%,transparent)}
+.light .foc{box-shadow:0 5px 16px color-mix(in srgb,var(--accent) 30%,transparent)}
+.send:not(.off),.orb{box-shadow:0 2px 12px color-mix(in srgb,var(--accent) 50%,transparent)}
+.kb{z-index:3}

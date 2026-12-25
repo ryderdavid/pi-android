@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "title": "Composer without the glow",
+  "brief": "The owner types in the chat on a Fold8 cover screen with the keyboard up. Today a focused composer throws an accent glow all around it, which runs into the grey keyboard below. Compare today with a strongly reduced glow and with none; it must still be clear that the composer has focus and floats over the conversation.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatComposer.kt",
+    "app/src/main/kotlin/app/pi/ui/theme/PiThemeStudio.kt"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "No glow",
+      "idea": "Nothing around the box. A crisp rim in the accent colour says it has focus."
+    },
+    {
+      "id": "b",
+      "name": "Soft shadow upwards",
+      "idea": "The glow becomes a faint neutral shadow that falls on the conversation only, never on the keyboard."
+    },
+    {
+      "id": "today",
+      "name": "Today",
+      "idea": "For comparison: the accent glow on all sides."
+    }
+  ],
+  "screens": [
+    {
+      "id": "chat",
+      "title": "Writing in a chat",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "agent",
+      "title": "Writing to Cpt. Barnacles",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "light",
+      "title": "Light theme",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "working",
+      "title": "Working, keyboard closed",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "rim",
+      "label": "Rim strength",
+      "var": "--rim",
+      "min": 20,
+      "max": 100,
+      "step": 5,
+      "unit": "%"
+    },
+    {
+      "id": "gap",
+      "label": "Gap above the keyboard",
+      "var": "--gap",
+      "min": 4,
+      "max": 16,
+      "step": 1,
+      "unit": "px"
+    }
+  ]
+}

@@ -88,7 +88,7 @@ internal object AttentionRules {
 
     /** The drawer's top section: everything that needs the owner and the latest unread replies. */
     fun section(shown: List<ChatAttention>): List<ChatAttention> {
-        // The agent has its own row on the dock, which shows the same.
+        // The agent has its own place beside the search field, which shows the same.
         val (replies, urgent) = shown.filterNot { it.agent }.partition { it.kind == AttentionKind.Done }
         return urgent + replies.take(SHOWN_REPLIES)
     }

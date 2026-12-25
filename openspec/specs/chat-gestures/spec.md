@@ -39,3 +39,10 @@ Swiping up on the composer SHALL open the chat menu whether the composer is fold
 #### Scenario: Folded composer
 - **WHEN** the composer is folded and the owner swipes up on it
 - **THEN** the chat menu opens in that one swipe
+
+### Requirement: The swipe works in the agent's chat
+The agent's chat SHALL open the Sessions drawer with the same rightward swipe as every other chat.
+
+#### Scenario: Swipe in his chat
+- **WHEN** the owner swipes right in the agent's chat
+- **THEN** the drawer follows the finger and opens over his chat

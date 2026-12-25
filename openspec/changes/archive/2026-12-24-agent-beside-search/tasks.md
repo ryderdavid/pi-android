@@ -1,0 +1,3 @@
+- [x] 1.1 Button and bubble; remove the dock
+- [x] 1.2 Swipe in the agent chat
+- [x] 2.1 Device and live tests, unit tests, guards

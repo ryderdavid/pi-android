@@ -36,6 +36,8 @@ import org.json.JSONObject
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.swipe
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -105,7 +107,7 @@ class AgentLiveTest {
         lab("greet")
         until("one notification") { notices().size == 1 }
         sessions()
-        compose.onNodeWithTag("agent-session").assertTextContains("Test Agent")
+        compose.onNodeWithTag("agent-bubble").assertTextContains("Test Agent")
         assertTrue(says("A seat opened up"))
         shot("agent-sessions")
         compose.onNodeWithTag("agent-session").performClick()
@@ -420,22 +422,31 @@ class AgentLiveTest {
         lab("finish"); hideKeyboard()
     }
 
-    /** openspec agent-in-sessions-dock: he is within reach, and makes room while the owner searches. */
-    @Test fun heStandsOnTheDockAndMakesRoomForSearching() {
+    /** openspec agent-beside-search. */
+    @Test fun heIsBesideTheSearchAndSpeaksWhenThereIsNews() {
         lab("greet"); sessions()
-        until("on the dock") { there("agent-dock") && says("A seat opened up") }
-        val row = compose.onNodeWithTag("agent-session").fetchSemanticsNode().boundsInRoot
-        val search = compose.onNodeWithTag("sessions-search").fetchSemanticsNode().boundsInRoot
-        assertTrue("directly above the controls", row.bottom < search.top)
-        shot("agent-dock-new")
-        lab("ask"); until("asks") { AgentStore.summary?.attention?.kind == "question" }; shot("agent-dock-asks")
+        until("he speaks") { there("agent-bubble") && says("A seat opened up") }
+        shot("agent-beside-new")
+        lab("ask"); until("asks") { AgentStore.summary?.attention?.kind == "question" }; shot("agent-beside-asks")
         compose.onNodeWithTag("sessions-search").performClick()
-        until("room for the results") { !there("agent-session") }
-        shot("agent-dock-search")
-        assertTrue(there("sessions-search"))
-        hideKeyboard()
-        until("back again") { there("agent-session") }
-        lab("down"); until("trouble") { AgentStore.summary?.link == "unreachable" }; shot("agent-dock-offline")
+        until("room for the results") { !there("agent-bubble") }
+        assertTrue(there("agent-session")); shot("agent-beside-search")
+        hideKeyboard(); until("back again") { there("agent-bubble") }
+        lab("down"); until("trouble") { AgentStore.summary?.link == "unreachable" && says("Can’t reach Rakazo") }; shot("agent-beside-offline")
+    }
+
+    /** openspec agent-beside-search: the same swipe as in every other chat. */
+    @Test fun aSwipeInHisChatPullsSessionsIn() {
+        lab("greet"); open(); until("message") { says("A seat opened up") }
+        assertFalse(there("sessions-search"))
+        compose.onNodeWithTag("agent-screen").performTouchInput { swipe(Offset(width * 0.3f, centerY), Offset(width * 0.9f, centerY), 250) }
+        until("Sessions") { there("sessions-search") }
+        shot("agent-swiped")
+        compose.onNodeWithTag("agent-session").performClick()
+        until("his chat again") { !there("sessions-search") && there("agent-screen") }
+        compose.onNodeWithTag("agent-screen").performTouchInput { swipe(Offset(centerX, height * 0.4f), Offset(centerX, height * 0.7f), 250) }
+        compose.waitForIdle()
+        assertFalse("reading does not open it", there("sessions-search"))
     }
 
     /** openspec sessions-drawer-pinned-card, on the lab's own chats. */
