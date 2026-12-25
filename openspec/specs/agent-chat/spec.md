@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change share-composer-parts. Update Purpose after archive.
+Defines the chat with the owner's own agent in Pi Studio: how his messages, questions and approvals are shown and answered, and how the chat opens from and returns to Sessions.
 
 ## Requirements
 
