@@ -283,11 +283,35 @@ fun PiMenu(
         PiMenuPlacement.Below -> PI_MENU_ANCHOR_GAP
     }
     val hasAnySymbol = items.any { it.symbol != null }
+    PiPopover(onDismiss, below = offsetY, alignEnd = alignEnd, maxHeight = maxHeight, modifier = modifier.width(if (hasAnySymbol) PI_MENU_WIDTH else 208.dp)) {
+        items.forEach { item ->
+            if (item.dividerBefore) {
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = PiTheme.palette.borderMuted.copy(alpha = 0.55f),
+                )
+            }
+            PiMenuRow(item = item, showSymbolSlot = hasAnySymbol, onDismiss = onDismiss)
+        }
+    }
+}
+
+/** The floating surface of a [PiMenu], for other content. [below]: from the top of its anchor. */
+@Composable
+fun PiPopover(
+    onDismiss: () -> Unit,
+    below: Dp,
+    modifier: Modifier = Modifier,
+    alignEnd: Boolean = false,
+    maxHeight: Dp = Dp.Unspecified,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val density = LocalDensity.current
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val menuShape = RoundedCornerShape(PI_MENU_RADIUS)
     Popup(
         alignment = if (alignEnd) Alignment.TopEnd else Alignment.TopStart,
-        offset = with(density) { IntOffset(0, offsetY.roundToPx()) },
+        offset = with(density) { IntOffset(0, below.roundToPx()) },
         onDismissRequest = { currentOnDismiss() },
         properties = PopupProperties(focusable = true),
     ) {
@@ -313,7 +337,6 @@ fun PiMenu(
                         scaleX = scale
                         scaleY = scale
                     }
-                    .width(if (hasAnySymbol) PI_MENU_WIDTH else 208.dp)
                     .heightIn(max = maxHeight)
                     .piSurface(
                         depth = PiDepth.Floating,
@@ -323,15 +346,7 @@ fun PiMenu(
                     .verticalScroll(rememberScrollState())
                     .padding(vertical = PI_MENU_VERTICAL_PADDING),
             ) {
-                items.forEach { item ->
-                    if (item.dividerBefore) {
-                        HorizontalDivider(
-                            thickness = 0.5.dp,
-                            color = PiTheme.palette.borderMuted.copy(alpha = 0.55f),
-                        )
-                    }
-                    PiMenuRow(item = item, showSymbolSlot = hasAnySymbol, onDismiss = onDismiss)
-                }
+                content()
             }
         }
     }

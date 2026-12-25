@@ -75,7 +75,8 @@ internal object AgentRules {
         view?.mood == "working" -> AgentPlate(activity(view.activity), AgentPlate.Tone.Busy)
         else -> AgentPlate(name, AgentPlate.Tone.Name)
     }
-    private fun activity(raw: String?): String {
+    /** What he says he is doing. */
+    fun activity(raw: String?): String {
         val said = raw?.trim()?.trimEnd('.', '…').orEmpty()
         return if (said.isEmpty() || said.equals("working", ignoreCase = true)) tr("工作中", "Working")
         else said.replaceFirstChar { it.uppercase() }

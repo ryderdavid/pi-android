@@ -1069,6 +1069,9 @@ fun PiRoot() {
             // handler of its own (the settings stack already has one, for its
             // internal levels), this one still gets the press.
             //
+            // The Sessions search has one on purpose: it is composed when the search opens and
+            // takes the first press, which only ends the search.
+            //
             // `PiSettingsStack.kt:269` keeps its own handler: it is a
             // *navigation* back (search → group → out), not an overlay back, and
             // it is enabled only while an inner level is open, which the overlay
