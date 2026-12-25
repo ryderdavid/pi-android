@@ -52,6 +52,11 @@ internal object AgentRules {
         return view.waiting.filter { it.id !in known }
     }
 
+    /** The newest request to act on his screen that still waits. */
+    fun request(messages: List<AgentMessage>): ComputerRequest? = messages.asReversed().firstNotNullOfOrNull { m ->
+        m.blocks.firstOrNull { it.kind == "unsupported" && it.type == "computer" && it.waiting }?.takeIf { m.runId.isNotEmpty() }?.let { ComputerRequest(m.runId, it.label) }
+    }
+
     /** [heard]: the Mac answers. [wish]: what Sessions knew when the chat was opened, which marks it read. */
     fun pose(view: AgentView?, heard: Boolean, wish: AgentWish? = null): AgentPose = when {
         !heard -> AgentPose.Sad

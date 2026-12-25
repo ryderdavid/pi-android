@@ -157,13 +157,18 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
     }
 
     val cleared = { pageOpen = false; follow = true }
+    var computerOpen by rememberSaveable { mutableStateOf(false) }
+    val computer = if (computerOpen) AgentStore.computer() else null
+    val openComputer: (() -> Unit)? = if (view?.screen == true) ({ computerOpen = true }) else null
 
-    Row(Modifier.fillMaxSize().sessionDrawerSwipe(sessionDrawer, opening = true).background(MaterialTheme.colorScheme.background).testTag("agent-screen")) {
+    Box(Modifier.fillMaxSize()) {
+    Row(Modifier.fillMaxSize().sessionDrawerSwipe(sessionDrawer, opening = true).background(MaterialTheme.colorScheme.background).testTag("agent-screen")
+        .then(if (computer != null) Modifier.clearAndSetSemantics { } else Modifier)) {
         Box(Modifier.weight(1f).fillMaxHeight()) {
             val density = LocalDensity.current
             var boxHeight by remember { mutableStateOf(110.dp) }
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime).then(if (showPage) Modifier.clearAndSetSemantics { } else Modifier)) {
-                AgentCards { Feed(items, list, Modifier.fillMaxSize(), boxHeight, follow, { follow = it }, reachable, openRakazo = { openRakazo("chat") }) }
+                AgentCards { Feed(items, list, Modifier.fillMaxSize(), boxHeight, follow, { follow = it }, reachable, openRakazo = { openRakazo("chat") }, openComputer) }
                 // The conversation passes behind the message box and is gone below it. Nothing darkens above it.
                 val under = PiSpacing.composerBottomGap + with(density) { WindowInsets.navigationBars.exclude(WindowInsets.ime).getBottom(density).toDp() }
                 PiDockScrim(fade = boxHeight - under, solid = under, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
@@ -171,7 +176,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
                     .windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))) { MessageBox(name, view, reachable, onSent = { follow = true; scope.launch { list.scrollToItem(0) } }) }
             }
             PageLayer(showPage) {
-                AgentPagePanel(waiting, wide = false, openCard, openRakazo, onCleared = cleared, modifier =
+                AgentPagePanel(waiting, wide = false, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, modifier =
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(top = headerHeight() + 6.dp).padding(horizontal = 14.dp))
             }
@@ -180,9 +185,11 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
         if (wide) {
             val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             Box(Modifier.padding(top = top + 8.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
-            AgentPagePanel(waiting, wide = true, openCard, openRakazo, onCleared = cleared, modifier =
+            AgentPagePanel(waiting, wide = true, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, modifier =
                 Modifier.weight(1f).fillMaxHeight().padding(top = top + 8.dp, bottom = contentPadding.calculateBottomPadding()).padding(horizontal = 14.dp))
         }
+    }
+    if (computer != null) AgentComputerLayer(computer, remember(waiting) { AgentRules.request(waiting.reversed()) }, covered, onClose = { computerOpen = false; pageOpen = false })
     }
     // The Mac says there is no agent any more.
     LaunchedEffect(summary == null, AgentStore.heard, view == null) { if (summary == null && view == null && AgentStore.heard && AgentStore.artworkSource() != null) { kotlinx.coroutines.delay(4000); onLeave() } }
@@ -207,7 +214,7 @@ private fun headerHeight() = WindowInsets.statusBars.asPaddingValues().calculate
 private fun characterHeight() = AgentArtwork.sprite?.let { with(LocalDensity.current) { it.rules.cell.height.toDp() } } ?: 66.dp
 
 @Composable
-private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, below: Dp, follow: Boolean, onFollow: (Boolean) -> Unit, reachable: Boolean, openRakazo: () -> Unit) {
+private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, below: Dp, follow: Boolean, onFollow: (Boolean) -> Unit, reachable: Boolean, openRakazo: () -> Unit, openComputer: (() -> Unit)?) {
     val near = with(LocalDensity.current) { 48.dp.toPx() }
     // Only the owner's own scrolling decides whether the newest message is followed.
     LaunchedEffect(state) {
@@ -230,7 +237,7 @@ private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, be
                 when (item) {
                     is Item.Time -> AgentTimeLine(item.at)
                     is Item.Said -> AgentMessageView(item.message, busy = item.message.id in AgentStore.answering,
-                        onAnswer = { block, answer, done -> AgentStore.answer(item.message, block, answer, done) }, onOpenRakazo = openRakazo)
+                        onAnswer = { block, answer, done -> AgentStore.answer(item.message, block, answer, done) }, onOpenRakazo = openRakazo, onOpenComputer = openComputer)
                     is Item.Writing -> Column(Modifier.testTag("agent-writing"), verticalArrangement = Arrangement.spacedBy(6.dp)) { AgentText(item.text, streaming = true) }
                     is Item.Unsent -> OutgoingMessage(item.item, reachable) { AgentStore.discard(item.item.id) }
                 }
@@ -303,7 +310,7 @@ private val PILL = 40.dp
 private val PILL_STAND = 46.dp
 
 @Composable
-private fun NamePlate(plate: AgentPlate, modifier: Modifier, height: Dp = 32.dp, start: Dp = 14.dp) {
+internal fun NamePlate(plate: AgentPlate, modifier: Modifier, height: Dp = 32.dp, start: Dp = 14.dp) {
     val palette = PiTheme.palette
     val busy = plate.tone == AgentPlate.Tone.Busy
     Box(
@@ -318,7 +325,7 @@ private fun NamePlate(plate: AgentPlate, modifier: Modifier, height: Dp = 32.dp,
 
 /** A header pill like the main chat's, as a circle. */
 @Composable
-private fun RoundButton(icon: ImageVector?, label: String, dot: Boolean = false, onClick: () -> Unit) {
+internal fun RoundButton(icon: ImageVector?, label: String, dot: Boolean = false, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Box(Modifier.size(48.dp).testTag("agent-round-button").piClickable(role = Role.Button, haptic = PiHaptic.Tick, indication = null, pressedScale = PiMotion.pressScale, onClick = onClick)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {

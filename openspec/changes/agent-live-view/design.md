@@ -11,6 +11,7 @@ Read in the source of Rakazo 0.41.0 and tried on 25 December 2026: `computer/scr
 - D5 "I'm done" and "Skip" answer the agent's request, then the chat returns. Closing the screen answers nothing: the request stays open.
 - D6 A lost screen reconnects with a new pass up to three times, then says so and offers to try again. The hourly expiry is such a loss.
 - D7 The view carries `screen: true`. Without it the app opens Rakazo as before. The request keeps its present form in the message (`unsupported`, type `computer`), so older apps still show and count it.
+- D9 On its side a phone shows close, status, reason and buttons in one row, so that his screen keeps the height.
 - D8 The layer covers chat and page on both widths. The WebView exists only while it is open, and is created after `PiWebViewBootstrap`.
 
 ## Component inventory

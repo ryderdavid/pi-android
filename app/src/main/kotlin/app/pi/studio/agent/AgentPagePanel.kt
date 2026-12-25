@@ -58,7 +58,7 @@ private enum class Detail { CheckIns, Work, Notes }
 
 /** The agent's page: what needs a yes, what is next, what he knows (openspec add-agent-chat, agent-page). */
 @Composable
-internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCard: (AgentMessage) -> Unit, onOpenRakazo: (String) -> Unit, onCleared: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCard: (AgentMessage) -> Unit, onOpenRakazo: (String) -> Unit, onCleared: () -> Unit, modifier: Modifier = Modifier, onOpenComputer: (() -> Unit)? = null) {
     val view = AgentStore.view
     // Read again whenever something happened in the conversation, but not for every word of it.
     LaunchedEffect(view?.messages?.lastOrNull()?.id, view?.mood, view?.link, AgentStore.heard) {
@@ -97,7 +97,7 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
                 "booting" -> tr("正在启动", "Starting")
                 "suspended", "stopped" -> tr("休眠中", "Asleep")
                 else -> tr("有问题", "Has a problem")
-            }, "computer", outside = true) { onOpenRakazo("chat") }
+            }, "computer", outside = onOpenComputer == null) { onOpenComputer?.invoke() ?: onOpenRakazo("chat") }
         }
         PiDivider()
         Column {

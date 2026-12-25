@@ -77,6 +77,8 @@ internal data class AgentView(
     val olderCursor: Long? = null, val artwork: String? = null,
     /** Whether the Mac can clear the conversation. An older one does not say. */
     val canClear: Boolean = false,
+    /** Whether the Mac can show his screen (openspec agent-live-view). */
+    val screen: Boolean = false,
 )
 
 // ---- the agent's page. A row the Mac could not read is null and shown as unavailable.
