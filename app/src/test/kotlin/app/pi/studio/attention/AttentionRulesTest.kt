@@ -55,4 +55,15 @@ class AttentionRulesTest {
         assertEquals(listOf(SlimRowChip.Attention(AttentionKind.Done)), chips(AttentionKind.Done, running = false))
         assertEquals(listOf(SlimRowChip.Active), chips(null, running = false))
     }
+
+    @Test fun `a package's wait is not put aside by looking, and says how many are left`() {
+        val held = AttentionRules.parse(Json.parseToJsonElement("""{"items":[
+            {"id":"a","kind":"answer","at":3,"text":"Voicebar","workspaceId":"w","sessionFile":"/x_a.jsonl","hold":{"count":4,"text":"Voicebar"}},
+            {"id":"b","kind":"failed","at":3,"text":"no such model","workspaceId":"w","sessionFile":"/x_b.jsonl","hold":{"count":null,"text":"Voicebar"}},
+            {"id":"c","kind":"answer","at":3,"text":"Go on?","workspaceId":"w","sessionFile":"/x_c.jsonl"}]}""").jsonObject)
+        assertEquals(listOf(4, null, null), held.map { it.left })
+        assertEquals("a failure in between can be put aside", listOf(false, true, true), held.map { it.clearable })
+        assertEquals(listOf(SlimRowChip.Attention(AttentionKind.Answer, 4)),
+            slimRowChips(SlimRowContext.ByProject, project = null, active = false, running = false, attention = AttentionKind.Answer, left = 4))
+    }
 }

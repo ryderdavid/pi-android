@@ -38,10 +38,16 @@ internal data class ChatAttention(
     val sessionFile: String,
     /** The owner's agent spoke without being asked (openspec add-agent-chat C8). */
     val unprompted: Boolean = false,
+    /** A Pi package waits for the owner until this is settled: looking at the chat doesn't end it (openspec add-sign-off-card D3). */
+    val held: Boolean = false,
+    /** How many things are left, when it said so. */
+    val left: Int? = null,
 ) {
     val key: String get() = "$id:$at:${kind.wire}"
     /** This is the owner's agent, not a Pi chat: it has no session file and opens its own page. */
     val agent: Boolean get() = workspaceId == AGENT_WORKSPACE
+    /** Whether looking at the chat, or "Mark all read", puts it aside. */
+    val clearable: Boolean get() = kind != AttentionKind.Question && !(held && kind == AttentionKind.Answer)
 
     /** A drawer row for a chat that is not in the session list yet. */
     fun row(file: File = File(sessionFile)) = SessionSummary(
@@ -68,6 +74,8 @@ internal object AttentionRules {
             text = text("text").orEmpty(),
             workspaceId = text("workspaceId") ?: return@mapNotNull null,
             sessionFile = text("sessionFile") ?: return@mapNotNull null,
+            held = o["hold"] is JsonObject,
+            left = ((o["hold"] as? JsonObject)?.get("count") as? JsonPrimitive)?.longOrNull?.toInt()?.takeIf { it > 0 },
         )
     }
 

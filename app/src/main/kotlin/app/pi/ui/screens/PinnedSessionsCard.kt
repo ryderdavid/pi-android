@@ -156,6 +156,7 @@ internal fun PinnedSessionsCard(
                         contained = true,
                         note = need?.text,
                         attention = need?.kind,
+                        left = need?.left,
                         onOpen = { onOpen(entry, active(entry)) },
                         onLongPress = { onLongPress(entry) },
                         onTrailing = { onUnpin(entry) },

@@ -1484,6 +1484,7 @@ internal fun DrawerSessionRow(
     /** What the chat asked or last said; the attention section and the Pinned card show it. */
     note: String? = null,
     attention: AttentionKind? = StudioAttention.shown.firstOrNull { it.id == sessionRecordKey(summary.file.path) }?.kind,
+    left: Int? = StudioAttention.shown.firstOrNull { it.id == sessionRecordKey(summary.file.path) }?.left,
 ) {
     val zh = PiLocale.isZh
     val closesCard = position == PiCardGroupPosition.Bottom || position == PiCardGroupPosition.Single
@@ -1513,6 +1514,7 @@ internal fun DrawerSessionRow(
                 archiveLabel = archiveLabel,
                 forkLabel = slimForkLabel(forkedFrom, zh),
                 attention = attention,
+                left = left,
             ),
             trailing = slimRowTrailing(context),
             onOpen = onOpen,

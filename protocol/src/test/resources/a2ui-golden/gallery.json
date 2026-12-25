@@ -253,5 +253,10 @@
   "name": "agent-proof",
   "prompt": "Did the rent go through?",
   "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"proof1\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Proof\", \"title\": \"Paid, but I haven’t seen it at your bank\", \"detail\": \"Observatory rent, $500.00\", \"steps\": {\"@path\": \"/steps\"}, \"checkLabel\": \"Check the bank\", \"check\": {\"event\": {\"name\": \"proof.check\", \"context\": {}}}, \"enough\": {\"event\": {\"name\": \"proof.enough\", \"context\": {}}}}], \"dataModel\": {\"steps\": [{\"label\": \"Your card was charged\", \"note\": \"Card alert, December 23\", \"state\": \"done\", \"url\": \"https://example.com/alert\"}, {\"label\": \"They confirmed it\", \"note\": \"Invoice marked paid, December 23\", \"state\": \"done\"}, {\"label\": \"Your bank shows it\", \"state\": \"unchecked\"}]}}}"
+ },
+ {
+  "name": "sign-off",
+  "prompt": "(after an install)",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"signoff1\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"SignOff\", \"items\": {\"@path\": \"/items\"}, \"closing\": \"When all four work, I’ll also archive the spec and push the last changes.\", \"submit\": {\"event\": {\"name\": \"signoff.submit\", \"context\": {\"signOff\": \"voicebar\"}}}}], \"dataModel\": {\"items\": [{\"id\": \"mic\", \"label\": \"Round mic button\", \"try\": \"Open the keyboard. It’s round, and there as soon as the keys are.\"}, {\"id\": \"solarized\", \"label\": \"Solarized Light and Dark\", \"try\": \"Settings, Theme. Try both, on letters and symbols.\"}, {\"id\": \"comma\", \"label\": \"Comma key: hold for the menu, swipe left for emoji\", \"try\": \"Do each one twice while typing quickly.\"}, {\"id\": \"period\", \"label\": \"AI apps keep the final period\", \"try\": \"Dictate a sentence into ChatGPT or Pi.\"}]}}}"
  }
 ]
