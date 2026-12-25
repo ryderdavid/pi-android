@@ -1,0 +1,3 @@
+/* Soft shadow upwards */
+.cmp{box-shadow:0 -7px 16px -5px var(--lift)}
+.foc::after{background:linear-gradient(var(--accent),color-mix(in srgb,var(--accent) 60%,var(--rimlo)))}

@@ -83,6 +83,8 @@ import app.pi.ui.components.piClickable
 import app.pi.ui.components.piComposerCrown
 import app.pi.ui.components.piFloatingCapsule
 import app.pi.ui.screens.PiSidebarBarsGlyph
+import app.pi.ui.screens.SessionDrawerMotion
+import app.pi.ui.screens.sessionDrawerSwipe
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
@@ -118,7 +120,7 @@ private fun itemsOf(messages: List<AgentMessage>, stray: List<AgentMessage>, wri
  * [covered]: something else, such as the Sessions drawer, lies over this screen.
  */
 @Composable
-internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpenSessions: () -> Unit, onLeave: () -> Unit) {
+internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpenSessions: () -> Unit, onLeave: () -> Unit, sessionDrawer: SessionDrawerMotion? = null) {
     DisposableEffect(Unit) { AgentStore.enter(); onDispose { AgentStore.leave() } }
     val summary = AgentStore.summary; val view = AgentStore.view; val history = AgentStore.history
     val name = view?.name?.ifBlank { null } ?: summary?.name.orEmpty()
@@ -149,7 +151,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
         if (at >= 0) scope.launch { list.scrollToItem(at) }
     }
 
-    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("agent-screen")) {
+    Row(Modifier.fillMaxSize().sessionDrawerSwipe(sessionDrawer, opening = true).background(MaterialTheme.colorScheme.background).testTag("agent-screen")) {
         Box(Modifier.weight(1f).fillMaxHeight()) {
             Column(
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
@@ -266,7 +268,7 @@ private fun Header(name: String, view: AgentView?, page: Boolean, canOpenPage: B
     }
 }
 
-/** The small header (openspec agent-pill-alignment): he stands in his plate, as he does on the Sessions dock. */
+/** The small header (openspec agent-pill-alignment): he stands in his plate, with his head above it. */
 @Composable
 internal fun AgentPill(plate: AgentPlate, pose: AgentPose, dimmed: Boolean, modifier: Modifier = Modifier) {
     Layout(modifier = modifier, content = {

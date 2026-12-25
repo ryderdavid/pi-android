@@ -1,0 +1,4 @@
+/* No glow */
+.cmp{box-shadow:none}
+.foc::after{background:linear-gradient(var(--accent),color-mix(in srgb,var(--accent) 70%,var(--rimlo)))}
+.send,.orb{box-shadow:none}

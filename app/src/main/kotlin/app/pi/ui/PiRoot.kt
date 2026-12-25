@@ -893,6 +893,7 @@ fun PiRoot() {
                                 session.raiseOverlay(OverlaySlot.SessionList, OverlayView.List)
                             },
                             onLeave = openChat,
+                            sessionDrawer = sessionDrawer,
                         )
                     }
                     entry<PiRoute.Settings> {
