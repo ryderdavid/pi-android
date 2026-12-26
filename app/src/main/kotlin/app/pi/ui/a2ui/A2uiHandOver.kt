@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
-import app.pi.ui.blocks.formatClock
 import app.pi.ui.components.PiCard
 import app.pi.ui.components.PiDayEvent
 import app.pi.ui.components.PiDayStrip
@@ -174,6 +174,7 @@ private fun A2HandOver(scope: A2uiComponentScope, modifier: Modifier) {
     val editable = env?.interactive == true
     val over = state !in setOf("waiting", "approved", "handed-over", "failed")
     val invite = d.channel == "invite"
+    val words = plain(d)
     PiCard(modifier.fillMaxWidth().testTag("hand-over"), containerColor = palette.cardBg) {
         Who(d, stateText(state, at, invite))
         when (d.channel) {
@@ -183,7 +184,8 @@ private fun A2HandOver(scope: A2uiComponentScope, modifier: Modifier) {
             "invite" -> {
                 val zone = ZoneId.systemDefault()
                 val events = remember(d) { A2uiHandOver.day(d, zone, d.place) }
-                PiDayStrip(events, ::hour, Modifier.padding(horizontal = 14.dp))
+                val is24 = android.text.format.DateFormat.is24HourFormat(context)
+                PiDayStrip(events, { hour(it, is24) }, Modifier.padding(horizontal = 14.dp))
                 if (d.body.isNotBlank()) Words(d.body)
             }
             else -> Words(d.body)
@@ -201,7 +203,7 @@ private fun A2HandOver(scope: A2uiComponentScope, modifier: Modifier) {
                 )
                 val wide = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 when {
-                    noApp -> PiPrimaryButton(tr("复制内容", "Copy the details"), { copyToClipboard(context, plain(d)) }, wide.testTag("hand-copy"))
+                    noApp -> PiPrimaryButton(tr("复制内容", "Copy the details"), { copyToClipboard(context, words) }, wide.testTag("hand-copy"))
                     opened -> PiPrimaryButton(if (invite) tr("我保存了", "I saved it") else tr("我发送了", "I sent it"), { mark("sent") }, wide.testTag("hand-sent"), enabled = env.connected)
                     else -> PiPrimaryButton(openLabel(d.channel), ::open, wide.testTag("hand-open"))
                 }
@@ -236,7 +238,7 @@ private fun Who(d: A2uiHandOver.Draft, state: String) {
     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 14.dp, top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
         val start = d.start?.atZone(ZoneId.systemDefault())
         if (d.channel == "invite" && start != null) Column(
-            Modifier.size(46.dp).clip(PiShapes.cardInner).background(palette.pageBg).border(PiSpacing.hairlineThin, MaterialTheme.colorScheme.outlineVariant, PiShapes.cardInner),
+            Modifier.sizeIn(minWidth = 46.dp, minHeight = 46.dp).clip(PiShapes.cardInner).background(palette.pageBg).border(PiSpacing.hairlineThin, MaterialTheme.colorScheme.outlineVariant, PiShapes.cardInner).padding(horizontal = 6.dp, vertical = 3.dp),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(EverydayLogic.format(start.toLocalDate(), "MMM").uppercase(), style = PiType.label, color = palette.accent, maxLines = 1)
@@ -246,14 +248,15 @@ private fun Who(d: A2uiHandOver.Draft, state: String) {
             Text(if (d.channel == "invite") d.subject.orEmpty() else name ?: to, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val line = when (d.channel) {
                 "text" -> tr("短信，发到 $to", "Text to $to")
-                "invite" -> listOfNotNull(start?.let { EverydayLogic.format(it.toLocalDate(), tr("EEEE", "EEEE")) + tr("，", ", ") + span(d) }, tr("来宾：${name?.let { "$it, " }.orEmpty()}$to", "Guests: ${name?.let { "$it, " }.orEmpty()}$to")).joinToString("\n")
+                "invite" -> start?.let { EverydayLogic.format(it.toLocalDate(), "EEEE") + tr("，", ", ") + span(d) }.orEmpty()
                 else -> listOfNotNull(if (name != null) to else null, d.subject).joinToString("\n")
             }
             // Every address is shown in full: he approves by sending, so he has to see who gets it.
             Text(line, style = PiType.caption, color = palette.muted)
         }
-        Text(state, style = PiType.caption, color = palette.muted, maxLines = 1)
+        Text(state, Modifier.align(Alignment.Top), style = PiType.caption, color = palette.muted, maxLines = 1)
     }
+    if (d.channel == "invite") Text(tr("来宾：${name?.let { "$it, " }.orEmpty()}$to", "Guests: ${name?.let { "$it, " }.orEmpty()}$to"), Modifier.padding(horizontal = 14.dp).padding(bottom = 8.dp), style = PiType.caption, color = palette.muted)
 }
 
 @Composable
@@ -265,9 +268,17 @@ private fun start(context: Context, out: A2uiHandOver.Outgoing): Boolean = try {
     context.startActivity(A2uiHandOver.intent(out)); true
 } catch (_: ActivityNotFoundException) { false } catch (_: SecurityException) { false }
 
+/** The time as the phone shows it, with 12 or 24 hours. */
+@Composable
+internal fun clockAt(ms: Long): String {
+    val at = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())
+    return EverydayLogic.clock(at.hour * 60 + at.minute, android.text.format.DateFormat.is24HourFormat(LocalContext.current))
+}
+
 private fun millis(i: Instant?) = i?.toEpochMilli() ?: 0L
-private fun span(d: A2uiHandOver.Draft) = "${formatClock(millis(d.start))} – ${formatClock(millis(d.end))}"
-private fun hour(h: Int): String = formatClock(LocalDate.now().atTime(h, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+@Composable
+private fun span(d: A2uiHandOver.Draft) = "${clockAt(millis(d.start))} – ${clockAt(millis(d.end))}"
+private fun hour(h: Int, is24: Boolean): String = if (is24) "%02d:00".format(h) else "${(h + 11) % 12 + 1} ${if (h < 12) "AM" else "PM"}"
 
 private fun openLabel(channel: String) = when (channel) {
     "text" -> tr("在短信中打开", "Open in Messages")
@@ -275,8 +286,9 @@ private fun openLabel(channel: String) = when (channel) {
     else -> tr("在邮件中打开", "Open in Mail")
 }
 
+@Composable
 private fun stateText(state: String, at: Long, invite: Boolean): String = when (state) {
-    "handed-over" -> tr("${formatClock(at)} 打开过", "Opened ${formatClock(at)}")
+    "handed-over" -> tr("${clockAt(at)} 打开过", "Opened ${clockAt(at)}")
     "owner-sent" -> if (invite) tr("已保存", "Saved") else tr("已发送", "Sent")
     "sent", "reported" -> tr("已发送", "Sent")
     "withdrawn" -> tr("已取消", "Dropped")
@@ -284,6 +296,7 @@ private fun stateText(state: String, at: Long, invite: Boolean): String = when (
 }
 
 /** Everything on the card as text, for the clipboard. */
+@Composable
 private fun plain(d: A2uiHandOver.Draft): String = listOfNotNull(
     d.to.joinToString(", "), d.subject, if (d.start != null) EverydayLogic.format(d.start.atZone(ZoneId.systemDefault()).toLocalDate(), "yyyy-MM-dd") + " " + span(d) else null, d.place, d.body.takeIf { it.isNotBlank() },
 ).joinToString("\n")

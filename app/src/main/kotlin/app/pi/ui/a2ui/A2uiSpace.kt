@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.pi.i18n.tr
-import app.pi.ui.blocks.formatClock
 import app.pi.ui.components.PiCard
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiPrimaryButton
@@ -238,7 +237,7 @@ private fun SpaceState(saving: A2uiSpaceSaves.Saving, reload: () -> Unit) {
         saving.refused != null -> Triple(tr("没有保存：${saving.refused}", "Not saved: ${saving.refused}"), palette.warning, PiIcons.Warning)
         saving.held && saving.waiting > 0 -> Triple(waitingText(saving.waiting), palette.warning, PiIcons.Warning)
         saving.waiting > 0 -> Triple(tr("正在保存", "Saving"), palette.muted, null)
-        saving.savedAt != null -> Triple(tr("已保存到你的 Mac，${formatClock(saving.savedAt!!)}", "Saved on your Mac at ${formatClock(saving.savedAt!!)}"), palette.success, PiIcons.Check)
+        saving.savedAt != null -> Triple(tr("已保存到你的 Mac，${clockAt(saving.savedAt!!)}", "Saved on your Mac at ${clockAt(saving.savedAt!!)}"), palette.success, PiIcons.Check)
         else -> Triple(tr("你的改动会马上保存到 Mac", "Your changes are saved on your Mac at once"), palette.muted, null)
     }
     Row(

@@ -122,7 +122,9 @@ fun PiDayStrip(events: List<PiDayEvent>, hour: (Int) -> String, modifier: Modifi
     val main = events.firstOrNull { it.strong } ?: return
     val palette = PiTheme.palette
     val (first, last) = remember(events) { piDayHours(events) }
-    val unit = 36.dp
+    // An hour has room for its line of text at every text size.
+    val unit = 36.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.8f)
+    val names = 54.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
     Box(modifier.fillMaxWidth().height(unit * (last - first) + 10.dp)) {
         for (h in first..last) Row(Modifier.offset(y = unit * (h - first)).fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Box(Modifier.fillMaxWidth().height(PiSpacing.hairlineThin).background(MaterialTheme.colorScheme.outlineVariant))
@@ -133,7 +135,7 @@ fun PiDayStrip(events: List<PiDayEvent>, hour: (Int) -> String, modifier: Modifi
             if (to <= from) continue
             val tall = unit * (to - from) - 3.dp
             Column(
-                Modifier.padding(start = 54.dp).offset(y = unit * (from - first) + 2.dp).fillMaxWidth().height(maxOf(tall, 20.dp)).clip(PiShapes.cardInner)
+                Modifier.padding(start = names).offset(y = unit * (from - first) + 2.dp).fillMaxWidth().height(maxOf(tall, 20.dp)).clip(PiShapes.cardInner)
                     .background(if (e === main) palette.accent else palette.pageBg)
                     .border(PiSpacing.hairlineThin, if (e === main) Color.Transparent else MaterialTheme.colorScheme.outlineVariant, PiShapes.cardInner)
                     .padding(horizontal = 11.dp, vertical = if (tall < 28.dp) 1.dp else 5.dp),

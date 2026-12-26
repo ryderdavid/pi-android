@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.protocol.HookMessage
 import app.pi.protocol.a2ui.A2uiOutbound
-import app.pi.ui.blocks.formatClock
 import app.pi.ui.components.PiCard
 import app.pi.ui.components.PiFigure
 import app.pi.ui.components.PiPhotoTag
@@ -91,10 +90,11 @@ internal object A2uiWatching {
 
 private val zone get() = ZoneId.systemDefault()
 private fun dayName(at: Instant): String = EverydayLogic.format(at.atZone(zone).toLocalDate(), tr("M月d日", "MMM d"))
+@Composable
 private fun whenText(at: Instant): String {
     val day = at.atZone(zone).toLocalDate(); val today = LocalDate.now()
     val name = when (day) { today -> tr("今天", "today"); today.plusDays(1) -> tr("明天", "tomorrow"); else -> dayName(at) }
-    return tr("$name ${formatClock(at.toEpochMilli())}", "$name, ${formatClock(at.toEpochMilli())}")
+    return tr("$name ${clockAt(at.toEpochMilli())}", "$name, ${clockAt(at.toEpochMilli())}")
 }
 
 @Composable
@@ -174,5 +174,5 @@ private fun JsonArray?.orEmpty(): List<JsonElement> = this ?: emptyList()
 @Composable
 internal fun A2uiRoutineMark(item: HookMessage, modifier: Modifier = Modifier) {
     val title = item.details.str("title") ?: tr("定时查看", "Scheduled check")
-    Text(if (item.ts > 0) "${formatClock(item.ts)} · $title" else title, modifier.fillMaxWidth().padding(vertical = PiSpacing.small).testTag("routine-mark"), style = PiType.caption, color = PiTheme.palette.muted, textAlign = TextAlign.Center)
+    Text(if (item.ts > 0) "${clockAt(item.ts)} · $title" else title, modifier.fillMaxWidth().padding(vertical = PiSpacing.small).testTag("routine-mark"), style = PiType.caption, color = PiTheme.palette.muted, textAlign = TextAlign.Center)
 }
