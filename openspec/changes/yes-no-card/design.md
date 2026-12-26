@@ -12,6 +12,9 @@ With one tap, a card scrolled past later must not send. `rememberSaveable` forge
 ### D4. The question is the body
 The shared block header is one line and cuts a question off, so this card has no header.
 
+### D5. The personal agent
+The same block, taught in the basic part of its section so that it is kept when there is little room. A yes is not permission: what Rakazo must approve still goes through the tool call and Rakazo's own question.
+
 ## Component inventory
 
 - Card: `PiCard`, with the shape, depth and padding of `GenBlockCard`.

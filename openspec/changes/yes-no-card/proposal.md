@@ -16,10 +16,11 @@ When a reply ends in a yes or no question, the owner has to type or say the answ
 
 ### Modified Capabilities
 - `auto-idea-mode`: when the yes or no card is used.
+- `agent-cards`: the personal agent uses it too, never as permission.
 - `generative-ui`: how it is drawn, answered and locked.
 
 ## Impact
 
 - Mac: `idea-prompt.mjs`, `attention.ts`, tests and trigger eval. On the phone: the generated prompt and `host.bundle.mjs`.
 - App: `GenSteps.kt`, `GenUiModel.kt`, `StudioChatHost.kt`, `AgentCards.kt`. An older app shows the same block as a normal choice card.
-- Not included: teaching the personal agent (`agent-cards.ts`) to use it. If it sends such a block, the app draws it the same way.
+- The personal agent is taught the same card in `agent-cards.ts` (version 4 of its section); the Mac updates its instructions in Rakazo by itself.
