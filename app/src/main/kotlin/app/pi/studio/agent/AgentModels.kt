@@ -70,6 +70,10 @@ internal data class AgentMessage(
 @Serializable internal data class AgentVersion(val name: String = "", val tested: Boolean = true)
 @Serializable internal data class AgentWish(val kind: String = "", val at: Long = 0, val text: String = "", val unprompted: Boolean = false)
 
+@Serializable internal data class AgentModelChoice(val id: String = "", val name: String = "", val by: String = "")
+/** What he thinks with (openspec agent-mail-and-model): the model [here] on the Mac, or [now] a cloud one, for one reply if [once]. */
+@Serializable internal data class AgentModel(val here: String = "", val now: AgentModelChoice? = null, val once: Boolean = false, val choices: List<AgentModelChoice> = emptyList())
+
 /** What Sessions shows of the agent. It travels with the attention list. */
 @Serializable
 internal data class AgentSummary(
@@ -90,6 +94,8 @@ internal data class AgentView(
     val screen: Boolean = false,
     /** The run that is using his screen, or was just now (openspec live-view-in-chat). */
     val driving: String? = null,
+    /** Null when there is nothing to choose: an older Mac, or an account that does not think on the Mac. */
+    val model: AgentModel? = null,
 )
 
 // ---- the agent's page. A row the Mac could not read is null and shown as unavailable.
@@ -125,6 +131,8 @@ internal data class AgentOutgoing(
     val seq: Long? = null,
     /** Rakazo turned it down; sending it again would not help. */
     val refused: Boolean = false,
+    /** The cloud model for this message, or null for the one he has. */
+    val model: String? = null,
 )
 
 /** Where a file, a form or anything else the app cannot draw is named. */

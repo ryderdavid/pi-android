@@ -39,6 +39,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +52,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
@@ -97,6 +102,8 @@ import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.piWidthClass
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 
 /** What the conversation shows, from the oldest loaded message to what is still being written. */
@@ -166,6 +173,14 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val low = LocalConfiguration.current.screenHeightDp < 480
     val focus = LocalFocusManager.current
+    // The picker takes the keyboard's place and gives it back (openspec agent-mail-and-model).
+    val picker = remember { AgentPickerPlace() }
+    val field = remember { FocusRequester() }
+    val model = view?.model?.takeIf { reachable }
+    if (model == null) SideEffect { picker.open = false }
+    BackHandler(enabled = picker.open && !showPage && !covered && !computerOpen) { picker.open = false }
+    val openPicker = { if (picker.open) picker.open = false else { picker.typing = typing; picker.open = true; focus.clearFocus() } }
+    val picked = { if (picker.typing) { scope.launch { picker.giveBack { field.requestFocus() } } } else picker.open = false }
     val live = if (view?.screen == true && view.driving != null && !showPage && !computerOpen && !covered) AgentStore.computer() else null
     val openComputer: (() -> Unit)? = if (view?.screen == true) ({ computerOpen = true }) else null
 
@@ -176,22 +191,24 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
             val density = LocalDensity.current
             var boxHeight by remember { mutableStateOf(110.dp) }
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime).then(if (showPage) Modifier.clearAndSetSemantics { } else Modifier)) {
-                AgentCards { Feed(items, list, Modifier.fillMaxSize(), boxHeight, follow, { follow = it }, reachable, openRakazo = { openRakazo("chat") }, openComputer) }
+                AgentCards { Feed(items, list, Modifier.fillMaxSize(), boxHeight + picker.taken, follow, { follow = it }, reachable, openRakazo = { openRakazo("chat") }, openComputer) }
                 // The conversation passes behind the message box and is gone below it. Nothing darkens above it.
                 val under = PiSpacing.composerBottomGap + with(density) { WindowInsets.navigationBars.exclude(WindowInsets.ime).getBottom(density).toDp() }
-                PiDockScrim(fade = boxHeight - under, solid = under, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
-                Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { boxHeight = with(density) { it.height.toDp() } }
-                    .windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PiDockScrim(fade = boxHeight - under, solid = under + picker.taken, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
+                Column(Modifier.align(Alignment.BottomCenter)) {
+                    Column(Modifier.onSizeChanged { boxHeight = with(density) { it.height.toDp() } }
+                        .then(if (picker.open && model != null) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (live != null) AgentLiveStrip(live, name, working = view?.mood == "working", unfolded = liveUnfolded && !typing && !low,
                             // There is no room to unfold it on a phone on its side.
                             onFold = { when { low -> computerOpen = true; typing -> { focus.clearFocus(); liveUnfolded = true }; else -> liveUnfolded = !liveUnfolded } }, onOpen = { computerOpen = true }, Modifier.padding(horizontal = PiSpacing.composerPageMargin))
-                        MessageBox(name, view, reachable, onSent = { follow = true; scope.launch { list.scrollToItem(0) } })
+                        MessageBox(name, view, reachable, model, picker.open, field, onPicker = openPicker, onTyping = { if (it && !picker.givingBack) picker.open = false }, onSent = { follow = true; picker.open = false; scope.launch { list.scrollToItem(0) } })
                     }
+                    if (picker.open && model != null) AgentModelPicker(model, AgentStore.cloud, busy = view.mood == "working", failed = AgentStore.modelFailed,
+                        onOnce = { AgentStore.chooseCloud(it); picked() }, onStay = { AgentStore.useModel(it); picked() }, Modifier.inKeyboardPlace(picker))
                 }
             }
             PageLayer(showPage) {
-                AgentPagePanel(waiting, wide = false, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, modifier =
+                AgentPagePanel(waiting, wide = false, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, onOpenModel = if (model == null) null else ({ pageOpen = false; picker.typing = false; picker.open = true }), modifier =
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(top = headerHeight() + 6.dp).padding(horizontal = 14.dp))
             }
@@ -200,7 +217,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
         if (wide) {
             val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             Box(Modifier.padding(top = top + 8.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
-            AgentPagePanel(waiting, wide = true, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, modifier =
+            AgentPagePanel(waiting, wide = true, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, onOpenModel = if (model == null) null else ({ pageOpen = false; picker.typing = false; picker.open = true }), modifier =
                 Modifier.weight(1f).fillMaxHeight().padding(top = top + 8.dp, bottom = contentPadding.calculateBottomPadding()).padding(horizontal = 14.dp))
         }
     }
@@ -352,13 +369,51 @@ internal fun RoundButton(icon: ImageVector?, label: String, dot: Boolean = false
     }
 }
 
+/** Where the picker stands: in the keyboard's place while that goes away or comes back, so the message box stays put. */
+@Stable
+internal class AgentPickerPlace {
+    var open by mutableStateOf(false)
+    /** The keyboard was open before, and returns after the choice. */
+    var typing by mutableStateOf(false)
+    var givingBack by mutableStateOf(false); private set
+    var height by mutableStateOf(0.dp)
+    /** What it takes at the bottom, besides the keyboard. */
+    val taken: Dp get() = if (open) height else 0.dp
+    internal var full = 0
+    internal var keyboard: () -> Int = { 0 }
+
+    suspend fun giveBack(focus: () -> Unit) {
+        givingBack = true
+        try { focus(); withTimeoutOrNull(700) { snapshotFlow { keyboard() }.first { it >= full } } }
+        finally { open = false; givingBack = false }
+    }
+}
+
+/** As tall as what the keyboard leaves of it. Its own ground reaches the edge of the screen. */
+@Composable
+private fun Modifier.inKeyboardPlace(place: AgentPickerPlace): Modifier {
+    val density = LocalDensity.current
+    val ime = WindowInsets.ime
+    place.keyboard = { ime.getBottom(density) }
+    return clipToBounds().layout { measurable, constraints ->
+        val content = measurable.measure(constraints.copy(minHeight = 0))
+        place.full = content.height
+        val height = (content.height - ime.getBottom(density)).coerceAtLeast(0)
+        place.height = height.toDp()
+        layout(content.width, height) { content.place(0, 0) }
+    }.background(MaterialTheme.colorScheme.surfaceContainer).windowInsetsPadding(WindowInsets.navigationBars)
+}
+
 /** The message box as it looks at rest, for the way between it and the pill in Sessions. Nothing in it can be used. */
 @Composable
 internal fun MessageBoxPicture(name: String, words: () -> Float) {
     val working = AgentStore.view?.mood == "working" && AgentStore.heard
     PiComposerShell(focused = false, busy = false) {
-        Box(Modifier.piComposerCrown(focused = false).graphicsLayer { alpha = words() }) {
-            PiComposerField(AgentStore.draft, { }, tr("给${name}发消息", "Message $name"), enabled = false) {
+        val line = AgentRules.cloudLine(AgentStore.view?.model, AgentStore.cloud, AgentStore.outbox)
+        Column(Modifier.piComposerCrown(focused = false).graphicsLayer { alpha = words() }) {
+            if (line != null) AgentCloudLine(line, onOpen = null, onBack = if (line.backTo) ({ }) else null)
+            PiComposerField(AgentStore.draft, { }, tr("给${name}发消息", "Message $name"), enabled = false,
+                leading = if (line == null && AgentStore.view?.model != null) ({ AgentModelMark(open = false, onClick = { }) }) else null) {
                 if (working && AgentStore.draft.isBlank()) PiComposerStopButton("", ringColor = PiTheme.palette.accent, onStop = { }, enabled = false)
                 else PiComposerSendButton(ready = AgentStore.draft.isNotBlank(), label = "", onSend = { })
             }
@@ -366,16 +421,19 @@ internal fun MessageBoxPicture(name: String, words: () -> Float) {
     }
 }
 
-/** The main composer's own parts, with only text and Send or Stop: he brings his own model and tools. */
+/** The main composer's own parts, with only text, Send or Stop, and where he thinks: he brings his own tools. */
 @Composable
-private fun MessageBox(name: String, view: AgentView?, reachable: Boolean, onSent: () -> Unit) {
+private fun MessageBox(name: String, view: AgentView?, reachable: Boolean, model: AgentModel?, picking: Boolean, field: FocusRequester, onPicker: () -> Unit, onTyping: (Boolean) -> Unit, onSent: () -> Unit) {
     val draft = AgentStore.draft
     val working = view?.mood == "working" && reachable
     var focused by remember { mutableStateOf(false) }
     val hint = tr("给${name}发消息", "Message $name")
     PiComposerShell(focused = focused, busy = working, modifier = Modifier.padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, bottom = PiSpacing.composerBottomGap).onGloballyPositioned { AgentMorph.box = it.boundsInRoot() }) {
-        Box(Modifier.piComposerCrown(focused = focused)) {
-            PiComposerField(draft, AgentStore::edit, hint, Modifier.testTag("agent-input").semantics { contentDescription = hint }, onFocus = { focused = it }) {
+        val line = AgentRules.cloudLine(model, AgentStore.cloud, AgentStore.outbox)
+        Column(Modifier.piComposerCrown(focused = focused)) {
+            if (line != null) AgentCloudLine(line, onOpen = onPicker, onBack = if (!line.backTo) null else ({ if (line.kind == AgentRules.CloudLine.Kind.Stays) AgentStore.useModel(null) else AgentStore.chooseCloud(null) }))
+            PiComposerField(draft, AgentStore::edit, hint, Modifier.focusRequester(field).testTag("agent-input").semantics { contentDescription = hint }, onFocus = { focused = it; onTyping(it) },
+                leading = if (line == null && model != null) ({ AgentModelMark(picking, onPicker) }) else null) {
                 val stop = tr("停止", "Stop"); val send = tr("发送", "Send")
                 if (working && draft.isBlank()) PiComposerStopButton(stop, ringColor = PiTheme.palette.accent, onStop = AgentStore::stop,
                     modifier = Modifier.testTag("agent-stop").semantics { contentDescription = stop }, enabled = !view.stopping)

@@ -128,8 +128,10 @@ class StudioApi internal constructor(
     fun agentOlder(before: Long): JsonObject = execute(request("api","v1","agent","messages",query=mapOf("before" to before.toString())))
     fun agentPage(): JsonObject = execute(request("api","v1","agent","page"))
     /** Sends once however often it is repeated with the same [id]; returns the message's position. */
-    fun agentSend(id: String, text: String): Long =
-        agentPost("send", buildJsonObject { put("id",id); put("text",text) }).text("seq").toDouble().toLong()
+    fun agentSend(id: String, text: String, model: String? = null): Long =
+        agentPost("send", buildJsonObject { put("id",id); put("text",text); model?.let { put("model",it) } }).text("seq").toDouble().toLong()
+    /** Uses a cloud model until it is called with null (openspec agent-mail-and-model). */
+    fun agentModel(model: String?) { agentPost("model", buildJsonObject { put("model",model) }) }
     fun agentStop() { agentPost("stop", buildJsonObject { }) }
     // His computer (openspec agent-live-view). 422: refused; asking again would not help.
     fun agentComputer(): JsonObject = execute(request("api","v1","agent","computer"))
