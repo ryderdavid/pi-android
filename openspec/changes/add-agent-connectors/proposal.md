@@ -1,3 +1,5 @@
+> Paused on 2026-12-25 until a two-week comparison of the agent services is decided. Do not start it before then.
+
 ## Why
 
 The personal agent can only be a Rakazo agent, because the Mac daemon contains the Rakazo connection. The owner wants his agent to be driven by any service that somebody writes a connector for, without changing Pi Studio each time.
