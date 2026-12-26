@@ -662,22 +662,37 @@ class AgentLiveTest {
         lab("done")
     }
 
-    @Test fun stayingInTheCloudIsAskedForAndTakenBack_andHisPageLeadsToThePicker() {
+    @Test fun aLastingChoiceOnHisPage_showsACloudAndNoBar_andIsTakenBack() {
+        fun send(text: String) { val n = used().size; input().performTextInput(text); settled(); compose.onNodeWithTag("agent-send").performClick(); until("sent $text") { used().size == n + 1 }
+            assertFalse("no bar while he answers", there("agent-cloud-line")); lab("done"); until("idle") { AgentStore.view?.mood == "idle" } }
+        fun cloud() = compose.onAllNodes(hasContentDescription("Thinks with GPT-6.2 Sol, in the cloud. Change")).fetchSemanticsNodes().isNotEmpty()
         lab("answers"); open()
-        until("mark") { there("agent-model-mark") }
+        until("laptop") { there("agent-model-mark") && !cloud() }
         compose.onNodeWithTag("agent-who").performClick(); until("page") { there("agent-row:model") && says("Qwen 4, this Mac") }
-        shot("model-page")
         compose.onNodeWithTag("agent-row:model").performScrollTo().performClick()
-        until("picker") { there("agent-model-picker") && !there("agent-page") }
-        compose.onNodeWithTag("agent-model-stay").performClick()
-        shot("model-stay")
+        until("setting") { there("agent-model-sheet") && says("check-ins too") }
+        shot("always-sheet")
+        // Out of reach: nothing changes and it says so.
+        lab("down"); compose.onNodeWithTag("agent-model:openai-codex/gpt-6.2-sol").performClick()
+        until("not changed") { says("Nothing was changed") && there("agent-model-sheet") }
+        lab("up"); until("back in reach", 40_000) { AgentStore.view?.link == "live" }
+        if (!there("agent-model-sheet")) { until("row") { there("agent-row:model") }; compose.onNodeWithTag("agent-row:model").performScrollTo().performClick(); until("setting") { there("agent-model-sheet") } }
         compose.onNodeWithTag("agent-model:openai-codex/gpt-6.2-sol").performClick()
-        until("stays") { model() == "gpt-6.2-sol" && says("stays on") && there("agent-back-to-mac") }
-        for (n in 1..2) { input().performTextInput("Question $n"); settled(); compose.onNodeWithTag("agent-send").performClick(); until("sent $n") { used().size == n }; lab("done"); until("idle") { AgentStore.view?.mood == "idle" } }
+        until("set, and closed") { model() == "gpt-6.2-sol" && !there("agent-model-sheet") && says("GPT-6.2 Sol, cloud") }
+        shot("always-page"); back(); until("chat") { !there("agent-page") && cloud() && !there("agent-cloud-line") }
+        send("Question 1"); send("Question 2")
         assertEquals(listOf("gpt-6.2-sol", "gpt-6.2-sol"), used())
-        hideKeyboard(); shot("model-stays")
-        compose.onNodeWithTag("agent-back-to-mac").performClick()
-        until("back") { model() == "" && there("agent-model-mark") }
+        hideKeyboard(); shot("always-chat")
+        scenario.recreate(); open(); until("still set") { cloud() && !there("agent-cloud-line") }
+        // The mark leads back as well.
+        compose.onNodeWithTag("agent-model-mark").performClick(); until("picker") { there("agent-model-picker") && says("until you change it") && !there("agent-model-stay") }
+        settled(); shot("always-picker")
+        compose.onNodeWithTag("agent-model:here").performClick()
+        until("the Mac") { model() == "" && !cloud() && there("agent-model-mark") }
+        // Staying, asked for in the message box, is the same setting.
+        compose.onNodeWithTag("agent-model-mark").performClick(); until("picker") { there("agent-model-stay") }
+        compose.onNodeWithTag("agent-model-stay").performClick(); compose.onNodeWithTag("agent-model:openai-codex/gpt-6.2-sol").performClick()
+        until("set") { model() == "gpt-6.2-sol" && cloud() && !there("agent-cloud-line") }
         compose.onNodeWithTag("agent-model-mark").performClick(); until("picker") { there("agent-model-picker") }
         back(); until("back closes only the picker") { !there("agent-model-picker") && there("agent-screen") }
     }

@@ -208,7 +208,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
                 }
             }
             PageLayer(showPage) {
-                AgentPagePanel(waiting, wide = false, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, onOpenModel = if (model == null) null else ({ pageOpen = false; picker.typing = false; picker.open = true }), modifier =
+                AgentPagePanel(waiting, wide = false, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, modifier =
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(top = headerHeight() + 6.dp).padding(horizontal = 14.dp))
             }
@@ -217,7 +217,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
         if (wide) {
             val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             Box(Modifier.padding(top = top + 8.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
-            AgentPagePanel(waiting, wide = true, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, onOpenModel = if (model == null) null else ({ pageOpen = false; picker.typing = false; picker.open = true }), modifier =
+            AgentPagePanel(waiting, wide = true, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, modifier =
                 Modifier.weight(1f).fillMaxHeight().padding(top = top + 8.dp, bottom = contentPadding.calculateBottomPadding()).padding(horizontal = 14.dp))
         }
     }
@@ -411,7 +411,7 @@ internal fun MessageBoxPicture(name: String, words: () -> Float) {
         Column(Modifier.piComposerCrown(focused = false).graphicsLayer { alpha = words() }) {
             if (line != null) AgentCloudLine(line, onOpen = null, onBack = if (line.backTo) ({ }) else null)
             PiComposerField(AgentStore.draft, { }, tr("给${name}发消息", "Message $name"), enabled = false,
-                leading = if (line == null && AgentStore.view?.model != null) ({ AgentModelMark(open = false, onClick = { }) }) else null) {
+                leading = if (line == null && AgentStore.view?.model != null) ({ AgentModelMark(AgentStore.view?.model?.always, open = false, onClick = { }) }) else null) {
                 if (working && AgentStore.draft.isBlank()) PiComposerStopButton("", ringColor = PiTheme.palette.accent, onStop = { }, enabled = false)
                 else PiComposerSendButton(ready = AgentStore.draft.isNotBlank(), label = "", onSend = { })
             }
@@ -429,9 +429,9 @@ private fun MessageBox(name: String, view: AgentView?, reachable: Boolean, model
     PiComposerShell(focused = focused, busy = working, modifier = Modifier.padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, bottom = PiSpacing.composerBottomGap).onGloballyPositioned { AgentMorph.box = it.boundsInRoot() }) {
         val line = AgentRules.cloudLine(model, AgentStore.cloud, AgentStore.outbox, AgentStore.missed)
         Column(Modifier.piComposerCrown(focused = focused)) {
-            if (line != null) AgentCloudLine(line, onOpen = onPicker, onBack = if (!line.backTo) null else ({ if (line.kind == AgentRules.CloudLine.Kind.Stays) AgentStore.useModel(null) else AgentStore.chooseCloud(null) }))
+            if (line != null) AgentCloudLine(line, onOpen = onPicker, onBack = if (!line.backTo) null else ({ AgentStore.chooseCloud(null) }))
             PiComposerField(draft, AgentStore::edit, hint, Modifier.focusRequester(field).testTag("agent-input").semantics { contentDescription = hint }, onFocus = { focused = it; onTyping(it) },
-                leading = if (line == null && model != null) ({ AgentModelMark(picking, onPicker) }) else null) {
+                leading = if (line == null && model != null) ({ AgentModelMark(model.always, picking, onPicker) }) else null) {
                 val stop = tr("停止", "Stop"); val send = tr("发送", "Send")
                 if (working && draft.isBlank()) PiComposerStopButton(stop, ringColor = PiTheme.palette.accent, onStop = AgentStore::stop,
                     modifier = Modifier.testTag("agent-stop").semantics { contentDescription = stop }, enabled = !view.stopping)
