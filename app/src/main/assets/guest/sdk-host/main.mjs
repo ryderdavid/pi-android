@@ -41,6 +41,7 @@ import * as settingsCmds from "./commands/settings.mjs";
 import * as genericCmds from "./commands/generic.mjs";
 import * as a2uiCmds from "./commands/a2ui.mjs";
 import * as sideCmds from "./commands/side.mjs";
+import * as goalCmds from "./commands/goal.mjs";
 
 const rawWrite = takeOverStdout();
 installJitiAccelerator();
@@ -107,7 +108,7 @@ controller.theme = themeHandle.theme;
 
 const reg = new Registry();
 const deps = { controller, hub, surfaces, ui, themeHandle, reg, bus: () => controller.bus };
-for (const mod of [hostCmds, sessionCmds, libraryCmds, sessionListCmds, agentCmds, modelConfigCmds, modelCmds, catalogCmds, uiCmds, serviceCmds, authCmds, resourceCmds, resourceFileCmds, mcpCmds, settingsCmds, genericCmds, a2uiCmds, sideCmds]) mod.register(reg, deps);
+for (const mod of [hostCmds, sessionCmds, libraryCmds, sessionListCmds, agentCmds, modelConfigCmds, modelCmds, catalogCmds, uiCmds, serviceCmds, authCmds, resourceCmds, resourceFileCmds, mcpCmds, settingsCmds, genericCmds, a2uiCmds, sideCmds, goalCmds]) mod.register(reg, deps);
 
 hub.emit("host.ready", {
   ...hostCmds.buildHelloPayload(reg),

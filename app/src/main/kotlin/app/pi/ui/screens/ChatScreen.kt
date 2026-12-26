@@ -424,6 +424,17 @@ internal fun ChatBody(
     }
     // 可交互工厂 widget（带 handleInput / handleMouse）点「交互」打开的底部表面。
     var interactingWidgetKey by remember { mutableStateOf<String?>(null) }
+    // The goal has its own sheet instead of the extension's terminal surface (openspec goal-card).
+    val interactWidget: (String) -> Unit = remember(session) {
+        { key ->
+            if (key == app.pi.studio.goal.GoalRules.TYPE && session.goals.view != null) {
+                widgetsInspectorOpen = false
+                session.goals.show()
+            } else {
+                interactingWidgetKey = key
+            }
+        }
+    }
     val listState = rememberLazyListState()
     // 列表离开顶部后轻微锐化悬浮顶栏双胶囊的发丝描边与层级（零高度变动、零视口抖动）。
     val topBarScrolled by remember(listState) {
@@ -1466,7 +1477,13 @@ internal fun ChatBody(
     }
 
     /** 命令面板点了一行 / 手敲了 `/name args`。 */
-    fun pick(command: PiSlashCommand, args: String) = perform(command.action, command, args)
+    // The bare `/goal` opens the goal, or the form for a new one; with text it goes to the extension as before.
+    fun pick(command: PiSlashCommand, args: String) =
+        if (args.isBlank() && command.name == app.pi.studio.goal.GoalRules.TYPE && command.source == app.pi.ui.chat.PiCommandSource.Extension) {
+            session.goals.show()
+        } else {
+            perform(command.action, command, args)
+        }
 
     val jumpPrompt: (Boolean) -> Unit = { forward ->
         val firstFull = listState.firstVisibleItemIndex
@@ -1669,6 +1686,7 @@ internal fun ChatBody(
                 app.pi.ui.extension.LocalMarkdownTransform provides session.markdownTransform,
                 app.pi.ui.extension.LocalMessageRenderer provides sharedMessageRenderer,
                 app.pi.ui.chat.LocalMessageActions provides messageActions,
+                app.pi.studio.goal.LocalGoals provides session.goals,
                 app.pi.ui.blocks.LocalThinkingLabel provides sharedThinkingLabel,
                 app.pi.ui.render.LocalViewportTopCompensator provides viewportTopCompensator,
                 app.pi.ui.theme.LocalChatTextMarginDp provides prefs.chatTextMarginDp,
@@ -2077,7 +2095,7 @@ internal fun ChatBody(
                     visibleHeader?.let { hdr ->
                         ExtensionWidgetStack(
                             widgets = listOf(hdr),
-                            onInteract = { panel -> interactingWidgetKey = panel.key },
+                            onInteract = { panel -> interactWidget(panel.key) },
                             onHide = {
                                 if (app.pi.ui.extension.HIDE_KEY_HEADER !in hiddenWidgetKeys) {
                                     hiddenWidgetKeys = hiddenWidgetKeys + app.pi.ui.extension.HIDE_KEY_HEADER
@@ -2237,7 +2255,7 @@ internal fun ChatBody(
                     onHideWidget = { key ->
                         if (key !in hiddenWidgetKeys) hiddenWidgetKeys = hiddenWidgetKeys + key
                     },
-                    onInteractWidget = { panel -> interactingWidgetKey = panel.key },
+                    onInteractWidget = { panel -> interactWidget(panel.key) },
                     onPreviewAttachment = { idx ->
                         if (attachments.isNotEmpty()) {
                             viewedGallery = ViewedGallery.Staged(idx.coerceIn(0, attachments.lastIndex))
@@ -2372,6 +2390,13 @@ internal fun ChatBody(
                     val stableOnSteer = remember(session) {
                         steer@{
                             if (askedAside()) return@steer
+                            if (latestDraftRef.value.trim() == "/goal" && latestActiveCommandsRef.value.any { it.name == "goal" }) {
+                                historyIndex = -1
+                                setDraftWithCursor("")
+                                latestDismissKeys.value()
+                                session.goals.show()
+                                return@steer
+                            }
                             if (session.holdForFiles(latestStagedFilesRef.value)) return@steer
                             val textToSend = app.pi.ui.chat.composePromptWithFiles(
                                 latestDraftRef.value,
@@ -2490,7 +2515,7 @@ internal fun ChatBody(
                         if (firstInteractivePanel != null) {
                             {
                                 val key = latestFirstInteractiveKey.value
-                                if (key != null) interactingWidgetKey = key
+                                if (key != null) interactWidget(key)
                             }
                         } else {
                             null
@@ -2651,7 +2676,7 @@ internal fun ChatBody(
                 ) {
                     ExtensionWidgetStack(
                         widgets = belowWidgets,
-                        onInteract = { panel -> interactingWidgetKey = panel.key },
+                        onInteract = { panel -> interactWidget(panel.key) },
                         onHide = { panel ->
                             if (panel.key !in hiddenWidgetKeys) hiddenWidgetKeys = hiddenWidgetKeys + panel.key
                         },
@@ -2669,7 +2694,7 @@ internal fun ChatBody(
                     visibleFooter?.let { ftr ->
                         ExtensionWidgetStack(
                             widgets = listOf(ftr),
-                            onInteract = { panel -> interactingWidgetKey = panel.key },
+                            onInteract = { panel -> interactWidget(panel.key) },
                             onHide = {
                                 if (app.pi.ui.extension.HIDE_KEY_FOOTER !in hiddenWidgetKeys) {
                                     hiddenWidgetKeys = hiddenWidgetKeys + app.pi.ui.extension.HIDE_KEY_FOOTER
@@ -2772,7 +2797,7 @@ internal fun ChatBody(
                 widgetsInspectorOpen = false
                 session.openCustomEditor()
             },
-            onInteract = { panel -> interactingWidgetKey = panel.key },
+            onInteract = { panel -> interactWidget(panel.key) },
             onDismiss = { widgetsInspectorOpen = false },
             shortcuts = hubShortcuts,
             hiddenWidgetKeys = hiddenWidgetSet,
@@ -2786,6 +2811,8 @@ internal fun ChatBody(
             onTriggerShortcut = session::triggerExtensionShortcut,
         )
     }
+
+    app.pi.studio.goal.GoalSheet(session.goals, app.pi.studio.goal.rememberGoalLive(session.goals, state.ext.widgets), state.streaming)
 
     interactingWidgetKey?.let { activeKey ->
         val activePanel = (listOfNotNull(state.ext.header, state.ext.footer) + state.ext.widgets)

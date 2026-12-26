@@ -31,6 +31,7 @@ import com.composables.icons.lucide.ChevronsDown
 import com.composables.icons.lucide.ChevronsUp
 import com.composables.icons.lucide.CircleAlert
 import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.CirclePause
 import com.composables.icons.lucide.CirclePlay
 import com.composables.icons.lucide.Clapperboard
 import com.composables.icons.lucide.Clipboard
@@ -130,6 +131,7 @@ import com.composables.icons.lucide.MessageSquareShare
 import com.composables.icons.lucide.Square
 import com.composables.icons.lucide.SquareDashedBottom
 import com.composables.icons.lucide.Sun
+import com.composables.icons.lucide.Target
 import com.composables.icons.lucide.Terminal
 import com.composables.icons.lucide.TriangleAlert
 import com.composables.icons.lucide.Trash2
@@ -288,6 +290,8 @@ object PiIcons {
     val Replay10: ImageVector get() = Lucide.Rewind
     val Forward10: ImageVector get() = Lucide.FastForward
     val Pause: ImageVector get() = Lucide.Pause
+    val PauseCircle: ImageVector get() = Lucide.CirclePause
+    val Goal: ImageVector get() = Lucide.Target
     val Stop: ImageVector get() = Lucide.Square
     val Captions: ImageVector get() = Lucide.Captions
     val CaptionsOff: ImageVector get() = Lucide.CaptionsOff

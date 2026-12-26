@@ -8,6 +8,7 @@ import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.pi.studio.bench.LiveBenchStore
+import app.pi.studio.goal.GoalStore
 import app.pi.studio.side.SideChatStore
 import app.pi.ui.a2ui.A2uiSessionStore
 import app.pi.host.ExtUiState
@@ -1477,6 +1478,9 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The `/btw` side chat of this chat (openspec btw-side-chat). Created by the chat screen, never at start-up. */
     internal val sideChat by lazy { SideChatStore(this) }
+
+    /** The goal of this chat (openspec goal-card). Created by the chat screen, never at start-up. */
+    internal val goals by lazy { GoalStore(this) }
 
     /** 宿主认证入口（引擎没起来为 null），供 `/logout` 等就地管理登录态使用。 */
     fun hostAuth(): app.pi.host.HostAuth? = session?.auth
