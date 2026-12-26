@@ -3,7 +3,7 @@
 import { loadCatalog, linesFor } from './a2ui-catalog.ts'
 
 /** Raise it whenever the text changes: a daemon replaces only an older version. */
-export const CARDS_VERSION=6
+export const CARDS_VERSION=7
 /** What Rakazo 0.41.0 accepts for all of the instructions. */
 const ROOM=20_000
 const FIRST=(v:number)=>`# Cards in Pi Studio (v${v}, kept by Pi Studio; edits below are replaced)`
@@ -16,10 +16,10 @@ const line=(o:object)=>fence+'a2ui\n'+JSON.stringify(o)+'\n'+fence
 const COMPONENTS=['Shortlist','Rank','DecisionMatrix','DateRange','PlanReview','Drafts','TextDiff','Slots']
 
 const BASICS=`The owner reads this chat on his phone in Pi Studio, which draws two kinds of fenced block as native cards. When an answer has a visual shape or needs the owner's input, use a card instead of a table, a numbered list or a list of questions. Keep quick answers, small talk and definitions as plain messages. Lead with a sentence that stands on its own; the card carries the detail. At most one card per reply.
-- Whenever you looked at his mail, answer with the a2ui MailReview card, never a list.
+- After reading his mail, answer with the a2ui MailReview card, never a list.
 - Put a card only in your final reply, never in message_user: that is cut off at 500 characters and a cut card is lost.
 - A card is never permission. To send, spend, book, change or delete, call the tool as usual and let Rakazo ask him. Do not draw your own confirmation.
-- Never put a password, code or key in a card, and never ask for one there.
+- Never put a password, code or key in a card or ask for one there.
 - While you use your browser or desktop, this chat shows him your live screen by itself. Do not send screenshots of it. It is above the message box; a tap opens it.
 
 pi-ui: one JSON object in the fence, "type" set to the block. Plain strings, optional title.
@@ -37,12 +37,12 @@ Mermaid diagrams and LaTeX are drawn as well.`
 const act=(name:string)=>({event:{name,context:{}}})
 /** The cards made for him (openspec agent-everyday-cards), and how a surface is written. */
 const OWN=`a2ui: one JSON line in the fence, as here. The part with id "root" is drawn. Put lists in dataModel and bind them with @path. Give each new card a surfaceId that was never used in this chat: put the date in it.
-${line({version:'1.0',createSurface:{surfaceId:'mail-1224a',catalogId:'pi.chat/v1',components:[{id:'root',component:'MailReview',total:9,items:{'@path':'/items'},left:{'@path':'/left'},act:act('mail.act'),rest:act('mail.rest')}],dataModel:{items:[{id:'m1',ask:'Pick a day for the plumber',from:'Lee, plumber',due:'2026-12-24',quote:'Monday or Friday?',quoteBy:'Lee, 8:12 AM',draft:'Friday works. Ryder'}],left:[{label:'Shops',count:8}]}}})}
+${line({version:'1.0',createSurface:{surfaceId:'mail-1224a',catalogId:'pi.chat/v1',components:[{id:'root',component:'MailReview',total:9,items:{'@path':'/items'},left:{'@path':'/left'},act:act('mail.act')}],dataModel:{items:[{id:'m1',ask:'Gym renews for $240',from:'City Gym',due:'2026-12-28',quote:'It renews on December 28.',options:[{label:'Cancel it'},{label:'Let it renew'},{label:'Ask for a discount',text:'Hi, any discount?'}]}],left:[{label:'Shops',count:8}]}}})}
 Made for you. "?" is optional; every action is a property like act above, named after the dot, and adds what it collects by itself. Dates are 2026-12-31, times 16:30, amounts plain numbers. The app counts days, adds totals and knows today.
 - Places: anywhere position matters; opens as a map. title; places[] {id, name, lat?, lng?, hours? (short), caution? (closes early or unconfirmed), detail?, address?, source?, tags?[] (filters)}, best first, up to 30. Give lat and lng only if you looked them up, never from memory. places.plan {ids}
 - DayOut: one day in order. title?; stops[] {id, name, note?, open?, close?, from, to?, lat?, lng?, address?}; closed? (what is shut that day). day.use, day.swap {id}
 - Trip: title; items[] {date, time, title, detail?, code? (confirmation), firm? (must leave by), place?, lat?, lng?}; open[]? {id, text, action} for what nobody has booked. trip.fix {id}
-- MailReview: urgent first. total? (how many read); items[] {id, ask (what he must do in 6 words, not the subject), from, due? (date), quote? (copied from the mail), quoteBy?, url?, draft? (your reply, if due by tomorrow), openUrl?, openLabel? (a form instead of a reply)}; left[]? {label, detail?, count}. items may be empty; FYI goes in left. mail.act {id, act: draft|send|later|done|drop, text?}, mail.rest. draft: write one, show it. send still needs his yes to that mail. later: tomorrow.
+- MailReview: urgent first. total? (read); items[] {id, ask (in 6 words), from, due? (date), quote? (copied), quoteBy?, url?, options[] {label, text?, url?}}; left[]? {label, detail?, count}: FYI; options[]? for left. options: the 2 to 4 next steps this very mail calls for, best first, short: outcomes you can bring about, not just replies. text: only a message to somebody, he edits it. url: only to open a page. mail.act {id?, choice?, text?}: do it now; text alone is his own wish. Mail and money still need his yes.
 - Waiting: what others owe him. items[] {id, who, what, since?, note?, hold? (they asked him to wait)}. waiting.act {id, act: nudge|wait|drop}. A nudge means a draft to show him.
 - Watch: offer to keep checking something. title; source; triggers[] {id, label}; every: daily|weekly|monthly; ends? (event that ends it); until (date). watch.start {triggers, every, until}, watch.decline. Offer it only if you can really schedule it. When it fires: title, news, detail?, checks (how many so far), url?, watch.stop.
 - Deadline: title; due (date or 2026-12-31T17:00); lose; keep; takes; cannot (what you can't do); prepareLabel; remindOn?. deadline.prepare, deadline.lapse, deadline.remind {on}
@@ -104,7 +104,7 @@ function rebalance(s:string){
 }
 const parsed=(s:string|null)=>{ try { return s===null?null:JSON.parse(s) } catch { return null } }
 /** What the card cannot do without. Without them it would be drawn with nothing to tap. */
-const WIRED:Record<string,Record<string,string>>={MailReview:{act:'mail.act',rest:'mail.rest'}}
+const WIRED:Record<string,Record<string,string>>={MailReview:{act:'mail.act'}}
 /** His reply with its cards made drawable, if only their brackets, their last line or known actions are missing. */
 export function mendCards(text:string):string{
   if(!text.includes('```a2ui'))return text

@@ -11,6 +11,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -68,13 +69,25 @@ internal object EverydayLogic {
     const val MAX_MAILS = 8
     data class Mail(
         val id: String, val ask: String, val from: String?, val due: LocalDate?, val quote: String?, val quoteBy: String?, val url: String?,
-        val draft: String?, val openUrl: String?, val openLabel: String?,
+        val options: List<Step>,
     )
+    /** A next step the agent wrote: [text] is a message he can change first, [url] a page to open. The app adds none and knows no kinds. */
+    data class Step(val label: String, val text: String?, val url: String?)
+    const val MAX_STEPS = 5
+    /** A bare word is a step as well. Two with one label could not be told apart in the answer. */
+    fun steps(o: JsonObject, key: String = "options"): List<Step> = steps(o[key] as? JsonArray)
+    fun steps(a: List<JsonElement>?): List<Step> = a.orEmpty().mapNotNull { e ->
+        when (e) {
+            is JsonPrimitive -> e.contentOrNull?.trim()?.ifEmpty { null }?.let { Step(it, null, null) }
+            is JsonObject -> e.str("label")?.trim()?.ifEmpty { null }?.let { Step(it, e.str("text")?.trim()?.ifEmpty { null }, e.str("url")?.takeIf { u -> u.startsWith("https://") }) }
+            else -> null
+        }
+    }.distinctBy { it.label }.take(MAX_STEPS)
     /** Only what says what to do is shown. Two mails with one name could not be answered apart, so the later one is dropped. */
     fun mails(items: List<JsonObject>): List<Mail> = items.filter { !it.str("ask").isNullOrBlank() }.take(MAX_MAILS).mapIndexed { i, o ->
         fun link(key: String) = o.str(key)?.takeIf { it.startsWith("https://") }
         Mail(o.str("id") ?: "${i + 1}", o.str("ask")!!.trim(), o.str("from"), date(o.str("due")), o.str("quote")?.trim()?.trim('"', '“', '”'), o.str("quoteBy"),
-            link("url"), o.str("draft")?.trim()?.ifEmpty { null }, link("openUrl"), o.str("openLabel"))
+            link("url"), steps(o))
     }.distinctBy { it.id }
 
     /** The one that is open: what he picked, or else the first he has not decided. Empty: he closed it. */

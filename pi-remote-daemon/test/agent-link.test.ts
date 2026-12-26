@@ -697,7 +697,7 @@ test('a card the Mac\'s model closed in the wrong order, without its last line o
   for (const end of [`}}]}\n${f}`, `}}]}${f}`, `}]}}${f}`, `}],"dataModel":{}}}${f}`, `\n${f}`, `}]}}\n${f}\n\nWant a draft?`]) {
     const s = read(`Two need you.\n\n${f}a2ui\n${head}${end}`)
     assert.equal(s.components[0].items[0].ask, 'Pick a "day" }]', end)
-    assert.deepEqual([s.components.length, s.components[0].left.length, s.components[0].act.event.name, s.components[0].rest.event.name], [1, 1, 'mail.act', 'mail.rest'], end)
+    assert.deepEqual([s.components.length, s.components[0].left.length, s.components[0].act.event.name], [1, 1, 'mail.act'], end)
   }
   assert.ok(mendCards(`Two need you.\n\n${f}a2ui\n${head}}}]}\n${f}\n\nWant a draft?`).endsWith(`\n${f}\n\nWant a draft?`), 'his words stay')
   // Everything else is left exactly as it is: sound cards, text, other fences, and what brackets alone cannot repair.
