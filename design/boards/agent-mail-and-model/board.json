@@ -15,8 +15,8 @@
   "directions": [
     {
       "id": "a",
-      "name": "List and picker",
-      "idea": "All important mail in one list with one open at a time. The model is a picker behind a row on his page, and a small mark inside the message box."
+      "name": "List, and picker in the message box",
+      "idea": "All important mail in one list with one open at a time. A small mark in the message box opens the model picker where the keyboard was, and a line shows when a message leaves the Mac."
     },
     {
       "id": "b",
