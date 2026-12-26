@@ -1,6 +1,6 @@
 // The owner's agent in the throwaway lab (openspec add-agent-chat): a stand-in for Rakazo with a made-up
 // agent, and a control port that makes him do things. Used by idea-lab.ts when LAB_AGENT is set.
-//   GET /<word> on the control port: greet, reply, ask, approve, work, say, finish, long, fail, secret, many,
+//   GET /<word> on the control port: greet, reply, ask, approve, tool, work, say, finish, long, fail, secret, many,
 //   card, pick, broken, everyday-<name> (the agent-* cards of the golden gallery), down, up, signout, signin, untested, change, state, reset
 import { createServer } from 'node:http'
 import { cpSync, mkdirSync, readFileSync } from 'node:fs'
@@ -27,6 +27,7 @@ export async function agentLab(files: string, control: number, artwork?: string)
     reply() { const last = r.messages.findLast(m => m.role === 'user'); const run = r.run('user'); r.text('bot', 'Dropped it. I won’t bring it up again.', last?.runId); r.end(run) },
     ask() { r.ask({ text: 'The library is open that evening too. Want me to reserve the small room?', actions: [{ id: 'c1', label: 'Yes, draft a request' }, { id: 'c2', label: 'I already have a room' }, { id: 'c3', label: 'We’re staying home' }] }, 'routine') },
     approve() { r.ask(mail(), 'user') },
+    tool() { r.ask({ text: 'Allow Tasks add item → Water the plants?', approvalEffectId: r.id('effect'), detail: 'List: Home', actions: [{ id: 'allow', label: 'Allow once' }, { id: 'always', label: 'Always allow this tool' }, { id: 'deny', label: 'Deny' }] }, 'user') },
     change() { const m = r.messages.findLast(m => m.blocks.some((b: any) => b.approvalEffectId && b.status === 'pending'))!; m.blocks = [{ ...mail(), kind: 'ask', status: 'pending' }] },
     work() { const last = r.messages.findLast(m => m.role === 'user'); work = r.run('user'); if (last) last.runId = work.id; r.emit('thread.progress', { text: 'Checking three calendars', activity: true }, work.id) },
     say() { for (const delta of ['Looking at the family calendar, ', 'the club calendar ', 'and the forecast.']) r.emit('thread.progress', { delta }, work.id) },

@@ -150,4 +150,14 @@ class AgentRulesTest {
         val receipt = app.pi.protocol.a2ui.A2uiActions.receipt(items[1].key, (items[1] as app.pi.protocol.HookMessage).details)!!
         assertEquals(listOf("r1", "stay1", "Pine Lodge"), listOf(receipt.id, receipt.surfaceId, receipt.summary))
     }
+
+    @Test fun aLastingAnswerIsOfferedOnlyWhenItsScopeIsKnown() {
+        fun block(extra: String) = AgentJson.decodeFromString<AgentBlock>("""{"kind":"approval","state":"pending"$extra}""")
+        assertEquals(null, block("").standing) // An older Mac.
+        assertEquals(true, block(""","standing":{"scope":"tool"}""").standing!!.known)
+        assertEquals(true, block(""","standing":{"scope":"site","site":"news.example.test"}""").standing!!.known)
+        assertEquals(false, block(""","standing":{"scope":"site"}""").standing!!.known)
+        assertEquals(false, block(""","standing":{"scope":"everything"}""").standing!!.known)
+        assertEquals(false, block("").always)
+    }
 }

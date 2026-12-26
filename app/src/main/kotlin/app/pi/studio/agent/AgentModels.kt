@@ -14,6 +14,11 @@ import kotlinx.serialization.json.decodeFromJsonElement
 internal val AgentJson = Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false; encodeDefaults = true }
 
 @Serializable internal data class AgentFact(val label: String = "", val value: String = "")
+/** What "always allow" covers: "tool", "tools" of this card, or reading one "site" (openspec always-allow-ordinary-tools). */
+@Serializable internal data class AgentStanding(val scope: String = "", val site: String = "") {
+    /** A wider answer from a newer Mac is not offered, because the button could not say what it covers. */
+    val known: Boolean get() = scope == "tool" || scope == "tools" || (scope == "site" && site.isNotBlank())
+}
 @Serializable internal data class AgentOption(val id: String = "", val label: String = "")
 
 /** One part of a message. Which fields are set depends on [kind]. */
@@ -34,6 +39,10 @@ internal data class AgentBlock(
     val answer: String = "",
     val approveLabel: String = "",
     val denyLabel: String = "",
+    /** Set when the Mac accepts "always" for this approval. Never for a payment. */
+    val standing: AgentStanding? = null,
+    /** The owner allowed it for good. */
+    val always: Boolean = false,
     val type: String = "",
     val label: String = "",
     val waiting: Boolean = false,
