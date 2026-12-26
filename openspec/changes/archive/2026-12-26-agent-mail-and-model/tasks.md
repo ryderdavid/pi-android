@@ -13,7 +13,7 @@
 ## 3. Release
 
 - [x] 3.1 All checks, documentation, push and CI
-- [ ] 3.2 Daemon rollout, install on the Fold8 (asked for on 2026-12-25) and sign-off
+- [x] 3.2 Daemon rollout, install on the Fold8 (asked for on 2026-12-25) and sign-off
 
 ## 4. A lasting setting (asked for on 2026-12-26)
 
@@ -24,4 +24,4 @@
 
 - [x] 5.1 The contract, what he is taught, and trials with the Mac's model and a cloud model on invented mail of many kinds
 - [x] 5.2 The card without steps of its own; logic and live tests; look at it on the A35
-- [ ] 5.3 CI, daemon rollout and install on the Fold8
+- [x] 5.3 CI, daemon rollout and install on the Fold8

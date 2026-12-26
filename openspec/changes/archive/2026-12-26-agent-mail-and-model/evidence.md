@@ -25,3 +25,5 @@ Nine invented mails (a renewal, a portal message, a deadline to sign in, a bill,
 - The choice "Remind me on January 7 at 9 AM" made exactly that reminder, with both models.
 
 The first version of the new card crashed when an answer changed it: early returns out of composable loops. Builds 89 to 91 had some of them too.
+
+Signed off by the owner on the Fold8 with build 92 on 2026-12-26: all six points work.
