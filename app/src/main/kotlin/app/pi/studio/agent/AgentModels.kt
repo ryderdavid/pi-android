@@ -72,7 +72,10 @@ internal data class AgentMessage(
 
 @Serializable internal data class AgentModelChoice(val id: String = "", val name: String = "", val by: String = "")
 /** What he thinks with (openspec agent-mail-and-model): the model [here] on the Mac, or [now] a cloud one, for one reply if [once]. */
-@Serializable internal data class AgentModel(val here: String = "", val now: AgentModelChoice? = null, val once: Boolean = false, val choices: List<AgentModelChoice> = emptyList())
+@Serializable internal data class AgentModel(val here: String = "", val now: AgentModelChoice? = null, val once: Boolean = false, val choices: List<AgentModelChoice> = emptyList()) {
+    /** The cloud model he always uses, or null for the Mac. */
+    val always: AgentModelChoice? get() = now.takeIf { !once }
+}
 
 /** What Sessions shows of the agent. It travels with the attention list. */
 @Serializable

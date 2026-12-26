@@ -12,5 +12,10 @@
 
 ## 3. Release
 
-- [ ] 3.1 All checks, documentation, push and CI
+- [x] 3.1 All checks, documentation, push and CI
 - [ ] 3.2 Daemon rollout, install on the Fold8 (asked for on 2026-12-25) and sign-off
+
+## 4. A lasting setting (asked for on 2026-12-26)
+
+- [x] 4.1 The setting on his page, the cloud mark and no line; unit and live tests; look at it on the A35
+- [ ] 4.2 CI, and install on the Fold8

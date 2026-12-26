@@ -58,7 +58,7 @@ private enum class Detail { CheckIns, Work, Notes }
 
 /** The agent's page: what needs a yes, what is next, what he knows (openspec add-agent-chat, agent-page). */
 @Composable
-internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCard: (AgentMessage) -> Unit, onOpenRakazo: (String) -> Unit, onCleared: () -> Unit, modifier: Modifier = Modifier, onOpenComputer: (() -> Unit)? = null, onOpenModel: (() -> Unit)? = null) {
+internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCard: (AgentMessage) -> Unit, onOpenRakazo: (String) -> Unit, onCleared: () -> Unit, modifier: Modifier = Modifier, onOpenComputer: (() -> Unit)? = null) {
     val view = AgentStore.view
     // Read again whenever something happened in the conversation, but not for every word of it.
     LaunchedEffect(view?.messages?.lastOrNull()?.id, view?.mood, view?.link, AgentStore.heard) {
@@ -69,6 +69,7 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
     val none = if (page == null && !AgentStore.pageFailed) "…" else tr("暂时读不到", "Unavailable")
     var detail by rememberSaveable { mutableStateOf<Detail?>(null) }
     var clearing by rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
     Column(modifier.verticalScroll(rememberScrollState()).testTag("agent-page"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (message in waiting) NeedRow(message) { onOpenCard(message) }
         Column {
@@ -101,7 +102,7 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
         }
         PiDivider()
         Column {
-            view?.model?.let { m -> PageRow(PiIcons.Memory, tr("用什么思考", "Thinks with"), m.now?.let { tr("${it.name}，云端", "${it.name}, cloud") } ?: tr("${m.here}，这台 Mac", "${m.here}, this Mac"), "model") { onOpenModel?.invoke() } }
+            view?.model?.let { m -> PageRow(PiIcons.Memory, tr("用什么思考", "Thinks with"), m.always?.let { tr("${it.name}，云端", "${it.name}, cloud") } ?: tr("${m.here}，这台 Mac", "${m.here}, this Mac"), "model") { AgentStore.forgetModelFailure(); choosing = true } }
             PageRow(PiIcons.Verified, tr("行动之前", "Before he acts"), when (page?.approvals) {
                 "ask" -> tr("总是先问", "Always asks")
                 "auto" -> tr("不确定时先问", "Asks when unsure")
@@ -125,6 +126,7 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
         if (wide) PageRow(PiIcons.OpenInNew, tr("其余都在 Rakazo 中", "Everything else in Rakazo"), "", "rakazo", quiet = true) { onOpenRakazo("chat") }
     }
     if (clearing) ClearDialog(view?.name.orEmpty(), onDismiss = { clearing = false }) { clearing = false; onCleared() }
+    if (choosing) view?.model?.let { m -> AgentModelSheet(m, AgentStore.modelFailed, onDismiss = { choosing = false }) { AgentStore.useModel(it) { choosing = false } } }
     when (detail) {
         Detail.CheckIns -> DetailSheet(tr("主动查看", "Check-ins"), page?.checkIns, tr("没有安排。", "None planned."), { detail = null }) { c ->
             Entry(c.name, c.nextAt?.let { tr("下次：", "Next: ") + clock(it) } ?: tr("有事发生时才运行", "Runs when something happens"))

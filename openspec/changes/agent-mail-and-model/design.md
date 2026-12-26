@@ -8,7 +8,7 @@ Read in Rakazo 0.41.0. `bots/update` takes `modelProvider` and `modelId`, both s
 - **D2 The Mac sets, sends and switches back.** It stores the choice before it changes Rakazo, then sends, then remembers the run. It switches back when a snapshot that contains the message no longer lists the run as active. An approval in between keeps the model, because the run reads it again.
 - **D3 Nothing leaves the cloud on by accident.** The stored choice is checked at every snapshot and after a restart. A message whose fate is unknown is given two minutes, then the model is switched back. If switching back fails it is tried again at every snapshot.
 - **D4 Never silently another model.** If Rakazo refuses the model, the message is not sent. If he is already working, the picker says that a message joins the reply he is writing, and offers no cloud model. If he starts to work between the choice and Send, the message joins as well, and the message box says that the model was not used.
-- **D5 Stay.** With "Stay in the cloud until I switch back" the model is set at once and the stored choice is empty. The line has "Back to this Mac". A model chosen in Rakazo itself looks the same, because the view reports what Rakazo has.
+- **D5 Stay.** With "Stay in the cloud until I switch back" the model is set at once and the stored choice is empty. A model chosen in Rakazo itself looks the same, because the view reports what Rakazo has.
 - **D6 "This Mac" must be true.** The view offers a choice only when the account's main model is Rakazo's local one. Otherwise there is no mark and no picker.
 - **D7 Which models.** `agent-models.json` in the agent's private folder lists them as `provider/id`; without it, each connected account's own model is offered. Only connected accounts count.
 - **D8 Check-ins.** Rakazo has one model per agent, so a check-in that starts during a cloud reply uses it too. The picker's note says what leaves the Mac.
@@ -17,6 +17,7 @@ Read in Rakazo 0.41.0. `bots/update` takes `modelProvider` and `modelId`, both s
 - **D11 No button sends.** "Ask him to send it" gives him the text; his instructions and Rakazo decide what he must ask. The card says that he shows it once more.
 - **D12 Answers survive.** Each answer is a receipt, so a decided mail stays decided after a restart, as in `Waiting`.
 
+- **D14 A setting needs no bar** (the owner's request, 2026-12-26). The line warns about an exception. A lasting choice is no exception, so the box only shows a cloud where the laptop was. The setting is a sheet on his page; the picker in the box changes the same thing while a cloud model is the lasting choice, and offers nothing for one reply then. Nothing changes on the Mac.
 - **D13 The Mac's model writes the card.** In the first try with Qwen4 none of 4 cards could be used: closing brackets in the wrong order, no last line, no actions. So a complete mail card is the one worked example he has, a rule near the top asks for it, and the daemon mends a card before the phone sees it: closing brackets only, and the two known actions of this card. A card that is sound is never touched. `TextDiff` is left out of his general cards when there is no room for all.
 
 ## Component inventory
@@ -29,7 +30,7 @@ Read in Rakazo 0.41.0. `bots/update` takes `modelProvider` and `modelId`, both s
 | Mark in the message box | a leading slot in `PiComposerField`, `PiIcon`, `piClickable` |
 | Line on the message box | `Text`, `PiTextAction`, `PiDivider` in `PiComposerShell` |
 | Picker | rows in the manner of `A2uiOptionRow`, `PiSwitch`, tokens of `PiSheet` |
-| Row on his page | `PageRow` |
+| Row on his page and its sheet | `PageRow`, `PiSheet` with the heading of `DetailSheet`, the picker's own rows |
 
 New shared part: the leading slot of `PiComposerField`.
 
