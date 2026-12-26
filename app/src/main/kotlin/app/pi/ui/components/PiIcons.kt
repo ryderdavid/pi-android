@@ -88,6 +88,8 @@ import com.composables.icons.lucide.Maximize2
 import com.composables.icons.lucide.Megaphone
 import com.composables.icons.lucide.Mic
 import com.composables.icons.lucide.MicOff
+import com.composables.icons.lucide.Cloud
+import com.composables.icons.lucide.Laptop
 import com.composables.icons.lucide.Monitor
 import com.composables.icons.lucide.Minimize2
 import com.composables.icons.lucide.Minus
@@ -315,6 +317,10 @@ object PiIcons {
     val Network: ImageVector get() = Lucide.Network
     val Server: ImageVector get() = Lucide.Server
     val Monitor: ImageVector get() = Lucide.Monitor
+    /** Work that goes to somebody else's servers. */
+    val Cloud: ImageVector get() = Lucide.Cloud
+    /** Work that stays on the owner's Mac. */
+    val Laptop: ImageVector get() = Lucide.Laptop
     val Bell: ImageVector get() = Lucide.Bell
     val Memory: ImageVector get() = Lucide.Cpu
     val Phone: ImageVector get() = Lucide.Smartphone

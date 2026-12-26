@@ -63,6 +63,29 @@ internal object EverydayLogic {
     /** The day a trip opens on: today during it, otherwise its first day, or its last once it is over. */
     fun openOn(days: List<LocalDate>, today: LocalDate): Int = days.indexOf(today).takeIf { it >= 0 } ?: if (days.isNotEmpty() && today.isAfter(days.last())) days.lastIndex else 0
 
+    // ------------------------------------------------------------------ mail that needs him
+
+    const val MAX_MAILS = 8
+    data class Mail(
+        val id: String, val ask: String, val from: String?, val due: LocalDate?, val quote: String?, val quoteBy: String?, val url: String?,
+        val draft: String?, val openUrl: String?, val openLabel: String?,
+    )
+    /** Only what says what to do is shown. Two mails with one name could not be answered apart, so the later one is dropped. */
+    fun mails(items: List<JsonObject>): List<Mail> = items.filter { !it.str("ask").isNullOrBlank() }.take(MAX_MAILS).mapIndexed { i, o ->
+        fun link(key: String) = o.str(key)?.takeIf { it.startsWith("https://") }
+        Mail(o.str("id") ?: "${i + 1}", o.str("ask")!!.trim(), o.str("from"), date(o.str("due")), o.str("quote")?.trim()?.trim('"', '“', '”'), o.str("quoteBy"),
+            link("url"), o.str("draft")?.trim()?.ifEmpty { null }, link("openUrl"), o.str("openLabel"))
+    }.distinctBy { it.id }
+
+    /** The one that is open: what he picked, or else the first he has not decided. Empty: he closed it. */
+    fun openMail(mails: List<Mail>, decided: Set<String>, picked: String?): String? =
+        (picked ?: mails.firstOrNull { it.id !in decided }?.id)?.takeIf { it.isNotEmpty() && it !in decided }
+
+    enum class Due { None, Passed, Today, Tomorrow, Week, Later }
+    fun due(day: LocalDate?, today: LocalDate): Due = when (day?.let { ChronoUnit.DAYS.between(today, it) }) {
+        null -> Due.None; in Long.MIN_VALUE..-1L -> Due.Passed; 0L -> Due.Today; 1L -> Due.Tomorrow; in 2L..6L -> Due.Week; else -> Due.Later
+    }
+
     // ------------------------------------------------------------------ a day out
 
     data class Stop(val id: String, val name: String, val note: String?, val open: Int?, val close: Int?, val from: Int?, val to: Int?, val place: MapPlace) {

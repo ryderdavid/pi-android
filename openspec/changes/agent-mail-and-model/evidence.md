@@ -1,0 +1,14 @@
+# Evidence
+
+2026-12-25, on the Galaxy A35 with a debug build against `idea-lab.ts` (`LAB_AGENT=1`), unless something else is named.
+
+| What | How |
+|---|---|
+| One reply, then the Mac | `AgentLiveTest.aCloudModelAnswersOneMessage_andTheMacTheNext`; 8 daemon tests, with a restart, a lost answer, an approval, a refusal and a failed switch back |
+| Real models | A throwaway agent in the owner's Rakazo, removed afterwards: its runs were recorded with `claude-opus-5-6`, `gpt-6.2-astra` and Qwen4, and the agent was back on the Mac's model 0.1 s after each cloud reply. The first one answered a waiting question |
+| Rakazo's calls | `npm run contract`, 19 of 19 against 0.41.0 |
+| Stay, and his page | `stayingInTheCloudIsAskedForAndTakenBack_andHisPageLeadsToThePicker` |
+| Mail card | `importantMail_eachIsDecided_theDraftCanBeChanged_andItStaysDecided` |
+| Looks | Light, dark, text at 130 % and an unfolded window, compared with the board. Changes after looking: only the mail being answered stays while writing; the main button gets its own line when its words do not fit; the header stays small while the picker is open |
+
+`withoutNetwork_theListStays_andTheMapCanBeTriedAgain` fails on this phone, as it did before this change: switching Wi-Fi off brings Android's settings to the front. The daemon test "project names and pi-chat detection" reads the real `~/Code` and fails on `main` too.

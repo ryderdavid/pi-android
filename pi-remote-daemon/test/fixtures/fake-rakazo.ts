@@ -15,6 +15,8 @@ export class FakeRakazo {
   valid=true; down=false; pageSize=50; broken=new Set<string>(); dropAfterSend=false;
   /** Message times follow the clock instead of a fixed day. */
   live=false; applied:Any[]=[]
+  /** His own model, what is refused, and whether a message starts a run, which then reads the model as Rakazo does. */
+  model:{provider:string,id:string}|null=null; main={provider:'local',modelId:'Qwen4-35B'}; refusedModel=''; startOnSend=false
   /** His computer. `lease`: the owner's; `other`: somebody else holds it. */
   computer={state:'suspended',lease:null as string|null,other:false,screenPath:'/novnc/session/KIND/1766700000000.SCREENPASS/embed.html'}
   private streams=new Set<{res:ServerResponse,cursor:number}>()
@@ -73,8 +75,15 @@ export class FakeRakazo {
     const active=this.runs.filter(r=>/^(queued|running|waiting_input|waiting_takeover)$/.test(r.status))
     switch(call){
       case 'spaces/list': return ok({current:{},spaces:[{id:'space_1',bots:[{id:'bot_1',name:'Test Agent'}]}]})
-      case 'bots/get': return ok({id:'bot_1',spaceId:'space_1',name:'Test Agent',threadId:'thread_1',unread:this.unread,instructions:this.instructions,archivedAt:null,secretField:TOKEN})
+      case 'bots/get': return ok({id:'bot_1',spaceId:'space_1',name:'Test Agent',threadId:'thread_1',unread:this.unread,instructions:this.instructions,archivedAt:null,secretField:TOKEN,modelProvider:this.model?.provider??null,modelId:this.model?.id??null})
+      case 'models/role': return ok({primary:null,backups:[],deploymentPrimary:this.main})
+      case 'models/credentials': return ok([{id:'c1',provider:'anthropic',label:'Anthropic',modelId:'claude-opus-5-6'},{id:'c2',provider:'openai-codex',label:'owner@example.test',modelId:'gpt-6.2-sol'}])
+      case 'models/list': return ok([['local','Qwen4-35B','Qwen 4 (Mac Studio)'],['anthropic','claude-opus-5-6','Claude Opus 5.6'],['openai-codex','gpt-6.2-sol','GPT-6.2 Sol'],['openai-codex','gpt-6.2-astra','GPT-6.2 Astra'],['xai','grok-9','Grok 9']].map(([provider,id,label])=>({provider,id,label})))
       case 'bots/update':
+        if('modelProvider' in input){
+          if(input.modelId&&input.modelId===this.refusedModel)return refuse(400,'BAD_REQUEST')
+          this.model=input.modelId?{provider:input.modelProvider,id:input.modelId}:null; return ok({})
+        }
         if(input.expectedInstructions!==this.instructions)return refuse(409,'CONFLICT')
         this.instructions=input.instructions; return ok({})
       case 'threads/get': {
@@ -101,11 +110,13 @@ export class FakeRakazo {
       }
       case 'threads/send': {
         const known=this.nonces.get(input.clientNonce)
-        const m=known??this.text('user',input.text,this.id('run'))
+        // Like Rakazo: a message joins the run at work, or starts one that reads the model.
+        const busy=active.find(r=>r.status==='running'), run=this.startOnSend&&!known?busy??Object.assign(this.run(),{model:this.model?.id??null}):undefined
+        const m=known??this.text('user',input.text,run?.id??this.id('run'))
         this.nonces.set(input.clientNonce,m)
         // The message is saved but its answer never arrives.
         if(this.dropAfterSend){ this.dropAfterSend=false; return void res.destroy() }
-        return ok({seq:m.seq})
+        return ok({seq:m.seq,runId:m.runId})
       }
       case 'threads/stop': for(const r of active)this.end(r,'cancelled'); return ok({ok:true})
       case 'computer/status': return ok(this.computerStatus())

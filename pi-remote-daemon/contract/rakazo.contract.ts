@@ -196,6 +196,21 @@ test('older messages follow on without gaps or repeats', async () => {
   assert.equal(all.filter((m: any) => m.role === 'user' && /^note \d+$/.test(m.blocks[0].text)).length, 30)
 })
 
+test('the models of the account, and his own model is set and set back', async () => {
+  const client = new RakazoClient({ apiUrl: url, webUrl: url, spaceId, botId }, token)
+  const models = await client.models()
+  assert.ok(models.catalog.size > 0)
+  assert.deepEqual(models.accounts, [])
+  const before = await client.bot()
+  assert.deepEqual([before.modelProvider, before.modelId], [null, null])
+  await client.setModel(null)
+  await assert.rejects(client.setModel({ provider: 'anthropic', id: 'claude-opus-5-6' }), (e: any) => e.status === 400, 'no account, no model')
+  const sent = await client.send((await rakazo('threads/get', { botId })).threadId, 'contract-' + randomUUID(), 'which run is this')
+  const run = await until('run', async () => (await rakazo('threads/get', { botId })).messages.find((m: any) => m.seq === sent.seq)?.runId)
+  assert.equal(sent.runId, run)
+  await idle()
+})
+
 test('every row of the page has a value', async () => {
   await rakazo('scratchpad/create', { botId, title: 'Get a quote', notes: 'Waiting' })
   const { json } = await api('/page')
