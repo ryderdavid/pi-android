@@ -1,0 +1,147 @@
+package app.pi.ui.a2ui
+
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.pi.MainActivity
+import app.pi.protocol.AssistantText
+import app.pi.studio.chat.engineLive
+import app.pi.studio.chat.openFreshStudioSession
+import app.pi.ui.PiSessionViewModel
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * openspec draw-assistant-packages with the real packages, against `idea-lab.ts` with LAB_PACKAGES. Opt-in
+ * (`-e assistantLab yes`), paired as for `StudioMoveTest`. Opens Messages and the calendar, and sends and saves nothing.
+ */
+@RunWith(AndroidJUnit4::class)
+class AssistantPackagesLiveTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val ui get() = instrumentation.uiAutomation
+    private lateinit var vm: PiSessionViewModel
+
+    @Before fun optIn() = assumeTrue(InstrumentationRegistry.getArguments().getString("assistantLab") == "yes")
+
+    private fun <T : Any> until(what: String, seconds: Int = 45, find: () -> T?): T {
+        val end = SystemClock.elapsedRealtime() + seconds * 1000
+        while (true) {
+            runCatching(find).getOrNull()?.let { return it }
+            if (SystemClock.elapsedRealtime() >= end) shot("failed")
+            check(SystemClock.elapsedRealtime() < end) { "Timed out: $what; ${vm.state.value.transcript.map { it.toString().take(300) }}" }
+            Thread.sleep(100)
+        }
+    }
+    private fun find(node: AccessibilityNodeInfo, text: String): AccessibilityNodeInfo? =
+        if (node.isVisibleToUser && (node.text?.toString()?.contains(text) == true || node.contentDescription?.toString()?.contains(text) == true)) node
+        else (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let { find(it, text) } }
+    private fun see(text: String): AccessibilityNodeInfo? {
+        // Otherwise a node keeps the text it had when it was first read.
+        if (android.os.Build.VERSION.SDK_INT >= 34) ui.clearCache()
+        return ui.rootInActiveWindow?.let { find(it, text) }
+    }
+    private fun tap(text: String, seconds: Int = 45) {
+        val at = Rect()
+        until("$text is there", seconds) { see(text)?.also { it.getBoundsInScreen(at) }?.takeIf { at.height() > 8 } }
+        Thread.sleep(400); see(text)?.getBoundsInScreen(at)
+        ui.executeShellCommand("input tap ${at.centerX()} ${at.centerY()}").close()
+    }
+    private fun shot(name: String) {
+        Thread.sleep(900)
+        val dir = File(instrumentation.targetContext.filesDir, "assistant").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { ui.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+    private fun chat(message: String, body: () -> Unit) {
+        val scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario.onActivity { vm = ViewModelProvider(it)[PiSessionViewModel::class.java] }
+        until("attached") { vm.state.value.takeIf { it.engineLive() && it.meta.sessionId != null } }
+        see("Show Again")?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        instrumentation.runOnMainSync { vm.openFreshStudioSession("repo:pi-android"); vm.send(message) }
+        body()
+        // Another app may be in front now, and a scenario can't close what it no longer sees.
+        runCatching { scenario.close() }
+    }
+    private fun settled() = until("the answer") { vm.state.value.takeIf { !it.streaming && it.transcript.any { t -> t is AssistantText } } }
+
+    @Test fun aSpaceArrivesOpensAndKeepsWhatIsTicked() = chat("stars") {
+        tap("Open", 90)
+        assertFalse("the tag is replaced in the live chat", vm.state.value.transcript.any { it is AssistantText && "[[space:" in it.text })
+        until("the page") { see("Orion Nebula") }
+        Thread.sleep(1500)
+        tap("Orion Nebula")
+        until("it is saved") { see("Saved on your Mac") }
+        shot("space-open")
+        tap("Close")
+        until("the card again") { see("Stargazing with Sam") }
+        shot("space-card")
+        // The card is from before the tick; the page shows the present data.
+        tap("Open")
+        assertTrue(until("still ticked") { see("1 of 3 seen") }.isVisibleToUser)
+    }
+
+    /** For looking at a space made elsewhere: `-e space <id>`, copied into the lab's agent/spaces before. */
+    @Test fun showASpace() {
+        val id = InstrumentationRegistry.getArguments().getString("space"); assumeTrue(id != null)
+        chat("show $id") {
+            until("the card") { see("Open") }; Thread.sleep(3000); shot("$id-card")
+            tap("Open"); Thread.sleep(5000); shot("$id-1")
+            for (n in 2..3) { ui.executeShellCommand("input swipe 540 1700 540 600 500").close(); Thread.sleep(1500); shot("$id-$n") }
+        }
+    }
+
+    @Test fun aTextOpensFilledInAndIsNotSent() = chat("maya") {
+        tap("Open in Messages")
+        until("his own app") { ui.rootInActiveWindow?.takeIf { it.packageName != instrumentation.targetContext.packageName } }
+        until("with the text", 20) { see("Could you let him in?") }
+        shot("text-messages")
+        ui.executeShellCommand("am start -n ${instrumentation.targetContext.packageName}/${MainActivity::class.java.name}").close()
+        until("the question") { see("Did you send it?") }
+        shot("text-back")
+        tap("Don’t send")
+        until("dropped") { see("You decided not to send it") }
+        assertEquals("no turn was started", 1, vm.state.value.transcript.count { it is app.pi.protocol.UserMessage })
+    }
+
+    @Test fun anInvitationOpensInTheCalendar() = chat("calendar") {
+        settled(); shot("invite-card")
+        tap("Open in Calendar")
+        until("his own app") { ui.rootInActiveWindow?.takeIf { it.packageName != instrumentation.targetContext.packageName } }
+        Thread.sleep(3000); shot("invite-calendar")
+    }
+
+    @Test fun aQuietCheckStaysOutOfTheChat() = chat("train") {
+        until("the card", 90) { see("Watching for you") }
+        settled(); shot("watch-new")
+        until("a check ran", 150) { see("Checked 2 times") }
+        Thread.sleep(2500)
+        assertTrue("it is in the session", vm.state.value.transcript.any { it is AssistantText && "Nothing changed at the station" in it.text })
+        assertEquals("and not in the chat", null, see("Nothing changed at the station"))
+        shot("watch-quiet")
+        tap("Stop watching")
+        assertTrue(until("ended") { see("No longer watching") }.isVisibleToUser)
+    }
+
+    @Test fun aLowerPriceIsTold() = chat("cheaper") {
+        until("the news", 200) { see("Lowest so far") }
+        settled(); shot("watch-fell")
+        tap("Show me how to book")
+        assertTrue("routine.offer" in until("it is a request") { vm.state.value.transcript.firstOrNull { "routine.offer" in it.toString() } }.toString())
+    }
+
+    @Test fun choicesHavePictures() = chat("rainy") {
+        until("the choice", 90) { see("Field Museum") }
+        settled(); Thread.sleep(4000); shot("picks")
+        assertEquals("loaded by themselves", null, see("Tap to load image"))
+    }
+}

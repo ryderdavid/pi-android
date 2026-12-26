@@ -140,7 +140,8 @@ private fun A2Watching(scope: A2uiComponentScope, modifier: Modifier) {
                     val looks = v.looks.filter { it.value != null }
                     val at = looks.last().at.atZone(zone).toLocalDate()
                     PiStepHistory(
-                        v.values, if (active) v.left.coerceAtMost(60) else 0, { A2uiWatching.amount(it, v.unit) }, dayName(looks.first().at),
+                        v.values, // What has happened needs more room than what is left.
+                        if (active) v.left.coerceAtMost(maxOf(11, v.values.size * 3)) else 0, { A2uiWatching.amount(it, v.unit) }, dayName(looks.first().at),
                         if (at == LocalDate.now()) tr("今天", "today") else dayName(looks.last().at), v.until?.let(::dayName), if (v.best) palette.success else palette.accent,
                         looks.joinToString { "${dayName(it.at)} ${A2uiWatching.amount(it.value!!, v.unit)}" },
                     )
@@ -161,6 +162,7 @@ private fun A2Watching(scope: A2uiComponentScope, modifier: Modifier) {
             val seen = v.looks.size
             val line = when {
                 !active || v.next == null -> tr("看过 $seen 次", if (seen == 1) "Checked once" else "Checked $seen times")
+                v.left > 60 -> tr("看过 $seen 次。下次：${whenText(v.next)}。这个会话在 Mac 上开着时才会看。", "Checked ${if (seen == 1) "once" else "$seen times"}. Next check ${whenText(v.next)}, while this chat is open on your Mac.")
                 else -> tr("看过 $seen 次，还有 ${v.left} 次。下次：${whenText(v.next)}。这个会话在 Mac 上开着时才会看。", "Checked ${if (seen == 1) "once" else "$seen times"}, ${v.left} to go. Next check ${whenText(v.next)}, while this chat is open on your Mac.")
             }
             Text(line, Modifier.fillMaxWidth(), style = PiType.caption, color = palette.muted, textAlign = TextAlign.Center)

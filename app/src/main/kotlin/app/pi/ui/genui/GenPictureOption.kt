@@ -42,7 +42,7 @@ internal fun GenPictureOption(label: String, detail: String?, fact: String?, ima
             .then(selection).padding(start = if (image == null) PiSpacing.cardPadding else 6.dp, end = PiSpacing.cardPadding, top = 6.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding), verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (image != null) A2uiRemoteImage(image, null, A2uiOutbound.autoLoads(image, toolUrls()), compact = true, Modifier.size(84.dp).clip(PiShapes.cardInner))
+        if (image != null) A2uiRemoteImage(image, null, A2uiOutbound.autoLoads(image, toolUrls()), compact = true, Modifier.size(84.dp).clip(PiShapes.cardInner), quiet = true)
         Column(Modifier.weight(1f)) {
             Text(label, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), color = palette.text)
             if (!detail.isNullOrBlank()) Text(detail, style = PiType.caption, color = palette.muted)

@@ -252,7 +252,7 @@ fun ToolCallBlock(
                             collapsedLimit = 2,
                             expandHint = { hidden -> tr("还有 $hidden 行，点击展开", "$hidden more lines, tap to expand") },
                         )
-                        ToolImages(item.images, onImageClick)
+                        if (expanded || !item.imagesForAgent) ToolImages(item.images, onImageClick)
                         mediaOutputFile?.let { file ->
                             PiInlineMediaCard(file = file)
                         }
@@ -517,7 +517,7 @@ fun ToolCallBlock(
                 // F16: the images a tool returned, after the body and before the footer —
                 // position, tap handling and the whole pi argument are [ToolImages]' own
                 // KDoc (one place, because every tool card paints them now).
-                ToolImages(item.images, onImageClick)
+                if (expanded || !item.imagesForAgent) ToolImages(item.images, onImageClick)
                 mediaOutputFile?.let { file ->
                     PiInlineMediaCard(file = file)
                 }

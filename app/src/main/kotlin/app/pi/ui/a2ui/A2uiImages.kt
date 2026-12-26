@@ -127,11 +127,15 @@ internal fun A2uiRemoteImage(
     autoLoad: Boolean,
     compact: Boolean,
     modifier: Modifier,
+    /** In a row that is itself tapped: one that doesn't come leaves its place empty instead of asking for a tap. */
+    quiet: Boolean = false,
 ) {
     val palette = PiTheme.palette
     var requested by rememberSaveable(url) { mutableStateOf(autoLoad) }
     var image by remember(url) { mutableStateOf(A2uiImageCache.get(url)) }
     var failed by remember(url) { mutableStateOf(false) }
+    // Where an address came from can be known a moment after the row is drawn.
+    LaunchedEffect(url, autoLoad) { if (autoLoad) requested = true }
     LaunchedEffect(url, requested) {
         if (requested && image == null) {
             image = A2uiImageCache.load(url)
@@ -150,6 +154,7 @@ internal fun A2uiRemoteImage(
             val phase = rememberPiShimmerPhase()
             PiSkeletonBlock(modifier, PiShapes.cardInner, phase)
         }
+        quiet && autoLoad -> Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh))
         else -> {
             val host = A2uiOutbound.host(url)
             val label = tr("点按加载图片", "Tap to load image")

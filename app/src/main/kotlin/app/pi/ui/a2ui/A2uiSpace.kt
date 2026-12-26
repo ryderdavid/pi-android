@@ -95,7 +95,7 @@ internal object A2uiSpace {
     fun document(id: String, html: String, data: JsonElement, colors: CanvasColors): String =
         "<!DOCTYPE html><html><head><meta http-equiv=\"Content-Security-Policy\" content=\"$CSP\">" +
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">" +
-            "<style>:root{color-scheme:${if (colors.dark) "dark" else "light"}}html,body{margin:0;background:${colors.background};color:${colors.text};font-family:system-ui,sans-serif;-webkit-text-size-adjust:100%}</style>" +
+            "<style>:root{color-scheme:${if (colors.dark) "dark" else "light"}}html{color:${colors.text};font-family:system-ui,sans-serif;-webkit-text-size-adjust:100%}body{margin:0;background:${colors.background}}</style>" +
             "<script>(()=>{const copy=v=>JSON.parse(JSON.stringify(v));" +
             "const at=(l,k)=>k.startsWith('id=')?l.findIndex(v=>String(v&&v.id)===k.slice(3)):+k;" +
             "const one=o=>{if(o.path===''){S.data=copy(o.value);return}const k=o.path.slice(1).split('/').map(p=>p.replace(/~1/g,'/').replace(/~0/g,'~')),z=k.pop();let n=S.data;for(const p of k)n=Array.isArray(n)?n[at(n,p)]:n[p];" +

@@ -10,6 +10,7 @@
 // For setting up a brief (openspec fix-openspec-brief-handoff): "brief" → a complete plan for `reader` whose change name is too long and whose repository is a path, "partial" → a plan with gaps. LAB_OPENSPEC=<command> replaces the OpenSpec command that checks the result.
 // In the side chat (openspec btw-side-chat): "pin" → pins an idea, "slow" → an answer after 12 s, "look" → reads a file first, anything else → a plain answer.
 // LAB_GOAL=<pi-goal-loop folder> loads that extension and gives the model a price (openspec goal-card): the first check of a goal finds it unmet, the second met; a goal that says "needs me" pauses until the owner replies. The saved chat "A long run" has a goal set 400 messages back.
+// LAB_PACKAGES=<pi-studio-extensions/packages> loads the assistant packages (openspec draw-assistant-packages; needs the network for its pictures): "stars" → an app with a cover, "maya" → a text for the owner to send, "calendar" → an invitation, "train" → a watch with a picture whose first check comes after LAB_SOON seconds (default 15) and finds nothing new, "cheaper" → one that finds a lower price, "rainy" → a choice with pictures, "show <id>" → a space that is already in the lab's agent/spaces.
 // LAB_AGENT=1 adds the owner's agent with a control port on [port]+1 (agent-lab.ts, openspec add-agent-chat); LAB_AGENT_ARTWORK=<folder> gives him a character.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -134,6 +135,57 @@ const SCRIPTS: Record<string, { calls: { name: string, arguments: string }[], an
   share: { calls: [call('bash', { command: 'cat openspec/changes/share-sheet/tasks.md' })], answer: 'One task is left, but its issue is already closed.' },
   stay: { calls: [], answer: `I would take Casa do Largo. It is the quietest of the three.\n\n${fence}a2ui\n${JSON.stringify(stay)}\n${fence}\n\nPátio da Bica is closer in, but its street has bars open late.` },
 }
+// ---------------------------------------------------------------- the assistant packages
+/** What the tools have said so far, oldest first. */
+const toolTexts = (messages: any[]) => messages.filter(m => m.role === 'tool').map(m => typeof m.content === 'string' ? m.content : (m.content ?? []).map((c: any) => c.text ?? '').join('\n')).join('\n')
+/** The first picture found for [what], as a file of a page and as an address. */
+const found = (messages: any[], what: string) => {
+  const m = new RegExp(`pictures/(${what}-[0-9a-f]{4}\\.jpg)[^\\n]*url: (\\S+)`).exec(toolTexts(messages))
+  return { file: m?.[1] ?? 'missing.jpg', url: m?.[2] ?? '' }
+}
+const STARS = `<style>body{background:#07090f;color:#f1e9da;font-size:17px}main{padding:16px}h1{font-size:34px;margin:0 0 12px}.r{display:flex;gap:14px;align-items:center;min-height:88px}.r img{width:80px;height:80px;border-radius:18px;object-fit:cover}.r b{flex:1;font-size:19px}.r i{width:32px;height:32px;border-radius:50%;border:2px solid #7d7a75}.on i{background:#f0b660}</style><main id="m"></main><script>
+const draw=()=>{const d=pi.space.data;m.innerHTML='<h1>'+(d.list.every(t=>t.seen)?'All seen.':'Start with '+d.list.find(t=>!t.seen).name)+'</h1><p>'+d.list.filter(t=>t.seen).length+' of 3 seen</p>'+d.list.map((t,i)=>'<div class="r '+(t.seen?'on':'')+'" role="checkbox" aria-checked="'+t.seen+'" aria-label="'+t.name+'" onclick="tick('+i+')"><img src="'+t.picture+'"><b>'+t.name+'</b><i></i></div>').join('')};
+const tick=i=>{pi.space.save([{op:'set',path:'/list/id='+pi.space.data.list[i].id+'/seen',value:!pi.space.data.list[i].seen}]);draw()};draw()</script>`
+const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
+const PACKAGES: Record<string, { calls: ((messages: any[]) => { name: string, arguments: string })[], answer: string }> = {
+  stars: { calls: [
+    () => call('space', { action: 'guide' }),
+    () => call('space', { action: 'picture', find: ['Saturn planet', 'Orion Nebula', 'Pleiades star cluster'] }),
+    m => { const [a, b, c] = ['saturn-planet', 'orion-nebula', 'pleiades-star-cluster'].map(w => found(m, w).file); return call('space', { action: 'create', title: 'Stargazing with Sam', summary: 'Three things to look at tonight', html: STARS,
+      data: { list: [['saturn', 'Saturn', a], ['orion', 'Orion Nebula', b], ['sisters', 'The Seven Sisters', c]].map(([id, name, f]) => ({ id, name, seen: false, picture: 'pictures/' + f })) },
+      cover: { picture: a, round: true, color: '#07090F', over: 'First, at 6:00', title: 'Saturn', under: 'South, nearly six fists up', more: [b, c], note: 'Then two more' } }) },
+  ], answer: '**Yes. Start with Saturn at 6:00.** No cloud is forecast.\n\n[[space:ID]]' },
+  maya: { calls: [() => call('outbox', { action: 'draft', channel: 'text', to: ['+1 555 010 2030'], name: 'Maya', body: 'Hi Maya, the plumber comes on Friday between 8 and 10. Could you let him in?' })], answer: 'Here it is. Messages opens with this filled in, and you send it there.\n\nCARD' },
+  calendar: { calls: [() => call('outbox', { action: 'draft', channel: 'invite', to: ['maya@home.example'], name: 'Maya', subject: 'Plumber, kitchen tap', body: '', place: 'Home', start: day(3) + 'T08:00:00-07:00', end: day(3) + 'T10:00:00-07:00', around: [{ title: 'Call with the school', start: day(3) + 'T10:30:00-07:00', end: day(3) + 'T11:15:00-07:00' }] })], answer: 'The morning is free until 10:30.\n\nCARD' },
+  ...Object.fromEntries((['train', 'cheaper'] as const).map(word => [word, { calls: [
+    () => call('space', { action: 'picture', find: ['Grand Canyon Railway'] }),
+    (m: any[]) => call('routine', { action: 'create', title: word === 'train' ? 'Quiet train' : 'Falling train', about: 'Train to the canyon, March 20, all three of you', instruction: 'Look up the price', when: 'every 15 minutes', until: day(5), value: 267, unit: '$', better: 'lower', detail: 'Coach, $89 each', picture: found(m, 'grand-canyon-railway').url }),
+  ], answer: '**I will check until ' + day(5) + '** and tell you only when the price changes.' }])),
+  rainy: { calls: [() => call('space', { action: 'picture', find: ['Field Museum Chicago', 'Shedd Aquarium'] })], answer: 'PICKS' },
+}
+/** The answer of the packages' part, and what a due check does. */
+function assistant(messages: any[]): { call?: { name: string, arguments: string }, answer: string } | undefined {
+  if (!process.env.LAB_PACKAGES) return undefined
+  const at = messages.findLastIndex(m => m.role === 'user'), said = JSON.stringify(messages[at]?.content ?? ''), after = messages.slice(at + 1)
+  const ran = after.filter(m => m.role === 'tool').length
+  const due = /Routine \\"(\w+) train\\" \((r-[0-9a-f]+)\) is due/.exec(said)
+  if (due) {
+    const falls = due[1] === 'Falling'
+    if (!ran) return { answer: '', call: call('routine', { action: 'result', id: due[2], changed: falls, summary: falls ? 'Down to $213' : 'Still $267', value: falls ? 213 : 267, detail: falls ? 'Coach, $71 each' : 'Coach, $89 each', ...(falls ? { offer: 'Show me how to book' } : {}) }) }
+    return { answer: falls ? '**The train is $54 cheaper: $213 for all three.**' : 'Nothing changed at the station.' }
+  }
+  if (said.toLowerCase().includes('a2ui')) return undefined
+  const shown = /show ([a-z0-9-]+-[0-9a-f]{4})/.exec(said)
+  if (shown) return { answer: `Here it is.\n\n[[space:${shown[1]}]]` }
+  const word = Object.keys(PACKAGES).find(w => said.toLowerCase().includes(w))
+  if (!word) return undefined
+  const script = PACKAGES[word], texts = toolTexts(after)
+  if (ran < script.calls.length) return { answer: '', call: script.calls[ran](after) }
+  const picks = () => `**Go and see the dinosaurs.**\n\n${card({ type: 'choice', title: 'What shall I plan?', options: [
+    { label: 'Field Museum', detail: 'A whole hall of fossils', fact: 'All indoors', image: found(after, 'field-museum-chicago').url }, { label: 'Shedd Aquarium', detail: 'Belugas, sharks and a touch pool', fact: 'A short walk away', image: found(after, 'shedd-aquarium').url }] })}`
+  return { answer: script.answer.replace('PICKS', picks).replace('ID', /Made (\S+)\./.exec(texts)?.[1] ?? 'none').replace('CARD', () => /```a2ui\n[\s\S]*?\n```/.exec(texts)?.[0] ?? 'no card') }
+}
+
 /** The script the last owner message names, and how many of its calls have run. */
 function scripted(messages: any[]) {
   const at = messages.findLastIndex(m => m.role === 'user')
@@ -192,12 +244,13 @@ const model = createServer((req, res) => {
     if (side?.waitMs) await new Promise(done => setTimeout(done, side.waitMs))
     const goal = side ? undefined : goalRun(body)
     if (goal && !goal.call) await new Promise(done => setTimeout(done, 3000))
-    const script = side || goal ? undefined : scripted(body.messages ?? [])
-    const content = goal ? goal.text : side ? side.text ?? '' : script?.answer ?? answer(body)
+    const helped = side || goal ? undefined : assistant(body.messages ?? [])
+    const script = side || goal || helped ? undefined : scripted(body.messages ?? [])
+    const content = helped ? helped.answer : goal ? goal.text : side ? side.text ?? '' : script?.answer ?? answer(body)
     const last = body.messages?.at(-1)
     if (script?.waits) await new Promise(done => setTimeout(done, script.waits![script.ran] ?? 0))
     const asks = (word: string) => last?.role === 'user' && JSON.stringify(last.content).toLowerCase().includes(word)
-    const call = goal ? goal.call : side ? side.call : script ? script.calls[script.ran]
+    const call = helped ? helped.call : goal ? goal.call : side ? side.call : script ? script.calls[script.ran]
       : asks('archive') ? { name: 'archive_chat', arguments: '{}' }
       : asks('sleep') ? { name: 'bash', arguments: JSON.stringify({ command: 'sleep 40; echo slept' }) } : undefined
     res.writeHead(200, { 'content-type': 'text/event-stream' })
@@ -231,6 +284,20 @@ await writeFile(join(agentDir, 'extensions', 'slow-new.ts'), `export default (pi
   if (event.reason === 'new' && JSON.stringify(ctx.sessionManager.getEntries()).includes('slow')) await new Promise(done => setTimeout(done, 6000))
 })
 `)
+if (process.env.LAB_PACKAGES) {
+  for (const name of ['pi-spaces', 'pi-outbox', 'pi-routines', 'pi-feed', 'pi-activity']) await writeFile(join(agentDir, 'extensions', name + '.ts'), `export { default } from ${JSON.stringify(join(process.env.LAB_PACKAGES, name, 'extensions', 'index.ts'))}\n`)
+  // The shortest interval is 15 minutes; the lab brings the first check forward.
+  const file = join(agentDir, 'routines', 'routines.json'), soon = Number(process.env.LAB_SOON ?? 15) * 1000, moved = new Set<string>()
+  setInterval(async () => {
+    try {
+      const all = JSON.parse(await readFile(file, 'utf8'))
+      const fresh = all.filter((r: any) => r.next && !moved.has(r.id))
+      if (!fresh.length) return
+      for (const r of fresh) { moved.add(r.id); r.next = new Date(Date.now() + soon).toISOString() }
+      await writeFile(file, JSON.stringify(all))
+    } catch {}
+  }, 500).unref()
+}
 const config = schema.parse({ codeRoot: code, agentDir, knowledgeRoot: join(root, 'knowledge'), attachmentsRoot: join(root, 'attachments'), port, watchedProjects: [], adoptSessions: false, bearerToken: randomBytes(32).toString('hex'), ...(process.env.LAB_OPENSPEC ? { openspecCli: process.env.LAB_OPENSPEC } : {}) })
 // One "For you" briefing, which opens in Scratch.
 await new Heartbeat(config).publish('repo', 'lab-briefing', 'reader: search proposal changed', 'The offline search proposal gained two tasks.', join(code, 'reader'), 'What changed in the reader search proposal?')

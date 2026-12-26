@@ -249,7 +249,7 @@ object ActivityGroupProjector {
                         totalAdded += paired.added
                         totalRemoved += paired.removed
                     }
-                    if (item.images.isNotEmpty()) {
+                    if (item.images.isNotEmpty() && !item.imagesForAgent) {
                         images.addAll(item.images)
                     }
                     when (item.status) {

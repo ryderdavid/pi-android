@@ -130,6 +130,12 @@ data class ToolCall(
     val images: List<PiImage> = emptyList(),
 ) : TranscriptItem {
     /**
+     * The tool says that its images are for the agent to look at, such as candidates for a page (`pi-spaces`). They
+     * show only when the owner unfolds the step (openspec draw-assistant-packages D9).
+     */
+    val imagesForAgent: Boolean get() = (details as? JsonObject)?.str("imagesFor") == "agent"
+
+    /**
      * The duration the card's footer shows.
      *
      * **pi 1.1.0 的口径，照搬**（`core/tools/renderers/bash.ts:99-110`）：记录下来的
