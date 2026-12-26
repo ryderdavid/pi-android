@@ -366,12 +366,7 @@ internal fun ChatTransientPalettes(
                 commands = paletteCommands,
                 query = paletteQuery,
                 onPick = { command ->
-                    val shouldPrefill = when (command.source) {
-                        app.pi.ui.chat.PiCommandSource.Builtin ->
-                            app.pi.ui.chat.CLIENT_BUILTINS[command.name]?.prefillOnTap == true
-                        else -> command.argumentHint != null || command.completes
-                    }
-                    if (shouldPrefill) {
+                    if (app.pi.ui.chat.takesArguments(command)) {
                         onDraft("${command.invocation} ")
                     } else {
                         onDraft("")

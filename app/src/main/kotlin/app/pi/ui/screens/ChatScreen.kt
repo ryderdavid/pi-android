@@ -303,9 +303,20 @@ internal fun ChatBody(
     var attachments by session.composerDraft.attachments
     var stagedFiles by session.composerDraft.files
     var processingAttachments by remember { mutableIntStateOf(0) }
-    var draftSelection by remember(state.workspace.revision) { mutableStateOf(TextRange(draft.length)) }
-    var selectionRev by remember(state.workspace.revision) { mutableIntStateOf(0) }
-    var historyIndex by remember(state.workspace.revision) { mutableIntStateOf(-1) }
+    // One cursor for the life of the screen: the callbacks below are remembered once, and a state made anew
+    // for each workspace left them moving a cursor nobody saw (openspec composer-slash-key D1).
+    var draftSelection by remember { mutableStateOf(TextRange(draft.length)) }
+    var selectionRev by remember { mutableIntStateOf(0) }
+    var historyIndex by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(state.workspace.revision) {
+        draftSelection = TextRange(draft.length)
+        selectionRev += 1
+        historyIndex = -1
+    }
+    var commandPickerOpen by remember { mutableStateOf(false) }
+    var composerFocusRev by remember { mutableIntStateOf(0) }
+    var composerTakesKeys by remember { mutableStateOf(false) }
+    LaunchedEffect(composerFocusRev) { if (composerTakesKeys) { delay(1_000); composerTakesKeys = false } }
     var promptHistoryOpen by remember { mutableStateOf(false) }
     var composerFolded by remember { mutableStateOf(false) }
 
@@ -467,7 +478,8 @@ internal fun ChatBody(
             hadImeVisible = true
         } else if (hadImeVisible) {
             hadImeVisible = false
-            focus.clearFocus(force = true)
+            // Not while the keyboard goes from the command picker back to the message box.
+            if (!composerTakesKeys) focus.clearFocus(force = true)
         }
     }
     val dismissKeys: () -> Unit = {
@@ -2323,15 +2335,8 @@ internal fun ChatBody(
                     }
                     val stableOnOpenPalette = remember {
                         {
-                            val d = latestDraftRef.value
-                            historyIndex = -1
-                            setDraftWithCursor(
-                                when (d.trim()) {
-                                    "" -> "/"
-                                    "/" -> ""
-                                    else -> if (d.trimStart().startsWith("/")) d else "/$d"
-                                },
-                            )
+                            latestDismissKeys.value()
+                            commandPickerOpen = true
                         }
                     }
                     val stableOnOpenBash = remember {
@@ -2366,11 +2371,8 @@ internal fun ChatBody(
                             if (latestMentionPrefixRef.value == null) {
                                 val d = latestDraftRef.value
                                 val sel = latestDraftSelRef.value
-                                val start = sel.min.coerceIn(0, d.length)
-                                val end = sel.max.coerceIn(start, d.length)
-                                val next = d.substring(0, start) + "@" + d.substring(end)
                                 historyIndex = -1
-                                setDraftWithCursor(next, start + 1)
+                                app.pi.ui.chat.typeAt(d, sel.start, sel.end, "@").let { setDraftWithCursor(it.text, it.cursor) }
                             }
                         }
                     }
@@ -2621,6 +2623,7 @@ internal fun ChatBody(
                         onCycleModel = stableOnCycleModel,
                         onDraftChange = stableOnDraftChange,
                         selection = draftSelection,
+                        focusRevision = composerFocusRev,
                         selectionRevision = selectionRev,
                         onSelectionChange = stableOnSelectionChange,
                         thinkingLevel = state.meta.thinkingLevel,
@@ -2760,6 +2763,25 @@ internal fun ChatBody(
                 }
             },
             onDismiss = { attachmentSheetOpen = false },
+        )
+    }
+
+    if (commandPickerOpen) {
+        app.pi.ui.chat.CommandPickerSheet(
+            commands = if (state.commandsLoaded || state.commands.isNotEmpty()) state.commands else app.pi.ui.chat.builtinRows(emptyList()),
+            onPick = { command ->
+                commandPickerOpen = false
+                val typed = app.pi.ui.chat.typedByPicking(command, draft, draftSelection.start, draftSelection.end)
+                if (typed == null) {
+                    pick(command, "")
+                } else {
+                    historyIndex = -1
+                    setDraftWithCursor(typed.text, typed.cursor)
+                    composerTakesKeys = true
+                    composerFocusRev += 1
+                }
+            },
+            onDismiss = { commandPickerOpen = false },
         )
     }
 

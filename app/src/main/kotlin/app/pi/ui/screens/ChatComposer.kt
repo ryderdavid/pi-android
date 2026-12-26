@@ -84,6 +84,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pi.i18n.tr
@@ -119,6 +120,7 @@ import app.pi.ui.theme.contrastOn
 import java.util.Locale
 import androidx.compose.ui.platform.LocalView
 import app.pi.ui.components.PiTactile
+import kotlinx.coroutines.flow.first
 
 private const val COMPOSER_BORDER_MS = 160
 private const val COMPOSER_FADE_MS = 160
@@ -172,6 +174,8 @@ internal fun Composer(
     onQuickInteractExtension: (() -> Unit)? = null,
     selection: TextRange = TextRange(draft.length),
     selectionRevision: Int = 0,
+    /** Counts up when the message box should take the keyboard, after another window had it. */
+    focusRevision: Int = 0,
     onSelectionChange: (TextRange) -> Unit = {},
     onTerminalInputKey: ((String) -> Unit)? = null,
     onTerminalInputText: ((data: String, onResult: (consumed: Boolean, rewritten: String) -> Unit) -> Unit)? = null,
@@ -218,6 +222,13 @@ internal fun Composer(
     val isDark = PiTheme.isDark
     val bashTone = if (isBash) palette.bashMode else null
     val textFocusRequester = remember { FocusRequester() }
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current
+    LaunchedEffect(focusRevision) {
+        if (focusRevision == 0) return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow { window.isWindowFocused }.first { it }
+        runCatching { textFocusRequester.requestFocus() }
+        keyboardController?.show()
+    }
     var focusAfterExpand by remember { mutableStateOf(false) }
     PiComposerShell(focused = focused, busy = streaming, tone = bashTone) {
         AnimatedContent(
@@ -670,13 +681,7 @@ internal fun Composer(
         ) {
             // 流式输入草稿时保留 @ 与附件键（支持引导/后续消息直接带图和文件），仅折叠 / 与 ! 防止 360dp 窄屏裁切。
             if (!showDeliveryPills) {
-                ComposerQuickKey(
-                    label = "/",
-                    contentDescription = tr("命令面板", "Command palette"),
-                    active = draft.trimStart().startsWith("/"),
-                    activeColor = palette.accent,
-                    onClick = onOpenPalette,
-                )
+                ComposerCommandsPill(onClick = onOpenPalette)
             }
             ComposerQuickKey(
                 label = "@",
@@ -1128,13 +1133,23 @@ private fun ComposerExtensionChip(
  */
 @Composable
 private fun ComposerSidePill(lit: Boolean, onClick: () -> Unit) {
-    val palette = PiTheme.palette
     val label = if (lit) tr("旁聊，有新回答", "Side chat, new answer") else tr("旁聊", "Side chat")
+    ComposerWordPill("/btw", label, if (lit) "composer-side-lit" else "composer-side", lit, onClick = onClick)
+}
+
+/** Opens every command in a picker that covers the message box (openspec composer-slash-key). */
+@Composable
+private fun ComposerCommandsPill(onClick: () -> Unit) =
+    ComposerWordPill(tr("/ 命令", "/ Commands"), tr("所有命令", "All commands"), "composer-commands", lit = false, minHeight = 32.dp, onClick = onClick)
+
+@Composable
+private fun ComposerWordPill(text: String, label: String, tag: String, lit: Boolean, minHeight: Dp = 28.dp, onClick: () -> Unit) {
+    val palette = PiTheme.palette
     val fill = if (lit) palette.accent else lerp(palette.pageBg, palette.cardBg, 0.35f)
     val ink = if (lit) palette.contrastOn(palette.accent) else palette.text
     Row(
         modifier = Modifier
-            .heightIn(min = 28.dp)
+            .heightIn(min = minHeight)
             .piSurface(
                 depth = PiDepth.Flat,
                 shape = PiShapes.chip,
@@ -1144,13 +1159,13 @@ private fun ComposerSidePill(lit: Boolean, onClick: () -> Unit) {
             )
             .piClickable(role = Role.Button, pressedScale = PiMotion.pressScale, onClick = onClick)
             .semantics { contentDescription = label }
-            .testTag(if (lit) "composer-side-lit" else "composer-side")
+            .testTag(tag)
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (lit) Box(Modifier.size(6.5.dp).clip(CircleShape).background(ink))
-        Text(text = "/btw", style = PiType.monoSmall.copy(fontWeight = if (lit) FontWeight.SemiBold else FontWeight.Medium), color = ink, maxLines = 1)
+        Text(text = text, style = PiType.monoSmall.copy(fontWeight = if (lit) FontWeight.SemiBold else FontWeight.Medium), color = ink, maxLines = 1)
     }
 }
 

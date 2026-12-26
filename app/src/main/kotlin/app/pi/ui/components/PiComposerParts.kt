@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -359,6 +360,8 @@ internal fun PiComposerField(
     maxLines: Int = 7,
     onFocus: (Boolean) -> Unit = {},
     enabled: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
     /** A round control before the text, as tall as [button]. */
     leading: (@Composable () -> Unit)? = null,
     button: @Composable () -> Unit,
@@ -379,7 +382,8 @@ internal fun PiComposerField(
             textStyle = style,
             maxLines = maxLines,
             cursorBrush = SolidColor(PiTheme.palette.accent),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
             onTextLayout = { lines = it.lineCount },
             decorationBox = { inner ->
                 Box(Modifier.heightIn(min = PiSpacing.composerSendSize).padding(vertical = 8.dp), contentAlignment = Alignment.CenterStart) {

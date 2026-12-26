@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -64,29 +67,35 @@ fun SlashPalette(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            LazyColumn(
-                modifier = Modifier
-                    .heightIn(max = SLASH_PALETTE_MAX_HEIGHT)
-                    .padding(vertical = 4.dp),
-            ) {
-                var previous: PiCommandSource? = null
-                matches.forEachIndexed { idx, command ->
-                    if (command.source != previous) {
-                        val group = command.source
-                        val count = matches.count { it.source == group }
-                        val isFirstGroup = previous == null
-                        item(key = "group:${group.name}", contentType = "group_hdr") {
-                            SlashPaletteGroupHeader(group, count, showTopDivider = !isFirstGroup)
-                        }
-                        previous = group
-                    }
-                    item(key = "${command.source.name}:${command.name}:$idx", contentType = "command_row") {
-                        SlashPaletteRow(
-                            command = command,
-                            onClick = { onPick(command) },
-                        )
-                    }
+            SlashCommandList(matches, onPick, Modifier.heightIn(max = SLASH_PALETTE_MAX_HEIGHT).padding(vertical = 4.dp))
+        }
+    }
+}
+
+/** The commands in their groups. [closest] is marked: it is the one Enter takes. */
+@Composable
+internal fun SlashCommandList(
+    matches: List<PiSlashCommand>,
+    onPick: (PiSlashCommand) -> Unit,
+    modifier: Modifier = Modifier,
+    state: LazyListState = rememberLazyListState(),
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    closest: PiSlashCommand? = null,
+) {
+    LazyColumn(modifier = modifier, state = state, verticalArrangement = verticalArrangement) {
+        var previous: PiCommandSource? = null
+        matches.forEachIndexed { idx, command ->
+            if (command.source != previous) {
+                val group = command.source
+                val count = matches.count { it.source == group }
+                val isFirstGroup = previous == null
+                item(key = "group:${group.name}", contentType = "group_hdr") {
+                    SlashPaletteGroupHeader(group, count, showTopDivider = !isFirstGroup)
                 }
+                previous = group
+            }
+            item(key = "${command.source.name}:${command.name}:$idx", contentType = "command_row") {
+                SlashPaletteRow(command = command, marked = command === closest, onClick = { onPick(command) })
             }
         }
     }
@@ -138,10 +147,11 @@ private fun SlashPaletteGroupHeader(source: PiCommandSource, count: Int, showTop
  * 第二行是精炼说明。
  */
 @Composable
-private fun SlashPaletteRow(command: PiSlashCommand, onClick: () -> Unit) {
+private fun SlashPaletteRow(command: PiSlashCommand, marked: Boolean, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .background(if (marked) PiTheme.palette.accent.copy(alpha = 0.10f) else Color.Transparent)
             .piClickable(
                 role = Role.Button,
                 pressedScale = PiMotion.pressScaleSubtle,

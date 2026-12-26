@@ -220,9 +220,9 @@ await writeFile(join(scratch, '.pi', 'settings.json'), JSON.stringify({ defaultP
 // A conversation that says "slow" takes six seconds to give way to a new session (FreshChatLiveTest).
 await mkdir(join(agentDir, 'extensions'), { recursive: true })
 // Two statuses for the strip below the composer: one worth showing, and the healthy Beads one, which is left out.
-await writeFile(join(agentDir, 'extensions', 'statuses.ts'), `export default (pi: any) => pi.on('session_start', async (_event: any, ctx: any) => {
+await writeFile(join(agentDir, 'extensions', 'statuses.ts'), `export default (pi: any) => { pi.registerCommand('btw-lab', { description: 'Does nothing (ComposerKeysLiveTest)', handler: async () => {} }); pi.on('session_start', async (_event: any, ctx: any) => {
   ctx.ui.setStatus('goal', 'goal: step 2'); ctx.ui.setStatus('beads', 'beads: enabled')
-})
+}) }
 `)
 await writeFile(join(agentDir, 'extensions', 'slow-new.ts'), `export default (pi: any) => pi.on('session_before_switch', async (event: any, ctx: any) => {
   if (event.reason === 'new' && JSON.stringify(ctx.sessionManager.getEntries()).includes('slow')) await new Promise(done => setTimeout(done, 6000))

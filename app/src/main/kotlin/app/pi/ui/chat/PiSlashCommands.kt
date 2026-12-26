@@ -350,6 +350,45 @@ fun filterPalette(commands: List<PiSlashCommand>, query: String): List<PiSlashCo
     return (byName + byContains + byDescription).sortedBy { groupRank(it.source) }
 }
 
+/** The command Enter takes while searching: the exact name, then a name that starts with or contains [query]. */
+fun closestCommand(commands: List<PiSlashCommand>, query: String): PiSlashCommand? {
+    val needle = query.trim().removePrefix("/").lowercase().ifEmpty { return null }
+    val matches = filterPalette(commands, needle)
+    return matches.firstOrNull { it.name.lowercase() == needle }
+        ?: matches.firstOrNull { it.name.lowercase().startsWith(needle) }
+        ?: matches.firstOrNull { it.name.lowercase().contains(needle) }
+        ?: matches.firstOrNull()
+}
+
+/** Whether a tapped command waits in the message box for its arguments instead of running at once. */
+fun takesArguments(command: PiSlashCommand): Boolean = when (command.source) {
+    PiCommandSource.Builtin -> CLIENT_BUILTINS[command.name]?.prefillOnTap == true
+    else -> command.argumentHint != null || command.completes
+}
+
+/** A text and where its cursor is. */
+data class TypedText(val text: String, val cursor: Int)
+
+/** Types [insert] over the selection from [start] to [end], with the cursor behind it. */
+fun typeAt(draft: String, start: Int, end: Int, insert: String): TypedText {
+    val from = minOf(start, end).coerceIn(0, draft.length)
+    val to = maxOf(start, end).coerceIn(from, draft.length)
+    return TypedText(draft.substring(0, from) + insert + draft.substring(to), from + insert.length)
+}
+
+/**
+ * What picking [command] in the full-height picker types; null when it runs instead (openspec composer-slash-key D4).
+ * With text in the box, the app's own commands run and leave it alone, and any other is typed at the cursor.
+ */
+fun typedByPicking(command: PiSlashCommand, draft: String, start: Int, end: Int): TypedText? {
+    if (draft.isBlank()) return if (takesArguments(command)) "${command.invocation} ".let { TypedText(it, it.length) } else null
+    if (command.source == PiCommandSource.Builtin) return null
+    val before = draft.getOrNull(minOf(start, end).coerceIn(0, draft.length) - 1)
+    val after = draft.getOrNull(maxOf(start, end).coerceIn(0, draft.length))
+    val typed = typeAt(draft, start, end, (if (before != null && !before.isWhitespace()) " " else "") + command.invocation + if (after?.isWhitespace() == true) "" else " ")
+    return if (after?.isWhitespace() == true) typed.copy(cursor = typed.cursor + 1) else typed
+}
+
 private fun groupRank(source: PiCommandSource): Int = when (source) {
     PiCommandSource.Builtin -> 0
     PiCommandSource.Prompt -> 1
