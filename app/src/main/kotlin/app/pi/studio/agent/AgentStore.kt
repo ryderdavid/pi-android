@@ -269,16 +269,19 @@ internal object AgentStore {
     // -------------------------------------------------------------- what he thinks with
 
     /** For the next message: a cloud model, or null for the Mac. Nothing leaves the phone yet. */
+    /** The owner looks at the choice again: an old failure says nothing about it. */
+    fun forgetModelFailure() { modelFailed = false }
     fun chooseCloud(id: String?) { cloud = id; modelFailed = false; missed = null }
 
     /** A cloud model until he is told otherwise, or with null the Mac's again. */
-    fun useModel(id: String?) {
+    fun useModel(id: String?, onDone: () -> Unit = {}) {
         val link = api ?: return
         cloud = null; modelFailed = false; missed = null
         scope.launch {
             if (attempt("model") { link.agentModel(id) } == null) { modelFailed = true; return@launch }
             // The Mac says so itself a moment later.
             view = view?.let { v -> v.copy(model = v.model?.let { m -> m.copy(now = m.choices.firstOrNull { it.id == id }, once = false) }) }
+            onDone()
         }
     }
 

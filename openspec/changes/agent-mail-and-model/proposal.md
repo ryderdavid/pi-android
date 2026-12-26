@@ -10,7 +10,7 @@ Version A of `design/boards/agent-mail-and-model` (revision 5), chosen by the ow
 - The message box has a small mark that opens a model picker where the keyboard was. A cloud model is used for one reply unless the owner says to stay.
 - While a message goes or will go to the cloud, the message box says so.
 - The Mac switches the model in Rakazo, and back when the reply has ended.
-- The agent's page shows what he thinks with, and opens the same picker.
+- The agent's page has a lasting setting for what he thinks with. A cloud model set there shows as a small cloud in the message box, without a line.
 
 ## Capabilities
 

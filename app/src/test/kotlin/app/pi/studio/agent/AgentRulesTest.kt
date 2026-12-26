@@ -169,12 +169,13 @@ class AgentRulesTest {
         // From the tap on Send until the reply has ended it never says that the message stays on the Mac.
         assertEquals("Opus 5.6" to AgentRules.CloudLine.Kind.Sending, line(m, null, AgentOutgoing("a", "hi", 1, model = "anthropic/opus")))
         assertEquals("Opus 5.6" to AgentRules.CloudLine.Kind.Answering, line(m.copy(now = opus, once = true)))
-        assertEquals("Opus 5.6" to AgentRules.CloudLine.Kind.Stays, line(m.copy(now = opus)))
+        // His own lasting setting needs no bar: the mark shows it.
+        assertNull(line(m.copy(now = opus))); assertEquals(opus, m.copy(now = opus).always)
+        assertNull("for one reply the setting stays the Mac", m.copy(now = opus, once = true).always)
         assertNull("a message that was turned down goes nowhere", line(m, null, AgentOutgoing("a", "hi", 1, refused = true, model = "anthropic/opus")))
-        assertEquals("grok-9", AgentRules.cloudLine(m.copy(now = AgentModelChoice("xai/grok-9", "grok-9", "xai")), null, emptyList())?.name)
         assertEquals(AgentRules.CloudLine("Opus 5.6", AgentRules.CloudLine.Kind.Missed), AgentRules.cloudLine(m, null, emptyList(), "anthropic/opus"))
         assertEquals("the next choice is what counts", AgentRules.CloudLine.Kind.Next, AgentRules.cloudLine(m, "anthropic/opus", emptyList(), "anthropic/opus")?.kind)
-        assertEquals(listOf(true, false, false, true, false), AgentRules.CloudLine.Kind.entries.map { AgentRules.CloudLine("x", it).backTo })
+        assertEquals(listOf(true, false, false, false), AgentRules.CloudLine.Kind.entries.map { AgentRules.CloudLine("x", it).backTo })
     }
 
     @Test fun `an older Mac says nothing about models and an outgoing message keeps its own`() {

@@ -80,11 +80,11 @@ internal object AgentRules {
         view?.mood == "working" -> AgentPlate(activity(view.activity), AgentPlate.Tone.Busy)
         else -> AgentPlate(name, AgentPlate.Tone.Name)
     }
-    /** What the message box says about a cloud model. Nothing while everything stays on the Mac. */
+    /** What the message box says about a cloud model for one reply. A lasting choice is the owner's own setting: the mark shows it. */
     data class CloudLine(val name: String, val kind: Kind) {
-        enum class Kind { Next, Sending, Answering, Stays, Missed }
+        enum class Kind { Next, Sending, Answering, Missed }
         /** The owner can still go back to the Mac. */
-        val backTo: Boolean get() = kind == Kind.Next || kind == Kind.Stays
+        val backTo: Boolean get() = kind == Kind.Next
     }
     fun cloudLine(model: AgentModel?, chosen: String?, outbox: List<AgentOutgoing>, missed: String? = null): CloudLine? {
         if (model == null) return null
@@ -92,7 +92,7 @@ internal object AgentRules {
         // A message on its way comes first: its choice is made.
         outbox.lastOrNull { it.model != null && !it.refused }?.let { return CloudLine(name(it.model!!), CloudLine.Kind.Sending) }
         if (chosen != null) return CloudLine(name(chosen), CloudLine.Kind.Next)
-        model.now?.let { return CloudLine(it.name, if (model.once) CloudLine.Kind.Answering else CloudLine.Kind.Stays) }
+        if (model.once) model.now?.let { return CloudLine(it.name, CloudLine.Kind.Answering) }
         return missed?.let { CloudLine(name(it), CloudLine.Kind.Missed) }
     }
 
