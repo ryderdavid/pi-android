@@ -3,7 +3,7 @@
 import { loadCatalog, linesFor } from './a2ui-catalog.ts'
 
 /** Raise it whenever the text changes: a daemon replaces only an older version. */
-export const CARDS_VERSION=3
+export const CARDS_VERSION=4
 /** What Rakazo 0.41.0 accepts for all of the instructions. */
 const ROOM=20_000
 const FIRST=(v:number)=>`# Cards in Pi Studio (v${v}, kept by Pi Studio; edits below are replaced)`
@@ -26,6 +26,7 @@ ${fence}pi-ui
 {"type":"choice","title":"Which evening?","options":[{"label":"Friday","detail":"Quieter"},{"label":"Saturday"}]}
 ${fence}
 - choice: options [{label,detail}], multi (boolean). His pick comes back as his message.
+- Yes or no: when your final reply asks him something that yes or no answers, even in one sentence, end it with a choice whose title is the whole question and whose options are exactly [{"label":"Yes"},{"label":"No"}]. He taps once. Do not repeat the question in prose. "A or B?" names both options instead. Ask only when you need the answer to continue. His Yes is an answer, never permission: for what Rakazo must approve, call the tool instead of asking.
 - comparison: columns [names], rows [[label, one cell per column]], recommended (zero-based index). "yes"/"no" and "2/3" are drawn as marks.
 - steps: items [{label,state: done|active|todo,detail}]
 - chart: kind bar|line|scatter, points [{label,value,x (scatter only)}], unit
