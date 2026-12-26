@@ -85,7 +85,7 @@ With Idea mode on or off, the prompt SHALL teach a single progress report surfac
 
 #### Scenario: Archive chat
 - **WHEN** the owner taps "Archive chat"
-- **THEN** the agent calls `archive_chat`, which archives the chat only after the owner approves
+- **THEN** the phone leaves the chat at once with the same countdown and Undo as Archive in the chat menu, without another question and without a message to the agent
 
 #### Scenario: Session on the phone
 - **WHEN** the work is finished in a session without `archive_chat`

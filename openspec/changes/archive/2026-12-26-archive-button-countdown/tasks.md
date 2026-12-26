@@ -5,4 +5,4 @@
 ## 2. Daemon
 - [x] 2.1 Ten seconds for `archive_chat`, with tests
 ## 3. Release
-- [ ] 3.1 Install, roll out and sign off
+- [x] 3.1 Install and sign off (build 94; the daemon part ships with its next release)

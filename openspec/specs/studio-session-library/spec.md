@@ -128,7 +128,7 @@ The agent SHALL be able to archive only its own current chat, and only after the
 
 #### Scenario: Approved
 - **WHEN** the owner approves and the reply ends
-- **THEN** the phone leaves the chat, shows Undo for five seconds, and the chat is then archived
+- **THEN** the phone leaves the chat, shows Undo with a ten-second countdown, and the chat is then archived
 
 #### Scenario: Declined or no app attached
 - **WHEN** the owner declines, or no app is attached to ask
@@ -142,12 +142,16 @@ The agent SHALL be able to archive only its own current chat, and only after the
 The chat menu SHALL offer Archive for a saved chat that is not replying, with the same leave and Undo.
 
 #### Scenario: Undo
-- **WHEN** the owner taps Undo within five seconds
+- **WHEN** the owner taps Undo before the ten-second countdown ends
 - **THEN** the chat is not archived and stays in the Sessions drawer
 
 #### Scenario: Leaving fails
 - **WHEN** a new chat cannot be opened
 - **THEN** the owner stays in the chat, is told why, and the chat is not archived
+
+#### Scenario: Countdown
+- **WHEN** the drawer shows Undo for an archive
+- **THEN** the bar shows the seconds left, and it closes when the archive takes effect
 
 ### Requirement: Archiving a chat wins over its pin
 A chat the owner archives SHALL leave the drawer even when it is pinned. Pins SHALL still keep a chat visible when its project is archived or it is old enough to auto-archive.
