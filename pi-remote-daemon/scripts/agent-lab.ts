@@ -1,7 +1,7 @@
 // The owner's agent in the throwaway lab (openspec add-agent-chat): a stand-in for Rakazo with a made-up
 // agent, and a control port that makes him do things. Used by idea-lab.ts when LAB_AGENT is set.
 //   GET /<word> on the control port: greet, reply, ask, approve, tool, work, say, finish, long, fail, secret, many,
-//   card, pick, broken, everyday-<name> (the agent-* cards of the golden gallery), down, up, signout, signin, untested, change, state, reset
+//   card, pick, broken, answers (a message starts a reply, which reads his model), done (that reply ends), everyday-<name> (the agent-* cards of the golden gallery), down, up, signout, signin, untested, change, state, reset
 import { createServer } from 'node:http'
 import { cpSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -38,12 +38,14 @@ export async function agentLab(files: string, control: number, artwork?: string)
     many() { for (let i = 1; i <= 120; i++) r.text(i % 3 ? 'bot' : 'user', `Earlier message ${i}` + (i % 5 ? '' : '. ' + 'It runs over a few lines so that heights differ. '.repeat(3)), 'old' + i); r.unread = false },
     card() { const run = r.run('user'); r.text('bot', 'Two places fit the weekend, both free on Friday.\n\n' + stay + '\n\nThe lodge is the quieter one.', run.id); r.end(run) },
     pick() { const run = r.run('user'); r.text('bot', 'Both evenings are free.\n\n' + fence('pi-ui', { type: 'choice', title: 'Which evening?', options: [{ label: 'Friday', detail: 'Quieter' }, { label: 'Saturday' }] }), run.id); r.end(run) },
+    answers() { r.startOnSend = true },
+    done() { const run = r.runs.findLast(x => x.status === 'running'); r.text('bot', 'Here is what I would ask.', run?.id); if (run) r.end(run) },
     broken() { const run = r.run('user'); r.text('bot', 'Here it is.\n\n```a2ui\n{"version":"1.0","createSurface":{"surfaceId":"bad1","catalogId":"pi.chat/v1","components":[{"id":"root","component":"Nonsense"}]}}\n```', run.id); r.end(run) },
     down() { r.down = true; r.cut() }, up() { r.down = false },
     signout() { r.valid = false; r.cut() }, signin() { r.valid = true; writeToken(files, TOKEN) },
     untested() { r.revision = 'ffff0000aaaa1111bbbb'; r.cut() },
-    reset() { r.messages = []; r.runs = []; r.applied = []; r.nonces.clear(); r.unread = false; r.down = false; r.revision = undefined; r.valid = true; r.emit('thread.cleared') },
-    state() { return { applied: r.applied, sent: r.messages.filter(m => m.role === 'user').map(m => m.blocks[0].text), runs: r.runs.map(x => x.status), unread: r.unread } },
+    reset() { r.startOnSend = false; r.model = null; r.messages = []; r.runs = []; r.applied = []; r.nonces.clear(); r.unread = false; r.down = false; r.revision = undefined; r.valid = true; r.emit('thread.cleared') },
+    state() { return { applied: r.applied, sent: r.messages.filter(m => m.role === 'user').map(m => m.blocks[0].text), runs: r.runs.map(x => x.status), unread: r.unread, model: r.model?.id ?? '', used: r.runs.map(x => x.model ?? '') } },
   }
   for (const { name, prompt, fence: body } of JSON.parse(readFileSync(new URL('../../protocol/src/test/resources/a2ui-golden/gallery.json', import.meta.url), 'utf8'))) if (name.startsWith('agent-'))
     words['everyday-' + name.slice(6)] = () => { const run = r.run('user'); r.text('bot', 'Here’s where it stands.\n\n```a2ui\n' + body + '\n```', run.id); r.end(run) }

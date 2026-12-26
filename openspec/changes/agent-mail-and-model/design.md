@@ -1,0 +1,37 @@
+## Context
+
+Read in Rakazo 0.41.0. `bots/update` takes `modelProvider` and `modelId`, both set or both null; null means the account's main model, here Qwen on this Mac. A run reads the agent's model when it starts to work, and again when it goes on after an approval. A message sent while he works joins the running reply. Rakazo has no model per message.
+
+## Decisions
+
+- **D1 The choice travels with the message.** The phone sends `model` with the text. Nothing changes in Rakazo before the message is sent, so choosing and changing one's mind costs nothing, and the time in the cloud is as short as possible. The choice is kept with an unsent message, and is not kept in the box after a restart: forgetting falls back to the Mac.
+- **D2 The Mac sets, sends and switches back.** It stores the choice before it changes Rakazo, then sends, then remembers the run. It switches back when a snapshot that contains the message no longer lists the run as active. An approval in between keeps the model, because the run reads it again.
+- **D3 Nothing leaves the cloud on by accident.** The stored choice is checked at every snapshot and after a restart. A message whose fate is unknown is given two minutes, then the model is switched back. If switching back fails it is tried again at every snapshot.
+- **D4 Never silently another model.** If Rakazo refuses the model, the message is not sent. If he is already working, the picker says that a message joins the reply he is writing, and offers no cloud model. If he starts to work between the choice and Send, the message joins as well, and the message box says that the model was not used.
+- **D5 Stay.** With "Stay in the cloud until I switch back" the model is set at once and the stored choice is empty. The line has "Back to this Mac". A model chosen in Rakazo itself looks the same, because the view reports what Rakazo has.
+- **D6 "This Mac" must be true.** The view offers a choice only when the account's main model is Rakazo's local one. Otherwise there is no mark and no picker.
+- **D7 Which models.** `agent-models.json` in the agent's private folder lists them as `provider/id`; without it, each connected account's own model is offered. Only connected accounts count.
+- **D8 Check-ins.** Rakazo has one model per agent, so a check-in that starts during a cloud reply uses it too. The picker's note says what leaves the Mac.
+- **D9 `MailReview` replaces `Triage` for the agent.** Coding chats keep `Triage`. Each mail is `{id, ask, from, due?, quote?, quoteBy?, url?, draft?, openLabel?, openUrl?}`. `due` is a date; the phone says Today or Tomorrow. `left[]` are groups with a count.
+- **D10 Drafts.** With `draft`, "Write a reply" opens it for editing at once. Without, it asks him for one. He is told to write drafts for what is due today or tomorrow.
+- **D11 No button sends.** "Ask him to send it" gives him the text; his instructions and Rakazo decide what he must ask. The card says that he shows it once more.
+- **D12 Answers survive.** Each answer is a receipt, so a decided mail stays decided after a restart, as in `Waiting`.
+
+## Component inventory
+
+| Element | Built from |
+|---|---|
+| Card, rows, divider, buttons, footer | `GenBlockCard` through `Card`, `piClickable`, `PiDivider`, `PiPrimaryButton`, `PiSecondaryButton`, `PiTextAction`, as `Waiting` |
+| Quote | `palette.pageBg` on `PiShapes.cardInner`, as `Triage` |
+| Editing a draft | `PiTextField`, as `Drafts` |
+| Mark in the message box | a leading slot in `PiComposerField`, `PiIcon`, `piClickable` |
+| Line on the message box | `Text`, `PiTextAction`, `PiDivider` in `PiComposerShell` |
+| Picker | rows in the manner of `A2uiOptionRow`, `PiSwitch`, tokens of `PiSheet` |
+| Row on his page | `PageRow` |
+
+New shared part: the leading slot of `PiComposerField`.
+
+## Risks
+
+- A daemon that stops during a cloud reply leaves the model on until a daemon runs again; it then switches back.
+- Two daemons run side by side after a rollout. Both read the stored choice from disk before acting, and switching back twice is harmless.

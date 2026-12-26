@@ -112,4 +112,31 @@ class EverydayLogicTest {
         } finally { Locale.setDefault(before) }
         assertTrue(EverydayLogic.along(90.0, 90.0, 105.0) < EverydayLogic.along(95.0, 90.0, 105.0)); assertEquals(0.5f, EverydayLogic.along(5.0, 5.0, 5.0))
     }
+
+    @Test fun `mail - only what says what to do, one name once, and links only to the web`() {
+        val mails = EverydayLogic.mails(listOf(
+            obj("""{"id":"a","ask":" Pick a day ","from":"Dana","due":"2026-12-26","quote":"“Tuesday or Thursday?”","url":"https://mail.example.test/a","draft":"  "}"""),
+            obj("""{"id":"b","from":"Nobody"}"""), obj("""{"id":"a","ask":"Twice"}"""), obj("""{"ask":"Open it","openUrl":"javascript:x","url":"http://x"}"""),
+        ))
+        assertEquals(listOf("a" to "Pick a day", "3" to "Open it"), mails.map { it.id to it.ask })
+        assertEquals("Tuesday or Thursday?", mails[0].quote); assertNull("an empty draft is none", mails[0].draft)
+        assertNull(mails[1].openUrl); assertNull(mails[1].url)
+        assertEquals(EverydayLogic.MAX_MAILS, EverydayLogic.mails(List(20) { obj("""{"ask":"Do $it"}""") }).size)
+    }
+
+    @Test fun `mail - the next undecided one is open unless he picked or closed`() {
+        val mails = EverydayLogic.mails(List(3) { obj("""{"id":"m$it","ask":"Do $it"}""") })
+        assertEquals("m0", EverydayLogic.openMail(mails, emptySet(), null))
+        assertEquals("m2", EverydayLogic.openMail(mails, setOf("m0", "m1"), null))
+        assertEquals("m2", EverydayLogic.openMail(mails, emptySet(), "m2"))
+        assertNull("closed", EverydayLogic.openMail(mails, emptySet(), ""))
+        assertNull("decided meanwhile", EverydayLogic.openMail(mails, setOf("m1"), "m1"))
+        assertNull(EverydayLogic.openMail(mails, setOf("m0", "m1", "m2"), null))
+    }
+
+    @Test fun `mail - a date in words`() {
+        val today = LocalDate.of(2026, 12, 30)
+        assertEquals(listOf(EverydayLogic.Due.Passed, EverydayLogic.Due.Today, EverydayLogic.Due.Tomorrow, EverydayLogic.Due.Week, EverydayLogic.Due.Later, EverydayLogic.Due.None),
+            listOf("2026-12-29", "2026-12-30", "2026-12-31", "2027-01-05", "2027-01-06", null).map { EverydayLogic.due(EverydayLogic.date(it), today) })
+    }
 }

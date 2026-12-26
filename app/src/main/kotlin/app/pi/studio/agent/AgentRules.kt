@@ -80,6 +80,22 @@ internal object AgentRules {
         view?.mood == "working" -> AgentPlate(activity(view.activity), AgentPlate.Tone.Busy)
         else -> AgentPlate(name, AgentPlate.Tone.Name)
     }
+    /** What the message box says about a cloud model. Nothing while everything stays on the Mac. */
+    data class CloudLine(val name: String, val kind: Kind) {
+        enum class Kind { Next, Sending, Answering, Stays, Missed }
+        /** The owner can still go back to the Mac. */
+        val backTo: Boolean get() = kind == Kind.Next || kind == Kind.Stays
+    }
+    fun cloudLine(model: AgentModel?, chosen: String?, outbox: List<AgentOutgoing>, missed: String? = null): CloudLine? {
+        if (model == null) return null
+        fun name(id: String) = model.choices.firstOrNull { it.id == id }?.name ?: id.substringAfter('/')
+        // A message on its way comes first: its choice is made.
+        outbox.lastOrNull { it.model != null && !it.refused }?.let { return CloudLine(name(it.model!!), CloudLine.Kind.Sending) }
+        if (chosen != null) return CloudLine(name(chosen), CloudLine.Kind.Next)
+        model.now?.let { return CloudLine(it.name, if (model.once) CloudLine.Kind.Answering else CloudLine.Kind.Stays) }
+        return missed?.let { CloudLine(name(it), CloudLine.Kind.Missed) }
+    }
+
     /** What he says he is doing. */
     fun activity(raw: String?): String {
         val said = raw?.trim()?.trimEnd('.', '…').orEmpty()

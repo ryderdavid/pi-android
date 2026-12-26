@@ -588,4 +588,97 @@ class AgentLiveTest {
         assertEquals(0, compose.onAllNodes(hasText("Idea", substring = true)).fetchSemanticsNodes().size)
         shot("agent-secret")
     }
+
+    // ---- openspec agent-mail-and-model
+
+    @Test fun importantMail_eachIsDecided_theDraftCanBeChanged_andItStaysDecided() {
+        open(); lab("everyday-mail")
+        until("card") { there("mail-write") && says("Pick a day for the roof inspection") && says("I need to tell the crew") }
+        hideKeyboard(); shot("mail-card")
+        tap("mail-write"); until("draft") { there("mail-text") }
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction() and androidx.compose.ui.test.hasAnyAncestor(hasTestTag("mail-text")), useUnmergedTree = true).performTextInput("P.S. The dog is friendly. ")
+        until("typed, with only this mail there") { says("The dog is friendly") && !there("mail:form") && !there("mail-left") }
+        shot("mail-draft"); hideKeyboard()
+        tap("mail-send")
+        until("asked, and the next is open") { sent().size == 1 && says("Reply asked for") && there("mail-open") }
+        assertTrue(sent()[0], "\"act\":\"send\"" in sent()[0] && "\"id\":\"roof\"" in sent()[0] && "The dog is friendly" in sent()[0] && "Thursday at 1 works" in sent()[0])
+        tap("mail-done"); until("second") { sent().size == 2 && there("mail-draft") }
+        tap("mail-draft"); until("third") { sent().size == 3 && says("Draft asked for") }
+        tap("mail:claim"); until("closed") { !there("mail-later") }; tap("mail:claim"); until("open again") { there("mail-later") }
+        shot("mail-one-left")
+        tap("mail-left"); until("left out") { says("Newsletters and shops") && there("mail-rest") }
+        tap("mail-later"); until("all") { sent().size == 4 && says("All decided") }
+        tap("mail-rest"); until("the rest") { sent().size == 5 && "mail.rest" in sent()[4] }
+        scenario.recreate(); open()
+        until("still decided") { says("All decided") && says("Reply asked for") && !there("mail-later") }
+        shot("mail-decided")
+        lab("reset"); lab("everyday-mail-quiet")
+        until("nothing") { says("Nothing needs you") && says("Not sure about these") && there("mail-rest") }
+        hideKeyboard(); shot("mail-quiet")
+    }
+
+    private fun model() = lab("state").getString("model")
+    private fun used() = lab("state").getJSONArray("used").let { a -> List(a.length()) { a.getString(it) } }
+
+    @Test fun aCloudModelAnswersOneMessage_andTheMacTheNext() {
+        lab("answers"); open()
+        until("mark") { there("agent-model-mark") }
+        shot("model-mark")
+        input().performClick(); input().performTextInput("What should I ask before we sign?"); settled()
+        val typing = compose.onNodeWithTag("agent-send").fetchSemanticsNode().boundsInRoot
+        shot("model-typing")
+        compose.onNodeWithTag("agent-model-mark").performClick()
+        until("picker") { there("agent-model-picker") && says("Opus 5.6") && says("What you write stays here") }
+        settled(); shot("model-picker")
+        input().assertTextContains("What should I ask before we sign?")
+        compose.onNodeWithTag("agent-model:anthropic/claude-opus-5-6").performClick()
+        until("line") { there("agent-cloud-line") && says("for this reply") && !there("agent-model-picker") && !there("agent-model-mark") }
+        settled(); shot("model-line")
+        assertEquals("the keyboard is back where it was", typing.bottom, compose.onNodeWithTag("agent-send").fetchSemanticsNode().boundsInRoot.bottom, 2f)
+        assertEquals("nothing was changed yet", "", model())
+        // He changes his mind, twice.
+        compose.onNodeWithTag("agent-back-to-mac").performClick(); until("mark again") { there("agent-model-mark") && !there("agent-cloud-line") }
+        compose.onNodeWithTag("agent-model-mark").performClick(); until("picker") { there("agent-model-picker") }
+        compose.onNodeWithTag("agent-model:anthropic/claude-opus-5-6").performClick(); until("line") { there("agent-back-to-mac") && !there("agent-model-picker") }
+        settled(); compose.onNodeWithTag("agent-send").performClick()
+        until("answering") { model() == "claude-opus-5-6" && says("is answering") && !there("agent-back-to-mac") }
+        hideKeyboard(); shot("model-answering")
+        // A message now would join that reply.
+        compose.onNodeWithText("is answering", substring = true, useUnmergedTree = true).performClick()
+        until("told") { says("joins the reply") }; compose.onNodeWithTag("agent-model:openai-codex/gpt-6.2-sol").assertIsNotEnabled()
+        shot("model-busy"); back(); until("closed") { !there("agent-model-picker") }
+        lab("done"); until("back on the Mac") { model() == "" && there("agent-model-mark") && !there("agent-cloud-line") }
+        input().performTextInput("Thanks"); settled(); compose.onNodeWithTag("agent-send").performClick()
+        until("the next is the Mac's") { used() == listOf("claude-opus-5-6", "") }
+        lab("done"); until("idle") { AgentStore.view?.mood == "idle" }
+        // A check-in starts between the choice and Send: the message joins it, and the box says so.
+        input().performTextInput("And the deposit?"); compose.onNodeWithTag("agent-model-mark").performClick(); until("picker") { there("agent-model-picker") }
+        compose.onNodeWithTag("agent-model:anthropic/claude-opus-5-6").performClick(); until("line") { there("agent-back-to-mac") && !there("agent-model-picker") }
+        lab("long"); until("busy") { AgentStore.view?.mood == "working" }
+        settled(); compose.onNodeWithTag("agent-send").performClick()
+        until("told") { says("wasn’t used") && model() == "" }
+        hideKeyboard(); shot("model-missed")
+        input().performTextInput("ok"); until("gone") { !there("agent-cloud-line") && there("agent-model-mark") }
+        lab("done")
+    }
+
+    @Test fun stayingInTheCloudIsAskedForAndTakenBack_andHisPageLeadsToThePicker() {
+        lab("answers"); open()
+        until("mark") { there("agent-model-mark") }
+        compose.onNodeWithTag("agent-who").performClick(); until("page") { there("agent-row:model") && says("Qwen 4, this Mac") }
+        shot("model-page")
+        compose.onNodeWithTag("agent-row:model").performScrollTo().performClick()
+        until("picker") { there("agent-model-picker") && !there("agent-page") }
+        compose.onNodeWithTag("agent-model-stay").performClick()
+        shot("model-stay")
+        compose.onNodeWithTag("agent-model:openai-codex/gpt-6.2-sol").performClick()
+        until("stays") { model() == "gpt-6.2-sol" && says("stays on") && there("agent-back-to-mac") }
+        for (n in 1..2) { input().performTextInput("Question $n"); settled(); compose.onNodeWithTag("agent-send").performClick(); until("sent $n") { used().size == n }; lab("done"); until("idle") { AgentStore.view?.mood == "idle" } }
+        assertEquals(listOf("gpt-6.2-sol", "gpt-6.2-sol"), used())
+        hideKeyboard(); shot("model-stays")
+        compose.onNodeWithTag("agent-back-to-mac").performClick()
+        until("back") { model() == "" && there("agent-model-mark") }
+        compose.onNodeWithTag("agent-model-mark").performClick(); until("picker") { there("agent-model-picker") }
+        back(); until("back closes only the picker") { !there("agent-model-picker") && there("agent-screen") }
+    }
 }
