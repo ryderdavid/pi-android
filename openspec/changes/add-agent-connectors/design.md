@@ -26,7 +26,9 @@ Checked on 2026-12-25 with Pi 1.10.0 and Node 24.22 in throwaway directories:
 
 - **D5 The contract, version 1.** Required: `start`, `state` (the newest messages, what is waiting, what is running), `live` (text being written), `older`, `send`, `stop`, `answer`. Optional, each named in `start`: `seen`, `clear`, `instructions`, `computer`, and the page rows `checkIns`, `work`, `notes`, `files`, `approvals`. The connector sends whole states, so a lost or repeated one does no harm. An unknown kind of block is shown by its label.
 - **D6 Sending once.** The phone's message id goes to the connector. It must hand the message over at most once per id, also after a restart, or say that it cannot tell. The daemon then marks the message as uncertain and does not repeat it.
-- **D7 Approvals stay narrow.** The daemon passes on only `allow` or `deny`, only for a card in the current state, together with that card's action id. The contract has no wider answer. Secrets are only named, never asked for.
+- **D7 Answers to an approval.** `allow` and `deny` apply to the one card shown, together with its action id. A card may also carry one **standing answer** if the service offers it, with words for what it covers, such as "Always allow this tool". The daemon passes on an answer only if the card still waits and offered it. Secrets are only named, never asked for.
+- **D7a Never for payments.** Every approval says whether it is a `payment`: `yes`, `no` or `unknown`. The daemon removes a standing answer unless it is `no`, whatever the connector sent. The Rakazo connector says `yes` for its purchase, card and login-to-pay cards, and `no` only for kinds of card it knows. It passes on Rakazo's `always`, but not `always_any_site`, which would cover every site.
+- **D7b Why this changed.** `add-agent-chat` C3 hid every standing answer. In real use that only added presses for harmless tools, and the wider answer is the owner's to give. What is still asked too often is each press that might pay. One approval for a whole purchase would have to come from the service; the contract does not imitate it.
 - **D8 Setup asks through the contract.** In setup mode the connector sends questions (text, hidden text, choice, notice to confirm), the setup command shows them and returns the answers. The result is settings, a secret and a summary. The active agent changes only after the new one has connected.
 - **D9 A conformance check.** `scripts/agent-connector-check.ts DIR` runs a connector against the contract with the connector's own fake service: order, repeated sends, stale answers, restart, bad input, secrets in output. Setup runs the quick part. A minimal example connector in the tests keeps the contract honest until Hermes exists.
 - **D10 Rakazo keeps its files.** Rakazo's settings and session stay in `agent.json` and `agent-session.json`, so a rollback to an older daemon works without signing in. Other connectors get `agent-services/<id>/`. A new `agent-service.json` names the active one; without it, an existing `agent.json` means Rakazo.
@@ -42,6 +44,7 @@ Checked on 2026-12-25 with Pi 1.10.0 and Node 24.22 in throwaway directories:
 |---|---|
 | Service name in existing texts | the same `Text`, `PageRow` and notice parts in `studio/agent/` |
 | Rows a service does not have | `PageRow` left out; `PiDivider` only between groups that have rows |
+| "Always allow this tool" on an approval | the quietest existing button in `ui/components`, alone below Approve and Refuse, so that it is not pressed by mistake |
 | Message whose delivery is uncertain | the existing "Not sent" line under a message in `AgentMessages.kt`, with other words |
 
 No new component.

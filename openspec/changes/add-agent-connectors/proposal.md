@@ -8,6 +8,7 @@ The personal agent can only be a Rakazo agent, because the Mac daemon contains t
 - The daemon runs the active connector as its own process and talks to it through a small documented contract. A connector says what it can do, and the app shows only that.
 - The Rakazo connection moves out of the daemon into the package `pi-agent-rakazo`. The owner's agent, conversation, sign-in and character stay as they are, and nothing looks different.
 - The setup command lists the installed connectors, and each connector asks its own sign-in questions there.
+- An approval also shows "Always allow this tool" when the service offers it, but never for a payment. Today Pi Studio hides it.
 - The app names the active service instead of always saying "Rakazo".
 - Drafts and unsent messages stay with the agent they were written for. Today they would go to whichever agent is connected.
 
