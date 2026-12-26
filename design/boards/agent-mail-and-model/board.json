@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "title": "Important mail, and where he thinks",
+  "brief": "The owner reads his agent's chat on a Fold8 cover screen. 1) When the agent has gone through the mail, the owner must see in seconds what is asked of him, by when, and proof from the mail itself, then answer each one. A card is never permission: Rakazo still asks before anything is sent. 2) The agent normally runs on a local model. Choosing a cloud model lives on his page, but the message box must always show when messages leave the Mac, and it should be hard to leave the cloud on by accident. All mail shown is invented.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt",
+    "app/src/main/kotlin/app/pi/studio/agent/AgentPagePanel.kt",
+    "app/src/main/kotlin/app/pi/ui/a2ui/A2uiAssistant.kt",
+    "app/src/main/kotlin/app/pi/ui/a2ui/A2uiEveryday.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt",
+    "app/src/main/kotlin/app/pi/ui/genui/GenBlockChrome.kt",
+    "design/boards/composer-glow/base.css"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "List and picker",
+      "idea": "All important mail in one list with one open at a time. The model is a picker behind a row on his page, and a small mark inside the message box."
+    },
+    {
+      "id": "b",
+      "name": "One at a time and a switch",
+      "idea": "Mail comes one by one with the reply already written. His page has a This Mac or Cloud switch, and the message box grows a line only while cloud is on."
+    }
+  ],
+  "screens": [
+    {
+      "id": "mail",
+      "title": "1. Important mail arrives",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "reply",
+      "title": "2. Answering one",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "done",
+      "title": "3. After deciding",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "quiet",
+      "title": "4. Nothing important, light theme",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "page",
+      "title": "5. His page, on this Mac",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "picker",
+      "title": "6. Choosing a cloud model",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "cloud",
+      "title": "7. Writing while in the cloud",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "ask",
+      "label": "Size of what is asked",
+      "var": "--ask",
+      "min": 14,
+      "max": 18,
+      "step": 0.5,
+      "unit": "px"
+    },
+    {
+      "id": "rowpad",
+      "label": "Space in rows",
+      "var": "--rowpad",
+      "min": 6,
+      "max": 14,
+      "step": 1,
+      "unit": "px"
+    }
+  ]
+}
