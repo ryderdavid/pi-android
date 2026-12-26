@@ -14,12 +14,12 @@ def top(small=False,page=False):
 def keys():
     r=lambda s,c='':f'<div class="kr {c}">'+''.join(f'<i>{k}</i>' for k in s)+'</div>'
     return f'<div class="kb" data-id="keyboard"><div class="sug"><span>the</span><span>and</span><span>me</span></div>{r("1234567890")}{r("qwertyuiop")}{r("asdfghjkl","in")}<div class="kr"><i class="wd x"></i>{"".join(f"<i>{k}</i>" for k in "zxcvbnm")}<i class="wd x"></i></div><div class="kr"><i class="wd x">?123</i><i class="x">,</i><i class="sp"></i><i class="x">.</i><i class="wd x"></i></div></div>'
-def box(d,cloud=False,text=''):
+def box(d,cloud=False,text='',choosing=False):
     p=f'<p>{text}<em></em></p>' if text else '<p class="ph">Message Cpt. Barnacles</p>'
     send=f'<button class="send {"on" if text else ""}" aria-label="Send">{UP}</button>'
     mark='';line=''
-    if d=='a': mark=f'<button class="mk cl" data-id="model-mark" aria-label="Thinks with Opus 5.6, in the cloud. Change">{CLOUD}Opus 5.6</button>' if cloud else f'<button class="mk" data-id="model-mark" aria-label="Thinks on this Mac. Change">{LAP}</button>'
-    elif cloud: line=f'<div class="st" data-id="model-line">{CLOUD}<span><b>Opus 5.6</b> for this reply</span><button data-id="back-to-mac">Back to this Mac</button></div>'
+    if cloud: line=f'<div class="st" data-id="model-line">{CLOUD}<span><b>Opus 5.6</b> for this reply</span><button data-id="back-to-mac">Back to this Mac</button></div>'
+    elif d=='a': mark=f'<button class="mk {"open" if choosing else ""}" data-id="model-mark" aria-label="Thinks on this Mac. Change">{LAP}</button>'
     return f'<div class="cmp {"foc" if text else ""}" data-id="composer">{line}<div class="ln {"has" if mark else ""} {"up" if text else ""}">{mark}{p}{send}</div></div>'
 KH=lambda t,m:f'<div class="kh">{INBOX}<b>{t}</b><code>{m}</code></div>'
 quote=lambda t,w:f'<div class="q">“{t}”<small>{w}<button>Open mail</button></small></div>'
@@ -69,12 +69,16 @@ def page(d):
     head='' if d=='a' else '<h3 style="margin-top:0">Where he thinks</h3>'+seg(False)+'<p class="note" style="margin:0 6px 4px">Qwen4. What you write stays on this Mac.</p><hr>'
     return 'dark',top(page=True)+f'<div class="pg">{head}{rest(d)}</div>'
 WARN='Your messages, his notes and any mail he reads for it go to Anthropic. A check-in that runs meanwhile uses it too.'
+LEASE='<div class="mine">Which of the two leases is better for us?</div><p class="said">The second one. It costs $40 more a month, but you can leave after a year without a fee.</p>'
+DRAFTED='Write down what I should ask the landlord before we sign'
 def picker(d):
-    if d=='a': return 'dark',top(page=True)+f'<div class="pg">{rest(d)}</div><div class="dim"></div><section class="sheet" data-id="model-sheet"><s class="grab"></s><h2>Thinks with</h2><h3>On this Mac</h3><button class="o" data-id="model-qwen"><span><b>Qwen4 35B</b><small>What you write stays here</small></span></button><h3>In the cloud</h3>{OPUS(1)}{ASTRA}{BACK}<p class="note">{WARN}</p><button class="b p" data-id="use-model">Use Opus 5.6</button></section>'
+    if d=='a':
+        row=lambda i,b,t,k,sel=0:f'<button class="o {"sel" if sel else ""}" data-id="{k}">{i}<span><b>{b}</b><small>{t}</small></span>{OK if sel else ""}</button>'
+        return 'dark',top(small=True)+f'<div class="feed">{LEASE}</div>'+box(d,False,DRAFTED,True)+f'<section class="pick" data-id="model-picker">{row(LAP,"This Mac","Qwen4. What you write stays here","model-qwen",1)}{row(CLOUD,"Opus 5.6","Anthropic, for one reply","model-opus")}{row(CLOUD,"GPT-6.2 Astra","OpenAI, for one reply","model-astra")}<button class="keep" role="switch" aria-checked="false" data-id="stay-cloud"><span>Stay in the cloud until I switch back</span><i></i></button><p class="note">In the cloud, your messages, his notes and any mail he reads for the reply leave this Mac.</p></section>'
     return 'dark',top(page=True)+f'<div class="pg"><h3 style="margin-top:0">Where he thinks</h3>{seg(True)}{OPUS(1)}{ASTRA}{BACK}<p class="note">{WARN}</p><hr>{rest(d)}</div>'
 def cloud(d):
-    f=f'<div class="mine">Which of the two leases is better for us?</div><p class="said">The second one. It costs $40 more a month, but you can leave after a year without a fee.</p><p class="cap1" data-id="answered-by">{CLOUD}Opus 5.6</p>'
-    return 'dark',top(small=True)+f'<div class="feed">{f}</div>'+box(d,True,'Write down what I should ask the landlord before we sign')+keys()
+    f=LEASE+(f'<p class="cap1" data-id="answered-by">{CLOUD}Opus 5.6</p>' if d=='b' else '')
+    return 'dark',top(small=True)+f'<div class="feed">{f}</div>'+box(d,True,DRAFTED)+keys()
 for d in 'ab':
     (R/d/'theme.css').write_text((R/'base.css').read_text())
     for f in (mail,reply,done,quiet,page,picker,cloud):
