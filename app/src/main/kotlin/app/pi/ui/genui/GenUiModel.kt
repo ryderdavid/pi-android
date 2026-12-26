@@ -40,11 +40,11 @@ sealed interface GenBlock {
         val multi: Boolean,
         val options: List<Option>,
     ) : GenBlock {
-        data class Option(val label: String, val detail: String?)
+        data class Option(val label: String, val detail: String?, val fact: String? = null, val image: String? = null)
 
         /** Only Yes and No to pick from: drawn as two buttons that send on one tap (openspec yes-no-card). */
         val yesNo: Boolean
-            get() = !multi && options.size == 2 && options.all { it.detail == null } &&
+            get() = !multi && options.size == 2 && options.all { it.detail == null && it.image == null } &&
                 options.map { it.label.trim().lowercase() } in YES_NO
 
         private companion object {

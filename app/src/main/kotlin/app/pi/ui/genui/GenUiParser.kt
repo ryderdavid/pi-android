@@ -178,6 +178,8 @@ private fun choice(o: JsonObject): GenBlock.Choice {
             e is JsonObject -> GenBlock.Choice.Option(
                 label = requireString(e, "label", "options[$i].label"),
                 detail = optText(e, "detail"),
+                fact = optText(e, "fact"),
+                image = optText(e, "image")?.takeIf { it.startsWith("https://") },
             )
             else -> fail("options[$i] must be an object")
         }

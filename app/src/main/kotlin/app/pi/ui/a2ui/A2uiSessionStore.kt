@@ -56,6 +56,8 @@ data class A2uiStoreView(
     val exhausted: Set<String> = emptySet(),
     /** Surface id → monotonic time of its last update from a later answer (Live chip, D2). */
     val liveAt: Map<String, Long> = emptyMap(),
+    /** How many scheduled looks reported; a card reads its routine again when this grows. */
+    val routineRuns: Int = 0,
 ) {
     /** The fence key a drawn fence of [itemKey] with [body] belongs to, or null. */
     fun fenceKey(itemKey: String, body: String): String? {
@@ -131,6 +133,7 @@ class A2uiSessionStore internal constructor(
         val projection: A2uiTranscriptIndex.Projection,
         val view: A2uiFoldView,
         val repairs: List<Triple<String, A2uiProblem, Int>>,
+        val routineRuns: Int,
     )
 
     /** Off the main thread: project the transcript and fold the fences. */
@@ -145,7 +148,7 @@ class A2uiSessionStore internal constructor(
             if (!repairs || key.substringBeforeLast('#') !in liveItems) return@mapNotNull null
             budget.next(key, problem)?.let { Triple(key, problem, it) }
         }
-        Step(delta.reset, delta.messages, projection, delta.view, repairs)
+        Step(delta.reset, delta.messages, projection, delta.view, repairs, app.pi.protocol.a2ui.RoutineRuns.of(items).finished)
     }
 
     private fun publish(step: Step) {
@@ -181,6 +184,7 @@ class A2uiSessionStore internal constructor(
             repairing = repairing,
             exhausted = exhaustedSubjects(step.view),
             liveAt = if (step.reset) emptyMap() else live,
+            routineRuns = step.routineRuns,
         )
         for ((key, problem, attempt) in step.repairs) sendError(key, listOf(problem), attempt)
     }
@@ -248,8 +252,14 @@ class A2uiSessionStore internal constructor(
 
     sealed interface CallOutcome {
         data class Value(val value: JsonElement?) : CallOutcome
-        data class Failed(val reason: String) : CallOutcome
+        data class Failed(val reason: String, val message: String? = null) : CallOutcome {
+            /** The Mac did not answer, so the same call may still work later. Otherwise it said no. */
+            val unreachable: Boolean get() = message == "timeout" || reason !in setOf("rejected", "not_found", "bad_args", "unsupported")
+        }
     }
+
+    /** Changes to spaces on their way to the Mac. They outlive the sheet they were made in. */
+    internal val spaces = A2uiSpaceSaves(scope, this.connected) { args -> call("space", java.util.UUID.randomUUID().toString(), "spaceSave", args) }
 
     suspend fun call(surfaceId: String, callId: String, name: String, args: JsonObject): CallOutcome {
         val host = link() ?: return CallOutcome.Failed("disconnected")
@@ -266,7 +276,7 @@ class A2uiSessionStore internal constructor(
                 val response = reply["agentFunctionResponse"] as? JsonObject
                 CallOutcome.Value(response?.get("value"))
             },
-            onFailure = { CallOutcome.Failed(reason(it)) },
+            onFailure = { CallOutcome.Failed(reason(it), it.message) },
         )
     }
 

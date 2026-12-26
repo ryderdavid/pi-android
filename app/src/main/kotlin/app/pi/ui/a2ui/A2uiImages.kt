@@ -102,7 +102,19 @@ internal object A2uiImageCache {
         return image
     }
 
-    fun clear() = cache.evictAll()
+    /** A picture that comes from the Mac instead of the web; [key] is not an address. */
+    suspend fun load(key: String, bytes: suspend () -> ByteArray?): ImageBitmap? {
+        cache.get(key)?.let { return it }
+        val data = bytes() ?: return null
+        val image = withContext(Dispatchers.Default) { runCatching { BitmapFactory.decodeByteArray(data, 0, data.size) }.getOrNull() }?.asImageBitmap() ?: return null
+        cache.put(key, image)
+        return image
+    }
+
+    fun clear() {
+        cache.evictAll()
+        A2uiSpacePictures.clear()
+    }
 
     private const val MAX_DOWNLOAD = 4 * 1024 * 1024
     private const val MAX_EDGE = 1280

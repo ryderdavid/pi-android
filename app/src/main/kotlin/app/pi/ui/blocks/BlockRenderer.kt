@@ -179,6 +179,8 @@ fun BlockRenderer(
         } else if (item.customType == app.pi.ui.genui.STUDIO_MOVED_TYPE) {
             // The note a move to a project leaves in the Scratch original (unify-chat-into-idea-mode D6).
             app.pi.ui.genui.GenMovedNote(item, modifier)
+        } else if (item.customType == app.pi.protocol.a2ui.RoutineRuns.TYPE) {
+            app.pi.ui.a2ui.A2uiRoutineMark(item, modifier)
         } else {
             // A message of `pi-goal-loop` (openspec goal-card); one it does not know stays an extension card.
             val goal = androidx.compose.runtime.remember(item) { app.pi.studio.goal.GoalRules.message(item) }

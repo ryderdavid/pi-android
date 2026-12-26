@@ -1,0 +1,178 @@
+package app.pi.ui.a2ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.pi.i18n.tr
+import app.pi.protocol.HookMessage
+import app.pi.protocol.a2ui.A2uiOutbound
+import app.pi.ui.blocks.formatClock
+import app.pi.ui.components.PiCard
+import app.pi.ui.components.PiFigure
+import app.pi.ui.components.PiPhotoTag
+import app.pi.ui.components.PiPrimaryButton
+import app.pi.ui.components.PiStepHistory
+import app.pi.ui.components.PiTextAction
+import app.pi.ui.components.PiType
+import app.pi.ui.theme.PiSpacing
+import app.pi.ui.theme.PiTheme
+import com.composables.icons.lucide.Eye
+import com.composables.icons.lucide.Lucide
+import dev.ynagai.a2ui.compose.A2uiComponentScope
+import dev.ynagai.a2ui.compose.ComponentRenderer
+import dev.ynagai.a2ui.compose.rememberAction
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/**
+ * What a routine of `pi-routines` watches (openspec draw-assistant-packages D8): the thing, the value now, its history
+ * and the looks that are left. The card carries the state it was made with, and reads the present one from the Mac.
+ */
+internal object A2uiWatching {
+    val renderers: Map<String, ComponentRenderer> = mapOf("Watching" to ComponentRenderer { s, m -> A2Watching(s, m) })
+
+    data class Look(val at: Instant, val value: Double?)
+    data class View(
+        val title: String, val about: String?, val picture: String?, val unit: String?, val lower: Boolean?, val detail: String?, val state: String,
+        val next: Instant?, val until: Instant?, val left: Int, val last: String?, val looks: List<Look>,
+    ) {
+        val values: List<Double> = looks.mapNotNull { it.value }
+        /** The newest value is the best so far, and there was a worse one. */
+        val best: Boolean = lower != null && values.size > 1 && values.last() == (if (lower) values.min() else values.max()) && values.any { it != values.last() }
+        /** The value before the newest one that differs from it. */
+        val before: Double? = values.lastOrNull { it != values.last() }
+    }
+
+    fun view(v: JsonElement?): View? {
+        val o = v as? JsonObject ?: return null
+        return View(
+            o.str("title") ?: return null, o.str("about"), o.str("picture"), o.str("unit"), when (o.str("better")) { "lower" -> true; "higher" -> false; else -> null }, o.str("detail"), o.str("state") ?: "active",
+            A2uiHandOver.instant(o.str("next")), A2uiHandOver.instant(o.str("until")), (EverydayLogic.double(o, "left") ?: 0.0).toInt().coerceIn(0, 500), o.str("last"),
+            (o["runs"] as? JsonArray).orEmpty().mapNotNull { r -> (r as? JsonObject)?.let { Look(A2uiHandOver.instant(it.str("at")) ?: return@mapNotNull null, EverydayLogic.double(it, "value")) } },
+        )
+    }
+
+    /** "$213", "18 °C". A sign of money stands before the number. */
+    fun amount(value: Double, unit: String?): String =
+        if (unit.isNullOrBlank()) EverydayLogic.price(value, null).trim() else if (unit.length <= 3 && unit.any { Character.getType(it) == Character.CURRENCY_SYMBOL.toInt() }) EverydayLogic.price(value, unit) else "${plain(value)} $unit"
+    private fun plain(v: Double) = if (v % 1.0 == 0.0) v.toLong().toString() else "%.2f".format(v).trimEnd('0')
+}
+
+private val zone get() = ZoneId.systemDefault()
+private fun dayName(at: Instant): String = EverydayLogic.format(at.atZone(zone).toLocalDate(), tr("M月d日", "MMM d"))
+private fun whenText(at: Instant): String {
+    val day = at.atZone(zone).toLocalDate(); val today = LocalDate.now()
+    val name = when (day) { today -> tr("今天", "today"); today.plusDays(1) -> tr("明天", "tomorrow"); else -> dayName(at) }
+    return tr("$name ${formatClock(at.toEpochMilli())}", "$name, ${formatClock(at.toEpochMilli())}")
+}
+
+@Composable
+private fun A2Watching(scope: A2uiComponentScope, modifier: Modifier) {
+    val id = scope.text("routine").orEmpty()
+    val env = LocalA2uiEnv.current
+    val store = env?.agent
+    var view by remember(scope.surfaceId) { mutableStateOf(A2uiWatching.view(scope.value("view"))) }
+    val runs = store?.view?.collectAsState()?.value?.routineRuns ?: 0
+    val coroutines = rememberCoroutineScope()
+    suspend fun call(name: String, vararg more: Pair<String, String>) {
+        val out = store?.call(scope.surfaceId, UUID.randomUUID().toString(), name, JsonObject((mapOf("id" to id) + more).mapValues { JsonPrimitive(it.value) }))
+        A2uiWatching.view((out as? A2uiSessionStore.CallOutcome.Value)?.value)?.let { view = it }
+    }
+    LaunchedEffect(id, env?.connected, runs) { if (env?.connected == true) call("routineLoad") }
+    val v = view ?: return
+    val palette = PiTheme.palette
+    val offer = scope.rememberAction("offer")
+    val offerLabel = scope.text("offerLabel")
+    val android = LocalView.current
+    val editable = env?.interactive == true
+    val active = v.state == "active"
+    val tag = when (v.state) { "active" -> tr("替你盯着", "Watching for you"); "paused" -> tr("已暂停", "Paused"); else -> tr("不再盯了", "No longer watching") }
+    PiCard(modifier.fillMaxWidth().testTag("watching"), containerColor = palette.cardBg) {
+        if (v.picture != null) Box(Modifier.fillMaxWidth()) {
+            A2uiRemoteImage(v.picture, v.about ?: v.title, A2uiOutbound.autoLoads(v.picture, env?.toolUrls.orEmpty()), compact = false, Modifier.fillMaxWidth().height(138.dp))
+            PiPhotoTag(Lucide.Eye, tag, Modifier.align(Alignment.BottomStart).padding(10.dp))
+        } else Row(Modifier.padding(start = 14.dp, top = 12.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+            Icon(Lucide.Eye, null, Modifier.size(16.dp), tint = palette.accent)
+            Text(tag, style = PiType.chipLabel.copy(fontWeight = FontWeight.SemiBold), color = palette.accent)
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 10.dp)) {
+            if (v.values.isEmpty()) {
+                Text(v.about ?: v.title, style = PiType.sectionTitle, color = palette.text)
+                Text(v.last ?: tr("还没有看过。", "Not checked yet."), Modifier.padding(top = 4.dp), style = PiType.body, color = if (v.last == null) palette.muted else palette.text)
+            } else {
+                Text(v.about ?: v.title, style = PiType.caption, color = palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inner)) {
+                    PiFigure(A2uiWatching.amount(v.values.last(), v.unit))
+                    if (v.best) Text(if (v.lower == true) tr("目前最低", "Lowest so far") else tr("目前最高", "Highest so far"), style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), color = palette.success)
+                }
+                if (v.values.size > 1) {
+                    val looks = v.looks.filter { it.value != null }
+                    val at = looks.last().at.atZone(zone).toLocalDate()
+                    PiStepHistory(
+                        v.values, if (active) v.left.coerceAtMost(60) else 0, { A2uiWatching.amount(it, v.unit) }, dayName(looks.first().at),
+                        if (at == LocalDate.now()) tr("今天", "today") else dayName(looks.last().at), v.until?.let(::dayName), if (v.best) palette.success else palette.accent,
+                        looks.joinToString { "${dayName(it.at)} ${A2uiWatching.amount(it.value!!, v.unit)}" },
+                    )
+                }
+                val before = v.before?.let { b -> A2uiWatching.amount(b, v.unit).let { if (v.values.last() < b) tr("之前是 $it", "Down from $it") else tr("之前是 $it", "Up from $it") } }
+                listOfNotNull(before, v.detail).joinToString(tr("。", ". ")).takeIf { it.isNotEmpty() }?.let { Text(it, Modifier.padding(top = 2.dp), style = PiType.body, color = palette.text) }
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 10.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (offer != null && !offerLabel.isNullOrBlank() && editable) {
+                PiPrimaryButton(offerLabel, { scope.fire(offer, offerLabel, env, android) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("watching-offer"), enabled = env.canSend)
+                A2uiSendCaption(env)
+            }
+            if (editable && v.state != "ended") Row(horizontalArrangement = Arrangement.spacedBy(PiSpacing.inner)) {
+                PiTextAction(if (active) tr("暂停", "Pause") else tr("继续", "Resume"), { coroutines.launch { call("routineSet", "action" to if (active) "pause" else "resume") } }, Modifier.heightIn(min = 48.dp).testTag("watching-pause"), enabled = env.connected)
+                PiTextAction(tr("别盯了", "Stop watching"), { coroutines.launch { call("routineSet", "action" to "end") } }, Modifier.heightIn(min = 48.dp).testTag("watching-stop"), enabled = env.connected)
+            }
+            val seen = v.looks.size
+            val line = when {
+                !active || v.next == null -> tr("看过 $seen 次", if (seen == 1) "Checked once" else "Checked $seen times")
+                else -> tr("看过 $seen 次，还有 ${v.left} 次。下次：${whenText(v.next)}。这个会话在 Mac 上开着时才会看。", "Checked ${if (seen == 1) "once" else "$seen times"}, ${v.left} to go. Next check ${whenText(v.next)}, while this chat is open on your Mac.")
+            }
+            Text(line, Modifier.fillMaxWidth(), style = PiType.caption, color = palette.muted, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+private fun JsonArray?.orEmpty(): List<JsonElement> = this ?: emptyList()
+
+/** Where a scheduled look starts in the chat: when, and for what. Its instruction is in the session tree. */
+@Composable
+internal fun A2uiRoutineMark(item: HookMessage, modifier: Modifier = Modifier) {
+    val title = item.details.str("title") ?: tr("定时查看", "Scheduled check")
+    Text(if (item.ts > 0) "${formatClock(item.ts)} · $title" else title, modifier.fillMaxWidth().padding(vertical = PiSpacing.small).testTag("routine-mark"), style = PiType.caption, color = PiTheme.palette.muted, textAlign = TextAlign.Center)
+}

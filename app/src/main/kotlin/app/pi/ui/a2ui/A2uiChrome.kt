@@ -261,6 +261,9 @@ internal fun componentLabel(type: String): String = when (type) {
     "Proof" -> tr("办妥的证据", "Proof of done")
     "MailReview" -> tr("重要邮件", "Important mail")
     "SignOff" -> tr("验收", "Sign-off")
+    "Space" -> tr("小应用", "App")
+    "HandOver" -> tr("待你发送", "For you to send")
+    "Watching" -> tr("替你盯着", "Watching for you")
     else -> tr("表单", "Form")
 }
 

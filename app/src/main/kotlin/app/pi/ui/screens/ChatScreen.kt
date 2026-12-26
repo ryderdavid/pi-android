@@ -836,14 +836,18 @@ internal fun ChatBody(
     val pairedDiffByCallId = remember(state.transcript) {
         pairEditDiffs(state.transcript)
     }
+    // A scheduled look that found nothing new is on its card, not in the chat (openspec draw-assistant-packages D8).
+    val quietRuns = remember(state.transcript) { app.pi.protocol.a2ui.RoutineRuns.of(state.transcript).quiet }
     val visibleItems = remember(
         state.transcript,
+        quietRuns,
         pairedDiffByCallId,
         prefs.showTimestamps,
         prefs.hideThinkingBlock,
         entryRenderable,
     ) {
         state.transcript.filter { item ->
+            if (item.key in quietRuns) return@filter false
             when (item) {
                 is ModelChange -> false
                 is ThinkingBlock -> !prefs.hideThinkingBlock

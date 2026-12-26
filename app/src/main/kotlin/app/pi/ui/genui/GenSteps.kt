@@ -107,6 +107,7 @@ internal fun GenChoiceBlock(block: GenBlock.Choice, modifier: Modifier) {
     var sent by rememberSaveable(block) { mutableStateOf(false) }
     val selected: Set<Int> = selectedKey.split(',').mapNotNull { it.toIntOrNull() }.toSet()
     val interactive = host.canReply && !sent
+    val pictures = block.options.any { it.image != null }
 
     fun toggle(index: Int) {
         val next = when {
@@ -177,6 +178,13 @@ internal fun GenChoiceBlock(block: GenBlock.Choice, modifier: Modifier) {
                         onClick = onTap,
                     )
                 }
+                if (pictures) {
+                    GenPictureOption(
+                        option.label, option.detail, option.fact, option.image, isSelected,
+                        Modifier.graphicsLayer { alpha = if (sent && !isSelected) GEN_LOCKED_ALPHA else 1f }.then(selection),
+                    ) { if (block.multi) GenCheckMark(isSelected) else GenRadioMark(isSelected) }
+                    return@forEachIndexed
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -204,6 +212,7 @@ internal fun GenChoiceBlock(block: GenBlock.Choice, modifier: Modifier) {
                         option.detail?.let {
                             Text(text = it, style = PiType.caption, color = palette.muted)
                         }
+                        option.fact?.let { Text(text = it, style = PiType.chipLabel, color = palette.accent) }
                     }
                 }
             }
@@ -272,7 +281,7 @@ private fun GenYesNoBlock(block: GenBlock.Choice, modifier: Modifier) {
 
 /** `.rad`: an 18dp ring, 1.5dp `dim`; selected, a 5dp accent ring. */
 @Composable
-private fun GenRadioMark(selected: Boolean) {
+internal fun GenRadioMark(selected: Boolean) {
     val palette = PiTheme.palette
     Box(
         Modifier
@@ -287,7 +296,7 @@ private fun GenRadioMark(selected: Boolean) {
 
 /** The multi-select twin of [GenRadioMark]: a tag-radius square that fills with the accent. */
 @Composable
-private fun GenCheckMark(selected: Boolean) {
+internal fun GenCheckMark(selected: Boolean) {
     val palette = PiTheme.palette
     Box(
         modifier = Modifier

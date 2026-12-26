@@ -173,7 +173,7 @@ internal fun canvasSummary(title: String, payload: JsonElement): String {
     return if (keys.isNullOrBlank()) tr("$title：已提交", "$title: submitted") else tr("$title：$keys", "$title: $keys")
 }
 
-private enum class CanvasPhase { Loading, Ready, Failed }
+internal enum class CanvasPhase { Loading, Ready, Failed }
 
 /**
  * The open canvas, in a native frame: header (glyph, title, kind, Close), the page on the
@@ -310,6 +310,8 @@ internal fun lockedDownWebView(
     onSubmit: (String) -> Unit,
     onLoaded: () -> Unit = {},
     onFailed: () -> Unit = {},
+    /** A space's own pictures, by file name; called off the main thread. Null: no picture is served (a canvas). */
+    pictures: ((String) -> ByteArray?)? = null,
 ): WebView {
     val main = Handler(Looper.getMainLooper())
     return object : WebView(context) {
@@ -333,7 +335,8 @@ internal fun lockedDownWebView(
             allowFileAccess = false
             allowContentAccess = false
             blockNetworkLoads = true
-            blockNetworkImage = true
+            // With pictures the renderer must be allowed to ask; every request still ends in shouldInterceptRequest.
+            blockNetworkImage = pictures == null
             domStorageEnabled = false
             databaseEnabled = false
             setGeolocationEnabled(false)
@@ -343,9 +346,13 @@ internal fun lockedDownWebView(
             mediaPlaybackRequiresUserGesture = true
         }
         webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? =
-                if (A2uiCanvas.admits(request?.url?.scheme, request?.isForMainFrame == true)) null
+            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                if (A2uiCanvas.admits(request?.url?.scheme, request?.isForMainFrame == true)) return null
+                val file = pictures?.let { A2uiSpace.pictureFile(request?.url?.toString()) }
+                val bytes = file?.let { runCatching { pictures?.invoke(it) }.getOrNull() }
+                return if (bytes != null) WebResourceResponse("image/jpeg", null, 200, "OK", emptyMap(), ByteArrayInputStream(bytes))
                 else WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+            }
 
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
 
