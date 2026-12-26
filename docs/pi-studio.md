@@ -479,3 +479,7 @@ Build 91 (0.4.3-studio.69, target 36) is on the Fold8 over build 90 with its dat
 ### Release composer-slash-key (2026-12-26)
 
 Build 93 (0.4.3-studio.71, target 36) is on the Fold8 over build 92 with its data kept; the daemon is unchanged (roll73, which also has `goal.get` for openspec `goal-card`). The `/` key is a `/ Commands` pill that opens every command in a picker over the message box, with its search above the keyboard. The keys of the message box move the cursor again after a workspace change (openspec `composer-slash-key`).
+
+### Release archive-button-countdown (2026-12-26)
+
+Build 94 (0.4.3-studio.72, target 36) is on the Fold8 over build 93 with its data kept; the daemon is unchanged (roll73). "Archive chat" on a finished report leaves the chat at once, without the agent or a question, and the Undo bar counts down ten seconds. Asking in words still confirms, and its Undo stays at five seconds until the next daemon release.
