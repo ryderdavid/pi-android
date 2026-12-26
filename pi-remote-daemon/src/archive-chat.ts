@@ -22,7 +22,7 @@ export function registerArchiveChat(pi: any, agentDir = process.env.PI_CODING_AG
       const ok = await ctx.ui.confirm('Archive this chat?', 'It leaves the Sessions drawer. Search still finds it, and you can restore it from Archived.', { signal })
       if (!ok || signal?.aborted) return { content: [{ type: 'text', text: 'The owner declined. The chat was not archived.' }], details: { archived: false } }
       approved = id
-      return { content: [{ type: 'text', text: 'Approved. The chat closes when this reply ends and is archived five seconds later.' }], details: { archived: true } }
+      return { content: [{ type: 'text', text: 'Approved. The chat closes when this reply ends and is archived ten seconds later.' }], details: { archived: true } }
     },
   })
   pi.on('agent_start', (_event: unknown, ctx: any) => ctx.ui.setStatus(ARCHIVE_STATUS, undefined))

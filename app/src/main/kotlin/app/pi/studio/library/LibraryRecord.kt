@@ -15,8 +15,11 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
-/** How long the owner can take back an archive of the open chat (`UNDO_MS` in the daemon). */
-internal const val ARCHIVE_UNDO_MS = 5_000L
+/** How long the owner can take back an archive (`UNDO_MS` in the daemon). */
+internal const val ARCHIVE_UNDO_MS = 10_000L
+
+/** Whole seconds left to take an archive back, counting 10 down to 1, then 0 once [until] has passed. */
+internal fun undoSecondsLeft(until: Long, now: Long): Int = ((until - now + 999L) / 1_000L).toInt().coerceAtLeast(0)
 private const val MAX_PINS = 24
 private val SESSION_ID = Regex("[A-Za-z0-9_-]{1,128}")
 private val SESSION_FILE = Regex("[^/]*_([A-Za-z0-9-]{8,128})\\.jsonl")

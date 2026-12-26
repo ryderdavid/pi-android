@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -42,6 +43,26 @@ class SharedNoticeTest {
     private val solarized = PiPalette.Light.copy(
         pageBg = Color(0xFFFDF6E3), cardBg = Color(0xFFF5EED8), borderMuted = Color(0xFFDCD3B5), accent = Color(0xFF2F6F8F),
     )
+
+    @Test fun undoBarCountsDownAndCloses() {
+        var undo by mutableStateOf<ArchiveUndo?>(null)
+        rule.setContent {
+            PiTheme(dark = false, palette = solarized) {
+                Box(Modifier.testTag("bar").background(PiTheme.palette.cardBg).padding(vertical = 20.dp)) {
+                    undo?.let { ArchiveUndoBar(it, onDone = { undo = null }) }
+                }
+            }
+        }
+        rule.runOnIdle { undo = ArchiveUndo("Archiving \"Fix open spec brief handling\"") {} }
+        fun shows(label: String) = rule.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+        rule.waitUntil(3_000) { shows("Undo · 9s") }
+        val dir = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)
+        File(dir, "undo-countdown.png").outputStream().use {
+            rule.onNodeWithTag("bar").captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        rule.waitUntil(4_000) { shows("Undo · 7s") }
+        rule.waitUntil(10_000) { undo == null }
+    }
 
     @Test fun archiveNoticeMatchesHeaderPillAndUndoWorks() {
         var dark by mutableStateOf(false)

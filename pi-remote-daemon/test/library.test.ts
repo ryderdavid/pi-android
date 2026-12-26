@@ -13,7 +13,7 @@ const dir = (t: any) => { const d = mkdtempSync(join(tmpdir(), 'pi-lib-')); t.af
 test('changes apply once, in order, and undo removes a pending archive', t => {
   const d = dir(t)
   changeLibrary(d, [{ op: '1', kind: 'archive', id: 'a', delayMs: UNDO_MS }, { op: '2', kind: 'pin', id: 'p' }, { op: '3', kind: 'pin', id: 'q' }], 1000)
-  assert.equal(readLibrary(d).sessions.a.at, 6000)
+  assert.equal(readLibrary(d).sessions.a.at, 1000 + UNDO_MS)
   assert.deepEqual(readLibrary(d).pins, ['q', 'p'])
   changeLibrary(d, [{ op: '4', kind: 'unarchive', id: 'a' }])
   // A retry of the first change after its undo must not archive again.

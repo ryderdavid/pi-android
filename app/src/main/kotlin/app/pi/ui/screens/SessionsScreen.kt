@@ -10,6 +10,7 @@ import app.pi.studio.attention.StudioAttention
 import app.pi.studio.chat.openSessionRow
 import app.pi.studio.chat.openFreshStudioSession
 import app.pi.studio.library.ARCHIVE_UNDO_MS
+import app.pi.studio.library.undoSecondsLeft
 import app.pi.studio.library.SessionLibrarySync
 import app.pi.studio.library.sessionRecordKey
 import androidx.compose.ui.platform.testTag
@@ -386,18 +387,12 @@ fun SessionsScreen(
     val leaving = SessionLibrarySync.leaving
     LaunchedEffect(leaving) {
         if (leaving == null) return@LaunchedEffect
-        val offer = ArchiveUndo(tr("即将归档「${leaving.title}」", "Archiving \"${leaving.title}\"")) {
+        archiveUndo = ArchiveUndo(tr("即将归档「${leaving.title}」", "Archiving \"${leaving.title}\""), leaving.until) {
+            SessionLibrarySync.leaving = null
             ArchivedSessionsStore.unarchiveSession(context, leaving.key)
         }
-        archiveUndo = offer
-        delay(ARCHIVE_UNDO_MS)
+        delay((leaving.until - System.currentTimeMillis()).coerceAtLeast(0L))
         if (SessionLibrarySync.leaving === leaving) SessionLibrarySync.leaving = null
-    }
-    LaunchedEffect(archiveUndo) {
-        if (archiveUndo != null) {
-            delay(ARCHIVE_UNDO_MS)
-            archiveUndo = null
-        }
     }
     // Folder guide rail tints (D5), read here because the LazyColumn builder is not composable.
     val folderRailCurrent = PiTheme.palette.accent.copy(alpha = if (PiTheme.isDark) 0.36f else 0.28f)
@@ -976,13 +971,10 @@ fun SessionsScreen(
                             AgentPillRow(agent, bottomInset, onOpenAgent, Modifier.align(Alignment.BottomCenter))
                         }
                         archiveUndo?.let { undo ->
-                            WorkspaceSnackBar(
-                                message = WorkspaceSnack(undo.message, StateTone.Muted),
+                            ArchiveUndoBar(
+                                undo = undo,
+                                onDone = { if (archiveUndo === undo) archiveUndo = null },
                                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = underDock),
-                                action = WorkspaceSnackAction(tr("撤销", "Undo")) {
-                                    undo.undo()
-                                    archiveUndo = null
-                                },
                             )
                         }
                     }
@@ -1824,8 +1816,37 @@ private fun SessionActionRow(
     }
 }
 
-/** An archive the owner can take back from the snackbar for [ARCHIVE_UNDO_MS]. */
-private class ArchiveUndo(val message: String, val undo: () -> Unit)
+/** An archive the owner can take back from the snackbar until [until]. */
+internal class ArchiveUndo(
+    val message: String,
+    val until: Long = System.currentTimeMillis() + ARCHIVE_UNDO_MS,
+    val undo: () -> Unit,
+)
+
+/** The Undo bar with its seconds counting down (openspec archive-button-countdown). Ticks recompose only this bar. */
+@Composable
+internal fun ArchiveUndoBar(undo: ArchiveUndo, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    var left by remember(undo) { mutableStateOf(undoSecondsLeft(undo.until, System.currentTimeMillis())) }
+    LaunchedEffect(undo) {
+        while (true) {
+            val now = System.currentTimeMillis()
+            left = undoSecondsLeft(undo.until, now)
+            if (left == 0) break
+            // To the next whole second, so a late wake-up does not add up.
+            delay((undo.until - now - (left - 1) * 1_000L).coerceAtLeast(1L))
+        }
+        onDone()
+    }
+    if (left == 0) return
+    WorkspaceSnackBar(
+        message = WorkspaceSnack(undo.message, StateTone.Muted),
+        modifier = modifier,
+        action = WorkspaceSnackAction(tr("撤销 · $left 秒", "Undo · ${left}s")) {
+            undo.undo()
+            onDone()
+        },
+    )
+}
 
 
 /**

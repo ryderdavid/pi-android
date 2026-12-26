@@ -166,5 +166,5 @@ internal object SessionLibrarySync {
     }
 }
 
-/** A chat the phone has left and that is archived unless the owner taps Undo. */
-internal data class LeavingChat(val key: String, val title: String)
+/** A chat the phone has left and that is archived at [until] unless the owner taps Undo. */
+internal data class LeavingChat(val key: String, val title: String, val until: Long)

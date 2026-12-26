@@ -3,6 +3,7 @@ package app.pi.ui
 import androidx.lifecycle.viewModelScope
 import app.pi.i18n.tr
 import app.pi.protocol.Notice
+import app.pi.studio.library.ARCHIVE_UNDO_MS
 import app.pi.studio.library.LeavingChat
 import app.pi.studio.library.SessionLibrarySync
 import app.pi.studio.library.sessionRecordKey
@@ -37,7 +38,7 @@ internal fun PiSessionViewModel.watchArchiveChat() {
     }
 }
 
-/** The chat menu's Archive: records the archive with time for Undo, then leaves the chat. */
+/** Archive in the chat menu and on a finished report: records the archive with time for Undo, then leaves the chat. */
 internal fun PiSessionViewModel.archiveOpenChat() {
     val key = activeSessionPinKey()?.let(::sessionRecordKey) ?: return
     if (isTurnRunning()) {
@@ -56,7 +57,10 @@ private suspend fun PiSessionViewModel.leaveArchivedChat(key: String) {
         ?: tr("会话", "Chat")
     newSession()
     if (state.value.fresh != null) {
-        SessionLibrarySync.leaving = LeavingChat(key, title)
+        val now = System.currentTimeMillis()
+        // The recorded time, so the countdown ends when the archive takes effect.
+        val until = SessionLibrarySync.record?.sessions?.get(key)?.takeIf { it > now } ?: (now + ARCHIVE_UNDO_MS)
+        SessionLibrarySync.leaving = LeavingChat(key, title, until)
         requestNav(NavRequest.SessionList)
     }
     val left = withTimeoutOrNull(45_000L) {

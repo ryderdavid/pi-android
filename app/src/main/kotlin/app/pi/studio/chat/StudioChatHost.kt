@@ -37,6 +37,7 @@ import app.pi.studio.bench.LocalLiveBenchPlaces
 import app.pi.studio.side.SideChatPane
 import app.pi.studio.side.SideChatSheet
 import app.pi.ui.PiSessionViewModel
+import app.pi.ui.archiveOpenChat
 import app.pi.ui.genui.GenBlock
 import app.pi.ui.genui.GenSource
 import app.pi.ui.genui.GenTurn
@@ -166,7 +167,12 @@ private class StudioGenUiHost(
 
     override fun openBoard(path: String) { canvas.board = path }
 
-    override fun act(action: app.pi.protocol.a2ui.A2uiActions.Outgoing): Boolean = session.a2ui.act(action)
+    override fun act(action: app.pi.protocol.a2ui.A2uiActions.Outgoing): Boolean {
+        if (action.name != app.pi.protocol.a2ui.A2uiActions.ARCHIVE_CHAT) return session.a2ui.act(action)
+        // The tap is the approval, so the agent is not asked (openspec archive-button-countdown D1).
+        session.archiveOpenChat()
+        return true
+    }
 }
 
 private fun turnsOf(transcript: List<TranscriptItem>): Sequence<GenTurn> = transcript.asSequence().mapNotNull {

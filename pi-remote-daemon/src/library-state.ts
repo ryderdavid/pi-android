@@ -8,7 +8,7 @@ import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statS
 import { join } from 'node:path'
 import { z } from 'zod'
 
-export const UNDO_MS = 5000
+export const UNDO_MS = 10000
 const MAX_PINS = 24
 const MAX_APPLIED = 1000
 const LOCK_STALE_MS = 10000

@@ -12,8 +12,11 @@ import app.pi.MainActivity
 import app.pi.protocol.AssistantText
 import app.pi.studio.chat.engineLive
 import app.pi.studio.chat.openFreshStudioSession
+import app.pi.studio.library.SessionLibrarySync
 import app.pi.ui.PiSessionViewModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -73,6 +76,63 @@ class ProgressReportLiveTest {
             until("the step starts") { said().firstOrNull { "Starting: try it on the test phone" in it } }
             shot("progress-proceeded")
             assertEquals("sent once", 1, said().count { "Starting:" in it })
+        }
+    }
+
+    private fun tap(node: AccessibilityNodeInfo) {
+        val at = Rect().also(node::getBoundsInScreen)
+        instrumentation.uiAutomation.executeShellCommand("input tap ${at.centerX()} ${at.centerY()}").close()
+    }
+
+    private fun all(node: AccessibilityNodeInfo, text: String): List<AccessibilityNodeInfo> =
+        (if (node.isVisibleToUser && node.text?.toString() == text) listOf(node) else emptyList()) +
+            (0 until node.childCount).flatMap { i -> node.getChild(i)?.let { all(it, text) }.orEmpty() }
+
+    private fun screen(text: String) = instrumentation.uiAutomation.rootInActiveWindow?.let { find(it, text) }
+
+    private fun undoButton() = (1..10).firstNotNullOfOrNull { screen("Undo · ${it}s") }
+
+    /** Opens a chat whose work is finished and taps its Archive chat; returns the chat's id. */
+    private fun archiveFinishedChat(): String {
+        val before = vm.state.value.meta.sessionId
+        instrumentation.runOnMainSync {
+            vm.openFreshStudioSession("repo:reader")
+            vm.send("finished?")
+        }
+        val button = until("Archive chat is drawn") {
+            instrumentation.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText("Show Again")
+                ?.firstOrNull()?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            // Unfolded, the chat names the card and the button itself is in the canvas on the right.
+            instrumentation.uiAutomation.rootInActiveWindow?.let { all(it, "Archive chat") }
+                ?.maxByOrNull { node -> Rect().also(node::getBoundsInScreen).left }.takeIf { !vm.state.value.streaming && vm.state.value.meta.sessionId != before }
+        }
+        val id = vm.state.value.meta.sessionId!!
+        tap(button)
+        return id
+    }
+
+    /** openspec archive-button-countdown: no question and no agent turn, a countdown, and Undo. */
+    @Test fun archiveButtonLeavesAtOnceAndCountsDown() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("ideaLab") == "yes")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { vm = ViewModelProvider(it)[PiSessionViewModel::class.java] }
+            until("attached") { vm.state.value.takeIf { it.engineLive() && it.meta.sessionId != null } }
+
+            val kept = archiveFinishedChat()
+            until("the countdown") { undoButton() }
+            shot("archive-countdown")
+            assertTrue("pending", SessionLibrarySync.record!!.sessions.getValue(kept) > System.currentTimeMillis())
+            tap(until("Undo") { undoButton() })
+            until("taken back") { true.takeIf { SessionLibrarySync.record?.sessions?.containsKey(kept) == false } }
+            until("the bar closes") { true.takeIf { undoButton() == null } }
+
+            val gone = archiveFinishedChat()
+            until("the countdown again") { undoButton() }
+            assertFalse("not yet archived", gone in SessionLibrarySync.archivedSessions)
+            until("archived") { true.takeIf { gone in SessionLibrarySync.archivedSessions } }
+            until("the bar closes by itself") { true.takeIf { undoButton() == null } }
+            assertFalse("Undo held", kept in SessionLibrarySync.archivedSessions)
+            assertTrue("left the chat", vm.state.value.meta.sessionId != gone)
         }
     }
 }

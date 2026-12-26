@@ -55,6 +55,15 @@ class LibraryRecordTest {
         assertEquals(copy(1).size, copy(1).map { it.op }.toSet().size)
     }
 
+    @Test fun undoCountsWholeSecondsDown() {
+        assertEquals(10, undoSecondsLeft(until = 10_000, now = 0))
+        assertEquals(10, undoSecondsLeft(until = 10_000, now = 1))
+        assertEquals(9, undoSecondsLeft(until = 10_000, now = 1_000))
+        assertEquals(1, undoSecondsLeft(until = 10_000, now = 9_999))
+        assertEquals(0, undoSecondsLeft(until = 10_000, now = 10_000))
+        assertEquals(0, undoSecondsLeft(until = 10_000, now = 60_000))
+    }
+
     @Test fun archiveStatusDecodes() {
         assertEquals("a", decodeArchiveChatStatus("""{"op":"o","id":"a"}""")?.id)
         assertNull(decodeArchiveChatStatus("yes"))

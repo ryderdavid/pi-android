@@ -21,6 +21,9 @@ object A2uiActions {
     const val ACTION_TYPE = "a2ui.action"
     const val ERROR_TYPE = "a2ui.error"
 
+    /** The finished report's "Archive chat" button. The app does this itself; the agent never sees it. */
+    const val ARCHIVE_CHAT = "chat.archive"
+
     /** The data-model key an agent sets to mark an answer final (D6: Change is then hidden). */
     const val FINAL_POINTER = "/final"
 

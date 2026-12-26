@@ -5,7 +5,7 @@
 //   node scripts/idea-lab.ts [port]        prints {endpoint, token}; Ctrl-C ends it and deletes everything
 //
 // The scripted model answers from the last user message: "move" → a move block for `reader`,
-// "compare" → a comparison block, "update?" → the progress report as taught, and its Proceed names the step it starts (openspec progress-report-card), "archive" → a call to archive_chat (openspec archive-on-mac), "sleep" → a 40 s command (openspec reconnect-running-turn), anything else → one line. It reports whether the Idea prompt was sent.
+// "compare" → a comparison block, "update?" → the progress report as taught, and its Proceed names the step it starts (openspec progress-report-card), "finished?" → a finished report with its Archive chat button (openspec archive-button-countdown), "archive" → a call to archive_chat (openspec archive-on-mac), "sleep" → a 40 s command (openspec reconnect-running-turn), anything else → one line. It reports whether the Idea prompt was sent.
 // For the live bench (openspec add-live-bench), in `reader`: "bench" → claims an issue, changes files, ticks a task and runs a pretend Gradle test, "stay" → a Shortlist, "next" → lists ready issues, "share" → reads the change whose spec and issues disagree.
 // For setting up a brief (openspec fix-openspec-brief-handoff): "brief" → a complete plan for `reader` whose change name is too long and whose repository is a path, "partial" → a plan with gaps. LAB_OPENSPEC=<command> replaces the OpenSpec command that checks the result.
 // In the side chat (openspec btw-side-chat): "pin" → pins an idea, "slow" → an answer after 12 s, "look" → reads a file first, anything else → a plain answer.
@@ -143,6 +143,8 @@ function scripted(messages: any[]) {
   return word ? { ...SCRIPTS[word], ran: messages.slice(at + 1).filter(m => m.role === 'tool').length } : undefined
 }
 const report = /```a2ui\n.*progress\.proceed.*\n```/.exec(baselinePrompt())![0]
+const finished = `${fence}a2ui\n${JSON.stringify({ version: '1.0', createSurface: { surfaceId: 'finished', catalogId: 'pi.chat/v1', components: [{ id: 'root', component: 'Column', children: ['steps', 'go'] }, { id: 'steps', component: 'Steps', title: 'Offline drafts', items: { '@path': '/items' } }, { id: 'go', component: 'Button', child: 'goLabel', variant: 'primary', action: { event: { name: 'chat.archive', context: {} } } }, { id: 'goLabel', component: 'Text', text: 'Archive chat' }],
+  dataModel: { items: [{ label: 'Save edits locally', state: 'done' }] } } })}\n${fence}`
 function answer(body: any) {
   const system = (body.messages ?? []).filter((m: any) => m.role === 'system' || m.role === 'developer').map((m: any) => JSON.stringify(m.content)).join('')
   const user = [...(body.messages ?? [])].reverse().find((m: any) => m.role === 'user')
@@ -150,6 +152,7 @@ function answer(body: any) {
   const idea = system.includes('# Idea mode') ? 'Idea mode is on.' : 'Idea mode is off.'
   if (text.includes('progress.proceed')) return `Starting: ${/step[\\":]+([^\\"]+)/.exec(text)?.[1]}.`
   if (text.includes('update?')) return `Drafts are saved on the phone. One check is left.\n\n${report}`
+  if (text.includes('finished?')) return `Everything is done.\n\n${finished}`
   if (text.includes('move')) return `${idea} This is about the reader app, so it belongs in its project.\n\n${fence}pi-ui\n{"type":"move","project":"reader","reason":"We are planning changes to its search screen."}\n${fence}\n\nTap to continue there, or keep going here.`
   if (text.includes('compare')) return `${idea} FTS5 wins on setup.\n\n${fence}pi-ui\n{"type":"comparison","title":"Search index","columns":["FTS5","Tantivy"],"rows":[["Setup","Low","High"],["Ranking","2/3","3/3"],["Offline","yes","yes"]],"recommended":0}\n${fence}\n\nPick FTS5 unless ranking matters most.`
   return `${idea} Done.`
