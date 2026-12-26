@@ -317,6 +317,16 @@ class AgentLiveTest {
         assertFalse(there("agent-approve"))
     }
 
+    @Test fun anOrdinaryToolCanBeAllowedForGood() {
+        open(); lab("tool")
+        until("card") { there("agent-always") }
+        shot("agent-always")
+        compose.onNodeWithTag("agent-always").performClick()
+        until("said so") { says("This tool is always allowed now.") }
+        assertEquals("always", lab("state").getJSONArray("applied").getJSONObject(0).getString("answer"))
+        assertFalse(there("agent-approve"))
+    }
+
     @Test fun aMessageWrittenOfflineIsSentOnceWhenTheConnectionReturns() {
         open(); lab("down")
         until("trouble in words") { plate()?.startsWith("Can’t reach") == true }

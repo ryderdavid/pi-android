@@ -162,7 +162,7 @@ private fun QuestionCard(message: AgentMessage, block: AgentBlock, busy: Boolean
     }
 }
 
-/** What an action will do, and the two answers that apply to it alone. */
+/** What an action will do, the two answers that apply to it alone, and for an ordinary tool a lasting one. */
 @Composable
 private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock, String, (AgentStore.AnswerResult) -> Unit) -> Unit) {
     // Kept with the effect, so a notice never carries over to a card that changed.
@@ -193,10 +193,23 @@ private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock
                 PiSecondaryButton(block.denyLabel.ifBlank { tr("拒绝", "Refuse") }, { onAnswer(block, "deny") { notice = noticeOf(it) } },
                     Modifier.weight(1f).testTag("agent-refuse"), enabled = !busy, containerColor = controlFill())
             }
+            // Apart from the two, so that it is not pressed by mistake.
+            block.standing?.takeIf { it.known }?.let { standing ->
+                PiSecondaryButton(when (standing.scope) {
+                    "site" -> tr("始终允许此网站", "Always allow this site")
+                    "tools" -> tr("始终允许这些工具", "Always allow these tools")
+                    else -> tr("始终允许此工具", "Always allow this tool")
+                }, { onAnswer(block, "always") { notice = noticeOf(it) } },
+                    Modifier.fillMaxWidth().padding(top = 4.dp).testTag("agent-always"), enabled = !busy, containerColor = controlFill())
+            }
             notice?.let { Text(it, style = PiType.caption, color = palette.warning) }
         } else Text(
             when (block.state) {
-                "approved" -> tr("已批准", "Approved")
+                "approved" -> if (block.always) when (block.standing?.scope) {
+                    "site" -> tr("已批准，以后始终允许 ${block.standing.site}。", "Approved. ${block.standing.site} is always allowed now.")
+                    "tools" -> tr("已批准，以后始终允许这些工具。", "Approved. These tools are always allowed now.")
+                    else -> tr("已批准，以后始终允许此工具。", "Approved. This tool is always allowed now.")
+                } else tr("已批准", "Approved")
                 "denied" -> tr("已拒绝，未执行。", "Refused. Nothing was done.")
                 "expired" -> tr("已过期，未执行。", "Expired. Nothing was done.")
                 else -> tr("已不再等待批准，未执行。", "No longer waiting. Nothing was done.")
@@ -204,6 +217,7 @@ private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock
             Modifier.testTag("agent-approval-state"), style = PiType.chipLabel,
             color = if (block.state == "approved") palette.success else palette.muted,
         )
+        if (block.always) Text(tr("可在 Rakazo 的“设置 › Approvals”中撤销。", "Undo it in Rakazo, under Settings, Approvals."), style = PiType.caption, color = palette.muted)
     }
 }
 
