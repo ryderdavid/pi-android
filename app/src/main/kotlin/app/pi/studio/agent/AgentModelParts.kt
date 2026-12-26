@@ -77,6 +77,7 @@ internal fun AgentCloudLine(line: AgentRules.CloudLine, onOpen: (() -> Unit)?, o
         AgentRules.CloudLine.Kind.Next, AgentRules.CloudLine.Kind.Sending -> tr("用于这次回复", "for this reply")
         AgentRules.CloudLine.Kind.Answering -> tr("正在回答", "is answering")
         AgentRules.CloudLine.Kind.Stays -> tr("一直使用中", "stays on")
+        AgentRules.CloudLine.Kind.Missed -> tr("没有用上：他已经在写回复了", "wasn’t used, he was already writing")
     }
     Column(Modifier.testTag("agent-cloud-line").semantics { liveRegion = LiveRegionMode.Polite }) {
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 16.dp, end = PiSpacing.small), verticalAlignment = Alignment.CenterVertically) {
@@ -84,9 +85,10 @@ internal fun AgentCloudLine(line: AgentRules.CloudLine, onOpen: (() -> Unit)?, o
                 Modifier.weight(1f).then(if (onOpen == null) Modifier else Modifier.piClickable(role = Role.Button, haptic = PiHaptic.Tick, onClickLabel = tr("选择模型", "Choose a model"), onClick = onOpen)).padding(vertical = PiSpacing.inline),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
             ) {
-                PiIcon(PiIcons.Cloud, size = PiIconSize.Inline, tint = palette.accent, contentDescription = tr("云端", "In the cloud"))
+                if (line.kind == AgentRules.CloudLine.Kind.Missed) PiIcon(PiIcons.Laptop, size = PiIconSize.Inline, tint = palette.muted, contentDescription = tr("在这台 Mac 上", "On this Mac"))
+                else PiIcon(PiIcons.Cloud, size = PiIconSize.Inline, tint = palette.accent, contentDescription = tr("云端", "In the cloud"))
                 Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)) { append(line.name) }; append(" $rest") },
-                    style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    style = PiType.caption, color = palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             if (onBack != null) PiTextAction(tr("回到这台 Mac", "Back to this Mac"), onBack, Modifier.testTag("agent-back-to-mac"))
         }

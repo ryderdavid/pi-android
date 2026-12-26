@@ -58,6 +58,8 @@ internal object AgentStore {
     var draft by mutableStateOf(""); private set
     /** The cloud model for the next message only. Not kept: whatever is forgotten goes to the Mac. */
     var cloud by mutableStateOf<String?>(null); private set
+    /** The cloud model the last message asked for and did not get, because he was already writing. */
+    var missed by mutableStateOf<String?>(null); private set
     /** The Mac did not carry out the last change of his model. */
     var modelFailed by mutableStateOf(false); private set
     var page by mutableStateOf<AgentPage?>(null); private set
@@ -74,7 +76,7 @@ internal object AgentStore {
         if (next == null || other) {
             closeWatch()
             computer?.close(); computer = null
-            summary = null; view = null; history = AgentHistory(); writing = ""; page = null; heard = next != null; cloud = null; modelFailed = false
+            summary = null; view = null; history = AgentHistory(); writing = ""; page = null; heard = next != null; cloud = null; modelFailed = false; missed = null
             if (next != null) restore()
         }
         if (next != null && viewers > 0) openWatch()
@@ -267,12 +269,12 @@ internal object AgentStore {
     // -------------------------------------------------------------- what he thinks with
 
     /** For the next message: a cloud model, or null for the Mac. Nothing leaves the phone yet. */
-    fun chooseCloud(id: String?) { cloud = id; modelFailed = false }
+    fun chooseCloud(id: String?) { cloud = id; modelFailed = false; missed = null }
 
     /** A cloud model until he is told otherwise, or with null the Mac's again. */
     fun useModel(id: String?) {
         val link = api ?: return
-        cloud = null; modelFailed = false
+        cloud = null; modelFailed = false; missed = null
         scope.launch {
             if (attempt("model") { link.agentModel(id) } == null) { modelFailed = true; return@launch }
             // The Mac says so itself a moment later.
@@ -284,6 +286,8 @@ internal object AgentStore {
 
     fun edit(text: String) {
         if (text == draft) return
+        // He read it, and writes on.
+        if (text.isNotEmpty()) missed = null
         draft = text
         prefs()?.edit { putString("draft", text) }
     }
@@ -325,7 +329,8 @@ internal object AgentStore {
             while (api === link) {
                 val next = outbox.firstOrNull { it.seq == null && !it.refused } ?: return@launch
                 try {
-                    val seq = withContext(Dispatchers.IO) { link.agentSend(next.id, next.text, next.model) }
+                    val (seq, joined) = withContext(Dispatchers.IO) { link.agentSend(next.id, next.text, next.model) }
+                    if (joined) missed = next.model
                     keep(AgentRules.unsent(outbox.map { if (it.id == next.id) it.copy(seq = seq) else it }, history.messages))
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
@@ -353,6 +358,6 @@ internal object AgentStore {
     internal fun resetForTest(context: Context?) {
         computer?.close(); computer = null
         closeWatch(); api = null; app = context; viewers = 0
-        summary = null; view = null; history = AgentHistory(); outbox = emptyList(); draft = ""; page = null; writing = ""; heard = true; answering = emptySet(); cloud = null; modelFailed = false
+        summary = null; view = null; history = AgentHistory(); outbox = emptyList(); draft = ""; page = null; writing = ""; heard = true; answering = emptySet(); cloud = null; modelFailed = false; missed = null
     }
 }

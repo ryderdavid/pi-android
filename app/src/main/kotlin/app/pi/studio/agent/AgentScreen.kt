@@ -191,7 +191,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
             val density = LocalDensity.current
             var boxHeight by remember { mutableStateOf(110.dp) }
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime).then(if (showPage) Modifier.clearAndSetSemantics { } else Modifier)) {
-                AgentCards { Feed(items, list, Modifier.fillMaxSize(), boxHeight + picker.taken, follow, { follow = it }, reachable, openRakazo = { openRakazo("chat") }, openComputer) }
+                AgentCards { Feed(items, list, Modifier.fillMaxSize(), boxHeight + picker.taken, follow, { follow = it }, small = typing || picker.open, reachable, openRakazo = { openRakazo("chat") }, openComputer) }
                 // The conversation passes behind the message box and is gone below it. Nothing darkens above it.
                 val under = PiSpacing.composerBottomGap + with(density) { WindowInsets.navigationBars.exclude(WindowInsets.ime).getBottom(density).toDp() }
                 PiDockScrim(fade = boxHeight - under, solid = under + picker.taken, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
@@ -212,7 +212,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(top = headerHeight() + 6.dp).padding(horizontal = 14.dp))
             }
-            Header(name, view, showPage, canOpenPage = !wide, onSessions = onOpenSessions, onPage = { pageOpen = !pageOpen }, onRakazo = { openRakazo("chat") })
+            Header(name, view, small = !showPage && (typing || picker.open), showPage, canOpenPage = !wide, onSessions = onOpenSessions, onPage = { pageOpen = !pageOpen }, onRakazo = { openRakazo("chat") })
         }
         if (wide) {
             val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -246,7 +246,7 @@ private fun headerHeight() = WindowInsets.statusBars.asPaddingValues().calculate
 private fun characterHeight() = AgentArtwork.sprite?.let { with(LocalDensity.current) { it.rules.cell.height.toDp() } } ?: 66.dp
 
 @Composable
-private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, below: Dp, follow: Boolean, onFollow: (Boolean) -> Unit, reachable: Boolean, openRakazo: () -> Unit, openComputer: (() -> Unit)?) {
+private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, below: Dp, follow: Boolean, onFollow: (Boolean) -> Unit, small: Boolean, reachable: Boolean, openRakazo: () -> Unit, openComputer: (() -> Unit)?) {
     val near = with(LocalDensity.current) { 48.dp.toPx() }
     // Only the owner's own scrolling decides whether the newest message is followed.
     LaunchedEffect(state) {
@@ -258,7 +258,6 @@ private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, be
         snapshotFlow { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= state.layoutInfo.totalItemsCount - 6 }
             .collectLatest { if (it) AgentStore.loadOlder() }
     }
-    val small = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val top = if (small) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 70.dp else headerHeight() + 24.dp
     LazyColumn(
         modifier.fillMaxWidth().testTag("agent-feed"), state = state, reverseLayout = true,
@@ -279,8 +278,7 @@ private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, be
 }
 
 @Composable
-private fun Header(name: String, view: AgentView?, page: Boolean, canOpenPage: Boolean, onSessions: () -> Unit, onPage: () -> Unit, onRakazo: () -> Unit) {
-    val small = !page && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+private fun Header(name: String, view: AgentView?, small: Boolean, page: Boolean, canOpenPage: Boolean, onSessions: () -> Unit, onPage: () -> Unit, onRakazo: () -> Unit) {
     val plate = AgentRules.plate(name, view, AgentStore.heard)
     val pose = AgentRules.pose(view, AgentStore.heard, AgentStore.summary?.attention)
     Box {
@@ -409,7 +407,7 @@ private fun Modifier.inKeyboardPlace(place: AgentPickerPlace): Modifier {
 internal fun MessageBoxPicture(name: String, words: () -> Float) {
     val working = AgentStore.view?.mood == "working" && AgentStore.heard
     PiComposerShell(focused = false, busy = false) {
-        val line = AgentRules.cloudLine(AgentStore.view?.model, AgentStore.cloud, AgentStore.outbox)
+        val line = AgentRules.cloudLine(AgentStore.view?.model, AgentStore.cloud, AgentStore.outbox, AgentStore.missed)
         Column(Modifier.piComposerCrown(focused = false).graphicsLayer { alpha = words() }) {
             if (line != null) AgentCloudLine(line, onOpen = null, onBack = if (line.backTo) ({ }) else null)
             PiComposerField(AgentStore.draft, { }, tr("给${name}发消息", "Message $name"), enabled = false,
@@ -429,7 +427,7 @@ private fun MessageBox(name: String, view: AgentView?, reachable: Boolean, model
     var focused by remember { mutableStateOf(false) }
     val hint = tr("给${name}发消息", "Message $name")
     PiComposerShell(focused = focused, busy = working, modifier = Modifier.padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, bottom = PiSpacing.composerBottomGap).onGloballyPositioned { AgentMorph.box = it.boundsInRoot() }) {
-        val line = AgentRules.cloudLine(model, AgentStore.cloud, AgentStore.outbox)
+        val line = AgentRules.cloudLine(model, AgentStore.cloud, AgentStore.outbox, AgentStore.missed)
         Column(Modifier.piComposerCrown(focused = focused)) {
             if (line != null) AgentCloudLine(line, onOpen = onPicker, onBack = if (!line.backTo) null else ({ if (line.kind == AgentRules.CloudLine.Kind.Stays) AgentStore.useModel(null) else AgentStore.chooseCloud(null) }))
             PiComposerField(draft, AgentStore::edit, hint, Modifier.focusRequester(field).testTag("agent-input").semantics { contentDescription = hint }, onFocus = { focused = it; onTyping(it) },

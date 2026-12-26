@@ -160,4 +160,27 @@ class AgentRulesTest {
         assertEquals(false, block(""","standing":{"scope":"everything"}""").standing!!.known)
         assertEquals(false, block("").always)
     }
+
+    @Test fun `the message box names a cloud model and nothing else`() {
+        val opus = AgentModelChoice("anthropic/opus", "Opus 5.6", "Anthropic"); val m = AgentModel(here = "Qwen 4", choices = listOf(opus))
+        fun line(model: AgentModel?, chosen: String? = null, vararg out: AgentOutgoing) = AgentRules.cloudLine(model, chosen, out.toList())?.let { it.name to it.kind }
+        assertNull(line(m)); assertNull("an older Mac", line(null, "anthropic/opus"))
+        assertEquals("Opus 5.6" to AgentRules.CloudLine.Kind.Next, line(m, "anthropic/opus"))
+        // From the tap on Send until the reply has ended it never says that the message stays on the Mac.
+        assertEquals("Opus 5.6" to AgentRules.CloudLine.Kind.Sending, line(m, null, AgentOutgoing("a", "hi", 1, model = "anthropic/opus")))
+        assertEquals("Opus 5.6" to AgentRules.CloudLine.Kind.Answering, line(m.copy(now = opus, once = true)))
+        assertEquals("Opus 5.6" to AgentRules.CloudLine.Kind.Stays, line(m.copy(now = opus)))
+        assertNull("a message that was turned down goes nowhere", line(m, null, AgentOutgoing("a", "hi", 1, refused = true, model = "anthropic/opus")))
+        assertEquals("grok-9", AgentRules.cloudLine(m.copy(now = AgentModelChoice("xai/grok-9", "grok-9", "xai")), null, emptyList())?.name)
+        assertEquals(AgentRules.CloudLine("Opus 5.6", AgentRules.CloudLine.Kind.Missed), AgentRules.cloudLine(m, null, emptyList(), "anthropic/opus"))
+        assertEquals("the next choice is what counts", AgentRules.CloudLine.Kind.Next, AgentRules.cloudLine(m, "anthropic/opus", emptyList(), "anthropic/opus")?.kind)
+        assertEquals(listOf(true, false, false, true, false), AgentRules.CloudLine.Kind.entries.map { AgentRules.CloudLine("x", it).backTo })
+    }
+
+    @Test fun `an older Mac says nothing about models and an outgoing message keeps its own`() {
+        assertNull(AgentJson.decodeFromString<AgentView>("""{"kind":"agent","id":"a"}""").model)
+        assertNull(AgentJson.decodeFromString<AgentView>("""{"kind":"agent","id":"a","model":null}""").model)
+        val kept = AgentOutgoing("a", "hi", 1, model = "anthropic/opus")
+        assertEquals(kept, AgentJson.decodeFromString<AgentOutgoing>(AgentJson.encodeToString(AgentOutgoing.serializer(), kept)))
+    }
 }

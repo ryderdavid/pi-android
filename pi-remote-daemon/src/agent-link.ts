@@ -248,7 +248,7 @@ export class AgentLink {
     if(this.thread?.working||(this.ownModel&&!this.once)){
       const sent=await client.send(threadId,nonce,text)
       if(again)this.heard(again,sent)
-      return sent
+      return {...sent,joined:this.ownModel!==key}
     }
     const once:Once={choice:key,nonce,at:Date.now(),runId:null,seq:null}
     writeOnce(this.dir,once); this.once=once
@@ -257,7 +257,7 @@ export class AgentLink {
     try {
       const sent=await client.send(threadId,nonce,text)
       this.heard(once,sent)
-      return sent
+      return {...sent,joined:false}
     } catch(e){ await this.undo(client,once,e); throw e }
   }) }
   private heard(once:Once,sent:{seq:number,runId?:string}){
@@ -427,11 +427,11 @@ export class AgentLink {
     const page=await client.older(before)
     return {messages:this.withNotes(page.messages,false),olderCursor:page.olderCursor}
   }) }
-  /** [model]: a cloud model for this message only. */
+  /** [model]: a cloud model for this message only. `joined`: he was already writing, so it was not used. */
   send(nonce:string,text:string,model?:string){ return this.act(async(client,thread)=>{
-    const sent=model?await this.sendWith(client,thread.threadId,nonce,text,model):await client.send(thread.threadId,nonce,text)
+    const sent=model?await this.sendWith(client,thread.threadId,nonce,text,model):{...await client.send(thread.threadId,nonce,text),joined:false}
     await this.read(client).catch(()=>{})
-    return {seq:sent.seq}
+    return {seq:sent.seq,...(sent.joined?{joined:true}:{})}
   }) }
   /** The owner's answer to a card, which he reads as a message. */
   cardAnswer(answer:CardAnswer){ return this.send('pi-studio-'+answer.id,answerText(answer)) }
