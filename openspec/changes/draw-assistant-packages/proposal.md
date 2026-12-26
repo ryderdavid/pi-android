@@ -1,0 +1,32 @@
+## Why
+
+The packages of `add-assistant-packages` (repository `pi-studio-extensions`) pass their tests against Pi, but the app does not fit them yet. Reading its code on 26 December 2026 showed:
+
+- The app keeps the text it streamed and ignores the final text of a message, so a space shows as `[[space:…]]` until the chat is reopened.
+- A space drawn as a `Canvas` asks to send raw JSON at each opening, starts a model turn for every save, and shows old data when an old card is opened again.
+- Links to a text message do not open, and an invitation ends as a file on the Mac.
+- A scheduled look shows its whole instruction in the chat each time.
+
+## What Changes
+
+- The app takes the final text of an assistant message when it differs from what was streamed.
+- A `Space` card opens the app in a sheet. Each tap is saved on the Mac at once, without a model turn, and the sheet always loads the present data.
+- A `HandOver` card opens a text, an email or an invitation, filled in, in the owner's own app. He sends it there. The card never says that it was sent unless he says so.
+- A scheduled look is one line that unfolds to its instruction.
+
+## Capabilities
+
+### New Capabilities
+
+- `assistant-packages`: how the app draws what the assistant packages make.
+
+### Modified Capabilities
+
+- (none)
+
+## Impact
+
+- `protocol` (transcript, catalog), `app/ui/a2ui`, `app/ui/blocks`, `sdk-host/commands/a2ui.mjs` and its bundle, `pi-remote-daemon/src/a2ui-catalog.ts`
+- `pi-outbox` and `pi-spaces` change too: tasks 1.6 and 1.7 of `add-assistant-packages`.
+- Needs a new Studio daemon release and a new build of the app. Both, and installing the packages, wait for the owner's approval.
+- Not included: pages for Library, Feed and Activity, and routines with every chat closed.
