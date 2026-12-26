@@ -463,3 +463,7 @@ The Pi package `pi-sign-off` (`~/Code/pi-studio-extensions/packages/pi-sign-off`
 ### Release yes-no-card (2026-12-25)
 
 `com.pi.remote-daemon.roll70` on 4220 runs `releases/a22c2459dbbb`. Backup: `config.before70.json`. Build 88 (0.4.3-studio.66, target 36) is on the Fold8 over build 87 with its data kept. A reply that asks a yes or no question ends with an inline card that answers on one tap; the personal agent is taught it too, in version 4 of its cards section (openspec `yes-no-card`).
+
+### Release agent-mail-and-model (2026-12-26)
+
+`com.pi.remote-daemon.roll71` on 4221 runs `releases/76bff91ef438`. Backup: `config.before71.json`. Build 89 (0.4.3-studio.67, target 36) is on the Fold8 over build 88 with its data kept. The agent has a card for important mail, and the message box in his chat offers a cloud model for one reply (openspec `agent-mail-and-model`). The picker's models are in `~/.config/pi-remote-daemon/agent-models.json`. This release also carries `always-allow-ordinary-tools`.
