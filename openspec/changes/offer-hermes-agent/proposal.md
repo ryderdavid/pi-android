@@ -1,3 +1,5 @@
+> Paused on 2026-12-25 until a two-week comparison of the agent services is decided. Do not start it before then.
+
 ## Why
 
 Someone who runs Hermes has an assistant on the same Mac with an ongoing chat, scheduled work and memory, but cannot use it as the personal agent in Pi Studio. Hermes should be a choice beside Rakazo. As the second connector it also shows whether the contract of `add-agent-connectors` really fits more than one service.
