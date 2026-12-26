@@ -9,6 +9,7 @@
 | Rakazo's calls | `npm run contract`, 19 of 19 against 0.41.0 |
 | Stay, and his page | `stayingInTheCloudIsAskedForAndTakenBack_andHisPageLeadsToThePicker` |
 | Mail card | `importantMail_eachIsDecided_theDraftCanBeChanged_andItStaysDecided` |
+| The card from Qwen4 | A throwaway agent with his instructions and four invented mails: 0 of 4 usable at first, 11 of 12 with the final text. The other one was a plain answer. The mail had to be in the message: reading the real mailbox was not part of this test |
 | Looks | Light, dark, text at 130 % and an unfolded window, compared with the board. Changes after looking: only the mail being answered stays while writing; the main button gets its own line when its words do not fit; the header stays small while the picker is open |
 
 `withoutNetwork_theListStays_andTheMapCanBeTriedAgain` fails on this phone, as it did before this change: switching Wi-Fi off brings Android's settings to the front. The daemon test "project names and pi-chat detection" reads the real `~/Code` and fails on `main` too.

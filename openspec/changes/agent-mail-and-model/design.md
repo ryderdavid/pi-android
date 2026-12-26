@@ -17,6 +17,8 @@ Read in Rakazo 0.41.0. `bots/update` takes `modelProvider` and `modelId`, both s
 - **D11 No button sends.** "Ask him to send it" gives him the text; his instructions and Rakazo decide what he must ask. The card says that he shows it once more.
 - **D12 Answers survive.** Each answer is a receipt, so a decided mail stays decided after a restart, as in `Waiting`.
 
+- **D13 The Mac's model writes the card.** In the first try with Qwen4 none of 4 cards could be used: closing brackets in the wrong order, no last line, no actions. So a complete mail card is the one worked example he has, a rule near the top asks for it, and the daemon mends a card before the phone sees it: closing brackets only, and the two known actions of this card. A card that is sound is never touched. `TextDiff` is left out of his general cards when there is no room for all.
+
 ## Component inventory
 
 | Element | Built from |

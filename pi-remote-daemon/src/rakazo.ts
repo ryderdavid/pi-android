@@ -2,7 +2,7 @@
 // own apps use, which is not a public API and may change with any release: keep every call, field name and
 // quirk in this file. The calls are recorded in openspec/changes/add-agent-chat/rakazo-0.41.0.md.
 import { z } from 'zod'
-import { readAnswer, withoutCards, type CardAnswer } from './agent-cards.ts'
+import { mendCards, readAnswer, withoutCards, type CardAnswer } from './agent-cards.ts'
 
 /** The releases this build was tested with, by the revision and the web build Rakazo reports. */
 const TESTED=[{name:'0.41.0',revision:'a581d7f9c894f74652ae522080fdf0af654a5c8c',build:'20261223052205'}]
@@ -138,7 +138,7 @@ function reduce(m:z.infer<typeof message>,waitingRuns:Set<string>,runningRuns:Se
     if(b.kind==='text'){
       const said=text(b.text), answer=m.role==='user'?readAnswer(said):null
       if(answer){ if('receipt' in answer)blocks.push({kind:'receipt',card:answer.receipt}) }
-      else if(said.trim())blocks.push({kind:'text',text:said})
+      else if(said.trim())blocks.push({kind:'text',text:m.role==='user'?said:mendCards(said)})
     }
     else if(b.kind==='card')blocks.push({kind:'text',text:list(b.lines).map(l=>'**'+plain(l?.k,200)+'** '+plain(l?.v,2000)).join('  \n')})
     else if(b.kind==='steps'){
