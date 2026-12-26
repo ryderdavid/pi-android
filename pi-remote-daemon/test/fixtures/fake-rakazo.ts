@@ -17,6 +17,8 @@ export class FakeRakazo {
   live=false; applied:Any[]=[]
   /** His own model, what is refused, and whether a message starts a run, which then reads the model as Rakazo does. */
   model:{provider:string,id:string}|null=null; main={provider:'local',modelId:'Qwen4-35B'}; refusedModel=''; startOnSend=false
+  /** Who checks his actions; null: the first local model. */
+  checker:{provider:string,modelId:string}|null=null
   /** His computer. `lease`: the owner's; `other`: somebody else holds it. */
   computer={state:'suspended',lease:null as string|null,other:false,screenPath:'/novnc/session/KIND/1766700000000.SCREENPASS/embed.html'}
   private streams=new Set<{res:ServerResponse,cursor:number}>()
@@ -76,7 +78,8 @@ export class FakeRakazo {
     switch(call){
       case 'spaces/list': return ok({current:{},spaces:[{id:'space_1',bots:[{id:'bot_1',name:'Test Agent'}]}]})
       case 'bots/get': return ok({id:'bot_1',spaceId:'space_1',name:'Test Agent',threadId:'thread_1',unread:this.unread,instructions:this.instructions,archivedAt:null,secretField:TOKEN,modelProvider:this.model?.provider??null,modelId:this.model?.id??null})
-      case 'models/role': return ok({primary:null,backups:[],deploymentPrimary:this.main})
+      case 'models/setRole': this.checker=input.primary; return ok({primary:this.checker,backups:[]})
+      case 'models/role': return ok({primary:input.role==='approval'?this.checker:null,backups:[],deploymentPrimary:this.main})
       case 'models/credentials': return ok([{id:'c1',provider:'anthropic',label:'Anthropic',modelId:'claude-opus-5-6'},{id:'c2',provider:'openai-codex',label:'owner@example.test',modelId:'gpt-6.2-sol'}])
       case 'models/list': return ok([['local','Qwen4-35B','Qwen 4 (Mac Studio)'],['anthropic','claude-opus-5-6','Claude Opus 5.6'],['openai-codex','gpt-6.2-sol','GPT-6.2 Sol'],['openai-codex','gpt-6.2-astra','GPT-6.2 Astra'],['xai','grok-9','Grok 9']].map(([provider,id,label])=>({provider,id,label})))
       case 'bots/update':
@@ -111,7 +114,7 @@ export class FakeRakazo {
       case 'threads/send': {
         const known=this.nonces.get(input.clientNonce)
         // Like Rakazo: a message joins the run at work, or starts one that reads the model.
-        const busy=active.find(r=>r.status==='running'), run=this.startOnSend&&!known?busy??Object.assign(this.run(),{model:this.model?.id??null}):undefined
+        const busy=active.find(r=>r.status==='running'), run=this.startOnSend&&!known?busy??Object.assign(this.run(),{model:this.model?.id??null,checker:this.checker?.modelId??null}):undefined
         const m=known??this.text('user',input.text,run?.id??this.id('run'))
         this.nonces.set(input.clientNonce,m)
         // The message is saved but its answer never arrives.

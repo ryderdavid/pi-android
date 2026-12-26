@@ -5,7 +5,7 @@
 import { RakazoClient, RakazoError, drives, reduceProgress, reduceThread, type AgentMessage, type AgentPage, type AgentThread, type RakazoBot, type RakazoEvent, type RakazoVersion } from './rakazo.ts'
 import { judgeReply } from './attention.ts'
 import { answerText, errorText, withCards, type CardAnswer } from './agent-cards.ts'
-import { isOver, modelKey, offered, readOnce, splitKey, writeOnce, type AgentModel, type Once } from './agent-model.ts'
+import { checkerFor, isOver, modelKey, offered, readCheckers, readOnce, splitKey, writeCheckers, writeOnce, type AgentModel, type Once } from './agent-model.ts'
 import { filesStamp, readSettings, readState, readToken, writeState, type AgentSettings, type AgentState } from './agent-config.ts'
 
 export type LinkState='connecting'|'live'|'unreachable'|'signed_out'
@@ -91,6 +91,8 @@ export class AgentLink {
   /** The model Rakazo has for him, as "provider/id"; null for the account's main one. */
   private ownModel:string|null=null
   private once:Once|null=null
+  /** The checker that was last seen to fit his model; undefined until then. */
+  private checker:string|null|undefined
   /** One change of his model at a time. */
   private modelTurn:Promise<unknown>=Promise.resolve()
 
@@ -123,7 +125,7 @@ export class AgentLink {
       let settings:AgentSettings|null=null, token:string|null=null
       try { settings=readSettings(this.dir); token=settings&&readToken(this.dir) }
       catch(e){ console.warn('agent settings:',(e as Error).message.slice(0,200)) }
-      if(settings?.botId!==this.settings?.botId){ this.thread=null; this.waiting=[]; this.name=''; this.models=null; this.modelsRead=0; this.ownModel=null }
+      if(settings?.botId!==this.settings?.botId){ this.thread=null; this.waiting=[]; this.name=''; this.models=null; this.modelsRead=0; this.ownModel=null; this.checker=undefined }
       this.settings=settings
       if(!settings||!token){
         this.client=null; this.link=settings?'signed_out':'connecting'; this.publish()
@@ -163,7 +165,7 @@ export class AgentLink {
     const bot=await client.bot()
     if(client!==this.client)return
     void this.teach(client,bot)
-    void this.readModels(client).then(()=>this.settle(client))
+    void this.readModels(client).then(()=>this.settle(client)).then(()=>this.alone(()=>this.checkAlong(client,true)))
     const own=ownModelOf(bot), changed=bot.unread!==this.unread||bot.name!==this.name||own!==this.ownModel
     this.ownModel=own
     this.unread=bot.unread; this.name=bot.name
@@ -198,7 +200,7 @@ export class AgentLink {
           void this.teach(client,bot)
           this.waiting=waiting; this.unread=bot.unread; this.name=bot.name; this.ownModel=ownModelOf(bot); this.once=readOnce(this.dir)
           this.publish()
-          void this.settle(client)
+          void this.settle(client).then(()=>this.alone(()=>this.checkAlong(client)))
         } while(this.readAgain)
       } finally { this.reading=null }
     })()
@@ -210,7 +212,7 @@ export class AgentLink {
   private async readModels(client:RakazoClient){
     if(Date.now()-this.modelsRead<3_600_000)return
     this.modelsRead=Date.now()
-    try { const models=offered(this.dir,await client.models()); if(client===this.client){ this.models=models; this.publish() } }
+    try { const models=offered(this.dir,await client.models()); if(client===this.client){ this.models=models; this.publish(); void this.alone(()=>this.checkAlong(client)) } }
     catch(e){ this.modelsRead=Date.now()-3_570_000; console.warn('agent models:',(e as Error).message.slice(0,200)) }
   }
   private alone<T>(work:()=>Promise<T>):Promise<T>{
@@ -227,11 +229,32 @@ export class AgentLink {
       await this.back(client,once)
     }).catch(e=>{ console.warn('agent: still on the cloud model,',(e as Error).message) })
   }
+  /**
+   * Keeps the model that checks his actions where his own model is (openspec checker-follows-model). Never
+   * throws: without it Rakazo checks with this Mac's model or asks the owner. [again]: also look if it changed.
+   */
+  private async checkAlong(client:RakazoClient,again=false){
+    if(!this.models||client!==this.client)return
+    const want=checkerFor(this.ownModel)
+    if(!again&&want===this.checker)return
+    try {
+      const at=await client.checker(), now=at&&modelKey(at), own=readCheckers(this.dir)
+      // Somebody chose another one in Rakazo.
+      if(now!==want&&(now===null||own.includes(now))){
+        // On disk first, so that a daemon that stops in between still knows it as its own.
+        if(want)writeCheckers(this.dir,now?[now,want]:[want])
+        await client.setChecker(want?splitKey(want):null)
+        writeCheckers(this.dir,want?[want]:[])
+      }
+      this.checker=want
+    } catch(e){ this.checker=undefined; console.warn('agent: the checker did not follow his model,',(e as Error).message) }
+  }
   /** Leaves a model alone that somebody chose in Rakazo meanwhile. */
   private async back(client:RakazoClient,once:Once){
     if(ownModelOf(await client.bot())===once.choice)await client.setModel(null)
     writeOnce(this.dir,null); this.once=null
     this.ownModel=ownModelOf(await client.bot())
+    await this.checkAlong(client)
     this.publish()
   }
   private pick(key:string){
@@ -254,6 +277,7 @@ export class AgentLink {
     writeOnce(this.dir,once); this.once=once
     try { await client.setModel(model); this.ownModel=key; this.publish() }
     catch(e){ await this.undo(client,once,e); throw e }
+    await this.checkAlong(client)
     try {
       const sent=await client.send(threadId,nonce,text)
       this.heard(once,sent)
@@ -274,6 +298,7 @@ export class AgentLink {
     const model=key===null?null:this.pick(key)
     await client.setModel(model)
     writeOnce(this.dir,null); this.once=null; this.ownModel=key
+    await this.checkAlong(client)
     this.publish()
   })) }
   private model():AgentModel|null{

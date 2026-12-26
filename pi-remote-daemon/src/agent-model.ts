@@ -19,6 +19,21 @@ export function readOnce(dir:string):Once|null{
 }
 export const writeOnce=(dir:string,value:Once|null)=>writePrivate(onceFile(dir),value)
 
+/** The checkers the daemon set itself, as "provider/id". Two while it changes from one to the other. */
+const checkerFile=(dir:string)=>join(dir,'agent-checker.json')
+export function readCheckers(dir:string):string[]{
+  try { return z.array(z.string()).nullable().parse(readPrivate(checkerFile(dir)))??[] } catch { return [] }
+}
+export const writeCheckers=(dir:string,value:string[])=>writePrivate(checkerFile(dir),value)
+/** Rakazo's own review model of each provider. */
+const REVIEW:Record<string,string>={anthropic:'claude-haiku-5-5',openai:'gpt-6-luna','openai-codex':'gpt-6-luna'}
+/** Who checks what he does with [key]: a fast model of the same provider, or null for the model of this Mac. */
+export function checkerFor(key:string|null):string|null{
+  if(!key||key.startsWith('local/'))return null
+  const {provider}=splitKey(key)
+  return Object.hasOwn(REVIEW,provider)?modelKey({provider,id:REVIEW[provider]}):key
+}
+
 /** How long a message may stay unheard of before the model is set back without it. */
 export const LOST_MS=120_000
 

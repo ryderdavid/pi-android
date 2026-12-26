@@ -368,6 +368,14 @@ export class RakazoClient {
   async setModel(model:{provider:string,id:string}|null){
     await this.call('bots/update',{...this.botId,modelProvider:model?.provider??null,modelId:model?.id??null},z.unknown())
   }
+  /** The model that checks actions for the whole account, or null for this Mac's (openspec checker-follows-model). */
+  async checker(){
+    const {primary}=await this.call('models/role',{role:'approval'},z.object({primary:z.object({provider:z.string(),modelId:z.string()}).nullish()}))
+    return primary?{provider:primary.provider,id:primary.modelId}:null
+  }
+  async setChecker(model:{provider:string,id:string}|null){
+    await this.call('models/setRole',{role:'approval',primary:model&&{provider:model.provider,modelId:model.id}},z.unknown())
+  }
   async models():Promise<RakazoModels>{
     const choice=z.object({provider:z.string(),modelId:z.string()}).nullish()
     const [role,accounts,all]=await Promise.all([

@@ -721,6 +721,36 @@ test('staying in the cloud lasts until the owner switches back, and a choice mad
   assert.equal((await s.api('agent/model', { model: 'xai/grok-9' })).status, 422)
 })
 
+test('the checker is a cloud model for a cloud reply and the Mac\'s for the Mac\'s', async t => {
+  const s = await modelLab(t); await s.until('models', s.model)
+  const checker = (id: string | null) => s.until('checker ' + id, () => (s.rakazo.checker?.modelId ?? null) === id)
+  await s.say('cloudmsg1', 'think', OPUS)
+  assert.equal(s.rakazo.runs.at(-1)!.checker, 'claude-haiku-5-5', 'before he starts')
+  s.rakazo.end(s.rakazo.runs.at(-1)!); await s.onMac(); await checker(null)
+  await s.say('localmsg1', 'and now?'); assert.equal(s.rakazo.runs.at(-1)!.checker, null)
+  s.rakazo.end(s.rakazo.runs.at(-1)!); await s.until('idle', async () => (await s.view()).mood === 'idle')
+  // Until the owner switches back, from one provider to another, and over a restart.
+  await s.api('agent/model', { model: OPUS }); await checker('claude-haiku-5-5')
+  await s.api('agent/model', { model: SOL }); assert.deepEqual(s.rakazo.checker, { provider: 'openai-codex', modelId: 'gpt-6-luna' })
+  await s.restart(); await s.live(); await s.until('models', s.model)
+  await s.api('agent/model', { model: null }); await checker(null)
+  // What could not be set does not hold up the message, and what could not be set back is tried again.
+  s.rakazo.broken.add('models/setRole')
+  assert.equal((await s.say('cloudmsg2', 'think', OPUS)).status, 200)
+  s.rakazo.broken.clear(); s.rakazo.text('bot', 'hm'); await checker('claude-haiku-5-5')
+  s.rakazo.broken.add('models/setRole'); s.rakazo.end(s.rakazo.runs.at(-1)!); await s.onMac()
+  assert.equal(s.rakazo.checker?.modelId, 'claude-haiku-5-5')
+  s.rakazo.broken.clear(); s.rakazo.text('bot', 'anything'); await checker(null)
+})
+
+test('the checker follows a model chosen before the daemon started, and one chosen in Rakazo stays', async t => {
+  const s = await modelLab(t, r => { r.model = { provider: 'anthropic', id: 'claude-opus-5-6' } }); await s.until('models', s.model)
+  await s.until('follows', () => s.rakazo.checker?.modelId === 'claude-haiku-5-5')
+  s.rakazo.checker = { provider: 'xai', modelId: 'grok-9' }
+  await s.api('agent/model', { model: SOL }); await s.api('agent/model', { model: null }); await delay(50)
+  assert.deepEqual(s.rakazo.checker, { provider: 'xai', modelId: 'grok-9' })
+})
+
 test('a card the Mac\'s model closed in the wrong order, without its last line or without its actions is made drawable', () => {
   const f = '```', item = '{"id":"m1","ask":"Pick a \\"day\\" }]","from":"Dana"}'
   const head = `{"version":"1.0","createSurface":{"surfaceId":"m","catalogId":"pi.chat/v1","components":[{"id":"root","component":"MailReview","total":4,"items":[${item}],"left":[{"label":"Shops","count":1}]`
