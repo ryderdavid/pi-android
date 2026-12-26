@@ -105,6 +105,8 @@ object PiChatCatalog {
         Spec("Offers", 280, actions = listOf("offers.reply", "offers.hold"), phase = 5),
         Spec("FamilyWeek", 280, actions = listOf("week.use"), phase = 5),
         Spec("Proof", 220, actions = listOf("proof.check", "proof.enough"), phase = 5),
+        // openspec agent-mail-and-model.
+        Spec("MailReview", 260, live = true, actions = listOf("mail.act", "mail.rest"), phase = 5),
         // Written by the pi-sign-off package, so no chat is taught it (openspec add-sign-off-card).
         Spec("SignOff", 260, actions = listOf("signoff.submit"), phase = 6),
     )

@@ -3,7 +3,7 @@
 import { loadCatalog, linesFor } from './a2ui-catalog.ts'
 
 /** Raise it whenever the text changes: a daemon replaces only an older version. */
-export const CARDS_VERSION=4
+export const CARDS_VERSION=5
 /** What Rakazo 0.41.0 accepts for all of the instructions. */
 const ROOM=20_000
 const FIRST=(v:number)=>`# Cards in Pi Studio (v${v}, kept by Pi Studio; edits below are replaced)`
@@ -13,7 +13,7 @@ const SECTION=/\n*# Cards in Pi Studio \(v(\d+), kept by Pi Studio; edits below 
 const fence='```'
 const line=(o:object)=>fence+'a2ui\n'+JSON.stringify(o)+'\n'+fence
 /** Components for everyday matters. Confirm is left out on purpose: it would look like permission (D6). */
-const COMPONENTS=['Shortlist','Rank','DecisionMatrix','DateRange','PlanReview','Drafts','TextDiff','Triage','Slots']
+const COMPONENTS=['Shortlist','Rank','DecisionMatrix','DateRange','PlanReview','Drafts','TextDiff','Slots']
 
 const BASICS=`The owner reads this chat on his phone in Pi Studio, which draws two kinds of fenced block as native cards. When an answer has a visual shape or needs the owner's input, use a card instead of a table, a numbered list or a list of questions. Keep quick answers, small talk and definitions as plain messages. Lead with a sentence that stands on its own; the card carries the detail. At most one card per reply.
 - Put a card only in your final reply, never in message_user: that is cut off at 500 characters and a cut card is lost.
@@ -41,6 +41,7 @@ Made for you. "?" is optional; every action is a property like plan above, named
 - Places: anywhere position matters; opens as a map. title; places[] {id, name, lat?, lng?, hours? (short), caution? (closes early or unconfirmed), detail?, address?, source?, tags?[] (filters)}, best first, up to 30. Give lat and lng only if you looked them up, never from memory. places.plan {ids}
 - DayOut: one day in order. title?; stops[] {id, name, note?, open?, close?, from, to?, lat?, lng?, address?}; closed? (what is shut that day). day.use, day.swap {id}
 - Trip: title; items[] {date, time, title, detail?, code? (confirmation), firm? (must leave by), place?, lat?, lng?}; open[]? {id, text, action} for what nobody has booked. trip.fix {id}
+- MailReview: mail that needs him, most urgent first, up to 8. total? (how many you read); items[] {id, ask (what he must do in 6 words, not the subject), from, due? (date), quote? (copied from the mail), quoteBy? (who, when), url?, draft? (your reply, if due by tomorrow), openUrl?, openLabel? (a form instead of a reply)}; left[]? {label, detail?, count}. items may be empty. mail.act {id, act: draft|send|later|done|drop, text?}, mail.rest. draft: write one and show it. send still needs his yes to the exact mail. later: tomorrow again.
 - Waiting: what others owe him. items[] {id, who, what, since?, note?, hold? (they asked him to wait)}. waiting.act {id, act: nudge|wait|drop}. A nudge means a draft to show him.
 - Watch: offer to keep checking something. title; source; triggers[] {id, label}; every: daily|weekly|monthly; ends? (event that ends it); until (date). watch.start {triggers, every, until}, watch.decline. Offer it only if you can really schedule it. When it fires: title, news, detail?, checks (how many so far), url?, watch.stop.
 - Deadline: title; due (date or 2026-12-31T17:00); lose; keep; takes; cannot (what you can't do); prepareLabel; remindOn?. deadline.prepare, deadline.lapse, deadline.remind {on}
@@ -50,13 +51,13 @@ Made for you. "?" is optional; every action is a property like plan above, named
 - Proof: is it really done? title (the plain answer); detail?; steps[] {label, note?, state: done|unchecked|failed, url?}; checkLabel. proof.check, proof.enough. Use done only for what you saw.
 His answer arrives as a message "A2UI action: {json}". Act on it and do not repeat it back. "A2UI error" means a card could not be drawn: send it again, corrected, with the same surfaceId.`
 
-const GENERAL=()=>`Basic parts can be combined under a Column with id "root": Text, Row, Column, Button (child, action), TextField (label, value), ChoicePicker (label, options [{label,value}], value), DateTimeInput (label, value, enableDate, enableTime), CheckBox (label, value). Send what they hold through a Button whose event context binds the same paths:
+const GENERAL=(names=COMPONENTS)=>`Basic parts can be combined under a Column with id "root": Text, Row, Column, Button (child, action), TextField (label, value), ChoicePicker (label, options [{label,value}], value), DateTimeInput (label, value, enableDate, enableTime), CheckBox (label, value). Send what they hold through a Button whose event context binds the same paths:
 ${line({version:'1.0',createSurface:{surfaceId:'when-1224b',catalogId:'pi.chat/v1',components:[{id:'root',component:'Column',children:['at','go']},{id:'at',component:'DateTimeInput',label:'When',value:{'@path':'/at'},enableDate:true,enableTime:true},{id:'go',component:'Button',child:'t',variant:'primary',action:{event:{name:'when.set',context:{at:{'@path':'/at'}}}}},{id:'t',component:'Text',text:'Use this time'}],dataModel:{at:''}}})}
 General ones:
-${linesFor(COMPONENTS,loadCatalog(),false).join('\n')}`
+${linesFor(names,loadCatalog(),false).join('\n')}`
 
 /** From everything to the least: his own cards outlive the general ones when there is little room. */
-const SIZES={full:()=>[BASICS,OWN,GENERAL()],own:()=>[BASICS,OWN],short:()=>[BASICS]}
+const SIZES={full:()=>[BASICS,OWN,GENERAL()],most:()=>[BASICS,OWN,GENERAL(COMPONENTS.filter(c=>c!=='TextDiff'))],own:()=>[BASICS,OWN],short:()=>[BASICS]}
 export type CardsSize=keyof typeof SIZES
 
 export function cardsSection(size:CardsSize='full',version=CARDS_VERSION){
