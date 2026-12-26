@@ -27,8 +27,14 @@ The card carries fields (channel, people, subject, text, times, place), never an
 ### D7. Only the owner knows whether it was sent
 Opening marks the draft as handed over. When he comes back, the card asks, and "I sent it" is recorded as his word. Both go over `a2ui.call` (`outboxMark`), without a turn.
 
-### D8. A look is a line
-A `routine` message is drawn as one row: clock, title, time. A tap unfolds the instruction. Looks without a change could each keep their row or fold into one, with the days they cover. Folding is recommended, because a daily look otherwise fills the chat with "No change." The owner chooses on the board.
+### D8. `Watch` says what it is for
+The owner could not tell what the line of a look was for. The existing `Watch` card gets a picture, the present value, and its steps drawn over the days, with the days that are left. One card for each routine is updated in place; the message that starts a run is not drawn. A run without a number shows its last finding instead of a chart.
+
+### D9. Pictures in cards and pages
+A space's pictures come from the Mac one at a time over `a2ui.call` (`spacePicture`), are kept in the existing picture cache that `PiMemoryTrimmer` clears, and are the only requests the page's WebView is allowed. A `Space` card shows its cover and up to four more. `Shortlist` and `Watch` take a picture for each item. Every picture has a fixed size before it is loaded, so the chat does not move. A picture that fails leaves the row without one.
+
+### D10. Text and invitation look like what they become
+A text is shown as a bubble under the person's name, an invitation in the hours of its day with what is already there.
 
 ## Component inventory
 
@@ -39,10 +45,11 @@ A `routine` message is drawn as one row: clock, title, time. A tap unfolds the i
 | Buttons | `PiPrimaryButton`, `PiTextAction` |
 | Facts on the card | the rows of `A2Confirm` |
 | Unsaved changes question | `PiDialog` |
-| The line of a look | the folded activity row |
+| Watch | `A2Watch`, `GenChartBlock` extended with steps |
+| Pictures | `A2uiRemoteImage` and its cache |
 | Receipt | `A2uiReceiptRow` |
 
-Nothing new is drawn.
+New shared part: the hours of a day (`ui/components`).
 
 ## Risks
 

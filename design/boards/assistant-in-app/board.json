@@ -20,47 +20,52 @@
   "screens": [
     {
       "id": "space",
-      "title": "1. A space in the chat",
+      "title": "1. An app, as it arrives in the chat",
       "device": "fold-cover"
     },
     {
       "id": "space-open",
-      "title": "1. Opened: each tap is saved",
+      "title": "1. Opened: this page was made by the guidance",
       "device": "fold-cover"
     },
     {
       "id": "space-off",
-      "title": "1. Connection lost, dark",
+      "title": "1. Connection lost",
+      "device": "fold-cover"
+    },
+    {
+      "id": "birds",
+      "title": "1. Same guidance, another subject",
+      "device": "fold-cover"
+    },
+    {
+      "id": "picks",
+      "title": "2. Choosing something in the chat",
+      "device": "fold-cover"
+    },
+    {
+      "id": "watch-new",
+      "title": "3. Watching a price: just started",
+      "device": "fold-cover"
+    },
+    {
+      "id": "watch-fell",
+      "title": "3. A week later: the price fell",
       "device": "fold-cover"
     },
     {
       "id": "text",
-      "title": "2. A text, ready",
+      "title": "4. A text, ready",
       "device": "fold-cover"
     },
     {
       "id": "text-back",
-      "title": "2. Back from Messages",
+      "title": "4. Back from Messages",
       "device": "fold-cover"
     },
     {
       "id": "invite",
-      "title": "3. An invitation",
-      "device": "fold-cover"
-    },
-    {
-      "id": "no-app",
-      "title": "3. No calendar app",
-      "device": "fold-cover"
-    },
-    {
-      "id": "looks",
-      "title": "4. Scheduled looks, one line each",
-      "device": "fold-cover"
-    },
-    {
-      "id": "looks-folded",
-      "title": "4. Or: quiet looks fold together",
+      "title": "4. An invitation, in your day",
       "device": "fold-cover"
     }
   ],

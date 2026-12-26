@@ -33,9 +33,16 @@ A text, email or invitation that nothing here can send SHALL open filled in in t
 - **WHEN** no app can open an invitation
 - **THEN** the card says so and offers to copy it
 
-### Requirement: A scheduled look takes one line
-The app SHALL draw the start of a scheduled look as one line that unfolds to its instruction.
+### Requirement: A watch is one card
+The app SHALL draw a scheduled check as one card with what is watched, its present value, its history and the next look, and SHALL update it in place.
 
-#### Scenario: Unfolded
-- **WHEN** the owner taps the line
-- **THEN** he sees what was asked
+#### Scenario: No change
+- **WHEN** a check finds the same as before
+- **THEN** the card is up to date and nothing is added to the chat
+
+### Requirement: Pictures never move the chat
+A picture in a card SHALL have its size before it is loaded, and a missing one SHALL leave the card usable.
+
+#### Scenario: Slow connection
+- **WHEN** a picture arrives late
+- **THEN** the chat does not move
