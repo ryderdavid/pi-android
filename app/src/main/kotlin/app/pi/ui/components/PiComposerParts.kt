@@ -359,15 +359,18 @@ internal fun PiComposerField(
     maxLines: Int = 7,
     onFocus: (Boolean) -> Unit = {},
     enabled: Boolean = true,
+    /** A round control before the text, as tall as [button]. */
+    leading: (@Composable () -> Unit)? = null,
     button: @Composable () -> Unit,
 ) {
     val style = composerTextStyleOf(PiTheme.text.prose).copy(color = MaterialTheme.colorScheme.onSurface)
     var lines by remember { mutableIntStateOf(1) }
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = PiSpacing.composerChipSendGap, top = 7.dp, bottom = 7.dp),
+        Modifier.fillMaxWidth().padding(start = if (leading == null) 16.dp else PiSpacing.composerChipSendGap, end = PiSpacing.composerChipSendGap, top = 7.dp, bottom = 7.dp),
         verticalAlignment = if (lines > 1) Alignment.Bottom else Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(PiSpacing.composerChipSendGap),
     ) {
+        leading?.invoke()
         BasicTextField(
             value = value,
             onValueChange = onValueChange,

@@ -259,6 +259,7 @@ internal fun componentLabel(type: String): String = when (type) {
     "Offers" -> tr("报价", "Offers")
     "FamilyWeek" -> tr("家庭一周", "Family week")
     "Proof" -> tr("办妥的证据", "Proof of done")
+    "MailReview" -> tr("重要邮件", "Important mail")
     "SignOff" -> tr("验收", "Sign-off")
     else -> tr("表单", "Form")
 }

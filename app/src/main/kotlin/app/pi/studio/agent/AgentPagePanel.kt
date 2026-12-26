@@ -58,7 +58,7 @@ private enum class Detail { CheckIns, Work, Notes }
 
 /** The agent's page: what needs a yes, what is next, what he knows (openspec add-agent-chat, agent-page). */
 @Composable
-internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCard: (AgentMessage) -> Unit, onOpenRakazo: (String) -> Unit, onCleared: () -> Unit, modifier: Modifier = Modifier, onOpenComputer: (() -> Unit)? = null) {
+internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCard: (AgentMessage) -> Unit, onOpenRakazo: (String) -> Unit, onCleared: () -> Unit, modifier: Modifier = Modifier, onOpenComputer: (() -> Unit)? = null, onOpenModel: (() -> Unit)? = null) {
     val view = AgentStore.view
     // Read again whenever something happened in the conversation, but not for every word of it.
     LaunchedEffect(view?.messages?.lastOrNull()?.id, view?.mood, view?.link, AgentStore.heard) {
@@ -101,6 +101,7 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
         }
         PiDivider()
         Column {
+            view?.model?.let { m -> PageRow(PiIcons.Memory, tr("用什么思考", "Thinks with"), m.now?.let { tr("${it.name}，云端", "${it.name}, cloud") } ?: tr("${m.here}，这台 Mac", "${m.here}, this Mac"), "model") { onOpenModel?.invoke() } }
             PageRow(PiIcons.Verified, tr("行动之前", "Before he acts"), when (page?.approvals) {
                 "ask" -> tr("总是先问", "Always asks")
                 "auto" -> tr("不确定时先问", "Asks when unsure")
