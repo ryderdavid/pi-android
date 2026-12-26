@@ -12,3 +12,5 @@ Collected 2026-12-25. **D**: `pi-remote-daemon/test/agent-link.test.ts`, 32 test
 Looked at in light, dark and at text size 1.6, beside Refuse, on the default theme.
 
 Not from this change: the daemon test "project names and pi-chat detection" (pia-svi), and `AgentLiveTest#withoutNetwork_…`, which fails the same on build 87 because the A35 opens Developer options when Wi-Fi goes off.
+
+CI run 51890746875 for `c7357864`: all jobs passed.
