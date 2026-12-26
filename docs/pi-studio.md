@@ -457,3 +457,7 @@ The Pi package `pi-sign-off` (`~/Code/pi-studio-extensions/packages/pi-sign-off`
 ### Release live-view-in-chat (2026-12-25)
 
 `com.pi.remote-daemon.roll69` on 4219 runs `releases/9cfc8222baf3`. Backup: `config.before69.json`. Build 87 (0.4.3-studio.65, target 36) is on the Fold8 over build 85 with its data kept; build 86 was never installed. While the agent uses his screen, a slim row above the message box shows it live and unfolds (openspec `live-view-in-chat`).
+
+### Release yes-no-card (2026-12-25)
+
+`com.pi.remote-daemon.roll70` on 4220 runs `releases/a22c2459dbbb`. Backup: `config.before70.json`. Build 88 (0.4.3-studio.66, target 36) is on the Fold8 over build 87 with its data kept. A reply that asks a yes or no question ends with an inline card that answers on one tap; the personal agent is taught it too, in version 4 of its cards section (openspec `yes-no-card`).
