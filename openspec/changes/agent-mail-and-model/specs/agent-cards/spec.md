@@ -26,3 +26,14 @@ The system SHALL provide a card for mail that needs the owner, which leads with 
 #### Scenario: Nothing important
 - **WHEN** no mail needs the owner
 - **THEN** the card shows only what was left out
+
+### Requirement: Cards the Mac's model closed wrongly
+The daemon SHALL make a card in the agent's reply drawable when only closing brackets, its last line or the actions of the mail card are wrong or missing, and SHALL leave every other text unchanged.
+
+#### Scenario: Wrong order
+- **WHEN** a card ends with its closing brackets in the wrong order
+- **THEN** the phone receives it with the same content and is able to draw it
+
+#### Scenario: Sound
+- **WHEN** a card can be read as it is
+- **THEN** it is passed on unchanged
