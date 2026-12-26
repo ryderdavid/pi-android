@@ -54,7 +54,7 @@ ${fence}pi-ui
 ${fence}
 Plain strings, optional title. ${LIMITS}
 - comparison: columns [names], rows [[label, one cell per column]], recommended (zero-based index)
-- choice: options [{label,detail}], multi (boolean)
+- choice: options [{label,detail,fact,image}], multi (boolean). When he would recognise or choose the options by their look (places, dishes, products, animals), give each an image: an https url that a tool result gave you, never one you made up. fact is the few words that decide
 - steps: items [{label,state: done|active|todo,detail}]
 - flow: nodes [{id,label}], edges [{from,to,label}]
 - chart: kind bar|line|scatter, points [{label,value,x (scatter only)}], unit
@@ -109,7 +109,7 @@ const GRAMMAR = `## pi-ui reference
 Use a pi-ui fence containing exactly one JSON object with "type" set to the block name. Every block may have a title. Strings are plain text: no markdown or HTML. Required fields are marked *. ${LIMITS} "sources" fields are lists of [n] numbers.
 - comparison: columns*, rows* (each row is one flat array: the row label first, then one cell per column), recommended (zero-based column index), note, sources. A cell "2/3" draws rating dots; "yes"/"no" draw a check or cross.
 - steps: items* [{label, state: done|active|todo, detail}].
-- choice: options* [{label, detail}], multi (bool).
+- choice: options* [{label, detail, fact, image}], multi (bool). image: an https url from a tool result, for things chosen by their look; fact: the few words that decide.
 - chart: kind* bar|line|scatter, points* [{label, value, x (scatter only), highlight}], unit, xLabel, yLabel, note.
 - flow: nodes* [{id, label, detail, highlight}], edges* [{from, to, label}]. Nodes are drawn top to bottom in order.
 - sketch: elements* [{el: bar|search|text|row|button|chips|image|divider|field, text, items, lines, thumb, primary}], note. Draws a low-fidelity screen.

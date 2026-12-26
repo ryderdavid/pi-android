@@ -2,7 +2,7 @@
 
 ## 1. Look first
 
-- [ ] 1.1 The owner looks at `design/boards/assistant-in-app` and says what to change. Nothing is built before that.
+- [x] 1.1 The owner looks at `design/boards/assistant-in-app` and says what to change. Nothing is built before that.
 
 ## 2. App and host
 

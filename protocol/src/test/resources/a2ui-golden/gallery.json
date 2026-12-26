@@ -268,5 +268,45 @@
   "name": "sign-off",
   "prompt": "(after an install)",
   "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"signoff1\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"SignOff\", \"items\": {\"@path\": \"/items\"}, \"closing\": \"When all four work, I’ll also archive the spec and push the last changes.\", \"submit\": {\"event\": {\"name\": \"signoff.submit\", \"context\": {\"signOff\": \"voicebar\"}}}}], \"dataModel\": {\"items\": [{\"id\": \"mic\", \"label\": \"Round mic button\", \"try\": \"Open the keyboard. It’s round, and there as soon as the keys are.\"}, {\"id\": \"solarized\", \"label\": \"Solarized Light and Dark\", \"try\": \"Settings, Theme. Try both, on letters and symbols.\"}, {\"id\": \"comma\", \"label\": \"Comma key: hold for the menu, swipe left for emoji\", \"try\": \"Do each one twice while typing quickly.\"}, {\"id\": \"period\", \"label\": \"AI apps keep the final period\", \"try\": \"Dictate a sentence into ChatGPT or Pi.\"}]}}}"
+ },
+ {
+  "name": "space",
+  "prompt": "(by pi-spaces)",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"space\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Space\", \"title\": \"Stargazing with Sam\", \"summary\": \"Five things to look at tonight\", \"space\": \"stargazing-0a1b\", \"cover\": {\"picture\": \"saturn-0a1b.jpg\", \"round\": true, \"color\": \"#07090F\", \"over\": \"First, at 6:00\", \"title\": \"Saturn\", \"under\": \"South, nearly six fists up\", \"more\": [\"a-0001.jpg\", \"b-0002.jpg\", \"c-0003.jpg\", \"d-0004.jpg\"], \"note\": \"Then four more\"}}]}}"
+ },
+ {
+  "name": "space-plain",
+  "prompt": "(by pi-spaces, without a cover)",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"space-plain\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Space\", \"title\": \"Subscriptions to keep or cancel, with the days they renew\", \"summary\": \"Seven bills, and what each costs in a year\", \"space\": \"subs-0a1b\"}]}}"
+ },
+ {
+  "name": "handover-text",
+  "prompt": "(by pi-outbox)",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"handover-text\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"HandOver\", \"draft\": \"d-000001\", \"print\": \"0123\", \"channel\": \"text\", \"to\": [\"+1 555 010 2030\"], \"name\": \"Maya\", \"body\": \"Hi Maya, the plumber comes on Friday between 8 and 10. Could you let him in? The valve is under the sink, on the left.\"}]}}"
+ },
+ {
+  "name": "handover-email",
+  "prompt": "(by pi-outbox)",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"handover-email\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"HandOver\", \"draft\": \"d-000002\", \"print\": \"0123\", \"channel\": \"email\", \"to\": [\"lee@moreno-plumbing.example\"], \"name\": \"Lee Moreno\", \"subject\": \"Friday, kitchen tap\", \"body\": \"Hi Lee,\\n\\nFriday between 8 and 10 works for us.\\n\\nThanks!\"}]}}"
+ },
+ {
+  "name": "handover-invite",
+  "prompt": "(by pi-outbox)",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"handover-invite\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"HandOver\", \"draft\": \"d-000003\", \"print\": \"0123\", \"channel\": \"invite\", \"to\": [\"maya@home.example\"], \"name\": \"Maya\", \"subject\": \"Plumber, kitchen tap\", \"start\": \"2027-01-08T08:00:00-07:00\", \"end\": \"2027-01-08T10:00:00-07:00\", \"place\": \"Home\", \"around\": [{\"title\": \"Call with the school\", \"start\": \"2027-01-08T10:30:00-07:00\", \"end\": \"2027-01-08T11:15:00-07:00\"}]}]}}"
+ },
+ {
+  "name": "watching-fell",
+  "prompt": "(by pi-routines)",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"watching-fell\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Watching\", \"routine\": \"r-00000a\", \"view\": {\"id\": \"r-00000a\", \"title\": \"Train to the canyon\", \"about\": \"Train to the canyon, March 20, all three of you\", \"unit\": \"$\", \"better\": \"lower\", \"detail\": \"Coach, $71 each\", \"state\": \"active\", \"schedule\": \"daily at 07:30\", \"next\": \"2026-12-27T07:30:00-07:00\", \"until\": \"2026-12-31T23:59:00-07:00\", \"left\": 5, \"runs\": [{\"at\": \"2026-12-20T07:30:00-07:00\", \"value\": 267}, {\"at\": \"2026-12-21T07:30:00-07:00\", \"value\": 267}, {\"at\": \"2026-12-22T07:30:00-07:00\", \"value\": 267}, {\"at\": \"2026-12-23T07:30:00-07:00\", \"value\": 249}, {\"at\": \"2026-12-24T07:30:00-07:00\", \"value\": 249}, {\"at\": \"2026-12-25T07:30:00-07:00\", \"value\": 249}, {\"at\": \"2026-12-26T07:30:00-07:00\", \"value\": 213}]}, \"offerLabel\": \"Show me how to book\", \"offer\": {\"event\": {\"name\": \"routine.offer\", \"context\": {\"routine\": \"r-00000a\"}}}}]}}"
+ },
+ {
+  "name": "watching-new",
+  "prompt": "(by pi-routines)",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"watching-new\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Watching\", \"routine\": \"r-00000b\", \"view\": {\"id\": \"r-00000b\", \"title\": \"Train to the canyon\", \"about\": \"Train to the canyon, March 20, all three of you\", \"unit\": \"$\", \"better\": \"lower\", \"detail\": \"Coach, $89 each\", \"state\": \"active\", \"schedule\": \"daily at 07:30\", \"next\": \"2026-12-27T07:30:00-07:00\", \"until\": \"2026-12-31T23:59:00-07:00\", \"left\": 11, \"runs\": [{\"at\": \"2026-12-20T07:30:00-07:00\", \"value\": 267}]}}]}}"
+ },
+ {
+  "name": "watching-words",
+  "prompt": "(by pi-routines, nothing to count)",
+  "fence": "{\"version\": \"1.0\", \"createSurface\": {\"surfaceId\": \"watching-words\", \"catalogId\": \"pi.chat/v1\", \"components\": [{\"id\": \"root\", \"component\": \"Watching\", \"routine\": \"r-00000c\", \"view\": {\"id\": \"r-00000c\", \"title\": \"Canyon rim path\", \"about\": \"Is the rim path open again?\", \"state\": \"active\", \"schedule\": \"every Friday at 09:00\", \"next\": \"2027-01-01T09:00:00-07:00\", \"until\": \"2027-02-01T00:00:00-07:00\", \"left\": 5, \"last\": \"Still closed. The park says February.\", \"runs\": [{\"at\": \"2026-12-25T09:00:00-07:00\"}]}}]}}"
  }
 ]

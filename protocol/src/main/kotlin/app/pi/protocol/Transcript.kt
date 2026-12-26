@@ -1123,6 +1123,8 @@ class TranscriptReducer(
      * "First part. Second part." followed by the tool — not pi's order.
      */
     private val textIndexByContentIndex = mutableMapOf<Int, Int>()
+    /** Rows of text blocks that `text_end` closed, until their message ends and may still replace them. */
+    private val closedTextIndexByContentIndex = mutableMapOf<Int, Int>()
     private val thinkingIndexByContentIndex = mutableMapOf<Int, Int>()
     /** Timestamp captured on `thinking_start` so pre-delta silent reasoning is included in elapsed time. */
     private val thinkingStartedAtByContentIndex = mutableMapOf<Int, Long>()
@@ -1269,6 +1271,7 @@ class TranscriptReducer(
             if (event.role == "assistant") {
                 val flushed = flushMessageDeltas(clearBuilders = true)
                 textIndexByContentIndex.clear()
+                closedTextIndexByContentIndex.clear()
                 thinkingIndexByContentIndex.clear()
                 if (flushed >= 0) TranscriptChange.Updated(flushed) else TranscriptChange.None
             } else {
@@ -1278,8 +1281,16 @@ class TranscriptReducer(
 
         is PiEvent.MessageUpdate -> onMessageUpdate(event)
         is PiEvent.MessageEnd -> {
+            // An answer that failed or was stopped keeps what was streamed.
+            val rows = if (event.role == "assistant" && event.stopReason !in TURN_FAILURE_REASONS && event.texts.isNotEmpty()) {
+                closedTextIndexByContentIndex + textIndexByContentIndex
+            } else {
+                emptyMap()
+            }
             // The message is over; the **turn** is not (see [finishStreaming]).
-            val finished = finishStreaming(endsTurn = false)
+            val settled = finishStreaming(endsTurn = false)
+            val replaced = takeFinalText(rows, event.texts)
+            val finished = if (replaced >= 0) TranscriptChange.Updated(replaced) else settled
             event.usage?.let { usage ->
                 lastUsage = usage
                 // The turn's own accounting takes only the assistant's **settled**
@@ -1678,6 +1689,7 @@ class TranscriptReducer(
             is AssistantDelta.TextEnd -> {
                 val content = delta.content
                 val index = textIndexByContentIndex.remove(delta.contentIndex)
+                if (index != null) closedTextIndexByContentIndex[delta.contentIndex] = index
                 val acc = pendingTextBuilders.remove(delta.contentIndex)
                 lastTextPublishAt.remove(delta.contentIndex)
                 val current = if (index == null) null else items.getOrNull(index) as? AssistantText
@@ -2632,6 +2644,7 @@ class TranscriptReducer(
         shiftMap(toolIndexByCallId)
         shiftMap(diffIndexByCallId)
         shiftMap(textIndexByContentIndex)
+        shiftMap(closedTextIndexByContentIndex)
         shiftMap(thinkingIndexByContentIndex)
         shiftMap(settledThinkingIndexByContentIndex)
         runningCompactionIndex = runningCompactionIndex?.let { it + delta }
@@ -3033,12 +3046,29 @@ class TranscriptReducer(
      *   that arrived inside the 200 ms window could stay hidden for as long as the
      *   tool is silent.
      */
+    /**
+     * The final text of a message wins over what was streamed (openspec draw-assistant-packages D1). Returns the last
+     * row that changed, or -1: nearly always nothing differs, and then nothing is published.
+     */
+    private fun takeFinalText(rows: Map<Int, Int>, texts: Map<Int, String>): Int {
+        var touched = -1
+        for ((contentIndex, index) in rows) {
+            val text = texts[contentIndex] ?: continue
+            val row = items.getOrNull(index) as? AssistantText ?: continue
+            if (row.text == text) continue
+            items[index] = row.copy(text = text)
+            touched = maxOf(touched, index)
+        }
+        return touched
+    }
+
     private fun finishStreaming(endsTurn: Boolean): TranscriptChange {
         if (endsTurn) streaming = false
         // Flush any throttled assistant text/thinking tail BEFORE clearing content-index maps.
         val flushedMessage = flushMessageDeltas(clearBuilders = true)
         // Content-block numbering restarts with the next assistant message.
         textIndexByContentIndex.clear()
+        closedTextIndexByContentIndex.clear()
         thinkingIndexByContentIndex.clear()
         thinkingStartedAtByContentIndex.clear()
         settledThinkingIndexByContentIndex.clear()
@@ -3111,6 +3141,7 @@ class TranscriptReducer(
         runningCompactionIndex = null
         summarizationNoticeIndex = null
         textIndexByContentIndex.clear()
+        closedTextIndexByContentIndex.clear()
         thinkingIndexByContentIndex.clear()
         thinkingStartedAtByContentIndex.clear()
         settledThinkingIndexByContentIndex.clear()

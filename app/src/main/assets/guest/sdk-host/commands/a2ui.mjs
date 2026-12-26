@@ -219,5 +219,11 @@ export function register(reg, { controller }) {
     bus.on("signoff:client", (data) => {
       if (typeof data?.reply === "function") data.reply({ cards: ["SignOff"] });
     });
+    // 助理扩展包的三张卡片（openspec draw-assistant-packages D2 / D5 / D8）。
+    for (const [channel, card] of [["space:client", "Space"], ["outbox:client", "HandOver"], ["routine:client", "Watching"]]) {
+      bus.on(channel, (data) => {
+        if (typeof data?.reply === "function") data.reply({ cards: [card] });
+      });
+    }
   };
 }

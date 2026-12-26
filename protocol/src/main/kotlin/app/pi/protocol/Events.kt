@@ -187,6 +187,12 @@ sealed interface PiEvent {
          */
         val hasToolCalls: Boolean = false,
         /**
+         * The text blocks of an assistant message by their place in `content`. An extension may replace a message
+         * when it ends (`message_end` handlers), so this can differ from what was streamed
+         * (openspec draw-assistant-packages D1).
+         */
+        val texts: Map<Int, String> = emptyMap(),
+        /**
          * Image blocks of a `role: "user"` message, exactly as pi sent them.
          *
          * pi renders a user row straight from this event — on `message_start`
@@ -495,6 +501,7 @@ object PiEvents {
                 display = msg?.bool("display") ?: o.bool("display"),
                 errorMessage = msg?.str("errorMessage") ?: o.str("errorMessage"),
                 hasToolCalls = hasToolCallBlock(content),
+                texts = if (role == "assistant") textBlocks(content) else emptyMap(),
                 // Only a user message carries images the transcript has to draw;
                 // an assistant/toolResult payload's images are handled by their
                 // own blocks and would be dropped here anyway.
@@ -720,6 +727,15 @@ internal fun imageBlocks(element: JsonElement?): List<PiImage> {
  * Flatten a pi content array (`[{"type":"text","text":"…"}, {"type":"image",…}]`)
  * into display text. Images become a short marker rather than base64 noise.
  */
+internal fun textBlocks(content: JsonElement?): Map<Int, String> {
+    val blocks = content as? JsonArray ?: return emptyMap()
+    val out = LinkedHashMap<Int, String>()
+    blocks.forEachIndexed { i, block ->
+        if (block is JsonObject && block.str("type") == "text") block.str("text")?.takeIf { it.isNotEmpty() }?.let { out[i] = it }
+    }
+    return out
+}
+
 internal fun contentText(element: JsonElement?): String? {
     val text: String = when (element) {
         null -> ""

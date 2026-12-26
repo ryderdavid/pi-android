@@ -109,6 +109,11 @@ object PiChatCatalog {
         Spec("MailReview", 260, live = true, actions = listOf("mail.act"), phase = 5),
         // Written by the pi-sign-off package, so no chat is taught it (openspec add-sign-off-card).
         Spec("SignOff", 260, actions = listOf("signoff.submit"), phase = 6),
+        // Written by pi-spaces, pi-outbox and pi-routines (openspec draw-assistant-packages). They read and change what
+        // they show with agent functions of their package, so they stay open and start no turn.
+        Spec("Space", 180, live = true, functions = listOf("spaceLoad", "spaceSave", "spacePicture"), phase = 7),
+        Spec("HandOver", 220, live = true, functions = listOf("outboxLoad", "outboxMark"), phase = 7),
+        Spec("Watching", 300, live = true, actions = listOf("routine.offer"), functions = listOf("routineLoad", "routineSet"), phase = 7),
     )
 
     private val byName: Map<String, Spec> = CUSTOM.associateBy { it.name }
