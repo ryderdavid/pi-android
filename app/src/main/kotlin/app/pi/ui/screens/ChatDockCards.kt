@@ -17,6 +17,9 @@ import androidx.compose.ui.unit.dp
 import app.pi.host.ExtPanel
 import app.pi.i18n.tr
 import app.pi.protocol.PiImage
+import app.pi.studio.goal.GoalLine
+import app.pi.studio.goal.GoalRules
+import app.pi.studio.goal.rememberGoalLive
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.chat.ArgumentContext
 import app.pi.ui.chat.ArgumentPalette
@@ -67,8 +70,13 @@ internal fun ChatDockStatusAndWidgets(
 ) {
     val context = LocalContext.current
     val exportScope = rememberCoroutineScope()
-    val aboveWidgets = remember(state.ext.widgets, hiddenWidgetKeys) {
-        state.ext.widgets.filter { it.placement != PLACEMENT_BELOW && it.key !in hiddenWidgetKeys }
+    // The goal has its own line; the extension's stays only when nobody can say what the goal is (openspec goal-card).
+    val goal = session.goals.view
+    val goalLive = rememberGoalLive(session.goals, state.ext.widgets)
+    val aboveWidgets = remember(state.ext.widgets, hiddenWidgetKeys, goal != null) {
+        state.ext.widgets.filter {
+            it.placement != PLACEMENT_BELOW && it.key !in hiddenWidgetKeys && !(goal != null && it.key == GoalRules.TYPE)
+        }
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -178,6 +186,16 @@ internal fun ChatDockStatusAndWidgets(
                 onHide = { panel -> onHideWidget(panel.key) },
                 maxStackHeight = 260.dp,
             )
+        }
+
+        androidx.compose.animation.AnimatedVisibility(
+            visible = !imeVisible && goal != null && GoalRules.TYPE !in hiddenWidgetKeys,
+            enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(150)) +
+                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(130)),
+            exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(130)) +
+                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(110)),
+        ) {
+            if (goal != null) GoalLine(goal, goalLive, state.streaming, session.goals::show)
         }
 
         androidx.compose.animation.AnimatedVisibility(

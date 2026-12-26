@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "title": "Goal: a card instead of a terminal",
+  "brief": "The owner sets a goal and walks away. On the Fold8's cover screen he must see at a glance whether Pi is still working, what the last check found missing, and whether it needs him. Tapping opens the whole goal with real buttons, never a terminal with arrow keys. Everything shown must come from data the goal extension already saves.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/extension/ExtensionPanels.kt",
+    "app/src/main/kotlin/app/pi/ui/extension/ExtensionSurfaces.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatDockCards.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiSheetChrome.kt",
+    "design/boards/side-chat/a/theme.css",
+    "design/boards/side-chat/build.py"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Goal card",
+      "idea": "One line above the message box says where the goal stands. Tap it for the full goal, what each check found, and Edit or Stop."
+    }
+  ],
+  "screens": [
+    {
+      "id": "working",
+      "title": "1. Working, one check in",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "sheet",
+      "title": "2. Tap it: the whole goal",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "paused",
+      "title": "3. Paused, needs you",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "set",
+      "title": "4. Set a goal",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "met",
+      "title": "5. Met, dark",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "sheet",
+      "label": "Sheet height",
+      "var": "--sheet",
+      "min": 60,
+      "max": 92,
+      "step": 1,
+      "unit": "%"
+    },
+    {
+      "id": "space",
+      "label": "Space between parts",
+      "var": "--space",
+      "min": 8,
+      "max": 24,
+      "step": 1,
+      "unit": "px"
+    }
+  ]
+}

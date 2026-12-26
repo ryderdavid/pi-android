@@ -2777,6 +2777,47 @@ try {
       rmSync(rRoot, { recursive: true, force: true });
     }
   }
+
+  // ---------------------------------------------------------------- goal.get（openspec goal-card）
+  {
+    const gRoot = realpathSync(mkdtempSync(join(tmpdir(), "pi-goal-")));
+    const gExt = join(gRoot, "goal-line.ts");
+    writeFileSync(gExt, `export default (pi) => { pi.on("session_start", (_e, ctx) => { ctx.ui.setWidget("goal", () => ({ invalidate() {}, render: (w) => ["Goal at " + w] })); }); };`);
+    const hg = startHost({ hostEntry: join(hostDir, "host.bundle.mjs"), extensions: [gExt], extraArgs: ["--pi-dir", pi] });
+    const ts = "2026-12-24T12:00:00.000Z";
+    let last = null, n = 0;
+    const line = (entry) => { const id = `g${++n}`; const text = JSON.stringify({ id, parentId: last, timestamp: ts, ...entry }) + "\n"; last = id; return text; };
+    const saved = (condition, turns, cost) => line({ type: "custom", customType: "goal", data: condition === null ? null : { condition, turns, maxTurns: 20, cost, since: 1 } });
+    const said = (kind, content) => line({ type: "custom_message", customType: "goal", content, display: true, details: { kind } });
+    const talk = () => line({ type: "message", message: { role: "user", content: [{ type: "text", text: "hi" }], timestamp: 1 } });
+    const open = async (name, body) => {
+      const file = join(gRoot, `2026-12-24T12-00-00-000Z_${name}.jsonl`);
+      writeFileSync(file, JSON.stringify({ type: "session", version: 3, id: name, timestamp: ts, cwd: hg.work }) + "\n" + body);
+      await hg.call(name === "goal-0" ? "session.open" : "session.switch", name === "goal-0" ? { session: { file } } : { sessionPath: file });
+      last = null;
+      return (await hg.call("goal.get")).data.records;
+    };
+    try {
+      await hg.waitFor(hg.evt("host.ready"), 5000);
+      expect("goal.get: 没有目标 → 空", (await open("goal-0", talk())).length === 0);
+      await hg.waitFor(hg.evt("ui.widget"), 15000);
+      expect("goal.get: 带上扩展此刻的那一行", (await hg.call("goal.get")).data.line === "Goal at 200");
+      let r = await open("goal-1", saved("old", 0, 0) + said("set", "Goal: old") + saved(null) + saved("new goal", 0, 0) + said("set", "Goal: new goal") + talk().repeat(1) + saved("new goal", 0, 1) + saved("new goal", 1, 1.5) + said("continue", "Goal not met yet: x"));
+      expect("goal.get: 只给当前目标的记录", r.length === 5 && r[0].data.turns === 0 && r[1].content === "Goal: new goal", JSON.stringify(r));
+      expect("goal.get: 只有最后一份带全文", r.filter((e) => e.data?.condition).length === 1 && r[3].data.condition === "new goal" && r[3].data.cost === 1.5);
+      expect("goal.get: 消息保留 details 与时间", r[4].details.kind === "continue" && r[4].timestamp === ts);
+      let long = saved("g", 0, 0) + said("set", "Goal: g");
+      for (let i = 0; i < 40; i++) long += talk() + saved("g", i, i);
+      r = await open("goal-2", long);
+      expect("goal.get: 记录有上限，最新的在", r.length === 24 && r.at(-1).data.cost === 39 && r.at(-1).data.condition === "g");
+      r = await open("goal-3", saved("g", 0, 0) + said("set", "Goal: g") + saved("g", 0, 2) + saved(null) + said("met", "Goal met: done"));
+      expect("goal.get: 完成后最后一份是 null", r.findLast((e) => e.type === "custom").data === null && r.at(-1).details.kind === "met");
+    } finally {
+      hg.stop();
+      rmSync(hg.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      rmSync(gRoot, { recursive: true, force: true });
+    }
+  }
 } catch (error) {
   expect("测试过程没有异常", false, error?.stack ?? String(error));
   console.log("--- stderr tail ---\n" + h.stderrLines.join("").split("\n").slice(-15).join("\n"));

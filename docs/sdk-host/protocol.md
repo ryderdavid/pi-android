@@ -105,6 +105,13 @@ stderr 是日志，不是协议。源码：`app/src/main/assets/guest/sdk-host/p
 | `side.pins` | | `{board, pins:[{id,title,note,at,from,chat}]}` |
 | `side.pinOn {id,project}` · `side.pinEdit {id,title,note}` · `side.pinUndo {id}` | | 完整状态 |
 
+### goal（pi-goal-loop 的目标，openspec `goal-card`）
+只读。App 每次连上一个会话问一次，之后每来一条目标记录再问；旧宿主没有这条命令（`unknown_cmd`），App 退回到已加载的那部分对话。
+
+| 命令 | 参数 | 返回 |
+|---|---|---|
+| `goal.get` | | `{records:[…], line}`：当前分支上自上次设定目标以来、名为 `goal` 的 `custom` 与 `custom_message` 条目（最多 24 条，旧到新，字段同会话文件）。只有最后一份带 `condition`。`line` 是扩展此刻在输入框上方的那一行（含颜色码；没有则为 null），重连的客户端不会再收到它 |
+
 ## 事件（`evt.name`）
 
 | name | data | 说明 |

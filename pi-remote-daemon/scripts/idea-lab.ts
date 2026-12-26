@@ -9,6 +9,7 @@
 // For the live bench (openspec add-live-bench), in `reader`: "bench" → claims an issue, changes files, ticks a task and runs a pretend Gradle test, "stay" → a Shortlist, "next" → lists ready issues, "share" → reads the change whose spec and issues disagree.
 // For setting up a brief (openspec fix-openspec-brief-handoff): "brief" → a complete plan for `reader` whose change name is too long and whose repository is a path, "partial" → a plan with gaps. LAB_OPENSPEC=<command> replaces the OpenSpec command that checks the result.
 // In the side chat (openspec btw-side-chat): "pin" → pins an idea, "slow" → an answer after 12 s, "look" → reads a file first, anything else → a plain answer.
+// LAB_GOAL=<pi-goal-loop folder> loads that extension and gives the model a price (openspec goal-card): the first check of a goal finds it unmet, the second met; a goal that says "needs me" pauses until the owner replies. The saved chat "A long run" has a goal set 400 messages back.
 // LAB_AGENT=1 adds the owner's agent with a control port on [port]+1 (agent-lab.ts, openspec add-agent-chat); LAB_AGENT_ARTWORK=<folder> gives him a character.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -95,6 +96,17 @@ const saved = async (id: string, name: string, change: string, daysAgo: number, 
 await saved('01a2a000-0000-7000-8000-00000000000a', 'Search index and first results', 'offline-search', 2)
 await saved('01a2a000-0000-7000-8000-00000000000b', 'Share button', 'share-sheet', 5)
 await saved('01a2a000-0000-7000-8000-00000000000c', 'Bookmark positions', 'bookmarks', 0, `bd update ${issues.held ?? 'demo-0'} --claim`)
+if (process.env.LAB_GOAL) {
+  const id = '01a2a000-0000-7000-8000-00000000000d', start = Date.now() - 3 * 3600000, at = (n: number) => new Date(start + n * 1000).toISOString()
+  let last: string | null = null, n = 0
+  const put = (entry: object) => { const line = { id: 'long' + n, parentId: last, timestamp: at(n), ...entry }; last = 'long' + n++; return line }
+  const goal = { condition: 'Offline search finds articles, highlights and notes, and all tests pass.', turns: 0, maxTurns: 20, cost: 1.5, since: start }
+  const lines = [{ type: 'session', version: 3, id, timestamp: at(0), cwd: reader }, put({ type: 'custom', customType: 'goal', data: goal }),
+    put({ type: 'custom_message', customType: 'goal', content: 'Goal: ' + goal.condition, display: true, details: { kind: 'set' } }),
+    ...Array.from({ length: 400 }, (_, i) => put({ type: 'message', message: { role: 'user', content: [{ type: 'text', text: 'Note ' + i }], timestamp: start + i * 1000 } })),
+    put({ type: 'session_info', name: 'A long run' })]
+  await writeFile(join(agentDir, 'sessions', at(0).replace(/[:.]/g, '-') + '_' + id + '.jsonl'), lines.map(l => JSON.stringify(l) + '\n').join(''))
+}
 await writeFile(join(agentDir, 'studio-library.json'), JSON.stringify({ v: 1, revision: 1, sessions: { '01a2a000-0000-7000-8000-00000000000b': { at: Date.now() - 1000 } }, projects: {}, pins: [], policy: null, applied: [] }))
 
 /** Tool calls a word sets off, one after another, then the answer. */
@@ -153,6 +165,21 @@ function aside(body: any): { text?: string, call?: { name: string, arguments: st
   if (last?.role === 'user' && said.includes('look')) return { call: { name: 'read', arguments: JSON.stringify({ path: 'openspec/changes/offline-search/tasks.md' }) } }
   return { waitMs: said.includes('slow') ? 12000 : 1000, text: 'Not yet. The migration creates an **empty index**, so only articles saved after the update would be found.\n\nRebuilding the index once at the end of the migration fixes that, with no download.' }
 }
+/** Work toward a goal, and its checks. */
+function goalRun(body: any): { text: string, call?: { name: string, arguments: string } } | undefined {
+  if (!process.env.LAB_GOAL) return undefined
+  const messages = body.messages ?? [], text = (m: any) => JSON.stringify(m?.content ?? '')
+  const asked = messages.findLast((m: any) => m.role === 'user')
+  const all = messages.map(text).join('\n')
+  if (text(asked).includes('[Goal check]')) {
+    if (all.includes('needs me')) return { text: /Carry on with the goal/.test(all) ? 'MET: You said that it looks right.' : 'STUCK: The search works on the test phone. The user needs to open the app and look at the result.' }
+    return { text: all.includes('Goal not met yet') ? 'MET: With the network off, the test found an article, a note and a highlight.' : 'NOT MET: The goal asks for highlights to be found offline, but the last test run only searched articles and notes.' }
+  }
+  if (!/Goal: |Goal not met yet|Carry on with the goal/.test(text(asked))) return undefined
+  const ran = messages.slice(messages.lastIndexOf(asked) + 1).some((m: any) => m.role === 'tool')
+  return ran ? { text: text(asked).includes('not met yet') ? 'Highlights now show up in offline search.' : 'Search now works without a connection.' }
+    : { text: '', call: { name: 'bash', arguments: JSON.stringify({ command: 'sleep 6; echo tested' }) } }
+}
 const model = createServer((req, res) => {
   let raw = ''
   req.on('data', c => raw += c)
@@ -160,31 +187,34 @@ const model = createServer((req, res) => {
     const body = JSON.parse(raw || '{}')
     const side = aside(body)
     if (side?.waitMs) await new Promise(done => setTimeout(done, side.waitMs))
-    const script = side ? undefined : scripted(body.messages ?? [])
-    const content = side ? side.text ?? '' : script?.answer ?? answer(body)
+    const goal = side ? undefined : goalRun(body)
+    if (goal && !goal.call) await new Promise(done => setTimeout(done, 3000))
+    const script = side || goal ? undefined : scripted(body.messages ?? [])
+    const content = goal ? goal.text : side ? side.text ?? '' : script?.answer ?? answer(body)
     const last = body.messages?.at(-1)
     if (script?.waits) await new Promise(done => setTimeout(done, script.waits![script.ran] ?? 0))
     const asks = (word: string) => last?.role === 'user' && JSON.stringify(last.content).toLowerCase().includes(word)
-    const call = side ? side.call : script ? script.calls[script.ran]
+    const call = goal ? goal.call : side ? side.call : script ? script.calls[script.ran]
       : asks('archive') ? { name: 'archive_chat', arguments: '{}' }
       : asks('sleep') ? { name: 'bash', arguments: JSON.stringify({ command: 'sleep 40; echo slept' }) } : undefined
     res.writeHead(200, { 'content-type': 'text/event-stream' })
+    const spent = process.env.LAB_GOAL ? { usage: { prompt_tokens: 30000, completion_tokens: 100, total_tokens: 30100 } } : {}
     const send = (o: object) => res.write('data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 0, model: 'lab', ...o }) + '\n\n')
     if (call) {
       send({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call_' + randomBytes(4).toString('hex'), type: 'function', function: call }] }, finish_reason: null }] })
-      send({ choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] })
+      send({ choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }], ...spent })
       return void res.end('data: [DONE]\n\n')
     }
     for (const piece of content.match(/[\s\S]{1,40}/g) ?? []) send({ choices: [{ index: 0, delta: { content: piece }, finish_reason: null }] })
-    send({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })
+    send({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], ...spent })
     res.end('data: [DONE]\n\n')
   })
 })
 await new Promise<void>(done => model.listen(0, '127.0.0.1', done))
 const modelPort = (model.address() as any).port
-const lab = (id: string) => ({ id, name: id, reasoning: true, input: ['text'], contextWindow: 100000, maxTokens: 4096, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } })
+const lab = (id: string) => ({ id, name: id, reasoning: true, input: ['text'], contextWindow: 100000, maxTokens: 4096, cost: { input: process.env.LAB_GOAL ? 10 : 0, output: 0, cacheRead: 0, cacheWrite: 0 } })
 await writeFile(join(agentDir, 'models.json'), JSON.stringify({ providers: { lab: { baseUrl: `http://127.0.0.1:${modelPort}/v1`, api: 'openai-completions', apiKey: 'x', models: [lab('general'), lab('scratch-persona')] } } }))
-await writeFile(join(agentDir, 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 'general', defaultThinkingLevel: 'medium' }))
+await writeFile(join(agentDir, 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 'general', defaultThinkingLevel: 'medium', ...(process.env.LAB_GOAL ? { extensions: [join(process.env.LAB_GOAL, 'extensions', 'goal-loop.ts')] } : {}) }))
 await writeFile(join(agentDir, 'pi-studio-chat.json'), JSON.stringify({ folder: 'Notes/Scratch' }))
 await writeFile(join(scratch, '.pi', 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 'scratch-persona', defaultThinkingLevel: 'high' }))
 // A conversation that says "slow" takes six seconds to give way to a new session (FreshChatLiveTest).

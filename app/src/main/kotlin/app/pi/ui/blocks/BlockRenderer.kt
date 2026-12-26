@@ -180,7 +180,10 @@ fun BlockRenderer(
             // The note a move to a project leaves in the Scratch original (unify-chat-into-idea-mode D6).
             app.pi.ui.genui.GenMovedNote(item, modifier)
         } else {
-            HookMessageBlock(item, modifier, defaultExpanded = toolsDefaultExpanded)
+            // A message of `pi-goal-loop` (openspec goal-card); one it does not know stays an extension card.
+            val goal = androidx.compose.runtime.remember(item) { app.pi.studio.goal.GoalRules.message(item) }
+            if (goal != null) app.pi.studio.goal.GoalCard(item, goal, modifier)
+            else HookMessageBlock(item, modifier, defaultExpanded = toolsDefaultExpanded)
         }
 
         // 扩展自己的 `custom` 条目：有 `registerEntryRenderer` 才会进到这里（见 ChatScreen 的可见项过滤）。
