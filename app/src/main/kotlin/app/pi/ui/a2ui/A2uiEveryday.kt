@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -53,6 +54,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -842,6 +844,8 @@ private fun A2MailReview(scope: A2uiComponentScope, modifier: Modifier) {
     var text by rememberSaveable(scope.surfaceId, scope.component.id, "text") { mutableStateOf("") }
     var showLeft by rememberSaveable(scope.surfaceId, scope.component.id, "left") { mutableStateOf(false) }
     val open = EverydayLogic.openMail(mails, acts.keys, picked)
+    // While he writes, only that mail is there: with the keyboard open there is no room for the others.
+    val alone = open?.takeIf { it == writing }
     val link = openLink()
     val others = left.sumOf { EverydayLogic.double(it, "count")?.toInt() ?: 0 }.takeIf { it > 0 } ?: ((total ?: 0) - mails.size)
     val meta = when {
@@ -854,8 +858,9 @@ private fun A2MailReview(scope: A2uiComponentScope, modifier: Modifier) {
     Card(Lucide.Inbox, name, meta, modifier) {
         if (mails.isNotEmpty()) Column {
             mails.forEachIndexed { i, mail ->
+                if (alone != null && alone != mail.id) return@forEachIndexed
                 val done = acts[mail.id]; val on = open == mail.id
-                if (i > 0) PiDivider()
+                if (i > 0 && alone == null) PiDivider()
                 MailRow(mail, done, on) { picked = if (on) "" else mail.id; writing = null }
                 if (!on) return@forEachIndexed
                 fun tapOf(what: String, label: String, extra: Map<String, JsonElement> = emptyMap(), ready: Boolean = true): @Composable () -> Tap? = {
@@ -889,6 +894,7 @@ private fun A2MailReview(scope: A2uiComponentScope, modifier: Modifier) {
                 }
             }
         }
+        if (alone != null) return@Card
         if (mails.isEmpty() || showLeft) Column {
             left.forEachIndexed { i, o ->
                 if (i > 0 || mails.isNotEmpty()) PiDivider()
@@ -917,7 +923,9 @@ private fun A2MailReview(scope: A2uiComponentScope, modifier: Modifier) {
 
 @Composable
 private fun MailButton(tap: Tap, strong: Boolean = false, modifier: Modifier = Modifier) {
-    val m = modifier.then(if (tap.tag == null) Modifier else Modifier.testTag(tap.tag))
+    // The main one fills its line; when its words do not fit beside the others, those move to the next line.
+    val words = rememberTextMeasurer().measure(tap.label, PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold)).size.width
+    val m = modifier.then(if (strong) Modifier.widthIn(min = with(LocalDensity.current) { words.toDp() } + 40.dp) else Modifier).then(if (tap.tag == null) Modifier else Modifier.testTag(tap.tag))
     if (strong) PiPrimaryButton(tap.label, tap.run, m, enabled = tap.enabled) else PiSecondaryButton(tap.label, tap.run, m, enabled = tap.enabled)
 }
 

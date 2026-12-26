@@ -595,7 +595,7 @@ test('what the owner can choose: the accounts\' own models or his list, and noth
 
 test('a cloud model answers one message and the Mac\'s the next', async t => {
   const s = await modelLab(t); await s.until('models', s.model)
-  assert.equal((await s.say('cloudmsg1', 'think hard', OPUS)).status, 200)
+  assert.deepEqual((await s.say('cloudmsg1', 'think hard', OPUS)).json, { seq: 1 })
   const run = s.rakazo.runs.at(-1)!
   assert.equal(run.model, 'claude-opus-5-6')
   assert.deepEqual([(await s.model()).now.name, (await s.model()).once], ['Opus 5.6', true])
@@ -669,7 +669,7 @@ test('an answer that was lost: the message is sent once and its reply still ends
 test('while he works a message joins his reply and changes no model', async t => {
   const s = await modelLab(t); await s.until('models', s.model)
   await s.say('localmsg1', 'look at my notes')
-  await s.say('cloudmsg1', 'and be quick', OPUS)
+  assert.equal((await s.say('cloudmsg1', 'and be quick', OPUS)).json.joined, true, 'the phone can say so')
   assert.equal(s.rakazo.model, null)
   assert.ok(!s.rakazo.calls.some(c => c.path === 'bots/update' && c.input.modelId))
 })

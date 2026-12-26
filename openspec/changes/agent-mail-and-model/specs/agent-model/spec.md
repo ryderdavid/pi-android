@@ -49,6 +49,10 @@ The message box SHALL show a small mark while messages stay on the Mac, and SHAL
 - **WHEN** the picker is opened while he works
 - **THEN** it says that a message joins the reply he is writing, and no cloud model can be chosen
 
+#### Scenario: He starts to work before Send
+- **WHEN** he starts something between the choice and Send, so that the message joins it
+- **THEN** the message box says that the chosen model was not used
+
 ### Requirement: His page names the model
 The agent's page SHALL show what he thinks with, and SHALL open the same picker.
 
