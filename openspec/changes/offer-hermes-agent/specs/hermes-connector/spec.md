@@ -42,7 +42,7 @@ The connector SHALL answer only the prompt that was shown, and only with once or
 
 #### Scenario: Wider answer
 - **WHEN** Hermes also offers to allow it for the session or always
-- **THEN** the app does not show those answers and the connector cannot send them
+- **THEN** the app does not show those answers and the connector does not send them, because Hermes does not say whether the action is a payment
 
 #### Scenario: Password or secret
 - **WHEN** Hermes asks for a password or secret

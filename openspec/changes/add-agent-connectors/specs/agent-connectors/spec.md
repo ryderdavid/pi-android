@@ -42,7 +42,7 @@ The daemon SHALL run exactly the active connector, from a fixed copy, in its own
 - **THEN** the previous copy keeps running
 
 ### Requirement: The daemon keeps the limits
-The daemon SHALL send the phone only known fields, SHALL pass on only approve or refuse for one waiting action, and SHALL NOT give the phone or a log the connector's secret.
+The daemon SHALL send the phone only known fields, SHALL pass on only an answer that a waiting card offers, and SHALL NOT give the phone or a log the connector's secret.
 
 #### Scenario: Unknown field
 - **WHEN** a connector sends a field that the contract does not have
