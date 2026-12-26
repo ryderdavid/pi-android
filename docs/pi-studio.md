@@ -473,3 +473,5 @@ Build 90 (0.4.3-studio.68, target 36, 2026-12-26) is on the Fold8 over build 89 
 ### Release goal-card (2026-12-26)
 
 Build 91 (0.4.3-studio.69, target 36) is on the Fold8 over build 90 with its data kept; the daemon is unchanged (roll72). A goal is a line above the message box with its own sheet, cards in the chat and a form (openspec `goal-card`). `goal.get` waits for the next daemon release: until then the phone reads the goal from the loaded part of a chat, so one set further back shows the extension's line or, after reconnecting, nothing until Pi's next message.
+
+`com.pi.remote-daemon.roll73` on 4223 runs `releases/c9d2bc1dd658` (backup `config.before73.json`), and build 92 (0.4.3-studio.70, target 36, 2026-12-26) is on the Fold8 over build 91 with its data kept. The next steps on a mail card are written by the agent for each mail; the app adds none.
