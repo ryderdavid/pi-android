@@ -508,6 +508,8 @@ test('the cards are added after the owner\'s own words, once, and only replaced 
   // His own cards stay when the general ones no longer fit.
   const tight = (withCards('x'.repeat(19_900 - cardsSection('own').length)) as { text: string }).text
   assert.ok(tight.includes('- Places:') && !tight.includes('- Rank:') && tight.length <= 20_000)
+  const nearly = (withCards('x'.repeat(19_950 - cardsSection('most').length)) as { text: string }).text
+  assert.ok(nearly.includes('- Rank:') && !nearly.includes('- TextDiff:'), 'not all of them at once')
   assert.ok(!(withCards('x'.repeat(17_000)) as { text: string }).text.includes('- Places:'))
   assert.deepEqual(withCards('x'.repeat(19_900)), { text: null, noRoom: true })
 })

@@ -27,7 +27,7 @@ export const A2UI_COMPONENTS: readonly string[] = [
  * The owner's agent's own cards (openspec agent-everyday-cards). The app draws them everywhere, but coding chats
  * are not taught them, so their instructions do not grow: the reference is in agent-cards.ts.
  */
-export const AGENT_COMPONENTS: readonly string[] = ['Places', 'DayOut', 'Trip', 'Waiting', 'Watch', 'Deadline', 'BuyCheck', 'Offers', 'FamilyWeek', 'Proof']
+export const AGENT_COMPONENTS: readonly string[] = ['Places', 'DayOut', 'Trip', 'Waiting', 'Watch', 'Deadline', 'BuyCheck', 'Offers', 'FamilyWeek', 'Proof', 'MailReview']
 
 /** Cards that a Pi package writes itself (openspec add-sign-off-card). The app draws them; no instructions teach them. */
 export const PACKAGE_COMPONENTS: readonly string[] = ['SignOff']
