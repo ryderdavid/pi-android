@@ -55,8 +55,11 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   app.get('/api/v1/agent/messages',guarded(async req=>link.older(z.object({before:z.coerce.number().int().min(0).max(1e12)}).parse(req.query).before)))
   app.get('/api/v1/agent/page',guarded(async()=>link.page()))
   app.post('/api/v1/agent/send',guarded(async req=>{
-    const {id,text}=z.object({id:nonce,text:z.string().trim().min(1).max(50_000)}).strict().parse(req.body)
-    return link.send('pi-studio-'+id,text)
+    const {id,text,model}=z.object({id:nonce,text:z.string().trim().min(1).max(50_000),model:key.optional()}).strict().parse(req.body)
+    return link.send('pi-studio-'+id,text,model)
+  }))
+  app.post('/api/v1/agent/model',guarded(async req=>{
+    await link.use(z.object({model:key.nullable()}).strict().parse(req.body).model); return {}
   }))
   // Within the limits the app applies to every surface (protocol A2uiActions).
   app.post('/api/v1/agent/card',guarded(async req=>link.cardAnswer(z.object({
