@@ -81,6 +81,52 @@ function facts(detail:string){
   return {facts:found,body:lines.join('\n').trim()||undefined}
 }
 
+/** What Rakazo writes when its automatic check gave no answer. A real reason is kept word for word. */
+const UNCHECKED:Record<string,string>={
+  'Checker timed out.':'The automatic check took too long, so this needs your answer.',
+  'Checker failed.':'The automatic check failed, so this needs your answer.',
+  'Checker returned no decision.':'The automatic check gave no answer, so this needs yours.',
+}
+const explained=(detail:string)=>{
+  const end=detail.indexOf('\n'), first=end<0?detail:detail.slice(0,end)
+  return Object.hasOwn(UNCHECKED,first)?UNCHECKED[first]+(end<0?'':detail.slice(end)):detail
+}
+
+const at={kind:z.string(),ref:z.string().min(1)}
+/** Strict: a key this build does not know may change what a step does. */
+const browserStep=z.union([
+  z.strictObject({...at,kind:z.literal('click')}),
+  z.strictObject({...at,kind:z.enum(['fill','type']),text:z.string()}),
+  z.strictObject({...at,kind:z.literal('upload'),paths:z.array(z.string()).min(1)}),
+  z.strictObject({...at,kind:z.literal('fill_secret'),secret:z.string(),field:z.string()}),
+  z.strictObject({...at,kind:z.literal('fill_code'),secret:z.string().optional()}),
+])
+/**
+ * The steps of a browser approval in words (openspec readable-browser-approval), or null to show Rakazo's own
+ * text: all steps are understood, or none is translated. A list that Rakazo cut off is no longer valid JSON.
+ */
+function browserSteps(b:any){
+  if(plain(b.text)!=='Allow Browser act?')return null
+  const m=/^(?:([^\n]*)\n)?Actions: (\[[^\n]*\])$/.exec(text(b.detail,20_000))
+  if(!m)return null
+  let raw:unknown
+  try { raw=JSON.parse(m[2]) } catch { return null }
+  const steps=z.array(browserStep).min(1).safeParse(raw)
+  if(!steps.success)return null
+  // Rakazo names a control only by its number on the page.
+  const facts=steps.data.map(s=>{
+    switch(s.kind){
+      case 'click':return {label:'Click',value:'A control on his screen ('+s.ref+')'}
+      case 'fill':return {label:'Fill in',value:s.text||'Nothing (clears the field)'}
+      case 'type':return {label:'Type',value:s.text||'Nothing (clears the field)'}
+      case 'upload':return {label:'Upload',value:s.paths.join('\n')}
+      case 'fill_secret':return {label:'Fill in',value:s.field+' from the saved login “'+s.secret+'”'}
+      case 'fill_code':return {label:'Fill in',value:s.secret===undefined?'A one-time code':'The code for the saved login “'+s.secret+'”'}
+    }
+  })
+  return {title:'Allow these steps in his browser?',facts,body:m[1]?explained(m[1]):undefined}
+}
+
 const PAYS=/\b(pay\w*|purchas\w*|buy\w*|orders?|checkout|charges?|transfers?|wire|withdraw\w*|payouts?|refunds?|invoices?|donat\w*|tips?|subscribe|bids?|trades?|sell)\b/i
 const spaced=(s:string)=>s.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_.-]+/g,' ')
 /**
@@ -116,7 +162,7 @@ function ask(b:any,runId:string|undefined,waiting:boolean):AgentBlock{
           ...(draft.subject?[{label:'Subject',value:text(draft.subject,1000)}]:[])],body:[text(draft.body,20_000),plain(b.detail,4000)].filter(Boolean).join('\n\n')||undefined}
       :b.emailEnvelope
         ?{facts:[{label:'To',value:list(b.emailEnvelope.to).join(', ')},...(list(b.emailEnvelope.cc).length?[{label:'Cc',value:list(b.emailEnvelope.cc).join(', ')}]:[])],body:text(b.detail,20_000)||undefined}
-        :b.detailFormat==='code'?{facts:[],body:text(b.detail,20_000)||undefined}:facts(text(b.detail,20_000))
+        :b.detailFormat==='code'?{facts:[],body:text(b.detail,20_000)||undefined}:browserSteps(b)??facts(explained(text(b.detail,20_000)))
     const more=standing(b)
     return {kind:'approval',runId:runId??'',effectId:String(b.approvalEffectId),title:plain(b.text,600),...shape,
       ...(b.detailFormat==='code'&&!draft?{code:true}:{}),approveLabel:label('allow'),denyLabel:label('deny'),state,

@@ -377,6 +377,38 @@ test('always allow is offered for ordinary tools and never for a payment', async
   assert.equal(s.rakazo.applied.filter((a: any) => a.answer === 'always').length, 3)
 })
 
+test('browser steps are shown in words, and as Rakazo wrote them when one is not understood', async t => {
+  const s = await lab(t)
+  await s.live()
+  let n = 0
+  const show = async (detail: string, text = 'Allow Browser act?') => {
+    const { m } = s.rakazo.ask({ text, detail, approvalEffectId: 'browser_' + ++n, actions: [{ id: 'allow', label: 'Allow once' }, { id: 'always', label: 'Always allow this tool' }, { id: 'deny', label: 'Deny' }] })
+    return s.until('waits ' + n, async () => (await s.view()).messages.find((x: any) => x.id === m.id)?.blocks[0])
+  }
+  const acts = (...a: object[]) => 'Actions: ' + JSON.stringify(a)
+  const fill = { kind: 'fill', ref: 'e11', text: 'news@example.test' }, click = { kind: 'click', ref: 'e6' }
+  const b = await show('Checker timed out.\n' + acts(fill, click))
+  assert.deepEqual([b.title, b.facts, b.body, b.effectId, b.standing], ['Allow these steps in his browser?',
+    [{ label: 'Fill in', value: 'news@example.test' }, { label: 'Click', value: 'A control on his screen (e6)' }],
+    'The automatic check took too long, so this needs your answer.', 'browser_1', { scope: 'tool' }])
+  const long = 'x'.repeat(2500) + '\nend'
+  assert.deepEqual((await show(acts({ ...fill, text: long }))).facts, [{ label: 'Fill in', value: long }], 'never shortened')
+  assert.equal((await show('It posts publicly.\n' + acts(click))).body, 'It posts publicly.')
+  assert.deepEqual((await show(acts({ kind: 'upload', ref: 'e1', paths: ['/a.pdf', '/b.pdf'] }, { kind: 'fill_secret', ref: 'e2', secret: 'Shop', field: 'password' }, { kind: 'fill_code', ref: 'e3' }))).facts.map((f: any) => f.value),
+    ['/a.pdf\n/b.pdf', 'password from the saved login “Shop”', 'A one-time code'])
+  const raw: [string, string][] = [
+    ['an unknown kind', acts(fill, { kind: 'drag', ref: 'e6' })], ['an unknown key', acts(fill, { ...click, twice: true })],
+    ['a card', acts({ kind: 'fill_card', card: 'Visa', field: 'number' })], ['cut off', acts(fill, click).slice(0, -5) + '…'],
+    ['a hidden character', acts(fill).replace('news', 'ne\\u{200b}ws')], ['something after it', acts(click) + '\nPage: x'],
+  ]
+  for (const [what, detail] of raw) {
+    const got = await show(detail)
+    assert.equal(got.title, 'Allow Browser act?', what)
+    assert.equal([...got.facts.map((f: any) => f.label + ': ' + f.value), ...(got.body ? [got.body] : [])].join('\n'), detail, what)
+  }
+  assert.equal((await show('Checker timed out.\nCommand: ls', 'Allow Shell?')).body, 'The automatic check took too long, so this needs your answer.\nCommand: ls')
+})
+
 test('a card says always allowed only if Rakazo recorded it', async t => {
   const card = (id: string, answer: string, over: object = {}) => ({ text: 'Allow Tasks add item?', approvalEffectId: id, status: 'answered', answer, actions: [{ id: 'allow', label: 'Allow once' }, { id: 'always', label: 'Always allow this tool' }, { id: 'deny', label: 'Deny' }], ...over })
   const s = await lab(t, { before: r => { r.ask(card('e1', 'allow')); r.ask(card('e2', 'always')); r.ask(card('e3', 'deny')) } })
