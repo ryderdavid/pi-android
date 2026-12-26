@@ -6,4 +6,5 @@
 
 ## 2. Release
 
-- [ ] 2.1 Checks, CI, build on the Fold8, sign-off
+- [x] 2.1 Checks, CI, build 93 on the Fold8
+- [ ] 2.2 Sign-off
