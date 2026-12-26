@@ -322,12 +322,12 @@ test('an approval applies to one action: expired, changed, answered elsewhere or
   const card = async () => (await s.view()).messages.find((x: any) => x.id === m.id)?.blocks[0]
   await s.until('waits', async () => (await card())?.state === 'pending')
   assert.deepEqual(await card(), { kind: 'approval', runId: r.id, effectId: 'effect_1', title: 'Allow Destination write → Note?',
-    facts: [{ label: 'Collection', value: 'notes' }, { label: 'Title', value: 'Result' }], body: 'The body.', approveLabel: 'Allow once', denyLabel: 'Deny', state: 'pending' })
+    facts: [{ label: 'Collection', value: 'notes' }, { label: 'Title', value: 'Result' }], body: 'The body.', approveLabel: 'Allow once', denyLabel: 'Deny', state: 'pending', standing: { scope: 'tool' } })
   const answer = (over: object = {}) => s.api('agent/answer', { messageId: m.id, runId: r.id, effectId: 'effect_1', answer: 'allow', ...over })
-  for (const wrong of [{ answer: 'always' }, { effectId: 'effect_0' }, { effectId: undefined }]) assert.equal((await answer(wrong)).json.accepted, false)
+  for (const wrong of [{ answer: 'always_any_site' }, { answer: 'always', effectId: 'effect_0' }, { effectId: 'effect_0' }, { effectId: undefined }]) assert.equal((await answer(wrong)).json.accepted, false)
   // It changed in Rakazo after the phone drew it.
   m.blocks = [{ ...m.blocks[0], approvalEffectId: 'effect_2' }]
-  const changed = (await answer()).json
+  const changed = (await answer({ answer: 'always' })).json
   assert.deepEqual([changed.accepted, changed.message.blocks[0].effectId, changed.message.blocks[0].state], [false, 'effect_2', 'pending'])
   // It was refused on another device, and another one expired.
   m.blocks = [{ ...m.blocks[0], status: 'answered', answer: 'deny' }]; r.status = 'running'
@@ -337,6 +337,51 @@ test('an approval applies to one action: expired, changed, answered elsewhere or
   const expired = (await s.api('agent/answer', { messageId: old.m.id, runId: old.r.id, effectId: 'effect_3', answer: 'allow' })).json
   assert.deepEqual([expired.accepted, expired.message.blocks[0].state], [false, 'expired'])
   assert.equal(s.rakazo.applied.length, 0)
+})
+
+test('always allow is offered for ordinary tools and never for a payment', async t => {
+  const s = await lab(t)
+  await s.live()
+  const deny = { id: 'deny', label: 'Deny' }, allow = { id: 'allow', label: 'Allow once' }
+  let n = 0
+  const offer = async (over: object, label = 'Always allow this tool') => {
+    const id = 'standing_' + ++n
+    const { r, m } = s.rakazo.ask({ text: 'Allow Tasks add item → Pay the rent?', approvalEffectId: id, actions: [allow, { id: 'always', label }, deny], ...over })
+    const block = await s.until('waits ' + id, async () => (await s.view()).messages.find((x: any) => x.id === m.id)?.blocks[0])
+    const { json } = await s.api('agent/answer', { messageId: m.id, runId: r.id, effectId: id, answer: 'always' })
+    const after = json.message.blocks[0]
+    if (!json.accepted) await s.api('agent/answer', { messageId: m.id, runId: r.id, effectId: id, answer: 'deny' })
+    return { standing: block.standing, accepted: json.accepted, after }
+  }
+  // What the tool is given may mention money; only its name counts.
+  const tool = await offer({})
+  assert.deepEqual([tool.standing, tool.accepted, tool.after.state, tool.after.always, tool.after.standing], [{ scope: 'tool' }, true, 'approved', true, { scope: 'tool' }])
+  assert.equal(s.rakazo.applied.at(-1)?.answer, 'always')
+  const site = { text: 'Fetch news.example.test?', site: 'news.example.test' }
+  assert.deepEqual((await offer({ ...site, anySite: true }, 'Always allow news.example.test')).after.standing, { scope: 'site', site: 'news.example.test' })
+  assert.deepEqual((await offer({ text: 'Allow Tasks → 2 actions?', detail: 'Tasks\nadd item\nmove item' }, 'Always allow these tools')).after.standing, { scope: 'tools' })
+  const never: [string, object, string?][] = [
+    ['a paid web request', site, 'Always allow news.example.test'],
+    ['a purchase', { text: 'Pay on shop.example.test?', receipt: { items: [], amount: '$2.00', amountSource: 'page' } }],
+    ['a tool that pays', { text: 'Allow Bank create_payment → Ana?' }],
+    ['a tool that pays, in another spelling', { text: 'Allow Shop placeOrder → 2 apples?' }],
+    ['one of several tools pays', { text: 'Allow Shop → 2 actions?', detail: 'Shop\nlist items\npurchase item' }, 'Always allow these tools'],
+    ['a message to send', { outgoingDraft: { source: 'Mail', keys: { body: 'b' }, values: { kind: 'email', to: 'ana@example.test', body: 'Hi' } } }],
+    ['email recipients', { emailEnvelope: { to: ['ana@example.test'], cc: [] }, emailRecipients: ['ana@example.test'] }, 'Allow recipients for this bot'],
+    ['an answer this build does not know', {}, 'Always allow everything'],
+  ]
+  for (const [what, over, label] of never) {
+    const got = await offer(over, label)
+    assert.deepEqual([got.standing, got.accepted, got.after.state], [undefined, false, 'pending'], what)
+  }
+  assert.equal(s.rakazo.applied.filter((a: any) => a.answer === 'always').length, 3)
+})
+
+test('a card says always allowed only if Rakazo recorded it', async t => {
+  const card = (id: string, answer: string, over: object = {}) => ({ text: 'Allow Tasks add item?', approvalEffectId: id, status: 'answered', answer, actions: [{ id: 'allow', label: 'Allow once' }, { id: 'always', label: 'Always allow this tool' }, { id: 'deny', label: 'Deny' }], ...over })
+  const s = await lab(t, { before: r => { r.ask(card('e1', 'allow')); r.ask(card('e2', 'always')); r.ask(card('e3', 'deny')) } })
+  assert.deepEqual((await s.live()).messages.map((m: any) => [m.blocks[0].state, m.blocks[0].always, m.blocks[0].standing]),
+    [['approved', undefined, undefined], ['approved', true, { scope: 'tool' }], ['denied', undefined, undefined]])
 })
 
 test('a message to send shows who gets it and what it says', async t => {

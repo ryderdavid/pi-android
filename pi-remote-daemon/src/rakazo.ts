@@ -36,13 +36,17 @@ type Block=z.infer<typeof block>
 // ---------------------------------------------------------------- what the phone gets
 
 export type CardState='pending'|'answered'|'approved'|'denied'|'expired'|'inactive'
+/** What "always allow" would cover: this tool, the tools of this card, or reading one site. */
+export type Standing={scope:'tool'|'tools'}|{scope:'site',site:string}
 export type AgentBlock=
   |{kind:'text',text:string}
   |{kind:'steps',notes:string[]}
   |{kind:'receipt',card:CardAnswer}
   |{kind:'question',runId:string,text:string,detail?:string,options:{id:string,label:string}[],state:CardState,answer?:string}
   |{kind:'approval',runId:string,effectId:string,title:string,facts:{label:string,value:string}[],body?:string,code?:boolean,
-     approveLabel:string,denyLabel:string,state:CardState}
+     approveLabel:string,denyLabel:string,state:CardState,standing?:Standing,
+     /** The owner allowed it for good, as Rakazo recorded it. */
+     always?:true}
   |{kind:'unsupported',label:string,type:string,waiting?:boolean}
   |{kind:'note',note:'stopped'|'failed',text?:string}
 export type AgentMessage={id:string,seq:number,role:'user'|'agent',at:number,runId?:string,blocks:AgentBlock[]}
@@ -75,6 +79,27 @@ function facts(detail:string){
   return {facts:found,body:lines.join('\n').trim()||undefined}
 }
 
+const PAYS=/\b(pay\w*|purchas\w*|buy\w*|orders?|checkout|charges?|transfers?|wire|withdraw\w*|payouts?|refunds?|invoices?|donat\w*|tips?|subscribe|bids?|trades?|sell)\b/i
+const spaced=(s:string)=>s.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_.-]+/g,' ')
+/**
+ * The standing answer a card may offer, or null (openspec always-allow-ordinary-tools). Only answers known to
+ * be about ordinary tools: never a payment, and nothing for a card this build does not know. Rakazo offers
+ * "always" for a paid web request too; that one names a site without `anySite`, which only a plain fetch has.
+ */
+function standing(b:any):Standing|null{
+  if(b.receipt||b.outgoingDraft||b.emailEnvelope||b.emailRecipients)return null
+  const label=list(b.actions).find(a=>a?.id==='always')?.label
+  if(typeof label!=='string')return null
+  if(b.site!==undefined){
+    const site=text(b.site,300)
+    return b.anySite===true&&site&&label==='Always allow '+site?{scope:'site',site}:null
+  }
+  // The tool's name stands before the arrow. What follows is what it is given, which may mention anything.
+  if(label==='Always allow this tool')return PAYS.test(spaced(plain(b.text).split('→')[0]))?null:{scope:'tool'}
+  if(label==='Always allow these tools')return PAYS.test(spaced(plain(b.text)+' '+text(b.detail,20_000)))?null:{scope:'tools'}
+  return null
+}
+
 function ask(b:any,runId:string|undefined,waiting:boolean):AgentBlock{
   const done=b.status==='answered'
   if(b.input==='secret'||b.credential||b.oneTimeCode)
@@ -90,9 +115,10 @@ function ask(b:any,runId:string|undefined,waiting:boolean):AgentBlock{
       :b.emailEnvelope
         ?{facts:[{label:'To',value:list(b.emailEnvelope.to).join(', ')},...(list(b.emailEnvelope.cc).length?[{label:'Cc',value:list(b.emailEnvelope.cc).join(', ')}]:[])],body:text(b.detail,20_000)||undefined}
         :b.detailFormat==='code'?{facts:[],body:text(b.detail,20_000)||undefined}:facts(text(b.detail,20_000))
-    // "Always allow" reaches past the action shown, so it is never offered (design C3).
+    const more=standing(b)
     return {kind:'approval',runId:runId??'',effectId:String(b.approvalEffectId),title:plain(b.text,600),...shape,
-      ...(b.detailFormat==='code'&&!draft?{code:true}:{}),approveLabel:label('allow'),denyLabel:label('deny'),state}
+      ...(b.detailFormat==='code'&&!draft?{code:true}:{}),approveLabel:label('allow'),denyLabel:label('deny'),state,
+      ...(more&&(state==='pending'||b.answer==='always')?{standing:more}:{}),...(more&&done&&!b.expired&&b.answer==='always'?{always:true as const}:{})}
   }
   const options=list(b.actions).filter(a=>typeof a?.id==='string').map(a=>({id:a.id as string,label:plain(a.label,300)}))
   const answer=done?options.find(o=>o.id===b.answer)?.label??plain(b.answer,2000):undefined

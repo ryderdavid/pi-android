@@ -368,7 +368,7 @@ export class AgentLink {
     const block=find()?.blocks.find(b=>(b.kind==='approval'||b.kind==='question')&&b.runId===card.runId)
     let accepted=false
     const fits=block?.kind==='approval'
-      ?block.effectId===card.effectId&&(card.answer==='allow'||card.answer==='deny')
+      ?block.effectId===card.effectId&&(card.answer==='allow'||card.answer==='deny'||(card.answer==='always'&&!!block.standing))
       :block?.kind==='question'&&!card.effectId
     if(fits&&(block as {state:string}).state==='pending'){
       try { await client.answer(thread.threadId,card); accepted=true }

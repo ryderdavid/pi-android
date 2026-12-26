@@ -113,6 +113,26 @@ test('refusing an approval from the phone reaches Rakazo', async () => {
   assert.deepEqual([json.accepted, json.message.blocks[0].state], [true, 'denied'])
 })
 
+test('always allow keeps a rule for a tool or a site, and a paid request has no such answer', async () => {
+  const rules = async () => JSON.stringify(await rakazo('approvalRules/list', {}))
+  await idle(); await say('show a paid request card')
+  const paid = await pending('approval')
+  assert.equal(paid.standing, undefined)
+  const wide = { messageId: paid.m.id, runId: paid.runId, effectId: paid.effectId, answer: 'always' }
+  assert.deepEqual([(await api('/answer', wide)).json.accepted, (await rules()).includes('always_allow')], [false, false])
+  await api('/answer', { ...wide, answer: 'deny' })
+  await idle(); await say('show the fetch approval card')
+  const fetching = await pending('approval')
+  assert.equal(fetching.standing.scope, 'site')
+  await api('/answer', { messageId: fetching.m.id, runId: fetching.runId, effectId: fetching.effectId, answer: 'deny' })
+  await idle(); await say('write this to the crm please')
+  const tool = await pending('approval')
+  assert.deepEqual(tool.standing, { scope: 'tool' })
+  const { json } = await api('/answer', { messageId: tool.m.id, runId: tool.runId, effectId: tool.effectId, answer: 'always' })
+  assert.deepEqual([json.accepted, json.message.blocks[0].state, json.message.blocks[0].always], [true, 'approved', true])
+  assert.ok((await rules()).includes('always_allow'))
+})
+
 test('a request for a secret is only named', async () => {
   await idle(); await say('show a secret card')
   const b: any = await until('secret', async () => (await blocks()).findLast((b: any) => b.type === 'secret'))
