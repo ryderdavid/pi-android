@@ -591,29 +591,37 @@ class AgentLiveTest {
 
     // ---- openspec agent-mail-and-model
 
-    @Test fun importantMail_eachIsDecided_theDraftCanBeChanged_andItStaysDecided() {
+    @Test fun importantMail_theStepsAreHis_eachIsDecided_andItStaysDecided() {
+        fun type(words: String) { compose.onNode(androidx.compose.ui.test.hasSetTextAction() and androidx.compose.ui.test.hasAnyAncestor(hasTestTag("mail-text")), useUnmergedTree = true).performTextInput(words) }
         open(); lab("everyday-mail")
-        until("card") { there("mail-write") && says("Pick a day for the roof inspection") && says("I need to tell the crew") }
+        until("a renewal offers what a renewal needs") { says("New Songs renews for $50") && says("Cancel it") && says("Let it renew") && says("Show me what I read") }
+        for (fixed in listOf("draft", "Not important", "Tomorrow")) assertFalse("nothing from the app: $fixed", compose.onAllNodesWithText(fixed, substring = true, useUnmergedTree = true).fetchSemanticsNodes().any { n -> n.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("mail-") == true })
         hideKeyboard(); shot("mail-card")
-        tap("mail-write"); until("draft") { there("mail-text") }
-        compose.onNode(androidx.compose.ui.test.hasSetTextAction() and androidx.compose.ui.test.hasAnyAncestor(hasTestTag("mail-text")), useUnmergedTree = true).performTextInput("P.S. The dog is friendly. ")
-        until("typed, with only this mail there") { says("The dog is friendly") && !there("mail:form") && !there("mail-left") }
-        shot("mail-draft"); hideKeyboard()
-        tap("mail-send")
-        until("asked, and the next is open") { sent().size == 1 && says("Reply asked for") && there("mail-open") }
-        assertTrue(sent()[0], "\"act\":\"send\"" in sent()[0] && "\"id\":\"roof\"" in sent()[0] && "The dog is friendly" in sent()[0] && "Thursday at 1 works" in sent()[0])
-        tap("mail-done"); until("second") { sent().size == 2 && there("mail-draft") }
-        tap("mail-draft"); until("third") { sent().size == 3 && says("Draft asked for") }
-        tap("mail:claim"); until("closed") { !there("mail-later") }; tap("mail:claim"); until("open again") { there("mail-later") }
-        shot("mail-one-left")
-        tap("mail-left"); until("left out") { says("Newsletters and shops") && there("mail-rest") }
-        tap("mail-later"); until("all") { sent().size == 4 && says("All decided") }
-        tap("mail-rest"); until("the rest") { sent().size == 5 && "mail.rest" in sent()[4] }
-        scenario.recreate(); open()
-        until("still decided") { says("All decided") && says("Reply asked for") && !there("mail-later") }
+        compose.onNodeWithText("Cancel it").performClick()
+        until("told, and the next is open") { sent().size == 1 && there("mail:roof") && says("Thursday at 1") }
+        assertTrue(sent()[0], "\"choice\":\"Cancel it\"" in sent()[0] && "\"id\":\"band\"" in sent()[0] && "\"text\"" !in sent()[0])
+        // A step with words of its own can be changed first.
+        compose.onNodeWithText("Thursday at 1").performClick(); until("his words, with only this mail there") { there("mail-text") && !there("mail:bill") }
+        type("P.S. The dog is friendly. "); until("typed") { says("The dog is friendly") }
+        shot("mail-write"); hideKeyboard(); tap("mail-tell")
+        until("second") { sent().size == 2 && says("Check that autopay is on") }
+        assertTrue(sent()[1], "\"choice\":\"Thursday at 1\"" in sent()[1] && "The dog is friendly" in sent()[1] && "open the side gate" in sent()[1])
+        shot("mail-bill")
+        // None fits: his own words.
+        tap("mail-own"); until("empty") { there("mail-text") }; compose.onNodeWithTag("mail-tell").assertIsNotEnabled()
+        type("Move it to the joint account"); hideKeyboard(); tap("mail-tell")
+        until("third") { sent().size == 3 && says("Move it to the joint account") && there("mail-ask") }
+        assertTrue(sent()[2], "\"choice\"" !in sent()[2] && "\"id\":\"bill\"" in sent()[2])
+        // He wrote no steps: the card asks instead of guessing.
+        tap("mail-ask"); until("asked") { sent().size == 4 && says("All decided") }
+        tap("mail-left"); until("left out, with his steps") { says("Newsletters and shops") && says("Unsubscribe from the shops") }
+        compose.onNodeWithText("Unsubscribe from the shops").performScrollTo().performClick()
+        until("the rest") { sent().size == 5 && "\"id\"" !in sent()[4].substringAfter("\"context\"") }
         shot("mail-decided")
+        scenario.recreate(); open()
+        until("still decided, in the same words") { says("All decided") && says("Cancel it") && says("Move it to the joint account") && !there("mail-own") }
         lab("reset"); lab("everyday-mail-quiet")
-        until("nothing") { says("Nothing needs you") && says("Not sure about these") && there("mail-rest") }
+        until("nothing") { says("Nothing needs you") && says("Not sure about these") && says("Go through them with me") }
         hideKeyboard(); shot("mail-quiet")
     }
 

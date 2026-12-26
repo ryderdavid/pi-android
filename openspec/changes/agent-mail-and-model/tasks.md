@@ -18,4 +18,10 @@
 ## 4. A lasting setting (asked for on 2026-12-26)
 
 - [x] 4.1 The setting on his page, the cloud mark and no line; unit and live tests; look at it on the A35
-- [ ] 4.2 CI, and install on the Fold8
+- [x] 4.2 CI, and install on the Fold8
+
+## 5. Steps from the agent (sign-off of 2026-12-26)
+
+- [x] 5.1 The contract, what he is taught, and trials with the Mac's model and a cloud model on invented mail of many kinds
+- [x] 5.2 The card without steps of its own; logic and live tests; look at it on the A35
+- [ ] 5.3 CI, daemon rollout and install on the Fold8

@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +47,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -54,12 +54,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
+import app.pi.protocol.a2ui.A2uiActions
 import app.pi.ui.components.PiChip
 import app.pi.ui.components.PiDivider
 import app.pi.ui.components.PiHaptic
@@ -89,6 +89,7 @@ import com.composables.icons.lucide.ChevronUp
 import com.composables.icons.lucide.CircleCheck
 import com.composables.icons.lucide.CircleHelp
 import com.composables.icons.lucide.Copy
+import com.composables.icons.lucide.ExternalLink
 import com.composables.icons.lucide.Eye
 import com.composables.icons.lucide.Flag
 import com.composables.icons.lucide.Hourglass
@@ -192,9 +193,11 @@ private fun A2uiComponentScope.tap(action: Action?, label: String, summary: Stri
 
 /** What the owner already answered on this surface, oldest first; it survives a restart with the conversation. */
 @Composable
-private fun A2uiComponentScope.answers(name: String): List<JsonObject> {
+private fun A2uiComponentScope.answers(name: String): List<JsonObject> = receipts(name).map { it.context }
+@Composable
+private fun A2uiComponentScope.receipts(name: String): List<A2uiActions.Receipt> {
     val store = LocalA2uiEnv.current?.agent ?: return emptyList()
-    val flow = remember(store, surfaceId, name) { store.view.map { v -> v.receipts.receipts.filter { it.surfaceId == surfaceId && it.name == name }.map { it.context } }.distinctUntilChanged() }
+    val flow = remember(store, surfaceId, name) { store.view.map { v -> v.receipts.receipts.filter { it.surfaceId == surfaceId && it.name == name } }.distinctUntilChanged() }
     return flow.collectAsStateWithLifecycle(emptyList()).value
 }
 
@@ -825,18 +828,24 @@ private fun StepMark(state: String?) {
 
 // ------------------------------------------------------------------------------ MailReview
 
+/** The name of what is being written: a step's own label, or this for his own words. */
+private const val OWN_WORDS = "\u0000"
+
 /**
- * Mail that needs him (openspec agent-mail-and-model): what to do first, then who asks and by when, with the mail's
- * own words as proof. One is open at a time. Nothing here sends mail: he gets the text and asks once more.
+ * Mail that needs him (openspec agent-mail-and-model): what it asks, who asks and by when, with the mail's own words as
+ * proof. The next steps are the agent's, worked out from that mail. The app adds none: it has only a way to say
+ * something else, and to ask when there are no steps.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun A2MailReview(scope: A2uiComponentScope, modifier: Modifier) {
     val mails = EverydayLogic.mails(scope.rememberArray("items"))
     val left = scope.rememberArray("left").filter { it.str("label") != null }.take(6)
+    val leftSteps = EverydayLogic.steps(scope.rememberArray("options"))
     val total = scope.rememberNumber("total")?.toInt()
-    val act = scope.rememberAction("act"); val rest = scope.rememberAction("rest")
-    val acts = scope.answers("mail.act").associate { (it.str("id") ?: "") to it.str("act") }
+    val act = scope.rememberAction("act")
+    val answers = scope.receipts("mail.act")
+    val acts = answers.filter { it.context.str("id") != null }.associate { it.context.str("id")!! to chosen(it) }
+    val leftDone = answers.lastOrNull { it.context.str("id") == null }?.let(::chosen)
     val palette = PiTheme.palette
     val undecided = mails.count { it.id !in acts }
     var picked by rememberSaveable(scope.surfaceId, scope.component.id) { mutableStateOf<String?>(null) }
@@ -845,7 +854,7 @@ private fun A2MailReview(scope: A2uiComponentScope, modifier: Modifier) {
     var showLeft by rememberSaveable(scope.surfaceId, scope.component.id, "left") { mutableStateOf(false) }
     val open = EverydayLogic.openMail(mails, acts.keys, picked)
     // While he writes, only that mail is there: with the keyboard open there is no room for the others.
-    val alone = open?.takeIf { it == writing }
+    val alone = open?.takeIf { writing != null }
     val link = openLink()
     val others = left.sumOf { EverydayLogic.double(it, "count")?.toInt() ?: 0 }.takeIf { it > 0 } ?: ((total ?: 0) - mails.size)
     val meta = when {
@@ -855,78 +864,113 @@ private fun A2MailReview(scope: A2uiComponentScope, modifier: Modifier) {
         else -> total?.let { tr("$it 封中的 ${mails.size} 封", "${mails.size} of $it") } ?: "${mails.size}"
     }
     val name = scope.text("title") ?: if (mails.isEmpty()) tr("没有需要你处理的", "Nothing needs you") else tr("需要你处理", "Needs you")
+    val next = { picked = null; writing = null }
     Card(Lucide.Inbox, name, meta, modifier) {
-        if (mails.isNotEmpty()) Column {
-            mails.forEachIndexed { i, mail ->
-                if (alone != null && alone != mail.id) return@forEachIndexed
-                val done = acts[mail.id]; val on = open == mail.id
-                if (i > 0 && alone == null) PiDivider()
-                MailRow(mail, done, on) { picked = if (on) "" else mail.id; writing = null }
-                if (!on) return@forEachIndexed
-                fun tapOf(what: String, label: String, extra: Map<String, JsonElement> = emptyMap(), ready: Boolean = true): @Composable () -> Tap? = {
-                    val tap = scope.tap(act, label, summary = "$label · ${mail.ask}".take(150), ready = ready, tag = "mail-$what") { mapOf("id" to words(mail.id), "act" to words(what)) + extra }
-                    // The next one opens by itself.
-                    tap?.let { Tap(it.label, it.enabled, it.tag) { it.run(); picked = null; writing = null } }
-                }
-                Column(Modifier.padding(bottom = PiSpacing.inner), verticalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
-                    if (writing == mail.id) {
-                        PiTextField(text, { text = it }, Modifier.fillMaxWidth().testTag("mail-text"), singleLine = false, minHeight = 96.dp)
-                        Line(tr("发出之前，他会再给你看一次。", "He shows it once more before it goes out."), PiType.caption, color = palette.muted)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline), verticalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
-                            tapOf("send", tr("让他发送", "Ask him to send it"), mapOf("text" to words(text.trim())), ready = text.isNotBlank())()?.let { MailButton(it, strong = true, Modifier.weight(1f)) }
-                            MailButton(Tap(tr("返回", "Back"), tag = "mail-back") { writing = null })
-                        }
+        // No early way out anywhere below: which parts there are changes with every answer.
+        val shown = if (alone == null) mails else mails.filter { it.id == alone }
+        if (shown.isNotEmpty()) Column {
+            for (mail in shown) key(mail.id) {
+                val on = open == mail.id
+                if (mail != shown.first()) PiDivider()
+                MailRow(mail, acts[mail.id], on) { picked = if (on) "" else mail.id; writing = null }
+                if (on) Column(Modifier.padding(bottom = PiSpacing.inner), verticalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+                    val step = writing
+                    if (step != null) {
+                        MailWriting(scope, act, mail, step.takeIf { it != OWN_WORDS }, text, { text = it }, onBack = { writing = null }, onTold = next)
                     } else {
                         mail.quote?.let { MailQuote(it, mail.quoteBy, mail.url?.let { url -> { link(url) } }) }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline), verticalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
-                            val reply = tr("写回复", "Write a reply")
-                            if (mail.openUrl != null) {
-                                MailButton(Tap(mail.openLabel ?: tr("打开网页", "Open the page"), tag = "mail-open") { link(mail.openUrl) }, strong = true, Modifier.weight(1f))
-                                tapOf("done", tr("已完成", "Done"))()?.let { MailButton(it) }
-                            } else if (mail.draft != null && act != null && LocalA2uiEnv.current?.interactive == true) {
-                                MailButton(Tap(reply, tag = "mail-write") { text = mail.draft; writing = mail.id }, strong = true, Modifier.weight(1f))
-                            } else tapOf("draft", tr("让他起草回复", "Ask for a draft"))()?.let { MailButton(it, strong = true, Modifier.weight(1f)) }
-                            tapOf("later", tr("明天", "Tomorrow"))()?.let { MailButton(it) }
-                            if (mail.openUrl == null) tapOf("drop", tr("不重要", "Not important"))()?.let { MailButton(it) }
-                        }
+                        MailSteps(scope, act, mail.options, mail, onWrite = { text = it.text.orEmpty(); writing = it.label }, onTold = next)
+                        if (act != null && LocalA2uiEnv.current?.interactive == true) PiTextAction(tr("其他…", "Something else…"), { text = ""; writing = OWN_WORDS }, Modifier.testTag("mail-own"))
                     }
                     A2uiSendCaption(LocalA2uiEnv.current)
                 }
             }
         }
-        if (alone != null) return@Card
-        if (mails.isEmpty() || showLeft) Column {
+        if (alone == null) MailLeft(scope, act, left, leftSteps, leftDone, others, opened = mails.isEmpty() || showLeft, first = mails.isEmpty(), onOpen = { showLeft = true })
+    }
+}
+
+/** Tells him what was chosen for [mail], or without one for what he left out: a step's own label, the owner's words, or both. */
+@Composable
+private fun A2uiComponentScope.tell(act: Action?, label: String, tag: String, mail: EverydayLogic.Mail?, choice: String?, words: String? = null, ready: Boolean = true, onTold: () -> Unit = {}): Tap? =
+    tap(act, label, summary = listOfNotNull(choice ?: words, mail?.ask).joinToString(" · ").take(150), ready = ready, tag = tag) {
+        listOfNotNull(mail?.let { "id" to words(it.id) }, choice?.let { "choice" to words(it) }, words?.let { "text" to words(it) }).toMap()
+    }?.let { t -> Tap(t.label, t.enabled, t.tag) { t.run(); onTold() } }
+
+/** The agent's steps, in his words and order. When he wrote none for a mail, the only button asks him. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MailSteps(scope: A2uiComponentScope, act: Action?, steps: List<EverydayLogic.Step>, mail: EverydayLogic.Mail?, onWrite: (EverydayLogic.Step) -> Unit = {}, onTold: () -> Unit = {}) {
+    val none = tr("我可以怎么做？", "What can I do?")
+    val taps = steps.mapIndexed { n, step ->
+        val told = scope.tell(act, step.label, "mail-step:$n", mail, step.label, step.text, onTold = onTold)
+        when {
+            step.url != null -> { val link = openLink(); Tap(step.label, tag = "mail-step:$n") { link(step.url) } }
+            step.text != null && mail != null && told != null -> Tap(step.label, told.enabled, told.tag) { onWrite(step) }
+            else -> told
+        }
+    }
+    val ask = if (steps.isEmpty()) scope.tell(act, none, "mail-ask", mail, none, onTold = onTold) else null
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline), verticalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+        if (ask != null) MailButton(ask, strong = true)
+        taps.forEachIndexed { n, tap -> if (tap != null) MailButton(tap, strong = n == 0 && mail != null, opens = steps[n].url != null) }
+    }
+}
+
+/** A message he can change before he hands it over, or with no [step] his own words. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MailWriting(scope: A2uiComponentScope, act: Action?, mail: EverydayLogic.Mail, step: String?, text: String, onText: (String) -> Unit, onBack: () -> Unit, onTold: () -> Unit) {
+    val tell = scope.tell(act, step ?: tr("告诉他", "Tell him"), "mail-tell", mail, step, text.trim(), ready = text.isNotBlank(), onTold = onTold)
+    PiTextField(text, onText, Modifier.fillMaxWidth().testTag("mail-text"), singleLine = false, minHeight = 96.dp, placeholder = if (step == null) tr("他该怎么处理？", "What should he do with it?") else "")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline), verticalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+        if (tell != null) MailButton(tell, strong = true)
+        MailButton(Tap(tr("返回", "Back"), tag = "mail-back", run = onBack))
+    }
+}
+
+/** What he left out, in groups, with the steps he offers for them. */
+@Composable
+private fun MailLeft(scope: A2uiComponentScope, act: Action?, left: List<JsonObject>, steps: List<EverydayLogic.Step>, done: String?, others: Int, opened: Boolean, first: Boolean, onOpen: () -> Unit) {
+    val palette = PiTheme.palette
+    if (opened) {
+        Column {
             left.forEachIndexed { i, o ->
-                if (i > 0 || mails.isNotEmpty()) PiDivider()
+                if (i > 0 || !first) PiDivider()
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = PiSpacing.small), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
                     Column(Modifier.weight(1f)) { Line(o.str("label")!!, PiType.rowTitle, maxLines = 2); o.str("detail")?.let { Line(it, PiType.caption, color = palette.muted, maxLines = 2) } }
                     EverydayLogic.double(o, "count")?.let { Line("${it.toInt()}", PiType.caption, color = palette.muted, maxLines = 1) }
                 }
             }
         }
-        val asked = scope.answers("mail.rest").isNotEmpty()
-        if (left.isNotEmpty() || (rest != null && others > 0)) {
+        if (steps.isNotEmpty()) {
             PiDivider()
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
-                val opened = mails.isEmpty() || showLeft || left.isEmpty()
-                Line(when {
-                    asked -> tr("他会把其余的列给你看", "Asked him to go through them")
-                    opened -> tr("漏了什么吗？", "Did I miss something?")
-                    else -> tr("其余 $others 封可以等", if (others == 1) "1 other can wait" else "$others others can wait")
-                }, PiType.caption, Modifier.weight(1f), color = palette.muted, maxLines = 2)
-                if (!opened) PiTextAction(tr("看看我略过了什么", "See what I left out"), { showLeft = true }, Modifier.testTag("mail-left"))
-                else if (!asked) scope.tap(rest, tr("逐封查看", "Look through them"), tag = "mail-rest")?.let { PiTextAction(it.label, it.run, Modifier.testTag(it.tag!!), enabled = it.enabled) }
-            }
+            if (done != null) MailChosen(done, Modifier.heightIn(min = 36.dp)) else MailSteps(scope, act, steps, null)
+        }
+    } else if (left.isNotEmpty()) {
+        PiDivider()
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+            Line(if (others > 0) tr("其余 $others 封可以等", if (others == 1) "1 other can wait" else "$others others can wait") else "", PiType.caption, Modifier.weight(1f), color = palette.muted, maxLines = 2)
+            PiTextAction(tr("看看他略过了什么", "See what he left out"), onOpen, Modifier.testTag("mail-left"))
         }
     }
 }
 
+/** What was chosen, in the words the button had. A card from an older version keeps them in its receipt. */
+private fun chosen(r: A2uiActions.Receipt): String = r.context.str("choice") ?: r.context.str("text") ?: r.summary.substringBefore(" · ")
+
 @Composable
-private fun MailButton(tap: Tap, strong: Boolean = false, modifier: Modifier = Modifier) {
-    // The main one fills its line; when its words do not fit beside the others, those move to the next line.
-    val words = rememberTextMeasurer().measure(tap.label, PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold)).size.width
-    val m = modifier.then(if (strong) Modifier.widthIn(min = with(LocalDensity.current) { words.toDp() } + 40.dp) else Modifier).then(if (tap.tag == null) Modifier else Modifier.testTag(tap.tag))
-    if (strong) PiPrimaryButton(tap.label, tap.run, m, enabled = tap.enabled) else PiSecondaryButton(tap.label, tap.run, m, enabled = tap.enabled)
+private fun MailChosen(words: String, modifier: Modifier = Modifier) = Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.small)) {
+    Icon(Lucide.Check, null, Modifier.size(14.dp), tint = PiTheme.palette.success)
+    Line(words, PiType.caption, color = PiTheme.palette.success, maxLines = 2)
+}
+
+/** As wide as its words, whatever the agent wrote; what does not fit beside the others moves to the next line. */
+@Composable
+private fun MailButton(tap: Tap, strong: Boolean = false, opens: Boolean = false) {
+    val m = if (tap.tag == null) Modifier else Modifier.testTag(tap.tag)
+    val icon = if (opens) Lucide.ExternalLink else null
+    if (strong) PiPrimaryButton(tap.label, tap.run, m, enabled = tap.enabled, leadingIcon = icon) else PiSecondaryButton(tap.label, tap.run, m, enabled = tap.enabled, leadingIcon = icon)
 }
 
 @Composable
@@ -940,14 +984,14 @@ private fun MailRow(mail: EverydayLogic.Mail, done: String?, on: Boolean, onTap:
             Line(mail.ask, PiType.rowTitle, maxLines = 3)
             mail.from?.let { Line(it, PiType.caption, color = palette.muted, maxLines = 1) }
         }
-        if (done != null) {
-            Icon(Lucide.Check, null, Modifier.size(14.dp), tint = palette.success)
-            Line(when (done) {
-                "send" -> tr("已让他发送", "Reply asked for"); "draft" -> tr("已要草稿", "Draft asked for"); "later" -> tr("明天", "Tomorrow")
-                "done" -> tr("已完成", "Done"); else -> tr("不重要", "Not important")
-            }, PiType.caption, color = palette.success, maxLines = 1)
-            return@Row
-        }
+        if (done != null) MailChosen(done, Modifier.widthIn(max = 150.dp)) else MailDue(mail, on)
+    }
+}
+
+@Composable
+private fun MailDue(mail: EverydayLogic.Mail, on: Boolean) {
+    val palette = PiTheme.palette
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
         val today = LocalDate.now(); val due = EverydayLogic.due(mail.due, today)
         val soon = due == EverydayLogic.Due.Today || due == EverydayLogic.Due.Passed
         Line(when (due) {

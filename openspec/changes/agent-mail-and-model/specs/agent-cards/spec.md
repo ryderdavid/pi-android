@@ -7,21 +7,33 @@ The system SHALL provide a card for mail that needs the owner, which leads with 
 - **WHEN** the card arrives
 - **THEN** each mail shows what to do, who asks and by when, the first is open with a quote from the mail, and how many were looked at is shown
 
-#### Scenario: Write a reply
-- **WHEN** the owner chooses to write a reply and the agent included a draft
-- **THEN** the draft can be changed in the card, and "Ask him to send it" gives the agent the text as it then is
+#### Scenario: Next steps from the agent
+- **WHEN** a mail is open
+- **THEN** its buttons are the next steps the agent wrote for that mail, in his words and order, and the app adds none of its own
 
-#### Scenario: No draft
-- **WHEN** the agent included no draft
-- **THEN** the button asks him for one
+#### Scenario: A renewal
+- **WHEN** the mail announces that a subscription renews
+- **THEN** the agent offers outcomes such as letting it renew or cancelling it, and no reply
+
+#### Scenario: Something to write
+- **WHEN** the owner chooses a step that comes with a text
+- **THEN** he can change the text in the card, and the agent gets it as it then is
+
+#### Scenario: Something else
+- **WHEN** none of the steps fits
+- **THEN** the owner can say in his own words what to do with that mail
+
+#### Scenario: No steps
+- **WHEN** the agent wrote no steps for a mail
+- **THEN** the card offers to ask him what can be done, and guesses nothing
 
 #### Scenario: Several answers
 - **WHEN** the owner decided one mail
-- **THEN** that mail shows the decision, also after a restart, the next one opens, and the others can still be answered
+- **THEN** that mail shows the chosen step in the agent's words, also after a restart, the next one opens, and the others can still be answered
 
 #### Scenario: Left out
 - **WHEN** the agent says what he left out
-- **THEN** the owner can see the groups in the card and ask to look through them
+- **THEN** the owner can see the groups in the card, with the steps the agent offers for them
 
 #### Scenario: Nothing important
 - **WHEN** no mail needs the owner
