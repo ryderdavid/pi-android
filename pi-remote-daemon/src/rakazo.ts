@@ -25,7 +25,9 @@ const message=z.object({id:z.string(),seq:z.number(),role:z.enum(['user','bot','
 const thread=z.object({threadId:id,cursor:z.number(),messages:z.array(message),olderCursor:z.number().nullable(),
   run:run.nullish(),activeRuns:z.array(run).default([]),computer:z.object({state:z.string()}).optional()})
 const bot=z.object({id,spaceId:id,name:z.string(),threadId:id,unread:z.boolean().default(false),
-  instructions:z.string().default(''),canEdit:z.boolean().optional(),archivedAt:z.string().nullish()})
+  instructions:z.string().default(''),canEdit:z.boolean().optional(),archivedAt:z.string().nullish(),
+  /** His own model. Both null: the account's main model. */
+  modelProvider:z.string().nullish(),modelId:z.string().nullish()})
 const event=z.object({type:z.string(),seq:z.number(),runId:z.string().optional(),createdAt:z.string().optional(),
   payload:z.record(z.string(),z.unknown()).default({})})
 export type RakazoThread=z.infer<typeof thread>
@@ -159,7 +161,9 @@ const WORKING=new Set(['queued','leased','running'])
 const WAITING=new Set(['waiting_input','waiting_takeover'])
 export type AgentThread={threadId:string,cursor:number,messages:AgentMessage[],olderCursor:number|null,
   working:{runId:string,trigger?:string,since:number,running:boolean}|null,waitingRuns:string[],failed:{runId:string,error:string,at:number}|null,
-  activity:string|null,writing:string,computer:string|null}
+  activity:string|null,writing:string,computer:string|null,
+  /** Every run that has not ended. */
+  active:string[]}
 
 /** What the agent is doing, from the message Rakazo keeps for a run in progress. */
 function live(t:RakazoThread){
@@ -179,7 +183,8 @@ export function reduceThread(t:RakazoThread):AgentThread{
     messages:t.messages.map(m=>reduce(m,waiting,running)).filter(m=>m!==null).sort((a,b)=>a.seq-b.seq),
     working:work?{runId:work.id,trigger:work.trigger,since:Date.parse(work.startedAt??work.createdAt),running:work.status==='running'}:null,
     waitingRuns:[...waiting],failed:failed?{runId:failed.id,error:plain(failed.error,300),at:Date.parse(failed.completedAt??failed.createdAt)}:null,
-    ...(work?live(t):{activity:null,writing:''}),computer:t.computer?.state??null}
+    ...(work?live(t):{activity:null,writing:''}),computer:t.computer?.state??null,
+    active:t.activeRuns.map(r=>r.id)}
 }
 
 /** Tools that show or move something on his screen (openspec live-view-in-chat D1). */
@@ -198,6 +203,9 @@ export function reduceProgress(e:RakazoEvent):{activity?:string,append?:string,r
 }
 
 // ---------------------------------------------------------------- the agent's page
+
+/** The models of the account: its main one, the connected accounts with their own model, and every name. */
+export type RakazoModels={main:{provider:string,id:string}|null,accounts:{provider:string,id:string|null}[],catalog:Map<string,string>}
 
 export type PageRow<T>={ok:true,value:T}|{ok:false}
 export type AgentPage={
@@ -308,7 +316,22 @@ export class RakazoClient {
   }
   /** Sending the same [nonce] again returns the first send and saves nothing. */
   async send(threadId:string,nonce:string,body:string){
-    return this.call('threads/send',{...this.botId,text:body,clientNonce:nonce,expectedThreadId:threadId},z.object({seq:z.number()}))
+    return this.call('threads/send',{...this.botId,text:body,clientNonce:nonce,expectedThreadId:threadId},z.object({seq:z.number(),runId:id.optional()}))
+  }
+  /** His own model, or null for the account's main one. A run reads it when it starts. */
+  async setModel(model:{provider:string,id:string}|null){
+    await this.call('bots/update',{...this.botId,modelProvider:model?.provider??null,modelId:model?.id??null},z.unknown())
+  }
+  async models():Promise<RakazoModels>{
+    const choice=z.object({provider:z.string(),modelId:z.string()}).nullish()
+    const [role,accounts,all]=await Promise.all([
+      this.call('models/role',{role:'main'},z.object({primary:choice,deploymentPrimary:choice})),
+      this.call('models/credentials',{},z.array(z.object({provider:z.string(),modelId:z.string().nullish()}))),
+      this.call('models/list',{},z.array(z.object({provider:z.string(),id:z.string(),label:z.string()}))),
+    ])
+    const main=role.primary??role.deploymentPrimary
+    return {main:main?{provider:main.provider,id:main.modelId}:null,accounts:accounts.map(a=>({provider:a.provider,id:a.modelId??null})),
+      catalog:new Map(all.map(m=>[m.provider+'/'+m.id,m.label]))}
   }
   async stop(){ await this.call('threads/stop',this.botId,z.unknown()) }
   /** Deletes the conversation for good and stops what runs in it. Notes, files and routines stay. */

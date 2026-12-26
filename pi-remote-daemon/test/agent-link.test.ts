@@ -567,3 +567,122 @@ test('every action the app wires for his own cards is in what he is told', () =>
   for (const [, name, actions] of kotlin.matchAll(/Spec\("(\w+)".*?actions = listOf\(([^)]*)\)/g)) if (AGENT_COMPONENTS.includes(name))
     for (const [, action] of actions.matchAll(/"([\w.]+)"/g)) assert.ok(text.includes(action), action)
 })
+
+// ---------------------------------------------------------------- openspec agent-mail-and-model
+
+const OPUS = 'anthropic/claude-opus-5-6', SOL = 'openai-codex/gpt-6.2-sol'
+const modelLab = async (t: TestContext, before = (_: FakeRakazo) => {}) => {
+  const s = await lab(t, { before: r => { r.startOnSend = true; r.text('bot', 'earlier'); before(r) } })
+  await s.live()
+  return { ...s, model: async () => (await s.view()).model, say: (id: string, text: string, model?: string) => s.api('agent/send', { id, text, ...(model ? { model } : {}) }),
+    onMac: () => s.until('back on the Mac', async () => s.rakazo.model === null && (await s.view()).model?.now === null) }
+}
+
+test('what the owner can choose: the accounts\' own models or his list, and nothing when the Mac\'s model is not the main one', async t => {
+  const s = await modelLab(t)
+  assert.deepEqual(await s.until('models', s.model), { here: 'Qwen 4', now: null, once: false,
+    choices: [{ id: OPUS, name: 'Opus 5.6', by: 'Anthropic' }, { id: SOL, name: 'GPT-6.2 Sol', by: 'OpenAI' }] })
+  // An account that is not connected and a model nobody knows are left out.
+  await writeFile(join(s.files, 'agent-models.json'), JSON.stringify([OPUS, 'openai-codex/gpt-6.2-astra', 'xai/grok-9', 'anthropic/gone']), { mode: 0o600 })
+  await s.restart(); await s.live()
+  assert.deepEqual((await s.until('models', s.model)).choices.map((c: any) => c.name), ['Opus 5.6', 'GPT-6.2 Astra'])
+  s.rakazo.main = { provider: 'anthropic', modelId: 'claude-opus-5-6' }
+  await s.restart(); await s.live(); await s.until('asked', () => s.rakazo.calls.filter(c => c.path === 'models/list').length === 3); await delay(50)
+  assert.equal(await s.model(), null)
+})
+
+test('a cloud model answers one message and the Mac\'s the next', async t => {
+  const s = await modelLab(t); await s.until('models', s.model)
+  assert.equal((await s.say('cloudmsg1', 'think hard', OPUS)).status, 200)
+  const run = s.rakazo.runs.at(-1)!
+  assert.equal(run.model, 'claude-opus-5-6')
+  assert.deepEqual([(await s.model()).now.name, (await s.model()).once], ['Opus 5.6', true])
+  await delay(80)
+  assert.equal(s.rakazo.model?.id, 'claude-opus-5-6', 'as long as he writes')
+  s.rakazo.text('bot', 'done', run.id); s.rakazo.end(run)
+  await s.onMac()
+  await s.say('localmsg1', 'and now?')
+  assert.equal(s.rakazo.runs.at(-1)!.model, null)
+  // Sending the first one again, as a phone does that missed the answer, starts nothing and leaves nothing on.
+  s.rakazo.end(s.rakazo.runs.at(-1)!); await s.until('idle', async () => (await s.view()).mood === 'idle')
+  const runs = s.rakazo.runs.length
+  await s.say('cloudmsg1', 'think hard', OPUS)
+  await s.onMac()
+  assert.equal(s.rakazo.runs.length, runs)
+})
+
+test('an approval in between keeps the cloud model; a stopped or failed reply ends it', async t => {
+  const s = await modelLab(t); await s.until('models', s.model)
+  await s.say('cloudmsg1', 'send it', OPUS)
+  const run = s.rakazo.runs.at(-1)!
+  s.rakazo.say('bot', [{ kind: 'ask', status: 'pending', text: 'Send?', approvalEffectId: 'e1', actions: [{ id: 'allow', label: 'Send' }, { id: 'deny', label: 'No' }] }], run.id)
+  run.status = 'waiting_input'; s.rakazo.emit('run.waiting_input', {}, run.id)
+  await s.until('asks', async () => (await s.view()).mood === 'needs_you'); await delay(60)
+  assert.equal(s.rakazo.model?.id, 'claude-opus-5-6')
+  await s.api('agent/stop', {})
+  await s.onMac()
+  await s.say('cloudmsg2', 'again', SOL)
+  s.rakazo.end(s.rakazo.runs.at(-1)!, 'failed', 'No credit')
+  await s.onMac()
+})
+
+test('a daemon that stops during a cloud reply switches back after its restart, and not before the reply ended', async t => {
+  const s = await modelLab(t); await s.until('models', s.model)
+  await s.say('cloudmsg1', 'think hard', OPUS)
+  await s.restart(); await s.live(); await delay(80)
+  assert.equal(s.rakazo.model?.id, 'claude-opus-5-6')
+  assert.equal((await s.until('models', s.model)).once, true)
+  s.rakazo.end(s.rakazo.runs.at(-1)!)
+  await s.onMac()
+  assert.equal((await stat(join(s.files, 'agent-model-once.json'))).mode & 0o777, 0o600)
+})
+
+test('a model that cannot be set sends nothing, and one that cannot be switched back is tried again', async t => {
+  const s = await modelLab(t); await s.until('models', s.model)
+  s.rakazo.refusedModel = 'claude-opus-5-6'
+  const before = s.rakazo.messages.length
+  assert.deepEqual([(await s.say('cloudmsg1', 'secret plan', OPUS)).status, (await s.say('cloudmsg2', 'secret plan', 'xai/grok-9')).status], [422, 422])
+  assert.equal(s.rakazo.messages.length, before)
+  await s.onMac()
+  s.rakazo.refusedModel = ''
+  await s.say('cloudmsg3', 'think', OPUS)
+  s.rakazo.broken.add('bots/update'); s.rakazo.end(s.rakazo.runs.at(-1)!)
+  await s.until('tried', () => s.logged.some(l => l.includes('still on the cloud model')))
+  assert.equal((await s.model()).now.name, 'Opus 5.6', 'the phone still says so')
+  s.rakazo.broken.clear(); s.rakazo.text('bot', 'anything')
+  await s.onMac()
+})
+
+test('an answer that was lost: the message is sent once and its reply still ends the cloud', async t => {
+  const s = await modelLab(t); await s.until('models', s.model)
+  s.rakazo.dropAfterSend = true
+  assert.equal((await s.say('cloudmsg1', 'think hard', OPUS)).status, 503)
+  assert.equal(s.rakazo.model?.id, 'claude-opus-5-6', 'it may be at work')
+  assert.equal((await s.say('cloudmsg1', 'think hard', OPUS)).status, 200)
+  assert.equal(s.rakazo.messages.filter(m => m.role === 'user').length, 1)
+  s.rakazo.end(s.rakazo.runs.at(-1)!)
+  await s.onMac()
+})
+
+test('while he works a message joins his reply and changes no model', async t => {
+  const s = await modelLab(t); await s.until('models', s.model)
+  await s.say('localmsg1', 'look at my notes')
+  await s.say('cloudmsg1', 'and be quick', OPUS)
+  assert.equal(s.rakazo.model, null)
+  assert.ok(!s.rakazo.calls.some(c => c.path === 'bots/update' && c.input.modelId))
+})
+
+test('staying in the cloud lasts until the owner switches back, and a choice made in Rakazo is shown and left alone', async t => {
+  const s = await modelLab(t); await s.until('models', s.model)
+  assert.equal((await s.api('agent/model', { model: OPUS })).status, 200)
+  for (const id of ['staymsg01', 'staymsg02']) { await s.say(id, 'hello'); assert.equal(s.rakazo.runs.at(-1)!.model, 'claude-opus-5-6'); s.rakazo.end(s.rakazo.runs.at(-1)!); await s.until('idle', async () => (await s.view()).mood === 'idle') }
+  assert.deepEqual([(await s.model()).now.name, (await s.model()).once], ['Opus 5.6', false])
+  await s.api('agent/model', { model: null })
+  await s.onMac()
+  // During one cloud reply somebody picks another model in Rakazo.
+  await s.say('cloudmsg1', 'think', OPUS)
+  s.rakazo.model = { provider: 'xai', id: 'grok-9' }; s.rakazo.end(s.rakazo.runs.at(-1)!)
+  await s.until('named', async () => { const m = await s.model(); return m?.now?.id === 'xai/grok-9' && !m.once })
+  assert.equal(s.rakazo.model?.id, 'grok-9')
+  assert.equal((await s.api('agent/model', { model: 'xai/grok-9' })).status, 422)
+})

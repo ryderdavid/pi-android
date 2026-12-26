@@ -5,6 +5,7 @@
 import { RakazoClient, RakazoError, drives, reduceProgress, reduceThread, type AgentMessage, type AgentPage, type AgentThread, type RakazoBot, type RakazoEvent, type RakazoVersion } from './rakazo.ts'
 import { judgeReply } from './attention.ts'
 import { answerText, errorText, withCards, type CardAnswer } from './agent-cards.ts'
+import { isOver, modelKey, offered, readOnce, splitKey, writeOnce, type AgentModel, type Once } from './agent-model.ts'
 import { filesStamp, readSettings, readState, readToken, writeState, type AgentSettings, type AgentState } from './agent-config.ts'
 
 export type LinkState='connecting'|'live'|'unreachable'|'signed_out'
@@ -21,7 +22,9 @@ export type AgentView={kind:'agent',now:number,id:string,name:string,link:LinkSt
   /** This daemon can show his screen (openspec agent-live-view). */
   screen:true,
   /** The run that is using his screen, or was just now (openspec live-view-in-chat). */
-  driving:string|null}
+  driving:string|null,
+  /** What he thinks with, or null when there is nothing to choose (openspec agent-mail-and-model). */
+  model:AgentModel|null}
 export type AgentLive={kind:'live',activity:string|null,writing:string}
 
 /** From when finished work is worth a celebration (design C10). */
@@ -48,6 +51,8 @@ const words=(m:AgentMessage)=>{
   return ''
 }
 const waits=(m:AgentMessage)=>m.blocks.some(b=>((b.kind==='question'||b.kind==='approval')&&b.state==='pending')||(b.kind==='unsupported'&&b.waiting))
+
+const ownModelOf=(bot:RakazoBot)=>bot.modelProvider&&bot.modelId?modelKey({provider:bot.modelProvider,id:bot.modelId}):null
 
 export class AgentLink {
   private readonly dir:string
@@ -81,9 +86,16 @@ export class AgentLink {
   private driveTimer:NodeJS.Timeout|undefined
   private readonly lingerMs:number
   private waker:(()=>void)|undefined
+  private models:ReturnType<typeof offered>=null
+  private modelsRead=0
+  /** The model Rakazo has for him, as "provider/id"; null for the account's main one. */
+  private ownModel:string|null=null
+  private once:Once|null=null
+  /** One change of his model at a time. */
+  private modelTurn:Promise<unknown>=Promise.resolve()
 
   constructor(dir:string,out:AgentLink['out'],artwork:()=>string|null,retryMs=1000,lingerMs=DRIVE_LINGER_MS){
-    this.dir=dir; this.out=out; this.artwork=artwork; this.retryMs=retryMs; this.lingerMs=lingerMs; this.state=readState(dir)
+    this.dir=dir; this.out=out; this.artwork=artwork; this.retryMs=retryMs; this.lingerMs=lingerMs; this.state=readState(dir); this.once=readOnce(dir)
   }
   start(){ void this.run() }
   close(){ this.life.abort(); clearTimeout(this.liveTimer); clearTimeout(this.driveTimer); this.waker?.() }
@@ -111,7 +123,7 @@ export class AgentLink {
       let settings:AgentSettings|null=null, token:string|null=null
       try { settings=readSettings(this.dir); token=settings&&readToken(this.dir) }
       catch(e){ console.warn('agent settings:',(e as Error).message.slice(0,200)) }
-      if(settings?.botId!==this.settings?.botId){ this.thread=null; this.waiting=[]; this.name='' }
+      if(settings?.botId!==this.settings?.botId){ this.thread=null; this.waiting=[]; this.name=''; this.models=null; this.modelsRead=0; this.ownModel=null }
       this.settings=settings
       if(!settings||!token){
         this.client=null; this.link=settings?'signed_out':'connecting'; this.publish()
@@ -126,6 +138,7 @@ export class AgentLink {
       try {
         await this.read(client)
         this.version=await client.version()
+        await this.readModels(client)
         if(this.link==='signed_out'||this.link!=='live')this.set('live'); else this.publish()
         failures=0
         for await(const e of client.follow(this.thread!.cursor,stream.signal))this.take(client,e)
@@ -150,7 +163,9 @@ export class AgentLink {
     const bot=await client.bot()
     if(client!==this.client)return
     void this.teach(client,bot)
-    const changed=bot.unread!==this.unread||bot.name!==this.name
+    void this.readModels(client).then(()=>this.settle(client))
+    const own=ownModelOf(bot), changed=bot.unread!==this.unread||bot.name!==this.name||own!==this.ownModel
+    this.ownModel=own
     this.unread=bot.unread; this.name=bot.name
     if(changed)this.publish()
   }
@@ -181,13 +196,94 @@ export class AgentLink {
           if(client!==this.client)return
           this.adopt(thread)
           void this.teach(client,bot)
-          this.waiting=waiting; this.unread=bot.unread; this.name=bot.name
+          this.waiting=waiting; this.unread=bot.unread; this.name=bot.name; this.ownModel=ownModelOf(bot); this.once=readOnce(this.dir)
           this.publish()
+          void this.settle(client)
         } while(this.readAgain)
       } finally { this.reading=null }
     })()
     return this.reading
   }
+  // -------------------------------------------------------------- what he thinks with
+
+  /** The names change with a release or a new account, so once an hour is enough. */
+  private async readModels(client:RakazoClient){
+    if(Date.now()-this.modelsRead<3_600_000)return
+    this.modelsRead=Date.now()
+    try { const models=offered(this.dir,await client.models()); if(client===this.client){ this.models=models; this.publish() } }
+    catch(e){ this.modelsRead=Date.now()-3_570_000; console.warn('agent models:',(e as Error).message.slice(0,200)) }
+  }
+  private alone<T>(work:()=>Promise<T>):Promise<T>{
+    const next=this.modelTurn.then(work,work)
+    this.modelTurn=next.catch(()=>{})
+    return next
+  }
+  /** Back to the Mac once the reply has ended. Tried again at every snapshot until Rakazo has done it. */
+  private settle(client:RakazoClient):Promise<void>{
+    if(!this.once)return Promise.resolve()
+    return this.alone(async()=>{
+      const once=this.once=readOnce(this.dir)
+      if(!once||!this.thread||client!==this.client||!isOver(once,this.thread,Date.now()))return
+      await this.back(client,once)
+    }).catch(e=>{ console.warn('agent: still on the cloud model,',(e as Error).message) })
+  }
+  /** Leaves a model alone that somebody chose in Rakazo meanwhile. */
+  private async back(client:RakazoClient,once:Once){
+    if(ownModelOf(await client.bot())===once.choice)await client.setModel(null)
+    writeOnce(this.dir,null); this.once=null
+    this.ownModel=ownModelOf(await client.bot())
+    this.publish()
+  }
+  private pick(key:string){
+    if(!this.models?.choices.some(c=>c.id===key))throw new RakazoError(422,'model')
+    return splitKey(key)
+  }
+  /** Sends one message with a cloud model. Never with another one: what cannot be set is not sent. */
+  private sendWith(client:RakazoClient,threadId:string,nonce:string,text:string,key:string){ return this.alone(async()=>{
+    const model=this.pick(key)
+    await this.read(client)
+    // The same message again, because the answer to the first try was lost.
+    const again=this.once?.nonce===nonce?this.once:null
+    // It joins the reply he is writing, whose model is settled, or the owner stays in the cloud anyway.
+    if(this.thread?.working||(this.ownModel&&!this.once)){
+      const sent=await client.send(threadId,nonce,text)
+      if(again)this.heard(again,sent)
+      return sent
+    }
+    const once:Once={choice:key,nonce,at:Date.now(),runId:null,seq:null}
+    writeOnce(this.dir,once); this.once=once
+    try { await client.setModel(model); this.ownModel=key; this.publish() }
+    catch(e){ await this.undo(client,once,e); throw e }
+    try {
+      const sent=await client.send(threadId,nonce,text)
+      this.heard(once,sent)
+      return sent
+    } catch(e){ await this.undo(client,once,e); throw e }
+  }) }
+  private heard(once:Once,sent:{seq:number,runId?:string}){
+    this.once={...once,seq:sent.seq,runId:sent.runId??null}
+    writeOnce(this.dir,this.once)
+  }
+  /** After an answer that was a refusal. Without any answer the message may have arrived: `isOver` decides later. */
+  private async undo(client:RakazoClient,once:Once,e:unknown){
+    if(!(e instanceof RakazoError)||![400,404,409,413,422].includes(e.status))return
+    await this.back(client,once).catch(()=>{})
+  }
+  /** Uses a cloud model until the owner switches back, or the Mac's again. */
+  use(key:string|null){ return this.act(client=>this.alone(async()=>{
+    const model=key===null?null:this.pick(key)
+    await client.setModel(model)
+    writeOnce(this.dir,null); this.once=null; this.ownModel=key
+    this.publish()
+  })) }
+  private model():AgentModel|null{
+    if(!this.models)return null
+    const {here,choices}=this.models, key=this.ownModel
+    // A model of this Mac that was chosen for him by name is still this Mac.
+    const now=key&&!key.startsWith('local/')?choices.find(c=>c.id===key)??{id:key,name:splitKey(key).id,by:splitKey(key).provider}:null
+    return {here,now,once:!!now&&this.once?.choice===key,choices}
+  }
+
   private adopt(next:AgentThread){
     const before=this.thread?.working
     if(before&&before.runId!==next.working?.runId)this.finished(before.runId,before.since,next)
@@ -312,7 +408,7 @@ export class AgentLink {
       openUrl:this.settings.webUrl+'/app/'+encodeURIComponent(this.settings.botId),
       activity:this.activity,writing:this.writing,unread:this.unread,unprompted:this.unread&&!!last&&this.isUnprompted(last),
       finishedLongAt:this.finishedLongAt,stopping:this.stopping,messages:this.withNotes(this.thread?.messages??[],true),waiting:this.waiting,
-      olderCursor:this.thread?.olderCursor??null,artwork:this.artwork(),canClear:true,screen:true,driving:this.driving()}
+      olderCursor:this.thread?.olderCursor??null,artwork:this.artwork(),canClear:true,screen:true,driving:this.driving(),model:this.model()}
   }
   private publish(){
     const view=this.view()
@@ -331,10 +427,11 @@ export class AgentLink {
     const page=await client.older(before)
     return {messages:this.withNotes(page.messages,false),olderCursor:page.olderCursor}
   }) }
-  send(nonce:string,text:string){ return this.act(async(client,thread)=>{
-    const sent=await client.send(thread.threadId,nonce,text)
+  /** [model]: a cloud model for this message only. */
+  send(nonce:string,text:string,model?:string){ return this.act(async(client,thread)=>{
+    const sent=model?await this.sendWith(client,thread.threadId,nonce,text,model):await client.send(thread.threadId,nonce,text)
     await this.read(client).catch(()=>{})
-    return sent
+    return {seq:sent.seq}
   }) }
   /** The owner's answer to a card, which he reads as a message. */
   cardAnswer(answer:CardAnswer){ return this.send('pi-studio-'+answer.id,answerText(answer)) }
