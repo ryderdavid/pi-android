@@ -12,7 +12,7 @@ import { buildServer } from '../src/server.ts'
 import { readArtwork, readSettings, readToken, writeSettings, writeToken } from '../src/agent-config.ts'
 import { interruptionHours, rakazoSignIn } from '../src/rakazo.ts'
 import { AGENT_COMPONENTS } from '../src/a2ui-catalog.ts'
-import { CARDS_VERSION, cardsSection, readAnswer, withCards } from '../src/agent-cards.ts'
+import { CARDS_VERSION, cardsSection, mendCards, readAnswer, withCards } from '../src/agent-cards.ts'
 import { FakeRakazo, PASSWORD, TOKEN } from './fixtures/fake-rakazo.ts'
 
 /** A daemon connected to the fake Rakazo, and a phone on its live socket. */
@@ -687,4 +687,21 @@ test('staying in the cloud lasts until the owner switches back, and a choice mad
   await s.until('named', async () => { const m = await s.model(); return m?.now?.id === 'xai/grok-9' && !m.once })
   assert.equal(s.rakazo.model?.id, 'grok-9')
   assert.equal((await s.api('agent/model', { model: 'xai/grok-9' })).status, 422)
+})
+
+test('a card the Mac\'s model closed in the wrong order, without its last line or without its actions is made drawable', () => {
+  const f = '```', item = '{"id":"m1","ask":"Pick a \\"day\\" }]","from":"Dana"}'
+  const head = `{"version":"1.0","createSurface":{"surfaceId":"m","catalogId":"pi.chat/v1","components":[{"id":"root","component":"MailReview","total":4,"items":[${item}],"left":[{"label":"Shops","count":1}]`
+  const read = (text: string) => JSON.parse(/```a2ui\n(.*)\n```/.exec(mendCards(text))![1]).createSurface
+  // As it wrote them on 2026-12-26.
+  for (const end of [`}}]}\n${f}`, `}}]}${f}`, `}]}}${f}`, `}],"dataModel":{}}}${f}`, `\n${f}`, `}]}}\n${f}\n\nWant a draft?`]) {
+    const s = read(`Two need you.\n\n${f}a2ui\n${head}${end}`)
+    assert.equal(s.components[0].items[0].ask, 'Pick a "day" }]', end)
+    assert.deepEqual([s.components.length, s.components[0].left.length, s.components[0].act.event.name, s.components[0].rest.event.name], [1, 1, 'mail.act', 'mail.rest'], end)
+  }
+  assert.ok(mendCards(`Two need you.\n\n${f}a2ui\n${head}}}]}\n${f}\n\nWant a draft?`).endsWith(`\n${f}\n\nWant a draft?`), 'his words stay')
+  // Everything else is left exactly as it is: sound cards, text, other fences, and what brackets alone cannot repair.
+  const sound = `Here.\n\n${f}a2ui\n{"version":"1.0", "createSurface":{"surfaceId":"p","components":[{"id":"root","component":"Proof","title":"x"}]}}\n${f}\n`
+  for (const same of [sound, 'plain', `${f}pi-ui\n{"type":"choice"}}\n${f}`, `${f}a2ui\n{"version":"1.0","createSurface":{"components":[{"id" "root"}]}}\n${f}`, `${f}a2ui\n{"a":"cut off in a word`]) assert.equal(mendCards(same), same)
+  for (const { fence } of JSON.parse(readFileSync(new URL('../../protocol/src/test/resources/a2ui-golden/gallery.json', import.meta.url), 'utf8'))) { const text = `${f}a2ui\n${fence}\n${f}`; assert.equal(mendCards(text), text) }
 })
