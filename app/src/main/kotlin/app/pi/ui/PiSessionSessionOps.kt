@@ -15,6 +15,7 @@ import app.pi.i18n.tr
 import app.pi.protocol.Notice
 import app.pi.protocol.PiResponses
 import app.pi.protocol.UserMessage
+import app.pi.remote.StudioHttpException
 import app.pi.runtime.GuestWorkspacePath
 import app.pi.runtime.WorkspaceStore
 import app.pi.session.SessionExportNaming
@@ -285,7 +286,7 @@ internal fun PiSessionViewModel.resolveCwdMissingContinueImpl() {
                 val token = claimBusy(tr("导入会话", "Importing session"))
                 try {
                     withInternalSessionTransition {
-                        val result = api.importSessionFile(action.guestPath, cwd = guestWorkspace())
+                        val result = api.importSessionFile(action.guestPath, cwd = engineWorkspace())
                         if (result.cancelled) {
                             pushNotice(tr("扩展取消了导入会话", "An extension cancelled importing the session"), Notice.Tone.Warning)
                         } else {
@@ -322,7 +323,7 @@ internal fun PiSessionViewModel.resolveCwdMissingForkImpl() {
                 val token = claimBusy(tr("分支会话", "Branching session"))
                 try {
                     withInternalSessionTransition {
-                        val result = api.forkFrom(action.guestPath, guestWorkspace())
+                        val result = api.forkFrom(action.guestPath, engineWorkspace() ?: error("no folder"))
                         if (result.cancelled) {
                             pushNotice(tr("扩展取消了分支会话", "An extension cancelled branching the session"), Notice.Tone.Warning)
                         } else {
@@ -461,7 +462,7 @@ internal fun PiSessionViewModel.importSessionImpl(source: Uri) {
                 is ImportPrep.Ready -> {
                     stagedFile = prepared.stagedFile
                     val result = try {
-                        api.importSessionFile(prepared.guestPath)
+                        importOnMac(api, prepared) ?: api.importSessionFile(prepared.guestPath)
                     } catch (error: HostCommandException) {
                         if (error.code == "cwd_missing") {
                             val issue = ((error.details as? JsonObject)?.get("issue") as? JsonPrimitive)
@@ -492,13 +493,28 @@ internal fun PiSessionViewModel.importSessionImpl(source: Uri) {
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
-            fail(SessionImport.failureSentence((error as? HostCommandException)?.reason ?: error.message))
+            fail(macFileFailure(error, tr("导入失败", "Import failed")))
         } finally {
             if (!deferCleanup) {
                 runCatching { stagedFile?.delete() }
             }
             releaseBusy(importToken)
         }
+    }
+}
+
+/**
+ * A picked file in a Mac chat goes to the Mac first. The SDK copies it among its own chats, so what was sent is removed.
+ * The open project is always named: the folder in the file is usually one of another device. Null on the phone.
+ */
+private suspend fun PiSessionViewModel.importOnMac(api: HostEngineApi, picked: ImportPrep.Ready): PiResponses.CancelledResult? {
+    val mac = studioTransport()?.api ?: return null
+    val file = picked.stagedFile
+    val sent = mac.upload(picked.displayName.substringAfterLast('/'), file.length(), {}) { file.inputStream() }
+    try {
+        return api.importSessionFile(sent.path, cwd = engineWorkspace())
+    } finally {
+        withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { runCatching { mac.deleteUpload(sent.id) } }
     }
 }
 
@@ -515,14 +531,14 @@ internal fun PiSessionViewModel.importSessionPathImpl(rawPath: String) {
     val resolved = if (trimmed.startsWith("/")) {
         trimmed
     } else {
-        "${guestWorkspace().trimEnd('/')}/$trimmed"
+        "${(engineWorkspace() ?: return).trimEnd('/')}/$trimmed"
     }
     val displayName = resolved.substringAfterLast('/').ifBlank { resolved }
     viewModelScope.launch {
         val importToken = claimBusy(tr("导入会话", "Importing session"))
         try {
             val result = try {
-                api.importSessionFile(resolved, cwd = guestWorkspace())
+                api.importSessionFile(resolved, cwd = engineWorkspace())
             } catch (error: HostCommandException) {
                 if (error.code == "cwd_missing") {
                     val issue = ((error.details as? JsonObject)?.get("issue") as? JsonPrimitive)
@@ -1123,6 +1139,7 @@ private fun PiSessionViewModel.exportHtmlOnly(
     onExported: ((ExportedSession) -> Unit)? = null,
 ) {
     val activeTheme = _theme.value.name.takeIf { it.isNotBlank() }
+    if (exportFromMac(htmlName, activeTheme, onExported)) return
     call(tr("导出会话", "Export session")) { api ->
         api.exportHtml("${guestWorkspace()}/$htmlName", themeName = activeTheme)
         publish(listOfNotNull(exportedHtml(htmlName)), onExported)
@@ -1134,6 +1151,7 @@ private fun PiSessionViewModel.exportJsonlOnly(
     jsonlName: String,
     onExported: ((ExportedSession) -> Unit)? = null,
 ) {
+    if (exportFromMac(jsonlName, null, onExported)) return
     call(tr("导出会话", "Export session")) { api ->
         api.exportJsonl("${guestWorkspace()}/$jsonlName")
         val exported = File(defaultWorkspace(), jsonlName).takeIf { it.isFile }?.let {
@@ -1141,6 +1159,36 @@ private fun PiSessionViewModel.exportJsonlOnly(
         } ?: exportedSessionFile(jsonlName)
         publish(listOfNotNull(exported), onExported)
     }
+}
+
+/**
+ * The export of a chat on the Mac (openspec export-import-mac-chats): the Mac makes the file and it comes here, into
+ * one folder of the cache that holds the newest export only. False when the chat is on the phone.
+ */
+private fun PiSessionViewModel.exportFromMac(name: String, theme: String?, onExported: ((ExportedSession) -> Unit)?): Boolean {
+    if (studioTransport() == null) return false
+    call(tr("导出会话", "Export session"), errorText = { macFileFailure(it, tr("导出失败", "Export failed")) }) {
+        val mac = studioTransport() ?: return@call
+        val file = withContext(Dispatchers.IO) {
+            val dir = File(getApplication<Application>().cacheDir, "mac-export").apply { deleteRecursively(); mkdirs() }
+            File(dir, name).also { mac.api.export(mac.sessionId, SessionExportNaming.isJsonl(name), theme, it) }
+        }
+        publish(listOf(ExportedFile(name, SessionExportNaming.mimeTypeFor(name), file.absolutePath)), onExported)
+    }
+    return true
+}
+
+/** A failed transfer in words the owner can act on; Pi's own refusals keep their text. */
+private fun macFileFailure(error: Throwable, what: String): String = when {
+    error is StudioHttpException && error.status == 409 ->
+        tr("$what：电脑正在更新，请几分钟后再试。", "$what: your Mac is updating. Try again in a few minutes.")
+    error is StudioHttpException && error.status == 422 ->
+        tr("$what：Pi 没能写出这个会话。空会话没有可导出的内容。", "$what: Pi couldn't write this chat. An empty chat has nothing to export.")
+    error is StudioHttpException && error.status in listOf(413, 507) ->
+        tr("$what：文件太大，或电脑空间不足。", "$what: the file is too large or your Mac is out of space.")
+    error is StudioHttpException || error is java.io.IOException ->
+        tr("$what：与电脑的连接中断，请重试。", "$what: the connection to your Mac broke off. Try again.")
+    else -> SessionImport.failureSentence((error as? HostCommandException)?.reason ?: error.message)
 }
 
 /** 导出目录里那份 HTML，真写出来了才回答一个交付项。 */

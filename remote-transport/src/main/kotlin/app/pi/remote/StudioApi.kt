@@ -284,6 +284,18 @@ class StudioApi internal constructor(
         return upload
     }
 
+    /** Writes the chat [session] as Pi exports it into [target], which exists only when all of it arrived. */
+    fun export(session: String, jsonl: Boolean, theme: String?, target: java.io.File) {
+        val query = buildMap { put("format", if (jsonl) "jsonl" else "html"); theme?.let { put("theme", it) } }
+        val slow = http.newBuilder().readTimeout(150, TimeUnit.SECONDS).build()
+        try {
+            slow.newCall(request("api","v1","sessions",session,"export",query=query).build()).execute().use { r ->
+                if (!r.isSuccessful) throw StudioHttpException(r.code)
+                target.outputStream().use { r.body.byteStream().copyTo(it) }
+            }
+        } catch (e: Throwable) { target.delete(); throw e }
+    }
+
     /** Removes an upload whose message was never sent. */
     fun deleteUpload(id: String) {
         http.newCall(request("api","v1","attachments",id).delete().build()).execute().close()

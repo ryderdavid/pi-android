@@ -102,6 +102,12 @@ class StudioTest {
                     transport.connect()
                     await("name","host.ready")
                     val sdkSession=call("session.open").text("sessionId")
+                    // A chat of the Mac as a file here (openspec export-import-mac-chats).
+                    val page=File.createTempFile("export",".html")
+                    fun refused(chat: String)=(runCatching { api.export(chat,false,null,page) }.exceptionOrNull() as StudioHttpException).status
+                    assertEquals("an empty chat",422,refused(id))
+                    assertEquals(404,refused("sess_none"))
+                    assertFalse("nothing is left of a failed one",page.exists())
                     withTimeout(10000) { transport.status.first { it==Link.LIVE } }
                     fixture.outputStream.write(1)
                     fixture.outputStream.flush()
