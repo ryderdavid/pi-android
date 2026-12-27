@@ -13,7 +13,7 @@ What standard Pi lacks for this is known and limited: a chat that is always open
 - Its commands, files and browser are in a Linux computer of its own. It cannot run anything on the Mac.
 - Its screen is shown live in Pi Studio, and the owner can take over, as today.
 - It asks before anything that sends, pays, signs in or deletes. For the rest a second model checks whether the action fits what the owner asked, and asks when unsure.
-- It buys through the owner's Link wallet, once or as a subscription, within a spending limit.
+- It buys through the owner's Link wallet, once or as a subscription. A spending limit is optional and off by default.
 - Mail in the owner's name leaves only after he approved that exact text.
 - It can read an answer aloud and hold a spoken conversation, with the owner's ElevenLabs account.
 - Its instructions, memory, tools and scheduled check move over. Then Rakazo is stopped, and removed after 30 days.

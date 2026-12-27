@@ -111,7 +111,7 @@ Nothing in Rakazo's purchases is tied to Rakazo. It asks Link for a card for one
 
 - **One yes.** If the total on the page is not higher than what he approved in Link for this shop, the button may be pressed without a second question. If it is higher, in another currency or cannot be read, he is asked. Rakazo always asks twice. Decided by the owner on 26 December 2026.
 - **A card a shop already has** needs no card from Link, so there the button always asks.
-- **Spending limit**, per day, week or month, over all purchases, checked before he is asked. Only he changes it, in Pi Studio and not through the chat.
+- **Spending limit**: optional, and off until the owner sets one (his decision, 26 December 2026), since he approves every purchase anyway. If set, it holds per day, week or month over all purchases and is checked before he is asked. Only he changes it, in Pi Studio and not through the chat.
 - **Never twice.** The press is noted before it happens. After a cut the assistant looks for the shop's confirmation and does not press again without his yes.
 - **Subscriptions**: a card with a limit per period. Link shows such a number only once, so it is kept encrypted until the card is cancelled.
 

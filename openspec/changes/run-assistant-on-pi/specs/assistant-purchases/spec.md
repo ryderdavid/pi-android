@@ -13,7 +13,7 @@ The assistant SHALL pay with a card that Link issues for one shop and one amount
 
 #### Scenario: Refused or expired
 - **WHEN** the owner refuses, or does not answer until the request ends
-- **THEN** nothing is bought and the amount no longer counts against his limit
+- **THEN** nothing is bought and the amount does not count against a limit, if he has set one
 
 ### Requirement: The total he approved
 The assistant SHALL NOT press a button that pays more than the owner approved.
@@ -37,15 +37,19 @@ A purchase SHALL NOT be repeated because of a crash or an unclear result.
 - **WHEN** the assistant is cut off after pressing the button
 - **THEN** it looks for the shop's confirmation and does not press again without the owner's yes
 
-### Requirement: Spending limit
-Purchases SHALL stay within a limit per day, week or month that only the owner can change.
+### Requirement: Optional spending limit
+The owner SHALL be able to set a limit on purchases per day, week or month. It SHALL be off until he sets one, and only he can set, change or remove it.
+
+#### Scenario: No limit set
+- **WHEN** the owner has set no limit
+- **THEN** no purchase is refused because of its amount, and each one still needs his yes
 
 #### Scenario: Over the limit
-- **WHEN** a purchase would go over the limit
+- **WHEN** the owner has set a limit and a purchase would go over it
 - **THEN** it is refused before he is asked, and he is told
 
 #### Scenario: Asked in the chat
-- **WHEN** the assistant tries to raise the limit
+- **WHEN** the assistant tries to set, raise or remove the limit
 - **THEN** it cannot
 
 ### Requirement: Card data stays hidden

@@ -7,7 +7,7 @@ Rakazo stays the owner's assistant until section 7.
 - [x] 1.1 The other agents in Rakazo are exported and ended (26 December 2026).
 - [x] 1.2 One yes per purchase (D9, 26 December 2026).
 - [x] 1.3 The new Linux VM and the packages it needs may be installed (26 December 2026).
-- [ ] 1.4 The first spending limit. Needed before section 6 is tried with real money, not earlier.
+- [x] 1.4 The spending limit is optional and off by default (26 December 2026).
 
 ## 2. Prove the two uncertain things (throwaway chat, no accounts of the owner)
 
@@ -39,7 +39,7 @@ Rakazo stays the owner's assistant until section 7.
 
 ## 6. Purchases
 
-- [ ] 6.1 `pi-wallet`: connect, ask, state, card into the page, records, limit, hiding (D9). Verify against a fake Link and a local shop, with a cut at every step.
+- [ ] 6.1 `pi-wallet`: connect, ask, state, card into the page, records, optional limit (off by default), hiding (D9). Verify against a fake Link and a local shop, with a cut at every step.
 - [ ] 6.2 Recognizing the pay button, one yes, higher total, other currency, unreadable total, a card the shop has.
 - [ ] 6.3 Subscriptions, from the owner's own tool, with the cards kept by `pi-wallet`.
 
