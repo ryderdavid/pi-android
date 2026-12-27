@@ -72,6 +72,7 @@ internal fun studioScratch(): Boolean = activeStudio()?.workspace == SCRATCH_WOR
 /** A workspace as the owner reads it: "Scratch", or the project's folder. */
 internal fun projectLabel(workspace: String): String =
     if (workspace == SCRATCH_WORKSPACE) tr("Scratch 草稿区", "Scratch")
+    else if (workspace == app.pi.studio.agent.ASSISTANT_WORKSPACE) tr("助手", "Assistant")
     else workspace.removePrefix("repo:").removePrefix("worktree:").replace(":", " / ")
 
 /** The header line for a conversation in [workspace] on the computer. */

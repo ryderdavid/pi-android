@@ -12,7 +12,8 @@ export type LinkState='connecting'|'live'|'unreachable'|'signed_out'
 export type AgentMood='idle'|'working'|'needs_you'|'failed'
 /** What the agent wants from the owner, for the attention list. `unprompted`: he spoke first (design C8). */
 export type AgentAttention={kind:'question'|'answer'|'failed'|'done',at:number,text:string,unprompted:boolean}
-export type AgentSummary={id:string,name:string,link:LinkState,mood:AgentMood,preview:string,at:number,seq:number,unread:boolean,artwork:string|null,attention:AgentAttention|null}
+/** `chat`: the agent is a Pi chat, which the phone opens as such (openspec run-assistant-on-pi D9). */
+export type AgentSummary={chat?:{workspaceId:string,sessionId:string},screen?:boolean,id:string,name:string,link:LinkState,mood:AgentMood,preview:string,at:number,seq:number,unread:boolean,artwork:string|null,attention:AgentAttention|null}
 /** `now`: the Mac's clock, for the phone to judge how long ago something was. */
 export type AgentView={kind:'agent',now:number,id:string,name:string,link:LinkState,mood:AgentMood,version:RakazoVersion|null,openUrl:string,
   activity:string|null,writing:string,unread:boolean,unprompted:boolean,finishedLongAt:number|null,stopping:boolean,

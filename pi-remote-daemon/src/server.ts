@@ -17,7 +17,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { z } from 'zod'
 import type { Config } from './config.ts'
-import { Session, SCRATCH, sessionDirFor, defaultSessionDir, legacyScratchDir } from './session.ts'
+import { Session, SCRATCH, extraSessionDirsFor, sessionDirFor, defaultSessionDir, legacyScratchDir } from './session.ts'
 import { applyStorage, locateChat, previewStorage, readHeader, undoStorage, type StorageHost } from './session-storage.ts'
 import { IdeaMetricsTracker } from './idea-metrics.ts'
 import { inspectProject } from './project.ts'
@@ -26,6 +26,7 @@ import { registerAttachments } from './attachments.ts'
 import { registerAgent } from './agent-routes.ts'
 import { agentDir } from './agent-config.ts'
 import { ASSISTANT, readAssistant, Resident } from './assistant.ts'
+import { AssistantScreen, isScreenPath, registerScreen } from './assistant-screen.ts'
 
 const run = promisify(execFile)
 const idSchema = z.object({id:z.string().min(1).max(255)})
@@ -34,6 +35,7 @@ const fileSchema = z.object({
   offset:z.coerce.number().int().nonnegative().safe().default(0),
   length:z.coerce.number().int().min(1).max(262144).default(65536)
 })
+const clip=(s:string)=>{ const t=s.replace(/\s+/g,' ').trim(); return t.length>160?t.slice(0,159)+'…':t }
 const fail = (statusCode:number)=>Object.assign(new Error('Request rejected'),{statusCode})
 
 export async function confined(root:string, path:string) {
@@ -141,7 +143,9 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     reply.header('Cache-Control','no-store')
     const provided=Buffer.from(req.headers.authorization ?? '')
     const login=req.headers['tailscale-user-login']
-    if(provided.length!==expected.length || !timingSafeEqual(provided,expected) ||
+    // The viewer of the assistant's screen brings a short-lived pass in its address instead of the token.
+    const passed=isScreenPath(req.routeOptions.url??'')
+    if((!passed&&(provided.length!==expected.length || !timingSafeEqual(provided,expected))) ||
       (config.allowedTailscaleUsers.length && (typeof login!=='string'||!config.allowedTailscaleUsers.includes(login))))
       return reply.code(401).send({error:'Unauthorized'})
   })
@@ -285,7 +289,17 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       } while(again)
     } catch { sent='' } finally { telling=false }
   }
-  const ownAgent=registerAgent(app,config,()=>void tell())
+  const ownAssistant=readAssistant(agentDir(config))
+  const screen=ownAssistant?.screen?new AssistantScreen(ownAssistant.screen,ownAssistant.agentDir):null
+  if(screen)registerScreen(app,screen)
+  const ownAgent=registerAgent(app,config,()=>void tell(),ownAssistant&&{screen,summary:artwork=>{
+    const session=resident!.session, waiting=readAttention(config.agentDir).find(i=>i.workspaceId===ASSISTANT)
+    const mood=session?.attention.asking?'needs_you':resident!.state==='gave_up'?'failed':session?.running?'working':'idle'
+    // Its questions and answers are in the list like those of every other chat, so none is named here again.
+    return {id:ASSISTANT,name:ownAssistant.name,chat:{workspaceId:ASSISTANT,sessionId:resident!.id},screen:!!screen,
+      link:resident!.state==='ready'?'live':resident!.state==='gave_up'?'unreachable':'connecting',mood,
+      preview:session?.attention.asking?.title??resident!.problem??clip(resident!.last?.text??''),at:resident!.last?.at??0,seq:0,unread:!!waiting,artwork,attention:null}
+  }})
   // Another daemon writes the same record, and only the previous daemon knows its own questions.
   let stamp='', ticks=0
   const attentionTimer=setInterval(()=>{
@@ -387,13 +401,13 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     }
     return real
   }
-  const ownAssistant=readAssistant(agentDir(config))
-  const resident=ownAssistant&&new Resident(ownAssistant,{
+  const resident:Resident|null=ownAssistant&&new Resident(ownAssistant,{
     create:(id,own)=>{
       const session:Session=new Session({...config,agentDir:own.agentDir,sessionRoot:undefined},ASSISTANT,own.desk,()=>{
         if(sessions.get(id)===session)sessions.delete(id)
         resident!.ended(session)
-      },metrics)
+        // The list on the phone is the owner's, whichever chat it is opened from.
+      },metrics,[config.sessionRoot??defaultSessionDir(config.agentDir),...extraSessionDirsFor(config)])
       session.id=id
       session.keeper=resident!
       follow(session)

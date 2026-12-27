@@ -2038,7 +2038,7 @@ internal fun ChatBody(
                 ChatTopBar(
                     engineLabel = session.engineLabel(state),
                     // Until Pi names the session, the first prompt stands in for "New Chat".
-                    sessionTitle = SessionTitles.header(
+                    sessionTitle = app.pi.studio.agent.AgentStore.summary?.name?.takeIf { state.fresh == null && app.pi.studio.agent.inAssistantChat() } ?: SessionTitles.header(
                         state.meta.sessionName,
                         if (state.meta.sessionName.isNullOrBlank()) state.transcript.firstNotNullOfOrNull { (it as? UserMessage)?.text } else null,
                     ),
@@ -2053,6 +2053,7 @@ internal fun ChatBody(
                     onOpenSessions = onOpenSessions,
                     onOpenWorkspace = onOpenWorkspace,
                     onOpenTerminal = stableOnOpenTerminal,
+                    onOpenScreen = remember { { app.pi.studio.agent.AssistantDesk.open = true } }.takeIf { app.pi.studio.agent.inAssistantChat() && app.pi.studio.agent.AgentStore.summary?.screen == true },
                     onToggleSearch = stableOnToggleSearch,
                     onJumpQuestion = stableOnJumpQuestion,
                     onToggleTools = stableOnToggleTools,
@@ -2244,6 +2245,7 @@ internal fun ChatBody(
                 }
                 // The collapsed live bench on a wide screen, and the narrow screen's sheet (openspec add-live-bench D10).
                 app.pi.studio.bench.LiveBenchStrip(session, typing = imeVisible)
+                app.pi.studio.agent.AssistantLiveStrip(session, typing = imeVisible)
                 ChatDockStatusAndWidgets(
                     state = state,
                     session = session,

@@ -74,6 +74,11 @@ internal fun PiSessionViewModel.newSessionImpl(quiet: Boolean = false) {
         return
     }
     val transport = studioTransport()
+    // The assistant is one chat that goes on. A new chat is one beside it.
+    if (transport?.workspace == app.pi.studio.agent.ASSISTANT_WORKSPACE) {
+        openFreshStudioSession(app.pi.studio.SCRATCH_WORKSPACE)
+        return
+    }
     if (transport != null && (isTurnRunning() || turnRunning())) {
         openFreshStudioSession(transport.workspace)
         return

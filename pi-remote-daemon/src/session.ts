@@ -127,7 +127,8 @@ export class Session {
   /** The assistant's chat is watched by its keeper: every frame, and what the phone may do (assistant.ts). */
   keeper: {client(frame:any):object|null,hostFrame(frame:any):void}|undefined
   onAttention: {changed():void,started():void,finished(kind:FinishedKind,text:string):void,held():void}|undefined
-  constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void, metrics?:IdeaMetricsTracker) {
+  constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void, metrics?:IdeaMetricsTracker,
+    /** Other folders whose chats the phone's list shows. */ listed=extraSessionDirsFor(config)) {
     this.ideaOn = workspace === SCRATCH
     this.metrics = metrics
     this.tests = new LiveTests(config.agentDir)
@@ -141,7 +142,7 @@ export class Session {
     const sessionDir=this.sessionDir=sessionDirFor(config,cwd)
     if(sessionDir)extra.push('--session-dir',sessionDir)
     const assistant=workspace===ASSISTANT
-    if(!assistant)for(const dir of extraSessionDirsFor(config))extra.push('--extra-session-dir',dir)
+    for(const dir of listed)extra.push('--extra-session-dir',dir)
     if(workspace===SCRATCH)this.id='sess_knowledge_'+randomUUID()
     const child = this.child = spawn(process.execPath,[bundle,...extra,'--studio-workspace','--cwd',cwd,'--pi-dir',config.piDir,
       '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,

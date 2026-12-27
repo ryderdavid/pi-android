@@ -306,7 +306,9 @@ fun SessionsScreen(
         }
     }
     val currentIsScratch = studio?.workspace == app.pi.studio.SCRATCH_WORKSPACE
-    val allGroups = remember(uniqueRows, currentCwds, workspaceLabels, activeFile, list.query.query, list.query.namedOnly, studioIndex, projectSort, currentIsScratch) {
+    // The assistant has his own place below the list, so his folder is not one of the projects.
+    val inAssistant = studio?.workspace == app.pi.studio.agent.ASSISTANT_WORKSPACE
+    val allGroups = remember(inAssistant, uniqueRows, currentCwds, workspaceLabels, activeFile, list.query.query, list.query.namedOnly, studioIndex, projectSort, currentIsScratch) {
         drawerSessionGroups(
             rows = uniqueRows,
             currentCwds = currentCwds,
@@ -318,7 +320,7 @@ fun SessionsScreen(
             studioActive = studio != null,
             studioIndex = studioIndex,
             currentIsScratch = currentIsScratch,
-        )
+        ).filterNot { it.current && inAssistant }
     }
     // The current project opens unfolded whenever it becomes current (D3); Scratch has its own rule.
     val currentProjectCwds = remember(allGroups, currentCwds) {

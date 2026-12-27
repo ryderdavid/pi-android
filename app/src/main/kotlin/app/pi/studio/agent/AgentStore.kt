@@ -208,6 +208,8 @@ internal object AgentStore {
     // -------------------------------------------------------------- his screen
 
     private var computer: AgentComputer? = null
+    /** Takes the owner's answer to a request that came from a Pi chat: which one, and whether he did it. */
+    var onHelped: ((String, Boolean) -> Unit)? = null
     /** His screen on the Mac now attached, made when it is first looked at (openspec agent-live-view). */
     fun computer(): AgentComputer? = computer ?: api?.let { AgentComputer(scope, MacComputer(it)) }?.also { computer = it }
 
@@ -225,8 +227,15 @@ internal object AgentStore {
         override suspend fun screen(lease: String?) = ask { to.agentComputer("screen", body("leaseId" to lease?.let(::JsonPrimitive))).word("url") }
         override suspend fun take() = ask { to.agentComputer("take", body()).word("leaseId") ?: throw java.io.IOException("unreadable") }
         override suspend fun keep(lease: String?, used: Boolean) { ask { to.agentComputer("keep", body("leaseId" to lease?.let(::JsonPrimitive), "used" to JsonPrimitive(used))) } }
-        override suspend fun give(lease: String?, run: String?, done: Boolean) { ask { to.agentComputer("give", body("leaseId" to lease?.let(::JsonPrimitive),
-            "answer" to run?.let { body("reason" to JsonPrimitive(if (done) "done" else "skipped"), "runId" to JsonPrimitive(it)) })) } }
+        override suspend fun give(lease: String?, run: String?, done: Boolean) {
+            if (summary?.chat != null) {
+                if (lease != null) ask { to.agentComputer("give", body("leaseId" to JsonPrimitive(lease))) }
+                if (run != null) (onHelped ?: throw ComputerRefused())(run, done)
+                return
+            }
+            ask { to.agentComputer("give", body("leaseId" to lease?.let(::JsonPrimitive),
+            "answer" to run?.let { body("reason" to JsonPrimitive(if (done) "done" else "skipped"), "runId" to JsonPrimitive(it)) })) }
+        }
     }
 
     // -------------------------------------------------------------- cards
@@ -326,6 +335,8 @@ internal object AgentStore {
     /** Sends what waits, in the order it was written. A message is repeated under its own name until it is known to have arrived. */
     private fun flush() {
         val link = api ?: return
+        // What was written for Rakazo stays here for it, should the owner go back.
+        if (summary?.chat != null) return
         if (sending?.isActive == true || outbox.none { it.seq == null && !it.refused }) return
         retry?.cancel()
         sending = scope.launch {

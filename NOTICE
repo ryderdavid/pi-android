@@ -106,3 +106,11 @@ The marks belong to their owners and only show which service a model is reached 
     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
+
+------------------------------------------------------------------------------
+Rakazo screen page (pi-remote-daemon/src/screen-page.ts)
+------------------------------------------------------------------------------
+
+The script added to the viewer page comes from Rakazo v0.41.0, https://github.com/elie222/rakazo,
+apps/web/server/novnc-html.ts, and was shortened. Licensed under the Apache License, Version 2.0;
+you may obtain a copy at http://www.apache.org/licenses/LICENSE-2.0.

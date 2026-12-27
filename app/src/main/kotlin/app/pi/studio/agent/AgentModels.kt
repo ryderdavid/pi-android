@@ -77,11 +77,18 @@ internal data class AgentMessage(
     val always: AgentModelChoice? get() = now.takeIf { !once }
 }
 
+/** The Pi chat that is the agent (openspec run-assistant-on-pi). */
+@Serializable internal data class AgentChat(val workspaceId: String = "", val sessionId: String = "")
+
 /** What Sessions shows of the agent. It travels with the attention list. */
 @Serializable
 internal data class AgentSummary(
     val id: String = "", val name: String = "", val link: String = "", val mood: String = "", val preview: String = "",
     val at: Long = 0, val seq: Double = 0.0, val unread: Boolean = false, val artwork: String? = null, val attention: AgentWish? = null,
+    /** Set when he is a Pi chat. The rest of this package's conversation is then not used. */
+    val chat: AgentChat? = null,
+    /** Whether his chat has a screen to show. */
+    val screen: Boolean = false,
 )
 
 @Serializable

@@ -106,6 +106,7 @@ import app.pi.ui.components.PiDialogBody
 import app.pi.ui.components.PiDialogTitle
 import app.pi.ui.components.PiTactile
 import app.pi.ui.extension.ExtensionUiHost
+import app.pi.studio.agent.openAssistant
 import app.pi.studio.attention.ChatAttentionEffects
 import app.pi.ui.screens.ChatScreen
 import app.pi.ui.screens.ProjectScreen
@@ -697,7 +698,8 @@ fun PiRoot() {
             latestDismissIme()
             closeOverlay()
             backStack.popToRoot(PiRoute.Chat)
-            backStack.navigateSingleTop(PiRoute.Agent)
+            // A Pi chat opens as one; Rakazo's conversation has a page of its own.
+            if (!session.openAssistant()) backStack.navigateSingleTop(PiRoute.Agent)
         }
     }
 
@@ -1027,6 +1029,8 @@ fun PiRoot() {
                     initialView = if (view == OverlayView.Tree) SessionsView.Tree else SessionsView.List,
                 )
             }
+
+            app.pi.studio.agent.AssistantDeskLayer(session, covered = overlayState != null || current != PiRoute.Chat)
 
             // 终端覆盖层：离场时继续播放退场动效，同时 closeOverlay() 保持立即终结。
             val ovSlideSpec = PiMotion.standard<IntOffset>()

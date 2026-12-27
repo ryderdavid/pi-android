@@ -161,8 +161,10 @@ fun ExtensionUiHost(
             }
         }
 
+        val help = app.pi.studio.agent.AssistantDesk.request(hostSlice.extensionDialog)?.takeIf { app.pi.studio.agent.inAssistantChat() }
+        if (help != null) app.pi.studio.agent.AssistantHelpSheet(help) { id, answer -> session.answerDialog(id, answer) }
         ExtensionDialogHost(
-            dialog = hostSlice.extensionDialog,
+            dialog = hostSlice.extensionDialog.takeIf { help == null },
             backlog = hostSlice.extensionDialogBacklog,
             onAnswer = { id, answer -> session.answerDialog(id, answer) },
         )

@@ -22,6 +22,10 @@ const settings=z.object({
   agentDir:absolute,
   /** The folder Pi starts in on the Mac. Its tools do not work here but in its own computer. */
   desk:absolute,
+  /** What the phone calls it. */
+  name:z.string().trim().min(1).max(40).default('Assistant'),
+  /** The command that shows its computer's screen: `bin/screen.ts` of the package pi-computer. */
+  screen:absolute.optional(),
   /** Status keys that must be set before anything is let through. Each belongs to a package it cannot be without. */
   needs:z.array(z.string().min(1).max(64)).min(1).max(8).default(['computer']),
 }).strict()
@@ -63,6 +67,19 @@ export async function ownerMessages(file:string,since:number):Promise<{text:stri
   return out
 }
 
+/** The last thing the assistant said, for the line under its name. */
+async function lastReply(file:string):Promise<{text:string,at:number}|null>{
+  const lines=(await readFile(file,'utf8').catch(()=>'')).split('\n')
+  for(let i=lines.length-1;i>=0;i--){
+    if(!lines[i].includes('"role":"assistant"'))continue
+    try {
+      const {message,timestamp}=JSON.parse(lines[i]), text=contentText(message?.content).trim()
+      if(message?.role==='assistant'&&text)return {text,at:message.timestamp??Date.parse(timestamp)}
+    } catch { continue }
+  }
+  return null
+}
+
 const startedAt=(pid:number)=>{
   try { return execFileSync('/bin/ps',['-o','lstart=','-p',String(pid)],{encoding:'utf8',env:{LC_ALL:'C'}}).trim() } catch { return '' }
 }
@@ -98,6 +115,8 @@ export class Resident {
   /** Why it is not running, for the owner. */
   problem:string|null=null
   session?:Session
+  /** What it said last. */
+  last:{text:string,at:number}|null=null
   private readonly host:ResidentHost
   private readonly times:ResidentTimes
   private readonly dir:string
@@ -190,6 +209,7 @@ export class Resident {
     const queued=session.frozen??[]
     session.frozen=undefined
     this.state='ready'; this.problem=null
+    if(session.sessionFile)this.last??=await lastReply(session.sessionFile)
     for(const payload of queued)session.deliver(payload)
     this.host.changed()
     for(const done of this.waiters.splice(0))done()
@@ -275,6 +295,9 @@ export class Resident {
         const text=contentText(data.message.content)
         const found=this.waiting.find(w=>!this.taken.has(w.frame)&&same(w,text))
         if(found)this.taken.add(found.frame)
+      } else if(role==='assistant'){
+        const text=contentText(data.message.content).trim()
+        if(text){ this.last={text,at:data.message.timestamp??Date.now()}; this.host.changed() }
       } else if(role==='custom'&&data.message.customType===GAVE_UP)this.host.failed(contentText(data.message.content).split('\n')[0],this.session?.sessionFile)
       else if(data?.type==='agent_settled'&&this.taken.size){
         this.keepWaiting(this.waiting.filter(w=>!this.taken.has(w.frame)))

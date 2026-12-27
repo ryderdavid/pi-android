@@ -21,7 +21,7 @@ export type Frame = { t?: string, id?: string, name?: string, ok?: boolean, data
 // The owner's own keys stay out: with one in the environment, Pi offers its real, paid models to a test.
 for (const name of Object.keys(process.env)) if (/_(API_KEY|TOKEN)$/.test(name)) delete process.env[name]
 
-export async function studio(t: { after: (fn: () => unknown) => void }, { persona = 'persona' as string | null, classifier = false, assistant = undefined as { times: any, extension: string } | undefined, quick = false } = {}) {
+export async function studio(t: { after: (fn: () => unknown) => void }, { persona = 'persona' as string | null, classifier = false, assistant = undefined as { times: any, extension: string, screen?: string } | undefined, quick = false } = {}) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'pi-idea-')))
   const code = join(root, 'code'), agentDir = join(root, 'agent'), knowledgeRoot = join(root, 'knowledge')
   const scratch = join(code, 'Notes', 'Scratch')
@@ -90,7 +90,7 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
     for (const f of ['models.json', 'settings.json']) await writeFile(join(assistantDir, f), await readFile(join(agentDir, f)))
     await writeFile(join(assistantDir, 'package.mjs'), assistant.extension)
     await writeFile(join(assistantDir, 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 's', extensions: [join(assistantDir, 'package.mjs')] }))
-    await writeFile(join(agentFiles, 'assistant.json'), JSON.stringify({ agentDir: assistantDir, desk: join(root, 'desk') }), { mode: 0o600 })
+    await writeFile(join(agentFiles, 'assistant.json'), JSON.stringify({ agentDir: assistantDir, desk: join(root, 'desk'), ...(assistant.screen ? { screen: assistant.screen } : {}) }), { mode: 0o600 })
   }
   const config = schema.parse({ ...(assistant ? { agentFiles, assistantTimes: { ...assistant.times, ...(quick ? { readyMs: 2500 } : {}) } } : {}), codeRoot: code, agentDir, knowledgeRoot, watchedProjects: [], adoptSessions: false, attentionSettleMs: 300, ...(classifier ? {} : { ideaClassifier: 'off' }), bearerToken: randomBytes(32).toString('hex') })
   const app = await buildServer(config)
