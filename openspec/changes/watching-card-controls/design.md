@@ -15,3 +15,17 @@ Check now and Change are full buttons side by side, because they are what the ow
 ## Component inventory
 
 `PiSecondaryButton`, `PiTextAction`, `PiSpinner`, `PiType`. Nothing new is drawn.
+
+### D5. The same buttons for the personal agent: held
+Nothing is built for it before the owner has chosen a service. What each allows, read in the source of Rakazo 0.41.0 and Hermes 1.1.1 on 26 December 2026. On the owner's Rakazo only the list and the history were called, with the daemon's present sign-in; running and changing were not tried.
+
+| | Rakazo (`/rpc`) | Hermes (`/api/jobs`) |
+|---|---|---|
+| Check now | `routines/testRun` starts a run and leaves the schedule alone; a `clientNonce` makes a repeated press safe | `POST …/run`; also switches a paused job on |
+| Change | `routines/update`: name, prompt, times, end, on or off, watch | `PATCH`: name, prompt, schedule, repeat, on or off, time zone |
+| Pause | `routines/update` with `active` | `POST …/pause`, `…/resume` |
+| Past checks | `routines/history`: time, state, error, and the message if there was one | the dashboard has `/api/cron/jobs/{id}/runs`; not found in the `/api/jobs` interface |
+
+So Rakazo lets the app do all three. Two limits for the later card: a quiet check leaves no finding in the history, so it can say when he looked but not what he saw; and there is no stored number, so no price line as in `Watching`. In both services "Change" can stay a sentence to the agent, who has the tool for it.
+
+The parts would go into the connector contract of `add-agent-connectors` as an optional `routines`, so that the app needs no knowledge of the service.

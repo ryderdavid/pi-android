@@ -8,6 +8,10 @@ The packages of `add-assistant-packages` (repository `pi-studio-extensions`) pas
 - A scheduled check shows its whole instruction in the chat each time.
 - Pages have no network, so they could never show a picture.
 
+## Who it is for
+
+The packages were meant for the owner's personal agent, but they run only in Pi chats, because Rakazo loads no Pi extensions. The cards here are drawn in Pi chats. For the agent, `share-assistant-cores` (`pi-studio-extensions`) plans spaces, outbox and feed as MCP servers; `Space` and `HandOver` can then be drawn in his chat by a later change here. `Watching` stays with Pi chats, since the agent uses the schedules of its own service.
+
 ## What Changes
 
 - The app takes the final text of an assistant message when it differs from what was streamed.

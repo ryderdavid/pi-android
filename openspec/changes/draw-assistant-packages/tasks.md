@@ -21,4 +21,5 @@
 
 ## 4. Owner-approved rollout
 
-- [ ] 4.1 Daemon release, app build and package installation, each after the owner says yes.
+- [ ] 4.1 Daemon release, app build and package installation, each after the owner says yes. Done on 26 December 2026 (build 95, roll76); his check of it is open.
+- [ ] 4.2 Nothing further is rolled out until the owner has decided whether the packages stay in Pi chats.

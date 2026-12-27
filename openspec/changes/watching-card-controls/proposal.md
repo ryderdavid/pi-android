@@ -2,6 +2,10 @@
 
 A watch can only be paused or stopped from its card. Muse's jobs can also be run now, changed, and looked through. The prompt also tells every agent never to make a follow-up offer, which contradicts the one offer that `pi-routines` now asks for (`offer-to-watch` in `pi-studio-extensions`).
 
+## Where it applies
+
+The card belongs to `pi-routines`, which runs only in Pi chats. The owner meant the assistant packages for his personal agent, which runs on Rakazo and cannot load them. There, Rakazo's own schedules and watches are used. "Check now", "Change" and "Past checks" for the agent's routines are **held until he has chosen between Rakazo and Hermes** (D5). What is described below is built for Pi chats and merged, and not released.
+
 ## What Changes
 
 - The `Watching` card gets "Check now", "Change" and "Past checks".
