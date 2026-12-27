@@ -106,7 +106,19 @@ enum class RetryMode {
 }
 
 object EngineFailureClassify {
-    fun studioConnection() = EngineFailure(
+    fun studioConnection(cause: Throwable? = null) = (cause as? app.pi.remote.StudioHttpException)?.reason?.let { reason ->
+        // The Mac answered: the connection is fine, and only the assistant's chat is missing.
+        EngineFailure(
+            kind = EngineFailureKind.StudioConnection,
+            title = tr("助手无法启动", "Your assistant can’t start"),
+            explanation = tr(
+                "已连接到电脑，但助手没有启动。要打开其他会话，请点上方的运行目标。原因：$reason",
+                "Your Mac is connected, but your assistant isn’t running. To open another chat, tap Target above. Reason: $reason",
+            ),
+            detail = null,
+            primaryActionLabel = tr("重试", "Try again"),
+        )
+    } ?: EngineFailure(
         kind = EngineFailureKind.StudioConnection,
         title = tr("无法连接到 Mac Studio", "Couldn’t connect to Mac Studio"),
         explanation = tr(

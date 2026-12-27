@@ -242,16 +242,19 @@ class AgentLiveTest {
 
     @Test fun withoutNetwork_theListStays_andTheMapCanBeTriedAgain() {
         val shell = { c: String -> InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(c).close() }
+        // Samsung puts a page of its settings in front when the network goes.
+        fun front() { shell("am start --activity-reorder-to-front -n ${target.packageName}/app.pi.MainActivity"); Thread.sleep(1500) }
         target.filesDir.listFiles()?.filter { it.name.startsWith("mbgl-offline") }?.forEach { it.delete() }
         app.pi.ui.map.PiMapPictures.clear()
         try {
             shell("svc wifi disable"); shell("svc data disable"); Thread.sleep(3000)
+            front()
             open(); lab("everyday-places")
             until("says so", 40_000) { says("didn’t load") }
             shot("every-offline")
             assertTrue(says("Arizona Science Center"))
         } finally { shell("svc wifi enable"); shell("svc data enable") }
-        Thread.sleep(6000)
+        Thread.sleep(6000); front()
         compose.onNodeWithText("didn’t load", substring = true).performClick()
         until("loaded", 40_000) { !says("didn’t load") }
         Thread.sleep(3000); shot("every-online")
@@ -368,9 +371,9 @@ class AgentLiveTest {
 
     @Test fun hisPageOpensAndTheConversationComesBackAsItWas() {
         lab("many"); open()
-        until("history") { says("Earlier message 120") }
+        until("history") { says("Earlier message 120") }; val page = AgentStore.history.messages.size
         repeat(12) { compose.onNodeWithTag("agent-feed").performTouchInput { swipeDown(startY = centerY * 0.8f, endY = bottom - 10f) } }
-        until("older pages") { (AgentStore.history.messages.firstOrNull()?.seq ?: 99.0) < 60.0 }
+        until("older pages") { AgentStore.history.messages.size > page + 20 }
         val order = AgentStore.history.messages.map { it.seq }
         assertEquals(order.sorted().distinct(), order)
         compose.waitForIdle()
@@ -410,7 +413,7 @@ class AgentLiveTest {
             .map { it.config[SemanticsProperties.TestTag] }.toSet()
         try {
             window("1102x1741"); lab("many"); open()
-            until("history") { says("Earlier message 120") }
+            until("history") { says("Earlier message 120") }; val page = AgentStore.history.messages.size
             repeat(5) { compose.onNodeWithTag("agent-feed").performTouchInput { swipeDown(startY = centerY * 0.9f, endY = bottom - 10f) } }
             input().performTextInput("half a thought"); hideKeyboard()
             val before = reading(); assertFalse("agent-message:" + AgentStore.history.messages.last().id in before)

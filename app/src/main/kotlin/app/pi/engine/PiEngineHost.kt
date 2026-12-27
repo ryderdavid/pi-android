@@ -933,6 +933,7 @@ class PiEngineHost(private val appContext: Context) {
             Boot.Failed(
                 app.pi.i18n.tr("Mac Studio 连接失败","Mac Studio connection failed"),
                 app.pi.i18n.tr("检查 Tailscale 或切换到本机。","Check Tailscale or choose the local device."),
+                cause = e,
             )
         }
     }

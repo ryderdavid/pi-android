@@ -65,6 +65,27 @@ test('it dies and comes back under the same ID; a message it never saved is done
   await until(async()=>(await readFile(join(lab.assistantDir,'assistant','inbox.json'),'utf8'))==='[]')
 })
 
+test('a conversation that cannot be read is not replaced by an empty one; put back, it goes on',async t=>{
+  const lab=await assistant(t)
+  const chat=await lab.openAssistant()
+  await chat.turn('Remember the kestrel')
+  const dir=join(lab.assistantDir,'sessions')
+  const [name]=(await readdir(dir,{recursive:true})).filter(f=>f.endsWith('.jsonl')), file=join(dir,name)
+  const whole=await readFile(file,'utf8')
+  await writeFile(file,'\0\0\0'+whole.slice(3))
+  process.kill(lab.assistantPid(),'SIGKILL')
+  const told=await until(()=>readAttention(lab.agentDir).find(i=>i.workspaceId==='assistant'&&/cannot start/.test(i.text)),'told',25_000)
+  assert.match(told.text,/its conversation cannot be read\. Put it back from the backup, or delete assistant\/chat\.json/)
+  assert.equal((await readdir(dir,{recursive:true})).filter(f=>f.endsWith('.jsonl')).length,1,'no new one')
+  const refused=await lab.api('sessions',{workspaceId:'assistant'})
+  assert.equal(refused.status,503); assert.match(refused.json.reason,/cannot be read/)
+  await writeFile(file,whole)
+  // As when the owner opens the chat.
+  const again=await lab.openAssistant()
+  await again.turn('What did I say?')
+  assert.match(JSON.stringify(lab.requests.at(-1).messages),/kestrel/)
+})
+
 test('Stop is written down before Pi hears of it',async t=>{
   const lab=await assistant(t)
   const chat=await lab.openAssistant()

@@ -425,7 +425,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   const sameFile=async(a:string|undefined|null,b:string)=>!!a&&(a===b||await realpath(a).catch(()=>a)===b)
   /** The assistant's chat while an earlier daemon still has it. */
   const heldElsewhere=async()=>resident?.session?undefined:(previous?await previous.list():null)?.find(s=>s.workspaceId===ASSISTANT)
-  app.post('/api/v1/sessions',async req=>{
+  app.post('/api/v1/sessions',async (req,reply)=>{
     const {workspaceId,sessionId,sessionFile}=z.object({workspaceId:z.string(),sessionId:z.string().optional(),
       sessionFile:z.string().min(1).max(4096).optional()}).strict().parse(req.body)
     const generation=rootGeneration
@@ -434,8 +434,9 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       if(!resident)throw fail(404)
       const held=await heldElsewhere()
       if(held)return {sessionId:held.sessionId,active:true,headSeq:Number.MAX_SAFE_INTEGER}
-      const session=await resident.wait()
-      if(!session)throw fail(503)
+      // The phone waits 30 seconds for an answer.
+      const session=await resident.wait(25_000)
+      if(!session)return reply.code(503).send({error:'Service error',reason:resident.problem??'it is still starting'})
       return {sessionId:session.id,active:true,headSeq:session.replay.head}
     }
     const cwd=await workspace(config,workspaceId)

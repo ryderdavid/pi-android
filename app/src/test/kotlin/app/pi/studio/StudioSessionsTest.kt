@@ -15,6 +15,12 @@ class StudioSessionsTest {
         assertEquals(app.pi.engine.RetryMode.Plain, failure.retryMode(true))
     }
 
+    @Test fun anAssistantThatCannotStartIsNotAConnectionProblem() {
+        val said = app.pi.engine.EngineFailureClassify.studioConnection(app.pi.remote.StudioHttpException(503, reason = "its conversation is gone"))
+        assertTrue(said.explanation, "its conversation is gone" in said.explanation && "Tailscale" !in said.explanation)
+        assertTrue("Tailscale" in app.pi.engine.EngineFailureClassify.studioConnection(app.pi.remote.StudioHttpException(503)).explanation)
+    }
+
     @Test fun mapRemoteNamesWithoutTouchingTheLocalStore() {
         val privateRoot = File(System.getProperty("java.io.tmpdir"), "studio-session-refs")
         val studio = SessionLibrary(File(privateRoot, "a"), "/studio/agent", null, { null })

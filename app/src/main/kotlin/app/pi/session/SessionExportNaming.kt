@@ -67,14 +67,12 @@ object SessionExportNaming {
     /**
      * What the delivery channel should call the file.
      *
-     * `text/html` for the exporter's output and `text/plain` for the JSONL branch:
-     * both files are UTF-8 text, and there is no registered MIME type for JSONL
-     * (`application/jsonl` is not in the IANA registry), so `text/plain` is the
-     * honest one — a download manager that guesses `application/json` would offer to
-     * reformat a file whose every line is a separate JSON document.
+     * `text/html` for the exporter's output, and no claim at all for the JSONL branch:
+     * there is no registered type for it, and with `text/plain` Android saves
+     * `chat.jsonl` as `chat.jsonl.txt`, which the import then refuses.
      */
     fun mimeTypeFor(name: String): String = when {
         name.endsWith(HTML_SUFFIX, ignoreCase = true) -> "text/html"
-        else -> "text/plain"
+        else -> "application/octet-stream"
     }
 }

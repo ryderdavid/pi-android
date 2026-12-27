@@ -716,7 +716,7 @@ internal fun PiSessionViewModel.bootImpl(
                 val fallback = if (useStudio) null else withContext(Dispatchers.IO) { computeFallbackOption(boot.system) }
                 _state.update { s -> s.copy(
                     boot = Boot.Failed(
-                        failure = if (useStudio) EngineFailureClassify.studioConnection() else EngineFailureClassify.provisioning(
+                        failure = if (useStudio) EngineFailureClassify.studioConnection(boot.cause) else EngineFailureClassify.provisioning(
                             system = boot.system,
                             message = boot.message,
                             detail = boot.detail,

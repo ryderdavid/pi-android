@@ -4,13 +4,14 @@
 // it dies. Nothing reaches it before the packages it needs have reported themselves: without them its tools would
 // be missing, and the owner's `!` would run on the Mac.
 import { execFileSync } from 'node:child_process'
-import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs'
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { readPrivate } from './agent-config.ts'
 import type { Session } from './session.ts'
+import { readHeader } from './session-storage.ts'
 
 export const ASSISTANT='assistant'
 /** Entries that pi-assistant writes (the package is separate, so the name is all they share). */
@@ -131,6 +132,7 @@ export class Resident {
   private statuses=new Set<string>()
   /** One of its packages says that it must not work like this, and why. */
   private refused:string|null=null
+  private noted=''
   private waiting:Waiting[]
   /** Frames whose message Pi has taken into the conversation; they go when the turn has settled. */
   private readonly taken=new Set<string>()
@@ -204,11 +206,27 @@ export class Resident {
       }
     }
     await until(()=>!!session.ready,'its process did not start')
+    await this.known()
     // The built-in tools would work on the Mac. The packages bring their own, for its computer.
     await session.request('session.open',{session:{continue:true},trust:true,noTools:'builtin'},Math.max(1000,deadline-Date.now()))
     await until(()=>this.settings.needs.every(n=>this.statuses.has(n)),
       'a package it cannot be without did not load: '+this.settings.needs.join(', '))
     if(this.refused)throw Error(this.refused)
+  }
+  /**
+   * Pi passes over a chat file whose first line it cannot read, or that is gone, and begins an empty one. The assistant
+   * would then have forgotten everything without a word. So the last file it wrote is noted, and has to be there.
+   */
+  private async known(){
+    let file:unknown
+    try { file=JSON.parse(readFileSync(this.file('chat.json'),'utf8')).file } catch { return }
+    if(typeof file==='string'&&!await readHeader(file))
+      throw Error(`its conversation ${existsSync(file)?'cannot be read':'is gone'}. Put it back from the backup, or delete assistant/chat.json to begin a new one: ${file}`)
+  }
+  private remember(session?:Session){
+    const file=session?.sessionFile
+    // Pi writes a new chat's file with the first answer.
+    if(file&&file!==this.noted&&existsSync(file)){ this.noted=file; save(this.file('chat.json'),{file}) }
   }
   private async ready(session:Session){
     await this.handOver(session)
@@ -217,6 +235,7 @@ export class Resident {
     session.frozen=undefined
     this.state='ready'; this.problem=null
     if(session.sessionFile)this.last??=await lastReply(session.sessionFile)
+    this.remember(session)
     for(const payload of queued)session.deliver(payload)
     this.host.changed()
     for(const done of this.waiters.splice(0))done()
@@ -318,8 +337,9 @@ export class Resident {
         const text=contentText(data.message.content).trim()
         if(text){ this.last={text,at:data.message.timestamp??Date.now()}; this.host.changed() }
       } else if(role==='custom'&&data.message.customType===GAVE_UP)this.host.failed(contentText(data.message.content).split('\n')[0],this.session?.sessionFile)
-      else if(data?.type==='agent_settled'&&this.taken.size){
-        this.keepWaiting(this.waiting.filter(w=>!this.taken.has(w.frame)))
+      else if(data?.type==='agent_settled'){
+        this.remember(this.session)
+        if(this.taken.size)this.keepWaiting(this.waiting.filter(w=>!this.taken.has(w.frame)))
         this.taken.clear()
       }
     }

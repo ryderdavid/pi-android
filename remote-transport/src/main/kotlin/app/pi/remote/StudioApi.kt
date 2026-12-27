@@ -55,7 +55,9 @@ data class StudioSession(val id: String, val headSeq: Long) {
 }
 
 class StudioHttpException(
-    val status: Int, val problem: StudioSourceProblem = StudioSourceProblem.UNAVAILABLE
+    val status: Int, val problem: StudioSourceProblem = StudioSourceProblem.UNAVAILABLE,
+    /** Why the assistant's chat is not there, in the Mac's words. */
+    val reason: String? = null,
 ) : IOException("Studio HTTP $status")
 
 class StudioApi internal constructor(
@@ -97,7 +99,10 @@ class StudioApi internal constructor(
                 val problem = if (response.code == 503 && response.request.url.encodedPath == "/api/v1/control/search") {
                     StudioSourceProblem.decode(response.peekBody(256L).string())
                 } else StudioSourceProblem.UNAVAILABLE
-                throw StudioHttpException(response.code, problem)
+                val reason = if (response.code != 503 || response.request.url.encodedPath != "/api/v1/sessions") null else runCatching {
+                    Json.parseToJsonElement(response.peekBody(4096L).string()).jsonObject["reason"]?.jsonPrimitive?.contentOrNull
+                }.getOrNull()
+                throw StudioHttpException(response.code, problem, reason)
             }
             Json.parseToJsonElement(response.body.string()).jsonObject
         }

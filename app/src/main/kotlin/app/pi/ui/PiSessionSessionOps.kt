@@ -586,7 +586,8 @@ private sealed interface ImportPrep {
 private fun PiSessionViewModel.prepareImport(source: Uri): ImportPrep {
     val resolver = getApplication<Application>().contentResolver
     val tmpDir = File(host.paths().agentDir, "tmp-import")
-    val sourceName = displayNameOf(source)
+    // Earlier versions saved exports as `.jsonl.txt` (see SessionExportNaming.mimeTypeFor).
+    val sourceName = displayNameOf(source)?.let { if (it.endsWith("${SessionImport.SUFFIX}.txt", ignoreCase = true)) it.dropLast(4) else it }
 
     if (sourceName != null && !sourceName.endsWith(SessionImport.SUFFIX, ignoreCase = true)) {
         return ImportPrep.Rejected(SessionImport.wrongSuffixSentence(sourceName))
