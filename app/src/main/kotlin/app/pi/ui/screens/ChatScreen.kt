@@ -2248,6 +2248,7 @@ internal fun ChatBody(
                 // The collapsed live bench on a wide screen, and the narrow screen's sheet (openspec add-live-bench D10).
                 app.pi.studio.bench.LiveBenchStrip(session, typing = imeVisible)
                 app.pi.studio.agent.AssistantLiveStrip(session, typing = imeVisible)
+                app.pi.studio.voice.VoiceStrip(session)
                 ChatDockStatusAndWidgets(
                     state = state,
                     session = session,
@@ -2508,6 +2509,7 @@ internal fun ChatBody(
                     }
                     val stableOnStop = remember(session) {
                         {
+                            app.pi.studio.voice.StudioVoice.stop()
                             session.stop { restored ->
                                 historyIndex = -1
                                 setDraftWithCursor(mergeRestoredQueue(restored, latestDraftRef.value))
@@ -2673,6 +2675,8 @@ internal fun ChatBody(
                         onExpand = stableOnExpandComposer,
                         sideChat = if (session.sideChat.available) session.sideChat.lit else null,
                         onOpenSide = stableOnOpenSide,
+                        talk = app.pi.studio.voice.voiceTalkButton(session, { latestDraftRef.value }, { setDraftWithCursor(it) },
+                            send = { if (session.state.value.streaming) stableOnSteer() else stableOnSend() }),
                     )
                     }
                 }

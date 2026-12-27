@@ -85,7 +85,7 @@ class StudioApi internal constructor(
             .pingInterval(15, TimeUnit.SECONDS).connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS).build()
     }
-    private fun request(vararg segments: String, query: Map<String,String> = emptyMap()): Request.Builder {
+    internal fun request(vararg segments: String, query: Map<String,String> = emptyMap()): Request.Builder {
         val url = root.newBuilder()
         segments.forEach { url.addPathSegment(it) }
         query.forEach { (k,v) -> url.addQueryParameter(k,v) }

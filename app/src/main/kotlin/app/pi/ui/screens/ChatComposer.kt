@@ -207,6 +207,8 @@ internal fun Composer(
     /** The `/btw` pill (openspec btw-side-chat): null hides it, true lights it. */
     sideChat: Boolean? = null,
     onOpenSide: () -> Unit = {},
+    /** Takes the Send button's place while there is nothing to send (openspec run-assistant-on-pi D13). */
+    talk: (@Composable () -> Unit)? = null,
 ) {
     val palette = PiTheme.palette
     val haptic = LocalHapticFeedback.current
@@ -796,6 +798,8 @@ internal fun Composer(
                     ringColor = palette.thinking(thinkingLevel),
                     onStop = onStop,
                 )
+            } else if (talk != null && !canClear) {
+                talk()
             } else {
                 val bashCommandText = remember(draft, isBash) {
                     if (!isBash) "" else draft.trimStart().let { t ->

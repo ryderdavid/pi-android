@@ -27,10 +27,14 @@ const stateFile=(dir:string)=>join(dir,'agent-state.json')
 
 /** Null when missing. Throws when it is not the owner's alone or cannot be read. */
 export function readPrivate(file:string):unknown{
+  const text=readPrivateText(file)
+  return text===null?null:JSON.parse(text)
+}
+export function readPrivateText(file:string):string|null{
   let info
   try { info=lstatSync(file) } catch(e:any){ if(e.code==='ENOENT')return null; throw e }
   if(!info.isFile()||info.uid!==process.getuid!()||(info.mode&0o077)||info.size>1024*1024)throw Error('Private user-owned 0600 file required: '+file)
-  return JSON.parse(readFileSync(file,'utf8'))
+  return readFileSync(file,'utf8')
 }
 export function writePrivate(file:string,value:unknown){
   mkdirSync(dirname(file),{recursive:true,mode:0o700})
