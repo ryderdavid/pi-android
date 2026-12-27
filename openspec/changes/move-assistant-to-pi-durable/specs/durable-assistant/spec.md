@@ -59,8 +59,8 @@ The change SHALL keep the present assistant ready until the owner gives it up, a
 - **WHEN** a scheduled job is started in the new assistant
 - **THEN** it is off in the previous one
 
-### Requirement: Updates are tried first
-The installation SHALL stay on one exact version until a newer one has passed the tests on a copy.
+### Requirement: Unmodified, and updates are tried first
+The installation SHALL be a released version of Pots without changes to its files, and SHALL stay on that exact version until a newer one has passed the tests on a copy.
 
 #### Scenario: Update breaks something
 - **WHEN** a test fails on the copy

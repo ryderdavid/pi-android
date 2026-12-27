@@ -23,11 +23,22 @@ A message of the owner SHALL reach the assistant once, and an answer SHALL appea
 - **THEN** his messages appear afterwards once and in order
 
 ### Requirement: Stop
-The owner SHALL be able to stop what the assistant is doing.
+Stop SHALL tell the assistant to stop and SHALL stop its helpers directly, and the app SHALL NOT show him as stopped while he still works.
 
 #### Scenario: Stop with helpers at work
 - **WHEN** the owner presses Stop while the assistant and its helpers work
-- **THEN** all of them stop, and the next message is answered normally
+- **THEN** the helpers are stopped, the assistant is told to stop, and the next message is answered normally
+
+#### Scenario: He goes on
+- **WHEN** the assistant still works after being told to stop
+- **THEN** the app keeps showing that he works
+
+### Requirement: Tested versions only
+The bridge SHALL work only with versions of Pots it was tested with.
+
+#### Scenario: Unknown version
+- **WHEN** Pots was updated to a version the bridge does not know
+- **THEN** the bridge writes nothing to the chat, and Pi Studio shows the assistant as not reachable with the reason in the daemon's log
 
 ### Requirement: Only the Mac can connect
 The connection SHALL be reachable only from the Mac and SHALL need a token, which neither the phone nor a log receives.
