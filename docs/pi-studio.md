@@ -485,3 +485,7 @@ Build 93 (0.4.3-studio.71, target 36) is on the Fold8 over build 92 with its dat
 ### Release archive-button-countdown (2026-12-26)
 
 Build 94 (0.4.3-studio.72, target 36) is on the Fold8 over build 93 with its data kept; the daemon is unchanged (roll73). "Archive chat" on a finished report leaves the chat at once, without the agent or a question, and the Undo bar counts down ten seconds. Asking in words still confirms, and its Undo stays at five seconds until the next daemon release.
+
+### Release draw-assistant-packages (2026-12-26)
+
+Build 95 (0.4.3-studio.73, target 36) is on the Fold8 over build 94 with its data kept, and `com.pi.remote-daemon.roll76` on 4226 runs `releases/d574ac7af37b` (backup `config.before76.json`). `pi-spaces`, `pi-outbox`, `pi-routines`, `pi-feed` and `pi-activity` are installed from `~/Code/pi-studio-extensions/packages`; new chats load them (backup `~/.pi/agent/settings.json.before-assistant-packages`; to take one out: `pi remove <path>`). An app before build 95 can't draw their cards. Their data is in `~/.pi/agent/{spaces,outbox,routines,feed,activity}`.
