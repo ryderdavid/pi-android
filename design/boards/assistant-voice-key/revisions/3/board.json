@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "title": "The assistant's voice key",
+  "brief": "The mic in the assistant's message box looks like a grey metal bubble: it uses Send's raised style with a surface colour. It must look like part of the message box in any theme, stay clearly tappable, and change calmly into Stop while listening and into Send when there is text. Size and place (40 dp, right end) stay.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/studio/voice/VoiceParts.kt",
+    "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiAccentOrb.kt",
+    "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt",
+    "design/boards/agent-mail-and-model/base.css"
+  ],
+  "directions": [
+    {
+      "id": "today",
+      "name": "Today",
+      "idea": "Send's glossy button filled with a grey surface colour."
+    },
+    {
+      "id": "a",
+      "name": "Quiet key",
+      "idea": "The same flat disc as Send at rest, with a mic in it. Colour appears only while it listens or when there is text to send."
+    },
+    {
+      "id": "b",
+      "name": "Accent key",
+      "idea": "The same accent button as Send, always lit, with a mic in it."
+    }
+  ],
+  "screens": [
+    {
+      "id": "rest",
+      "title": "1. Nothing typed",
+      "device": {
+        "width": 444,
+        "height": 330
+      }
+    },
+    {
+      "id": "listening",
+      "title": "2. Listening",
+      "device": {
+        "width": 444,
+        "height": 330
+      }
+    },
+    {
+      "id": "typed",
+      "title": "3. Text typed: Send",
+      "device": {
+        "width": 444,
+        "height": 330
+      }
+    },
+    {
+      "id": "light",
+      "title": "4. Nothing typed, light theme",
+      "device": {
+        "width": 444,
+        "height": 330
+      }
+    }
+  ],
+  "tweaks": []
+}

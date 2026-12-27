@@ -19,7 +19,8 @@ EXTRA='''
 .grey{--c:var(--grey);color:var(--greyink)}
 .calm{background:var(--rest);color:var(--muted);box-shadow:inset 0 0 0 .65px var(--restrim)}
 .strip{flex:none;margin:0 12px 10px;min-height:48px;border-radius:16px;padding:0 12px;display:flex;align-items:center;gap:9px;background:color-mix(in srgb,var(--card) 94.5%,var(--accent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 44%,transparent);font-size:13px;font-weight:500}
-.strip span{flex:1}.strip>svg{width:14px;height:14px;color:var(--accent)}
+.strip span{flex:1}.strip>svg,.x svg{width:14px;height:14px;color:var(--accent)}
+.x{width:32px;height:32px;flex:none;margin-right:-1px;border-radius:50%;display:grid;place-items:center;background:var(--rest);box-shadow:inset 0 0 0 .65px var(--restrim)}
 .cap2{width:40px;height:44px;overflow:hidden;display:grid;justify-items:center;align-items:end}.cap2 img{height:44px}
 '''
 def key(d,state):
@@ -29,7 +30,8 @@ def key(d,state):
     return f'<button class="key {c}" data-id="key" aria-label="Talk">{MIC}</button>'
 def screen(d,state):
     t='light' if state=='light' else 'dark'
-    strip=f'<div class="strip" data-id="voice-strip"><div class="cap2"><img src="../assets/captain-idle.png" alt=""></div><span>Listening…</span>{SQ}</div>' if state=='listening' else ''
+    end=SQ if d=='today' else f'<button class="x" data-id="voice-strip-stop" aria-label="Stop">{SQ}</button>'
+    strip=f'<div class="strip" data-id="voice-strip"><div class="cap2"><img src="../assets/captain-idle.png" alt=""></div><span>Listening…</span>{end}</div>' if state=='listening' else ''
     words='<p>Ask the gym if I can pause instead<em></em></p>' if state=='typed' else '<p class="ph">Message Cpt. Barnacles</p>'
     return f'''<main class="scr {t}" data-id="screen"><div class="feed"><div class="mine">Did anything in the mail need me?</div><p class="said">One thing. Your gym renews on Monday for $240, and cancelling has to be done before then.</p></div>{strip}<div class="cmp {'foc' if state=='typed' else ''}" data-id="composer"><div class="ln has"><button class="mk" data-id="model-mark" aria-label="Thinks with Opus 5.6, in the cloud. Change">{CLOUD}</button>{words}{key(d,state)}</div></div><div class="nav"></div></main>
 '''
