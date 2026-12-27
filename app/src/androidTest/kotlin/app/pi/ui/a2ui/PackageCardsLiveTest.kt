@@ -156,11 +156,12 @@ class PackageCardsLiveTest {
 
     @Test fun cards() {
         var first = true
-        for (name in listOf("space-plain", "handover-text", "handover-email", "handover-invite", "watching-fell", "watching-new", "watching-words")) {
+        for (name in listOf("space-plain", "handover-text", "handover-email", "handover-invite", "watching-fell", "watching-new", "watching-words", "watching-past")) {
             if (System.getProperty("card") ?: InstrumentationRegistry.getArguments().getString("card") ?: "watching-fell" != name) continue
             check(first); first = false
             show(name)
             until { calls.isNotEmpty() || name.startsWith("space") }
+            if (name == "watching-past") rule.onNodeWithTag("watching-past").performScrollTo().performClick()
             shot(name); dark = true; shot("$name-dark"); dark = false; scale = 1.5f; shot("$name-large")
         }
     }

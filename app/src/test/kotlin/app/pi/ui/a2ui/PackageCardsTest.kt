@@ -124,4 +124,12 @@ class PackageCardsTest {
         assertNull(A2uiWatching.view(JsonPrimitive("x")))
         assertEquals("18.5 °C", A2uiWatching.amount(18.5, "°C")); assertEquals("$213", A2uiWatching.amount(213.0, "$"))
     }
+
+    @Test fun `past checks are read, and an older package has none`() {
+        val v = A2uiWatching.view(json("""{"title":"T","checking":"soon","runs":[],"past":[{"at":"2026-12-26T12:00:00Z","value":249,"changed":true,"summary":"Down"},{"at":"2026-12-25T12:00:00Z","failed":true,"summary":"it gave no result"},{"at":"bad"},{"at":"2026-12-24T12:00:00Z","value":267,"started":true}]}"""))!!
+        assertEquals("soon", v.checking)
+        assertEquals(listOf(Triple(249.0, true, false), Triple(null, false, true), Triple(267.0, false, false)), v.past!!.map { Triple(it.value, it.changed, it.failed) })
+        assertTrue(v.past!!.last().started)
+        assertNull(A2uiWatching.view(json("""{"title":"T"}"""))!!.past)
+    }
 }

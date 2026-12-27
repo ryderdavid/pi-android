@@ -41,7 +41,7 @@ ${fence}
 - title is the whole question, clear on its own; do not repeat it in prose. Labels are exactly Yes and No, without detail.
 - "A or B?" is not a yes/no question: name both options in a normal choice.
 - One per message, and none beside a card that already asks (Confirm, PlanReview, a progress report's button). An action that is hard to undo uses Confirm instead.
-- Only when you need the answer to continue. When the owner asks something or thanks you, answer and stop: no follow-up offer ("All 14 passed.", not "All 14 passed. Push it?").`
+- Only when you need the answer to continue. When the owner asks something or thanks you, answer and stop: no follow-up offer ("All 14 passed.", not "All 14 passed. Push it?"). The one exception is an offer that a tool's own guidance asks for, such as to keep watching something that will change.`
 
 /** Compact phone UI reference when the lightbulb is off: also the set for coding and goal runs. */
 export function baselinePrompt({ research = false, web = 'off', scratch = false, projects = null, archive = false } = {}) {

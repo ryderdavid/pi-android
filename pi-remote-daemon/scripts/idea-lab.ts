@@ -174,6 +174,12 @@ function assistant(messages: any[]): { call?: { name: string, arguments: string 
     if (!ran) return { answer: '', call: call('routine', { action: 'result', id: due[2], changed: falls, summary: falls ? 'Down to $213' : 'Still $267', value: falls ? 213 : 267, detail: falls ? 'Coach, $71 each' : 'Coach, $89 each', ...(falls ? { offer: 'Show me how to book' } : {}) }) }
     return { answer: falls ? '**The train is $54 cheaper: $213 for all three.**' : 'Nothing changed at the station.' }
   }
+  // Change on the card of a watch (openspec watching-card-controls), and the owner's answer.
+  if (said.includes('routine.change')) return { answer: `What should be different?\n\n${card({ type: 'choice', title: 'How often shall I check?', options: [{ label: 'Every 2 hours' }, { label: 'Once a day' }] })}` }
+  if (said.includes('Every 2 hours') || said.includes('Once a day')) {
+    const id = /r-[0-9a-f]{6}/.exec(JSON.stringify(messages))?.[0] ?? ''
+    return ran ? { answer: 'Changed.' } : { answer: '', call: call('routine', { action: 'change', id, when: said.includes('Once') ? 'daily 07:30' : 'every 2 hours' }) }
+  }
   if (said.toLowerCase().includes('a2ui')) return undefined
   const shown = /show ([a-z0-9-]+-[0-9a-f]{4})/.exec(said)
   if (shown) return { answer: `Here it is.\n\n[[space:${shown[1]}]]` }

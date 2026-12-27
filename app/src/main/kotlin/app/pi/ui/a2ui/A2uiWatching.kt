@@ -3,6 +3,8 @@ package app.pi.ui.a2ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,11 +20,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,6 +40,8 @@ import app.pi.ui.components.PiCard
 import app.pi.ui.components.PiFigure
 import app.pi.ui.components.PiPhotoTag
 import app.pi.ui.components.PiPrimaryButton
+import app.pi.ui.components.PiSecondaryButton
+import app.pi.ui.components.PiSpinner
 import app.pi.ui.components.PiStepHistory
 import app.pi.ui.components.PiTextAction
 import app.pi.ui.components.PiType
@@ -48,6 +56,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -62,9 +71,15 @@ internal object A2uiWatching {
     val renderers: Map<String, ComponentRenderer> = mapOf("Watching" to ComponentRenderer { s, m -> A2Watching(s, m) })
 
     data class Look(val at: Instant, val value: Double?)
+    /** A check as the owner reads it. [started]: the value it began with. */
+    data class Past(val at: Instant, val value: Double?, val summary: String?, val changed: Boolean, val failed: Boolean, val started: Boolean)
     data class View(
         val title: String, val about: String?, val picture: String?, val unit: String?, val lower: Boolean?, val detail: String?, val state: String,
         val next: Instant?, val until: Instant?, val left: Int, val last: String?, val looks: List<Look>,
+        /** "now", or "soon" while Pi is at work with something else. */
+        val checking: String? = null,
+        /** Newest first. Null when the package does not tell, as before `offer-to-watch`; then it can't check on request either. */
+        val past: List<Past>? = null,
     ) {
         val values: List<Double> = looks.mapNotNull { it.value }
         /** The newest value is the best so far, and there was a worse one. */
@@ -79,6 +94,10 @@ internal object A2uiWatching {
             o.str("title") ?: return null, o.str("about"), o.str("picture"), o.str("unit"), when (o.str("better")) { "lower" -> true; "higher" -> false; else -> null }, o.str("detail"), o.str("state") ?: "active",
             A2uiHandOver.instant(o.str("next")), A2uiHandOver.instant(o.str("until")), (EverydayLogic.double(o, "left") ?: 0.0).toInt().coerceIn(0, 500), o.str("last"),
             (o["runs"] as? JsonArray).orEmpty().mapNotNull { r -> (r as? JsonObject)?.let { Look(A2uiHandOver.instant(it.str("at")) ?: return@mapNotNull null, EverydayLogic.double(it, "value")) } },
+            o.str("checking"),
+            (o["past"] as? JsonArray)?.mapNotNull { r ->
+                (r as? JsonObject)?.let { Past(A2uiHandOver.instant(it.str("at")) ?: return@mapNotNull null, EverydayLogic.double(it, "value"), it.str("summary"), it.str("changed") == "true", it.str("failed") == "true", it.str("started") == "true") }
+            },
         )
     }
 
@@ -97,6 +116,7 @@ private fun whenText(at: Instant): String {
     return tr("$name ${clockAt(at.toEpochMilli())}", "$name, ${clockAt(at.toEpochMilli())}")
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun A2Watching(scope: A2uiComponentScope, modifier: Modifier) {
     val id = scope.text("routine").orEmpty()
@@ -105,11 +125,17 @@ private fun A2Watching(scope: A2uiComponentScope, modifier: Modifier) {
     var view by remember(scope.surfaceId) { mutableStateOf(A2uiWatching.view(scope.value("view"))) }
     val runs = store?.view?.collectAsState()?.value?.routineRuns ?: 0
     val coroutines = rememberCoroutineScope()
+    var trouble by remember { mutableStateOf<String?>(null) }
     suspend fun call(name: String, vararg more: Pair<String, String>) {
         val out = store?.call(scope.surfaceId, UUID.randomUUID().toString(), name, JsonObject((mapOf("id" to id) + more).mapValues { JsonPrimitive(it.value) }))
         A2uiWatching.view((out as? A2uiSessionStore.CallOutcome.Value)?.value)?.let { view = it }
+        (out as? A2uiSessionStore.CallOutcome.Failed)?.let { if (name == "routineSet") throw IllegalStateException(if (it.unreachable) tr("连不上你的 Mac。", "No connection to your Mac.") else it.message) }
     }
+    fun set(action: String) = coroutines.launch { trouble = runCatching { call("routineSet", "action" to action) }.exceptionOrNull()?.message }
     LaunchedEffect(id, env?.connected, runs) { if (env?.connected == true) call("routineLoad") }
+    // A check that fails reports nothing, so the card asks until it is over.
+    LaunchedEffect(id, view?.checking, env?.connected) { while (view?.checking != null && env?.connected == true) { delay(CHECK_AGAIN_MS); call("routineLoad") } }
+    var history by rememberSaveable(scope.surfaceId, scope.component.id) { mutableStateOf(false) }
     val v = view ?: return
     val palette = PiTheme.palette
     val offer = scope.rememberAction("offer")
@@ -155,12 +181,32 @@ private fun A2Watching(scope: A2uiComponentScope, modifier: Modifier) {
                 PiPrimaryButton(offerLabel, { scope.fire(offer, offerLabel, env, android) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("watching-offer"), enabled = env.canSend)
                 A2uiSendCaption(env)
             }
-            if (editable && v.state != "ended") Row(horizontalArrangement = Arrangement.spacedBy(PiSpacing.inner)) {
-                PiTextAction(if (active) tr("暂停", "Pause") else tr("继续", "Resume"), { coroutines.launch { call("routineSet", "action" to if (active) "pause" else "resume") } }, Modifier.heightIn(min = 48.dp).testTag("watching-pause"), enabled = env.connected)
-                PiTextAction(tr("别盯了", "Stop watching"), { coroutines.launch { call("routineSet", "action" to "end") } }, Modifier.heightIn(min = 48.dp).testTag("watching-stop"), enabled = env.connected)
+            val change = scope.rememberAction("change")
+            if (editable && v.state != "ended") {
+                val wide = Modifier.weight(1f).heightIn(min = 48.dp)
+                if (active && v.past != null || change != null) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+                    if (active && v.past != null) PiSecondaryButton(tr("现在查看", "Check now"), { set("run") }, wide.testTag("watching-now"), enabled = env.connected && v.checking == null)
+                    if (change != null) PiSecondaryButton(tr("更改", "Change"), { scope.fire(change, tr("更改：${v.title}", "Change: ${v.title}"), env, android) }, wide.testTag("watching-change"), enabled = env.canSend)
+                }
+            }
+            // On one line where there is room. The past stays when the watch has ended.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(PiSpacing.inner, Alignment.CenterHorizontally)) {
+                if (editable && v.state != "ended") {
+                    PiTextAction(if (active) tr("暂停", "Pause") else tr("继续", "Resume"), { set(if (active) "pause" else "resume") }, Modifier.heightIn(min = 48.dp).testTag("watching-pause"), enabled = env.connected)
+                    PiTextAction(tr("别盯了", "Stop watching"), { set("end") }, Modifier.heightIn(min = 48.dp).testTag("watching-stop"), enabled = env.connected)
+                }
+                if (!v.past.isNullOrEmpty()) PiTextAction(if (history) tr("收起记录", "Hide past checks") else tr("过去的查看", "Past checks"), { history = !history }, Modifier.heightIn(min = 48.dp).testTag("watching-past"))
+            }
+            if (history && !v.past.isNullOrEmpty()) PastChecks(v)
+            trouble?.let { Text(it, Modifier.fillMaxWidth().padding(bottom = PiSpacing.small), style = PiType.caption, color = palette.warning, textAlign = TextAlign.Center) }
+            if (v.checking != null) Row(Modifier.padding(bottom = PiSpacing.small).testTag("watching-checking").semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+                PiSpinner(size = 14.dp)
+                Text(if (v.checking == "now") tr("正在查看", "Checking now") else tr("Pi 有空就看", "Checks as soon as Pi is free"), style = PiType.caption, color = palette.text)
             }
             val seen = v.looks.size
-            val line = when {
+            // Checked on request without a change leaves nothing in the chat, so the card says when.
+            val latest = v.past?.firstOrNull { !it.started }?.let { tr("上次：${whenText(it.at)}。", "Last check ${whenText(it.at)}. ") }.orEmpty()
+            val line = latest + when {
                 !active || v.next == null -> tr("看过 $seen 次", if (seen == 1) "Checked once" else "Checked $seen times")
                 v.left > 60 -> tr("看过 $seen 次。下次：${whenText(v.next)}。这个会话在 Mac 上开着时才会看。", "Checked ${if (seen == 1) "once" else "$seen times"}. Next check ${whenText(v.next)}, while this chat is open on your Mac.")
                 else -> tr("看过 $seen 次，还有 ${v.left} 次。下次：${whenText(v.next)}。这个会话在 Mac 上开着时才会看。", "Checked ${if (seen == 1) "once" else "$seen times"}, ${v.left} to go. Next check ${whenText(v.next)}, while this chat is open on your Mac.")
@@ -169,6 +215,29 @@ private fun A2Watching(scope: A2uiComponentScope, modifier: Modifier) {
         }
     }
 }
+
+@Composable
+private fun PastChecks(v: A2uiWatching.View) {
+    val palette = PiTheme.palette
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).padding(bottom = PiSpacing.inline).testTag("watching-history"), verticalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+        for (p in v.past.orEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
+            Column(Modifier.weight(1f)) {
+                Text(whenText(p.at).replaceFirstChar { it.uppercase() }, style = PiType.caption, color = palette.muted)
+                Text(
+                    when {
+                        p.failed -> if (p.summary == "stopped by the owner") tr("你停下了它", "You stopped it") else tr("没有结果", "No result")
+                        p.started -> tr("从这里开始", "Where it began")
+                        else -> p.summary.orEmpty()
+                    },
+                    style = if (p.changed) PiType.body.copy(fontWeight = FontWeight.SemiBold) else PiType.body, color = if (p.failed) palette.warning else palette.text,
+                )
+            }
+            p.value?.let { Text(A2uiWatching.amount(it, v.unit), style = PiType.numeric, color = if (p.changed) palette.accent else palette.text) }
+        }
+    }
+}
+
+private const val CHECK_AGAIN_MS = 4000L
 
 private fun JsonArray?.orEmpty(): List<JsonElement> = this ?: emptyList()
 

@@ -44,7 +44,7 @@ class AssistantPackagesLiveTest {
         }
     }
     private fun find(node: AccessibilityNodeInfo, text: String): AccessibilityNodeInfo? =
-        if (node.isVisibleToUser && (node.text?.toString()?.contains(text) == true || node.contentDescription?.toString()?.contains(text) == true)) node
+        if (node.isVisibleToUser && (node.text?.toString()?.let { if (text == "Send") it == text else text in it } == true || node.contentDescription?.toString()?.contains(text) == true)) node
         else (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let { find(it, text) } }
     private fun see(text: String): AccessibilityNodeInfo? {
         // Otherwise a node keeps the text it had when it was first read.
@@ -137,6 +137,24 @@ class AssistantPackagesLiveTest {
         settled(); shot("watch-fell")
         tap("Show me how to book")
         assertTrue("routine.offer" in until("it is a request") { vm.state.value.transcript.firstOrNull { "routine.offer" in it.toString() } }.toString())
+    }
+
+    /** openspec watching-card-controls. The lab runs with LAB_SOON=900, so that no check comes by itself. */
+    @Test fun aWatchIsCheckedAndChangedFromItsCard() = chat("train") {
+        until("the card", 90) { see("Check now") }
+        settled(); shot("now-before")
+        tap("Check now")
+        until("it is checked", 60) { see("Last check today") }
+        Thread.sleep(2500)
+        assertEquals("a check without a change is not in the chat", null, see("Nothing changed at the station"))
+        tap("Past checks")
+        until("what it found") { see("Still $267") }
+        shot("now-past")
+        tap("Change")
+        tap("Every 2 hours")
+        tap("Send")
+        until("the watch is changed", 60) { vm.state.value.transcript.firstOrNull { it is app.pi.protocol.ToolCall && it.args.toString().contains("\"change\"") && it.status == app.pi.protocol.ToolStatus.Success } }
+        settled(); shot("now-changed")
     }
 
     @Test fun choicesHavePictures() = chat("rainy") {

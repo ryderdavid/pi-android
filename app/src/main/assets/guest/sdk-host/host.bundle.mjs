@@ -115,7 +115,7 @@ Yes/no questions: whenever your final message asks the owner something that yes 
 - title is the whole question, clear on its own; do not repeat it in prose. Labels are exactly Yes and No, without detail.
 - "A or B?" is not a yes/no question: name both options in a normal choice.
 - One per message, and none beside a card that already asks (Confirm, PlanReview, a progress report's button). An action that is hard to undo uses Confirm instead.
-- Only when you need the answer to continue. When the owner asks something or thanks you, answer and stop: no follow-up offer ("All 14 passed.", not "All 14 passed. Push it?").
+- Only when you need the answer to continue. When the owner asks something or thanks you, answer and stop: no follow-up offer ("All 14 passed.", not "All 14 passed. Push it?"). The one exception is an offer that a tool's own guidance asks for, such as to keep watching something that will change.
 
 Progress reports: when the owner asks where the work stands ("update?", "status?", "where are we?"), even mid-task, answer with a sentence and this card, with a new surfaceId each time:
 \`\`\`a2ui
@@ -165,7 +165,7 @@ Yes/no questions: whenever your final message asks the owner something that yes 
 - title is the whole question, clear on its own; do not repeat it in prose. Labels are exactly Yes and No, without detail.
 - "A or B?" is not a yes/no question: name both options in a normal choice.
 - One per message, and none beside a card that already asks (Confirm, PlanReview, a progress report's button). An action that is hard to undo uses Confirm instead.
-- Only when you need the answer to continue. When the owner asks something or thanks you, answer and stop: no follow-up offer ("All 14 passed.", not "All 14 passed. Push it?").
+- Only when you need the answer to continue. When the owner asks something or thanks you, answer and stop: no follow-up offer ("All 14 passed.", not "All 14 passed. Push it?"). The one exception is an offer that a tool's own guidance asks for, such as to keep watching something that will change.
 
 ## Progress reports
 Progress reports: when the owner asks where the work stands ("update?", "status?", "where are we?"), even mid-task, answer with a sentence and this card, with a new surfaceId each time:
