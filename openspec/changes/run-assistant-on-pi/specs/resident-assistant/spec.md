@@ -57,6 +57,33 @@ Commands and files of the assistant SHALL be in its own computer, and it SHALL N
 - **WHEN** the owner installs a package for his coding chats
 - **THEN** the assistant does not get it
 
+### Requirement: Checks that stay quiet
+A scheduled check with a source SHALL look outside the conversation and SHALL start a turn only when something new meets the owner's rule.
+
+#### Scenario: Nothing new
+- **WHEN** the check is due and there is no new unread mail
+- **THEN** no model is asked, and neither a message nor a notice appears
+
+#### Scenario: New, but not worth it
+- **WHEN** only newsletters and receipts are new
+- **THEN** neither a message nor a notice appears, and they are not looked at again
+
+#### Scenario: Worth it
+- **WHEN** a mail meets the owner's rule
+- **THEN** the assistant reads it and tells the owner once
+
+#### Scenario: Cut in between
+- **WHEN** the process ends after the look and before the owner was told
+- **THEN** the next look finds the mail again
+
+#### Scenario: The source does not answer
+- **WHEN** three looks in a row fail
+- **THEN** the owner is told once, and the check goes on
+
+#### Scenario: Chat cleared
+- **WHEN** the owner clears the conversation
+- **THEN** the check goes on in the new one
+
 ### Requirement: Replace the present agent completely
 After the switch the assistant SHALL do everything the owner used the previous one for, and two agents SHALL NOT do the same scheduled work.
 

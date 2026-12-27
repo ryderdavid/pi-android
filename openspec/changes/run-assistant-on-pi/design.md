@@ -138,6 +138,20 @@ Built: the requests to Link are our own, after its published library. The key is
 ### D10. Scheduled work
 `pi-routines` runs only while its chat is open. This chat always is, so nothing else is needed. Its limits, quiet hours and the `Watching` card stay. A run while nobody is there follows D6.
 
+**A check that finds nothing leaves nothing in the chat (27 December 2026, the owner's wish, after Pots' `--run` and `--child`).** Until now every run was a turn in the chat and ended in a sentence. A routine can now name a source, `look: "mail"`:
+
+1. Code asks the source what is new since the last look. Nothing new: the look is noted in the file, and no model runs.
+2. Something new: one request to the model, apart from the chat and without tools, compares it with the routine's text and with what the owner was told in the last 48 hours. It answers only with numbers. Text from others can at most cause a needless message, not an action.
+3. Only what passed starts a turn. It names the mails; he reads them himself and tells the owner. Until the owner's own message is in the conversation, he can only open those mails; every other tool is refused by code, without asking the owner. For that `pi-routines` stands before `pi-assistant` in the settings. His answer is the report. Code adds the sender and subject of what he did not open.
+
+What was looked at counts as seen only after a quiet look or once the report is saved, so a cut leads to a second look and not to a lost mail. Each look has a name; what an older one brings after a pause or a change is ignored. Mail is judged only by the model the owner chose for good. While another is in use the looks wait, after two hours they count as failed. A source that fails does not end the routine: after three failures in a row the owner is told once, and it goes on. Such a routine may run without an end. In this chat routines belong to the assistant and not to one session, so Clear does not end them.
+
+The source `mail` is in `pi-access`: unread mail in the inbox, with the sender, the start of the text, and whether the owner has ever written to that address. Mail he has read is not reported. A look goes back one day, for mail that the server shows late, and takes up to 500 at once; the rest follows with the next look.
+
+Known limits: when a mail that passed turns out not to matter, he still says one sentence (pia-ap6.27). Two mails he opened and only one he names both count as told. Mail that the server shows more than a day late is not found.
+
+Not taken from Pots: a child agent with tools. The mail check doesn't need one. Routines without a source work as before.
+
 ### D11. Memory
 The read-only notes tool moves as it is. A small tool, `remember`, saves a new fact to a file on the Mac. The nightly job that files such facts reads that file instead of Rakazo's database. A long conversation is shortened by Pi's own compaction. Whether it keeps enough over weeks is watched in section 7.
 
