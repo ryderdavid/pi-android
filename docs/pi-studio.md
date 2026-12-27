@@ -502,4 +502,6 @@ Build 99 (0.4.3-studio.77) is on the Fold8 over build 98: the agent has his own 
 
 Build 100 (0.4.3-studio.78, tag `studio-100`) is on the Fold8 over build 99, and `com.pi.remote-daemon.roll79` on 4229 runs `releases/863a6f750f51` (backup `config.before79.json`) with the assistant switched on: he is a Pi session behind his own screen (openspec `run-assistant-on-pi` D12). The app went first, because this daemon refuses what an older app sends to him (409): such an app does not say which agent it means.
 
-To go back to Rakazo behind that screen: rename `assistant.json` to `assistant.off.json` and restart roll79 when no chat is working. Neither the app nor the daemon has to change. Do not restart an older daemon release next to a newer one: all read their port from the same `config.json`.
+Build 101 (0.4.3-studio.79, tag `studio-101`) is on the Fold8 over build 100, and `com.pi.remote-daemon.roll80` on 4230 runs `releases/c6866e688847`: skills, web search and location for the assistant (`run-assistant-on-pi` D15). `chatWebSearch` became `perplexity` after the switch. A daemon before roll80 refuses that value, so going back means restoring `config.before80.json`, not only starting the older release.
+
+To go back to Rakazo behind that screen: rename `assistant.json` to `assistant.off.json` and restart roll80 when no chat is working. Neither the app nor the daemon has to change. Do not restart an older daemon release next to a newer one: all read their port from the same `config.json`.
