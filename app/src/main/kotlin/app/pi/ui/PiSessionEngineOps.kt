@@ -872,6 +872,9 @@ internal fun PiSessionViewModel.attach(engine: PiEngineSession) {
     // 官方渲染组件自己要求重绘（`ui.requestRender()`：动画、定时刷新）→ 清缓存、换一版，卡片重取。
     // 新转写行在 [syncTranscript] 内按 `changedIndices` 增量探测（O(1)），不再每个流式 token 全表扫描。
     probeEntryTypes(_state.value.transcript)
+    // The chat may have been running for long, without this screen's colours. The screen itself sends them only when
+    // an engine comes up, and between two running chats none does.
+    resendExtensionPalette(engine)
     renderInvalidateJob?.cancel()
     renderInvalidateJob = viewModelScope.launch {
         engine.hostEvents.collect { ev ->

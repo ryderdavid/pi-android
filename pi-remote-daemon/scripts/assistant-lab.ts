@@ -21,7 +21,7 @@ if(!existsSync(join(lab,'code/reader/.git')))execFileSync('/usr/bin/git',['init'
 const token=join(lab,'token')
 if(!existsSync(token))writeFileSync(token,randomBytes(32).toString('hex'),{mode:0o600})
 writeFileSync(join(files,'assistant.json'),JSON.stringify({agentDir:join(root,'agent'),desk:join(root,'desk'),name:process.env.ASSISTANT_NAME??'Assistant',
-  screen:join(root,'current/packages/pi-computer/bin/screen.ts')}),{mode:0o600})
+  screen:join(root,'current/packages/pi-computer/bin/screen.ts'),needs:['computer','approvals']}),{mode:0o600})
 const app=await buildServer(schema.parse({port,codeRoot:join(lab,'code'),knowledgeRoot:join(lab,'knowledge'),agentDir:join(lab,'agent'),
   bearerToken:readFileSync(token,'utf8').trim(),agentFiles:files,adoptSessions:false}))
 await app.listen({host:'127.0.0.1',port})
