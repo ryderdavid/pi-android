@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { test } from 'node:test'
 import { readAttention } from '../src/attention.ts'
+import { assistantCards } from '../src/agent-cards.ts'
 import { ownerMessages } from '../src/assistant.ts'
 import { studio } from './studio-harness.ts'
 
@@ -36,6 +37,13 @@ test('nothing gets through while the package for its computer is missing, and th
   const lab=await assistant(t,{extension:'export default () => {}',quick:true} as any)
   await until(()=>readAttention(lab.agentDir).find(i=>i.workspaceId==='assistant'),'told',25_000)
   assert.match(readAttention(lab.agentDir)[0].text,/cannot start: a package it cannot be without did not load: computer/)
+  assert.equal(lab.requests.length,0)
+})
+
+test('a package that refuses to work keeps everything back, and the owner reads why',async t=>{
+  const lab=await assistant(t,{extension:"export default pi => pi.on('session_start', (_e, ctx) => { ctx.ui.setStatus('refused', 'his model cannot be used'); ctx.ui.setStatus('computer', 'own computer') })",quick:true} as any)
+  await until(()=>readAttention(lab.agentDir).find(i=>i.workspaceId==='assistant'),'told',25_000)
+  assert.match(readAttention(lab.agentDir)[0].text,/cannot start: his model cannot be used/)
   assert.equal(lab.requests.length,0)
 })
 
@@ -97,4 +105,12 @@ test('messages are read from a chat file whose last line was cut off',async t=>{
   await writeFile(file,JSON.stringify({type:'message',message:{role:'user',content:[{type:'text',text:'Hi'}],timestamp:5000}})+'\n{"type":"message","message":{"role":"user","con')
   assert.deepEqual(await ownerMessages(file,4000),[{at:5000,text:'Hi'}])
   assert.deepEqual(await ownerMessages(file,6000),[])
+})
+
+test('its text about cards names nothing that it does not have, and every example is one that the app draws',()=>{
+  const text=assistantCards()
+  assert.doesNotMatch(text,/Rakazo|message_user|kept by Pi Studio/)
+  for(const part of ['pi-ui fence','MailReview','BuyCheck','"type":"sources"','never permission','Shortlist'])assert.ok(text.includes(part),part)
+  const cards=[...text.matchAll(/```(?:a2ui|pi-ui)\n(.+)\n```/g)].map(m=>JSON.parse(m[1]))
+  assert.equal(cards.length,3)
 })

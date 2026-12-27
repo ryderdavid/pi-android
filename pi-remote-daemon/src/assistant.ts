@@ -126,6 +126,8 @@ export class Resident {
   private closing=false
   private waiters:(()=>void)[]=[]
   private statuses=new Set<string>()
+  /** One of its packages says that it must not work like this, and why. */
+  private refused:string|null=null
   private waiting:Waiting[]
   /** Frames whose message Pi has taken into the conversation; they go when the turn has settled. */
   private readonly taken=new Set<string>()
@@ -172,7 +174,7 @@ export class Resident {
   /** The owner opens the chat, or asks for it: try again even after giving up. */
   wake(){ if(this.state==='gave_up'){ this.failures=0; this.state='waiting'; this.problem=null }; this.start() }
   private async run(){
-    this.state='starting'; this.begun=Date.now(); this.statuses.clear(); this.taken.clear()
+    this.state='starting'; this.begun=Date.now(); this.statuses.clear(); this.refused=null; this.taken.clear()
     const session=this.session=this.host.create(this.id,this.settings)
     // Until it is ready, what the phone sends waits here.
     session.frozen=[]
@@ -193,6 +195,7 @@ export class Resident {
     const until=async(done:()=>boolean,what:string)=>{
       while(!done()){
         if(session.closed)throw Error(this.problem??'its process ended')
+        if(this.refused)throw Error(this.refused)
         if(Date.now()>deadline)throw Error(what)
         await new Promise(r=>setTimeout(r,25))
       }
@@ -202,6 +205,7 @@ export class Resident {
     await session.request('session.open',{session:{continue:true},trust:true,noTools:'builtin'},Math.max(1000,deadline-Date.now()))
     await until(()=>this.settings.needs.every(n=>this.statuses.has(n)),
       'a package it cannot be without did not load: '+this.settings.needs.join(', '))
+    if(this.refused)throw Error(this.refused)
   }
   private async ready(session:Session){
     await this.handOver(session)
@@ -254,7 +258,7 @@ export class Resident {
     if(this.session)throw Error('Already here')
     clearTimeout(this.timer)
     this.takeOver()
-    this.state='starting'; this.begun=Date.now(); this.statuses.clear(); this.taken.clear()
+    this.state='starting'; this.begun=Date.now(); this.statuses.clear(); this.refused=null; this.taken.clear()
     this.waiting=load(this.file('inbox.json'),z.array(waitingMessage),[])
     const session=this.session=this.host.create(this.id,this.settings)
     session.frozen=[]
@@ -287,7 +291,8 @@ export class Resident {
   /** A frame from the chat's process. */
   hostFrame(frame:Frame){
     const {data}=frame
-    if(frame.t==='evt'&&frame.name==='ui.status'&&typeof data?.key==='string'&&data.text)this.statuses.add(data.key)
+    if(frame.t==='evt'&&frame.name==='ui.status'&&data?.key==='refused'&&data.text)this.refused=say(data.text)
+    else if(frame.t==='evt'&&frame.name==='ui.status'&&typeof data?.key==='string'&&data.text)this.statuses.add(data.key)
     else if(frame.t==='res'&&!frame.ok&&this.waiting.some(w=>w.frame===frame.id))this.keepWaiting(this.waiting.filter(w=>w.frame!==frame.id))
     else if(frame.t==='evt'&&frame.name==='agent'){
       const role=data?.type==='message_end'&&data.message?.role
