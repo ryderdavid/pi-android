@@ -734,7 +734,9 @@ internal fun ChatBody(
     }
 
     // Idea mode (unify-chat-into-idea-mode): the host's `idea` status drives the composer's bulb.
-    val ideaMode = state.ext.ideaMode
+    // The assistant has one manner, which is not for switching.
+    val assistantName = app.pi.studio.agent.AgentStore.summary?.name?.takeIf { state.fresh == null && app.pi.studio.agent.inAssistantChat() }
+    val ideaMode = state.ext.ideaMode.takeIf { assistantName == null }
     var ideaSheet by remember { mutableStateOf(false) }
     val stableOnToggleIdea = remember(session) { { session.setIdeaMode(session.state.value.withFreshChat().ext.ideaMode != true) } }
     val stableOnIdeaInfo = remember { { ideaSheet = true } }
@@ -2038,7 +2040,7 @@ internal fun ChatBody(
                 ChatTopBar(
                     engineLabel = session.engineLabel(state),
                     // Until Pi names the session, the first prompt stands in for "New Chat".
-                    sessionTitle = app.pi.studio.agent.AgentStore.summary?.name?.takeIf { state.fresh == null && app.pi.studio.agent.inAssistantChat() } ?: SessionTitles.header(
+                    sessionTitle = assistantName ?: SessionTitles.header(
                         state.meta.sessionName,
                         if (state.meta.sessionName.isNullOrBlank()) state.transcript.firstNotNullOfOrNull { (it as? UserMessage)?.text } else null,
                     ),
@@ -2661,6 +2663,7 @@ internal fun ChatBody(
                         onHistoryUp = stableOnHistoryUp,
                         onHistoryDown = stableOnHistoryDown,
                         ideaMode = ideaMode,
+                        recipient = assistantName ?: "pi",
                         onToggleIdea = stableOnToggleIdea,
                         onIdeaInfo = stableOnIdeaInfo,
                         transcriptEmpty = emptyTranscript,

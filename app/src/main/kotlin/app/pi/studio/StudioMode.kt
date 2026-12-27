@@ -121,6 +121,8 @@ internal fun StudioWelcomeFolder() {
     val enabled = !busy && state.fresh == null && state.boot == Boot.Ready && !state.streaming
     val link = activeStudio()
     val current = state.fresh?.workspaceId ?: link?.workspace
+    // The assistant's chat has no folder to choose.
+    if (current == app.pi.studio.agent.ASSISTANT_WORKSPACE) return
     val idea = state.ext.ideaMode == true
 
     fun open(workspace: String) {

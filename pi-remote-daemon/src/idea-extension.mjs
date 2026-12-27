@@ -14,7 +14,8 @@ import { basename, isAbsolute, join, resolve } from 'node:path'
 import { Type } from 'typebox'
 import { registerIdeaMode } from '../../app/src/main/assets/pi-extensions/pi-android-bridge/idea.ts'
 import { registerLocationTool } from '../../app/src/main/assets/pi-extensions/pi-android-bridge/location.ts'
-import { baselinePrompt, ideaPrompt } from './idea-prompt.mjs'
+import { baselinePrompt, ideaPrompt, RESEARCH } from './idea-prompt.mjs'
+import { assistantCards } from './agent-cards.ts'
 import { autoIdea } from './idea-auto.ts'
 import { a2uiInstructions } from './a2ui-catalog.ts'
 import { registerA2uiFunctions } from './a2ui-functions.ts'
@@ -107,7 +108,7 @@ export default function idea(pi) {
   registerIdeaMode(pi, {
     defaultOn: inScratch || assistant(),
     auto: autoIdea(process.env.PI_STUDIO_IDEA_CLASSIFIER ?? 'off'),
-    prompt: () => ideaPrompt({ surfaces: surfaceText(), research: true, archive, web: webSetting, scratch: inScratch, projects: inScratch ? projectNames() : null }),
+    prompt: () => assistant() ? assistantCards() + '\n\n' + RESEARCH : ideaPrompt({ surfaces: surfaceText(), research: true, archive, web: webSetting, scratch: inScratch, projects: inScratch ? projectNames() : null }),
     baselinePrompt: () => baselinePrompt({ research: true, archive, web: webSetting, scratch: inScratch, projects: inScratch ? projectNames() : null }),
   })
   registerLocationTool(pi)

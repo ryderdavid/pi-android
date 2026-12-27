@@ -190,6 +190,8 @@ internal fun Composer(
      * Null hides it: the host has no Idea mode.
      */
     ideaMode: Boolean? = null,
+    /** Whom the empty message box names. */
+    recipient: String = "pi",
     onToggleIdea: () -> Unit = {},
     onIdeaInfo: () -> Unit = {},
     transcriptEmpty: Boolean = true,
@@ -245,7 +247,7 @@ internal fun Composer(
                 val placeholder = if (ideaMode == true && transcriptEmpty) {
                     tr("提问、探索、画草图…", "Ask, explore, sketch…")
                 } else {
-                    tr("发消息给 pi…", "Message pi…")
+                    tr("发消息给 $recipient…", "Message $recipient…")
                 }
                 Row(
                     modifier = Modifier
@@ -631,6 +633,8 @@ internal fun Composer(
                             Text(
                                 text = if (ideaMode == true && transcriptEmpty) {
                                     tr("提问、探索、画草图…", "Ask, explore, sketch…")
+                                } else if (recipient != "pi") {
+                                    tr("发消息给 $recipient…", "Message $recipient…")
                                 } else {
                                     tr("发消息给 pi，/ 命令 · @ 文件 · ! 终端", "Message pi · / commands · @ files · ! bash")
                                 },
