@@ -42,11 +42,21 @@ This is not what Pi Durable does. That stores every step; here the model looks a
 | the packages and MCP servers listed for it | every file it reads, writes, edits or searches |
 | approvals, wallet, sending mail | browser, downloads, desktop programs |
 
-`pi-assistant` replaces Pi's shell and file tools with ones that work in the computer. If the computer is not reachable they fail. They never fall back to the Mac. Pi's `grep` always searches locally, so it is replaced as a whole. No variable of the Mac's environment is passed on. Skills the assistant may read are copied in, read only.
+`pi-computer` replaces Pi's shell and file tools with ones that work in the computer. If the computer is not reachable they fail. They never fall back to the Mac. Pi's `grep` always searches locally, so it is replaced as a whole. No variable of the Mac's environment is passed on. Skills the assistant may read are copied in, read only.
 
 A tool on the Mac that fetches web pages could reach the home network. It must refuse private addresses, also after a redirect, or it is left out.
 
 The computer is a container in a small Linux VM. Its image is Rakazo's computer, built by us from the same files: desktop, Chromium, screen server, and the two helpers that control the desktop and read web pages. The licence and the notice are kept, and changed files say so. Firewall rules in the VM block the home network and the Mac. Its home folder is kept, so sign-ins last.
+
+Built and tried on 26 and 27 December 2026 (task 2.1). What was found:
+
+- **It holds.** Every tool, `!`, a redirect, a name that points to a private address and the visible browser were tried against the Mac and the home network. All were refused. With the firewall opened on purpose the same test got through, so it can see a hole.
+- **A gap in Rakazo's rules, closed here.** They block private addresses only. A router also answers on the home's public address when asked from inside. That address is looked up every five minutes and blocked. After it changes there are up to five minutes in which the new one is open.
+- **An extension cannot guard against its own absence.** If it did not load, Pi's built-in tools would work on the Mac. So the daemon starts this chat without built-in tools, and accepts neither a message nor `!` unless the package reports that it is loaded (task 3.1).
+- **A VM that dies leaves commands waiting for ever.** Now noticed after about 40 seconds. The assistant is told that it is not known how far the command got.
+- **A hard power cut can lose files of the last seconds.** An orderly stop keeps everything.
+- **No service is needed for commands and files.** Docker's own socket is enough, readable by the owner's account only. The service below is needed for the screen only.
+- The container does not start by itself: only after the firewall is in place and a check from inside has passed.
 
 Left out from Rakazo: its supervisor for many computers, its database leases and its other providers. For one computer with one screen a small service, `pi-computer`, does the same: start, stop, run a command, files, browser, desktop, screen, and who has control. It listens on the Mac only and needs a token. The assistant's tools and the daemon are its two clients.
 

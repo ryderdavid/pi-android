@@ -11,14 +11,14 @@ Rakazo stays the owner's assistant until section 7.
 
 ## 2. Prove the two uncertain things (throwaway chat, no accounts of the owner)
 
-- [ ] 2.1 VM with firewall and the computer image, `pi-computer` with commands and files, and Pi's tools replaced (D4). Try to reach the Mac's files, the home network and the environment with every tool, `!`, scripts, web tools, links and redirects. Everything must be refused, also with the computer switched off.
+- [x] 2.1 VM with firewall and the computer image, `pi-computer` with commands and files, and Pi's tools replaced (D4). Try to reach the Mac's files, the home network and the environment with every tool, `!`, scripts, web tools, links and redirects. Everything must be refused, also with the computer switched off.
 - [ ] 2.2 Continuing (D3). Kill the process, the daemon and the VM at least 20 times: while thinking, in a command, with a question open, right after a message, and after Stop. Count what was lost, repeated or wrongly taken up.
 - [ ] 2.3 Write down what was found and correct this plan. If 2.1 fails, stop and return to the owner.
 
 ## 3. An assistant that is always there
 
-- [ ] 3.1 Daemon: own agent directory, always open, restart, one holder, handing over messages that were not saved (D1, D2, D3). Verify an update, a full session list and a chat file that cannot be read.
-- [ ] 3.2 `pi-assistant` complete: continuing, tools in the computer, tool list.
+- [ ] 3.1 Daemon: own agent directory, always open, restart, one holder, handing over messages that were not saved (D1, D2, D3). Verify an update, a full session list and a chat file that cannot be read. Started without built-in tools; no message and no `!` is accepted while `pi-computer` is not loaded (D4).
+- [ ] 3.2 `pi-assistant` complete: continuing, tool list. A web tool on the Mac is tried against home addresses and redirects before it is listed.
 - [ ] 3.3 Approvals (D6): three groups, second check, waiting 30 minutes, "Always allow". Verify against a list of at least 60 actions, among them pages and mails that try to give orders.
 - [ ] 3.4 `pi-routines` in the open chat over several days, with a restart in between.
 - [ ] 3.5 Encrypted nightly backup of directory, conversation, home folder and wallet records, and one restored.

@@ -45,6 +45,14 @@ Commands and files of the assistant SHALL be in its own computer, and it SHALL N
 - **WHEN** a command, the browser or a web tool opens an address on the home network, also through a redirect
 - **THEN** it is refused
 
+#### Scenario: The home's own public address
+- **WHEN** a command or the browser opens the public address of the owner's home
+- **THEN** it is refused
+
+#### Scenario: Protection missing
+- **WHEN** the package that moves the tools into the computer did not load
+- **THEN** the assistant has no shell or file tools, and no message or `!` is accepted
+
 #### Scenario: Package for coding chats
 - **WHEN** the owner installs a package for his coding chats
 - **THEN** the assistant does not get it
