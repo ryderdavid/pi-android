@@ -496,4 +496,4 @@ Build 95 (0.4.3-studio.73, target 36) is on the Fold8 over build 94 with its dat
 
 `com.pi.remote-daemon.roll78` on 4228 runs `releases/f9258016f6c9` (backup `config.before78.json`), and build 97 (0.4.3-studio.75) is on the Fold8 over build 96. The assistant moved to it with the same chat. If its conversation cannot be read it does not start, and the phone says why. Export and import work in chats on the Mac (openspec `export-import-mac-chats`).
 
-Build 98 (0.4.3-studio.76) follows build 97; the daemon is unchanged (roll78). A step that ends while its chat is loading no longer stays on "running" (openspec `keep-ended-steps`).
+Build 98 (0.4.3-studio.76) is on the Fold8 over build 97; the daemon is unchanged (roll78). A step that ends while its chat is loading no longer stays on "running" (openspec `keep-ended-steps`).

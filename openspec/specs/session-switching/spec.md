@@ -68,6 +68,10 @@ When the app attaches to a session whose turn is running, it SHALL show the turn
 - **WHEN** the history holds a step that never got a result and a later prompt
 - **THEN** that step is shown as ended without a result, even while a new turn runs
 
+#### Scenario: The command ends while the chat is loading
+- **WHEN** a step ends after the Mac has answered and before its rows are shown
+- **THEN** its card shows the result, not "running"
+
 ### Requirement: A chat reloaded by an extension is redrawn
 When an extension reloads the chat on screen or moves it to another branch, the app SHALL show the messages of the reloaded chat without the owner reopening it, and SHALL keep the text in the composer.
 
