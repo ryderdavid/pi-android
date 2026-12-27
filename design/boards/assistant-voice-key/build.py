@@ -6,6 +6,7 @@ MIC=S('<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="
 UP=S('<path d="m5 12 7-7 7 7M12 19V5"/>')
 CLOUD=S('<path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z"/>')
 SQ=S('<rect x="5" y="5" width="14" height="14" rx="2"/>')
+X=S('<path d="M18 6 6 18M6 6l12 12"/>')
 EXTRA='''
 /* this board */
 :root{--st:0px;--glyph:18px}
@@ -30,7 +31,7 @@ def key(d,state):
     return f'<button class="key {c}" data-id="key" aria-label="Talk">{MIC}</button>'
 def screen(d,state):
     t='light' if state=='light' else 'dark'
-    end=SQ if d=='today' else f'<button class="x" data-id="voice-strip-stop" aria-label="Stop">{SQ}</button>'
+    end=SQ if d=='today' else f'<button class="x" data-id="voice-strip-stop" aria-label="Stop">{X}</button>'
     strip=f'<div class="strip" data-id="voice-strip"><div class="cap2"><img src="../assets/captain-idle.png" alt=""></div><span>Listening…</span>{end}</div>' if state=='listening' else ''
     words='<p>Ask the gym if I can pause instead<em></em></p>' if state=='typed' else '<p class="ph">Message Cpt. Barnacles</p>'
     return f'''<main class="scr {t}" data-id="screen"><div class="feed"><div class="mine">Did anything in the mail need me?</div><p class="said">One thing. Your gym renews on Monday for $240, and cancelling has to be done before then.</p></div>{strip}<div class="cmp {'foc' if state=='typed' else ''}" data-id="composer"><div class="ln has"><button class="mk" data-id="model-mark" aria-label="Thinks with Opus 5.6, in the cloud. Change">{CLOUD}</button>{words}{key(d,state)}</div></div><div class="nav"></div></main>

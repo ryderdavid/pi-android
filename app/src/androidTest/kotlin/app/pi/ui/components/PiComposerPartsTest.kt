@@ -1,11 +1,15 @@
 package app.pi.ui.components
 
 import android.graphics.Bitmap
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +20,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -29,6 +34,7 @@ import app.pi.studio.agent.AgentMessageView
 import app.pi.ui.theme.PiPalette
 import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.PiTypographyProfile
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -88,6 +94,56 @@ class PiComposerPartsTest {
             }
         }
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    /** What another app finds, through the same tree a screen reader gets (openspec quiet-voice-key). */
+    @Test fun otherAppsFindSendAndStopByName() {
+        var ready by mutableStateOf(false); var label by mutableStateOf("Send"); var stop by mutableStateOf(false); var sent = 0
+        rule.setContent {
+            PiTheme(dark = true) {
+                if (stop) PiComposerStopButton("Stop", ringColor = Color.Cyan, onStop = { sent += 10 })
+                else PiComposerSendButton(ready = ready, label = label, onSend = { sent++ })
+            }
+        }
+        val auto = InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun all(n: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> = if (n == null) emptyList() else listOf(n) + (0 until n.childCount).flatMap { all(n.getChild(it)) }
+        fun named(name: String) = all(auto.rootInActiveWindow).filter { it.contentDescription?.toString() == name }
+        fun find(name: String, enabled: Boolean): AccessibilityNodeInfo {
+            rule.waitUntil(5_000) { named(name).singleOrNull()?.isEnabled == enabled }
+            return named(name).single().also { assertEquals("android.widget.Button", it.className) }
+        }
+        find("Send", enabled = false)
+        ready = true
+        assertTrue(find("Send", enabled = true).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        rule.waitUntil(5_000) { sent == 1 }
+        stop = true
+        assertTrue(find("Stop", enabled = true).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        rule.waitUntil(5_000) { sent == 11 }
+        // The picture of the message box in Sessions.
+        stop = false; label = ""
+        rule.waitUntil(5_000) { named("Send").isEmpty() && named("Stop").isEmpty() }
+    }
+
+    /** For looking at: nothing to send, the mic, listening, and Send. */
+    @Test fun theQuietKeyInDarkAndLight() {
+        var dark by mutableStateOf(true)
+        rule.setContent {
+            PiTheme(dark = dark) {
+                Column(Modifier.testTag("keys").width(380.dp).background(PiTheme.palette.pageBg).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val mic: @Composable (Color) -> Unit = { PiIcon(PiIcons.Mic, size = PiIconSize.Control, tint = it) }
+                    PiComposerShell(focused = false, busy = false) { PiComposerField("", {}, "Nothing to send") { PiComposerSendButton(ready = false, label = "Send", onSend = {}) } }
+                    PiComposerShell(focused = false, busy = false) { PiComposerField("", {}, "Mic") { PiComposerSendButton(ready = true, quiet = true, label = "Talk", onSend = {}, modifier = Modifier.testTag("mic"), glyph = mic) } }
+                    PiComposerShell(focused = false, busy = false) { PiComposerField("", {}, "Listening") { PiComposerSendButton(ready = true, label = "Done speaking", onSend = {}, glyph = { PiStopSquareGlyph(it) }) } }
+                    PiComposerShell(focused = false, busy = true) { PiComposerField("", {}, "Working") { PiComposerStopButton("Stop", ringColor = PiTheme.palette.accent, onStop = {}) } }
+                    PiComposerShell(focused = true, busy = false) { PiComposerField("Text", {}, "") { PiComposerSendButton(ready = true, label = "Send", onSend = {}) } }
+                }
+            }
+        }
+        for (d in listOf(true, false)) {
+            dark = d; rule.waitForIdle()
+            rule.onNodeWithTag("mic").assertIsEnabled()
+            save(rule.onNodeWithTag("keys").captureToImage().asAndroidBitmap(), if (d) "keys-dark" else "keys-light")
+        }
     }
 
     @Test fun aBubbleHasTheSameSpaceAboveAndBelowItsText() {

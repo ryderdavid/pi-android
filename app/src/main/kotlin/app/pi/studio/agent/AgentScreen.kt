@@ -455,9 +455,9 @@ private fun MessageBox(name: String, view: AgentView?, reachable: Boolean, model
                 val talk = view?.onPi == true && StudioVoice.available
                 if (talk && draft.isBlank() && (!stoppable || StudioVoice.state == VoiceState.Listening)) VoiceTalkButton(voice)
                 else if (stoppable && draft.isBlank()) PiComposerStopButton(stop, ringColor = PiTheme.palette.accent, onStop = AgentStore::stop,
-                    modifier = Modifier.testTag("agent-stop").semantics { contentDescription = stop }, enabled = view?.stopping != true)
+                    modifier = Modifier.testTag("agent-stop"), enabled = view?.stopping != true)
                 else PiComposerSendButton(ready = draft.isNotBlank(), label = send, onSend = { AgentStore.send(); onSent() },
-                    modifier = Modifier.testTag("agent-send").semantics { contentDescription = send })
+                    modifier = Modifier.testTag("agent-send"))
             }
         }
     }

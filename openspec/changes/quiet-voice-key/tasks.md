@@ -1,0 +1,4 @@
+- [x] 1.1 `piQuietDisc`, `quiet`, and the names in the shared buttons
+- [x] 1.2 Mic and voice strip
+- [x] 1.3 Device test for names and disabled state, a look in dark and light, unit tests and guards
+- [ ] 1.4 Release, when the owner asks for it

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -64,6 +63,7 @@ import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiStopSquareGlyph
 import app.pi.ui.components.piClickable
+import app.pi.ui.components.piQuietDisc
 import app.pi.ui.components.piSurface
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
@@ -145,7 +145,10 @@ internal fun VoiceStrip(view: AgentView?, messages: List<AgentMessage>, notice: 
         }
         Text(words, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style = PiTheme.text.meta.copy(fontWeight = FontWeight.Medium),
             color = palette.text, maxLines = if (quiet) 3 else 1, overflow = TextOverflow.Ellipsis)
-        PiIcon(if (quiet) PiIcons.Close else PiIcons.Stop, size = PiIconSize.Inline, tint = palette.accent)
+        // A cross drops what was said; the square in the message box means it is finished. The whole strip takes the tap.
+        Box(Modifier.size(32.dp).piQuietDisc(), contentAlignment = Alignment.Center) {
+            PiIcon(PiIcons.Close, size = PiIconSize.Inline, tint = palette.accent)
+        }
     }
 }
 
@@ -211,7 +214,7 @@ internal fun VoiceTalkButton(notice: VoiceNotice) {
             else { asked = mayAsk(); ask.launch(Manifest.permission.RECORD_AUDIO) }
         },
         modifier = Modifier.testTag("voice-talk"),
-        tone = if (listening) PiTheme.palette.accent else MaterialTheme.colorScheme.surfaceContainerHighest,
-        glyph = { if (listening) PiStopSquareGlyph(it) else PiIcon(PiIcons.Mic, size = PiIconSize.Control, tint = it, contentDescription = tr("说话", "Talk")) },
+        quiet = !listening,
+        glyph = { if (listening) PiStopSquareGlyph(it) else PiIcon(PiIcons.Mic, size = PiIconSize.Control, tint = it) },
     )
 }

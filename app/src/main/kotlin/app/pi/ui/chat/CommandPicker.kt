@@ -87,7 +87,7 @@ internal fun ColumnScope.CommandPicker(commands: List<PiSlashCommand>, onPick: (
             leading = { PiIconSquareButton(PiIcons.Close, tr("关闭命令", "Close commands"), onClose, size = PiSpacing.composerSendSize) },
         ) {
             val label = closest?.let { tr("选择 ${it.invocation}", "Choose ${it.invocation}") } ?: tr("选择命令", "Choose a command")
-            PiComposerSendButton(ready = closest != null, label = label, onSend = take, modifier = Modifier.testTag("command-take").semantics { contentDescription = label })
+            PiComposerSendButton(ready = closest != null, label = label, onSend = take, modifier = Modifier.testTag("command-take"))
         }
     }
 }

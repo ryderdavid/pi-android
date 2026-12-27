@@ -249,8 +249,8 @@ private fun MessageBox(side: SideChatStore) {
     PiComposerShell(focused = focused, busy = running, modifier = Modifier.padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, top = 4.dp, bottom = 12.dp)) {
         PiComposerField(side.draft, { side.draft = it }, hint, Modifier.testTag("side-input").semantics { contentDescription = hint }, onFocus = { focused = it }) {
             val stop = tr("停止", "Stop"); val send = tr("发送", "Send")
-            if (running) PiComposerStopButton(stop, ringColor = PiTheme.palette.accent, onStop = side::stop, modifier = Modifier.semantics { contentDescription = stop })
-            else PiComposerSendButton(ready = side.draft.isNotBlank() && !side.asking, label = send, onSend = side::sendDraft, modifier = Modifier.testTag("side-send").semantics { contentDescription = send })
+            if (running) PiComposerStopButton(stop, ringColor = PiTheme.palette.accent, onStop = side::stop)
+            else PiComposerSendButton(ready = side.draft.isNotBlank() && !side.asking, label = send, onSend = side::sendDraft, modifier = Modifier.testTag("side-send"))
         }
     }
 }

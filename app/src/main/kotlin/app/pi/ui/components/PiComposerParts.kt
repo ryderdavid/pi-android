@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
@@ -56,6 +57,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -222,7 +225,23 @@ internal fun Modifier.piComposerCrown(focused: Boolean, tone: Color? = null, rea
     }
 }
 
-/** The round Send button. [ready]: there is something to send. */
+/** The flat disc under a round button that is there but not lit, such as Send with nothing to send. */
+@Composable
+internal fun Modifier.piQuietDisc(fill: Color = quietFill(PiTheme.isDark)): Modifier {
+    val isDark = PiTheme.isDark
+    val rim = remember(isDark) {
+        val edge = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.10f)
+        Brush.verticalGradient(listOf(edge, edge.copy(alpha = edge.alpha * 0.5f)))
+    }
+    return clip(CircleShape).background(fill).border(0.65.dp, rim, CircleShape)
+}
+
+private fun quietFill(isDark: Boolean) = if (isDark) Color.White.copy(alpha = 0.065f) else Color.Black.copy(alpha = 0.055f)
+
+/** What a screen reader, or another app that looks for the button, finds it by. A picture of the box has no name. */
+private fun Modifier.named(label: String) = if (label.isEmpty()) this else semantics { contentDescription = label }
+
+/** The round Send button. [ready]: there is something to send. [quiet]: it can be pressed, but is not lit. */
 @Composable
 internal fun PiComposerSendButton(
     ready: Boolean,
@@ -230,10 +249,12 @@ internal fun PiComposerSendButton(
     onSend: () -> Unit,
     modifier: Modifier = Modifier,
     tone: Color = PiTheme.palette.accent,
+    quiet: Boolean = false,
     glyph: @Composable (Color) -> Unit = { PiSendArrowGlyph(it) },
 ) {
     val palette = PiTheme.palette
     val isDark = PiTheme.isDark
+    val lit = ready && !quiet
     val view = LocalView.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -247,22 +268,16 @@ internal fun PiComposerSendButton(
         label = "sendScale",
     )
     val fill by animateColorAsState(
-        targetValue = if (ready) tone else if (isDark) Color.White.copy(alpha = 0.065f) else Color.Black.copy(alpha = 0.055f),
+        targetValue = if (lit) tone else quietFill(isDark),
         animationSpec = PiMotion.quick(),
         label = "sendBtnBg",
     )
-    val idleRim = remember(isDark) {
-        val rim = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.10f)
-        Brush.verticalGradient(listOf(rim, rim.copy(alpha = rim.alpha * 0.5f)))
-    }
     Box(
         modifier = modifier
             .size(PiSpacing.composerSendSize)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .then(
-                if (ready) Modifier.piAccentOrb(fill)
-                else Modifier.clip(CircleShape).background(fill).border(0.65.dp, idleRim, CircleShape),
-            )
+            .then(if (lit) Modifier.piAccentOrb(fill) else Modifier.piQuietDisc(fill))
+            .named(label)
             .clickable(
                 interactionSource = interaction,
                 indication = LocalIndication.current,
@@ -275,7 +290,7 @@ internal fun PiComposerSendButton(
                 },
             ),
         contentAlignment = Alignment.Center,
-    ) { glyph(if (ready) palette.contrastOn(tone) else palette.muted.copy(alpha = 0.54f)) }
+    ) { glyph(if (lit) palette.contrastOn(tone) else if (ready) palette.muted else palette.muted.copy(alpha = 0.54f)) }
 }
 
 /** The round Stop button, with a ring that turns in [ringColor] while there is work. */
@@ -301,6 +316,7 @@ internal fun PiComposerStopButton(
             .size(PiSpacing.composerSendSize)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(CircleShape)
+            .named(label)
             .clickable(
                 interactionSource = interaction,
                 indication = LocalIndication.current,
@@ -315,7 +331,9 @@ internal fun PiComposerStopButton(
         contentAlignment = Alignment.Center,
     ) {
         PiSpinner(size = PiSpacing.composerSendSize, strokeWidth = 1.5.dp, color = ringColor.copy(alpha = 0.72f))
-        Box(Modifier.size(32.dp).clip(CircleShape).background(palette.text), contentAlignment = Alignment.Center) {
+        // Drawn, not clipped: a shape in here is a node of its own to Android, which then splits the name from the button.
+        val disc = palette.text
+        Box(Modifier.size(32.dp).drawBehind { drawCircle(disc) }, contentAlignment = Alignment.Center) {
             PiStopSquareGlyph(color = palette.pageBg)
         }
     }
