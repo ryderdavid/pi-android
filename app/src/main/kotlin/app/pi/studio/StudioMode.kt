@@ -72,7 +72,6 @@ internal fun studioScratch(): Boolean = activeStudio()?.workspace == SCRATCH_WOR
 /** A workspace as the owner reads it: "Scratch", or the project's folder. */
 internal fun projectLabel(workspace: String): String =
     if (workspace == SCRATCH_WORKSPACE) tr("Scratch 草稿区", "Scratch")
-    else if (workspace == app.pi.studio.agent.ASSISTANT_WORKSPACE) tr("助手", "Assistant")
     else workspace.removePrefix("repo:").removePrefix("worktree:").replace(":", " / ")
 
 /** The header line for a conversation in [workspace] on the computer. */
@@ -121,8 +120,6 @@ internal fun StudioWelcomeFolder() {
     val enabled = !busy && state.fresh == null && state.boot == Boot.Ready && !state.streaming
     val link = activeStudio()
     val current = state.fresh?.workspaceId ?: link?.workspace
-    // The assistant's chat has no folder to choose.
-    if (current == app.pi.studio.agent.ASSISTANT_WORKSPACE) return
     val idea = state.ext.ideaMode == true
 
     fun open(workspace: String) {

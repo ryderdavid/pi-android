@@ -95,8 +95,6 @@ internal fun ChatTopBar(
     onOpenSessions: () -> Unit,
     onOpenWorkspace: () -> Unit,
     onOpenTerminal: () -> Unit,
-    /** The assistant's chat: his screen takes the terminal's place, which would be one on the Mac. */
-    onOpenScreen: (() -> Unit)? = null,
     onToggleSearch: (clearOnClose: Boolean) -> Unit,
     onJumpQuestion: (forward: Boolean) -> Unit,
     onToggleTools: () -> Unit,
@@ -217,14 +215,7 @@ internal fun ChatTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(1.dp),
             ) {
-                if (onOpenScreen != null) FloatingCapsuleIcon(
-                    onClick = {
-                        hideIme()
-                        onOpenScreen()
-                    },
-                    contentDescription = tr("打开他的画面", "Open his screen"),
-                    icon = PiIcons.Monitor,
-                ) else Box {
+                Box {
                     FloatingCapsuleAction(
                         onClick = {
                             hideIme()

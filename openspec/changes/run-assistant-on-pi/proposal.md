@@ -42,6 +42,6 @@ What standard Pi lacks for this is known and limited: a chat that is always open
 
 - `~/Code/pi-studio-extensions` (private): new packages `pi-assistant` (continuing, approvals), `pi-computer` (computer, tools in it, browser, screen) and `pi-wallet` (purchases). `pi-outbox` gets a sender. The work there gets its own change in that repository, which points here.
 - Daemon: keeps the assistant's chat open and passes on its screen. The Rakazo connection leaves at the end.
-- App: the agent's place in the app opens this Pi chat, with the character and the live screen. For talking it needs the microphone permission.
+- App: he keeps his own screen, character and page exactly as they were. The daemon feeds them from this Pi chat instead of from Rakazo. Coding chats and their list do not change. For talking it needs the microphone permission.
 - On the Mac: one Linux VM on the fast drive, which takes the place of Rakazo's.
 - `add-agent-connectors` and `offer-hermes-agent` are not needed for this. Both stay paused until the owner closes them.

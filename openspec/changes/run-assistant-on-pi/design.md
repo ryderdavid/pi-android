@@ -141,8 +141,31 @@ Built: the requests to Link are our own, after its published library. The key is
 ### D11. Memory
 The read-only notes tool moves as it is. A small tool, `remember`, saves a new fact to a file on the Mac. The nightly job that files such facts reads that file instead of Rakazo's database. A long conversation is shortened by Pi's own compaction. Whether it keeps enough over weeks is watched in section 7.
 
-### D12. In the app
-The agent's place in Sessions, the character and its page stay. A tap opens the Pi chat. Its text about cards is no longer needed, because Pi chats bring their own.
+### D12. In the app: the same screen, another engine
+The assistant keeps the screen he had with Rakazo: the character and his plate, the conversation, his page, the plain message box, the strip with his live screen. He is replaced in place. The first build opened him on the coding chat's screen; the owner rejected that on 27 December 2026, and it is taken out.
+
+**The daemon feeds the screen.** `AgentScreen` knows only the daemon's `/api/v1/agent*` calls and one socket. `agent-link.ts` answers them from Rakazo. A second source, `assistant-link.ts`, answers the same calls from the resident Pi session. Which one is used is decided by whether `assistant.json` exists. The phone is not told that he is a Pi chat (`summary.chat` is no longer sent), so an app from before this change shows the same screen as well.
+
+**Coding chats are left alone.** His chat is never attached as a coding session, so the list of sessions is always made with the owner's own agent directory. His chat is not listed there, his questions and answers do not appear as items of a coding chat, and the hooks in the coding chat's screen are removed.
+
+| The screen needs | From Pi |
+|---|---|
+| messages, older pages | the branch of the session file (`session.entries`), read again after every message. `seq` is the place in the branch. Streaming only says what is being written |
+| his cards and the answers to them | the same text rules as with Rakazo (`mendCards`, `answerText`, `readAnswer`) |
+| what he is doing | the running tool, in words |
+| a question or an approval | the dialog the session waits for. `ui.confirm` is an approval, `ui.select` a question with its own options. An answer goes to that dialog only, once; a late one changes nothing and says so. What was decided is kept, so the card stays in the conversation |
+| help on his screen | `ask_for_help`, answered with giving the screen back |
+| sending | under the phone's name for the message. It is written to the resident's inbox before Pi gets it, and a repeat under the same name is not sent again, also after a restart |
+| stop, clear | `chat.stop` with the queue emptied, `session.new` |
+| unread, notification | the attention record of his chat, as the summary's own wish |
+| his page | his routines, notes and approvals setting. A row without a source is left out, never shown as empty |
+| lines a package says (`ui.notify`) | a line in the conversation until the daemon restarts |
+
+**The app changes little.** Talk and Listen move to his message box and his answers. Texts and buttons that name Rakazo are shown only when Rakazo is behind him. A phone that still has his chat attached from build 96 to 98 goes to the owner's last coding chat.
+
+Component inventory: `AgentScreen`, `AgentPagePanel`, `AgentMessages`, `AgentLiveStrip`, `AgentComputerLayer`, `VoiceStrip`, `VoiceTalkButton`. Nothing new is drawn.
+
+**Going back** to Rakazo is moving `assistant.json` away and restarting the live daemon. An older daemon release cannot be restarted next to a newer one, because all read the port from one file.
 
 ### D13. Voice
 The owner has an ElevenLabs account and wants to use it here. Two things, both started by him:

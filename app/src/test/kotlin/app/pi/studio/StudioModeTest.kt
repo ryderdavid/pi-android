@@ -30,4 +30,11 @@ class StudioModeTest {
         assertEquals("reader", projectLabel("repo:reader"))
         assertEquals("reader / add-search", projectLabel("worktree:reader:add-search"))
     }
+
+    /** Builds 96 to 98 saved the agent's chat as the start; without it on the Mac the app could not connect. */
+    @Test fun aSavedChatOfTheAgentStartsInScratch() {
+        assertEquals(SCRATCH_WORKSPACE, startWorkspace("assistant"))
+        assertEquals(SCRATCH_WORKSPACE, startWorkspace(""))
+        for (kept in listOf(SCRATCH_WORKSPACE, "repo:demo", "worktree:demo:branch")) assertEquals(kept, startWorkspace(kept))
+    }
 }

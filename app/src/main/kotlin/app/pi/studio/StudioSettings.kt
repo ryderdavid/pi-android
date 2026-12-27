@@ -42,6 +42,9 @@ internal fun migrateStudioFlags(paired: Boolean, remote: Boolean, shell: Boolean
 
 internal fun isCodeWorkspace(workspace: String) = workspace.startsWith("repo:") || workspace.startsWith("worktree:")
 
+/** Builds 96 to 98 could save the agent's own chat as the place to start. It is no place to work in: Scratch is. */
+internal fun startWorkspace(saved: String) = if (saved == SCRATCH_WORKSPACE || isCodeWorkspace(saved)) saved else SCRATCH_WORKSPACE
+
 /** Plain flags only are read on the UI thread; [load] and [selectRemote] decrypt and must run on IO. */
 class StudioSettings(context: Context) {
     private val prefs=context.applicationContext.getSharedPreferences("studio.v1",Context.MODE_PRIVATE)
@@ -122,7 +125,11 @@ class StudioSettings(context: Context) {
         val saved = StudioProfile(data.getString("origin"),data.getString("secret"),data.getString("workspace"))
         if (isCodeWorkspace(saved.workspace) && lastCodeWorkspace == null)
             prefs.edit().putString("lastCode",saved.workspace).apply()
-        if (!prefs.getBoolean("adoptChat",false)) return saved
+        if (!prefs.getBoolean("adoptChat",false)) {
+            val start = startWorkspace(saved.workspace)
+            if (start == saved.workspace) return saved
+            return StudioProfile(saved.endpoint,saved.token,start).also(::selectRemote)
+        }
         if (saved.workspace == SCRATCH_WORKSPACE) {
             check(prefs.edit().remove("adoptChat").commit())
             return saved

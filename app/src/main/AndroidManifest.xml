@@ -17,8 +17,6 @@
 
     <!-- Long turns and hardware video exports must survive the screen going off. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Talking with the assistant (openspec run-assistant-on-pi D13). Asked for on the first press of Talk. -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -56,7 +54,6 @@
     </queries>
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
         android:name=".PiApplication"

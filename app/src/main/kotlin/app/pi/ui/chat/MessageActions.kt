@@ -216,16 +216,6 @@ private fun MessageActionSheet(
                         }
                     }
 
-                    val listen = app.pi.studio.voice.listenAction(item, text)
-                    if (listen != null) {
-                        val listenCardBg = app.pi.ui.components.PiSheetChromeMetrics.sheetCardBg
-                        PiCardGroup {
-                            item(key = "listen", containerColor = listenCardBg, contentPadding = PaddingValues(0.dp)) {
-                                MessageSheetRow(icon = listen.icon, label = listen.label) { listen.run(); onDismiss() }
-                            }
-                        }
-                    }
-
                     if (actions != null && item != null && !actions.streaming) {
                         val sheetCardBg = app.pi.ui.components.PiSheetChromeMetrics.sheetCardBg
                         PiCardGroup {

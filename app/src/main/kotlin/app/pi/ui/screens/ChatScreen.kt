@@ -734,9 +734,7 @@ internal fun ChatBody(
     }
 
     // Idea mode (unify-chat-into-idea-mode): the host's `idea` status drives the composer's bulb.
-    // The assistant has one manner, which is not for switching.
-    val assistantName = app.pi.studio.agent.AgentStore.summary?.name?.takeIf { state.fresh == null && app.pi.studio.agent.inAssistantChat() }
-    val ideaMode = state.ext.ideaMode.takeIf { assistantName == null }
+    val ideaMode = state.ext.ideaMode
     var ideaSheet by remember { mutableStateOf(false) }
     val stableOnToggleIdea = remember(session) { { session.setIdeaMode(session.state.value.withFreshChat().ext.ideaMode != true) } }
     val stableOnIdeaInfo = remember { { ideaSheet = true } }
@@ -2040,7 +2038,7 @@ internal fun ChatBody(
                 ChatTopBar(
                     engineLabel = session.engineLabel(state),
                     // Until Pi names the session, the first prompt stands in for "New Chat".
-                    sessionTitle = assistantName ?: SessionTitles.header(
+                    sessionTitle = SessionTitles.header(
                         state.meta.sessionName,
                         if (state.meta.sessionName.isNullOrBlank()) state.transcript.firstNotNullOfOrNull { (it as? UserMessage)?.text } else null,
                     ),
@@ -2055,7 +2053,6 @@ internal fun ChatBody(
                     onOpenSessions = onOpenSessions,
                     onOpenWorkspace = onOpenWorkspace,
                     onOpenTerminal = stableOnOpenTerminal,
-                    onOpenScreen = remember { { app.pi.studio.agent.AssistantDesk.open = true } }.takeIf { app.pi.studio.agent.inAssistantChat() && app.pi.studio.agent.AgentStore.summary?.screen == true },
                     onToggleSearch = stableOnToggleSearch,
                     onJumpQuestion = stableOnJumpQuestion,
                     onToggleTools = stableOnToggleTools,
@@ -2247,8 +2244,6 @@ internal fun ChatBody(
                 }
                 // The collapsed live bench on a wide screen, and the narrow screen's sheet (openspec add-live-bench D10).
                 app.pi.studio.bench.LiveBenchStrip(session, typing = imeVisible)
-                app.pi.studio.agent.AssistantLiveStrip(session, typing = imeVisible)
-                app.pi.studio.voice.VoiceStrip(session)
                 ChatDockStatusAndWidgets(
                     state = state,
                     session = session,
@@ -2509,7 +2504,6 @@ internal fun ChatBody(
                     }
                     val stableOnStop = remember(session) {
                         {
-                            app.pi.studio.voice.StudioVoice.stop()
                             session.stop { restored ->
                                 historyIndex = -1
                                 setDraftWithCursor(mergeRestoredQueue(restored, latestDraftRef.value))
@@ -2665,7 +2659,6 @@ internal fun ChatBody(
                         onHistoryUp = stableOnHistoryUp,
                         onHistoryDown = stableOnHistoryDown,
                         ideaMode = ideaMode,
-                        recipient = assistantName ?: "pi",
                         onToggleIdea = stableOnToggleIdea,
                         onIdeaInfo = stableOnIdeaInfo,
                         transcriptEmpty = emptyTranscript,
@@ -2675,8 +2668,6 @@ internal fun ChatBody(
                         onExpand = stableOnExpandComposer,
                         sideChat = if (session.sideChat.available) session.sideChat.lit else null,
                         onOpenSide = stableOnOpenSide,
-                        talk = app.pi.studio.voice.voiceTalkButton(session, { latestDraftRef.value }, { setDraftWithCursor(it) },
-                            send = { if (session.state.value.streaming) stableOnSteer() else stableOnSend() }),
                     )
                     }
                 }

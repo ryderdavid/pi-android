@@ -190,8 +190,6 @@ internal fun Composer(
      * Null hides it: the host has no Idea mode.
      */
     ideaMode: Boolean? = null,
-    /** Whom the empty message box names. */
-    recipient: String = "pi",
     onToggleIdea: () -> Unit = {},
     onIdeaInfo: () -> Unit = {},
     transcriptEmpty: Boolean = true,
@@ -207,8 +205,6 @@ internal fun Composer(
     /** The `/btw` pill (openspec btw-side-chat): null hides it, true lights it. */
     sideChat: Boolean? = null,
     onOpenSide: () -> Unit = {},
-    /** Takes the Send button's place while there is nothing to send (openspec run-assistant-on-pi D13). */
-    talk: (@Composable () -> Unit)? = null,
 ) {
     val palette = PiTheme.palette
     val haptic = LocalHapticFeedback.current
@@ -249,7 +245,7 @@ internal fun Composer(
                 val placeholder = if (ideaMode == true && transcriptEmpty) {
                     tr("提问、探索、画草图…", "Ask, explore, sketch…")
                 } else {
-                    tr("发消息给 $recipient…", "Message $recipient…")
+                    tr("发消息给 pi…", "Message pi…")
                 }
                 Row(
                     modifier = Modifier
@@ -635,8 +631,6 @@ internal fun Composer(
                             Text(
                                 text = if (ideaMode == true && transcriptEmpty) {
                                     tr("提问、探索、画草图…", "Ask, explore, sketch…")
-                                } else if (recipient != "pi") {
-                                    tr("发消息给 $recipient…", "Message $recipient…")
                                 } else {
                                     tr("发消息给 pi，/ 命令 · @ 文件 · ! 终端", "Message pi · / commands · @ files · ! bash")
                                 },
@@ -798,8 +792,6 @@ internal fun Composer(
                     ringColor = palette.thinking(thinkingLevel),
                     onStop = onStop,
                 )
-            } else if (talk != null && !canClear) {
-                talk()
             } else {
                 val bashCommandText = remember(draft, isBash) {
                     if (!isBash) "" else draft.trimStart().let { t ->
