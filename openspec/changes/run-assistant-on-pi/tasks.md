@@ -32,7 +32,7 @@ Rakazo stays the owner's assistant until task 7.4 is complete.
 
 ## 5. Mail, logins and memory
 
-- [x] 5.1 Mail tools without sending; the outbox sender (D7). Verify against a test mailbox, with a cut in the middle. Done against an invented mail server, killed at every step of sending. No real mailbox was used, and sending is off until 5.2 is done.
+- [x] 5.1 Mail tools without sending; the outbox sender (D7). Verify against a test mailbox, with a cut in the middle. Done against an invented mail server, killed at every step of sending. No real mailbox was used, and sending is off until 5.2 is done. Reading is off too: it needs a mail token of its own, which only the owner can make.
 - [ ] 5.2 Check that no credential the assistant can read is able to send; the owner moves those that are. Checked: one entry that can send was found. It is blocked for the assistant by title. The owner has to move it.
 - [x] 5.3 `fill_login` and one-time codes (D8). Verify on local test pages, also with a wrong site. Done in the real browser of the assistant's computer against local pages.
 - [ ] 5.4 Notes tool, `remember`, and the nightly job with its new source (D11). The tools are done and in use. The nightly job still reads Rakazo's database; it changes with the switch (7.4).
@@ -41,7 +41,7 @@ Rakazo stays the owner's assistant until task 7.4 is complete.
 
 - [x] 6.1 `pi-wallet`: connect, ask, state, card into the page, records, optional limit (off by default), hiding (D9). Verify against a fake Link and a local shop, with a cut at every step. Done; 107 cuts, never two orders. The real Link was not used.
 - [x] 6.2 Recognizing the pay button, one yes, higher total, other currency, unreadable total, a card the shop has. Done; a purchase and a price that rose also on the A35.
-- [x] 6.3 Subscriptions, from the owner's own tool, with the cards kept by `pi-wallet`. Done in tests only, not tried on a phone.
+- [x] 6.3 Subscriptions, from the owner's own tool, with the cards kept by `pi-wallet`. Done. Also in the app on an emulator against the invented Link: asked, approved, one order, a second payment held back by a question and refused, and `/wallet end` cancelled the card.
 
 ## 7. In the app, and the switch (each step on the owner's devices after his yes)
 
@@ -55,5 +55,5 @@ Rakazo stays the owner's assistant until task 7.4 is complete.
 
 ## 8. Voice (after the switch)
 
-- [ ] 8.1 Daemon: key from the password manager, reading aloud as it arrives, understanding speech, a monthly limit on use (D13). Verify against a fake ElevenLabs, then with the owner's account after his yes. Tested so far: `test/voice.test.ts` against a fake ElevenLabs and a fake 1Password Connect; nothing with the real services. The real account was used on 27 December 2026: a sentence was read aloud (0.36 s to the first sound) and one recorded sentence was understood. The monthly limit was tried against the invented service only.
-- [ ] 8.2 App: Listen and Talk. Verify on the A35 with a call coming in, headphones, a lost connection, the screen off and the microphone refused. Tested so far: the rules (`VoiceTalkTest`) and the requests (`StudioVoiceTest`) on the JVM; no sound, microphone, permission or layout on a phone. Speaking over him does not stop him yet, only a tap or Talk does. Tried on the A35: Listen, Talk and stopping by a tap. Open: a person speaking into the phone, a call coming in, headphones.
+- [x] 8.1 Daemon: key from the password manager, reading aloud as it arrives, understanding speech, a monthly limit on use (D13). Verify against a fake ElevenLabs, then with the owner's account after his yes. Tested so far: `test/voice.test.ts` against a fake ElevenLabs and a fake 1Password Connect; nothing with the real services. The real account was used on 27 December 2026: a sentence was read aloud (0.36 s to the first sound) and one recorded sentence was understood. The monthly limit was tried against the invented service, in the app as well: nothing more is sent, and the phone says so.
+- [ ] 8.2 App: Listen and Talk. Verify on the A35 with a call coming in, headphones, a lost connection, the screen off and the microphone refused. Tested so far: the rules (`VoiceTalkTest`) and the requests (`StudioVoiceTest`) on the JVM; no sound, microphone, permission or layout on a phone. Speaking over him does not stop him yet, only a tap or Talk does. Tried on the A35: Listen, Talk and stopping by a tap. The microphone refused three times on the A35: explained, and the rest works. On an emulator, because the A35 has no mobile service and was locked: a call while he reads and while it listens, a call that is answered, a timer of another app, the headphones pulled out (the signal only), the screen off, a broken and a silent line. Each stops the voice and lets go of the microphone; afterwards it works again. Open: a person speaking into a phone, and real headphones.
