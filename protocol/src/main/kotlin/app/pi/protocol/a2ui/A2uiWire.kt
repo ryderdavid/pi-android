@@ -50,8 +50,30 @@ object A2uiWire {
                 else -> normalizeElement(value)
             }
         }
+        mendActions(out)
         return JsonObject(out)
     }
+
+    /**
+     * The model sometimes groups a card's actions, `"watch":{"start":…,"decline":…}`, where the card reads `start` and
+     * `decline` on itself (pia-8zm). They are lifted, for the cards that are taught action by action only. An action that
+     * is not there at all stays away: its button is then left out on purpose. `mail.act` is the exception, because a
+     * mail card without it has nothing to tap; the daemon adds it for Rakazo in the same way.
+     */
+    private fun mendActions(part: MutableMap<String, JsonElement>) {
+        val card = (part["component"] as? JsonPrimitive)?.contentOrNull?.let(PiChatCatalog::spec) ?: return
+        if (card.phase != EVERYDAY) return
+        for (action in card.actions) {
+            val (group, name) = action.split('.')
+            if ((part[name] as? JsonObject)?.isAction() == true) continue
+            val inside = (part[group] as? JsonObject)?.get(name)
+            if (inside == null && action != "mail.act") continue
+            part[name] = (inside as? JsonObject)?.takeIf { it.isAction() }
+                ?: JsonObject(mapOf("event" to JsonObject(mapOf("name" to JsonPrimitive(action), "context" to JsonObject(emptyMap())))))
+        }
+    }
+
+    private fun JsonObject.isAction() = "event" in this || "functionCall" in this
 
     private fun normalizeElement(element: JsonElement): JsonElement = when (element) {
         is JsonObject -> normalize(element)
@@ -136,4 +158,7 @@ object A2uiWire {
     }
 
     private const val MAX_REASON = 240
+
+    /** [PiChatCatalog.Spec.phase] of the agent's everyday cards. */
+    private const val EVERYDAY = 5
 }

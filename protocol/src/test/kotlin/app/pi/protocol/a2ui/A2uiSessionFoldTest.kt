@@ -38,6 +38,23 @@ class A2uiSessionFoldTest {
         assertEquals("Card", msg.components.single().component)
     }
 
+    private fun part(json: String) = ((A2uiWire.parse("""{"version":"1.0","updateComponents":{"surfaceId":"s","components":[$json]}}""") as A2uiWire.Line.Message)
+        .message as UpdateComponentsMessage).components.single().properties
+    private fun name(action: Any?) = (action as JsonObject)["event"]!!.jsonObject["name"]!!.jsonPrimitive.content
+
+    @Test fun `actions that a card has in a group are lifted, and nothing else is made up`() {
+        val watch = part("""{"id":"root","component":"Watch","title":"Rates","watch":{"start":{"event":{"name":"watch.start","context":{"a":1}}},"decline":{}}}""")
+        assertEquals("watch.start", name(watch["start"]))
+        assertEquals("""{"a":1}""", watch["start"]!!.jsonObject["event"]!!.jsonObject["context"].toString())
+        assertEquals("watch.decline", name(watch["decline"]))
+        assertFalse("a button that was left out stays out", "stop" in watch)
+        // What is right already, and a part whose own words happen to be the same, stay as they are.
+        val right = """{"id":"root","component":"Watch","start":{"event":{"name":"mine"}},"watch":{"start":{"event":{"name":"other"}}}}"""
+        assertEquals("mine", name(part(right)["start"]))
+        assertFalse("act" in part("""{"id":"root","component":"Text","text":"x"}"""))
+        assertEquals("mail.act", name(part("""{"id":"root","component":"MailReview","items":[]}""")["act"]))
+    }
+
     @Test fun `missing version is malformed`() {
         assertTrue(A2uiWire.parse("""{"createSurface":{"surfaceId":"x"}}""") is A2uiWire.Line.Malformed)
         assertTrue(A2uiWire.parse("not json") is A2uiWire.Line.Malformed)
