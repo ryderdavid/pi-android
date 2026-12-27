@@ -1487,6 +1487,7 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun logoutProvider(providerId: String) = logoutProviderImpl(providerId)
 
+    internal var extensionPalette: Pair<Map<String, String>, String?>? = null
     fun pushExtensionPalette(palette: Map<String, String>, themeName: String? = null) = pushExtensionPaletteImpl(palette, themeName)
 
     internal var renderInvalidateJob: Job? = null

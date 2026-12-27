@@ -906,6 +906,7 @@ internal fun PiSessionViewModel.attach(engine: PiEngineSession) {
                     refreshCommands()
                 }
             }
+            if (ev.name == "host.ready") resendExtensionPalette(engine)
             if (ev.name == "session.bound") {
                 val obj = ev.data as? JsonObject
                 val first = (obj?.get("first") as? JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: false

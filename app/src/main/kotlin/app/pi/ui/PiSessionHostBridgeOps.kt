@@ -98,6 +98,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterIsInstance
+import app.pi.studio.chat.studioTransport
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -529,8 +530,21 @@ internal fun PiSessionViewModel.logoutProviderImpl(providerId: String) {
  * 最坏只是扩展组件用默认暗色。
  */
 internal fun PiSessionViewModel.pushExtensionPaletteImpl(palette: Map<String, String>, themeName: String? = null) {
+    extensionPalette = palette to themeName
     val commands = hostCommands() ?: return
     viewModelScope.launch { runCatching { commands.uiPalette(palette, themeName) } }
+}
+
+/**
+ * A chat on the Mac can go on in a new host while this screen stays as it is, for example after the service was
+ * restarted. That host starts with dark colours. It says it is ready before the connection is open again.
+ */
+internal fun PiSessionViewModel.resendExtensionPalette(engine: app.pi.engine.PiEngineSession) {
+    val (palette, themeName) = extensionPalette ?: return
+    viewModelScope.launch {
+        studioTransport()?.status?.first { it == app.pi.remote.Link.LIVE || it == app.pi.remote.Link.ENDED }
+        if (session === engine) runCatching { hostCommands()?.uiPalette(palette, themeName) }
+    }
 }
 
 internal fun PiSessionViewModel.probeEntryTypes(transcript: List<TranscriptItem>, changedIndices: List<Int>? = null) =
