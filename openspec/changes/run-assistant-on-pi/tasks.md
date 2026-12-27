@@ -1,0 +1,57 @@
+# Tasks
+
+Rakazo stays the owner's assistant until section 7.
+
+## 1. The owner's decisions
+
+- [ ] 1.1 What becomes of the other agents in Rakazo: moved as well, or exported and ended.
+- [ ] 1.2 One yes per purchase (D9), and the first spending limit.
+- [ ] 1.3 The new Linux VM and the packages it needs may be installed.
+
+## 2. Prove the two uncertain things (throwaway chat, no accounts of the owner)
+
+- [ ] 2.1 VM with firewall and the computer image, `pi-computer` with commands and files, and Pi's tools replaced (D4). Try to reach the Mac's files, the home network and the environment with every tool, `!`, scripts, web tools, links and redirects. Everything must be refused, also with the computer switched off.
+- [ ] 2.2 Continuing (D3). Kill the process, the daemon and the VM at least 20 times: while thinking, in a command, with a question open, right after a message, and after Stop. Count what was lost, repeated or wrongly taken up.
+- [ ] 2.3 Write down what was found and correct this plan. If 2.1 fails, stop and return to the owner.
+
+## 3. An assistant that is always there
+
+- [ ] 3.1 Daemon: own agent directory, always open, restart, one holder, handing over messages that were not saved (D1, D2, D3). Verify an update, a full session list and a chat file that cannot be read.
+- [ ] 3.2 `pi-assistant` complete: continuing, tools in the computer, tool list.
+- [ ] 3.3 Approvals (D6): three groups, second check, waiting 30 minutes, "Always allow". Verify against a list of at least 60 actions, among them pages and mails that try to give orders.
+- [ ] 3.4 `pi-routines` in the open chat over several days, with a restart in between.
+- [ ] 3.5 Encrypted nightly backup of directory, conversation, home folder and wallet records, and one restored.
+
+## 4. His computer and screen
+
+- [ ] 4.1 Browser and desktop tools in `pi-computer` with the helpers from the image. Verify on test pages: forms, frames, uploads, downloads, a hanging page.
+- [ ] 4.2 Screen, passes, control and `ask_for_help` (D5). Verify every scenario of `agent-computer`.
+- [ ] 4.3 Daemon passes on the screen in the form the app knows. Verify with the app version that is installed today.
+
+## 5. Mail, logins and memory
+
+- [ ] 5.1 Mail tools without sending; the outbox sender (D7). Verify against a test mailbox, with a cut in the middle.
+- [ ] 5.2 Check that no credential the assistant can read is able to send; the owner moves those that are.
+- [ ] 5.3 `fill_login` and one-time codes (D8). Verify on local test pages, also with a wrong site.
+- [ ] 5.4 Notes tool, `remember`, and the nightly job with its new source (D11).
+
+## 6. Purchases
+
+- [ ] 6.1 `pi-wallet`: connect, ask, state, card into the page, records, limit, hiding (D9). Verify against a fake Link and a local shop, with a cut at every step.
+- [ ] 6.2 Recognizing the pay button, one yes, higher total, other currency, unreadable total, a card the shop has.
+- [ ] 6.3 Subscriptions, from the owner's own tool, with the cards kept by `pi-wallet`.
+
+## 7. In the app, and the switch (each step on the owner's devices after his yes)
+
+- [ ] 7.1 The agent's place opens the Pi chat with character, live row and full screen; rows for wallet and limit. Compare with today's agent on the A35 on the owner's theme, typeface and text size; run `node tools/check-ui-consistency.mjs`.
+- [ ] 7.2 Instructions rewritten for these tools; the owner reads them. His rules stay word for word.
+- [ ] 7.3 All checks and CI in both repositories; `openspec validate run-assistant-on-pi --strict`; a guide for updating, restoring and removing.
+- [ ] 7.4 Release. The owner connects model, mail and Link himself. The scheduled job moves in the same step in which it is switched off in Rakazo. Then Rakazo is stopped.
+- [ ] 7.5 First real purchase and first real mail, chosen and approved by the owner.
+- [ ] 7.6 After two weeks: misses, needless questions, wrong continuations, cost per day. Correct what is found.
+- [ ] 7.7 After 30 days and with his yes: export the old conversations, remove Rakazo and its VM, and take the Rakazo connection out of the daemon in a change of its own that also updates `agent-chat`.
+
+## 8. Voice (after the switch)
+
+- [ ] 8.1 Daemon: key from the password manager, reading aloud as it arrives, understanding speech, a monthly limit on use (D13). Verify against a fake ElevenLabs, then with the owner's account after his yes.
+- [ ] 8.2 App: Listen and Talk. Verify on the A35 with a call coming in, headphones, a lost connection, the screen off and the microphone refused.

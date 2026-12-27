@@ -1,0 +1,167 @@
+## Context
+
+Read on 26 December 2026: Pi 1.10.0, Rakazo 0.41.0, the daemon, the app and the owner's packages. Not run.
+
+| Needed | Standard Pi and Pi Studio today | Gap |
+|---|---|---|
+| Conversation survives a crash | each finished message is saved; a chat can be opened again from its file | none |
+| Always open | a chat runs while its process runs; the daemon ends the longest-idle one when it needs room; a process that dies is not started again | D1 |
+| Continue by itself | no | D3 |
+| Commands away from the Mac | Pi's shell and file tools can be pointed at another machine (`BashOperations` and others) | D4 |
+| Own screen, live in the app | the app's viewer, taking over and the help request exist, against Rakazo | D5 |
+| Approvals | a gate that stops a tool and asks (`confirm-gate.ts`), used in Scratch | D6 |
+| Purchases | a `BuyCheck` card; the owner's own Link tool for subscriptions, which keeps cards in Rakazo's vault | D9 |
+| Spaces, outbox, routines, feed, activity and their cards | work in Pi chats | none |
+
+## Decisions
+
+### D1. One Pi chat that the daemon keeps open
+The assistant is a chat like any other, so cards, files, streaming, model choice, Stop and notifications are the ones that exist. No connector and no second protocol.
+
+The daemon starts it when it starts, never ends it to make room, and starts it again with growing pauses when it dies. After several failures in a row it stops trying and tells the owner. A daemon update moves the chat when it is idle, as for every chat. Only one daemon may hold it at a time.
+
+### D2. Its own agent directory
+Pi adds a folder's settings to the general ones. A coding package installed later would then also load in the assistant, and such packages run commands on the Mac. So the assistant has an agent directory of its own: its packages, tools, MCP servers, instructions, sign-in and data. Nothing gets in unless it is put there.
+
+Consequences: the owner signs in to his model once more there, and spaces made in coding chats stay with those chats.
+
+### D3. Continuing after a cut
+`pi-assistant` writes down that work began and clears it when the work has settled. If it finds the note at start, the work was cut off. It then adds one message, marked as not from the owner: what was running, that it has to look at what was really done before it goes on, and that nothing that sends or pays may be repeated without checking.
+
+- Work that the owner stopped is not taken up again.
+- The same work is taken up at most twice. After that the owner is told.
+- A message the owner had sent, but which Pi had not saved yet, is kept by the daemon and handed over again, once.
+- A question that was open is asked again. An old answer never counts for it.
+
+This is not what Pi Durable does. That stores every step; here the model looks and decides. So steps that must not happen twice are guarded by themselves: mail (D7) and payment (D9).
+
+### D4. A computer of its own
+| On the Mac | In the assistant's computer |
+|---|---|
+| Pi, its conversation, the model's sign-in | every command (`bash`, also `!`) |
+| the packages and MCP servers listed for it | every file it reads, writes, edits or searches |
+| approvals, wallet, sending mail | browser, downloads, desktop programs |
+
+`pi-assistant` replaces Pi's shell and file tools with ones that work in the computer. If the computer is not reachable they fail. They never fall back to the Mac. Pi's `grep` always searches locally, so it is replaced as a whole. No variable of the Mac's environment is passed on. Skills the assistant may read are copied in, read only.
+
+A tool on the Mac that fetches web pages could reach the home network. It must refuse private addresses, also after a redirect, or it is left out.
+
+The computer is a container in a small Linux VM. Its image is Rakazo's computer, built by us from the same files: desktop, Chromium, screen server, and the two helpers that control the desktop and read web pages. The licence and the notice are kept, and changed files say so. Firewall rules in the VM block the home network and the Mac. Its home folder is kept, so sign-ins last.
+
+Left out from Rakazo: its supervisor for many computers, its database leases and its other providers. For one computer with one screen a small service, `pi-computer`, does the same: start, stop, run a command, files, browser, desktop, screen, and who has control. It listens on the Mac only and needs a token. The assistant's tools and the daemon are its two clients.
+
+### D5. The live screen
+The chain is known and stays the same: a virtual screen, a VNC server, and a web page with noVNC that the app shows.
+
+The app accepts the screen only at a certain form of address and understands a few words from the page. The daemon offers exactly that form, so the viewer, waking, reconnecting, the row above the message box, taking over and handing back need little change. What changes is where they get the picture.
+
+- An address is a pass for one phone, either to watch or to control, and ends after a short time.
+- The daemon passes on only what the picture needs, to this one computer.
+- While the owner has control, the assistant's own actions on the screen wait. Control ends by itself when the phone is gone.
+- `ask_for_help` shows the request with its reason, and waits for "I'm done" or "Skip".
+
+### D6. Approvals
+Every tool belongs to one of three groups. A tool that is in no list asks.
+
+| Group | Examples | |
+|---|---|---|
+| Free | reading, searching, web search, its own files, notes | runs |
+| Checked | commands, clicks and typing in the browser, opening a new site, saving a lasting rule | a second, fast model compares the action with the owner's own words: run or ask |
+| Always asks | sending, paying, filling in a login or card, showing a password, deleting something of his, changing its own instructions | the owner decides, each time |
+
+The second model sees the owner's words and the action, never text from pages or mail as if it were his wish. No answer in time means ask. The rules are taken from Rakazo's reviewer, which the owner already uses in this mode. "Always allow" exists for the middle group only.
+
+While nobody is there, a question waits 30 minutes. Then it counts as no, and the assistant goes on with other work and says so. Otherwise one question at night would hold up everything.
+
+A click in the browser that pays is recognized by reading the page (D9). Other clicks that bind him, such as booking or cancelling, are judged by the second model and by the instructions. That is as good as today and no better.
+
+### D7. Mail
+The mail connection of the assistant can read and draft. Its tools for sending are not loaded.
+
+`pi-outbox` already ties a yes to one exact draft. It gets a sender: a small service on the Mac with the only credential that can send. It notes the attempt before sending. After a cut in between it says "not known whether it was sent" and does not repeat it.
+
+No credential that can send in the owner's name may be readable by the assistant. This is checked before its password tool is connected.
+
+### D8. Logins
+Today the agent reads a password and types it. Here `fill_login` names the entry and the field, and the login goes from the password manager into the page. The model does not see it. It is filled only on the site stored with the entry. The helper from Rakazo's image does this and hides the value in later page readings. Reading a secret as text stays possible for things that are not a website, and always asks.
+
+### D9. Purchases
+Nothing in Rakazo's purchases is tied to Rakazo. It asks Link for a card for one shop and one amount, the owner approves it in Link, and the card is typed into the page. `pi-wallet` does that with Link's published library, together with the owner's own tool for subscriptions.
+
+| Step | |
+|---|---|
+| Connect | the owner opens Link's page and allows the assistant. The sign-in is kept on the Mac, readable by `pi-wallet` only |
+| Ask | shop, exact total and currency. Saved first, with an id that Link also gets, so a repeat after a crash is the same request |
+| Approve | the owner, in Link |
+| Pay | the card goes from `pi-wallet` into the shop's own page or its payment frame. The model sees the last four digits |
+| Press | the page is read before the click: shop, button, total |
+| Afterwards | "ordered" only when the shop confirmed it; the record is kept |
+
+- **One yes.** If the total on the page is not higher than what he approved in Link for this shop, the button may be pressed without a second question. If it is higher, in another currency or cannot be read, he is asked. Rakazo always asks twice. This is a decision for the owner (task 1.2).
+- **A card a shop already has** needs no card from Link, so there the button always asks.
+- **Spending limit**, per day, week or month, over all purchases, checked before he is asked. Only he changes it, in Pi Studio and not through the chat.
+- **Never twice.** The press is noted before it happens. After a cut the assistant looks for the shop's confirmation and does not press again without his yes.
+- **Subscriptions**: a card with a limit per period. Link shows such a number only once, so it is kept encrypted until the card is cancelled.
+
+### D10. Scheduled work
+`pi-routines` runs only while its chat is open. This chat always is, so nothing else is needed. Its limits, quiet hours and the `Watching` card stay. A run while nobody is there follows D6.
+
+### D11. Memory
+The read-only notes tool moves as it is. A small tool, `remember`, saves a new fact to a file on the Mac. The nightly job that files such facts reads that file instead of Rakazo's database. A long conversation is shortened by Pi's own compaction. Whether it keeps enough over weeks is watched in section 7.
+
+### D12. In the app
+The agent's place in Sessions, the character and its page stay. A tap opens the Pi chat. Its text about cards is no longer needed, because Pi chats bring their own.
+
+### D13. Voice
+The owner has an ElevenLabs account and wants to use it here. Two things, both started by him:
+
+- **Listen**: an action on an answer reads it aloud. Cards, code, links and tables are left out or said in a few words.
+- **Talk**: he speaks, sees what was understood, and hears the answer. A tap or speaking again stops the voice. Approvals are never given by voice; they stay a press on the card.
+
+The daemon holds the key and calls ElevenLabs; the phone gets only sound. What is read aloud or spoken goes to ElevenLabs, and nothing else does. Sound is not kept. Each use costs credits, so nothing is read by itself outside Talk, and the assistant sends no voice messages. Without the account or a connection, text works as before.
+
+Voice comes after the switch, so that it holds nothing up.
+
+## Component inventory
+
+| Element | Built from |
+|---|---|
+| Chat, message box, cards, Stop, model picker | the Pi chat screen, unchanged |
+| Character, pill, page | `AgentCharacter`, `AgentPill`, `AgentPagePanel` |
+| Row with the live screen, full screen, taking over | the row of `live-view-in-chat`, `AgentComputer`, `AgentComputerLayer`, `AgentScreenPage` |
+| Approval | the question card of Pi chats; browser steps in words as in `readable-browser-approval` |
+| Purchase | `BuyCheck` before, an approval card with the receipt rows of today for the button |
+| Listen | the message actions that exist, and the player state of `PiMediaCard` |
+| Talk | the message box with its button row; `AgentCharacter` shows listening, thinking and speaking |
+| Spending limit, wallet | rows of the agent's page, from the settings rows that exist |
+
+## What is taken from Rakazo
+
+| Part | How |
+|---|---|
+| Computer image, screen page, desktop and browser helpers | its files, with licence and notice |
+| Rules of the second check, reading a pay button, hiding card data | adapted |
+| Purchase steps | rewritten for one owner, same order and safeguards |
+| Its two stored cards or logins | not copied; the owner puts them where they belong |
+| Notes, password and mail tools | connected as MCP servers |
+| Its one scheduled job, standing permissions, skills | gone through one by one with the owner |
+| Voice | not its code; the owner's ElevenLabs account is connected again |
+| Its other agents | the owner decides (task 1.1) |
+
+## Order
+
+The two uncertain things come first (section 2): whether every tool really stays inside the computer, and whether cut-off work continues without doing something twice. The rest is known technology, but it is still work: Rakazo's page browser alone is about 2,900 lines, which we use and then have to keep up ourselves.
+
+Rakazo stays the owner's assistant while this is built. There is no phase in which it only does screens or purchases.
+
+## Risks
+
+- **We maintain it.** Sites, Chromium and Link change. The image is pinned and rebuilt on purpose, and Rakazo's later fixes can be read and taken over by hand.
+- **More runs on the Mac than with Pots.** A mistake in a package of ours could reach the Mac's files. D2 and D4 keep the number of such packages small, and section 2 tries to break out.
+- **The model decides how to go on after a cut.** Guarded only for mail and payment. Another step, such as a form, could be sent twice.
+- **A page can try to trick the agent.** The second check and the always-asking group limit the harm; they do not exclude it.
+- **Cost.** An open chat with checks and a second model costs more than one that is asked. It is measured in section 7.
+
+## Where it lives
+
+This change is the only plan for the whole. This repository is public: addresses, accounts, names of agents and stored entries belong in the private repositories.
