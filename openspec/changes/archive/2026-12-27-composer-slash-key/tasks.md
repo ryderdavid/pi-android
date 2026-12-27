@@ -7,4 +7,4 @@
 ## 2. Release
 
 - [x] 2.1 Checks, CI, build 93 on the Fold8
-- [ ] 2.2 Sign-off
+- [x] 2.2 Sign-off (2026-12-27)
