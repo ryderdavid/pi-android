@@ -90,7 +90,7 @@ After the next normal logout and login, the original LaunchAgent reads the updat
 
 Build 25 (never installed on a device; build 26 adds the unfolded side canvas and is the one deployed) makes Chat the ordinary Pi session on the read-only `knowledge` workspace, so the phone needs the daemon that carries the new Chat policy and block grammar. The same pattern as build 24 was repeated one step further: `com.pi.remote-daemon.roll25` (job definition in ~/.config/pi-remote-daemon/roll25.plist) serves 4175 and relays earlier session identifiers to the build 24 process on 4174, which still relays to the original on 4173. The private configuration now specifies 4175; its backup is config.before25.json and must remain owner-only. Only the upstream of the 8455 listener changed. After the next normal logout and login the original LaunchAgent serves 4175 directly; do not bootstrap either temporary job again.
 
-Model web search in Chat is an owner opt-in: `chatWebSearch` in the private configuration is `off` (default), `local` or `exa`. With `exa`, the model's search terms leave the Mac.
+Model web search in Chat is an owner opt-in: `chatWebSearch` in the private configuration is `off` (default), `local`, `exa` or `perplexity`. With the last two, the model's search terms leave the Mac. `perplexity` reads its key from 1Password Connect: `~/.config/pi-remote-daemon/web-search-key.json` (mode 0600) holds `connect`, `tokenFile`, `vault`, `item` and `field`, never the key. While Perplexity refuses, Exa is asked instead.
 
 ### Open Chat rolling upgrade (2026-12-17)
 

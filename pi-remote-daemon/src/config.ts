@@ -31,7 +31,8 @@ export const schema = z.object({
   }).strict().prefault({}),
   // Web search knowledge_search may offer (every session). local: the owner's MCP in web-search.json.
   // exa: the public Exa MCP; the model's query text leaves the Mac. Default off.
-  chatWebSearch:z.enum(['off','local','exa']).default('off'),
+  // perplexity: Perplexity's Search API with the owner's key, which web-search-key.json says where to find in 1Password.
+  chatWebSearch:z.enum(['off','local','exa','perplexity']).default('off'),
   // The decision model (provider/model) that chooses Idea mode for each message (auto-idea-mode). The message and
   // the end of the previous reply go to its provider. off: only goal runs switch the mode.
   ideaClassifier:z.union([z.literal('off'),z.string().max(200).regex(/^[a-z0-9-]+\/\S+$/)]).default(DEFAULT_CLASSIFIER),

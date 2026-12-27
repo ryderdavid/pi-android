@@ -33,6 +33,8 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   const out={
     view:(frame:object)=>{ if(phones.size)send(JSON.stringify(frame)) },
     live:(frame:object)=>{ if(phones.size)send(JSON.stringify(frame)) },
+    /** Something only a phone knows. False when none has his page open. */
+    ask:(frame:object)=>{ send(JSON.stringify(frame)); return [...phones].some(p=>p.readyState===p.OPEN) },
     summary:()=>{ const next=JSON.stringify(summary()); if(next!==last){ last=next; changed() } },
   }
   const rakazo=new AgentLink(dir,out,()=>readArtwork(dir)?.version??null,config.agentRetryMs,config.agentLingerMs)
@@ -138,6 +140,10 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   app.post('/api/v1/agent/clear',guarded(async()=>{ await agent().clear(); return {} }))
   app.post('/api/v1/agent/answer',guarded(async req=>agent().answer(
     z.object({messageId:key,runId:key,effectId:key.optional(),answer:z.string().trim().min(1).max(20_000)}).strict().parse(req.body))))
+  app.post('/api/v1/agent/location',guarded(async req=>{
+    const {id,value}=z.object({id:key,value:z.record(z.string(),z.unknown()).refine(v=>Buffer.byteLength(JSON.stringify(v))<=16*1024).nullable()}).strict().parse(req.body)
+    return {accepted:own?await own.link().located(id,value):false}
+  }))
   app.post('/api/v1/agent/seen',guarded(async req=>{
     await agent().seen(z.object({seq:z.number().min(0).max(1e12)}).strict().parse(req.body).seq); return {}
   }))

@@ -204,6 +204,14 @@ The files taken over change often: at least 100 commits in the last three months
 - Once a week a check lists what changed in exactly these files since our version, and in `agent-browser`. Each change gets one of three marks: take, not for us, look at. Security fixes are reported at once.
 - The check only reports. A change is taken over in a branch, tested in a second container, and then used. Nothing updates itself.
 
+### D15. What his own check found missing (2026-12-27)
+
+- **Skills.** Pi names skills by their path on the Mac, where he cannot read. Their folders are copied into his computer to the same path, owned by root and read only, before a turn's first file tool. Links inside a skill are not followed, so a skill cannot bring other files of the Mac along. Skills that need programs of the Mac still do not work there, and his instructions say so.
+- **Web search.** `chatWebSearch: perplexity` asks Perplexity's Search API. `web-search-key.json` (0600) names the entry in the password manager; the key stays in memory. Exa stands in while Perplexity refuses, and is asked again when its short limit is met. A reason the owner has to act on is told; other failures stay "Source unavailable".
+- **Where the owner is.** `get_location` is a question to the client of the session. His own screen is not that client, so the daemon passes it on as a `location` frame, and the app answers on `POST /api/v1/agent/location`, only while his chat is open. Without `precise` the position is rounded to about a kilometre, in coding chats too.
+
+Component inventory: nothing new is drawn.
+
 ## Component inventory
 
 | Element | Built from |

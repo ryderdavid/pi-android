@@ -139,11 +139,13 @@ object DeviceLocationProvider {
 
         return buildJsonObject {
             put("ok", true)
-            put("latitude", location.latitude)
-            put("longitude", location.longitude)
-            if (location.hasAccuracy()) put("accuracyMeters", location.accuracy.toDouble())
+            // Without `precise` the tool promises the city: two decimals are about a kilometre.
+            fun told(degrees: Double) = if (precise) degrees else Math.round(degrees * 100) / 100.0
+            put("latitude", told(location.latitude))
+            put("longitude", told(location.longitude))
+            if (location.hasAccuracy()) put("accuracyMeters", location.accuracy.toDouble().coerceAtLeast(if (precise) 0.0 else 1_000.0))
             location.provider?.let { put("provider", it) }
-            put("precise", hasFine)
+            put("precise", precise && hasFine)
             put("timestamp", Instant.ofEpochMilli(location.time).toString())
             put("ageSeconds", ageSeconds)
             put("timeZone", TimeZone.getDefault().id)

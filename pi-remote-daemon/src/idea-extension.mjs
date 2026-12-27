@@ -34,11 +34,10 @@ let retrieval
 const retrieve = async (args, signal) => (await (retrieval ??= import('./retrieval.ts'))).retrieve(args, signal)
 
 async function search(args, signal, webSetting) {
-  // The owner opts in to Exa for model-driven web search in the daemon config; the model only ever names "web".
-  const viaExa = args.source === 'web' && webSetting === 'exa'
-  let result = await retrieve(viaExa ? { ...args, source: 'exa' } : args, signal)
-  if (viaExa) result = { ...result, source: 'web' }
-  return result
+  // The owner opts in to Exa or Perplexity for model-driven web search in the daemon config; the model only ever names "web".
+  const via = args.source === 'web' && ['exa', 'perplexity'].includes(webSetting)
+  const result = await retrieve(via ? { ...args, source: webSetting } : args, signal)
+  return via ? { ...result, source: 'web' } : result
 }
 
 /** Project folders under the code root, for the move offer. Never throws. */
@@ -122,7 +121,7 @@ export default function idea(pi) {
       parameters: Type.Object({ source: Type.Union(sources.map(s => Type.Literal(s))), query: Type.String() }),
       async execute(_id, args, signal) {
         let result
-        try { result = await search(args, signal, webSetting) } catch { throw Error('Source unavailable') }
+        try { result = await search(args, signal, webSetting) } catch(e) { throw Error(e?.aloud ? e.message : 'Source unavailable') }
         result = { ...result, items: result.items.map(item => ({ kind: result.source, ...item })) }
         return { content: [{ type: 'text', text: JSON.stringify(result) }], details: { source: result.source, count: result.items.length } }
       },

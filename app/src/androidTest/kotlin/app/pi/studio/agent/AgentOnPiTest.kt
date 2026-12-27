@@ -65,6 +65,38 @@ class AgentOnPiTest {
         assertEquals("for the new one", AgentStore.draft); assertEquals(listOf("Hello"), AgentStore.outbox.map { it.text })
     }
 
+    @Test fun heIsToldWhereThePhoneIsWhenHeAsks() {
+        val heard = java.util.concurrent.LinkedBlockingQueue<String>()
+        val server = java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1"))
+        val before = AgentStore.where
+        Thread {
+            runCatching {
+                while (true) server.accept().use { s ->
+                    val input = s.getInputStream().buffered(); val head = StringBuilder()
+                    while (!head.endsWith("\r\n\r\n")) head.append(input.read().toChar())
+                    val length = Regex("(?i)content-length: (\\d+)").find(head)?.groupValues?.get(1)?.toInt() ?: 0
+                    val body = ByteArray(length); var at = 0
+                    while (at < length) at += input.read(body, at, length - at)
+                    s.getOutputStream().write("HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 17\r\nconnection: close\r\n\r\n{\"accepted\":true}".toByteArray())
+                    if ("/agent/location" in head) heard.add(String(body))
+                }
+            }
+        }.start()
+        try {
+            var precise = false
+            main {
+                AgentStore.where = { _, p -> precise = p; JsonObject(mapOf("ok" to JsonPrimitive(true), "city" to JsonPrimitive("Rodeo"))) }
+                AgentStore.resetForTest(context); AgentStore.connect(context, StudioApi.debugLoopback("http://127.0.0.1:${server.localPort}", "a".repeat(64)))
+                AgentStore.receive(view("assistant", "pi"))
+                AgentStore.receive(Json.parseToJsonElement("""{"kind":"location","id":"q0","precise":true}""").jsonObject) // his screen is not open
+                AgentStore.enter(chat = true)
+                AgentStore.receive(Json.parseToJsonElement("""{"kind":"location","id":"q1","precise":true}""").jsonObject)
+            }
+            assertEquals("""{"id":"q1","value":{"ok":true,"city":"Rodeo"}}""", heard.poll(10, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue(precise)
+        } finally { main { AgentStore.leave(chat = true); AgentStore.where = before }; server.close() }
+    }
+
     @Test fun nothingOnHisScreenLeadsToRakazo() {
         main {
             AgentStore.resetForTest(context); AgentStore.connect(context, mac)

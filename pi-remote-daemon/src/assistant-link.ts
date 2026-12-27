@@ -103,13 +103,15 @@ const pick=(m:any):ModelChoice=>({id:modelKey(m),name:short(String(m.name??m.id)
 export class AssistantLink {
   private readonly resident:Resident
   private readonly o:{attentionDir:string,files:string,screen:AssistantScreen|null,artwork():string|null,
-    out:{view(f:AgentView):void,live(f:AgentLive):void,summary():void},lingerMs?:number}
+    out:{view(f:AgentView):void,live(f:AgentLive):void,ask(f:object):boolean,summary():void},lingerMs?:number}
   private page_:Page|null=null
   private file:string|undefined
   /** The number of the first entry of this conversation. */
   private base=0
   /** Goes up with every Stop, which also ends what was not yet on its way. */
   private stops=0
+  /** Questions for the phone that wait. */
+  private readonly places=new Set<string>()
   private cards:Card[]=[]
   private recalled=-1
   /** What his packages told the owner. Kept until the daemon ends. */
@@ -241,8 +243,9 @@ export class AssistantLink {
     else { this.writing=''; this.activity=null; this.publish() }
   }
   /** Every frame of his process. */
-  frame(f:{t?:string,name?:string,data?:any,method?:string}){
+  frame(f:{t?:string,id?:string,name?:string,data?:any,method?:string,params?:any}){
     const {data}=f
+    if(f.t==='req'&&f.method==='device.location'&&f.id)return void this.locate(f.id,f.params?.precise===true)
     // What asks now belongs to what is being stopped.
     if(f.t==='req'&&this.halting&&this.resident.session)this.dismiss(this.resident.session)
     if(f.t==='req'||f.name==='ui.cancel'||f.name==='ui.surface'||f.name==='ui.close'||f.name==='ui.reset')return this.refresh()
@@ -270,6 +273,19 @@ export class AssistantLink {
         void this.alone(()=>this.settle()).catch(()=>{}).then(()=>this.refresh())
       }
     }
+  }
+  /** Where the owner is: his phone answers, while it shows this conversation. The question ends by itself after 30 seconds. */
+  private locate(id:string,precise:boolean){
+    this.places.add(id)
+    setTimeout(()=>this.places.delete(id),60_000).unref()
+    if(this.o.out.ask({kind:'location',id,precise}))return
+    void this.located(id,{ok:false,error:'phone_away',message:'The owner does not have this chat open on the phone, and the phone only says where it is while he has.'}).catch(()=>{})
+  }
+  /** The first phone that answers counts. */
+  async located(id:string,value:Record<string,unknown>|null){
+    if(!this.places.delete(id))return false
+    const {matched}=await this.live().request('ui.respond',value?{id,value}:{id,cancelled:true})
+    return matched===true
   }
   private speak(){ this.liveTimer??=setTimeout(()=>{ this.liveTimer=undefined; this.o.out.live({kind:'live',activity:this.activity,writing:this.writing}) },50) }
   /** A line for the owner that is no part of the conversation. */

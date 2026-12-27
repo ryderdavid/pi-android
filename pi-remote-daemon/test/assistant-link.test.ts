@@ -49,6 +49,26 @@ async function screen(t:any,options={}){
   return {lab,post,view,live,said,send,idle,asks,asked,pid,kill}
 }
 
+test('where the owner is, his phone says, while it shows the conversation',async t=>{
+  const s=await screen(t)
+  await s.send('please use get_location')
+  assert.match(s.said(await s.idle('It said')).at(-1)!,/does not have this chat open on the phone/)
+  const phone=new WebSocket(s.lab.base.replace('http','ws')+'/ws/v1/agent',{headers:s.lab.headers})
+  t.after(()=>phone.terminate())
+  const asked:any[]=[]
+  phone.on('message',async line=>{
+    const f=JSON.parse(String(line))
+    if(f.kind!=='location')return
+    asked.push(f)
+    asked.push((await s.post('location',{id:f.id,value:{ok:true,city:'Rodeo'}})).json, (await s.post('location',{id:f.id,value:null})).json)
+  })
+  await new Promise(done=>phone.once('open',done))
+  await s.send('again, use get_location')
+  assert.match(s.said(await s.idle('Rodeo')).at(-1)!,/Rodeo/)
+  assert.deepEqual([asked[0].precise,asked[1],asked[2]],[false,{accepted:true},{accepted:false}])
+  assert.equal((await s.view()).waiting.length,0,'it is no card')
+})
+
 test('his screen shows the conversation, and no coding chat hears of him',async t=>{
   const s=await screen(t)
   await s.send('Hello')

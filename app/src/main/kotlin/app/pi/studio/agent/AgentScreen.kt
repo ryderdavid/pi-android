@@ -141,7 +141,7 @@ private fun itemsOf(messages: List<AgentMessage>, stray: List<AgentMessage>, wri
  */
 @Composable
 internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpenSessions: () -> Unit, onLeave: () -> Unit, sessionDrawer: SessionDrawerMotion? = null) {
-    DisposableEffect(Unit) { AgentStore.enter(); onDispose { AgentStore.leave() } }
+    DisposableEffect(Unit) { AgentStore.enter(chat = true); onDispose { AgentStore.leave(chat = true) } }
     val summary = AgentStore.summary; val view = AgentStore.view; val history = AgentStore.history
     val name = view?.name?.ifBlank { null } ?: summary?.name.orEmpty()
     val reachable = AgentStore.heard && (view?.link ?: "live") != "unreachable" && view?.link != "signed_out"

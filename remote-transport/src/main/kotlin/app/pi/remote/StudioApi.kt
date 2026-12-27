@@ -158,6 +158,8 @@ class StudioApi internal constructor(
     fun agentCard(answer: JsonObject, whom: String? = null) { agentPost("card", answer, whom) }
     /** Asks him to send a card again that could not be drawn. */
     fun agentCardFailed(report: JsonObject, whom: String? = null) { agentPost("card/failed", report, whom) }
+    /** Where this phone is, for the question [id] he asked. Null: it cannot say. */
+    fun agentLocation(id: String, value: JsonObject?, whom: String? = null) { agentPost("location", buildJsonObject { put("id",id); put("value",value ?: JsonNull) }, whom) }
     fun agentSeen(seq: Double, whom: String? = null) { agentPost("seen", buildJsonObject { put("seq",seq) }, whom) }
     /** How to cut the character's spritesheet, or null when the Mac has none. */
     fun agentArtwork(): JsonObject? = try { execute(request("api","v1","agent","artwork")) }

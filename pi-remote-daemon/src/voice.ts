@@ -1,23 +1,16 @@
 // Voice for the assistant's chat (openspec run-assistant-on-pi D13): an answer read aloud, and speech as text.
 // The phone gets only sound and text. The key stays here, in memory; no text and no sound is stored or logged.
 import type { FastifyInstance, FastifyReply } from 'fastify'
-import { isAbsolute, join } from 'node:path'
+import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { z } from 'zod'
-import { readPrivate, readPrivateText, writePrivate } from './agent-config.ts'
+import { readPrivate, writePrivate } from './agent-config.ts'
+import { fetchKey, keyPlace, NoKey, origin } from './one-password.ts'
 
-const origin = (check: (u: URL) => boolean) => z.string().max(300).refine(v => {
-  try { const u = new URL(v); return u.origin === v && check(u) } catch { return false }
-})
-const word = z.string().trim().min(1).max(200)
 /** ElevenLabs' ids go into an address. */
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/)
 const settings = z.object({
-  /** The 1Password Connect server that holds the key, and the 0600 file with its access token. */
-  connect: origin(u => u.protocol === 'https:' || u.protocol === 'http:'),
-  tokenFile: z.string().max(1024).refine(isAbsolute),
-  /** By name or by id. */
-  vault: word, item: word, field: word,
+  ...keyPlace,
   voiceId: id,
   model: id.default('eleven_flash_v2_5'),
   sttModel: id.default('scribe_v3'),
@@ -164,7 +157,7 @@ export function registerVoice(app: FastifyInstance, dir: string) {
   const key = (own: VoiceSettings) => {
     const from = JSON.stringify([own.connect, own.tokenFile, own.vault, own.item, own.field])
     if (held?.from !== from) {
-      const mine = held = { from, key: fetchKey(own) }
+      const mine = held = { from, key: fetchKey(own).catch(e => { throw new Refused(e instanceof NoKey ? e.reason : 'unreachable') }) }
       mine.key.catch(() => { if (held === mine) held = null })
     }
     return held.key
@@ -252,29 +245,4 @@ export function registerVoice(app: FastifyInstance, dir: string) {
       return { text: heard.data.text.trim().slice(0, 20_000) }
     }))
   })
-}
-
-/** Reads the key from 1Password Connect: vault, item and field, each by name or id. */
-async function fetchKey(own: VoiceSettings): Promise<string> {
-  let token
-  try { token = readPrivateText(own.tokenFile)?.trim() } catch { /* not the owner's alone */ }
-  if (!token) throw new Refused('key')
-  const get = async (path: string): Promise<any> => {
-    let answer
-    try { answer = await fetch(own.connect + '/v1/vaults' + path, { redirect: 'error', signal: AbortSignal.timeout(10_000), headers: { authorization: 'Bearer ' + token } }) }
-    catch { throw new Refused('unreachable') }
-    if (!answer.ok) throw new Refused(answer.status < 500 ? 'key' : 'unreachable')
-    return answer.json().catch(() => { throw new Refused('unreachable') })
-  }
-  const pick = (list: any, wanted: string, name: string) => {
-    const found = Array.isArray(list) ? list.find(e => e?.id === wanted) ?? list.find(e => e?.[name] === wanted) : null
-    if (!found) throw new Refused('key')
-    return found
-  }
-  const vault = encodeURIComponent(pick(await get(''), own.vault, 'name').id)
-  const item = encodeURIComponent(pick(await get(`/${vault}/items`), own.item, 'title').id)
-  const value = pick((await get(`/${vault}/items/${item}`)).fields, own.field, 'label').value
-  // Anything else could not be sent as a header.
-  if (typeof value !== 'string' || !/^[\x21-\x7e]{8,500}$/.test(value.trim())) throw new Refused('key')
-  return value.trim()
 }

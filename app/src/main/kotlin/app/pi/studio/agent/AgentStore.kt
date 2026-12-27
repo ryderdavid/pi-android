@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.content.edit
+import app.pi.bridge.DeviceLocationProvider
 import app.pi.remote.StudioApi
 import app.pi.remote.StudioHttpException
 import app.pi.remote.StudioWatch
@@ -47,6 +48,7 @@ internal object AgentStore {
     private var retry: Job? = null
     private var loadingOlder: Job? = null
     private var viewers = 0
+    private var chats = 0
 
     /**
      * The agent all of this is about: what is on screen, the draft and the unsent messages. Every call names him, so that
@@ -108,9 +110,9 @@ internal object AgentStore {
     /** Where the character can be downloaded, or null while no Mac is connected. */
     fun artworkSource(): StudioApi? = api
 
-    /** The agent's chat came on screen. Paired with [leave]. */
-    fun enter() { if (viewers++ == 0) openWatch() }
-    fun leave() { if (--viewers == 0) closeWatch() }
+    /** Something shows what he does; [chat]: his own screen. Paired with [leave]. */
+    fun enter(chat: Boolean = false) { if (chat) chats++; if (viewers++ == 0) openWatch() }
+    fun leave(chat: Boolean = false) { if (chat) chats--; if (--viewers == 0) closeWatch() }
 
     private fun openWatch() {
         val link = api ?: return
@@ -137,8 +139,22 @@ internal object AgentStore {
                 writing = (frame["writing"] as? JsonPrimitive)?.contentOrNull.orEmpty()
                 view = view?.copy(activity = (frame["activity"] as? JsonPrimitive)?.contentOrNull)
             }
+            "location" -> locate((frame["id"] as? JsonPrimitive)?.contentOrNull ?: return, (frame["precise"] as? JsonPrimitive)?.contentOrNull == "true")
         }
     }
+
+    /** He asks where the owner is. Told only from his own screen; another phone may show it. Android asks the owner first, as in every chat. */
+    private fun locate(id: String, precise: Boolean) {
+        if (chats == 0) return
+        val link = api ?: return
+        val context = app ?: return
+        val to = whom
+        scope.launch {
+            val place = try { where(context, precise) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+            attempt("location") { link.agentLocation(id, place, to) }
+        }
+    }
+    internal var where: suspend (Context, Boolean) -> JsonObject = DeviceLocationProvider::getLocation
 
     // -------------------------------------------------------------- reading
 
@@ -420,7 +436,7 @@ internal object AgentStore {
 
     internal fun resetForTest(context: Context?) {
         computer?.close(); computer = null
-        closeWatch(); api = null; app = context; viewers = 0; whom = ""
+        closeWatch(); api = null; app = context; viewers = 0; chats = 0; whom = ""
         summary = null; view = null; history = AgentHistory(); outbox = emptyList(); draft = ""; draftFor = null; page = null; writing = ""; heard = true; answering = emptySet(); cloud = null; modelFailed = false; missed = null
     }
 }
