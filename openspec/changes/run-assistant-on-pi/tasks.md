@@ -45,7 +45,7 @@ Rakazo stays the owner's assistant until task 7.4 is complete.
 
 ## 7. In the app, and the switch (each step on the owner's devices after his yes)
 
-- [ ] 7.1 The agent's place opens the Pi chat with character, live row and full screen; rows for wallet and limit. Compare with today's agent on the A35 on the owner's theme, typeface and text size; run `node tools/check-ui-consistency.mjs`. His own screen is back and live since build 100 (7.1a to 7.1d). Open, blocked: the comparison and the pass with the real assistant on the A35, which is locked and needs the owner's PIN. Wallet and limit are `/wallet` in the chat and not rows on a page.
+- [x] 7.1 The agent's place opens the Pi chat with character, live row and full screen; rows for wallet and limit. Compare with today's agent on the A35 on the owner's theme, typeface and text size; run `node tools/check-ui-consistency.mjs`. His own screen is back and live since build 100 (7.1a to 7.1d). Done: walked through on an emulator (7.1d). The owner decided on 27 December 2026 that a pass on the emulator counts and is not repeated on the A35. Wallet and limit are `/wallet` in the chat and not rows on a page.
   - [x] 7.1a The daemon feeds his old screen from the Pi session (D12), with tests for order, repeats, late answers, restarts and clearing. Done; `test/assistant-link.test.ts`, 27 tests.
   - [x] 7.1b The hooks in the coding chat's screen are removed; a phone with his chat still attached goes to Scratch; the list of sessions is checked with chats in several projects. Done.
   - [x] 7.1c Talk, Listen and the texts about Rakazo on his own screen. Done. Voice with sound on a phone is 8.2.
