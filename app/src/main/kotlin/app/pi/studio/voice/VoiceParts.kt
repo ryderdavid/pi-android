@@ -1,0 +1,205 @@
+package app.pi.studio.voice
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import app.pi.i18n.tr
+import app.pi.protocol.AssistantText
+import app.pi.protocol.Notice
+import app.pi.protocol.TranscriptItem
+import app.pi.remote.Link
+import app.pi.studio.activeStudio
+import app.pi.studio.agent.AgentCharacter
+import app.pi.studio.agent.AgentPose
+import app.pi.studio.agent.inAssistantChat
+import app.pi.studio.chat.studioTransport
+import app.pi.ui.PiSessionViewModel
+import app.pi.ui.chat.activity.ACTIVITY_CARD_SHAPE
+import app.pi.ui.components.PiComposerSendButton
+import app.pi.ui.components.PiDepth
+import app.pi.ui.components.PiHaptic
+import app.pi.ui.components.PiIcon
+import app.pi.ui.components.PiIconSize
+import app.pi.ui.components.PiIcons
+import app.pi.ui.components.PiStopSquareGlyph
+import app.pi.ui.components.piClickable
+import app.pi.ui.components.piSurface
+import app.pi.ui.theme.PiSpacing
+import app.pi.ui.theme.PiTheme
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+/** The Listen row of an answer's actions, or null where there is none. */
+internal class ListenAction(val icon: ImageVector, val label: String, val run: () -> Unit)
+
+@Composable
+internal fun listenAction(item: TranscriptItem?, text: String): ListenAction? {
+    if (item !is AssistantText || item.streaming || text.isBlank() || !StudioVoice.available || !inAssistantChat()) return null
+    val reads = (StudioVoice.state as? VoiceState.Speaking)?.key == item.key
+    return ListenAction(if (reads) PiIcons.Stop else PiIcons.VolumeUp, if (reads) tr("停止朗读", "Stop reading") else tr("朗读", "Listen")) { StudioVoice.listen(item.key, text) }
+}
+
+/**
+ * What voice is doing, above the message box; a tap stops it. It also keeps voice to this chat, to the screen and
+ * to what happens in the conversation.
+ */
+@Composable
+internal fun VoiceStrip(session: PiSessionViewModel) {
+    if (!inAssistantChat()) return
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val link = activeStudio()
+    LaunchedEffect(link) { link?.status?.map { it == Link.LIVE }?.distinctUntilChanged()?.collect { if (it) StudioVoice.ask(context, link.api) } }
+    LaunchedEffect(session) {
+        session.state.map { VoiceScene.of(it.transcript, it.streaming, it.extensionDialog?.id) }.distinctUntilChanged().collect(StudioVoice::see)
+    }
+    DisposableEffect(session) {
+        StudioVoice.tell = { note -> session.pushNotice(note.text(), if (note == VoiceNote.NothingHeard || note == VoiceNote.CardWaits) Notice.Tone.Info else Notice.Tone.Warning) }
+        StudioVoice.connected = { session.studioTransport()?.status?.value == Link.LIVE }
+        onDispose { StudioVoice.tell = {}; if (activity?.isChangingConfigurations != true) StudioVoice.stop() }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (activity?.isChangingConfigurations != true) StudioVoice.stop() }
+
+    val state = StudioVoice.state
+    if (state == VoiceState.Quiet) return
+    // The owner looks away while he listens, and a dark screen would end it.
+    val view = LocalView.current
+    DisposableEffect(view) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
+    val palette = PiTheme.palette
+    Row(
+        Modifier.padding(horizontal = PiSpacing.composerPageMargin).padding(bottom = PiSpacing.blockGap).widthIn(max = 480.dp).fillMaxWidth()
+            .piSurface(depth = PiDepth.Flat, shape = ACTIVITY_CARD_SHAPE, containerColor = lerp(palette.cardBg, palette.accent, 0.055f), borderColor = palette.accent.copy(alpha = 0.44f))
+            .piClickable(role = Role.Button, onClickLabel = tr("停止", "Stop"), haptic = PiHaptic.Tick, onClick = StudioVoice::stop)
+            .heightIn(min = 48.dp).padding(horizontal = 12.dp).testTag("voice-strip"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        Box(Modifier.size(40.dp, 44.dp).clipToBounds().wrapContentSize(Alignment.BottomCenter, unbounded = true)) {
+            AgentCharacter(state.pose(), scale = 0.5f, disc = false, stand = 38.dp)
+        }
+        Text(state.words(), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style = PiTheme.text.meta.copy(fontWeight = FontWeight.Medium),
+            color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PiIcon(PiIcons.Stop, size = PiIconSize.Inline, tint = palette.accent)
+    }
+}
+
+private fun VoiceState.pose() = when (this) {
+    VoiceState.Listening -> AgentPose.Ask
+    is VoiceState.Speaking -> AgentPose.Greet
+    else -> AgentPose.Work
+}
+
+private fun VoiceState.words() = when (this) {
+    VoiceState.Quiet -> ""
+    VoiceState.Listening -> tr("正在听…", "Listening…")
+    VoiceState.Understanding -> tr("正在识别…", "Understanding…")
+    is VoiceState.Understood -> tr("正在发送…", "Sending…")
+    is VoiceState.Waiting -> tr("正在等他回答…", "Waiting for his answer…")
+    is VoiceState.Speaking -> tr("正在朗读", "Reading aloud")
+}
+
+private fun VoiceNote.text() = when (this) {
+    VoiceNote.NothingHeard -> tr("没有听到内容", "Nothing was heard")
+    VoiceNote.CardWaits -> tr("有一张卡片在等你确认，语音不能代替。你说的话留在输入框里，没有发送", "A card waits for your press; voice cannot answer it. What you said is in the message box, not sent")
+    VoiceNote.Lost -> tr("与电脑的连接断开了，语音已停止", "The connection to your computer was lost, so voice stopped")
+    VoiceNote.Off -> tr("电脑上没有设置语音", "Voice is not set up on your computer")
+    VoiceNote.Limit -> tr("本月的语音额度已用完", "This month's voice limit is used up")
+    VoiceNote.Key -> tr("语音服务不接受电脑上的设置", "The voice service does not accept your computer's setup")
+    VoiceNote.Busy -> tr("语音服务正忙，请稍后再试", "The voice service is busy. Try again in a moment")
+    VoiceNote.Unreachable -> tr("无法连接语音服务", "The voice service cannot be reached")
+    VoiceNote.NoSound -> tr("现在无法使用麦克风或扬声器", "The microphone or speaker cannot be used right now")
+}
+
+/**
+ * The Talk button for the message box, or null where there is no voice. [send] sends what the box holds, with its
+ * attachments, as the Send button would.
+ */
+@Composable
+internal fun voiceTalkButton(session: PiSessionViewModel, draft: () -> String, fill: (String) -> Unit, send: () -> Unit): (@Composable () -> Unit)? {
+    val here = inAssistantChat()
+    val now by rememberUpdatedState(VoiceBox(draft, fill, send))
+    DisposableEffect(session, here) {
+        val mine = if (here) VoiceBox({ now.text() }, { now.fill(it) }, { now.send() }) else null
+        StudioVoice.box = mine
+        onDispose { if (StudioVoice.box === mine) StudioVoice.box = null }
+    }
+    if (!here || !StudioVoice.available) return null
+    return remember(session) { { VoiceTalkButton(session) } }
+}
+
+@Composable
+private fun VoiceTalkButton(session: PiSessionViewModel) {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val prefs = remember(context) { context.getSharedPreferences("pi_studio_voice.v1", Context.MODE_PRIVATE) }
+    fun mayAsk() = activity?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) == true
+    var asked by remember { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        when {
+            granted -> StudioVoice.press()
+            !prefs.getBoolean("explained", false) -> {
+                prefs.edit { putBoolean("explained", true) }
+                session.pushNotice(tr("没有麦克风权限就不能说话，其他功能不受影响。再按一次可以重新授权", "Talking needs the microphone. Everything else works without it. Press again to allow it"), Notice.Tone.Info)
+            }
+            // Android did not ask any more: the way back is its own page. Who was asked and said no is left alone.
+            !asked -> runCatching {
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+            }
+        }
+    }
+    val listening = StudioVoice.state == VoiceState.Listening
+    PiComposerSendButton(
+        ready = true,
+        label = if (listening) tr("说完了", "Done speaking") else tr("说话", "Talk"),
+        onSend = {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) StudioVoice.press()
+            else { asked = mayAsk(); ask.launch(Manifest.permission.RECORD_AUDIO) }
+        },
+        modifier = Modifier.testTag("voice-talk"),
+        tone = if (listening) PiTheme.palette.accent else MaterialTheme.colorScheme.surfaceContainerHighest,
+        glyph = { if (listening) PiStopSquareGlyph(it) else PiIcon(PiIcons.Mic, size = PiIconSize.Control, tint = it, contentDescription = tr("说话", "Talk")) },
+    )
+}

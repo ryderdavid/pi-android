@@ -55,5 +55,5 @@ Rakazo stays the owner's assistant until section 7.
 
 ## 8. Voice (after the switch)
 
-- [ ] 8.1 Daemon: key from the password manager, reading aloud as it arrives, understanding speech, a monthly limit on use (D13). Verify against a fake ElevenLabs, then with the owner's account after his yes.
-- [ ] 8.2 App: Listen and Talk. Verify on the A35 with a call coming in, headphones, a lost connection, the screen off and the microphone refused.
+- [ ] 8.1 Daemon: key from the password manager, reading aloud as it arrives, understanding speech, a monthly limit on use (D13). Verify against a fake ElevenLabs, then with the owner's account after his yes. Tested so far: `test/voice.test.ts` against a fake ElevenLabs and a fake 1Password Connect; nothing with the real services.
+- [ ] 8.2 App: Listen and Talk. Verify on the A35 with a call coming in, headphones, a lost connection, the screen off and the microphone refused. Tested so far: the rules (`VoiceTalkTest`) and the requests (`StudioVoiceTest`) on the JVM; no sound, microphone, permission or layout on a phone. Speaking over him does not stop him yet, only a tap or Talk does.
