@@ -23,6 +23,8 @@ import { registerArchiveChat } from './archive-chat.ts'
 
 // Set by the daemon from its private config; never from a client.
 const scratch = () => process.env.PI_STUDIO_SCRATCH === '1'
+/** The owner's assistant (assistant.ts): always the same mode, and its one chat is never archived or moved. */
+const assistant = () => process.env.PI_STUDIO_ASSISTANT === '1'
 const web = () => process.env.PI_CHAT_WEB ?? 'off'
 export const sourcesFor = web => ['notes', 'mail', 'calendar', ...(web === 'off' ? [] : ['web'])]
 
@@ -100,16 +102,16 @@ export default function idea(pi) {
   const webSetting = web()
   const sources = sourcesFor(webSetting)
   // As registerArchiveChat: no agent directory, no archive_chat to offer.
-  const archive = Boolean(process.env.PI_CODING_AGENT_DIR)
+  const archive = Boolean(process.env.PI_CODING_AGENT_DIR) && !assistant()
 
   registerIdeaMode(pi, {
-    defaultOn: inScratch,
+    defaultOn: inScratch || assistant(),
     auto: autoIdea(process.env.PI_STUDIO_IDEA_CLASSIFIER ?? 'off'),
     prompt: () => ideaPrompt({ surfaces: surfaceText(), research: true, archive, web: webSetting, scratch: inScratch, projects: inScratch ? projectNames() : null }),
     baselinePrompt: () => baselinePrompt({ research: true, archive, web: webSetting, scratch: inScratch, projects: inScratch ? projectNames() : null }),
   })
   registerLocationTool(pi)
-  registerArchiveChat(pi)
+  if (archive) registerArchiveChat(pi)
 
   const namespace = { name: 'knowledge', description: "The owner's notes, mail, calendar and web search" }
   const setup = Promise.resolve().then(() => {

@@ -1,9 +1,10 @@
 // A daemon on loopback with a scripted OpenAI-compatible model, for tests that drive real SDK hosts.
 // No account files, no network: the agent directory, Scratch folder and projects are temporary.
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -17,7 +18,7 @@ const model = (id: string, reasoning: boolean) => ({ id, name: id, reasoning, in
 
 export type Frame = { t?: string, id?: string, name?: string, ok?: boolean, data?: any, error?: any }
 
-export async function studio(t: { after: (fn: () => unknown) => void }, { persona = 'persona' as string | null, classifier = false } = {}) {
+export async function studio(t: { after: (fn: () => unknown) => void }, { persona = 'persona' as string | null, classifier = false, assistant = undefined as { times: any, extension: string } | undefined, quick = false } = {}) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'pi-idea-')))
   const code = join(root, 'code'), agentDir = join(root, 'agent'), knowledgeRoot = join(root, 'knowledge')
   const scratch = join(code, 'Notes', 'Scratch')
@@ -79,7 +80,16 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
     await mkdir(join(scratch, '.pi'))
     await writeFile(join(scratch, '.pi', 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: persona, defaultThinkingLevel: 'high' }))
   }
-  const config = schema.parse({ codeRoot: code, agentDir, knowledgeRoot, watchedProjects: [], adoptSessions: false, attentionSettleMs: 300, ...(classifier ? {} : { ideaClassifier: 'off' }), bearerToken: randomBytes(32).toString('hex') })
+  // The owner's assistant has its own agent directory; the scripted model answers it as well.
+  const assistantDir = join(root, 'assistant'), agentFiles = join(root, 'files')
+  if (assistant) {
+    await mkdir(assistantDir); await mkdir(agentFiles, { mode: 0o700 })
+    for (const f of ['models.json', 'settings.json']) await writeFile(join(assistantDir, f), await readFile(join(agentDir, f)))
+    await writeFile(join(assistantDir, 'package.mjs'), assistant.extension)
+    await writeFile(join(assistantDir, 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 's', extensions: [join(assistantDir, 'package.mjs')] }))
+    await writeFile(join(agentFiles, 'assistant.json'), JSON.stringify({ agentDir: assistantDir, desk: join(root, 'desk') }), { mode: 0o600 })
+  }
+  const config = schema.parse({ ...(assistant ? { agentFiles, assistantTimes: { ...assistant.times, ...(quick ? { readyMs: 2500 } : {}) } } : {}), codeRoot: code, agentDir, knowledgeRoot, watchedProjects: [], adoptSessions: false, attentionSettleMs: 300, ...(classifier ? {} : { ideaClassifier: 'off' }), bearerToken: randomBytes(32).toString('hex') })
   const app = await buildServer(config)
   const base = await app.listen({ host: '127.0.0.1', port: 0 })
   const headers = { authorization: 'Bearer ' + config.bearerToken, 'content-type': 'application/json' }
@@ -93,7 +103,7 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
   }
 
   /** Opens a session the way the app does: POST, then a socket, then `session.open` (unless the daemon opened a file). */
-  async function open(workspaceId: string, sessionFile?: string) {
+  async function open(workspaceId: string, sessionFile?: string, opened = !!sessionFile) {
     const created = await api('sessions', { workspaceId, ...(sessionFile ? { sessionFile } : {}) })
     assert.equal(created.status, 200, JSON.stringify(created.json))
     const id: string = created.json.sessionId
@@ -126,11 +136,11 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
       return wait(f => f.t === 'res' && f.id === rid)
     }
     await wait(f => f.name === 'host.ready')
-    if (!sessionFile) {
+    if (!opened) {
       const opened = await call('session.open', {})
       assert.equal(opened.ok, true, JSON.stringify(opened.error))
     }
-    await wait(f => f.name === 'ext.bound')
+    if (workspaceId !== 'assistant') await wait(f => f.name === 'ext.bound')
     /** The latest `idea` status the host published. */
     const idea = () => frames.filter(f => f.name === 'ui.status' && f.data?.key === 'idea').at(-1)?.data?.text ?? null
     /** Sends a message and waits for the turn to settle. */
@@ -176,7 +186,17 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
     return { frames, wait, send: (cmd: string, args: object) => ws.send(JSON.stringify({ kind: 'pi_frame', payload: JSON.stringify({ cmd, id: 'x' + (++seq), args }) })) }
   }
 
-  return { root, code, watch, attach, says: (text: string | null) => { reply = text }, fails: (on: boolean) => { failing = on }, scripts: (next: typeof script) => { script = next }, scratch, agentDir, config, api, open, requests, slow: (ms: number) => { slowMs = ms },
+  /** The processes this one has started. In a test of the assistant those are its chat's. */
+  const assistantPids = () => { try { return execFileSync('/usr/bin/pgrep', ['-P', String(process.pid)], { encoding: 'utf8' }).trim().split('\n').map(Number) } catch { return [] } }
+  async function secondDaemon() {
+    const first = assistantPids()
+    const second = await buildServer({ ...config })
+    await second.listen({ host: '127.0.0.1', port: 0 })
+    t.after(() => second.close())
+    return { pids: () => assistantPids().filter(p => !first.includes(p)) }
+  }
+
+  return { assistantDir, openAssistant: () => open('assistant', undefined, true), assistantPid: () => assistantPids()[0], secondDaemon, closeFirst: () => app.close(), root, code, watch, attach, says: (text: string | null) => { reply = text }, fails: (on: boolean) => { failing = on }, scripts: (next: typeof script) => { script = next }, scratch, agentDir, config, api, open, requests, slow: (ms: number) => { slowMs = ms },
     decisions, slowDecisions: (ms: number) => { decisionMs = ms } }
 }
 

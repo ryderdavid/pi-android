@@ -1,0 +1,100 @@
+// The assistant's chat that the daemon keeps open (openspec run-assistant-on-pi D1 to D4). The packages are
+// stand-ins here; scripts/assistant-cuts.ts cuts the real ones off.
+import assert from 'node:assert/strict'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { test } from 'node:test'
+import { readAttention } from '../src/attention.ts'
+import { ownerMessages } from '../src/assistant.ts'
+import { studio } from './studio-harness.ts'
+
+const TIMES={pauses:[0,50,50],steadyMs:60_000,readyMs:15_000,lockMs:100}
+const COMPUTER="export default pi => pi.on('session_start', (_e, ctx) => ctx.ui.setStatus('computer', 'own computer'))"
+async function assistant(t:any,{extension=COMPUTER,...options}={}){
+  const lab=await studio(t,{assistant:{times:TIMES,extension},...options} as any)
+  return lab
+}
+const until=async(done:()=>unknown|Promise<unknown>,what='',ms=15_000)=>{ for(const end=Date.now()+ms;Date.now()<end;await delay(25)){ const v=await done(); if(v)return v as any } throw Error('timed out '+what) }
+
+test('it is open without a phone, has no built-in tools, and is not listed among the projects',async t=>{
+  const lab=await assistant(t)
+  const live=await until(async()=>(await lab.api('sessions')).json.sessions.find((s:any)=>s.workspaceId==='assistant'))
+  const chat=await lab.openAssistant()
+  assert.equal(chat.id,live.sessionId)
+  await chat.turn('Hello')
+  const tools=(lab.requests.at(-1).tools??[]).map((x:any)=>x.function.name)
+  assert.ok(!tools.some((x:string)=>['bash','read','write','edit'].includes(x)),tools.join())
+  assert.ok(!tools.includes('archive_chat'))
+  assert.ok(!(await lab.api('workspaces')).json.workspaces.some((w:any)=>w.id==='assistant'))
+  // Its conversation is in its own folder.
+  assert.equal((await readdir(join(lab.assistantDir,'sessions'))).length,1)
+})
+
+test('nothing gets through while the package for its computer is missing, and the owner is told',async t=>{
+  const lab=await assistant(t,{extension:'export default () => {}',quick:true} as any)
+  await until(()=>readAttention(lab.agentDir).find(i=>i.workspaceId==='assistant'),'told',25_000)
+  assert.match(readAttention(lab.agentDir)[0].text,/cannot start: a package it cannot be without did not load: computer/)
+  assert.equal(lab.requests.length,0)
+})
+
+test('it dies and comes back under the same ID; a message it never saved is done once',async t=>{
+  const lab=await assistant(t)
+  const chat=await lab.openAssistant()
+  await chat.turn('First')
+  const pid=lab.assistantPid()
+  process.kill(pid,'SIGSTOP')
+  chat.send('chat.send',{message:'Second'})
+  await until(async()=>(await readFile(join(lab.assistantDir,'assistant','inbox.json'),'utf8')).includes('Second'))
+  process.kill(pid,'SIGKILL')
+  const again=await lab.openAssistant()
+  assert.equal(again.id,chat.id)
+  const asked=()=>lab.requests.filter(r=>JSON.stringify(r.messages.at(-1)).includes('Second')).length
+  await until(()=>asked()===1)
+  await delay(500)
+  assert.equal(asked(),1)
+  await until(async()=>(await readFile(join(lab.assistantDir,'assistant','inbox.json'),'utf8'))==='[]')
+})
+
+test('Stop is written down before Pi hears of it',async t=>{
+  const lab=await assistant(t)
+  const chat=await lab.openAssistant()
+  lab.slow(3000)
+  chat.send('chat.send',{message:'Long'})
+  await until(()=>lab.requests.length)
+  chat.send('chat.stop',{clearQueue:true})
+  await until(()=>existsSync(join(lab.assistantDir,'assistant','stopped.json')))
+})
+
+test('it is one chat: it cannot be exchanged or deleted, and making room or a new code folder leaves it alone',async t=>{
+  const lab=await assistant(t)
+  const chat=await lab.openAssistant()
+  for(const cmd of ['session.open','session.switch','session.forkFrom'])assert.equal((await chat.call(cmd,{sessionPath:'x'})).ok,false,cmd)
+  assert.equal((await lab.api('sessions/'+chat.id,undefined,'DELETE')).status,409)
+  lab.config.maxConcurrentSessions=1
+  await lab.open('repo:demo'); await delay(50)
+  assert.ok((await lab.api('sessions')).json.sessions.some((s:any)=>s.sessionId===chat.id))
+})
+
+test('a second daemon leaves it to the first',async t=>{
+  const lab=await assistant(t)
+  await lab.openAssistant()
+  const pid=lab.assistantPid()
+  const other=await lab.secondDaemon()
+  await delay(600)
+  assert.equal(other.pids().length,0)
+  // The first one ends it; then the second takes over.
+  await lab.closeFirst()
+  await until(()=>other.pids().length===1)
+  assert.notEqual(other.pids()[0],pid)
+})
+
+test('messages are read from a chat file whose last line was cut off',async t=>{
+  const lab=await studio(t)
+  const file=join(lab.root,'chat.jsonl')
+  await mkdir(lab.root,{recursive:true})
+  await writeFile(file,JSON.stringify({type:'message',message:{role:'user',content:[{type:'text',text:'Hi'}],timestamp:5000}})+'\n{"type":"message","message":{"role":"user","con')
+  assert.deepEqual(await ownerMessages(file,4000),[{at:5000,text:'Hi'}])
+  assert.deepEqual(await ownerMessages(file,6000),[])
+})

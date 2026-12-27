@@ -24,6 +24,8 @@ import { inspectProject } from './project.ts'
 import { registerControl } from './heartbeat.ts'
 import { registerAttachments } from './attachments.ts'
 import { registerAgent } from './agent-routes.ts'
+import { agentDir } from './agent-config.ts'
+import { ASSISTANT, readAssistant, Resident } from './assistant.ts'
 
 const run = promisify(execFile)
 const idSchema = z.object({id:z.string().min(1).max(255)})
@@ -79,6 +81,7 @@ async function saveChatFolder(config:Config,folder:string) {
 }
 
 async function workspace(config:Config,id:string) {
+  if(id===ASSISTANT){ const own=readAssistant(agentDir(config)); if(!own)throw fail(404); return realpath(own.desk) }
   if(id.startsWith('worktree:'))return worktreeRoot(config,id)
   if(id===SCRATCH) {
     const folder=chatFolders.get(config)
@@ -342,10 +345,12 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     // What this one has may differ from what the others were last sent, so compare afresh.
     watchers.add(socket); sent=''; void tell()
   })
+  /** Every chat but the assistant's, which has its own rules: it is never ended to make room or to change a folder. */
+  const others=()=>[...sessions.values()].filter(s=>s.workspace!==ASSISTANT)
   /** Starts a session process, making room by ending the longest-idle unattached one when at the cap. */
   const start=(workspaceId:string,cwd:string)=>{
-    if(sessions.size>=config.maxConcurrentSessions){
-      const spare=[...sessions.values()].filter(s=>!s.socket&&!s.running&&!s.side&&!s.terminals.size&&!s.frozen)
+    if(others().length>=config.maxConcurrentSessions){
+      const spare=others().filter(s=>!s.socket&&!s.running&&!s.side&&!s.terminals.size&&!s.frozen)
         .sort((a,b)=>a.lastActivity-b.lastActivity)[0]
       if(!spare)throw fail(429)
       spare.stop(); sessions.delete(spare.id)
@@ -382,11 +387,42 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     }
     return real
   }
+  const ownAssistant=readAssistant(agentDir(config))
+  const resident=ownAssistant&&new Resident(ownAssistant,{
+    create:(id,own)=>{
+      const session:Session=new Session({...config,agentDir:own.agentDir,sessionRoot:undefined},ASSISTANT,own.desk,()=>{
+        if(sessions.get(id)===session)sessions.delete(id)
+        resident!.ended(session)
+      },metrics)
+      session.id=id
+      session.keeper=resident!
+      follow(session)
+      sessions.set(id,session)
+      return session
+    },
+    changed:()=>void tell(),
+    failed:(text,file)=>record(()=>putAttention(config.agentDir,{id:chatId(file)??ASSISTANT,kind:'failed',at:Date.now(),name:null,text,workspaceId:ASSISTANT,sessionFile:file??''})),
+  },config.assistantTimes)
+  if(resident){
+    app.addHook('onListen',async()=>resident.start())
+    app.addHook('preClose',async()=>resident.close())
+  }
   const sameFile=async(a:string|undefined|null,b:string)=>!!a&&(a===b||await realpath(a).catch(()=>a)===b)
+  /** The assistant's chat while an earlier daemon still has it. */
+  const heldElsewhere=async()=>resident?.session?undefined:(previous?await previous.list():null)?.find(s=>s.workspaceId===ASSISTANT)
   app.post('/api/v1/sessions',async req=>{
     const {workspaceId,sessionId,sessionFile}=z.object({workspaceId:z.string(),sessionId:z.string().optional(),
       sessionFile:z.string().min(1).max(4096).optional()}).strict().parse(req.body)
     const generation=rootGeneration
+    if(workspaceId===ASSISTANT){
+      // One chat, whatever the phone remembers of it.
+      if(!resident)throw fail(404)
+      const held=await heldElsewhere()
+      if(held)return {sessionId:held.sessionId,active:true,headSeq:Number.MAX_SAFE_INTEGER}
+      const session=await resident.wait()
+      if(!session)throw fail(503)
+      return {sessionId:session.id,active:true,headSeq:session.replay.head}
+    }
     const cwd=await workspace(config,workspaceId)
     const startHere=()=>{
       if(generation!==rootGeneration)throw fail(409)
@@ -453,11 +489,12 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       return {sessionFile:session.sessionFile,workspaceId:session.workspace}
     }
     if(!session.frozen)throw fail(409)
-    if(step==='abort'){ unfreeze(session); return {} }
+    if(step==='abort'){ if(session===resident?.session)resident.keep(); unfreeze(session); return {} }
     clearTimeout(frozenTimers.get(id)); frozenTimers.delete(id)
     const queued=session.frozen
     session.frozen=undefined
     sessions.delete(id)
+    if(session===resident?.session)resident.gone()
     session.moved()
     return {queued}
   })
@@ -467,10 +504,16 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     if(!older)return false
     for(const item of older){
       if(sessions.has(item.sessionId)||item.running||item.terminals||!item.sessionFile||item.idleMs<handoverQuietMs)continue
-      if(sessions.size>=config.maxConcurrentSessions)break
+      const assistant=item.workspaceId===ASSISTANT
+      if(assistant?!resident||!!resident.session:others().length>=config.maxConcurrentSessions)continue
       const path='/api/v1/sessions/'+encodeURIComponent(item.sessionId)+'/handover/'
       let begun:{sessionFile:string,workspaceId:string}
       try { begun=await previous!.call(path+'begin','POST',{}) } catch { continue }
+      if(assistant){
+        await resident!.adopt(async()=>((await previous!.call(path+'commit','POST',{})) as {queued?:string[]}).queued??[])
+          .catch(()=>previous!.call(path+'abort','POST',{}).catch(()=>{}))
+        continue
+      }
       let session:Session|undefined
       try {
         const cwd=await workspace(config,begun.workspaceId)
@@ -502,6 +545,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   app.get('/api/v1/sessions/:id/history',async req=>{
     const {id}=idSchema.parse(req.params)
     const {messages}=z.object({messages:z.enum(['0','1']).default('1')}).parse(req.query)
+    if(id===resident?.id&&resident.state!=='ready'&&!await heldElsewhere())await resident.wait()
     if(previous&&!sessions.has(id))return previous.request(id,'GET',undefined,messages==='1')
     return requireSession(id).snapshot(messages==='1')
   })
@@ -513,6 +557,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   })
   app.delete('/api/v1/sessions/:id',async (req,reply)=>{
     const {id}=idSchema.parse(req.params)
+    if(id===resident?.id)throw fail(409)
     if(previous&&!sessions.has(id))await previous.request(id,'DELETE')
     else requireSession(id).stop()
     return reply.code(204).send()
@@ -525,6 +570,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       void previous.attach(id,parsed.data.afterSeq,socket,parsed.data.host).catch(()=>socket.terminate())
       return
     }
+    if(id===resident?.id&&(!session||session.closed))return socket.close(4009,'Restarting')
     if(!session || session.closed) return socket.close(4004,'Session unavailable')
     if(!parsed.success) return socket.close(1008,'Invalid cursor')
     session.attach(socket,parsed.data.afterSeq,parsed.data.host)
@@ -650,13 +696,12 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     if(next===config.codeRoot)return currentCode()
     const commit=await code.prepare(next)
     if(expected!==config.codeRoot||changingScratch||scratch!==chatFolders.get(config))throw fail(409)
-    for(const session of sessions.values()){
+    for(const session of others()){
       if(session.running||session.side||session.terminals.size||session.frozen)throw fail(409)
     }
     commit()
     rootGeneration++
-    for(const session of sessions.values())session.stop()
-    sessions.clear()
+    for(const session of others()){ session.stop(); sessions.delete(session.id) }
     reservations.clear()
     return currentCode()
   })

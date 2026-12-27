@@ -8,6 +8,7 @@ import { z } from 'zod'
 import type { Config } from './config.ts'
 import { AttentionTracker, type FinishedKind } from './attention.ts'
 import type { IdeaMetricsTracker } from './idea-metrics.ts'
+import { ASSISTANT } from './assistant.ts'
 
 /** The Scratch workspace (the former Chat). Its id stays `knowledge`, so older clients and session files keep working. */
 export const SCRATCH='knowledge'
@@ -123,6 +124,8 @@ export class Session {
   /** Questions waiting in this process, and how its turns end. */
   readonly attention: AttentionTracker
   /** Told about this chat's attention. Set by the server. */
+  /** The assistant's chat is watched by its keeper: every frame, and what the phone may do (assistant.ts). */
+  keeper: {client(frame:any):object|null,hostFrame(frame:any):void}|undefined
   onAttention: {changed():void,started():void,finished(kind:FinishedKind,text:string):void,held():void}|undefined
   constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void, metrics?:IdeaMetricsTracker) {
     this.ideaOn = workspace === SCRATCH
@@ -137,12 +140,13 @@ export class Session {
     const extra:string[]=['--extension',ideaExtension]
     const sessionDir=this.sessionDir=sessionDirFor(config,cwd)
     if(sessionDir)extra.push('--session-dir',sessionDir)
-    for(const dir of extraSessionDirsFor(config))extra.push('--extra-session-dir',dir)
+    const assistant=workspace===ASSISTANT
+    if(!assistant)for(const dir of extraSessionDirsFor(config))extra.push('--extra-session-dir',dir)
     if(workspace===SCRATCH)this.id='sess_knowledge_'+randomUUID()
     const child = this.child = spawn(process.execPath,[bundle,...extra,'--studio-workspace','--cwd',cwd,'--pi-dir',config.piDir,
       '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,
-        PI_CHAT_WEB:config.chatWebSearch,PI_STUDIO_IDEA_CLASSIFIER:config.ideaClassifier,PI_CHAT_CONFIRM:JSON.stringify(config.chatConfirmTools),
-        PI_STUDIO_SCRATCH:workspace===SCRATCH?'1':'',PI_STUDIO_CODE_ROOT:config.codeRoot,
+        PI_CHAT_WEB:config.chatWebSearch,PI_STUDIO_IDEA_CLASSIFIER:assistant?'off':config.ideaClassifier,PI_CHAT_CONFIRM:JSON.stringify(config.chatConfirmTools),
+        PI_STUDIO_SCRATCH:workspace===SCRATCH?'1':'',PI_STUDIO_ASSISTANT:assistant?'1':'',PI_STUDIO_CODE_ROOT:config.codeRoot,
         PI_LIVE_TESTS:this.tests.file}})
     child.stderr.resume() // SDK diagnostics can contain private prompts and configuration.
     child.stdin.on('error',()=>this.stop())
@@ -161,6 +165,7 @@ export class Session {
         this.lastActivity = Date.now()
         if (frame.t === 'evt' || (frame.t === 'res' && frame.ok)) this.track(frame)
         this.attention.host(frame,line)
+        this.keeper?.hostFrame(frame)
         if (frame.t === 'evt' && frame.name === 'host.ready') this.ready = line
         if (frame.t === 'res' && String(frame.id).startsWith('daemon:')) {
           const request = this.pending.get(frame.id)
@@ -270,6 +275,11 @@ export class Session {
           if (this.child.stdin.writableLength > 8*1024*1024) return socket.close(1013,'Host busy')
           this.lastActivity = Date.now()
           this.attention.client(frame)
+          if (this.keeper) {
+            const refused = this.keeper.client(frame)
+            if (refused) return this.emit('pi_frame',JSON.stringify(refused))
+            return this.deliver(JSON.stringify(frame))
+          }
           if (frame.cmd === 'a2ui.error') this.metrics?.recordA2uiError(this.ideaOn)
           this.deliver(this.workspace===SCRATCH?scratchFrame(msg.payload):msg.payload)
           return
@@ -300,7 +310,8 @@ export class Session {
     this.closed=true
     this.attention.dispose()
     this.onAttention?.changed()
-    this.socket?.close(4004,'Host ended')
+    // The assistant comes back under the same ID; any other chat is over.
+    if(this.keeper)this.socket?.close(4009,'Restarting'); else this.socket?.close(4004,'Host ended')
     for(const entry of this.pending.values()) entry.reject(new Error('Host ended'))
     this.pending.clear()
     for(const shell of this.terminals.values()) shell.kill()
