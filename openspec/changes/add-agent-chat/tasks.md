@@ -19,7 +19,7 @@
 - [x] 1.17 Add unit and UI tests for each requirement
 - [x] 1.18 Add a contract suite that runs against a disposable real Rakazo server and can later gate updates
 - [x] 1.19 Run the daemon, protocol, startup, translation and Android safety checks
-- [ ] 1.20 Check the cover, unfolded, keyboard, light, dark and reduced-motion layouts on the Galaxy A35 test phone against the board (deferred by the owner on 2026-12-24; done on an emulator with the A35's screen, see evidence.md)
+- [x] 1.20 Check the cover, unfolded, keyboard, light, dark and reduced-motion layouts on the Galaxy A35 test phone against the board (deferred by the owner on 2026-12-24; done on an emulator with the A35's screen, see evidence.md) Done on the A35 on 27 December 2026: all 25 agent checks pass and the pictures were compared.
 - [x] 1.21 Confirm that the repository and built app contain no character artwork, credentials or personal content
 - [x] 1.22 Update the Pi Studio documentation with setup, limits and recovery steps
 
