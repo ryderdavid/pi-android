@@ -2,6 +2,7 @@
 //
 // A question belongs to a live process and stays in memory. What a finished turn left behind goes to one
 // JSON file in the agent directory, which an older daemon still draining sessions may write as well.
+import { QuietRun, startsRoutine } from './quiet-run.ts'
 import { randomUUID } from 'node:crypto'
 import { createReadStream, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -61,7 +62,12 @@ export class AttentionTracker {
   private busy=false
   private readonly settleMs:number
   private readonly out:{changed():void,started():void,finished(kind:FinishedKind,text:string):void,held?():void}
-  constructor(out:AttentionTracker['out'],settleMs=SETTLE_MS){ this.out=out; this.settleMs=settleMs }
+  /** For the assistant: a routine that found nothing new gives no notice and leaves an earlier one alone. */
+  private readonly quietly:boolean
+  private routine:QuietRun|null=null
+  /** What to do once the first message shows what kind of run began. */
+  private begun:((quietly:boolean)=>void)|undefined
+  constructor(out:AttentionTracker['out'],settleMs=SETTLE_MS,quietly=false){ this.out=out; this.settleMs=settleMs; this.quietly=quietly }
 
   /** The oldest question still waiting. */
   get asking():Asking|null {
@@ -115,11 +121,24 @@ export class AttentionTracker {
   private agent(data:any){
     if(data?.type==='agent_start'){
       clearTimeout(this.timer)
+      const before=this.report
       this.report=undefined
       this.last=undefined
       this.busy=true
-      this.out.started()
-    } else if(data?.type==='message_end'&&data.message?.role==='assistant'){
+      this.routine=null
+      // The answer before it still counts when a routine follows.
+      this.begun=routine=>{ this.begun=undefined; if(routine)before?.(); else this.out.started() }
+      if(!this.quietly)this.begun(false)
+      return
+    }
+    if(this.quietly&&data?.type==='message_end'&&data.message){
+      const m=data.message
+      if(startsRoutine(m))this.routine=new QuietRun()
+      else if(m.role==='user'||m.role==='custom')this.routine=null
+      else this.routine?.take(m)
+      this.begun?.(!!this.routine)
+    }
+    if(data?.type==='message_end'&&data.message?.role==='assistant'){
       const {content,stopReason,errorMessage}=data.message
       const text=Array.isArray(content)?content.filter((b:any)=>b?.type==='text'&&typeof b.text==='string').map((b:any)=>b.text).join('\n')
         :typeof content==='string'?content:''
@@ -128,6 +147,8 @@ export class AttentionTracker {
       const last=this.last
       this.last=undefined
       this.busy=false
+      this.begun?.(false)
+      if(this.routine?.quiet)return
       if(!last||last.stop==='aborted'){ if(this.holds.size)this.out.held?.(); return }
       clearTimeout(this.timer)
       this.report=()=>{

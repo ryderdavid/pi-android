@@ -135,7 +135,7 @@ export class Session {
     this.metrics = metrics
     this.tests = new LiveTests(config.agentDir)
     this.attention = new AttentionTracker({changed:()=>this.onAttention?.changed(),started:()=>this.onAttention?.started(),
-      finished:(kind,text)=>this.onAttention?.finished(kind,text),held:()=>this.onAttention?.held()},config.attentionSettleMs)
+      finished:(kind,text)=>this.onAttention?.finished(kind,text),held:()=>this.onAttention?.held()},config.attentionSettleMs,workspace===ASSISTANT)
     this.replay = new Replay(config.ringBufferSize)
     this.cwd = cwd
     this.agentDir = config.agentDir

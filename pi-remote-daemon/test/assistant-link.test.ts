@@ -21,6 +21,9 @@ const PACKAGE=`export default pi => {
   tool('fill',(c,signal)=>c.ui.input('Which street?','Street',{signal}))
   tool('ask_for_help',(c,signal)=>c.ui.select('Help on his screen: solve the puzzle',["I'm done",'Skip'],{signal}))
   tool('short',(c)=>c.ui.confirm('Quickly?','',{timeout:300}))
+  pi.registerTool({ name:'routine', label:'r', description:'r', parameters:{type:'object',properties:{action:{type:'string'},changed:{type:'boolean'},done:{type:'boolean'}}},
+    execute:async()=>({content:[{type:'text',text:'noted'}],details:{}}) })
+  pi.registerCommand('check',{description:'c',handler:async a=>pi.sendMessage({customType:'routine',content:'CHECK '+a,display:true},{triggerTurn:true})})
   pi.registerCommand('tell',{description:'t',handler:async(_a,ctx)=>ctx.ui.notify('Open this page')})
   pi.registerCommand('wake',{description:'w',handler:async()=>pi.sendMessage({customType:'routine',content:'SECRET PROMPT',display:true},{triggerTurn:true})})
 }`
@@ -38,6 +41,8 @@ async function screen(t:any,options={}){
   /** The model calls [tool] for a message that names it, and repeats what the tool said. */
   lab.scripts((r:any)=>{
     const last=r.messages.at(-1), words=JSON.stringify(last.content)
+    const check=/CHECK (\{.*\})/.exec(String(typeof last.content==='string'?last.content:last.content?.[0]?.text))?.[1]
+    if(check)return {tool:{name:'routine',args:{action:'result',...JSON.parse(check)}}}
     if(last.role==='tool')return {text:'It said '+words.replace(/[^\w ]/g,'')}
     const tool=/use (\w+)/.exec(words)?.[1]
     return tool?{tool:{name:tool,args:{}}}:null
@@ -206,6 +211,23 @@ test('a line from a package is shown; the prompt that wakes him is not, and he c
   await s.send('/wake'); await s.idle('done')
   assert.ok(!JSON.stringify(await s.view()).includes('SECRET PROMPT'))
   assert.equal((await until(async()=>(await s.lab.api('agent')).json.agent.attention,'news')).unprompted,true)
+})
+
+test('a routine that found nothing new leaves no message and no notice, and keeps an earlier notice',async t=>{
+  const s=await screen(t), notice=async()=>(await s.lab.api('agent')).json.agent.attention
+  await s.send('Hello'); await s.idle('done')
+  const before=await until(notice,'notice'), was=s.said(await s.view()), told=async()=>s.said(await s.view()).filter((x:string)=>x==='It said noted').length
+  const run=async(args:object)=>{ const n=s.lab.requests.length; await s.send('/check '+JSON.stringify(args)); await until(()=>s.lab.requests.length>=n+2,'ran'); await until(async()=>(await s.view()).mood!=='working'); await delay(400) }
+  await run({changed:false})
+  assert.deepEqual(s.said(await s.view()),was)
+  assert.deepEqual(await notice(),before)
+  await run({changed:true})
+  assert.equal(await told(),1)
+  assert.equal((await until(async()=>{ const n=await notice(); return n&&n.at!==before.at&&n },'told')).unprompted,true)
+  await run({changed:false,done:true})
+  assert.equal(await told(),2,'its end is told')
+  await run({changed:false})
+  assert.equal(await told(),2)
 })
 
 test('older pages join without a gap or a repeat',async t=>{

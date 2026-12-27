@@ -148,9 +148,9 @@ What was looked at counts as seen only after a quiet look or once the report is 
 
 The source `mail` is in `pi-access`: unread mail in the inbox, with the sender, the start of the text, and whether the owner has ever written to that address. Mail he has read is not reported. A look goes back one day, for mail that the server shows late, and takes up to 500 at once; the rest follows with the next look.
 
-Known limits: when a mail that passed turns out not to matter, he still says one sentence (pia-ap6.27). Two mails he opened and only one he names both count as told. Mail that the server shows more than a day late is not found.
+Known limits: when a mail that passed turns out not to matter, he still says one sentence. Two mails he opened and only one he names both count as told. Mail that the server shows more than a day late is not found.
 
-Not taken from Pots: a child agent with tools. The mail check doesn't need one. Routines without a source work as before.
+Not taken from Pots: a child agent with tools. The mail check doesn't need one. Routines without a source still run in the chat, but a run in which nothing changed is left out of his screen: no message, no notice, and an earlier notice stays. If the run failed, the routine ended or the owner wrote meanwhile, it is shown. Coding chats are not affected.
 
 ### D11. Memory
 The read-only notes tool moves as it is. A small tool, `remember`, saves a new fact to a file on the Mac. The nightly job that files such facts reads that file instead of Rakazo's database. A long conversation is shortened by Pi's own compaction. Whether it keeps enough over weeks is watched in section 7.

@@ -14,6 +14,7 @@ import { clearAttention, readAttention } from './attention.ts'
 import { ASSISTANT, GAVE_UP, contentText, isCommand, within, load, save, type Resident } from './assistant.ts'
 import type { AssistantScreen } from './assistant-screen.ts'
 import type { Session } from './session.ts'
+import { QuietRun, startsRoutine } from './quiet-run.ts'
 
 const PAGE=150, PAGE_CHARS=2_000_000
 /** Fewer than this on a page would leave the phone with nothing to scroll, and it would not ask for more. */
@@ -39,14 +40,19 @@ export type Page={messages:AgentMessage[],first:number,last:number,more:boolean}
 export function readEntries(entries:Entry[],from:number):AgentMessage[]{
   const out:AgentMessage[]=[]
   let run=''
+  // A page can begin within a run.
+  let routine:{from:number,run:QuietRun}|null={from:0,run:new QuietRun()}
+  const over=()=>{ if(routine?.run.quiet)out.length=routine.from }
   entries.forEach((e,i)=>{
     const seq=from+i, m=e.type==='message'?e.message:null
     if(e.type==='custom_message'){
+      over(); routine=startsRoutine(e)?{from:out.length,run:new QuietRun()}:null
       // What wakes him is a prompt for him, not a message to the owner.
       run='auto:'+e.id
       if(e.customType===GAVE_UP)out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[{kind:'text',text:contentText(e.content)}]})
       return
     }
+    if(m?.role==='user'){ over(); routine=null } else if(m)routine?.run.take(m)
     if(!m||(m.role!=='user'&&m.role!=='assistant'))return
     const at=Number(m.timestamp)||Date.parse(e.timestamp??'')||0, text=contentText(m.content), blocks:AgentBlock[]=[]
     if(m.role==='user'){
@@ -63,6 +69,7 @@ export function readEntries(entries:Entry[],from:number):AgentMessage[]{
     }
     if(blocks.length)out.push({id:e.id,seq,role:m.role==='user'?'user':'agent',at,...(run?{runId:run}:{}),blocks})
   })
+  over()
   return out
 }
 
@@ -119,6 +126,8 @@ export class AssistantLink {
   private writing=''
   private activity:string|null=null
   private stopping=false
+  /** The run of a routine that is going on. */
+  private routine:QuietRun|null=null
   private began=0
   private finishedLongAt:number|null=null
   private drove:{runId:string,at:number}|null=null
@@ -253,12 +262,19 @@ export class AssistantLink {
     if(f.name==='session.bound')return this.refresh()
     if(f.name==='ui.notify'&&data?.message)return this.tell(String(data.message),data.tone==='error')
     if(f.name!=='agent')return
+    if(data?.type==='agent_start')this.routine=null
+    if(data?.type==='message_end'&&data.message){
+      const m=data.message
+      if(startsRoutine(m))this.routine=new QuietRun()
+      else if(m.role==='user'||m.role==='custom')this.routine=null
+      else this.routine?.take(m)
+    }
     switch(data?.type){
       case 'agent_start': this.began=Date.now(); this.finishedLongAt=null; this.writing=''; this.activity=null; this.publish(); break
       case 'message_start': if(data.message?.role==='assistant')this.writing=''; break
       case 'message_update': {
         const u=data.assistantMessageEvent
-        if(u?.type==='text_delta'&&typeof u.delta==='string'){ this.writing=(this.writing+u.delta).slice(0,100_000); this.speak() }
+        if(u?.type==='text_delta'&&typeof u.delta==='string'&&!this.routine?.quiet){ this.writing=(this.writing+u.delta).slice(0,100_000); this.speak() }
         break
       }
       case 'message_end': if(data.message?.role!=='assistant')this.refresh(); else void this.read().then(()=>{ this.writing=''; this.speak() },()=>{}); break
@@ -268,7 +284,7 @@ export class AssistantLink {
         break
       case 'tool_execution_end': this.activity=null; this.speak(); break
       case 'agent_settled': {
-        if(this.began&&Date.now()-this.began>=LONG_WORK_MS&&!this.stopping)this.finishedLongAt=Date.now()
+        if(this.began&&Date.now()-this.began>=LONG_WORK_MS&&!this.stopping&&!this.routine?.quiet)this.finishedLongAt=Date.now()
         this.began=0; this.stopping=false; this.writing=''; this.activity=null
         void this.alone(()=>this.settle()).catch(()=>{}).then(()=>this.refresh())
       }

@@ -68,6 +68,10 @@ A scheduled check with a source SHALL look outside the conversation and SHALL st
 - **WHEN** only newsletters and receipts are new
 - **THEN** neither a message nor a notice appears, and they are not looked at again
 
+#### Scenario: A routine without a source finds no change
+- **WHEN** such a routine runs in the assistant's chat and reports that nothing changed
+- **THEN** his screen shows neither a message nor a notice about it, and an earlier unread notice stays
+
 #### Scenario: Worth it
 - **WHEN** a mail meets the owner's rule
 - **THEN** the assistant reads it and tells the owner once
