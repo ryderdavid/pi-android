@@ -18,6 +18,9 @@ const model = (id: string, reasoning: boolean) => ({ id, name: id, reasoning, in
 
 export type Frame = { t?: string, id?: string, name?: string, ok?: boolean, data?: any, error?: any }
 
+// The owner's own keys stay out: with one in the environment, Pi offers its real, paid models to a test.
+for (const name of Object.keys(process.env)) if (/_(API_KEY|TOKEN)$/.test(name)) delete process.env[name]
+
 export async function studio(t: { after: (fn: () => unknown) => void }, { persona = 'persona' as string | null, classifier = false, assistant = undefined as { times: any, extension: string } | undefined, quick = false } = {}) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'pi-idea-')))
   const code = join(root, 'code'), agentDir = join(root, 'agent'), knowledgeRoot = join(root, 'knowledge')
