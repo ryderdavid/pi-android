@@ -60,6 +60,18 @@ The app accepts the screen only at a certain form of address and understands a f
 - While the owner has control, the assistant's own actions on the screen wait. Control ends by itself when the phone is gone.
 - `ask_for_help` shows the request with its reason, and waits for "I'm done" or "Skip".
 
+Other ways were looked at on 27 December 2026 (from their documentation and source, not tried):
+
+| | Why not |
+|---|---|
+| `@parcha/pi-browser` (live view and hand back) | needs Pi Durable, exactly 1.11.0; its own text allows the live view only with test accounts for now |
+| `pi-agent-browser-native` (Pi, 1.9 and later) | good for browsing, but no live view for a phone and no taking over |
+| `@amaster.ai/pi-browser-use` | keeps a browser open for a person, but has no picture to show |
+| `agent-browser` alone (Vercel, Apache 2.0) | streams the page and takes input, but the agent can still act while a person drives |
+| BetterWright, Webhand, agbr-kit (not for Pi) | have live view and taking over, but show only the browser, and would need a new viewer in the app |
+
+Rakazo's version shows the whole desktop, holds the agent while the owner drives, fills cards in payment frames, and is what the app's viewer was made for. It is itself built on `agent-browser`, so the browser control below it is kept up by others.
+
 ### D6. Approvals
 Every tool belongs to one of three groups. A tool that is in no list asks.
 
@@ -97,7 +109,7 @@ Nothing in Rakazo's purchases is tied to Rakazo. It asks Link for a card for one
 | Press | the page is read before the click: shop, button, total |
 | Afterwards | "ordered" only when the shop confirmed it; the record is kept |
 
-- **One yes.** If the total on the page is not higher than what he approved in Link for this shop, the button may be pressed without a second question. If it is higher, in another currency or cannot be read, he is asked. Rakazo always asks twice. This is a decision for the owner (task 1.2).
+- **One yes.** If the total on the page is not higher than what he approved in Link for this shop, the button may be pressed without a second question. If it is higher, in another currency or cannot be read, he is asked. Rakazo always asks twice. Decided by the owner on 27 December 2026.
 - **A card a shop already has** needs no card from Link, so there the button always asks.
 - **Spending limit**, per day, week or month, over all purchases, checked before he is asked. Only he changes it, in Pi Studio and not through the chat.
 - **Never twice.** The press is noted before it happens. After a cut the assistant looks for the shop's confirmation and does not press again without his yes.
@@ -121,6 +133,14 @@ The owner has an ElevenLabs account and wants to use it here. Two things, both s
 The daemon holds the key and calls ElevenLabs; the phone gets only sound. What is read aloud or spoken goes to ElevenLabs, and nothing else does. Sound is not kept. Each use costs credits, so nothing is read by itself outside Talk, and the assistant sends no voice messages. Without the account or a connection, text works as before.
 
 Voice comes after the switch, so that it holds nothing up.
+
+### D14. Following Rakazo's changes
+The files taken over change often: at least 100 commits in the last three months for the computer, 54 of them in the page browser. Most are not for us (other providers, new features), some are (sites, languages, payment buttons, security).
+
+- The files are kept as they came, in one folder, with the release and commit they came from. Our changes are separate commits on top. So a newer version can be merged and does not have to be copied by hand.
+- Rakazo's own tests for these files come along and run with ours.
+- Once a week a check lists what changed in exactly these files since our version, and in `agent-browser`. Each change gets one of three marks: take, not for us, look at. Security fixes are reported at once.
+- The check only reports. A change is taken over in a branch, tested in a second container, and then used. Nothing updates itself.
 
 ## Component inventory
 
@@ -146,17 +166,17 @@ Voice comes after the switch, so that it holds nothing up.
 | Notes, password and mail tools | connected as MCP servers |
 | Its one scheduled job, standing permissions, skills | gone through one by one with the owner |
 | Voice | not its code; the owner's ElevenLabs account is connected again |
-| Its other agents | the owner decides (task 1.1) |
+| Its other agents | their chats are exported, then they end (the owner, 27 December 2026) |
 
 ## Order
 
-The two uncertain things come first (section 2): whether every tool really stays inside the computer, and whether cut-off work continues without doing something twice. The rest is known technology, but it is still work: Rakazo's page browser alone is about 2,900 lines, which we use and then have to keep up ourselves.
+The two uncertain things come first (section 2): whether every tool really stays inside the computer, and whether cut-off work continues without doing something twice. The rest is known technology, but it is still work: Rakazo's page browser alone is about 2,900 lines, which we follow as in D14.
 
 Rakazo stays the owner's assistant while this is built. There is no phase in which it only does screens or purchases.
 
 ## Risks
 
-- **We maintain it.** Sites, Chromium and Link change. The image is pinned and rebuilt on purpose, and Rakazo's later fixes can be read and taken over by hand.
+- **We maintain it.** Sites, Chromium and Link change. The image is pinned and rebuilt on purpose, and D14 brings Rakazo's fixes. If Rakazo changes its design or licence, the version we have goes on working and we stand alone from there.
 - **More runs on the Mac than with Pots.** A mistake in a package of ours could reach the Mac's files. D2 and D4 keep the number of such packages small, and section 2 tries to break out.
 - **The model decides how to go on after a cut.** Guarded only for mail and payment. Another step, such as a form, could be sent twice.
 - **A page can try to trick the agent.** The second check and the always-asking group limit the harm; they do not exclude it.
