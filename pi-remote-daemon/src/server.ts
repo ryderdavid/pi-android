@@ -25,6 +25,7 @@ import { registerControl } from './heartbeat.ts'
 import { registerAttachments } from './attachments.ts'
 import { registerAgent } from './agent-routes.ts'
 import { agentDir } from './agent-config.ts'
+import { registerVoice } from './voice.ts'
 import { ASSISTANT, readAssistant, Resident } from './assistant.ts'
 import { AssistantScreen, isScreenPath, registerScreen } from './assistant-screen.ts'
 
@@ -733,6 +734,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   })
   registerControl(app,config)
   registerAttachments(app,config)
+  registerVoice(app,agentDir(config))
   app.all('/api/v1/control/*',async(_,reply)=>reply.code(501).send({error:'Reserved'}))
   return app
 }
