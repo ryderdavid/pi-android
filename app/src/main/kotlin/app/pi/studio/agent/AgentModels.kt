@@ -9,7 +9,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 
-// The owner's Rakazo agent as the Mac describes it (openspec add-agent-chat). Unknown fields and kinds from
+// The owner's agent as the Mac describes it (openspec add-agent-chat): in Rakazo, or a Pi session of the Mac's own
+// (openspec run-assistant-on-pi D12). Unknown fields and kinds from
 // a newer Mac are ignored or shown as unsupported, never guessed at.
 internal val AgentJson = Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false; encodeDefaults = true }
 
@@ -72,9 +73,13 @@ internal data class AgentMessage(
 
 @Serializable internal data class AgentModelChoice(val id: String = "", val name: String = "", val by: String = "")
 /** What he thinks with (openspec agent-mail-and-model): the model [here] on the Mac, or [now] a cloud one, for one reply if [once]. */
-@Serializable internal data class AgentModel(val here: String = "", val now: AgentModelChoice? = null, val once: Boolean = false, val choices: List<AgentModelChoice> = emptyList()) {
+@Serializable internal data class AgentModel(val here: String = "", val now: AgentModelChoice? = null, val once: Boolean = false, val choices: List<AgentModelChoice> = emptyList(),
+    /** What he goes back to after [once]. Only where there is no model on the Mac. */
+    val usual: AgentModelChoice? = null) {
+    /** He never thinks on the Mac, so there is nothing to go back to there. */
+    val cloudOnly: Boolean get() = here.isEmpty() && now != null
     /** The cloud model he always uses, or null for the Mac. */
-    val always: AgentModelChoice? get() = now.takeIf { !once }
+    val always: AgentModelChoice? get() = if (cloudOnly) usual ?: now else now.takeIf { !once }
 }
 
 /** What Sessions shows of the agent. It travels with the attention list. */
@@ -82,7 +87,8 @@ internal data class AgentMessage(
 internal data class AgentSummary(
     val id: String = "", val name: String = "", val link: String = "", val mood: String = "", val preview: String = "",
     val at: Long = 0, val seq: Double = 0.0, val unread: Boolean = false, val artwork: String? = null, val attention: AgentWish? = null,
-)
+    val engine: String = "",
+) { val onPi: Boolean get() = engine == "pi" }
 
 @Serializable
 internal data class AgentView(
@@ -99,7 +105,13 @@ internal data class AgentView(
     val driving: String? = null,
     /** Null when there is nothing to choose: an older Mac, or an account that does not think on the Mac. */
     val model: AgentModel? = null,
-)
+    /** Messages by their names that have ended without being in the conversation, so that nobody waits for them. */
+    val over: List<String> = emptyList(),
+    val engine: String = "",
+) {
+    /** He is a Pi session on the Mac: nothing of him is in Rakazo. */
+    val onPi: Boolean get() = engine == "pi"
+}
 
 // ---- the agent's page. A row the Mac could not read is null and shown as unavailable.
 
@@ -130,12 +142,14 @@ internal data class AgentPage(
 internal data class AgentOutgoing(
     /** Names this message to the Mac, which saves it once however often it is sent. */
     val id: String, val text: String, val at: Long,
-    /** Its place in the conversation, once Rakazo has it. */
+    /** Its place in the conversation, once he has it. */
     val seq: Long? = null,
-    /** Rakazo turned it down; sending it again would not help. */
+    /** It was turned down; sending it again would not help. */
     val refused: Boolean = false,
     /** The cloud model for this message, or null for the one he has. */
     val model: String? = null,
+    /** The open field, by its message, that the owner typed this for. */
+    val answers: String? = null,
 )
 
 /** Where a file, a form or anything else the app cannot draw is named. */

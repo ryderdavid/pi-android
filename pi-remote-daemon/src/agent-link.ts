@@ -12,16 +12,17 @@ export type LinkState='connecting'|'live'|'unreachable'|'signed_out'
 export type AgentMood='idle'|'working'|'needs_you'|'failed'
 /** What the agent wants from the owner, for the attention list. `unprompted`: he spoke first (design C8). */
 export type AgentAttention={kind:'question'|'answer'|'failed'|'done',at:number,text:string,unprompted:boolean}
-/** `chat`: the agent is a Pi chat, which the phone opens as such (openspec run-assistant-on-pi D9). */
-export type AgentSummary={chat?:{workspaceId:string,sessionId:string},screen?:boolean,id:string,name:string,link:LinkState,mood:AgentMood,preview:string,at:number,seq:number,unread:boolean,artwork:string|null,attention:AgentAttention|null}
+/** `engine`: 'pi' when he is a Pi session of this daemon (openspec run-assistant-on-pi D12). */
+export type AgentSummary={engine?:'pi',id:string,name:string,link:LinkState,mood:AgentMood,preview:string,at:number,seq:number,unread:boolean,artwork:string|null,attention:AgentAttention|null}
 /** `now`: the Mac's clock, for the phone to judge how long ago something was. */
-export type AgentView={kind:'agent',now:number,id:string,name:string,link:LinkState,mood:AgentMood,version:RakazoVersion|null,openUrl:string,
+/** `over`: messages, by the phone's names, that have ended without being in the conversation. The phone need not wait to see them. */
+export type AgentView={kind:'agent',engine?:'pi',over?:string[],now:number,id:string,name:string,link:LinkState,mood:AgentMood,version:RakazoVersion|null,openUrl:string,
   activity:string|null,writing:string,unread:boolean,unprompted:boolean,finishedLongAt:number|null,stopping:boolean,
   messages:AgentMessage[],waiting:AgentMessage[],olderCursor:number|null,artwork:string|null,
   /** This daemon can clear the conversation (openspec clear-agent-chat). */
   canClear:true,
   /** This daemon can show his screen (openspec agent-live-view). */
-  screen:true,
+  screen?:true,
   /** The run that is using his screen, or was just now (openspec live-view-in-chat). */
   driving:string|null,
   /** What he thinks with, or null when there is nothing to choose (openspec agent-mail-and-model). */
@@ -34,11 +35,11 @@ const TEACH_AGAIN_MS=600_000
 /** How long his screen stays worth showing after he last used it, and while he waits for the owner. */
 export const DRIVE_LINGER_MS=180_000
 const DRIVE_WAIT_MS=1_800_000
-const clip=(s:string,n:number)=>{const t=s.replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t}
+export const clip=(s:string,n:number)=>{const t=s.replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t}
 /** Everything a message says, for the rule that decides whether it asks something. */
 const said=(m:AgentMessage)=>m.blocks.flatMap(b=>b.kind==='text'?[b.text]:[]).join('\n\n')
 /** A line for a preview or a notification. Never the source of a card. */
-const words=(m:AgentMessage)=>{
+export const words=(m:AgentMessage)=>{
   for(const b of m.blocks){
     if(b.kind==='text'){
       const line=judgeReply(b.text).text||/"(?:title|question)"\s*:\s*"([^"]{1,200})"/.exec(b.text)?.[1]
@@ -51,7 +52,7 @@ const words=(m:AgentMessage)=>{
   }
   return ''
 }
-const waits=(m:AgentMessage)=>m.blocks.some(b=>((b.kind==='question'||b.kind==='approval')&&b.state==='pending')||(b.kind==='unsupported'&&b.waiting))
+export const waits=(m:AgentMessage)=>m.blocks.some(b=>((b.kind==='question'||b.kind==='approval')&&b.state==='pending')||(b.kind==='unsupported'&&b.waiting))
 
 const ownModelOf=(bot:RakazoBot)=>bot.modelProvider&&bot.modelId?modelKey({provider:bot.modelProvider,id:bot.modelId}):null
 

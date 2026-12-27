@@ -353,6 +353,7 @@ internal fun MessageTextSelectDialog(
 
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val isDark = PiTheme.isDark
+    app.pi.ui.components.OverlayOpened()
     Dialog(
         onDismissRequest = { currentOnDismiss() },
         properties = DialogProperties(

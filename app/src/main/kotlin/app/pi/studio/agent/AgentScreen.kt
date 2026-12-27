@@ -16,12 +16,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
@@ -39,10 +36,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.Stable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,15 +50,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -79,6 +80,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.studio.attention.StudioAttention
+import app.pi.studio.voice.StudioVoice
+import app.pi.studio.voice.VoiceNotice
+import app.pi.studio.voice.VoiceState
+import app.pi.studio.voice.VoiceStrip
+import app.pi.studio.voice.VoiceTalkButton
+import app.pi.ui.components.LocalOverlayOpened
 import app.pi.ui.components.PiComposerField
 import app.pi.ui.components.PiComposerSendButton
 import app.pi.ui.components.PiComposerShell
@@ -103,8 +110,8 @@ import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.piWidthClass
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the conversation shows, from the oldest loaded message to what is still being written. */
 private sealed interface Item {
@@ -138,7 +145,9 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
     val summary = AgentStore.summary; val view = AgentStore.view; val history = AgentStore.history
     val name = view?.name?.ifBlank { null } ?: summary?.name.orEmpty()
     val reachable = AgentStore.heard && (view?.link ?: "live") != "unreachable" && view?.link != "signed_out"
+    val onPi = view?.onPi ?: (summary?.onPi == true)
     val wide = piWidthClass().isTwoPane
+    val voice = remember { VoiceNotice() }
     var pageOpen by rememberSaveable { mutableStateOf(false) }
     val showPage = pageOpen && !wide
     BackHandler(enabled = showPage && !covered) { pageOpen = false }
@@ -173,6 +182,8 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val low = LocalConfiguration.current.screenHeightDp < 480
     val focus = LocalFocusManager.current
+    // The keyboard of the message box would take half of his screen.
+    LaunchedEffect(computerOpen) { if (computerOpen) focus.clearFocus() }
     // The picker takes the keyboard's place and gives it back (openspec agent-mail-and-model).
     val picker = remember { AgentPickerPlace() }
     val field = remember { FocusRequester() }
@@ -184,6 +195,8 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
     val live = if (view?.screen == true && view.driving != null && !showPage && !computerOpen && !covered) AgentStore.computer() else null
     val openComputer: (() -> Unit)? = if (view?.screen == true) ({ computerOpen = true }) else null
 
+    // Voice does not go on where its Stop cannot be reached.
+    CompositionLocalProvider(LocalOverlayOpened provides { StudioVoice.stop() }) {
     Box(Modifier.fillMaxSize()) {
     Row(Modifier.fillMaxSize().sessionDrawerSwipe(sessionDrawer, opening = true).background(MaterialTheme.colorScheme.background).testTag("agent-screen")
         .then(if (computer != null) Modifier.clearAndSetSemantics { } else Modifier)) {
@@ -191,7 +204,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
             val density = LocalDensity.current
             var boxHeight by remember { mutableStateOf(110.dp) }
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime).then(if (showPage) Modifier.clearAndSetSemantics { } else Modifier)) {
-                AgentCards { Feed(items, list, Modifier.fillMaxSize(), boxHeight + picker.taken, follow, { follow = it }, small = typing || picker.open, reachable, openRakazo = { openRakazo("chat") }, openComputer) }
+                AgentCards { Feed(items, list, Modifier.fillMaxSize(), boxHeight + picker.taken, follow, { follow = it }, small = typing || picker.open, reachable, onPi, openRakazo = { openRakazo("chat") }, openComputer) }
                 // The conversation passes behind the message box and is gone below it. Nothing darkens above it.
                 val under = PiSpacing.composerBottomGap + with(density) { WindowInsets.navigationBars.exclude(WindowInsets.ime).getBottom(density).toDp() }
                 PiDockScrim(fade = boxHeight - under, solid = under + picker.taken, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
@@ -201,7 +214,8 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
                         if (live != null) AgentLiveStrip(live, name, working = view?.mood == "working", unfolded = liveUnfolded && !typing && !low,
                             // There is no room to unfold it on a phone on its side.
                             onFold = { when { low -> computerOpen = true; typing -> { focus.clearFocus(); liveUnfolded = true }; else -> liveUnfolded = !liveUnfolded } }, onOpen = { computerOpen = true }, Modifier.padding(horizontal = PiSpacing.composerPageMargin))
-                        MessageBox(name, view, reachable, model, picker.open, field, onPicker = openPicker, onTyping = { if (it && !picker.givingBack) picker.open = false }, onSent = { follow = true; picker.open = false; scope.launch { list.scrollToItem(0) } })
+                        VoiceStrip(view, history.messages, voice, hidden = showPage || computerOpen || covered) { follow = true }
+                        MessageBox(name, view, reachable, model, voice, picker.open, field, onPicker = openPicker, onTyping = { if (it && !picker.givingBack) picker.open = false }, onSent = { follow = true; picker.open = false; scope.launch { list.scrollToItem(0) } })
                     }
                     if (picker.open && model != null) AgentModelPicker(model, AgentStore.cloud, busy = view.mood == "working", failed = AgentStore.modelFailed,
                         onOnce = { AgentStore.chooseCloud(it); picked() }, onStay = { AgentStore.useModel(it); picked() }, Modifier.inKeyboardPlace(picker))
@@ -212,7 +226,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(top = headerHeight() + 6.dp).padding(horizontal = 14.dp))
             }
-            Header(name, view, small = !showPage && (typing || picker.open), showPage, canOpenPage = !wide, onSessions = onOpenSessions, onPage = { pageOpen = !pageOpen }, onRakazo = { openRakazo("chat") })
+            Header(name, view, small = !showPage && (typing || picker.open), showPage, canOpenPage = !wide, onSessions = onOpenSessions, onPage = { pageOpen = !pageOpen }, onRakazo = if (onPi) null else ({ openRakazo("chat") }))
         }
         if (wide) {
             val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -222,6 +236,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
         }
     }
     if (computer != null) AgentComputerLayer(computer, remember(waiting) { AgentRules.request(waiting.reversed()) }, covered, onClose = { computerOpen = false; pageOpen = false })
+    }
     }
     // The Mac says there is no agent any more.
     LaunchedEffect(summary == null, AgentStore.heard, view == null) { if (summary == null && view == null && AgentStore.heard && AgentStore.artworkSource() != null) { kotlinx.coroutines.delay(4000); onLeave() } }
@@ -246,7 +261,7 @@ private fun headerHeight() = WindowInsets.statusBars.asPaddingValues().calculate
 private fun characterHeight() = AgentArtwork.sprite?.let { with(LocalDensity.current) { it.rules.cell.height.toDp() } } ?: 66.dp
 
 @Composable
-private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, below: Dp, follow: Boolean, onFollow: (Boolean) -> Unit, small: Boolean, reachable: Boolean, openRakazo: () -> Unit, openComputer: (() -> Unit)?) {
+private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, below: Dp, follow: Boolean, onFollow: (Boolean) -> Unit, small: Boolean, reachable: Boolean, onPi: Boolean, openRakazo: () -> Unit, openComputer: (() -> Unit)?) {
     val near = with(LocalDensity.current) { 48.dp.toPx() }
     // Only the owner's own scrolling decides whether the newest message is followed.
     LaunchedEffect(state) {
@@ -268,9 +283,9 @@ private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, be
                 when (item) {
                     is Item.Time -> AgentTimeLine(item.at)
                     is Item.Said -> AgentMessageView(item.message, busy = item.message.id in AgentStore.answering,
-                        onAnswer = { block, answer, done -> AgentStore.answer(item.message, block, answer, done) }, onOpenRakazo = openRakazo, onOpenComputer = openComputer)
+                        onAnswer = { block, answer, done -> AgentStore.answer(item.message, block, answer, done) }, onOpenRakazo = openRakazo, onOpenComputer = openComputer, onPi = onPi)
                     is Item.Writing -> Column(Modifier.testTag("agent-writing"), verticalArrangement = Arrangement.spacedBy(6.dp)) { AgentText(item.text, streaming = true) }
-                    is Item.Unsent -> OutgoingMessage(item.item, reachable) { AgentStore.discard(item.item.id) }
+                    is Item.Unsent -> OutgoingMessage(item.item, reachable, onPi) { AgentStore.discard(item.item.id) }
                 }
             }
         }
@@ -278,7 +293,7 @@ private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, be
 }
 
 @Composable
-private fun Header(name: String, view: AgentView?, small: Boolean, page: Boolean, canOpenPage: Boolean, onSessions: () -> Unit, onPage: () -> Unit, onRakazo: () -> Unit) {
+private fun Header(name: String, view: AgentView?, small: Boolean, page: Boolean, canOpenPage: Boolean, onSessions: () -> Unit, onPage: () -> Unit, onRakazo: (() -> Unit)?) {
     val plate = AgentRules.plate(name, view, AgentStore.heard)
     val pose = AgentRules.pose(view, AgentStore.heard, AgentStore.summary?.attention)
     Box {
@@ -310,7 +325,7 @@ private fun Header(name: String, view: AgentView?, small: Boolean, page: Boolean
                     })
                 }
             }
-            if (page) RoundButton(PiIcons.OpenInNew, tr("打开 Rakazo", "Open Rakazo"), onClick = onRakazo) else Spacer(Modifier.size(48.dp))
+            if (page && onRakazo != null) RoundButton(PiIcons.OpenInNew, tr("打开 Rakazo", "Open Rakazo"), onClick = onRakazo) else Spacer(Modifier.size(48.dp))
         }
     }
 }
@@ -402,6 +417,9 @@ private fun Modifier.inKeyboardPlace(place: AgentPickerPlace): Modifier {
     }.background(MaterialTheme.colorScheme.surfaceContainer).windowInsetsPadding(WindowInsets.navigationBars)
 }
 
+/** What he goes back to after a model for one reply, where that is not one on the Mac. */
+private fun usualName(model: AgentModel?) = model?.takeIf { it.cloudOnly }?.always?.name
+
 /** The message box as it looks at rest, for the way between it and the pill in Sessions. Nothing in it can be used. */
 @Composable
 internal fun MessageBoxPicture(name: String, words: () -> Float) {
@@ -409,7 +427,7 @@ internal fun MessageBoxPicture(name: String, words: () -> Float) {
     PiComposerShell(focused = false, busy = false) {
         val line = AgentRules.cloudLine(AgentStore.view?.model, AgentStore.cloud, AgentStore.outbox, AgentStore.missed)
         Column(Modifier.piComposerCrown(focused = false).graphicsLayer { alpha = words() }) {
-            if (line != null) AgentCloudLine(line, onOpen = null, onBack = if (line.backTo) ({ }) else null)
+            if (line != null) AgentCloudLine(line, onOpen = null, onBack = if (line.backTo) ({ }) else null, usual = usualName(AgentStore.view?.model))
             PiComposerField(AgentStore.draft, { }, tr("给${name}发消息", "Message $name"), enabled = false,
                 leading = if (line == null && AgentStore.view?.model != null) ({ AgentModelMark(AgentStore.view?.model?.always, open = false, onClick = { }) }) else null) {
                 if (working && AgentStore.draft.isBlank()) PiComposerStopButton("", ringColor = PiTheme.palette.accent, onStop = { }, enabled = false)
@@ -421,20 +439,23 @@ internal fun MessageBoxPicture(name: String, words: () -> Float) {
 
 /** The main composer's own parts, with only text, Send or Stop, and where he thinks: he brings his own tools. */
 @Composable
-private fun MessageBox(name: String, view: AgentView?, reachable: Boolean, model: AgentModel?, picking: Boolean, field: FocusRequester, onPicker: () -> Unit, onTyping: (Boolean) -> Unit, onSent: () -> Unit) {
+private fun MessageBox(name: String, view: AgentView?, reachable: Boolean, model: AgentModel?, voice: VoiceNotice, picking: Boolean, field: FocusRequester, onPicker: () -> Unit, onTyping: (Boolean) -> Unit, onSent: () -> Unit) {
     val draft = AgentStore.draft
     val working = view?.mood == "working" && reachable
+    val stoppable = AgentRules.stoppable(view) && reachable
     var focused by remember { mutableStateOf(false) }
     val hint = tr("给${name}发消息", "Message $name")
     PiComposerShell(focused = focused, busy = working, modifier = Modifier.padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, bottom = PiSpacing.composerBottomGap).onGloballyPositioned { AgentMorph.box = it.boundsInRoot() }) {
         val line = AgentRules.cloudLine(model, AgentStore.cloud, AgentStore.outbox, AgentStore.missed)
         Column(Modifier.piComposerCrown(focused = focused)) {
-            if (line != null) AgentCloudLine(line, onOpen = onPicker, onBack = if (!line.backTo) null else ({ AgentStore.chooseCloud(null) }))
+            if (line != null) AgentCloudLine(line, onOpen = onPicker, onBack = if (!line.backTo) null else ({ AgentStore.chooseCloud(null) }), usual = usualName(model))
             PiComposerField(draft, AgentStore::edit, hint, Modifier.focusRequester(field).testTag("agent-input").semantics { contentDescription = hint }, onFocus = { focused = it; onTyping(it) },
                 leading = if (line == null && model != null) ({ AgentModelMark(model.always, picking, onPicker) }) else null) {
                 val stop = tr("停止", "Stop"); val send = tr("发送", "Send")
-                if (working && draft.isBlank()) PiComposerStopButton(stop, ringColor = PiTheme.palette.accent, onStop = AgentStore::stop,
-                    modifier = Modifier.testTag("agent-stop").semantics { contentDescription = stop }, enabled = !view.stopping)
+                val talk = view?.onPi == true && StudioVoice.available
+                if (talk && draft.isBlank() && (!stoppable || StudioVoice.state == VoiceState.Listening)) VoiceTalkButton(voice)
+                else if (stoppable && draft.isBlank()) PiComposerStopButton(stop, ringColor = PiTheme.palette.accent, onStop = AgentStore::stop,
+                    modifier = Modifier.testTag("agent-stop").semantics { contentDescription = stop }, enabled = view?.stopping != true)
                 else PiComposerSendButton(ready = draft.isNotBlank(), label = send, onSend = { AgentStore.send(); onSent() },
                     modifier = Modifier.testTag("agent-send").semantics { contentDescription = send })
             }

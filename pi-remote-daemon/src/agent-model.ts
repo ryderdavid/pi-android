@@ -8,7 +8,7 @@ import type { AgentThread, RakazoModels } from './rakazo.ts'
 
 export type ModelChoice={id:string,name:string,by:string}
 /** `here`: the model on this Mac. `now`: the cloud model he uses, or null. `once`: it goes back by itself. */
-export type AgentModel={here:string,now:ModelChoice|null,once:boolean,choices:ModelChoice[]}
+export type AgentModel={/** The one he goes back to after `once`, where he has none on this Mac. */usual?:ModelChoice,here:string,now:ModelChoice|null,once:boolean,choices:ModelChoice[]}
 
 const once=z.object({choice:z.string(),nonce:z.string(),at:z.number(),runId:z.string().nullable(),seq:z.number().nullable()})
 /** A cloud model in use for one message. [seq] and [runId] are null until Rakazo has said that it has the message. */
@@ -49,7 +49,7 @@ const BY:Record<string,string>={anthropic:'Anthropic',openai:'OpenAI','openai-co
 export const modelKey=(m:{provider:string,id:string})=>m.provider+'/'+m.id
 export const splitKey=(key:string)=>({provider:key.slice(0,key.indexOf('/')),id:key.slice(key.indexOf('/')+1)})
 /** "Claude Opus 5.6" and "Qwen 4 (Mac Studio)" without what the picker says anyway. */
-const short=(label:string)=>label.replace(/^Claude /,'').replace(/ \([^)]*\)$/,'')
+export const short=(label:string)=>label.replace(/^Claude /,'').replace(/ \([^)]*\)$/,'')
 
 /**
  * What the owner can choose from, or null when the account's main model is not the one on this Mac: "This Mac"

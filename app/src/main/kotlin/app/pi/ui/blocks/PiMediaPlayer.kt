@@ -523,6 +523,7 @@ internal fun PiMediaPlayerDialog(
         }
     }
 
+    app.pi.ui.components.OverlayOpened()
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(

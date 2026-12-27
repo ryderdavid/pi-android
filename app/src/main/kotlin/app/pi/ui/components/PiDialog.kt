@@ -60,6 +60,16 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Told whenever a sheet, dialog or full-screen viewer opens over the screen that provides it. */
+val LocalOverlayOpened = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { { } }
+
+/** In everything that covers the whole screen. */
+@Composable
+fun OverlayOpened() {
+    val told by rememberUpdatedState(LocalOverlayOpened.current)
+    androidx.compose.runtime.LaunchedEffect(Unit) { told() }
+}
+
 /**
  * The one dialog shell the app draws, to v2's `.b-dlg`
  * (`design-demos/direction-b-v2.html:152`, used by every dialog on the board:
@@ -115,6 +125,7 @@ fun PiDialog(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    OverlayOpened()
     val currentOnDismiss by rememberUpdatedState(onDismissRequest)
     val isDark = PiTheme.isDark
     var dismissTrigger by remember { mutableStateOf<(() -> Unit)?>(null) }

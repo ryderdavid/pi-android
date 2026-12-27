@@ -43,7 +43,7 @@ internal fun receiptOf(message: AgentMessage, index: Int, block: AgentBlock): Ho
 /** Everything a card in his chat may ask for. What belongs to coding chats stays switched off. */
 private class AgentGenUiHost(private val open: (String) -> Unit, private val onExpand: (GenBlock) -> Unit) : GenUiHost {
     override val canReply: Boolean get() = AgentStore.heard && AgentStore.view?.link == "live"
-    override fun reply(text: String) = AgentStore.say(text)
+    override fun reply(text: String) { AgentStore.say(text) }
     override val answers by derivedStateOf {
         answeredChoices(AgentStore.history.messages.asSequence().flatMap { m ->
             m.blocks.asSequence().filter { it.kind == "text" }.map { GenTurn(m.mine, it.text) }

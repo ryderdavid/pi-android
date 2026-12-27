@@ -497,3 +497,7 @@ Build 95 (0.4.3-studio.73, target 36) is on the Fold8 over build 94 with its dat
 `com.pi.remote-daemon.roll78` on 4228 runs `releases/f9258016f6c9` (backup `config.before78.json`), and build 97 (0.4.3-studio.75) is on the Fold8 over build 96. The assistant moved to it with the same chat. If its conversation cannot be read it does not start, and the phone says why. Export and import work in chats on the Mac (openspec `export-import-mac-chats`).
 
 Build 98 (0.4.3-studio.76) is on the Fold8 over build 97; the daemon is unchanged (roll78). A step that ends while its chat is loading no longer stays on "running" (openspec `keep-ended-steps`).
+
+Build 99 (0.4.3-studio.77) is on the Fold8 over build 98: the agent has his own screen again, and his chat no longer opens in the coding chat. The daemon stays roll78, with the assistant switched off (`assistant.json` moved to `assistant.off.json`), so Rakazo is behind that screen.
+
+Next, after the owner's yes: the app first, then the daemon with the assistant switched on. The new daemon refuses what an older app sends to him (409), because that app does not say which agent it means. Do not switch him on with roll78: it has nothing for his own screen. Do not restart an older daemon release next to a newer one: all read their port from the same `config.json`.

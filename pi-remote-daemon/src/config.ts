@@ -51,7 +51,7 @@ export const schema = z.object({
   // Where the owner's agent is configured (openspec add-agent-chat). loadConfig: beside the configuration file.
   agentFiles:absolutePath.optional(),
   /** For tests: how patiently the assistant's chat is kept open (assistant.ts). */
-  assistantTimes:z.object({pauses:z.array(z.int().min(0)).min(1),steadyMs:z.int(),readyMs:z.int(),lockMs:z.int()}).strict().optional(),
+  assistantTimes:z.object({pauses:z.array(z.int().min(0)).min(1),steadyMs:z.int(),readyMs:z.int(),lockMs:z.int(),ackMs:z.int().optional(),haltMs:z.int().optional()}).strict().optional(),
   agentRetryMs:z.int().min(20).max(60000).default(1000),
   agentLingerMs:z.int().min(20).max(1800000).default(180000),
   adoptIntervalMs:z.int().min(50).max(600000).default(10000),

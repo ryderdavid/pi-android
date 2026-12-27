@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.ui.a2ui.A2uiReceiptRow
 import app.pi.ui.a2ui.LocalA2uiItemKey
+import app.pi.studio.voice.listenAction
+import app.pi.ui.chat.MessageAction
 import app.pi.ui.chat.MessageActionTarget
 import app.pi.ui.chat.MessageRole
 import app.pi.ui.components.PiDepth
@@ -69,42 +71,42 @@ private fun Modifier.bubble(owner: Boolean = false): Modifier = piSurface(
 /** One message of the agent or the owner, drawn part by part. */
 @Composable
 internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (AgentBlock, String, (AgentStore.AnswerResult) -> Unit) -> Unit, onOpenRakazo: () -> Unit,
-    onOpenComputer: (() -> Unit)? = null) {
+    onOpenComputer: (() -> Unit)? = null, onPi: Boolean = false) {
     Column(
         Modifier.fillMaxWidth().testTag("agent-message:" + message.id),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = if (message.mine) Alignment.End else Alignment.Start,
     ) {
         message.blocks.forEachIndexed { index, block -> when (block.kind) {
-            "text" -> if (message.mine) OwnerBubble(block.text) else CompositionLocalProvider(LocalA2uiItemKey provides cardKey(message, index)) { AgentText(block.text) }
+            "text" -> if (message.mine) OwnerBubble(block.text) else CompositionLocalProvider(LocalA2uiItemKey provides cardKey(message, index)) { AgentText(block.text, key = message.id.takeIf { onPi && !it.startsWith("said:") }) }
             "receipt" -> receiptOf(message, index, block)?.let { A2uiReceiptRow(it) }
             // What he wrote while working. The tools he used are his business (openspec share-composer-parts D7).
             "steps" -> for (note in block.notes) Text(note, Modifier.padding(horizontal = 14.dp), style = PiType.caption, color = PiTheme.palette.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
             "question" -> QuestionCard(message, block, busy, onAnswer)
             "approval" -> ApprovalCard(block, busy, onAnswer)
             "note" -> NoteLine(block)
-            else -> if (block.type == "computer" && onOpenComputer != null) ComputerCard(block, onOpenComputer) else UnsupportedRow(block, onOpenRakazo)
+            else -> if (block.type == "computer" && onOpenComputer != null) ComputerCard(block, onOpenComputer) else UnsupportedRow(block, onOpenRakazo.takeIf { !onPi })
         } }
     }
 }
 
 /** His words in bubbles, and each card between them at full width, as the main chat draws it. */
 @Composable
-internal fun AgentText(text: String, streaming: Boolean = false) {
+internal fun AgentText(text: String, streaming: Boolean = false, /** Set when it can be read aloud. */ key: String? = null) {
     val parts = remember(text) { AgentRules.parts(text) }
     parts.forEachIndexed { i, part ->
         val growing = streaming && i == parts.lastIndex
         if (part.card) Box(Modifier.fillMaxWidth().testTag("agent-card")) { PiMarkdownText(part.text, streaming = growing) }
-        else AgentBubble { Copyable(part.text) { PiMarkdownText(part.text, streaming = growing) } }
+        else AgentBubble { Copyable(part.text, listen = key?.let { listenAction(if (i == 0) it else "$it:$i", part.text) }) { PiMarkdownText(part.text, streaming = growing) } }
     }
 }
 
 /** Press and hold for the same sheet as in every other chat, with what makes sense outside a Pi session: copy all, or select. */
 @Composable
-private fun Copyable(text: String, mine: Boolean = false, content: @Composable () -> Unit) {
+private fun Copyable(text: String, mine: Boolean = false, listen: MessageAction? = null, content: @Composable () -> Unit) {
     val role = if (mine) MessageRole.User else MessageRole.Assistant
     val name = AgentStore.summary?.name
-    MessageActionTarget(null, role, text, title = if (mine || name == null) role.title else tr("${name}的消息", "Message from $name"), content = content)
+    MessageActionTarget(null, role, text, title = if (mine || name == null) role.title else tr("${name}的消息", "Message from $name"), extra = listen, content = content)
 }
 
 @Composable
@@ -241,19 +243,19 @@ private fun noticeOf(result: AgentStore.AnswerResult): String? = when (result) {
 }
 
 @Composable
-private fun UnsupportedRow(block: AgentBlock, onOpenRakazo: () -> Unit) {
+private fun UnsupportedRow(block: AgentBlock, onOpenRakazo: (() -> Unit)?) {
     Row(
         Modifier.fillMaxWidth(0.88f)
-            .piInteractiveSurface(depth = PiDepth.Flat, shape = PiShapes.bubbleAgent, containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                borderColor = PiTheme.palette.borderMuted.copy(alpha = 0.42f), role = Role.Button, onClickLabel = tr("在 Rakazo 中打开", "Open in Rakazo"), haptic = PiHaptic.Click, onClick = onOpenRakazo)
+            .then(if (onOpenRakazo == null) Modifier.bubble() else Modifier.piInteractiveSurface(depth = PiDepth.Flat, shape = PiShapes.bubbleAgent, containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                borderColor = PiTheme.palette.borderMuted.copy(alpha = 0.42f), role = Role.Button, onClickLabel = tr("在 Rakazo 中打开", "Open in Rakazo"), haptic = PiHaptic.Click, onClick = onOpenRakazo))
             .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp).testTag("agent-unsupported"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
             Text(unsupportedLabel(block), style = PiType.rowTitle, color = MaterialTheme.colorScheme.onSurface)
-            Text(tr("在 Rakazo 中打开", "Open in Rakazo"), style = PiType.caption, color = PiTheme.palette.muted)
+            Text(if (onOpenRakazo != null) tr("在 Rakazo 中打开", "Open in Rakazo") else tr("手机上无法回答", "Can’t be answered on the phone"), style = PiType.caption, color = PiTheme.palette.muted)
         }
-        Icon(PiIcons.OpenInNew, null, Modifier.size(18.dp), tint = if (block.waiting) PiTheme.palette.accent else PiTheme.palette.muted)
+        if (onOpenRakazo != null) Icon(PiIcons.OpenInNew, null, Modifier.size(18.dp), tint = if (block.waiting) PiTheme.palette.accent else PiTheme.palette.muted)
     }
 }
 
@@ -291,12 +293,14 @@ internal fun AgentTimeLine(at: Long) = Text(
 
 /** A message that is still only on this phone. */
 @Composable
-internal fun OutgoingMessage(item: AgentOutgoing, reachable: Boolean, onDiscard: () -> Unit) {
+internal fun OutgoingMessage(item: AgentOutgoing, reachable: Boolean, onPi: Boolean = false, onDiscard: () -> Unit) {
     Column(Modifier.fillMaxWidth().testTag("agent-outgoing"), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OwnerBubble(item.text, Modifier.alpha(if (item.seq == null) 0.75f else 1f))
         val state = when {
+            item.refused && onPi -> tr("没有被接受。点按删除。", "Not sent: it wasn’t accepted. Tap to remove.")
             item.refused -> tr("Rakazo 没有接受。点按删除。", "Not sent: Rakazo didn’t accept it. Tap to remove.")
             item.seq == null && !AgentStore.heard -> tr("尚未发送。电脑恢复连接后会自动发送。", "Not sent yet. It goes when the Mac is back.")
+            item.seq == null && !reachable && onPi -> tr("尚未发送。他恢复运行后会自动发送。", "Not sent yet. It goes when he is running again.")
             item.seq == null && !reachable -> tr("尚未发送。Rakazo 恢复连接后会自动发送。", "Not sent yet. It goes when Rakazo is back.")
             else -> null
         }

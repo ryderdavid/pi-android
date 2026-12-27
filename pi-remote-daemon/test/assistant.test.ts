@@ -9,6 +9,7 @@ import { test } from 'node:test'
 import { readAttention } from '../src/attention.ts'
 import { assistantCards } from '../src/agent-cards.ts'
 import { ownerMessages } from '../src/assistant.ts'
+import { WebSocket } from 'ws'
 import { studio } from './studio-harness.ts'
 
 const TIMES={pauses:[0,50,50],steadyMs:60_000,readyMs:15_000,lockMs:100}
@@ -21,13 +22,14 @@ const until=async(done:()=>unknown|Promise<unknown>,what='',ms=15_000)=>{ for(co
 
 test('it is open without a phone, has no built-in tools, and is not listed among the projects',async t=>{
   const lab=await assistant(t)
-  const live=await until(async()=>(await lab.api('sessions')).json.sessions.find((s:any)=>s.workspaceId==='assistant'))
+  const live=await until(async()=>(await lab.api('sessions?all=1',undefined,'GET',lab.daemon)).json.sessions.find((s:any)=>s.workspaceId==='assistant'))
   const chat=await lab.openAssistant()
   assert.equal(chat.id,live.sessionId)
   await chat.turn('Hello')
   const tools=(lab.requests.at(-1).tools??[]).map((x:any)=>x.function.name)
   assert.ok(!tools.some((x:string)=>['bash','read','write','edit'].includes(x)),tools.join())
   assert.ok(!tools.includes('archive_chat'))
+  assert.deepEqual((await lab.api('sessions')).json.sessions,[],'nor among the running chats')
   assert.ok(!(await lab.api('workspaces')).json.workspaces.some((w:any)=>w.id==='assistant'))
   // Its conversation is in its own folder.
   assert.equal((await readdir(join(lab.assistantDir,'sessions'))).length,1)
@@ -77,7 +79,7 @@ test('a conversation that cannot be read is not replaced by an empty one; put ba
   const told=await until(()=>readAttention(lab.agentDir).find(i=>i.workspaceId==='assistant'&&/cannot start/.test(i.text)),'told',25_000)
   assert.match(told.text,/its conversation cannot be read\. Put it back from the backup, or delete assistant\/chat\.json/)
   assert.equal((await readdir(dir,{recursive:true})).filter(f=>f.endsWith('.jsonl')).length,1,'no new one')
-  const refused=await lab.api('sessions',{workspaceId:'assistant'})
+  const refused=await lab.api('sessions',{workspaceId:'assistant'},'POST',lab.daemon)
   assert.equal(refused.status,503); assert.match(refused.json.reason,/cannot be read/)
   await writeFile(file,whole)
   // As when the owner opens the chat.
@@ -100,10 +102,17 @@ test('it is one chat: it cannot be exchanged or deleted, and making room or a ne
   const lab=await assistant(t)
   const chat=await lab.openAssistant()
   for(const cmd of ['session.open','session.switch','session.forkFrom'])assert.equal((await chat.call(cmd,{sessionPath:'x'})).ok,false,cmd)
-  assert.equal((await lab.api('sessions/'+chat.id,undefined,'DELETE')).status,409)
+  assert.equal((await lab.api('sessions/'+chat.id,undefined,'DELETE',lab.daemon)).status,409)
+  // A phone has only his own screen: none of the coding chats' routes knows him.
+  assert.equal((await lab.api('sessions',{workspaceId:'assistant'})).status,404)
+  assert.equal((await lab.api('sessions/'+chat.id+'/history')).status,404)
+  assert.equal((await lab.api('sessions/'+chat.id,undefined,'DELETE')).status,404)
+  assert.deepEqual((await lab.api('sessions?all=1')).json.sessions,[])
+  const ws=new WebSocket(lab.base.replace('http','ws')+'/ws/v1/sessions/'+chat.id+'?afterSeq=0',{headers:lab.headers})
+  assert.match(String(await new Promise(done=>{ ws.on('error',done); ws.on('open',()=>done('open')) })),/404/)
   lab.config.maxConcurrentSessions=1
   await lab.open('repo:demo'); await delay(50)
-  assert.ok((await lab.api('sessions')).json.sessions.some((s:any)=>s.sessionId===chat.id))
+  assert.ok((await lab.api('sessions?all=1',undefined,'GET',lab.daemon)).json.sessions.some((s:any)=>s.sessionId===chat.id))
 })
 
 test('a second daemon leaves it to the first',async t=>{
@@ -129,8 +138,7 @@ test('an update moves it when it is idle: the same chat, one process, and what w
   const newer=await lab.secondDaemon(true)
   await delay(500)
   assert.equal(newer.pids().length,0,'not while it works')
-  await until(async()=>(await newer.agent()).link==='live','moved')
-  assert.equal((await newer.agent()).chat.sessionId,chat.id)
+  await until(async()=>newer.pids().length===1&&(await newer.agent()).link==='live','moved')
   assert.deepEqual((await newer.sessions()).map((s:any)=>s.sessionId),[chat.id])
   await until(()=>lab.assistantPids().length===1,'one process')
   assert.deepEqual(newer.pids(),lab.assistantPids())

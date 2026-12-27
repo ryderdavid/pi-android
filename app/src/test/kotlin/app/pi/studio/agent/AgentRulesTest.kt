@@ -184,4 +184,32 @@ class AgentRulesTest {
         val kept = AgentOutgoing("a", "hi", 1, model = "anthropic/opus")
         assertEquals(kept, AgentJson.decodeFromString<AgentOutgoing>(AgentJson.encodeToString(AgentOutgoing.serializer(), kept)))
     }
+
+    @Test fun `without a model on the Mac he goes back to his own`() {
+        fun model(rest: String) = AgentJson.decodeFromString<AgentView>("""{"kind":"agent","id":"assistant","engine":"pi","model":{"here":"","now":{"id":"a/x","name":"X"},"choices":[{"id":"a/x","name":"X"},{"id":"a/y","name":"Y"}]$rest}}""")
+        val plain = model(""); assertTrue(plain.onPi); assertTrue(plain.model!!.cloudOnly); assertEquals("a/x", plain.model.always?.id)
+        assertEquals("a/y", model(""","once":true,"usual":{"id":"a/y","name":"Y"}""").model!!.always?.id)
+        assertEquals(false, AgentJson.decodeFromString<AgentView>("""{"kind":"agent","id":"a","model":{"here":"Local","choices":[]}}""").model!!.cloudOnly)
+    }
+
+    @Test fun `a new conversation does not stand behind the old one, and what is on its way stays until it is there`() {
+        val old = AgentHistory(listOf(AgentMessage("o1", 40.0, "user"), AgentMessage("o2", 41.0)))
+        val cleared = AgentView(id = "assistant", messages = listOf(AgentMessage("n1", 1_000_000.0, "user")))
+        assertEquals(listOf("n1"), AgentRules.merge(old, cleared).messages.map { it.id })
+        val sent = AgentOutgoing("a", "hi", 1, seq = 42)
+        assertEquals(listOf(sent), AgentRules.unsent(listOf(sent), old.messages))
+        assertEquals(emptyList<AgentOutgoing>(), AgentRules.unsent(listOf(sent), old.messages + AgentMessage("wait:a", 42.0, "user")))
+    }
+
+    @Test fun `typed words answer the one open field, and Stop is there while a question holds him up`() {
+        fun ask(id: String, vararg options: String, state: String = "pending") = AgentMessage(id, blocks = listOf(AgentBlock(kind = "question", state = state, options = options.map { AgentOption(it, it) })))
+        val view = AgentView(id = "assistant", engine = "pi", mood = "needs_you")
+        assertEquals("ask:1", AgentRules.field(view.copy(waiting = listOf(ask("ask:1"), ask("ask:2", "Yes", "No")))))
+        assertNull("which of the two?", AgentRules.field(view.copy(waiting = listOf(ask("ask:1"), ask("ask:2")))))
+        assertNull(AgentRules.field(view.copy(waiting = listOf(ask("ask:1", state = "answered")))))
+        assertNull("Rakazo takes no such answer", AgentRules.field(view.copy(engine = "", waiting = listOf(ask("ask:1")))))
+        assertNull(AgentRules.field(null))
+        assertTrue(AgentRules.stoppable(view)); assertTrue(AgentRules.stoppable(view.copy(mood = "working", engine = "")))
+        assertEquals(false, AgentRules.stoppable(view.copy(mood = "idle"))); assertEquals(false, AgentRules.stoppable(view.copy(engine = "")))
+    }
 }

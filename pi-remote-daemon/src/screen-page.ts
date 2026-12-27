@@ -84,5 +84,7 @@ export function shim(html:string,viewOnly:boolean):string{
   else observe();
 })();
 </script>`
+  // Read out by a screen reader. The page is Rakazo's, his computer is not.
+  html=html.replace(/<title>[^<]*<\/title>/i,'<title>His screen</title>')
   return html.includes('<head>')?html.replace('<head>',()=>'<head>'+added):html.replace(/<script\b/i,()=>added+'<script')
 }

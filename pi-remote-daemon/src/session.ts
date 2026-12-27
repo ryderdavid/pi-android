@@ -255,9 +255,9 @@ export class Session {
     this.opening = Date.now()
     await this.request('session.open',{session:{file},...(this.workspace===SCRATCH?{trust:true}:{})},Math.max(1000,deadline-Date.now()))
   }
-  /** Writes one client frame to the host, or queues it while frozen. */
-  deliver(payload:string) {
-    if (this.frozen) { this.frozen.push(payload); return }
+  /** Writes one client frame to the host, or queues it while frozen, unless it must go [now]. */
+  deliver(payload:string,now=false) {
+    if (this.frozen&&!now) { this.frozen.push(payload); return }
     if (/"cmd"\s*:\s*"session\.(open|switch|new|fork|forkFrom|clone|import\w*)"/.test(payload)) this.opening = Date.now()
     this.child.stdin.write(payload+'\n')
   }

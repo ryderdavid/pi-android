@@ -1,5 +1,6 @@
 package app.pi.studio.attention
 
+import org.junit.Assert.assertTrue
 import app.pi.ui.screens.SlimRowChip
 import app.pi.ui.screens.SlimRowContext
 import app.pi.ui.screens.slimRowChips
@@ -65,5 +66,14 @@ class AttentionRulesTest {
         assertEquals("a failure in between can be put aside", listOf(false, true, true), held.map { it.clearable })
         assertEquals(listOf(SlimRowChip.Attention(AttentionKind.Answer, 4)),
             slimRowChips(SlimRowContext.ByProject, project = null, active = false, running = false, attention = AttentionKind.Answer, left = 4))
+    }
+
+    @Test fun `his session is never a coding chat, whatever an older Mac lists`() {
+        val list = AttentionRules.parse(Json.parseToJsonElement("""{"items":[
+            {"id":"sess_a","kind":"question","at":3,"text":"May I?","workspaceId":"assistant","sessionFile":"/x_a.jsonl"},
+            {"id":"b","kind":"answer","at":3,"text":"Go on?","workspaceId":"w","sessionFile":"/x_b.jsonl"}]}""").jsonObject)
+        assertEquals(listOf("b"), list.map { it.id })
+        // A notification that was raised before the update still opens his screen.
+        assertTrue(list[0].copy(workspaceId = "assistant").agent)
     }
 }

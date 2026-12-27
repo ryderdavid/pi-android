@@ -24,6 +24,8 @@ internal enum class AttentionKind(val wire: String) {
 
 /** Stands in for a workspace in the attention entry of the owner's agent. */
 internal const val AGENT_WORKSPACE = "agent"
+/** The Mac's own name for his session. It is no coding chat: his screen shows it. */
+private const val HIS_SESSION = "assistant"
 
 internal data class ChatAttention(
     /** The chat's record key, the same one archives and pins use. */
@@ -45,7 +47,7 @@ internal data class ChatAttention(
 ) {
     val key: String get() = "$id:$at:${kind.wire}"
     /** This is the owner's agent, not a Pi chat: it has no session file and opens its own page. */
-    val agent: Boolean get() = workspaceId == AGENT_WORKSPACE
+    val agent: Boolean get() = workspaceId == AGENT_WORKSPACE || workspaceId == HIS_SESSION
     /** Whether looking at the chat, or "Mark all read", puts it aside. */
     val clearable: Boolean get() = kind != AttentionKind.Question && !(held && kind == AttentionKind.Answer)
 
@@ -72,7 +74,8 @@ internal object AttentionRules {
             at = (o["at"] as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null,
             name = text("name")?.takeIf { it.isNotBlank() },
             text = text("text").orEmpty(),
-            workspaceId = text("workspaceId") ?: return@mapNotNull null,
+            // An older Mac lists him among the chats as well. His own entry says the same.
+            workspaceId = text("workspaceId")?.takeIf { it != HIS_SESSION } ?: return@mapNotNull null,
             sessionFile = text("sessionFile") ?: return@mapNotNull null,
             held = o["hold"] is JsonObject,
             left = ((o["hold"] as? JsonObject)?.get("count") as? JsonPrimitive)?.longOrNull?.toInt()?.takeIf { it > 0 },

@@ -101,22 +101,27 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
   const base = await app.listen({ host: '127.0.0.1', port: 0 })
   const headers = { authorization: 'Bearer ' + config.bearerToken, 'content-type': 'application/json' }
   const sockets: WebSocket[] = []
-  t.after(async () => { for (const s of sockets) s.terminate(); await app.close(); server.close(); await rm(root, { recursive: true, force: true }) })
+  t.after(async () => { for (const s of sockets) s.terminate(); await app.close(); server.close(); /* A process that is ending may still write. */ await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) })
 
-  const api = async (path: string, payload?: object, method = payload ? 'POST' : 'GET') => {
-    const r = await fetch(base + '/api/v1/' + path, { method, headers: payload ? headers : { authorization: headers.authorization }, body: payload ? JSON.stringify(payload) : undefined })
+  /** What the next daemon says of itself. Only it may reach the assistant's session as such. */
+  const daemon = { 'x-pi-daemon': '1' }
+  /** An app that knows the assistant says whom it means (agent-routes.ts). */
+  const whom: Record<string, string> = assistant ? { 'x-pi-agent': 'assistant' } : {}
+  const api = async (path: string, payload?: object, method = payload ? 'POST' : 'GET', more: Record<string, string> = {}) => {
+    const r = await fetch(base + '/api/v1/' + path, { method, headers: { ...whom, ...(payload ? headers : { authorization: headers.authorization }), ...more }, body: payload ? JSON.stringify(payload) : undefined })
     const text = await r.text()
     return { status: r.status, json: text ? JSON.parse(text) : undefined }
   }
 
   /** Opens a session the way the app does: POST, then a socket, then `session.open` (unless the daemon opened a file). */
   async function open(workspaceId: string, sessionFile?: string, opened = !!sessionFile) {
-    const created = await api('sessions', { workspaceId, ...(sessionFile ? { sessionFile } : {}) })
+    const as = workspaceId === 'assistant' ? daemon : {}
+    const created = await api('sessions', { workspaceId, ...(sessionFile ? { sessionFile } : {}) }, 'POST', as)
     assert.equal(created.status, 200, JSON.stringify(created.json))
     const id: string = created.json.sessionId
     const frames: Frame[] = []
     const terminal: string[] = []
-    const ws = new WebSocket(base.replace('http:', 'ws:') + '/ws/v1/sessions/' + id + '?afterSeq=0', { headers })
+    const ws = new WebSocket(base.replace('http:', 'ws:') + '/ws/v1/sessions/' + id + '?afterSeq=0', { headers: { ...headers, ...as } })
     sockets.push(ws)
     ws.on('message', raw => {
       const m = JSON.parse(raw.toString())
@@ -202,11 +207,12 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
       linked ? new PreviousSessions(config, process.pid, Number(new URL(base).port)) : undefined)
     const at = await second.listen({ host: '127.0.0.1', port: 0 })
     t.after(() => second.close())
-    return { pids: () => assistantPids().filter(p => !first.includes(p)), sessions: async () => (await (await fetch(at + '/api/v1/sessions', { headers })).json()).sessions,
+    return { api: async (path: string, payload?: object) => { const r = await fetch(at + '/api/v1/' + path, { method: payload ? 'POST' : 'GET', headers: { ...whom, ...(payload ? headers : { authorization: headers.authorization }) }, body: payload ? JSON.stringify(payload) : undefined }); const text = await r.text(); return { status: r.status, json: text ? JSON.parse(text) : undefined } },
+      base: at, pids: () => assistantPids().filter(p => !first.includes(p)), sessions: async () => (await (await fetch(at + '/api/v1/sessions?all=1', { headers: { ...headers, ...daemon } })).json()).sessions,
       agent: async () => (await (await fetch(at + '/api/v1/agent', { headers })).json()).agent }
   }
 
-  return { assistantDir, openAssistant: () => open('assistant', undefined, true), assistantPid: () => assistantPids()[0], assistantPids, secondDaemon, closeFirst: () => app.close(), root, code, watch, attach, says: (text: string | null) => { reply = text }, fails: (on: boolean) => { failing = on }, scripts: (next: typeof script) => { script = next }, scratch, agentDir, config, base, headers, api, open, requests, slow: (ms: number) => { slowMs = ms },
+  return { daemon, assistantDir, openAssistant: () => open('assistant', undefined, true), assistantPid: () => assistantPids()[0], assistantPids, secondDaemon, closeFirst: () => app.close(), root, code, watch, attach, says: (text: string | null) => { reply = text }, fails: (on: boolean) => { failing = on }, scripts: (next: typeof script) => { script = next }, scratch, agentDir, config, base, headers, api, open, requests, slow: (ms: number) => { slowMs = ms },
     decisions, slowDecisions: (ms: number) => { decisionMs = ms } }
 }
 

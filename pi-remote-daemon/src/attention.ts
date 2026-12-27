@@ -70,6 +70,8 @@ export class AttentionTracker {
   }
   /** What a package waits for, the latest first. */
   get hold():Hold|null { return [...this.holds.values()].at(-1)??null }
+  /** What still waits, with the frame that asked. */
+  open(){ return [...this.asks].map(([id,a])=>({id,at:a.at,frame:JSON.parse(a.line||'{}')})) }
   /** The frames that asked what still waits, for a client that attached after they were sent. */
   waiting(){ return [...this.asks.values()].map(a=>a.line) }
 

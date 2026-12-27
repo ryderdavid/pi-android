@@ -66,10 +66,14 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
         AgentStore.loadPage()
     }
     val page = AgentStore.page
+    // His Pi session has no list of open work, no files outside his computer and no settings in Rakazo. A row without a source is left out.
+    val onPi = view?.onPi == true
     val none = if (page == null && !AgentStore.pageFailed) "…" else tr("暂时读不到", "Unavailable")
-    var detail by rememberSaveable { mutableStateOf<Detail?>(null) }
-    var clearing by rememberSaveable { mutableStateOf(false) }
-    var choosing by rememberSaveable { mutableStateOf(false) }
+    // About the agent it was opened for, and gone when another takes his place.
+    val whom = AgentStore.whom
+    var detail by rememberSaveable(whom) { mutableStateOf<Detail?>(null) }
+    var clearing by rememberSaveable(whom) { mutableStateOf(false) }
+    var choosing by rememberSaveable(whom) { mutableStateOf(false) }
     Column(modifier.verticalScroll(rememberScrollState()).testTag("agent-page"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (message in waiting) NeedRow(message) { onOpenCard(message) }
         Column {
@@ -79,7 +83,7 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
                 next == null -> tr("没有安排", "None planned")
                 else -> clock(next)
             }, "check-ins") { detail = Detail.CheckIns }
-            PageRow(PiIcons.List, tr("进行中的事", "Open work"), page?.work?.size?.let {
+            if (!onPi) PageRow(PiIcons.List, tr("进行中的事", "Open work"), page?.work?.size?.let {
                 if (it == 0) tr("没有", "Nothing open") else tr("$it 件", if (it == 1) "1 thing" else "$it things")
             } ?: none, "work") { detail = Detail.Work }
         }
@@ -88,7 +92,7 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
             PageRow(PiIcons.FileText, tr("他知道的事", "What he knows"), page?.notes?.size?.let {
                 if (it == 0) tr("还没有", "Nothing yet") else tr("$it 条笔记", if (it == 1) "1 note" else "$it notes")
             } ?: none, "notes") { detail = Detail.Notes }
-            PageRow(PiIcons.Folder, tr("他做的文件", "Files he made"), page?.files?.let {
+            if (!onPi) PageRow(PiIcons.Folder, tr("他做的文件", "Files he made"), page?.files?.let {
                 val n = it.count.toString() + if (it.more) "+" else ""
                 if (it.count == 0) tr("还没有", "None yet") else tr("$n 个文件", if (it.count == 1) "1 file" else "$n files")
             } ?: none, "files", outside = true) { onOpenRakazo("files") }
@@ -98,7 +102,7 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
                 "booting" -> tr("正在启动", "Starting")
                 "suspended", "stopped" -> tr("休眠中", "Asleep")
                 else -> tr("有问题", "Has a problem")
-            }, "computer", outside = onOpenComputer == null) { onOpenComputer?.invoke() ?: onOpenRakazo("chat") }
+            }, "computer", outside = onOpenComputer == null && !onPi, onClick = onOpenComputer ?: { onOpenRakazo("chat") }.takeIf { !onPi })
         }
         PiDivider()
         Column {
@@ -108,10 +112,10 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
                 "auto" -> tr("不确定时先问", "Asks when unsure")
                 "never" -> tr("不会先问", "Doesn’t ask")
                 else -> none
-            }, "approvals", outside = true) { onOpenRakazo("chat") }
-            PageRow(PiIcons.Bell, tr("可以打扰我", "Can interrupt me"), page?.hours?.let { h ->
+            }, "approvals", outside = !onPi, onClick = { onOpenRakazo("chat") }.takeIf { !onPi })
+            if (!onPi || page?.hours != null) PageRow(PiIcons.Bell, tr("可以打扰我", "Can interrupt me"), page?.hours?.let { h ->
                 tr("${hour(h.from)} 至 ${hour(h.to)}", "${hour(h.from)} to ${hour(h.to)}")
-            } ?: none, "hours", note = tr("写在他的指示里，应用不会强制执行。", "From his instructions. The app doesn’t enforce it."), outside = true) { onOpenRakazo("chat") }
+            } ?: none, "hours", note = tr("写在他的指示里，应用不会强制执行。", "From his instructions. The app doesn’t enforce it."), outside = !onPi, onClick = { onOpenRakazo("chat") }.takeIf { !onPi })
         }
         if (view?.canClear == true) {
             PiDivider()
@@ -123,9 +127,9 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
             tr("此版本的 Rakazo（${version.name}）未经本应用测试，部分内容可能显示不正确。", "This app wasn’t tested with this version of Rakazo (${version.name}). Some things may not show correctly."),
             Modifier.padding(horizontal = 6.dp, vertical = 4.dp).testTag("agent-untested"), style = PiType.caption, color = PiTheme.palette.warning,
         )
-        if (wide) PageRow(PiIcons.OpenInNew, tr("其余都在 Rakazo 中", "Everything else in Rakazo"), "", "rakazo", quiet = true) { onOpenRakazo("chat") }
+        if (wide && !onPi) PageRow(PiIcons.OpenInNew, tr("其余都在 Rakazo 中", "Everything else in Rakazo"), "", "rakazo", quiet = true) { onOpenRakazo("chat") }
     }
-    if (clearing) ClearDialog(view?.name.orEmpty(), onDismiss = { clearing = false }) { clearing = false; onCleared() }
+    if (clearing) ClearDialog(view?.name.orEmpty(), onPi, onDismiss = { clearing = false }) { clearing = false; onCleared() }
     if (choosing) view?.model?.let { m -> AgentModelSheet(m, AgentStore.modelFailed, onDismiss = { choosing = false }) { AgentStore.useModel(it) { choosing = false } } }
     when (detail) {
         Detail.CheckIns -> DetailSheet(tr("主动查看", "Check-ins"), page?.checkIns, tr("没有安排。", "None planned."), { detail = null }) { c ->
@@ -146,12 +150,15 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
 
 /** Asks before the conversation is deleted, and stays open if that did not work. */
 @Composable
-private fun ClearDialog(name: String, onDismiss: () -> Unit, onCleared: () -> Unit) {
+private fun ClearDialog(name: String, onPi: Boolean, onDismiss: () -> Unit, onCleared: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     PiDialog(onDismissRequest = onDismiss, modifier = Modifier.testTag("agent-clear")) {
         PiDialogTitle(tr("清空对话？", "Clear chat?"), glyph = "!", glyphTone = PiTheme.palette.error)
-        PiDialogBody(tr(
+        PiDialogBody(if (onPi) tr(
+            "所有消息都会从这里消失，$name 不再记得说过什么，正在进行的回答也会停止。旧对话作为文件留在你的 Mac 上。$name 会保留他的笔记、指示和定期查看。",
+            "All messages leave this chat, $name no longer knows what was said, and an answer in progress stops. The old conversation stays as a file on your Mac. $name keeps his notes, instructions and check-ins.",
+        ) else tr(
             "这里和 Rakazo 中的所有消息都会永久删除，正在进行的回答也会停止。$name 会保留他的笔记、文件、指示和定期查看。",
             "All messages are permanently deleted, here and in Rakazo, and an answer in progress stops. $name keeps his notes, files, instructions and check-ins.",
         ))
@@ -190,11 +197,11 @@ private fun NeedRow(message: AgentMessage, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PageRow(icon: ImageVector, title: String, value: String, tag: String, note: String? = null, outside: Boolean = false, quiet: Boolean = false, onClick: () -> Unit) {
+private fun PageRow(icon: ImageVector, title: String, value: String, tag: String, note: String? = null, outside: Boolean = false, quiet: Boolean = false, onClick: (() -> Unit)?) {
     val palette = PiTheme.palette
     Row(
         Modifier.fillMaxWidth().clip(PiShapes.cardInner)
-            .piClickable(role = Role.Button, onClickLabel = if (outside) tr("在 Rakazo 中打开", "Open in Rakazo") else null, haptic = PiHaptic.Click, onClick = onClick)
+            .then(if (onClick == null) Modifier else Modifier.piClickable(role = Role.Button, onClickLabel = if (outside) tr("在 Rakazo 中打开", "Open in Rakazo") else null, haptic = PiHaptic.Click, onClick = onClick))
             .heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 4.dp).testTag("agent-row:$tag"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {

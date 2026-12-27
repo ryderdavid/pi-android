@@ -1,5 +1,7 @@
 package app.pi.studio.voice
 
+import app.pi.studio.agent.AgentMessage
+import app.pi.studio.agent.AgentBlock
 import app.pi.protocol.AssistantText
 import app.pi.protocol.ErrorText
 import app.pi.protocol.UserMessage
@@ -142,6 +144,21 @@ class VoiceTalkTest {
         assertEquals(listOf(Hush), waiting().stop())
     }
 
+    @Test fun whatWillNeverBeAnsweredIsNotAwaited() {
+        fun sent() = talk().apply { press(); recorded(true); understood("Hello", free = true, connected = true); assertEquals(listOf(VoiceDo.Send), shown("Hello", connected = true)) }
+        assertEquals("sent once", nothing, sent().shown("Hello", connected = true))
+        assertEquals("turned down, or a package took it", listOf(Hush), sent().settled())
+        assertEquals(listOf(Hush, Tell(VoiceNote.Lost)), sent().lost())
+        assertEquals(listOf(Hush, Tell(VoiceNote.Lost)), waiting().lost())
+        // It is in the conversation: that it left the phone says nothing any more.
+        assertEquals(nothing, waiting().settled())
+        assertEquals("he is done without a word", listOf(Hush), waiting().silent())
+        val reading = talk(answered).apply { listen("a1", "It rains.") }
+        assertEquals("what is here is read to its end", nothing, reading.lost() + reading.settled() + reading.silent())
+        val shown = talk().apply { press(); recorded(true); understood("Hello", free = true, connected = true) }
+        assertEquals("not sent yet", nothing, shown.settled())
+    }
+
     @Test fun nothingSaidIsNotSent() {
         val t = talk()
         t.press()
@@ -204,5 +221,22 @@ class VoiceTalkTest {
     @Test fun loudness() {
         assertEquals(0, SilenceWatch.level(ShortArray(0), 0))
         assertEquals(1000, SilenceWatch.level(shortArrayOf(1000, -1000, 7), 2))
+    }
+
+    @Test fun hisOwnScreenIsReadAsAConversation() {
+        fun said(id: String, seq: Double, text: String, mine: Boolean = false, note: String? = null) = AgentMessage(id, seq, if (mine) "user" else "agent",
+            blocks = listOfNotNull(AgentBlock(kind = "text", text = text).takeIf { text.isNotEmpty() }, note?.let { AgentBlock(kind = "note", note = it) }))
+        val ask = said("u1", 4.0, "Weather?", mine = true); val rain = said("a1", 6.0, "It rains.\n\n```a2ui\n{}\n```\n\nTake a coat.")
+        fun scene(vararg m: AgentMessage, working: Boolean = false, card: List<AgentMessage> = emptyList()) = VoiceScene.ofAgent(m.toList(), working, card)
+        assertEquals(VoiceScene(), scene())
+        assertEquals("the card is not read", VoiceScene("u1", "a1" to "It rains.\n\nTake a coat."), scene(ask, rain))
+        assertEquals("not while he works", VoiceScene("u1"), scene(ask, rain, working = true))
+        assertEquals("nothing to read yet", VoiceScene("u1"), scene(ask))
+        assertEquals("his answer to the one before is not the answer", VoiceScene("u2"), scene(ask, rain, said("u2", 7.0, "And now?", mine = true)))
+        // On its way it has a passing name. Getting the lasting one must not look like another message.
+        assertEquals(VoiceScene("u1"), scene(ask, rain, said("wait:x", 7.0, "And now?", mine = true)))
+        assertEquals("a line about something else is not his answer", VoiceScene("u1", "a1" to "Yes."), scene(ask, said("a1", 6.0, "Yes."), said("said:1", 6.5, "Backup done.")))
+        assertEquals("half an answer is not read", VoiceScene("u1", broken = true), scene(ask, said("a1", 6.0, "It ra", note = "stopped")))
+        assertEquals("c1", scene(ask, card = listOf(said("c1", 6.3, "May I?"))).card)
     }
 }

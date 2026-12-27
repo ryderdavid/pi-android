@@ -108,8 +108,10 @@ class StudioSettings(context: Context) {
             .put("workspace",profile.workspace).toString().toByteArray()
         return Base64.getEncoder().encodeToString(cipher.iv+cipher.doFinal(data))
     }
-    fun selectRemote(profile:StudioProfile) {
-        val edit = prefs.edit().putString("profile",seal(profile)).putBoolean("remote",true)
+    fun selectRemote(profile:StudioProfile) = choose(profile, use = true)
+    /** [use]: work on the Mac from now on. Without it only the saved pairing changes, and who works on the phone goes on there. */
+    private fun choose(profile:StudioProfile, use:Boolean) {
+        val edit = prefs.edit().putString("profile",seal(profile)).putBoolean("remote",use || remote)
             .remove("chat").remove("adoptChat")
         if (isCodeWorkspace(profile.workspace)) {
             edit.putString("lastCode",profile.workspace)
@@ -128,7 +130,7 @@ class StudioSettings(context: Context) {
         if (!prefs.getBoolean("adoptChat",false)) {
             val start = startWorkspace(saved.workspace)
             if (start == saved.workspace) return saved
-            return StudioProfile(saved.endpoint,saved.token,start).also(::selectRemote)
+            return StudioProfile(saved.endpoint,saved.token,start).also { choose(it, use = false) }
         }
         if (saved.workspace == SCRATCH_WORKSPACE) {
             check(prefs.edit().remove("adoptChat").commit())

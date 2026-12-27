@@ -23,6 +23,9 @@ import { IdeaMetricsTracker } from './idea-metrics.ts'
 import { inspectProject } from './project.ts'
 import { registerControl } from './heartbeat.ts'
 import { registerAttachments } from './attachments.ts'
+import { AssistantLink } from './assistant-link.ts'
+import { AgentRelay } from './agent-relay.ts'
+import { FROM_DAEMON } from './previous-sessions.ts'
 import { registerAgent } from './agent-routes.ts'
 import { agentDir } from './agent-config.ts'
 import { registerVoice } from './voice.ts'
@@ -270,7 +273,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     }
     const kept=await Promise.all(readAttention(config.agentDir).filter(i=>!questions.some(q=>q.id===i.id))
       .map(async i=>({...i,sessionFile:await locateChat(config.agentDir,i.sessionFile)})))
-    return [...questions,...kept].sort((a,b)=>b.at-a.at)
+    // The agent speaks for himself (`ownAgent.summary`): none of this is a coding chat to open.
+    return [...questions,...kept].filter(i=>i.workspaceId!==ASSISTANT).sort((a,b)=>b.at-a.at)
   }
   let sent='', telling=false, again=false
   /** Sends the list to every watcher if it changed. Runs one at a time, so an older list never overtakes a newer one. */
@@ -293,14 +297,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   const ownAssistant=readAssistant(agentDir(config))
   const screen=ownAssistant?.screen?new AssistantScreen(ownAssistant.screen,ownAssistant.agentDir):null
   if(screen)registerScreen(app,screen)
-  const ownAgent=registerAgent(app,config,()=>void tell(),ownAssistant&&{screen,summary:artwork=>{
-    const session=resident!.session, waiting=readAttention(config.agentDir).find(i=>i.workspaceId===ASSISTANT)
-    const mood=session?.attention.asking?'needs_you':resident!.state==='gave_up'?'failed':session?.running?'working':'idle'
-    // Its questions and answers are in the list like those of every other chat, so none is named here again.
-    return {id:ASSISTANT,name:ownAssistant.name,chat:{workspaceId:ASSISTANT,sessionId:resident!.id},screen:!!screen,
-      link:resident!.state==='ready'?'live':resident!.state==='gave_up'?'unreachable':'connecting',mood,
-      preview:session?.attention.asking?.title??resident!.problem??clip(resident!.last?.text??''),at:resident!.last?.at??0,seq:0,unread:!!waiting,artwork,attention:null}
-  }})
+  let assistantLink!:AssistantLink, relay:AgentRelay|null=null
+  const ownAgent=registerAgent(app,config,()=>void tell(),ownAssistant&&{screen,link:()=>assistantLink,get relay(){ return relay }})
   // Another daemon writes the same record, and only the previous daemon knows its own questions.
   let stamp='', ticks=0
   const attentionTimer=setInterval(()=>{
@@ -407,20 +405,29 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       const session:Session=new Session({...config,agentDir:own.agentDir,sessionRoot:undefined},ASSISTANT,own.desk,()=>{
         if(sessions.get(id)===session)sessions.delete(id)
         resident!.ended(session)
-        // The list on the phone is the owner's, whichever chat it is opened from.
-      },metrics,[config.sessionRoot??defaultSessionDir(config.agentDir),...extraSessionDirsFor(config)])
+      },metrics,[])
       session.id=id
-      session.keeper=resident!
+      session.keeper={client:f=>resident!.client(f),hostFrame:f=>{ resident!.hostFrame(f); assistantLink.frame(f) }}
       follow(session)
       sessions.set(id,session)
       return session
     },
-    changed:()=>void tell(),
+    changed:()=>{ if(resident?.holds)screen?.recover(); assistantLink?.changed(); if(resident?.session&&relay?.held)relay.moved(); void tell() },
+    refused:(message,why)=>assistantLink.lost(message,why),
+    over:()=>assistantLink.over(),
     failed:(text,file)=>record(()=>putAttention(config.agentDir,{id:chatId(file)??ASSISTANT,kind:'failed',at:Date.now(),name:null,text,workspaceId:ASSISTANT,sessionFile:file??''})),
   },config.assistantTimes)
   if(resident){
+    assistantLink=new AssistantLink(resident,{attentionDir:config.agentDir,files:agentDir(config),screen,artwork:ownAgent.artwork,out:ownAgent.out})
+    if(previous)relay=new AgentRelay(previous,{here:()=>!!resident.session&&resident.state==='ready',changed:()=>ownAgent.out.summary(),everyMs:Math.min(2000,config.adoptIntervalMs)})
+    app.addHook('preClose',async()=>relay?.close())
     app.addHook('onListen',async()=>resident.start())
-    app.addHook('preClose',async()=>resident.close())
+    // His session is behind his own screen only. No coding chat's route reaches it, but the next daemon does.
+    app.addHook('preHandler',async req=>{
+      const {id}=(req.params??{}) as {id?:string}
+      if(id&&id===resident.id&&!req.headers[FROM_DAEMON])throw fail(404)
+    })
+    app.addHook('preClose',async()=>{ assistantLink.close(); resident.close() })
   }
   const sameFile=async(a:string|undefined|null,b:string)=>!!a&&(a===b||await realpath(a).catch(()=>a)===b)
   /** The assistant's chat while an earlier daemon still has it. */
@@ -431,7 +438,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const generation=rootGeneration
     if(workspaceId===ASSISTANT){
       // One chat, whatever the phone remembers of it.
-      if(!resident)throw fail(404)
+      if(!resident||!req.headers[FROM_DAEMON])throw fail(404)
       const held=await heldElsewhere()
       if(held)return {sessionId:held.sessionId,active:true,headSeq:Number.MAX_SAFE_INTEGER}
       // The phone waits 30 seconds for an answer.
@@ -474,11 +481,14 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     }
     return {sessionId:session.id,active:true,headSeq:session.replay.head}
   })
-  app.get('/api/v1/sessions',async()=>{
+  app.get('/api/v1/sessions',async req=>{
     const now=Date.now()
+    // The assistant is no coding chat. Only the next daemon asks for him here, to take him over.
+    z.object({all:z.literal('1').optional()}).parse(req.query)
+    const all=!!req.headers[FROM_DAEMON]
     const own=[...sessions.values()].filter(s=>!s.closed).map(s=>live(s,now))
     const older=(previous?await previous.list():null)??[]
-    return {sessions:[...own,...older.filter(o=>!sessions.has(o.sessionId))]}
+    return {sessions:[...own,...older.filter(o=>!sessions.has(o.sessionId))].filter(s=>all||s.workspaceId!==ASSISTANT)}
   })
   // Handover to a newer daemon (openspec migrate-sessions-on-daemon-rollout D3). Only an idle
   // session moves; while it moves, its client frames wait and are delivered once, afterwards.
@@ -490,11 +500,13 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     session.frozen=undefined
     for(const payload of queued)session.deliver(payload)
   }
+  /** His session is no coding chat: nothing that a phone starts from one may begin with it. */
+  const coding=(id:string)=>{ const s=sessions.get(id); return s&&!s.closed&&id!==resident?.id?s:undefined }
   app.post('/api/v1/sessions/:id/handover/:step',async req=>{
     const {id,step}=z.object({id:z.string().min(1).max(255),step:z.enum(['begin','commit','abort'])}).parse(req.params)
     const session=sessions.get(id)
     if(!session||session.closed){
-      if(previous)return previous.call('/api/v1/sessions/'+encodeURIComponent(id)+'/handover/'+step,'POST',{})
+      if(previous)return previous.call('/api/v1/sessions/'+encodeURIComponent(id)+'/handover/'+step,'POST',{},!!req.headers[FROM_DAEMON])
       throw fail(404)
     }
     if(step==='begin'){
@@ -605,7 +617,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   app.post('/api/v1/sessions/:id/move',async req=>{
     const {id}=idSchema.parse(req.params)
     const {workspaceId}=z.object({workspaceId:z.string().min(1).max(255)}).strict().parse(req.body)
-    const source=sessions.get(id)
+    const source=coding(id)
     if(!source||source.closed)throw fail(previous&&await previous.owns(id)?409:404)
     if(source.workspace!==SCRATCH)throw fail(403)
     if(workspaceId===SCRATCH||(!workspaceId.startsWith('repo:')&&!workspaceId.startsWith('worktree:')))throw fail(403)
@@ -652,7 +664,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     return id
   }
   const continued=new ContinueHandoffs({
-    lookup:id=>{const s=sessions.get(id);return s&&!s.closed?s:undefined},
+    lookup:coding,
     ownedElsewhere:async id=>!!previous&&await previous.owns(id),
     workspace:async id=>{
       if(!id.startsWith('repo:')&&!id.startsWith('worktree:'))throw fail(403)
@@ -663,7 +675,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     reserve,
     openspecCli:config.openspecCli,
   })
-  registerHandoff(app,config,requireSession,workspace=>reserve(workspace),
+  registerHandoff(app,config,id=>{ const s=coding(id); if(!s)throw fail(404); return s },workspace=>reserve(workspace),
     async()=>(await repositories()).map(r=>({...r,aliases:code.aliases(r.path)})),continued)
   app.post('/api/v1/control/changes',async req=>{
     const {workspaceId}=changesSchema.parse(req.body)

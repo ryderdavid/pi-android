@@ -1,5 +1,7 @@
 package app.pi.studio.voice
 
+import app.pi.studio.agent.AgentMessage
+import app.pi.studio.agent.AgentRules
 import app.pi.protocol.AssistantText
 import app.pi.protocol.ErrorText
 import app.pi.protocol.TranscriptItem
@@ -12,8 +14,8 @@ internal sealed interface VoiceState {
     data object Listening : VoiceState
     /** The recording is with the Mac. */
     data object Understanding : VoiceState
-    /** What was understood is in the message box for a moment before it is sent. */
-    data class Understood(val text: String) : VoiceState
+    /** What was understood is in the message box for a moment before it is [sent]. */
+    data class Understood(val text: String, val sent: Boolean = false) : VoiceState
     /** His answer to what was said is awaited. [told]: the waiting card the owner was told about. */
     data class Waiting(val told: String? = null) : VoiceState
     /** [key]: the answer that is read. Null: the words that a card waits, after which [back] goes on. */
@@ -56,6 +58,16 @@ internal data class VoiceScene(
                 (it is AssistantText && !it.streaming && it.text.isNotBlank()) || (it is ErrorText && it.kind != ErrorText.Kind.Truncated)
             }
             return VoiceScene(transcript.getOrNull(asked)?.key, (last as? AssistantText)?.let { it.key to it.text }, card, last is ErrorText)
+        }
+
+        /** The same for his own screen. What the owner wrote counts once it is in the conversation, where it gets its lasting name. */
+        fun ofAgent(messages: List<AgentMessage>, working: Boolean, waiting: List<AgentMessage>): VoiceScene {
+            val own = messages.filterNot { it.id.startsWith("said:") || it.id.startsWith("wait:") || it.id.startsWith("ask:") }
+            val asked = own.indexOfLast { it.mine }
+            val last = if (working || messages.any { it.id.startsWith("wait:") }) null else own.subList(asked + 1, own.size).lastOrNull()
+            val broken = last?.blocks.orEmpty().any { it.kind == "note" }
+            val text = last?.blocks.orEmpty().filter { it.kind == "text" }.flatMap { AgentRules.parts(it.text) }.filterNot { it.card }.joinToString("\n\n") { it.text }
+            return VoiceScene(own.getOrNull(asked)?.id, last?.let { it.id to text }?.takeIf { !broken && text.isNotBlank() }, waiting.lastOrNull()?.id, broken)
         }
     }
 }
@@ -104,13 +116,13 @@ internal class VoiceTalk {
 
     /** The moment to read what was understood is over. [box]: what the message box holds now. */
     fun shown(box: String, connected: Boolean): List<VoiceDo> {
-        val said = state as? VoiceState.Understood ?: return emptyList()
+        val said = (state as? VoiceState.Understood)?.takeIf { !it.sent } ?: return emptyList()
         return when {
             box != said.text -> quiet(VoiceDo.Hush)
             scene.card != null -> quiet(VoiceDo.Hush, VoiceDo.Tell(VoiceNote.CardWaits))
             !connected -> quiet(VoiceDo.Hush, VoiceDo.Tell(VoiceNote.Lost))
             // It becomes Waiting when the message is in the chat.
-            else -> listOf(VoiceDo.Send)
+            else -> to(said.copy(sent = true), VoiceDo.Send)
         }
     }
 
@@ -139,6 +151,15 @@ internal class VoiceTalk {
         state = now.back
         return see(scene)
     }
+
+    /** What was said has left the phone and will not be in the conversation. There is no answer to wait for. */
+    fun settled(): List<VoiceDo> = if ((state as? VoiceState.Understood)?.sent == true) quiet(VoiceDo.Hush) else emptyList()
+
+    /** He is done and there is nothing to read. */
+    fun silent(): List<VoiceDo> = if (state is VoiceState.Waiting) quiet(VoiceDo.Hush) else emptyList()
+
+    /** The Mac has not been heard for a while. What is being read goes on; an answer cannot be waited for. */
+    fun lost(): List<VoiceDo> = if (state is VoiceState.Waiting || (state as? VoiceState.Understood)?.sent == true) failed(VoiceNote.Lost) else emptyList()
 
     fun failed(note: VoiceNote): List<VoiceDo> = if (state == VoiceState.Quiet) emptyList() else quiet(VoiceDo.Hush, VoiceDo.Tell(note))
 

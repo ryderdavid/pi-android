@@ -69,6 +69,9 @@ val LocalMessageActions = staticCompositionLocalOf<MessageActions?> { null }
 fun quoted(text: String): String =
     text.trimEnd().lineSequence().joinToString("\n") { if (it.isEmpty()) ">" else "> $it" } + "\n\n"
 
+/** One more thing that can be done with a message, for the screen that draws it. */
+class MessageAction(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String, val run: () -> Unit)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MessageActionTarget(
@@ -79,6 +82,7 @@ fun MessageActionTarget(
     modifier: Modifier = Modifier,
     title: String = role.title,
     onEditAndFork: (() -> Unit)? = null,
+    extra: MessageAction? = null,
     content: @Composable () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -108,6 +112,7 @@ fun MessageActionTarget(
             title = title,
             text = text,
             onEditAndFork = onEditAndFork,
+            extra = extra,
             onOpenSelect = {
                 open = false
                 selectOpen = true
@@ -144,6 +149,7 @@ private fun MessageActionSheet(
     title: String,
     text: String,
     onEditAndFork: (() -> Unit)?,
+    extra: MessageAction?,
     onOpenSelect: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -212,6 +218,15 @@ private fun MessageActionSheet(
                             ) {
                                 actions.quote(quoted(text))
                                 onDismiss()
+                            }
+                        }
+                    }
+
+                    if (extra != null) {
+                        val extraCardBg = app.pi.ui.components.PiSheetChromeMetrics.sheetCardBg
+                        PiCardGroup {
+                            item(key = "extra", containerColor = extraCardBg, contentPadding = PaddingValues(0.dp)) {
+                                MessageSheetRow(icon = extra.icon, label = extra.label) { extra.run(); onDismiss() }
                             }
                         }
                     }

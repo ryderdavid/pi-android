@@ -40,11 +40,18 @@ internal object AgentRules {
     }
 
     /** Written messages the conversation does not contain yet. */
-    fun unsent(outbox: List<AgentOutgoing>, messages: List<AgentMessage>): List<AgentOutgoing> {
+    fun unsent(outbox: List<AgentOutgoing>, messages: List<AgentMessage>, over: List<String> = emptyList()): List<AgentOutgoing> {
         val places = messages.filter { it.mine }.mapTo(HashSet()) { it.seq.toLong() }
         val newest = messages.lastOrNull()?.seq ?: -1.0
-        return outbox.filter { it.seq == null || (it.seq !in places && it.seq > newest) }
+        return outbox.filter { it.seq == null || (it.id !in over && it.seq !in places && it.seq > newest) }
     }
+
+    /** The one field that waits for words, which is answered in the message box. His Pi session only: Rakazo has forms for it. */
+    fun field(view: AgentView?): String? =
+        view?.takeIf { it.onPi }?.waiting.orEmpty().filter { m -> m.blocks.any { it.kind == "question" && it.pending && it.options.isEmpty() } }.singleOrNull()?.id
+
+    /** Whether Stop is offered: he works, or a question of his holds the work up, which may be one that only the Mac can answer. */
+    fun stoppable(view: AgentView?): Boolean = view?.mood == "working" || (view?.onPi == true && view.mood == "needs_you")
 
     /** Cards that wait but belong to a part of the conversation that is not loaded. */
     fun stray(view: AgentView, messages: List<AgentMessage>): List<AgentMessage> {
@@ -72,10 +79,12 @@ internal object AgentRules {
     }
     private fun greets(wish: AgentWish?) = wish?.kind == "done" && wish.unprompted
 
+    fun down(onPi: Boolean) = if (onPi) tr("他启动不了", "He can’t start") else tr("连不上 Rakazo", "Can’t reach Rakazo")
+
     fun plate(name: String, view: AgentView?, heard: Boolean): AgentPlate = when {
         !heard -> AgentPlate(tr("连不上电脑", "Can’t reach the Mac"), AgentPlate.Tone.Trouble)
         view?.link == "signed_out" -> AgentPlate(tr("请在电脑上重新登录", "Sign in again on the Mac"), AgentPlate.Tone.Trouble)
-        view?.link == "unreachable" -> AgentPlate(tr("连不上 Rakazo", "Can’t reach Rakazo"), AgentPlate.Tone.Trouble)
+        view?.link == "unreachable" -> AgentPlate(down(view.onPi), AgentPlate.Tone.Trouble)
         view?.stopping == true -> AgentPlate(tr("正在停止", "Stopping"), AgentPlate.Tone.Busy)
         view?.mood == "working" -> AgentPlate(activity(view.activity), AgentPlate.Tone.Busy)
         else -> AgentPlate(name, AgentPlate.Tone.Name)

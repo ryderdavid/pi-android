@@ -7,6 +7,8 @@ import { z } from 'zod'
 import type { Config } from './config.ts'
 import { agentDir, readArtwork } from './agent-config.ts'
 import { AgentLink, type AgentSummary } from './agent-link.ts'
+import type { AgentRelay } from './agent-relay.ts'
+import type { AssistantLink } from './assistant-link.ts'
 import { RakazoError } from './rakazo.ts'
 import { ScreenRefused, type AssistantScreen } from './assistant-screen.ts'
 
@@ -15,8 +17,8 @@ const key=z.string().min(1).max(200)
 /** A phone that cannot keep up is dropped; it reconnects and starts from the current state. */
 const MAX_BUFFERED=8*1024*1024
 
-/** The assistant as a Pi chat (openspec run-assistant-on-pi). Where there is one, it has the agent's place in the app. */
-export type OwnAssistant={summary(artwork:string|null):AgentSummary,screen:AssistantScreen|null}
+/** The assistant that is a Pi session (openspec run-assistant-on-pi D12). Where there is one, it answers these calls instead of Rakazo. */
+export type OwnAssistant={link():AssistantLink,screen:AssistantScreen|null,relay:AgentRelay|null}
 /** [changed] is called when the attention list may have a new answer. */
 export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void,own:OwnAssistant|null=null){
   const dir=agentDir(config)
@@ -28,87 +30,116 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     }
   }
   let last=''
-  const link=new AgentLink(dir,{
-    view:frame=>{ if(phones.size)send(JSON.stringify(frame)) },
-    live:frame=>{ if(phones.size)send(JSON.stringify(frame)) },
-    summary:()=>{ const next=JSON.stringify(link.summary()); if(next!==last){ last=next; changed() } },
-  },()=>readArtwork(dir)?.version??null,config.agentRetryMs,config.agentLingerMs)
+  const out={
+    view:(frame:object)=>{ if(phones.size)send(JSON.stringify(frame)) },
+    live:(frame:object)=>{ if(phones.size)send(JSON.stringify(frame)) },
+    summary:()=>{ const next=JSON.stringify(summary()); if(next!==last){ last=next; changed() } },
+  }
+  const rakazo=new AgentLink(dir,out,()=>readArtwork(dir)?.version??null,config.agentRetryMs,config.agentLingerMs)
   // With an assistant of its own the daemon leaves Rakazo alone. It goes on by itself, in its own app.
-  if(!own)app.addHook('onReady',async()=>link.start())
-  app.addHook('preClose',async()=>{ link.close(); for(const p of phones)p.close(1001,'Closing') })
+  if(!own)app.addHook('onReady',async()=>rakazo.start())
+  app.addHook('preClose',async()=>{ rakazo.close(); for(const p of phones)p.close(1001,'Closing') })
 
+  /** Whoever stands behind his screen. */
+  const agent=()=>own?own.link():rakazo
+  const summary=():AgentSummary|null=>own?.relay?.held?own.relay.summary:agent().summary()
   const fail=(status:number,reason:string)=>Object.assign(new Error('Request rejected'),{statusCode:status,reason})
   /** Rakazo's answers in the phone's terms. 503: try again later, nothing is lost. */
   const through=async<T>(work:()=>Promise<T>):Promise<T>=>{
-    if(own||!link.configured)throw fail(404,'no_agent')
+    if(!own&&!rakazo.configured)throw fail(404,'no_agent')
     try { return await work() }
     catch(e){
-      if(!(e instanceof RakazoError))throw e
+      // Whatever his process says instead of an answer, the message is kept and can be sent again.
+      if(!(e instanceof RakazoError)){ if(own&&!(e instanceof z.ZodError))throw fail(503,'unreachable'); throw e }
       // A refusal of the request itself. Repeating it would only be refused again.
       if([400,404,409,413,422].includes(e.status))throw fail(422,'refused')
       throw fail(503,e.status===401?'signed_out':'unreachable')
     }
   }
+  /** Whether an earlier daemon still has him. */
+  const elsewhere=async()=>{ await own?.relay?.known; return own?.relay?.held?own.relay:null }
+  /**
+   * What was written to one agent is not for the one that has taken his place meanwhile. An app that does not say whom
+   * it means is from before there was more than one, and means the one in Rakazo.
+   */
+  const strayed=(req:any)=>{
+    const meant=req.headers['x-pi-agent'], now=summary()?.id
+    return meant?!!now&&meant!==now:!!own&&req.method==='POST'
+  }
   const guarded=<T>(work:(req:any)=>Promise<T>)=>async(req:any,reply:any)=>{
+    const there=await elsewhere()
+    if(strayed(req))return reply.code(409).send({error:'another_agent'})
+    if(there)return there.forward(req,reply).catch(()=>reply.code(503).send({error:'unreachable'}))
     try { return await through(()=>work(req)) }
     catch(e:any){ if(e.reason)return reply.code(e.statusCode).send({error:e.reason}); throw e }
   }
 
-  const summary=()=>own?own.summary(readArtwork(dir)?.version??null):link.summary()
   app.get('/api/v1/agent',async()=>({agent:summary()}))
-  app.get('/api/v1/agent/view',guarded(async()=>link.view()))
-  app.get('/api/v1/agent/messages',guarded(async req=>link.older(z.object({before:z.coerce.number().int().min(0).max(1e12)}).parse(req.query).before)))
-  app.get('/api/v1/agent/page',guarded(async()=>link.page()))
+  app.get('/api/v1/agent/view',guarded(async()=>agent().view()))
+  app.get('/api/v1/agent/messages',guarded(async req=>agent().older(z.object({before:z.coerce.number().int().min(0).max(1e12)}).parse(req.query).before)))
+  app.get('/api/v1/agent/page',guarded(async()=>agent().page()))
   app.post('/api/v1/agent/send',guarded(async req=>{
-    const {id,text,model}=z.object({id:nonce,text:z.string().trim().min(1).max(50_000),model:key.optional()}).strict().parse(req.body)
-    return link.send('pi-studio-'+id,text,model)
+    const {id,text,model,answers}=z.object({id:nonce,text:z.string().trim().min(1).max(50_000),model:key.optional(),answers:key.optional()}).strict().parse(req.body)
+    return own?own.link().send('pi-studio-'+id,text,model,answers):rakazo.send('pi-studio-'+id,text,model)
   }))
   app.post('/api/v1/agent/model',guarded(async req=>{
-    await link.use(z.object({model:key.nullable()}).strict().parse(req.body).model); return {}
+    await agent().use(z.object({model:key.nullable()}).strict().parse(req.body).model); return {}
   }))
   // Within the limits the app applies to every surface (protocol A2uiActions).
-  app.post('/api/v1/agent/card',guarded(async req=>link.cardAnswer(z.object({
+  app.post('/api/v1/agent/card',guarded(async req=>agent().cardAnswer(z.object({
     id:nonce,name:z.string().min(1).max(128),surfaceId:z.string().min(1).max(256),sourceComponentId:z.string().max(256),
     context:z.record(z.string(),z.unknown()).refine(c=>Buffer.byteLength(JSON.stringify(c))<=16*1024),
     summary:z.string().max(160),supersedes:z.string().max(256).optional(),userMessage:z.string().max(2048).optional(),
   }).strict().parse(req.body))))
   app.post('/api/v1/agent/card/failed',guarded(async req=>{
     const {id,surfaceId,errors}=z.object({id:nonce,surfaceId:z.string().max(256).nullable(),errors:z.array(z.string().max(400)).min(1).max(8)}).strict().parse(req.body)
-    return link.cardFailed(id,surfaceId,errors)
+    return agent().cardFailed(id,surfaceId,errors)
   }))
-  app.post('/api/v1/agent/stop',guarded(async()=>{ await link.stop(); return {} }))
+  app.post('/api/v1/agent/stop',guarded(async()=>{ await agent().stop(); return {} }))
   const lease=z.object({leaseId:key.optional()}).strict()
   /** The same calls for whichever computer the agent has. */
-  const desk=<T>(work:(req:any,screen:AssistantScreen)=>Promise<T>|T,rakazo:(req:any)=>Promise<T>)=>async(req:any,reply:any)=>{
+  const desk=<T>(work:(req:any,screen:AssistantScreen,reply:any)=>Promise<T>|T,rakazo:(req:any)=>Promise<T>)=>async(req:any,reply:any)=>{
     if(!own)return guarded(rakazo)(req,reply)
+    await elsewhere()
+    if(strayed(req))return reply.code(409).send({error:'another_agent'})
     if(!own.screen)return reply.code(404).send({error:'no_agent'})
-    try { return await work(req,own.screen) }
+    try { return await work(req,own.screen,reply) }
     catch(e:any){
       if(e instanceof z.ZodError)throw e
-      return e instanceof ScreenRefused?reply.code(422).send({error:'refused'}):reply.code(503).send({error:'unreachable'})
+      return e instanceof ScreenRefused||(e instanceof RakazoError&&e.status===422)?reply.code(422).send({error:'refused'}):reply.code(503).send({error:'unreachable'})
     }
   }
+  const given=lease.extend({answer:z.object({reason:z.enum(['done','skipped']),runId:key}).strict().optional()}).strict()
   const kept=lease.extend({used:z.boolean().optional()}).strict()
   /** The address the phone itself has just used for the daemon. Tailscale passes it on. */
   const address=(req:any)=>(req.headers['x-forwarded-proto']==='https'?'https':'http')+'://'+req.headers.host
-  app.get('/api/v1/agent/computer',desk<unknown>((_req,screen)=>screen.status(),async()=>link.computer()))
-  app.post('/api/v1/agent/computer/wake',desk<unknown>((_req,screen)=>screen.wake(),async()=>link.wake()))
+  app.get('/api/v1/agent/computer',desk<unknown>((_req,screen)=>screen.status(),async()=>rakazo.computer()))
+  app.post('/api/v1/agent/computer/wake',desk<unknown>((_req,screen)=>screen.wake(),async()=>rakazo.wake()))
   app.post('/api/v1/agent/computer/screen',desk<unknown>(async(req,screen)=>({url:address(req)+await screen.screen(lease.parse(req.body).leaseId)}),
-    async req=>link.screen(lease.parse(req.body).leaseId)))
-  app.post('/api/v1/agent/computer/take',desk<unknown>(async(_req,screen)=>({leaseId:await screen.take()}),async()=>link.takeScreen()))
+    async req=>rakazo.screen(lease.parse(req.body).leaseId)))
+  app.post('/api/v1/agent/computer/take',desk<unknown>(async(_req,screen)=>({leaseId:await screen.take()}),async()=>rakazo.takeScreen()))
   app.post('/api/v1/agent/computer/keep',desk<unknown>((req,screen)=>{ screen.keep(kept.parse(req.body).leaseId); return {} },async req=>{
     const {leaseId,used}=kept.parse(req.body)
-    await link.keepScreen(leaseId,used); return {}
+    await rakazo.keepScreen(leaseId,used); return {}
   }))
-  app.post('/api/v1/agent/computer/give',desk<unknown>(async(req,screen)=>{ await screen.give(lease.parse(req.body).leaseId); return {} },async req=>{
-    const {leaseId,answer}=lease.extend({answer:z.object({reason:z.enum(['done','skipped']),runId:key}).strict().optional()}).strict().parse(req.body)
-    await link.giveScreen(leaseId,answer); return {}
+  app.post('/api/v1/agent/computer/give',desk<unknown>(async(req,screen,reply)=>{
+    const {leaseId,answer}=given.parse(req.body)
+    // Without an answer it was only closed: his request goes on waiting.
+    if(leaseId||!answer)await screen.give(leaseId)
+    const there=answer&&await elsewhere()
+    // The screen is the same from here; his question is where he is.
+    if(there)return there.forward(req,reply,{answer})
+    if(answer)await own!.link().helped(answer.runId,answer.reason==='done')
+    return {}
+  },async req=>{
+    const {leaseId,answer}=given.parse(req.body)
+    await rakazo.giveScreen(leaseId,answer); return {}
   }))
-  app.post('/api/v1/agent/clear',guarded(async()=>{ await link.clear(); return {} }))
-  app.post('/api/v1/agent/answer',guarded(async req=>link.answer(
+  app.post('/api/v1/agent/clear',guarded(async()=>{ await agent().clear(); return {} }))
+  app.post('/api/v1/agent/answer',guarded(async req=>agent().answer(
     z.object({messageId:key,runId:key,effectId:key.optional(),answer:z.string().trim().min(1).max(20_000)}).strict().parse(req.body))))
   app.post('/api/v1/agent/seen',guarded(async req=>{
-    await link.seen(z.object({seq:z.number().min(0).max(1e12)}).strict().parse(req.body).seq); return {}
+    await agent().seen(z.object({seq:z.number().min(0).max(1e12)}).strict().parse(req.body).seq); return {}
   }))
   app.get('/api/v1/agent/artwork',async(_req,reply)=>{
     const art=readArtwork(dir)
@@ -121,13 +152,18 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     if(!art)return reply.code(404).send({error:'no_artwork'})
     return reply.type(art.sheet.endsWith('.webp')?'image/webp':'image/png').header('x-artwork-version',art.version).send(await readFile(art.file))
   })
-  app.get('/ws/v1/agent',{websocket:true},socket=>{
+  app.get('/ws/v1/agent',{websocket:true},async socket=>{
     socket.on('error',()=>socket.terminate())
     socket.on('close',()=>phones.delete(socket))
-    if(own||!link.configured)return socket.close(4004,'No agent')
+    const there=await elsewhere()
+    if(there)return there.attach(socket).catch(()=>socket.terminate())
+    if(socket.readyState!==socket.OPEN)return
+    // The owner looks at him: try again even after giving up.
+    own?.link().wake()
+    if(!own&&!rakazo.configured)return socket.close(4004,'No agent')
     phones.add(socket)
-    const view=link.view()
+    const view=agent().view()
     if(view)socket.send(JSON.stringify(view))
   })
-  return {summary:():AgentSummary|null=>summary()}
+  return {summary,out,artwork:()=>readArtwork(dir)?.version??null}
 }

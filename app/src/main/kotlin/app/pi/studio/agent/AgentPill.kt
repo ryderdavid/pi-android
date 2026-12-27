@@ -145,7 +145,7 @@ private fun PillContent(agent: AgentSummary) {
     val down = when {
         !AgentStore.heard -> tr("连不上电脑", "Can’t reach the Mac")
         agent.link == "signed_out" -> tr("请在电脑上重新登录", "Sign in again on the Mac")
-        agent.link == "unreachable" -> tr("连不上 Rakazo", "Can’t reach Rakazo")
+        agent.link == "unreachable" -> AgentRules.down(agent.onPi)
         else -> null
     }
     // The connection is down for a moment whenever the app comes back.

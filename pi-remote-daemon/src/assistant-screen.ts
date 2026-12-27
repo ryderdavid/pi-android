@@ -31,6 +31,8 @@ type Command=(args:string[],ms:number)=>Promise<any>
 const secret=()=>randomBytes(24).toString('base64url')
 
 export class AssistantScreen {
+  /** Marks what this daemon wrote into the file that it shares with the one before or after it. */
+  private readonly me=randomBytes(8).toString('hex')
   private readonly script:string
   private readonly held:string
   private readonly leaseMs:number
@@ -47,27 +49,51 @@ export class AssistantScreen {
     this.script=script; this.leaseMs=leaseMs
     this.held=join(agentDir,'assistant','control.json')
     mkdirSync(join(agentDir,'assistant'),{recursive:true,mode:0o700})
-    let before=0
-    try { before=JSON.parse(readFileSync(this.held,'utf8')).until } catch {}
-    // A daemon that was killed may have left the way in open.
-    if(before>0){ this.tell(0); void this.command(['release'],40_000).catch(()=>{}) }
+  }
+  private recovered=false
+  /** A daemon that was killed may have left the way in open. Called once he is here: before that another one may have the owner on his screen. */
+  recover(){
+    if(this.recovered)return
+    this.recovered=true
+    const lease=this.shared()
+    // The owner has the screen through the daemon before this one. He keeps it, as long as his phone says so.
+    if(lease){ if(this.lease?.id!==lease.id)this.lease=lease; this.extend(this.lease!) }
+    else if(!lease&&(this.told().until??0)>0){ this.tell(0); void this.command(['release'],40_000).catch(()=>{}) }
   }
   private readonly command:Command=(args,ms)=>new Promise((done,fail)=>execFile(process.execPath,[this.script,...args],
     {timeout:ms,maxBuffer:16*1024*1024,cwd:'/'},(error,out)=>{
       if(error)return fail(Error('the screen command '+args[0]+' failed'))
       try { done(JSON.parse(out)) } catch(e){ fail(e) }
     }))
-  /** The assistant's own actions on the screen wait until this moment. */
-  private tell(until:number){ writeFileSync(this.held+'.tmp',JSON.stringify({until}),{mode:0o600}); renameSync(this.held+'.tmp',this.held) }
+  /**
+   * The assistant's own actions on the screen wait until this moment. With the [lease] it is also how two daemons know
+   * the same control during an update: the phone may say to either one that it is still there, or give it back.
+   */
+  private tell(until:number,lease?:Lease){
+    writeFileSync(this.held+'.tmp',JSON.stringify({until,...(lease?{id:lease.id,token:lease.token,by:this.me}:{})}),{mode:0o600})
+    renameSync(this.held+'.tmp',this.held)
+  }
+  private told():{until?:number,id?:string,token?:string,by?:string}{ try { return JSON.parse(readFileSync(this.held,'utf8')) } catch { return {} } }
+  /** The control that somebody has now, through whichever daemon. */
+  private shared():Lease|null{
+    const {until,id,token}=this.told()
+    return until&&until>Date.now()&&id&&token?{id,token,until}:null
+  }
   private inTurn<T>(work:()=>Promise<T>):Promise<T>{ const next=this.turn.then(work,work); this.turn=next.catch(()=>{}); return next }
 
   async status():Promise<ScreenStatus>{
     const {state}=await this.command(['status'],15_000)
-    return {state,control:this.lease?'owner':'none',...(this.lease?{leaseId:this.lease.id}:{}),screen:state==='running',width:1280,height:800}
+    const lease=this.shared()
+    return {state,control:lease?'owner':'none',...(lease?{leaseId:lease.id}:{}),screen:state==='running',width:1280,height:800}
   }
   async wake(){ if((await this.status()).state!=='running')await this.command(['start'],240_000); return this.status() }
 
-  private mine(id:string|undefined):Lease{ if(!this.lease||this.lease.id!==id)throw new ScreenRefused(); return this.lease }
+  private mine(id:string|undefined):Lease{
+    const lease=this.shared()
+    if(!lease||lease.id!==id)throw new ScreenRefused()
+    if(this.lease?.id!==id)this.lease=lease
+    return this.lease!
+  }
   async screen(leaseId?:string):Promise<string>{
     const lease=leaseId===undefined?null:this.mine(leaseId)
     const token=lease?.token??(await this.command(['view'],40_000)).token as string
@@ -78,6 +104,7 @@ export class AssistantScreen {
   }
   take():Promise<string>{ return this.inTurn(async()=>{
     // The owner has more than one device, and the last one he picks up is the one he means.
+    this.lease=this.shared()??this.lease
     if(this.lease)await this.end()
     const lease={id:secret(),token:secret(),until:0}
     // First the assistant stops acting, then the owner gets the mouse.
@@ -88,13 +115,18 @@ export class AssistantScreen {
   }) }
   private extend(lease:Lease){
     lease.until=Date.now()+this.leaseMs
-    this.tell(lease.until)
+    this.tell(lease.until,lease)
     clearTimeout(this.timer)
-    this.timer=setTimeout(()=>void this.inTurn(async()=>{ if(this.lease===lease&&lease.until<=Date.now())await this.end() }),this.leaseMs+50)
+    this.timer=setTimeout(()=>void this.inTurn(async()=>{
+      if(this.lease!==lease||lease.until>Date.now())return
+      if(this.told().id===lease.id&&this.told().by===this.me)await this.end(); else this.pass()
+    }),this.leaseMs+50)
     this.timer.unref()
   }
   keep(leaseId?:string){ if(leaseId!==undefined)this.extend(this.mine(leaseId)) }
   give(leaseId?:string):Promise<void>{ return this.inTurn(async()=>{ if(leaseId===undefined)return; this.mine(leaseId); await this.end() }) }
+  /** Another daemon looks after it now, or has ended it. */
+  private pass(){ this.lease=null; clearTimeout(this.timer) }
   private async end(){
     const lease=this.lease
     if(!lease)return
@@ -102,10 +134,11 @@ export class AssistantScreen {
     clearTimeout(this.timer)
     this.passes=this.passes.filter(p=>p.lease!==lease.id)
     for(const o of this.open)if(o.lease===lease.id)o.phone.close(4001,'Control ended')
-    // The assistant goes on only when nobody else can act there any more.
+    // The assistant goes on only when nobody else can act there any more. Until then he waits, and nobody has the control.
+    this.tell(Date.now()+this.leaseMs)
     try { await this.command(['release',lease.token],40_000) } catch { /* a computer that is gone has no way in */ } finally { this.tell(0) }
   }
-  async close(){ for(const o of this.open)o.phone.terminate(); await this.inTurn(()=>this.end()) }
+  async close(){ for(const o of this.open)o.phone.terminate(); await this.inTurn(async()=>{ if(this.told().by===this.me)await this.end(); else this.pass() }) }
 
   /** What a pass opens, or null. Compared in constant time, because it is all that protects the screen. */
   admitted(kind:string,given:string):Pass|null{

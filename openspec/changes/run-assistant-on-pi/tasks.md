@@ -46,10 +46,10 @@ Rakazo stays the owner's assistant until task 7.4 is complete.
 ## 7. In the app, and the switch (each step on the owner's devices after his yes)
 
 - [ ] 7.1 The agent's place opens the Pi chat with character, live row and full screen; rows for wallet and limit. Compare with today's agent on the A35 on the owner's theme, typeface and text size; run `node tools/check-ui-consistency.mjs`. Marked done by mistake on 27 December 2026: the chat opens on the ordinary coding screen, without the character and without his page, and from it the drawer lists none of the coding chats. Both are open bugs. Built so far with build 96 and a shrunk release build on the A35. Wallet and limit are `/wallet` in the chat and not rows on a page.
-  - [ ] 7.1a The daemon feeds his old screen from the Pi session (D12), with tests for order, repeats, late answers, restarts and clearing
-  - [ ] 7.1b The hooks in the coding chat's screen are removed; a phone with his chat still attached goes to a coding chat; the list of sessions is checked with chats in several projects
-  - [ ] 7.1c Talk, Listen and the texts about Rakazo on his own screen
-  - [ ] 7.1d Reviewed by Astra 6.3; pictures shown to the owner; his yes before it goes live
+  - [x] 7.1a The daemon feeds his old screen from the Pi session (D12), with tests for order, repeats, late answers, restarts and clearing. Done; `test/assistant-link.test.ts`, 27 tests.
+  - [x] 7.1b The hooks in the coding chat's screen are removed; a phone with his chat still attached goes to Scratch; the list of sessions is checked with chats in several projects. Done.
+  - [x] 7.1c Talk, Listen and the texts about Rakazo on his own screen. Done. Voice with sound on a phone is 8.2.
+  - [ ] 7.1d Reviewed by Astra 6.3; pictures shown to the owner; his yes before it goes live. Reviewed seven times until nothing was open. The app walked through on an emulator, also with his real computer: a request for help, watching, taking over, typing, handing back. Pictures sent on 27 December 2026; his yes is open.
 - [ ] 7.2 Instructions rewritten for these tools; the owner reads them. His rules stay word for word. Written, with his rules word for word. The owner has not read them yet.
 - [x] 7.3 All checks and CI in both repositories; `openspec validate run-assistant-on-pi --strict`; a guide for updating, restoring and removing. Done. The guide is in the private repository, because it names places on the owner's Mac.
 - [ ] 7.4 Release. The owner connects model, mail and Link himself. The scheduled job moves in the same step in which it is switched off in Rakazo. Then Rakazo is stopped. Released to the owner's phone on 27 December 2026, next to Rakazo. The rest is the owner's.

@@ -58,6 +58,9 @@ internal object StudioVoice {
     fun press() = run(talk.press())
     fun stop() = run(talk.stop())
     fun see(scene: VoiceScene) = run(talk.see(scene))
+    fun settled() = run(talk.settled())
+    fun lost() = run(talk.lost())
+    fun silent() = run(talk.silent())
 
     private fun run(does: List<VoiceDo>) {
         state = talk.state

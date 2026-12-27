@@ -1,4 +1,5 @@
 // The screen of the assistant's computer (openspec run-assistant-on-pi D4, D5): passes, control and the viewer.
+import { shim } from '../src/screen-page.ts'
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -31,9 +32,9 @@ test('the phone watches, takes over, types and gives back, with nothing but the 
   const lab = await studio(t, { assistant: { times: TIMES, extension: COMPUTER, screen: FAKE } } as any)
   const summary = (await lab.api('agent')).json.agent
   assert.equal(summary.id, 'assistant')
-  assert.equal(summary.chat.workspaceId, 'assistant')
-  assert.equal(summary.chat.sessionId, (await lab.openAssistant()).id)
-  assert.equal((await lab.api('agent/view')).status, 404, 'Rakazo is left alone')
+  assert.equal(summary.chat, undefined, 'he is no chat to open')
+  const view = await until(async () => (await lab.api('agent/view')).json, 'his screen')
+  assert.deepEqual([view.id, view.screen], ['assistant', true])
 
   assert.equal((await lab.api('agent/computer')).json.state, 'running')
   const { url } = (await lab.api('agent/computer/screen', {})).json
@@ -80,6 +81,34 @@ test('the phone watches, takes over, types and gives back, with nothing but the 
   assert.equal((await lab.api('agent/computer/screen', { leaseId })).status, 422)
 })
 
+test('closing his screen leaves his request for help open; Done and Skip answer it', async t => {
+  await computer(t)
+  const HELP = `export default pi => {
+    pi.on('session_start', (_e, ctx) => ctx.ui.setStatus('computer', 'own computer'))
+    pi.registerTool({ name: 'ask_for_help', label: 'h', description: 'h', parameters: { type: 'object', properties: {} },
+      execute: async (_id, _p, signal, _u, ctx) => ({ content: [{ type: 'text', text: 'heard ' + await ctx.ui.select('Help on his screen: the puzzle', ["I'm done", 'Skip'], { signal }) }], details: {} }) })
+  }`
+  const lab = await studio(t, { assistant: { times: TIMES, extension: HELP, screen: FAKE } } as any)
+  lab.scripts(r => { const last = r.messages.at(-1); return last.role === 'tool' ? { text: JSON.stringify(last.content) } : { tool: { name: 'ask_for_help', args: {} } } })
+  const view = async () => (await lab.api('agent/view')).json
+  await until(async () => (await view())?.link === 'live', 'live')
+  for (const [reason, heard, at] of [['done', "heard I'm done", 1], ['skipped', 'heard Skip', 2]] as const) {
+    assert.equal((await lab.api('agent/send', { id: 'help-message-' + at, text: 'Go ' + at })).status, 200)
+    const [card] = await until(async () => { const v = await view(); return v.waiting.length ? v.waiting : null }, 'asks')
+    assert.equal((await view()).driving !== null, true, 'his screen is offered while he waits')
+    let { leaseId } = (await lab.api('agent/computer/take', {})).json
+    assert.equal((await lab.api('agent/computer/give', { leaseId })).status, 200)
+    assert.equal((await view()).waiting.length, 1, 'only closed')
+    leaseId = (await lab.api('agent/computer/take', {})).json.leaseId
+    assert.equal((await lab.api('agent/computer/give', { leaseId, answer: { reason, runId: 'another' } })).status, 422)
+    assert.equal((await view()).waiting.length, 1, 'an answer to something else')
+    leaseId = (await lab.api('agent/computer/take', {})).json.leaseId
+    assert.equal((await lab.api('agent/computer/give', { leaseId, answer: { reason, runId: card.runId } })).status, 200)
+    await until(async () => JSON.stringify((await view()).messages).includes(heard) && (await view()).mood !== 'working', heard)
+    assert.equal((await view()).waiting.length, 0)
+  }
+})
+
 test('control ends by itself when the phone is gone, moves to a second device, and is cleaned up after a killed daemon', async t => {
   const pc = await computer(t)
   const screen = new AssistantScreen(FAKE, pc.root, 400)
@@ -93,8 +122,28 @@ test('control ends by itself when the phone is gone, moves to a second device, a
   // A give that comes too late is refused and changes nothing.
   await assert.rejects(screen.give(second), ScreenRefused)
 
+  // During an update two daemons know the same control: he keeps it through the newer one, which also ends it.
+  const newer = new AssistantScreen(FAKE, pc.root, 400), releases = async () => (await pc.ran()).filter(l => l.startsWith('release ')).length
+  const third = await screen.take(), before = await releases()
+  assert.equal((await newer.status()).leaseId, third); newer.keep(third) // The phone asks the newer one before it looks after him.
+  await screen.keep(third)
+  newer.recover()
+  for (let i = 0; i < 4; i++) { await delay(200); newer.keep(third) }
+  await screen.close()
+  assert.equal((await newer.status()).leaseId, third); assert.equal(await releases(), before, 'the older one left it alone')
+  await newer.give(third)
+  assert.equal(await releases(), before + 1); assert.equal(await held(pc.root), 0)
+  assert.throws(() => screen.keep(third), ScreenRefused)
+
   await writeFile(join(pc.root, 'assistant/control.json'), JSON.stringify({ until: Date.now() + 60_000 }))
-  new AssistantScreen(FAKE, pc.root)
+  const next = new AssistantScreen(FAKE, pc.root)
+  assert.notEqual(await held(pc.root), 0, 'the daemon before it may still have the owner on his screen')
+  next.recover()
   assert.equal(await held(pc.root), 0)
   await until(async () => (await pc.ran()).includes('release'))
+})
+
+test('the page is called his screen, whoever wrote it', () => {
+  const page = shim('<html><head><title>Rakazo computer</title></head><body></body></html>', true)
+  assert.match(page, /<title>His screen<\/title>/); assert.doesNotMatch(page, /Rakazo computer/)
 })

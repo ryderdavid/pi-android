@@ -100,6 +100,7 @@ fun PiSheet(
     dragToDismiss: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    OverlayOpened()
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val isDark = PiTheme.isDark
     var dismissTrigger by remember { mutableStateOf<(() -> Unit)?>(null) }

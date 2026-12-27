@@ -1,0 +1,478 @@
+// The assistant's own screen, fed by his Pi session (openspec run-assistant-on-pi D12): the phone's calls of
+// agent-routes.ts, a real SDK host and a scripted model.
+import assert from 'node:assert/strict'
+import { readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
+import { test } from 'node:test'
+import { WebSocket } from 'ws'
+import { readDialog, readEntries } from '../src/assistant-link.ts'
+import { studio } from './studio-harness.ts'
+
+const TIMES={pauses:[0,50,50],steadyMs:60_000,readyMs:15_000,lockMs:100,ackMs:2000}
+/** A stand-in for his packages: his computer's sign, and tools that ask. */
+const PACKAGE=`export default pi => {
+  pi.on('session_start', (_e, ctx) => ctx.ui.setStatus('computer', 'own computer'))
+  const tool=(name, ask)=>pi.registerTool({ name, label:name, description:name, parameters:{type:'object',properties:{}},
+    execute: async (_id,_p,signal,_u,ctx) => ({ content:[{type:'text',text:'answer: '+JSON.stringify(await ask(ctx,signal))}], details:{} }) })
+  tool('may_i',(c,signal)=>c.ui.confirm('Send this?','To the baker',{signal}))
+  tool('which',(c,signal)=>c.ui.select('Run it?\\n\\nrm notes.txt',['Yes','No','Always run rm'],{signal}))
+  tool('fill',(c,signal)=>c.ui.input('Which street?','Street',{signal}))
+  tool('ask_for_help',(c,signal)=>c.ui.select('Help on his screen: solve the puzzle',["I'm done",'Skip'],{signal}))
+  tool('short',(c)=>c.ui.confirm('Quickly?','',{timeout:300}))
+  pi.registerCommand('tell',{description:'t',handler:async(_a,ctx)=>ctx.ui.notify('Open this page')})
+  pi.registerCommand('wake',{description:'w',handler:async()=>pi.sendMessage({customType:'routine',content:'SECRET PROMPT',display:true},{triggerTurn:true})})
+}`
+const until=async<T>(done:()=>T|Promise<T>,what='',ms=20_000)=>{ let v:any; for(const end=Date.now()+ms;Date.now()<end;await delay(25)){ v=await done(); if(v)return v as NonNullable<T> } throw Error('timed out '+what) }
+async function screen(t:any,options={}){
+  const lab=await studio(t,{assistant:{times:TIMES,extension:PACKAGE},...options} as any)
+  const post=(path:string,body:object={})=>lab.api('agent/'+path,body)
+  const view=async()=>(await lab.api('agent/view')).json as any
+  const live=()=>until(async()=>{ const v=await view(); return v?.link==='live'&&v },'live')
+  const said=(v:any)=>v.messages.map((m:any)=>(m.role==='user'?'> ':'')+m.blocks.map((b:any)=>b.text??b.title??b.notes?.join()??b.note??b.kind).join('|'))
+  const send=async(text:string,id=randomUUID(),answers?:string)=>{ const r=await post('send',{id,text,...(answers?{answers}:{})}); assert.equal(r.status,200,JSON.stringify(r.json)); return id }
+  const idle=(what:string)=>until(async()=>{ const v=await view(); return v?.link==='live'&&v.mood!=='working'&&said(v).some((x:string)=>x.includes(what))&&v },what)
+  const asks=()=>until(async()=>{ const v=await view(); return v?.waiting.length?v:null },'asks')
+  const asked=(text:string)=>lab.requests.filter(r=>JSON.stringify(r.messages.at(-1)).includes(text)).length
+  /** The model calls [tool] for a message that names it, and repeats what the tool said. */
+  lab.scripts((r:any)=>{
+    const last=r.messages.at(-1), words=JSON.stringify(last.content)
+    if(last.role==='tool')return {text:'It said '+words.replace(/[^\w ]/g,'')}
+    const tool=/use (\w+)/.exec(words)?.[1]
+    return tool?{tool:{name:tool,args:{}}}:null
+  })
+  await live()
+  // The process of the test before may still be ending: only when one is left is it this one's.
+  const pid=()=>until(()=>{ const all=lab.assistantPids(); return all.length===1?all[0]:0 },'one process')
+  const kill=async()=>process.kill(await pid(),'SIGKILL')
+  return {lab,post,view,live,said,send,idle,asks,asked,pid,kill}
+}
+
+test('his screen shows the conversation, and no coding chat hears of him',async t=>{
+  const s=await screen(t)
+  await s.send('Hello')
+  const v=await s.idle('done')
+  assert.deepEqual(s.said(v),['> Hello','done'])
+  assert.deepEqual([v.id,v.openUrl,v.version,v.waiting.length,v.olderCursor],['assistant','',null,0,null])
+  const {items,agent}=(await s.lab.api('attention')).json
+  assert.deepEqual(items,[])
+  assert.equal(agent.chat,undefined)
+  await until(async()=>(await s.lab.api('agent')).json.agent.unread,'unread')
+  assert.equal((await s.post('seen',{seq:v.messages.at(-1).seq})).status,200)
+  assert.equal((await s.lab.api('agent')).json.agent.unread,false)
+  assert.equal((await s.lab.api('agent/page')).json.approvals.value,'auto')
+})
+
+test('a message sent again under its name is not said twice, also after his process and one with the same words',async t=>{
+  const s=await screen(t), id=await s.send('Water the plants')
+  await s.idle('done'); await s.send('Water the plants',id)
+  await delay(400); assert.equal(s.asked('Water the plants'),1)
+  await s.kill()
+  await delay(200); await s.live()
+  await s.send('Water the plants',id); await delay(600)
+  assert.equal(s.asked('Water the plants'),1)
+  // Another message that happens to say the same is another message.
+  await s.send('Water the plants')
+  await until(()=>s.asked('Water the plants')===2,'second')
+})
+
+test('a message written while his process is gone waits in sight and is said once',async t=>{
+  const s=await screen(t)
+  await s.send('First'); await s.idle('done')
+  const pid=await s.pid()
+  process.kill(pid,'SIGSTOP')
+  await s.send('Second')
+  assert.ok(s.said(await s.view()).includes('> Second'))
+  process.kill(pid,'SIGKILL')
+  await until(()=>s.asked('Second')===1,'said')
+  const v=await until(async()=>{ const x=await s.view(); return x&&s.said(x).filter((m:string)=>m==='done').length===2&&x },'answered')
+  assert.deepEqual(s.said(v),['> First','done','> Second','done'])
+  await delay(400); assert.equal(s.asked('Second'),1)
+})
+
+test('only Yes on the card is a yes: words, other answers, other cards and a second press are not',async t=>{
+  const s=await screen(t)
+  await s.send('use may_i')
+  let v=await s.asks()
+  const [m]=v.waiting, card=m.blocks[0]
+  assert.deepEqual([v.mood,card.kind,card.title,card.body,card.state],['needs_you','approval','Send this?','To the baker','pending'])
+  const give=(answer:string,more={})=>s.post('answer',{messageId:m.id,runId:card.runId,effectId:card.effectId,answer,...more})
+  for(const [answer,more] of [['yes',{}],['always',{}],['true',{}],['allow',{effectId:'other'}],['allow',{runId:'other'}],['allow',{messageId:'ask:other'}]] as const)
+    assert.equal((await give(answer,more)).json.accepted,false,answer+JSON.stringify(more))
+  await s.send('Yes, allow it')
+  assert.equal((await s.view()).waiting.length,1)
+  const yes=(await give('allow')).json
+  assert.deepEqual([yes.accepted,yes.message.blocks[0].state],[true,'approved'])
+  const late=(await give('deny')).json
+  assert.deepEqual([late.accepted,late.message.blocks[0].state],[false,'approved'])
+  // His words were a message like any other, and the tool heard the card.
+  v=await s.idle('done')
+  assert.ok(s.said(v).includes('> Yes, allow it'),s.said(v).join('\n'))
+  assert.match(JSON.stringify(s.lab.requests.at(-1).messages.filter((x:any)=>x.role==='tool')),/answer: true/)
+  // The card stays where it was asked, also after a restart of his process.
+  await s.kill(); await delay(200); v=await s.live()
+  const at=s.said(v).indexOf('Send this?')
+  assert.ok(at>0&&at<s.said(v).indexOf('done'),s.said(v).join('\n'))
+  assert.equal(v.messages[at].blocks[0].state,'approved')
+})
+
+test('No is a no, and a question that ran out or lost its process is not left as if it could be answered',async t=>{
+  const s=await screen(t)
+  await s.send('use may_i')
+  let [m]=(await s.asks()).waiting
+  assert.equal((await s.post('answer',{messageId:m.id,runId:m.runId,effectId:m.blocks[0].effectId,answer:'deny'})).json.message.blocks[0].state,'denied')
+  assert.ok(s.said(await s.idle('answer false')))
+  await s.send('use short')
+  const v=await until(async()=>{ const x=await s.view(); return x.messages.some((y:any)=>y.blocks[0].title==='Quickly?'&&y.blocks[0].state==='expired')&&x },'expired')
+  assert.equal(v.waiting.length,0)
+  await s.send('use may_i')
+  ;[m]=(await s.asks()).waiting
+  await s.kill()
+  await until(async()=>!(await s.view()).waiting.length,'gone')
+  const late=(await s.post('answer',{messageId:m.id,runId:m.runId,effectId:m.blocks[0].effectId,answer:'allow'})).json
+  assert.deepEqual([late.accepted,late.message.blocks[0].state],[false,'expired'])
+})
+
+test('a choice takes only its options, a field takes what is typed for it, help is answered by handing back',async t=>{
+  const s=await screen(t)
+  await s.send('use which')
+  let [m]=(await s.asks()).waiting
+  assert.deepEqual([m.blocks[0].text,m.blocks[0].detail,m.blocks[0].options.map((o:any)=>o.label)],['Run it?','rm notes.txt',['Yes','No','Always run rm']])
+  assert.equal((await s.post('answer',{messageId:m.id,runId:m.runId,answer:'Sure'})).json.accepted,false)
+  assert.equal((await s.post('answer',{messageId:m.id,runId:m.runId,answer:'No'})).json.accepted,true)
+  await s.idle('answer No')
+  await s.send('use fill'); [m]=(await s.asks()).waiting
+  await s.send('Elm Street',randomUUID(),m.id)
+  await s.idle('answer Elm Street')
+  assert.equal(s.asked('"Elm Street"'),0)
+  await s.send('use ask_for_help')
+  ;[m]=(await s.asks()).waiting
+  assert.deepEqual([m.blocks[0].type,m.blocks[0].label,m.blocks[0].waiting],['computer','solve the puzzle',true])
+})
+
+test('Clear empties the conversation, and a restart right after does not bring it back',async t=>{
+  const s=await screen(t)
+  await s.send('Remember the kestrel'); await s.idle('done')
+  await s.send('use may_i'); await s.asks()
+  assert.equal((await s.post('clear')).status,200)
+  let v=await s.view()
+  assert.deepEqual([v.messages,v.waiting,v.mood],[[],[],'idle'])
+  await s.kill(); await delay(200)
+  v=await s.live(); assert.deepEqual(v.messages,[])
+  await s.send('New start'); v=await s.idle('done')
+  assert.deepEqual(s.said(v),['> New start','done'])
+  assert.ok(!JSON.stringify(s.lab.requests.at(-1)).includes('kestrel'))
+  assert.ok(!(s.lab.requests.at(-1).tools??[]).some((x:any)=>['bash','read'].includes(x.function.name)),'the Mac\'s own tools are not back')
+  await s.kill(); await delay(200)
+  assert.deepEqual(s.said(await s.live()),['> New start','done'])
+})
+
+test('Stop ends the work and what waits behind it',async t=>{
+  const s=await screen(t)
+  s.lab.slow(5000)
+  await s.send('Long one'); await until(()=>s.asked('Long one')===1); await s.send('And this')
+  assert.equal((await s.post('stop')).status,200)
+  s.lab.slow(0)
+  await until(async()=>(await s.view()).mood==='idle','idle')
+  await delay(500)
+  assert.equal(s.asked('And this'),0)
+  assert.ok(!(await s.view()).stopping)
+})
+
+test('a line from a package is shown; the prompt that wakes him is not, and he counts as speaking first',async t=>{
+  const s=await screen(t)
+  await s.send('/tell'); await until(async()=>s.said(await s.view()).includes('Open this page'),'told')
+  await s.send('/wake'); await s.idle('done')
+  assert.ok(!JSON.stringify(await s.view()).includes('SECRET PROMPT'))
+  assert.equal((await until(async()=>(await s.lab.api('agent')).json.agent.attention,'news')).unprompted,true)
+})
+
+test('older pages join without a gap or a repeat',async t=>{
+  const s=await screen(t)
+  for(let i=0;i<45;i++){ await s.send('Number '+i+'.'); await until(()=>s.asked('Number '+i+'.')===1); await until(async()=>(await s.view()).mood!=='working') }
+  let v=await until(async()=>{ const x=await s.view(); return s.said(x).filter((m:string)=>m==='done').length&&x.messages.length>80&&x }), all=v.messages, cursor=v.olderCursor
+  while(cursor!==null){ const p=(await s.lab.api('agent/messages?before='+cursor)).json; all=[...p.messages,...all]; cursor=p.olderCursor }
+  assert.deepEqual(all.filter((m:any)=>m.role==='user').map((m:any)=>m.blocks[0].text),Array.from({length:45},(_,i)=>'Number '+i+'.'))
+  assert.equal(new Set(all.map((m:any)=>m.id)).size,all.length)
+})
+
+test('the same words twice in a row are two messages, also when his process dies before the second is saved',async t=>{
+  const s=await screen(t)
+  await s.send('Yes please'); await s.idle('done')
+  const pid=await s.pid(); process.kill(pid,'SIGSTOP')
+  const second=s.post('send',{id:randomUUID(),text:'Yes please'})
+  await until(async()=>(await readFile(join(s.lab.assistantDir,'assistant/inbox.json'),'utf8')).includes('Yes please'),'kept')
+  process.kill(pid,'SIGKILL')
+  assert.equal((await second).status,200)
+  await until(()=>s.asked('Yes please')===2,'second')
+  await until(async()=>s.said(await s.view()).filter((x:string)=>x==='> Yes please').length===2,'both')
+})
+
+test('after Clear a message whose turn was cut off is continued in the new conversation, not in a third',async t=>{
+  const s=await screen(t)
+  await s.send('Old talk'); const before=(await s.idle('done')).messages.at(-1).seq
+  assert.equal((await s.post('clear')).status,200)
+  s.lab.slow(4000)
+  await s.send('After clearing'); await until(()=>s.asked('After clearing')===1,'asked')
+  await s.kill(); s.lab.slow(0)
+  await delay(200); const v=await s.live()
+  assert.deepEqual(s.said(v).filter((x:string)=>x.startsWith('>')),['> After clearing'])
+  assert.ok(!JSON.stringify(v).includes('Old talk'))
+  assert.equal((await readdir(join(s.lab.assistantDir,'sessions'),{recursive:true})).filter(f=>f.endsWith('.jsonl')).length,2)
+  // A phone that still holds the old one must see that nothing of it belongs in front of this.
+  assert.ok(v.messages[0].seq>before+1000)
+})
+
+test('a field takes only what was typed for it; a password or a typed permission takes nothing',async t=>{
+  const s=await screen(t,{assistant:{times:TIMES,extension:PACKAGE.replace("tool('short'",`tool('two',(c,signal)=>Promise.all([c.ui.input('A?','',{signal}),c.ui.input('B?','',{signal})]))
+  tool('secret',(c,signal)=>c.ui.input('Password','',{signal,blockedKind:'login'}))
+  tool('permit',(c,signal)=>c.ui.input('Type yes to pay','',{signal,blockedKind:'permission'}))
+  tool('short'`)}})
+  await s.send('use two'); await until(async()=>(await s.view()).waiting.length===2,'two')
+  await s.send('For whom?')
+  assert.equal((await s.view()).waiting.length,2,'spoken, or from a card')
+  await s.send('For Sam',randomUUID(),(await s.view()).waiting[1].id)
+  await until(async()=>(await s.view()).waiting.length===1,'only that one')
+  // For a field that is gone: neither for the other one nor for the conversation.
+  assert.equal((await s.post('send',{id:randomUUID(),text:'Private words',answers:'ask:gone'})).status,422)
+  assert.equal((await s.view()).waiting.length,1); assert.ok(!JSON.stringify(await s.view()).includes('Private words'))
+  assert.equal((await s.post('stop')).status,200)
+  for(const [tool,type] of [['secret','secret'],['permit','tool_question']]){
+    await until(async()=>{ const v=await s.view(); return !v.waiting.length&&v.mood!=='working' },'idle')
+    await s.send('use '+tool)
+    const [m]=(await s.asks()).waiting
+    assert.deepEqual([m.blocks[0].kind,m.blocks[0].type],['unsupported',type])
+    assert.equal((await s.post('send',{id:randomUUID(),text:'yes '+tool,answers:m.id})).status,422)
+    assert.equal((await s.post('answer',{messageId:m.id,runId:m.runId,answer:'yes'})).json.accepted,false)
+    assert.equal((await s.view()).waiting.length,1,tool)
+    assert.equal((await s.post('stop')).status,200)
+  }
+  await until(async()=>{ const v=await s.view(); return !v.waiting.length&&v.mood!=='working' },'over')
+  await s.send('use fill'); const [field]=(await s.asks()).waiting; await s.send('Elm Street',randomUUID(),field.id); await s.idle('answer Elm Street')
+  assert.ok(!(await readFile(join(s.lab.assistantDir,'assistant/cards.json'),'utf8')).includes('Elm'),'what was typed is not kept')
+})
+
+test('what a package keeps for itself is over, and what was written to another agent is not his',async t=>{
+  const s=await screen(t,{assistant:{times:TIMES,extension:PACKAGE.replace("  tool('may_i'","  pi.on('input',e=>e.text==='mine'?{action:'handled'}:undefined)\n  tool('may_i'")}})
+  await s.send('mine')
+  assert.ok(!s.said(await s.view()).includes('> mine'))
+  assert.equal(await readFile(join(s.lab.assistantDir,'assistant/inbox.json'),'utf8'),'[]')
+  assert.equal(s.lab.requests.length,0)
+  assert.equal((await s.lab.api('agent/send',{id:'for-another-one',text:'Hello'},'POST',{'x-pi-agent':'bot_1'})).status,409)
+  // An app from before there were two does not say whom it means: it means the other one.
+  for(const [path,body] of [['send',{id:'from-an-old-app',text:'Hello'}],['stop',{}],['clear',{}],['seen',{seq:1}]] as const)
+    assert.equal((await s.lab.api('agent/'+path,body,'POST',{'x-pi-agent':''})).status,409,path)
+  assert.equal((await s.lab.api('agent/send',{id:'for-him-himself',text:'Hello'},'POST',{'x-pi-agent':'assistant'})).status,200)
+  await s.idle('done')
+  assert.equal(s.asked('Hello'),1)
+})
+
+test('another model answers one message and then his own is back; a lasting choice lasts',async t=>{
+  const s=await screen(t)
+  await writeFile(join(s.lab.root,'files/agent-models.json'),JSON.stringify(['lab/s','lab/persona']),{mode:0o600})
+  const withModel=(what:string)=>until(async()=>{ const x=await s.view(); return x?.link==='live'&&x.model&&x },what)
+  await s.kill(); await delay(200); let v=await withModel('choices')
+  assert.deepEqual([v.model.here,v.model.now.id,v.model.once,v.model.choices.map((c:any)=>c.id)],['','lab/s',false,['lab/s','lab/persona']])
+  const send=(text:string,model?:string)=>s.post('send',{id:randomUUID(),text,...(model?{model}:{})})
+  s.lab.slow(600)
+  assert.equal((await send('Once','lab/persona')).status,200)
+  v=await s.view(); assert.deepEqual([v.model.now.id,v.model.once,v.model.usual.id],['lab/persona',true,'lab/s'])
+  await until(async()=>{ const x=await s.view(); return x.mood!=='working'&&!x.model.once&&x.model.now.id==='lab/s' },'back')
+  assert.equal(s.lab.requests.find(r=>JSON.stringify(r.messages.at(-1)).includes('Once')).model,'persona')
+  await send('Mine'); await until(()=>s.asked('Mine')===1)
+  assert.equal(s.lab.requests.at(-1).model,'s')
+  assert.equal((await send('Too late for it','lab/persona')).json.joined,true)
+  await until(async()=>(await s.view()).mood!=='working')
+  // A command is no message, and a model that he does not have is refused.
+  assert.equal((await send('/tell','lab/persona')).status,200)
+  assert.equal((await s.view()).model.now.id,'lab/s')
+  assert.equal((await send('Bad','lab/none')).status,422)
+  assert.equal((await s.post('model',{model:'lab/persona'})).status,200)
+  assert.equal((await s.post('model',{model:null})).status,422)
+  await s.kill(); await delay(200); v=await withModel('again')
+  assert.deepEqual([v.model.now.id,v.model.once],['lab/persona',false])
+})
+
+test('during an update his question is answered where he still is, and then he moves',async t=>{
+  const s=await screen(t)
+  await s.send('use may_i'); const [m]=(await s.asks()).waiting
+  const newer=await s.lab.secondDaemon(true)
+  const socket=new WebSocket(newer.base.replace('http','ws')+'/ws/v1/agent',{headers:s.lab.headers}), frames:any[]=[]
+  let closed=0
+  socket.on('message',d=>frames.push(JSON.parse(String(d)))); socket.on('close',c=>{ closed=c }); socket.on('error',()=>{})
+  await until(()=>frames.some(f=>f.kind==='agent'&&f.waiting.length===1),'seen through the newer one')
+  assert.equal((await newer.api('agent')).json.agent.attention.kind,'question')
+  await delay(500); assert.equal(newer.pids().length,0,'not while he waits')
+  // The newer one has no question of its own. It must not call his expired in the file that both share.
+  const onDisk=async()=>JSON.parse(await readFile(join(s.lab.assistantDir,'assistant/cards.json'),'utf8')).map((c:any)=>c.block.state)
+  assert.deepEqual(await onDisk(),['pending'])
+  const yes=await newer.api('agent/answer',{messageId:m.id,runId:m.runId,effectId:m.blocks[0].effectId,answer:'allow'})
+  assert.deepEqual([yes.status,yes.json.accepted],[200,true])
+  await until(()=>newer.pids().length===1,'moved'); await until(()=>closed!==0,'told to come back')
+  const v=await until(async()=>{ const x=(await newer.api('agent/view')).json; return x?.link==='live'&&x },'here')
+  assert.ok(s.said(v).some((x:string)=>x.includes('answer true')))
+  assert.equal(v.messages.find((x:any)=>x.id===m.id).blocks[0].state,'approved')
+  assert.deepEqual(await onDisk(),['approved'])
+  assert.equal((await newer.api('agent/send',{id:'after-the-move',text:'Still there?'})).status,200)
+  await until(()=>s.asked('Still there?')===1)
+})
+
+test('entries and dialogs become what the phone draws',()=>{
+  const e=(id:string,role:string,content:any,more={})=>({type:'message',id,message:{role,content,timestamp:1,...more}})
+  const m=readEntries([e('a','user','Hi'),{type:'model_change',id:'b'},e('c','assistant',[{type:'text',text:'Let me look'},{type:'toolCall',name:'x'}]),e('d','toolResult',[]),
+    e('f','assistant',[],{stopReason:'error',errorMessage:'no credit'}),e('g','user','A2UI error: x')],10)
+  assert.deepEqual(m.map(x=>[x.seq,x.role,x.blocks[0].kind]),[[10,'user','text'],[12,'agent','steps'],[14,'agent','note']])
+  assert.equal(readDialog('1',{name:'ui.surface'})?.kind,'unsupported')
+  assert.equal(readDialog('1',{method:'other'}),null)
+})
+
+/** Holds a message back before Pi takes it, as long as the file [wait] says. */
+const slowHook=(then="{action:'continue'}")=>PACKAGE.replace("  tool('may_i'",`  pi.on('input', async e => {
+    const fs=await import('node:fs'), wait=()=>{ try { return Number(fs.readFileSync(process.env.PI_CODING_AGENT_DIR+'/wait','utf8')) } catch { return 0 } }, ms=wait()
+    if(!e.text.includes('hold'))return
+    const began=Date.now(); fs.writeFileSync(process.env.PI_CODING_AGENT_DIR+'/held',e.text)
+    while(Date.now()-began<ms)await new Promise(r=>setTimeout(r,20))
+    return ${then}
+  })
+  tool('may_i'`)
+const holding=(s:any)=>({
+  hold:(ms:number)=>writeFile(join(s.lab.assistantDir,'wait'),String(ms)),
+  held:()=>until(async()=>{ const f=join(s.lab.assistantDir,'held'); return await readFile(f,'utf8').then(async t=>{ await rm(f); return t },()=>'') },'held'),
+  inbox:()=>readFile(join(s.lab.assistantDir,'assistant/inbox.json'),'utf8')})
+
+test('Stop also ends a message that Pi is still looking at, long after the phone had its answer',async t=>{
+  const s=await screen(t,{assistant:{times:{...TIMES,ackMs:100},extension:slowHook()}}), h=holding(s)
+  await h.hold(1500)
+  await s.send('hold this'); await h.held()
+  await delay(300)
+  assert.equal((await s.post('stop')).status,200)
+  await delay(2000)
+  assert.equal(s.asked('hold this'),0); assert.equal((await s.view()).mood,'idle'); assert.equal(await h.inbox(),'[]')
+  await s.send('And now this'); await until(()=>s.asked('And now this')===1,'goes on')
+})
+
+test('what a package takes for itself late is over as well, and is not handed over again',async t=>{
+  const s=await screen(t,{assistant:{times:{...TIMES,ackMs:100},extension:slowHook("{action:'handled'}")}}), h=holding(s)
+  await h.hold(800)
+  const id=await s.send('hold this'); await h.held()
+  assert.ok((await h.inbox()).includes('hold this'))
+  await until(async()=>await h.inbox()==='[]','over')
+  await until(async()=>!(await s.view()).messages.length,'and gone from his screen')
+  assert.deepEqual((await s.view()).over,[id],'a phone that never saw it there is told')
+  // A model that was only for that message goes back with it.
+  await writeFile(join(s.lab.root,'files/agent-models.json'),JSON.stringify(['lab/s','lab/persona']),{mode:0o600})
+  await s.kill(); await delay(200); await until(async()=>(await s.view())?.link==='live'&&(await s.view()).model,'choices')
+  assert.deepEqual((await s.view()).over,[id],'also after a restart')
+  assert.equal((await s.post('send',{id:randomUUID(),text:'hold with it',model:'lab/persona'})).status,200); await h.held()
+  assert.equal((await s.view()).model.now.id,'lab/persona')
+  await until(async()=>{ const v=await s.view(); return v.model.now.id==='lab/s'&&!v.model.once&&!v.messages.length },'back')
+  await h.hold(60_000); await s.send('hold that'); await h.held()
+  await h.hold(0); await s.kill(); await delay(200); await s.live()
+  await h.held(); await until(async()=>await h.inbox()==='[]','over after it was handed over again')
+  assert.equal(s.lab.requests.length,0)
+})
+
+test('a message sent while he comes back is said once, and so is the one before it',async t=>{
+  const s=await screen(t,{assistant:{times:TIMES,extension:slowHook()}}), h=holding(s)
+  await h.hold(60_000); await s.send('hold the first'); await h.held()
+  await h.hold(700); await s.kill()
+  await s.send('The early one')
+  await h.held()
+  await s.send('The second one')
+  await until(()=>s.asked('The second one')===1,'second')
+  await until(async()=>(await s.view()).mood!=='working'&&await h.inbox()==='[]','settled'); await delay(500)
+  assert.deepEqual(s.said(await s.view()).filter((x:string)=>x.startsWith('>')),['> hold the first','> The early one','> The second one'])
+  assert.deepEqual([s.asked('hold the first'),s.asked('The early one'),s.asked('The second one')],[1,1,1])
+})
+
+test('two messages with the same words survive three crashes: the entry of one never counts for the other',async t=>{
+  const s=await screen(t,{assistant:{times:{...TIMES,pauses:[0,50,50,50,50,50]},extension:slowHook()}}), h=holding(s)
+  const said=async()=>s.said(await s.view()).filter((x:string)=>x==='> hold it').length
+  await h.hold(60_000)
+  const both=[s.send('hold it')]; await h.held(); both.push(s.send('hold it')); await h.held()
+  await until(async()=>JSON.parse(await h.inbox()).length===2,'both kept')
+  // The first is saved, and he dies while the second is still being looked at. Twice.
+  await h.hold(0); s.lab.slow(60_000); await s.kill(); await Promise.all(both)
+  await until(()=>s.asked('hold it')>=1,'the first'); await until(async()=>await said()===1||await said()===2,'saved')
+  for(let i=0;i<2;i++){
+    await rm(join(s.lab.assistantDir,'held'),{force:true}); await h.hold(60_000); await s.kill(); await h.held(); await delay(200)
+    const left=JSON.parse(await h.inbox())
+    assert.ok(left.some((w:any)=>w.took===undefined),'the second still waits, crash '+(i+2))
+  }
+  s.lab.slow(0); await h.hold(0); await s.kill()
+  await until(async()=>await h.inbox()==='[]','both over')
+  assert.equal(await said(),2)
+})
+
+test('nothing for coding chats takes his session',async t=>{
+  const s=await screen(t)
+  const {id}=JSON.parse(await readFile(join(s.lab.assistantDir,'assistant/session.json'),'utf8'))
+  assert.equal((await s.lab.api('sessions/'+id+'/move',{workspaceId:'repo:x'})).status,404)
+  await s.send('Something private'); await s.idle('done')
+  assert.equal((await s.lab.api('control/handoff/preview',{sourceSessionId:id,targetMode:'new_repo',targetRepo:'his-talk',branchOrWorktree:'his-talk',
+    createOpenSpecSeed:true,initBeadsGraph:true,autoStartGoalLoop:false})).status,404)
+})
+
+test('what is sent while he is being stopped is not stopped with it',async t=>{
+  const s=await screen(t,{assistant:{times:TIMES,extension:PACKAGE.replace("tool('short'","tool('stubborn',()=>new Promise(r=>setTimeout(r,1200)))\n  tool('short'")}})
+  await s.send('use stubborn'); await until(()=>s.asked('use stubborn')===1); await delay(200)
+  const stop=s.post('stop'); await delay(50)
+  await s.send('Something else')
+  assert.equal((await stop).status,200)
+  await until(()=>s.asked('Something else')===1,'asked'); const v=await s.idle('done')
+  assert.equal(s.said(v).filter((x:string)=>x==='> Something else').length,1)
+})
+
+test('Stop ends what waits for words that nobody will write, also when it asks again; and him, when nothing else helps',async t=>{
+  const s=await screen(t,{assistant:{times:{...TIMES,ackMs:100,haltMs:600},extension:slowHook().replace("pi.registerCommand('tell'",
+    "pi.registerCommand('write',{description:'e',handler:async(_a,ctx)=>{ for(let i=0;i<3;i++)await ctx.ui.editor('Letter '+i,'') }})\n  pi.registerCommand('tell'")}}), h=holding(s)
+  await s.send('/write'); await s.asks()
+  assert.equal((await s.post('stop')).status,200)
+  await until(async()=>!(await s.view()).waiting.length,'nothing waits')
+  const pid=await s.pid()
+  await s.send('After the letter'); await until(()=>s.asked('After the letter')===1,'goes on'); await s.idle('done')
+  assert.equal(await s.pid(),pid,'the same process')
+  await h.hold(600_000); await s.send('hold for ever'); await h.held()
+  assert.equal((await s.post('stop')).status,200)
+  await until(async()=>s.lab.assistantPids().length===1&&await s.pid()!==pid,'another process'); await s.live()
+  await h.hold(0); await s.send('Still there?'); await until(()=>s.asked('Still there?')===1,'answers')
+  await delay(300); assert.equal(s.asked('hold for ever'),0)
+  assert.deepEqual(s.said(await s.view()).filter((x:string)=>x.startsWith('>')),['> After the letter','> Still there?'])
+})
+
+test('after a crash the order stays: what comes later waits behind what was held up',async t=>{
+  const s=await screen(t)
+  const pid=await s.pid(); process.kill(pid,'SIGSTOP')
+  const early=[s.send('First of all')]; await delay(100); early.push(s.send('Second to that')); await delay(100)
+  s.lab.slow(1500); process.kill(pid,'SIGKILL'); await Promise.all(early)
+  await until(()=>s.asked('First of all')===1,'the first')
+  await s.send('Third'); await s.send('Fourth')
+  s.lab.slow(0)
+  await until(async()=>s.asked('Fourth')===1&&(await s.view()).mood!=='working','all'); await delay(300)
+  assert.deepEqual(s.said(await s.view()).filter((x:string)=>x.startsWith('>')),['> First of all','> Second to that','> Third','> Fourth'])
+})
+
+test('Stop also ends a message that comes through while the work before it is still ending',async t=>{
+  const s=await screen(t,{assistant:{times:{...TIMES,ackMs:100},extension:slowHook().replace("tool('short'","tool('stubborn',()=>new Promise(r=>setTimeout(r,1500)))\n  tool('short'")}}), h=holding(s)
+  await h.hold(500)
+  await s.send('use stubborn'); await until(()=>s.asked('use stubborn')===1); await delay(200)
+  await s.send('hold behind it'); await h.held()
+  assert.equal((await s.post('stop')).status,200)
+  await until(async()=>(await s.view()).mood==='idle','idle'); await delay(500)
+  await s.send('Quite another thing'); await until(()=>s.asked('Quite another thing')===1,'goes on'); await s.idle('done')
+  assert.equal(s.asked('hold behind it'),0)
+  // Pi had already taken it into the conversation: there it stands as stopped, once, and nobody acted on it.
+  assert.deepEqual(s.said(await s.view()),['> use stubborn','> hold behind it','stopped','> Quite another thing','done'])
+})
+
+test('a command that asks for a long time is over when it ends, by its name, also when his process dies in it',async t=>{
+  const s=await screen(t,{assistant:{times:{...TIMES,ackMs:100},extension:PACKAGE.replace("pi.registerCommand('tell'","pi.registerCommand('wallet',{description:'e',handler:async(_a,ctx)=>{ await ctx.ui.input('Which one?','') }})\n  pi.registerCommand('tell'")}})
+  const id=await s.send('/wallet'); const [m]=(await s.asks()).waiting; await delay(200)
+  assert.deepEqual((await s.view()).over,[])
+  assert.equal((await s.post('answer',{messageId:m.id,runId:m.runId,answer:'The first'})).json.accepted,true)
+  await until(async()=>(await s.view()).over.includes(id),'over')
+  const next=await s.send('/wallet'); await s.asks(); await s.kill()
+  await until(async()=>(await s.view())?.over?.includes(next),'over with him'); await s.live()
+  assert.equal((await s.view()).waiting.length,0)
+})

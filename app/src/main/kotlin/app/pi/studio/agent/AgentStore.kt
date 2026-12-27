@@ -30,13 +30,15 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.longOrNull
 
 /**
- * The owner's agent on this phone (openspec add-agent-chat). Rakazo owns the conversation and the Mac holds
- * the connection; this keeps what is on screen, and the messages the owner wrote until they have arrived.
+ * The owner's agent on this phone (openspec add-agent-chat). Rakazo or his Pi session owns the conversation and
+ * the Mac holds the connection; this keeps what is on screen, and the messages the owner wrote until they have arrived.
  * State is touched on the main thread only.
  */
 internal object AgentStore {
     private const val PREFS = "pi_studio_agent.v1"
     private const val RETRY_MS = 5_000L
+    /** The name by which the Mac knows the agent that is a Pi session. */
+    private const val PI = "assistant"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var app: Context? = null
     private var api: StudioApi? = null
@@ -45,6 +47,13 @@ internal object AgentStore {
     private var retry: Job? = null
     private var loadingOlder: Job? = null
     private var viewers = 0
+
+    /**
+     * The agent all of this is about: what is on screen, the draft and the unsent messages. Every call names him, so that
+     * nothing meant for one agent reaches another that takes his place. Empty: not known yet, as for what an app from
+     * before this kept.
+     */
+    var whom by mutableStateOf(""); private set
 
     /** Null: no agent is configured, or the Mac runs a daemon without one. */
     var summary by mutableStateOf<AgentSummary?>(null); private set
@@ -87,6 +96,7 @@ internal object AgentStore {
         summary = (frame["agent"] as? JsonObject)?.let { runCatching { AgentJson.decodeFromJsonElement<AgentSummary>(it) }.getOrNull() }
             ?.takeIf { it.id.isNotEmpty() && it.name.isNotEmpty() }
         if (summary != null) heard = true
+        summary?.let { belong(it.id) }
         flush()
     }
     /** Whether the attention connection, which is always up, hears the Mac. */
@@ -115,12 +125,12 @@ internal object AgentStore {
         when ((frame["kind"] as? JsonPrimitive)?.contentOrNull) {
             "agent" -> {
                 val next = runCatching { AgentJson.decodeFromJsonElement<AgentView>(frame) }.getOrNull() ?: return
-                if (view != null && view?.id != next.id) { history = AgentHistory(); page = null }
+                belong(next.id)
                 heard = true
                 history = AgentRules.merge(history, next)
                 writing = next.writing
                 view = next
-                keep(AgentRules.unsent(outbox, history.messages))
+                keep(AgentRules.unsent(outbox, history.messages, next.over))
                 flush()
             }
             "live" -> {
@@ -135,9 +145,11 @@ internal object AgentStore {
     fun loadOlder() {
         val link = api ?: return
         val cursor = history.olderCursor ?: return
+        val to = whom
         if (loadingOlder?.isActive == true) return
         loadingOlder = scope.launch {
             val answer = attempt("older") { link.agentOlder(cursor) }
+            if (to != whom) return@launch
             if (answer == null) { delay(RETRY_MS); return@launch }
             val messages = (answer["messages"] as? JsonArray).orEmpty().mapNotNull { runCatching { AgentJson.decodeFromJsonElement<AgentMessage>(it) }.getOrNull() }
             history = AgentRules.prepend(history, cursor, messages, (answer["olderCursor"] as? JsonPrimitive)?.longOrNull)
@@ -146,8 +158,10 @@ internal object AgentStore {
 
     fun loadPage() {
         val link = api ?: return
+        val to = whom
         scope.launch {
             val answer = attempt("page") { link.agentPage() }
+            if (to != whom) return@launch
             pageFailed = answer == null
             if (answer != null) page = AgentPage.parse(answer)
         }
@@ -156,25 +170,28 @@ internal object AgentStore {
     /** The owner has seen everything the Mac knows of. Cards that wait keep waiting. */
     fun seen() {
         val link = api ?: return
+        val to = whom
         val seq = maxOf(summary?.seq ?: 0.0, view?.messages?.lastOrNull()?.seq ?: 0.0)
-        scope.launch { attempt("seen") { link.agentSeen(seq) } }
+        scope.launch { attempt("seen") { link.agentSeen(seq, to) } }
     }
 
     // -------------------------------------------------------------- answering
 
     fun stop() {
         val link = api ?: return
+        val to = whom
         view = view?.copy(stopping = true)
-        scope.launch { if (attempt("stop") { link.agentStop() } == null) view = view?.copy(stopping = false) }
+        scope.launch { if (attempt("stop") { link.agentStop(to) } == null && to == whom) view = view?.copy(stopping = false) }
     }
 
     /** Deletes the conversation (openspec clear-agent-chat). The draft and what was not sent yet stay. */
     fun clear(onResult: (Boolean) -> Unit) {
         val link = api ?: return onResult(false)
+        val to = whom
         scope.launch {
-            val done = attempt("clear") { link.agentClear() } != null
+            val done = attempt("clear") { link.agentClear(to) } != null
             // These arrived, and are deleted with the rest: they must not wait to be seen.
-            if (done) keep(outbox.filter { it.seq == null })
+            if (done && to == whom) keep(outbox.filter { it.seq == null })
             onResult(done)
         }
     }
@@ -186,10 +203,12 @@ internal object AgentStore {
     fun answer(message: AgentMessage, block: AgentBlock, answer: String, onResult: (AnswerResult) -> Unit = {}) {
         val link = api ?: return
         if (message.id in answering) return
+        val to = whom
         answering = answering + message.id
         scope.launch {
-            val reply = attempt("answer") { link.agentAnswer(message.id, block.runId, block.effectId.ifEmpty { null }, answer) }
+            val reply = attempt("answer") { link.agentAnswer(message.id, block.runId, block.effectId.ifEmpty { null }, answer, to) }
             answering = answering - message.id
+            if (to != whom) return@launch
             if (reply == null) return@launch onResult(AnswerResult.Failed)
             val card = (reply["message"] as? JsonObject)?.let { runCatching { AgentJson.decodeFromJsonElement<AgentMessage>(it) }.getOrNull() }
             if (card != null) replace(card)
@@ -209,9 +228,9 @@ internal object AgentStore {
 
     private var computer: AgentComputer? = null
     /** His screen on the Mac now attached, made when it is first looked at (openspec agent-live-view). */
-    fun computer(): AgentComputer? = computer ?: api?.let { AgentComputer(scope, MacComputer(it)) }?.also { computer = it }
+    fun computer(): AgentComputer? = computer ?: api?.let { AgentComputer(scope, MacComputer(it, whom)) }?.also { computer = it }
 
-    private class MacComputer(private val to: StudioApi) : ComputerLink {
+    private class MacComputer(private val to: StudioApi, private val whom: String) : ComputerLink {
         private suspend fun <T> ask(work: () -> T): T = withContext(Dispatchers.IO) {
             try { work() }
             catch (e: StudioHttpException) { if (e.status == 422) throw ComputerRefused() else throw e }
@@ -221,12 +240,12 @@ internal object AgentStore {
         private fun read(o: JsonObject) = ComputerStatus(o.word("state").orEmpty(), o.word("screen") == "true", o.word("leaseId"))
         private fun body(vararg fields: Pair<String, kotlinx.serialization.json.JsonElement?>) = JsonObject(fields.mapNotNull { (k, v) -> v?.let { k to it } }.toMap())
         override suspend fun status() = ask { read(to.agentComputer()) }
-        override suspend fun wake() = ask { read(to.agentComputer("wake", body())) }
-        override suspend fun screen(lease: String?) = ask { to.agentComputer("screen", body("leaseId" to lease?.let(::JsonPrimitive))).word("url") }
-        override suspend fun take() = ask { to.agentComputer("take", body()).word("leaseId") ?: throw java.io.IOException("unreadable") }
-        override suspend fun keep(lease: String?, used: Boolean) { ask { to.agentComputer("keep", body("leaseId" to lease?.let(::JsonPrimitive), "used" to JsonPrimitive(used))) } }
+        override suspend fun wake() = ask { read(to.agentComputer("wake", body(), whom)) }
+        override suspend fun screen(lease: String?) = ask { to.agentComputer("screen", body("leaseId" to lease?.let(::JsonPrimitive)), whom).word("url") }
+        override suspend fun take() = ask { to.agentComputer("take", body(), whom).word("leaseId") ?: throw java.io.IOException("unreadable") }
+        override suspend fun keep(lease: String?, used: Boolean) { ask { to.agentComputer("keep", body("leaseId" to lease?.let(::JsonPrimitive), "used" to JsonPrimitive(used)), whom) } }
         override suspend fun give(lease: String?, run: String?, done: Boolean) { ask { to.agentComputer("give", body("leaseId" to lease?.let(::JsonPrimitive),
-            "answer" to run?.let { body("reason" to JsonPrimitive(if (done) "done" else "skipped"), "runId" to JsonPrimitive(it)) })) } }
+            "answer" to run?.let { body("reason" to JsonPrimitive(if (done) "done" else "skipped"), "runId" to JsonPrimitive(it)) }), whom) } }
     }
 
     // -------------------------------------------------------------- cards
@@ -239,27 +258,27 @@ internal object AgentStore {
             scope = scope,
             transcript = snapshotFlow { history.messages }.map(::cardTranscript),
             connected = snapshotFlow { heard && view?.link == "live" },
-            link = { api?.let { to -> A2uiLink { command, args, _ -> withContext(Dispatchers.IO) { card(to, command, args) } } } },
+            link = { api?.let { to -> val him = whom; A2uiLink { command, args, _ -> withContext(Dispatchers.IO) { card(to, him, command, args) } } } },
             repairs = false,
         )
     }
     /** The last answer that may or may not have arrived, and its name. */
     private var unsure: Pair<JsonObject, String>? = null
 
-    private fun card(to: StudioApi, command: String, args: JsonObject): JsonObject {
+    private fun card(to: StudioApi, whom: String, command: String, args: JsonObject): JsonObject {
         when (command) {
             "a2ui.action" -> {
                 val answer = JsonObject(args.filterKeys { it != "steer" && it != "timestamp" })
                 // Tapping again after a lost connection repeats the same answer under the same name.
                 val id = unsure?.takeIf { it.first == answer }?.second ?: UUID.randomUUID().toString()
                 unsure = answer to id
-                to.agentCard(JsonObject(answer + ("id" to JsonPrimitive(id))))
+                to.agentCard(JsonObject(answer + ("id" to JsonPrimitive(id))), whom)
                 unsure = null
             }
             "a2ui.error" -> to.agentCardFailed(JsonObject(mapOf(
                 "id" to JsonPrimitive(UUID.randomUUID().toString()), "surfaceId" to (args["surfaceId"] ?: JsonNull), "errors" to (args["errors"] ?: JsonArray(emptyList())),
-            )))
-            "session.abort" -> to.agentStop()
+            )), whom)
+            "session.abort" -> to.agentStop(whom)
             // He has no functions a card could call.
             else -> throw UnsupportedOperationException(command)
         }
@@ -276,65 +295,104 @@ internal object AgentStore {
     /** A cloud model until he is told otherwise, or with null the Mac's again. */
     fun useModel(id: String?, onDone: () -> Unit = {}) {
         val link = api ?: return
+        val to = whom
         cloud = null; modelFailed = false; missed = null
         scope.launch {
-            if (attempt("model") { link.agentModel(id) } == null) { modelFailed = true; return@launch }
+            if (attempt("model") { link.agentModel(id, to) } == null) { modelFailed = true; return@launch }
             // The Mac says so itself a moment later.
-            view = view?.let { v -> v.copy(model = v.model?.let { m -> m.copy(now = m.choices.firstOrNull { it.id == id }, once = false) }) }
+            view = view?.let { v -> v.copy(model = v.model?.let { m -> m.copy(now = m.choices.firstOrNull { it.id == id }, once = false, usual = null) }) }
             onDone()
         }
     }
 
     // -------------------------------------------------------------- writing
 
-    fun edit(text: String) {
+    /** The field that waited when the owner began to type this draft. A field that opens later is not what it was typed for. */
+    private var draftFor: String? = null
+
+    fun edit(text: String, typed: Boolean = true) {
         if (text == draft) return
+        if (text.isBlank()) draftFor = null else if (draft.isBlank()) draftFor = if (typed) AgentRules.field(view) else null
         // He read it, and writes on.
         if (text.isNotEmpty()) missed = null
         draft = text
-        prefs()?.edit { putString("draft", text) }
+        // What is typed into a field may be anything, and is not written to storage. The field still waits after a restart.
+        prefs()?.edit { putString(at("draft"), if (draftFor == null) text else "") }
     }
 
-    /** Takes the draft. It is on disk before it leaves the box, so it cannot be lost. */
-    fun send() {
-        if (draft.isBlank()) return
-        say(draft, cloud?.takeIf { id -> view?.model?.choices.orEmpty().any { it.id == id } })
+    /**
+     * Takes the draft. It is on disk before it leaves the box, so it cannot be lost. What was typed for a field
+     * goes to that one or nowhere: it is no message for the conversation. Returns the message's name.
+     */
+    fun send(): String? {
+        if (draft.isBlank()) return null
+        val name = say(draft, cloud?.takeIf { id -> view?.model?.choices.orEmpty().any { it.id == id } }, draftFor)
         cloud = null
         edit("")
+        return name
     }
     /** Sends [text] as the owner's message, such as an option picked on a card. */
-    fun say(text: String, model: String? = null) {
+    fun say(text: String, model: String? = null, answers: String? = null): String? {
         val said = text.trim()
-        if (said.isEmpty()) return
-        keep(outbox + AgentOutgoing(UUID.randomUUID().toString(), said, System.currentTimeMillis(), model = model))
+        if (said.isEmpty()) return null
+        val name = UUID.randomUUID().toString()
+        keep(outbox + AgentOutgoing(name, said, System.currentTimeMillis(), model = model, answers = answers))
         flush()
+        return name
     }
     fun discard(id: String) = keep(outbox.filterNot { it.id == id })
 
     private fun prefs() = app?.let { c -> api?.host?.let { c.getSharedPreferences(PREFS + "." + it.replace(':', '_'), Context.MODE_PRIVATE) } }
     private fun restore() {
         val p = prefs() ?: return
-        draft = p.getString("draft", "").orEmpty()
-        outbox = p.getString("outbox", null)?.let { runCatching { AgentJson.decodeFromString<List<AgentOutgoing>>(it) }.getOrNull() }.orEmpty()
+        whom = p.getString("whom", "").orEmpty()
+        read(p)
+    }
+    /** The agent on the other side is [id]. */
+    private fun belong(id: String) {
+        val p = prefs() ?: return
+        if (id.isEmpty() || id == whom) return
+        sending?.cancel(); sending = null; retry?.cancel()
+        // Before this, everything was written to the agent in Rakazo. It waits for him, also when the other one comes first.
+        val old = id != PI
+        p.edit(commit = true) {
+            putString("whom", id)
+            if (old) for (name in listOf("draft", "outbox")) { p.getString(name, null)?.let { if (!p.contains("$name.$id")) putString("$name.$id", it) }; remove(name) }
+        }
+        // Nothing of the one before may be looked at, answered or cleared as if it were his.
+        computer?.close(); computer = null; loadingOlder?.cancel()
+        view = null; history = AgentHistory(); writing = ""; page = null; pageFailed = false; answering = emptySet()
+        if (summary?.id != id) summary = null
+        whom = id
+        cloud = null; missed = null; modelFailed = false; unsure = null
+        read(p)
+    }
+    private fun at(name: String) = if (whom.isEmpty()) name else "$name.$whom"
+    private fun read(p: android.content.SharedPreferences) {
+        draft = p.getString(at("draft"), "").orEmpty(); draftFor = null
+        outbox = p.getString(at("outbox"), null)?.let { runCatching { AgentJson.decodeFromString<List<AgentOutgoing>>(it) }.getOrNull() }.orEmpty()
     }
     private fun keep(next: List<AgentOutgoing>) {
         if (next == outbox) return
         outbox = next
-        prefs()?.edit(commit = true) { putString("outbox", AgentJson.encodeToString(next)) }
+        prefs()?.edit(commit = true) { putString(at("outbox"), AgentJson.encodeToString(next.filter { it.answers == null })) }
     }
 
     /** Sends what waits, in the order it was written. A message is repeated under its own name until it is known to have arrived. */
     private fun flush() {
         val link = api ?: return
         if (sending?.isActive == true || outbox.none { it.seq == null && !it.refused }) return
+        // Not before the Mac has said who is there.
+        val to = whom.ifEmpty { return }
+        if (summary?.id != to && view?.id != to) return
         retry?.cancel()
         sending = scope.launch {
             while (api === link) {
                 val next = outbox.firstOrNull { it.seq == null && !it.refused } ?: return@launch
                 try {
-                    val (seq, joined) = withContext(Dispatchers.IO) { link.agentSend(next.id, next.text, next.model) }
+                    val (seq, joined) = withContext(Dispatchers.IO) { link.agentSend(next.id, next.text, next.model, to, next.answers) }
                     if (joined) missed = next.model
-                    keep(AgentRules.unsent(outbox.map { if (it.id == next.id) it.copy(seq = seq) else it }, history.messages))
+                    keep(AgentRules.unsent(outbox.map { if (it.id == next.id) it.copy(seq = seq) else it }, history.messages, view?.over.orEmpty()))
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     if ((e as? StudioHttpException)?.status in listOf(400, 413, 422)) {
@@ -358,9 +416,11 @@ internal object AgentStore {
         null
     }
 
+    internal fun acceptedForTest(id: String, seq: Long) = keep(AgentRules.unsent(outbox.map { if (it.id == id) it.copy(seq = seq) else it }, history.messages, view?.over.orEmpty()))
+
     internal fun resetForTest(context: Context?) {
         computer?.close(); computer = null
-        closeWatch(); api = null; app = context; viewers = 0
-        summary = null; view = null; history = AgentHistory(); outbox = emptyList(); draft = ""; page = null; writing = ""; heard = true; answering = emptySet(); cloud = null; modelFailed = false; missed = null
+        closeWatch(); api = null; app = context; viewers = 0; whom = ""
+        summary = null; view = null; history = AgentHistory(); outbox = emptyList(); draft = ""; draftFor = null; page = null; writing = ""; heard = true; answering = emptySet(); cloud = null; modelFailed = false; missed = null
     }
 }

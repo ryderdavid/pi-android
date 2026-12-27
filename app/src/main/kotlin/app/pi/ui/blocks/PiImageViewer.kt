@@ -176,6 +176,7 @@ fun PiImageViewer(
     val sources = remember(images) {
         images.map { PiImageViewerSource.Wire(it.base64, it.mimeType) }
     }
+    app.pi.ui.components.OverlayOpened()
     Dialog(
         onDismissRequest = { currentOnDismiss() },
         properties = DialogProperties(

@@ -74,7 +74,7 @@ internal fun AgentModelMark(always: AgentModelChoice?, open: Boolean, onClick: (
 
 /** Names the cloud model on top of the message box. [onBack] is null while a reply is being written with it. */
 @Composable
-internal fun AgentCloudLine(line: AgentRules.CloudLine, onOpen: (() -> Unit)?, onBack: (() -> Unit)?) {
+internal fun AgentCloudLine(line: AgentRules.CloudLine, onOpen: (() -> Unit)?, onBack: (() -> Unit)?, usual: String? = null) {
     val palette = PiTheme.palette
     val rest = when (line.kind) {
         AgentRules.CloudLine.Kind.Next, AgentRules.CloudLine.Kind.Sending -> tr("用于这次回复", "for this reply")
@@ -87,12 +87,12 @@ internal fun AgentCloudLine(line: AgentRules.CloudLine, onOpen: (() -> Unit)?, o
                 Modifier.weight(1f).then(if (onOpen == null) Modifier else Modifier.piClickable(role = Role.Button, haptic = PiHaptic.Tick, onClickLabel = tr("选择模型", "Choose a model"), onClick = onOpen)).padding(vertical = PiSpacing.inline),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
             ) {
-                if (line.kind == AgentRules.CloudLine.Kind.Missed) PiIcon(PiIcons.Laptop, size = PiIconSize.Inline, tint = palette.muted, contentDescription = tr("在这台 Mac 上", "On this Mac"))
+                if (line.kind == AgentRules.CloudLine.Kind.Missed) PiIcon(if (usual == null) PiIcons.Laptop else PiIcons.Cloud, size = PiIconSize.Inline, tint = palette.muted, contentDescription = usual ?: tr("在这台 Mac 上", "On this Mac"))
                 else PiIcon(PiIcons.Cloud, size = PiIconSize.Inline, tint = palette.accent, contentDescription = tr("云端", "In the cloud"))
                 Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)) { append(line.name) }; append(" $rest") },
                     style = PiType.caption, color = palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            if (onBack != null) PiTextAction(tr("回到这台 Mac", "Back to this Mac"), onBack, Modifier.testTag("agent-back-to-mac"))
+            if (onBack != null) PiTextAction(if (usual == null) tr("回到这台 Mac", "Back to this Mac") else tr("回到 $usual", "Back to $usual"), onBack, Modifier.testTag("agent-back-to-mac"))
         }
         PiDivider()
     }
@@ -105,17 +105,19 @@ internal fun AgentCloudLine(line: AgentRules.CloudLine, onOpen: (() -> Unit)?, o
  */
 @Composable
 internal fun AgentModelPicker(model: AgentModel, chosen: String?, busy: Boolean, failed: Boolean, onOnce: (String?) -> Unit, onStay: (String?) -> Unit, modifier: Modifier = Modifier) {
-    val always = model.always != null
+    // Where he always uses a cloud model there is no switch, unless that is all he has: then one reply can still be another's.
+    val always = model.always != null && !model.cloudOnly
     var stay by rememberSaveable(always) { mutableStateOf(always) }
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).testTag("agent-model-picker")) {
         PiDivider()
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = PiSpacing.composerPageMargin, vertical = PiSpacing.inline)) {
-            ModelRows(model, chosen ?: model.now?.id, once = !stay, enabled = !busy || always) { if (always || (stay && it != null)) onStay(it) else onOnce(it) }
-            if (model.choices.isNotEmpty() && !always) PiSwitchRow(tr("留在云端，直到我切换回来", "Stay in the cloud until I switch back"), null, stay, { stay = it }, Modifier.testTag("agent-model-stay"), enabled = !busy)
+            ModelRows(model, chosen ?: model.now?.id, once = !stay, enabled = !busy || always) { if (always || (stay && it != null)) onStay(it) else onOnce(it.takeIf { id -> !model.cloudOnly || id != model.always?.id }) }
+            if (model.choices.isNotEmpty() && !always) PiSwitchRow(if (model.cloudOnly) tr("从现在起一直用它", "Use it from now on") else tr("留在云端，直到我切换回来", "Stay in the cloud until I switch back"), null, stay, { stay = it }, Modifier.testTag("agent-model-stay"), enabled = !busy)
             ModelNote(when {
                 failed -> notChanged()
                 always -> tr("用于他做的一切，直到你更改。", "Used for everything he does until you change it.")
                 busy -> tr("他正在工作。现在发送的消息会并入他正在写的回复。", "He’s working. A message now joins the reply he’s writing.")
+                model.cloudOnly -> cloudOnlyNote()
                 model.choices.isEmpty() -> tr("Rakazo 中没有连接云端账户。", "No cloud account is connected in Rakazo.")
                 else -> tr("使用云端时，你的消息、他的笔记以及他为回复而读的邮件都会离开这台 Mac。", "In the cloud, your messages, his notes and any mail he reads for the reply leave this Mac.")
             }, failed)
@@ -131,7 +133,7 @@ internal fun AgentModelSheet(model: AgentModel, failed: Boolean, onDismiss: () -
             Text(tr("用什么思考", "Thinks with"), Modifier.padding(horizontal = 6.dp, vertical = 10.dp).semantics { heading() }, style = PiType.sectionTitle, color = MaterialTheme.colorScheme.onSurface)
             ModelRows(model, model.always?.id, once = false, enabled = true, onUse)
             ModelNote(
-                if (failed) notChanged() else if (model.choices.isEmpty()) tr("Rakazo 中没有连接云端账户。", "No cloud account is connected in Rakazo.")
+                if (failed) notChanged() else if (model.cloudOnly) cloudOnlyNote() else if (model.choices.isEmpty()) tr("Rakazo 中没有连接云端账户。", "No cloud account is connected in Rakazo.")
                 else tr("用于他做的一切，包括定期查看，直到你更改。使用云端时，你的消息、他的笔记和他读的邮件都会离开这台 Mac。", "Used for everything he does, check-ins too, until you change it. In the cloud, your messages, his notes and mail he reads leave this Mac."),
                 failed,
             )
@@ -143,12 +145,15 @@ internal fun AgentModelSheet(model: AgentModel, failed: Boolean, onDismiss: () -
 private fun notChanged(): String = tr("没有更改。请检查连接后重试。", "Nothing was changed. Check the connection and try again.")
 
 @Composable
+private fun cloudOnlyNote(): String = tr("你的消息、他的笔记以及他读的邮件会发送给所选的模型。", "Your messages, his notes and any mail he reads go to the model you choose.")
+
+@Composable
 private fun ModelNote(text: String, failed: Boolean) = Text(text, Modifier.padding(horizontal = 14.dp).padding(top = PiSpacing.small, bottom = PiSpacing.small).testTag("agent-model-note"),
     style = PiType.caption, color = if (failed) PiTheme.palette.warning else PiTheme.palette.muted)
 
 @Composable
 private fun ModelRows(model: AgentModel, current: String?, once: Boolean, enabled: Boolean, onPick: (String?) -> Unit) = Column(Modifier.selectableGroup()) {
-    ModelRow(PiIcons.Laptop, tr("这台 Mac", "This Mac"), tr("${model.here}。你写的内容留在这里", "${model.here}. What you write stays here"), current == null, enabled, "here") { onPick(null) }
+    if (!model.cloudOnly) ModelRow(PiIcons.Laptop, tr("这台 Mac", "This Mac"), tr("${model.here}。你写的内容留在这里", "${model.here}. What you write stays here"), current == null, enabled, "here") { onPick(null) }
     // A model chosen in Rakazo itself is named as well.
     for (c in model.choices + listOfNotNull(model.now?.takeIf { n -> model.choices.none { it.id == n.id } }))
         ModelRow(PiIcons.Cloud, c.name, if (once) tr("${c.by}，只用于一次回复", "${c.by}, for one reply") else c.by, current == c.id, enabled, c.id) { onPick(c.id) }

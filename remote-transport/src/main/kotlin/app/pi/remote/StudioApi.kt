@@ -127,37 +127,38 @@ class StudioApi internal constructor(
     internal fun attentionSocket() = request("ws","v1","attention").build()
     // ---- the owner's agent (openspec add-agent-chat). Every call is a 404 from a daemon without it.
     internal fun agentSocket() = request("ws","v1","agent").build()
-    private fun agentPost(call: String, body: JsonObject) =
-        execute(request("api","v1","agent",*call.split('/').toTypedArray()).post(body.toString().toRequestBody("application/json".toMediaType())))
+    /** [whom]: the agent this is meant for. A Mac that has another one by now answers 409 and does nothing. An older one ignores it. */
+    private fun agentPost(call: String, body: JsonObject, whom: String? = null) =
+        execute(request("api","v1","agent",*call.split('/').toTypedArray()).apply { if (!whom.isNullOrEmpty()) header("X-Pi-Agent", whom) }.post(body.toString().toRequestBody("application/json".toMediaType())))
     /** `{messages, olderCursor}` before the message at [before]. */
     fun agentOlder(before: Long): JsonObject = execute(request("api","v1","agent","messages",query=mapOf("before" to before.toString())))
     fun agentPage(): JsonObject = execute(request("api","v1","agent","page"))
     /** The message's position, and whether it joined a reply that was being written, so that its own model was not used. */
     data class AgentSent(val seq: Long, val joined: Boolean)
-    /** Sends once however often it is repeated with the same [id]. */
-    fun agentSend(id: String, text: String, model: String? = null): AgentSent =
-        agentPost("send", buildJsonObject { put("id",id); put("text",text); model?.let { put("model",it) } })
+    /** Sends once however often it is repeated with the same [id]. [answers]: the open field, by its message, that this was typed for. */
+    fun agentSend(id: String, text: String, model: String? = null, whom: String? = null, answers: String? = null): AgentSent =
+        agentPost("send", buildJsonObject { put("id",id); put("text",text); model?.let { put("model",it) }; answers?.let { put("answers",it) } }, whom)
             .let { AgentSent(it.text("seq").toDouble().toLong(), "joined" in it) }
     /** Uses a cloud model until it is called with null (openspec agent-mail-and-model). */
-    fun agentModel(model: String?) { agentPost("model", buildJsonObject { put("model",model) }) }
-    fun agentStop() { agentPost("stop", buildJsonObject { }) }
+    fun agentModel(model: String?, whom: String? = null) { agentPost("model", buildJsonObject { put("model",model) }, whom) }
+    fun agentStop(whom: String? = null) { agentPost("stop", buildJsonObject { }, whom) }
     // His computer (openspec agent-live-view). 422: refused; asking again would not help.
     fun agentComputer(): JsonObject = execute(request("api","v1","agent","computer"))
     /** [call] is one of wake, screen, take, keep, give. Waking may build the computer again, which takes a while. */
-    fun agentComputer(call: String, body: JsonObject): JsonObject =
-        execute(request("api","v1","agent","computer",call).post(body.toString().toRequestBody("application/json".toMediaType())),
+    fun agentComputer(call: String, body: JsonObject, whom: String? = null): JsonObject =
+        execute(request("api","v1","agent","computer",call).apply { if (!whom.isNullOrEmpty()) header("X-Pi-Agent", whom) }.post(body.toString().toRequestBody("application/json".toMediaType())),
             if (call == "wake") http.newBuilder().readTimeout(130, TimeUnit.SECONDS).build() else http)
     /** Deletes the conversation for good. */
-    fun agentClear() { agentPost("clear", buildJsonObject { }) }
+    fun agentClear(whom: String? = null) { agentPost("clear", buildJsonObject { }, whom) }
     /** `{accepted, message}`: whether this answer was applied, and the card as it is now. */
-    fun agentAnswer(message: String, run: String, effect: String?, answer: String): JsonObject = agentPost("answer", buildJsonObject {
+    fun agentAnswer(message: String, run: String, effect: String?, answer: String, whom: String? = null): JsonObject = agentPost("answer", buildJsonObject {
         put("messageId",message); put("runId",run); put("answer",answer); effect?.let { put("effectId",it) }
-    })
+    }, whom)
     /** The owner's answer to a card. Once however often it is repeated with the same `id`. */
-    fun agentCard(answer: JsonObject) { agentPost("card", answer) }
+    fun agentCard(answer: JsonObject, whom: String? = null) { agentPost("card", answer, whom) }
     /** Asks him to send a card again that could not be drawn. */
-    fun agentCardFailed(report: JsonObject) { agentPost("card/failed", report) }
-    fun agentSeen(seq: Double) { agentPost("seen", buildJsonObject { put("seq",seq) }) }
+    fun agentCardFailed(report: JsonObject, whom: String? = null) { agentPost("card/failed", report, whom) }
+    fun agentSeen(seq: Double, whom: String? = null) { agentPost("seen", buildJsonObject { put("seq",seq) }, whom) }
     /** How to cut the character's spritesheet, or null when the Mac has none. */
     fun agentArtwork(): JsonObject? = try { execute(request("api","v1","agent","artwork")) }
         catch (e: StudioHttpException) { if (e.status == 404) null else throw e }

@@ -95,6 +95,7 @@ internal fun PiMapScreen(
     chosen: Set<String> = emptySet(),
     onChoose: ((MapPlace) -> Unit)? = null,
 ) {
+    app.pi.ui.components.OverlayOpened()
     Dialog(onClose, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         ProvidePiUiScale {
             ConfigurePiDialogWindow(isDark = PiTheme.isDark)
