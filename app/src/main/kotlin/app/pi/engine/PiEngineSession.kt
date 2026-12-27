@@ -852,6 +852,9 @@ class PiEngineSession(
     @Volatile
     private var compacting: Boolean = false
 
+    /** The newest steps that ended since the turn began, for rows still being built. Guarded by [transcriptLock]. */
+    private val endedTools = ArrayDeque<PiEvent.ToolExecutionEnd>()
+
     private fun handleAgent(event: PiEvent) {
         when (event) {
             is PiEvent.AgentStart -> _state.value = EngineState.Busy
@@ -861,7 +864,14 @@ class PiEngineSession(
             else -> Unit
         }
         try {
-            synchronized(transcriptLock) { foldEvent(event) }
+            synchronized(transcriptLock) {
+                if (event is PiEvent.AgentStart) endedTools.clear()
+                if (event is PiEvent.ToolExecutionEnd) {
+                    if (endedTools.size == MAX_ENDED_TOOLS) endedTools.removeFirst()
+                    endedTools.addLast(event)
+                }
+                foldEvent(event)
+            }
         } catch (error: Exception) {
             val total = reducerFailureCount.incrementAndGet()
             reportProblem(
@@ -1370,8 +1380,8 @@ class PiEngineSession(
      * points where pi is idle — and attach, where a session on the computer may be in
      * the middle of a turn. Before this change the same window was not a
      * dropped update but a data race on the reducer's list, so this is strictly
-     * better, not a regression; a lossless version would have to queue the events
-     * that arrive during the projection and fold them in after the swap.
+     * better, not a regression. Steps that end in it are kept ([endedTools]); a
+     * message that ends in it shows when the chat is next opened.
      *
      * @param attaching these rows belong to the session this engine has just connected
      *   to, so a turn that is running there goes on in them. Everywhere else the session
@@ -1423,6 +1433,7 @@ class PiEngineSession(
             adoptedSeedAttempt = attempt
             messageDeltaFlushJob?.cancel()
             messageDeltaFlushJob = null
+            seeded.finishEndedTools(endedTools)
             if (attaching && _state.value == EngineState.Busy) seeded.resumeTurn()
             reducer = seeded
             publish(TranscriptChange.None, replaced = true)
@@ -1662,6 +1673,9 @@ class PiEngineSession(
 
         /** One log line per this many dropped events, plus the first. */
         private const val DROP_LOG_EVERY = 100L
+
+        /** How many ended steps are remembered for rows still being built. */
+        private const val MAX_ENDED_TOOLS = 32
 
         /**
          * How long a rescued event may wait for the collector before it is abandoned

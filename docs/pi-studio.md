@@ -489,3 +489,11 @@ Build 94 (0.4.3-studio.72, target 36) is on the Fold8 over build 93 with its dat
 ### Release draw-assistant-packages (2026-12-26)
 
 Build 95 (0.4.3-studio.73, target 36) is on the Fold8 over build 94 with its data kept, and `com.pi.remote-daemon.roll76` on 4226 runs `releases/d574ac7af37b` (backup `config.before76.json`). `pi-spaces`, `pi-outbox`, `pi-routines`, `pi-feed` and `pi-activity` are installed from `~/Code/pi-studio-extensions/packages`; new chats load them (backup `~/.pi/agent/settings.json.before-assistant-packages`; to take one out: `pi remove <path>`). An app before build 95 can't draw their cards. Their data is in `~/.pi/agent/{spaces,outbox,routines,feed,activity}`.
+
+### Release run-assistant-on-pi (2026-12-27)
+
+`com.pi.remote-daemon.roll77` on 4227 runs `releases/1d23503fa0d5` (backup `config.before77.json`), and build 96 (0.4.3-studio.74, target 36) is on the Fold8 over build 95 with its data kept. The owner's assistant is a Pi chat that the daemon always keeps open (openspec `run-assistant-on-pi`). It is switched on by `assistant.json` in the daemon's config folder; without that file the agent's page shows Rakazo as before, so going back needs no other app. Rakazo goes on running next to it until the owner switches.
+
+`com.pi.remote-daemon.roll78` on 4228 runs `releases/f9258016f6c9` (backup `config.before78.json`), and build 97 (0.4.3-studio.75) is on the Fold8 over build 96. The assistant moved to it with the same chat. If its conversation cannot be read it does not start, and the phone says why. Export and import work in chats on the Mac (openspec `export-import-mac-chats`).
+
+Build 98 (0.4.3-studio.76) follows build 97; the daemon is unchanged (roll78). A step that ends while its chat is loading no longer stays on "running" (openspec `keep-ended-steps`).

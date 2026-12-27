@@ -1,6 +1,6 @@
 ## Context
 
-Read on 26 December 2026: Pi 1.10.0, Rakazo 0.41.0, the daemon, the app and the owner's packages. Not run.
+Read on 26 December 2026: Pi 1.10.0, Rakazo 0.41.0, the daemon, the app and the owner's packages. The table says how it was then. Everything under "Built" below was added on 27 December 2026, after building and trying it.
 
 | Needed | Standard Pi and Pi Studio today | Gap |
 |---|---|---|
@@ -20,10 +20,14 @@ The assistant is a chat like any other, so cards, files, streaming, model choice
 
 The daemon starts it when it starts, never ends it to make room, and starts it again with growing pauses when it dies. After several failures in a row it stops trying and tells the owner. A daemon update moves the chat when it is idle, as for every chat. Only one daemon may hold it at a time.
 
+Built: if a newer daemon cannot start it, the older one goes on with it and the move is tried again after ten minutes. The last chat file is noted. If it is damaged or gone, the assistant does not start and says so, because Pi would pass over the file and begin an empty chat.
+
 ### D2. Its own agent directory
 Pi adds a folder's settings to the general ones. A coding package installed later would then also load in the assistant, and such packages run commands on the Mac. So the assistant has an agent directory of its own: its packages, tools, MCP servers, instructions, sign-in and data. Nothing gets in unless it is put there.
 
-Consequences: the owner signs in to his model once more there, and spaces made in coding chats stay with those chats.
+Consequence: spaces made in coding chats stay with those chats.
+
+Built: the model's sign-in is a link to the one of the coding chats, so there is no second sign-in. The assistant answers only with the models it was given. If they cannot be used it refuses to work. Without this, Pi quietly takes any other model it finds a key for; that happened in a test and sent the test's text to another provider.
 
 ### D3. Continuing after a cut
 `pi-assistant` writes down that work began and clears it when the work has settled. If it finds the note at start, the work was cut off. It then adds one message, marked as not from the owner: what was running, that it has to look at what was really done before it goes on, and that nothing that sends or pays may be repeated without checking.
@@ -59,6 +63,8 @@ Built and tried on 26 and 27 December 2026 (task 2.1). What was found:
 - The container does not start by itself: only after the firewall is in place and a check from inside has passed.
 
 Left out from Rakazo: its supervisor for many computers, its database leases and its other providers. For one computer with one screen a small service, `pi-computer`, does the same: start, stop, run a command, files, browser, desktop, screen, and who has control. It listens on the Mac only and needs a token. The assistant's tools and the daemon are its two clients.
+
+Built: no such service. The tools and the daemon each talk to Docker's socket. The computer is started when it is needed.
 
 ### D5. The live screen
 The chain is known and stays the same: a virtual screen, a VNC server, and a web page with noVNC that the app shows.
@@ -107,6 +113,8 @@ No credential that can send in the owner's name may be readable by the assistant
 ### D8. Logins
 Today the agent reads a password and types it. Here `fill_login` names the entry and the field, and the login goes from the password manager into the page. The model does not see it. It is filled only on the site stored with the entry. The helper from Rakazo's image does this and hides the value in later page readings. Reading a secret as text stays possible for things that are not a website, and always asks.
 
+Built: one yes covers one sign-in, so name, password and code do not ask three times.
+
 ### D9. Purchases
 Nothing in Rakazo's purchases is tied to Rakazo. It asks Link for a card for one shop and one amount, the owner approves it in Link, and the card is typed into the page. `pi-wallet` does that with Link's published library, together with the owner's own tool for subscriptions.
 
@@ -125,6 +133,8 @@ Nothing in Rakazo's purchases is tied to Rakazo. It asks Link for a card for one
 - **Never twice.** The press is noted before it happens. After a cut the assistant looks for the shop's confirmation and does not press again without his yes.
 - **Subscriptions**: a card with a limit per period. Link shows such a number only once, so it is kept encrypted until the card is cancelled.
 
+Built: the requests to Link are our own, after its published library. The key is a file for the owner's account only, not in the macOS keychain, which would open a window when it is locked.
+
 ### D10. Scheduled work
 `pi-routines` runs only while its chat is open. This chat always is, so nothing else is needed. Its limits, quiet hours and the `Watching` card stay. A run while nobody is there follows D6.
 
@@ -141,6 +151,8 @@ The owner has an ElevenLabs account and wants to use it here. Two things, both s
 - **Talk**: he speaks, sees what was understood, and hears the answer. A tap or speaking again stops the voice. Approvals are never given by voice; they stay a press on the card.
 
 The daemon holds the key and calls ElevenLabs; the phone gets only sound. What is read aloud or spoken goes to ElevenLabs, and nothing else does. Sound is not kept. Each use costs credits, so nothing is read by itself outside Talk, and the assistant sends no voice messages. Without the account or a connection, text works as before.
+
+Built: only a tap stops the voice; speaking over it does not. One of ElevenLabs' stock voices is set until the owner chooses. ElevenLabs may keep text and sound in the account's history; that is a setting there.
 
 Voice comes after the switch, so that it holds nothing up.
 
@@ -163,7 +175,8 @@ The files taken over change often: at least 100 commits in the last three months
 | Purchase | `BuyCheck` before, an approval card with the receipt rows of today for the button |
 | Listen | the message actions that exist, and the player state of `PiMediaCard` |
 | Talk | the message box with its button row; `AgentCharacter` shows listening, thinking and speaking |
-| Spending limit, wallet | rows of the agent's page, from the settings rows that exist |
+| Spending limit, wallet | `/wallet` in the chat, with Pi's own dialogs |
+| Button for the screen, beside the message box | the button row of the message box; shown only when the chat has a screen |
 
 ## What is taken from Rakazo
 

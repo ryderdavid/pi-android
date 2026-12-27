@@ -2531,6 +2531,17 @@ class TranscriptReducer(
     }
 
     /**
+     * Steps whose end arrived before these rows did. One that is still open here gets its result;
+     * any other already has it, or belongs to another chat (openspec keep-ended-steps).
+     */
+    fun finishEndedTools(ended: Collection<PiEvent.ToolExecutionEnd>) {
+        for (end in ended) {
+            val row = toolIndexByCallId[end.toolCallId]?.let(items::getOrNull) as? ToolCall ?: continue
+            if (row.status == ToolStatus.Pending) onToolEnd(end)
+        }
+    }
+
+    /**
      * The rebuilt session is in the middle of a turn. Its `agent_start` came before this reducer
      * existed, so nothing else would say so; the turn ends with the usual `agent_end`.
      */

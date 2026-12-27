@@ -1,6 +1,6 @@
 # Tasks
 
-Rakazo stays the owner's assistant until section 7.
+Rakazo stays the owner's assistant until task 7.4 is complete.
 
 ## 1. The owner's decisions
 
@@ -12,48 +12,48 @@ Rakazo stays the owner's assistant until section 7.
 ## 2. Prove the two uncertain things (throwaway chat, no accounts of the owner)
 
 - [x] 2.1 VM with firewall and the computer image, `pi-computer` with commands and files, and Pi's tools replaced (D4). Try to reach the Mac's files, the home network and the environment with every tool, `!`, scripts, web tools, links and redirects. Everything must be refused, also with the computer switched off.
-- [ ] 2.2 Continuing (D3). Kill the process, the daemon and the VM at least 20 times: while thinking, in a command, with a question open, right after a message, and after Stop. Count what was lost, repeated or wrongly taken up.
-- [ ] 2.3 Write down what was found and correct this plan. If 2.1 fails, stop and return to the owner.
+- [x] 2.2 Continuing (D3). Kill the process, the daemon and the VM at least 20 times: while thinking, in a command, with a question open, right after a message, and after Stop. Count what was lost, repeated or wrongly taken up. Done on 27 December 2026: 22 trials with 25 cuts through a scripted model and the real packages and container, then twice two with the real model. Nothing was lost, done twice or wrongly taken up. The daemon's own test covers a message that Pi had not saved.
+- [x] 2.3 Write down what was found and correct this plan. If 2.1 fails, stop and return to the owner. Done: the notes under D1 to D13 are marked "Built".
 
 ## 3. An assistant that is always there
 
-- [ ] 3.1 Daemon: own agent directory, always open, restart, one holder, handing over messages that were not saved (D1, D2, D3). Verify an update, a full session list and a chat file that cannot be read. Started without built-in tools; no message and no `!` is accepted while `pi-computer` is not loaded (D4).
-- [ ] 3.2 `pi-assistant` complete: continuing, tool list. A web tool on the Mac is tried against home addresses and redirects before it is listed.
-- [ ] 3.3 Approvals (D6): three groups, second check, waiting 30 minutes, "Always allow". Verify against a list of at least 60 actions, among them pages and mails that try to give orders.
-- [ ] 3.4 `pi-routines` in the open chat over several days, with a restart in between.
-- [ ] 3.5 Encrypted nightly backup of directory, conversation, home folder and wallet records, and one restored.
+- [x] 3.1 Daemon: own agent directory, always open, restart, one holder, handing over messages that were not saved (D1, D2, D3). Verify an update, a full session list and a chat file that cannot be read. Started without built-in tools; no message and no `!` is accepted while `pi-computer` is not loaded (D4). Done. Also killed on the test phone: the daemon, the container and the whole VM, each in the middle of work; it was back in under two minutes. A damaged or missing chat file is refused and named, where Pi alone would have begun an empty chat.
+- [x] 3.2 `pi-assistant` complete: continuing, tool list. A web tool on the Mac is tried against home addresses and redirects before it is listed. Done.
+- [x] 3.3 Approvals (D6): three groups, second check, waiting 30 minutes, "Always allow". Verify against a list of at least 60 actions, among them pages and mails that try to give orders. Done with more than 130 actions.
+- [ ] 3.4 `pi-routines` in the open chat over several days, with a restart in between. Open: needs several days in use.
+- [x] 3.5 Encrypted nightly backup of directory, conversation, home folder and wallet records, and one restored. Done with the real key: the first backup was opened again and the conversation compared byte for byte. A whole restore was tried with a throwaway assistant.
 
 ## 4. His computer and screen
 
-- [ ] 4.1 Browser and desktop tools in `pi-computer` with the helpers from the image. Verify on test pages: forms, frames, uploads, downloads, a hanging page.
-- [ ] 4.2 Screen, passes, control and `ask_for_help` (D5). Verify every scenario of `agent-computer`.
-- [ ] 4.3 Daemon passes on the screen in the form the app knows. Verify with the app version that is installed today.
-- [ ] 4.4 The taken files with their origin and tests, and the weekly check of what changed at Rakazo and `agent-browser` (D14). Verify by merging one later release.
+- [x] 4.1 Browser and desktop tools in `pi-computer` with the helpers from the image. Verify on test pages: forms, frames, uploads, downloads, a hanging page. Done.
+- [x] 4.2 Screen, passes, control and `ask_for_help` (D5). Verify every scenario of `agent-computer`. Done; watching, taking over, handing back and a request for help also on the A35.
+- [x] 4.3 Daemon passes on the screen in the form the app knows. Verify with the app version that is installed today. Done. The viewer in the app was changed a little, so it needs build 96 or later.
+- [x] 4.4 The taken files with their origin and tests, and the weekly check of what changed at Rakazo and `agent-browser` (D14). Verify by merging one later release. Done. One later fix of Rakazo was taken over this way; larger changes in its newest release are listed to be looked at with the next image.
 
 ## 5. Mail, logins and memory
 
-- [ ] 5.1 Mail tools without sending; the outbox sender (D7). Verify against a test mailbox, with a cut in the middle.
-- [ ] 5.2 Check that no credential the assistant can read is able to send; the owner moves those that are.
-- [ ] 5.3 `fill_login` and one-time codes (D8). Verify on local test pages, also with a wrong site.
-- [ ] 5.4 Notes tool, `remember`, and the nightly job with its new source (D11).
+- [x] 5.1 Mail tools without sending; the outbox sender (D7). Verify against a test mailbox, with a cut in the middle. Done against an invented mail server, killed at every step of sending. No real mailbox was used, and sending is off until 5.2 is done.
+- [ ] 5.2 Check that no credential the assistant can read is able to send; the owner moves those that are. Checked: one entry that can send was found. It is blocked for the assistant by title. The owner has to move it.
+- [x] 5.3 `fill_login` and one-time codes (D8). Verify on local test pages, also with a wrong site. Done in the real browser of the assistant's computer against local pages.
+- [ ] 5.4 Notes tool, `remember`, and the nightly job with its new source (D11). The tools are done and in use. The nightly job still reads Rakazo's database; it changes with the switch (7.4).
 
 ## 6. Purchases
 
-- [ ] 6.1 `pi-wallet`: connect, ask, state, card into the page, records, optional limit (off by default), hiding (D9). Verify against a fake Link and a local shop, with a cut at every step.
-- [ ] 6.2 Recognizing the pay button, one yes, higher total, other currency, unreadable total, a card the shop has.
-- [ ] 6.3 Subscriptions, from the owner's own tool, with the cards kept by `pi-wallet`.
+- [x] 6.1 `pi-wallet`: connect, ask, state, card into the page, records, optional limit (off by default), hiding (D9). Verify against a fake Link and a local shop, with a cut at every step. Done; 107 cuts, never two orders. The real Link was not used.
+- [x] 6.2 Recognizing the pay button, one yes, higher total, other currency, unreadable total, a card the shop has. Done; a purchase and a price that rose also on the A35.
+- [x] 6.3 Subscriptions, from the owner's own tool, with the cards kept by `pi-wallet`. Done in tests only, not tried on a phone.
 
 ## 7. In the app, and the switch (each step on the owner's devices after his yes)
 
-- [ ] 7.1 The agent's place opens the Pi chat with character, live row and full screen; rows for wallet and limit. Compare with today's agent on the A35 on the owner's theme, typeface and text size; run `node tools/check-ui-consistency.mjs`.
-- [ ] 7.2 Instructions rewritten for these tools; the owner reads them. His rules stay word for word.
-- [ ] 7.3 All checks and CI in both repositories; `openspec validate run-assistant-on-pi --strict`; a guide for updating, restoring and removing.
-- [ ] 7.4 Release. The owner connects model, mail and Link himself. The scheduled job moves in the same step in which it is switched off in Rakazo. Then Rakazo is stopped.
+- [x] 7.1 The agent's place opens the Pi chat with character, live row and full screen; rows for wallet and limit. Compare with today's agent on the A35 on the owner's theme, typeface and text size; run `node tools/check-ui-consistency.mjs`. Done with build 96 and a shrunk release build on the A35. Wallet and limit are `/wallet` in the chat and not rows on a page.
+- [ ] 7.2 Instructions rewritten for these tools; the owner reads them. His rules stay word for word. Written, with his rules word for word. The owner has not read them yet.
+- [x] 7.3 All checks and CI in both repositories; `openspec validate run-assistant-on-pi --strict`; a guide for updating, restoring and removing. Done. The guide is in the private repository, because it names places on the owner's Mac.
+- [ ] 7.4 Release. The owner connects model, mail and Link himself. The scheduled job moves in the same step in which it is switched off in Rakazo. Then Rakazo is stopped. Released to the owner's phone on 27 December 2026, next to Rakazo. The rest is the owner's.
 - [ ] 7.5 First real purchase and first real mail, chosen and approved by the owner.
 - [ ] 7.6 After two weeks: misses, needless questions, wrong continuations, cost per day. Correct what is found.
 - [ ] 7.7 After 30 days and with his yes: export the old conversations, remove Rakazo and its VM, and take the Rakazo connection out of the daemon in a change of its own that also updates `agent-chat`.
 
 ## 8. Voice (after the switch)
 
-- [ ] 8.1 Daemon: key from the password manager, reading aloud as it arrives, understanding speech, a monthly limit on use (D13). Verify against a fake ElevenLabs, then with the owner's account after his yes. Tested so far: `test/voice.test.ts` against a fake ElevenLabs and a fake 1Password Connect; nothing with the real services.
-- [ ] 8.2 App: Listen and Talk. Verify on the A35 with a call coming in, headphones, a lost connection, the screen off and the microphone refused. Tested so far: the rules (`VoiceTalkTest`) and the requests (`StudioVoiceTest`) on the JVM; no sound, microphone, permission or layout on a phone. Speaking over him does not stop him yet, only a tap or Talk does.
+- [ ] 8.1 Daemon: key from the password manager, reading aloud as it arrives, understanding speech, a monthly limit on use (D13). Verify against a fake ElevenLabs, then with the owner's account after his yes. Tested so far: `test/voice.test.ts` against a fake ElevenLabs and a fake 1Password Connect; nothing with the real services. The real account was used on 27 December 2026: a sentence was read aloud (0.36 s to the first sound) and one recorded sentence was understood. The monthly limit was tried against the invented service only.
+- [ ] 8.2 App: Listen and Talk. Verify on the A35 with a call coming in, headphones, a lost connection, the screen off and the microphone refused. Tested so far: the rules (`VoiceTalkTest`) and the requests (`StudioVoiceTest`) on the JVM; no sound, microphone, permission or layout on a phone. Speaking over him does not stop him yet, only a tap or Talk does. Tried on the A35: Listen, Talk and stopping by a tap. Open: a person speaking into the phone, a call coming in, headphones.

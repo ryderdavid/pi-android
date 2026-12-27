@@ -28,4 +28,4 @@
 - [x] 5.1 Run all checks, commit, push `main`, verify CI, and roll out the daemon.
 - [x] 5.2 Create a chat through the new daemon and confirm that desktop Pi lists it; confirm that a desktop chat is listed by the daemon.
 - [ ] 5.3 Run the preview on the real chats and get the owner's approval.
-- [ ] 5.4 Apply, compare chat counts and IDs with the preview, and run again for chats that were live.
+- [ ] 5.4 Apply, compare chat counts and IDs with the preview, and run again for chats that were live. Run again on 27 December 2026: 7 of the 8 chats left over moved, 110 files before and after with the same IDs. Open: one chat, which is still open on the Mac. Run `apply` once more when it is closed.
