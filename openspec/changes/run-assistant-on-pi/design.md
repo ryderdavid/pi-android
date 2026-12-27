@@ -60,7 +60,7 @@ The app accepts the screen only at a certain form of address and understands a f
 - While the owner has control, the assistant's own actions on the screen wait. Control ends by itself when the phone is gone.
 - `ask_for_help` shows the request with its reason, and waits for "I'm done" or "Skip".
 
-Other ways were looked at on 27 December 2026 (from their documentation and source, not tried):
+Other ways were looked at on 26 December 2026 (from their documentation and source, not tried):
 
 | | Why not |
 |---|---|
@@ -109,7 +109,7 @@ Nothing in Rakazo's purchases is tied to Rakazo. It asks Link for a card for one
 | Press | the page is read before the click: shop, button, total |
 | Afterwards | "ordered" only when the shop confirmed it; the record is kept |
 
-- **One yes.** If the total on the page is not higher than what he approved in Link for this shop, the button may be pressed without a second question. If it is higher, in another currency or cannot be read, he is asked. Rakazo always asks twice. Decided by the owner on 27 December 2026.
+- **One yes.** If the total on the page is not higher than what he approved in Link for this shop, the button may be pressed without a second question. If it is higher, in another currency or cannot be read, he is asked. Rakazo always asks twice. Decided by the owner on 26 December 2026.
 - **A card a shop already has** needs no card from Link, so there the button always asks.
 - **Spending limit**, per day, week or month, over all purchases, checked before he is asked. Only he changes it, in Pi Studio and not through the chat.
 - **Never twice.** The press is noted before it happens. After a cut the assistant looks for the shop's confirmation and does not press again without his yes.
@@ -166,7 +166,7 @@ The files taken over change often: at least 100 commits in the last three months
 | Notes, password and mail tools | connected as MCP servers |
 | Its one scheduled job, standing permissions, skills | gone through one by one with the owner |
 | Voice | not its code; the owner's ElevenLabs account is connected again |
-| Its other agents | their chats are exported, then they end (the owner, 27 December 2026) |
+| Its other agents | their chats are exported, then they end (the owner, 26 December 2026) |
 
 ## Order
 

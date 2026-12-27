@@ -4,9 +4,9 @@ Rakazo stays the owner's assistant until section 7.
 
 ## 1. The owner's decisions
 
-- [x] 1.1 The other agents in Rakazo are exported and ended (27 December 2026).
-- [x] 1.2 One yes per purchase (D9, 27 December 2026).
-- [x] 1.3 The new Linux VM and the packages it needs may be installed (27 December 2026).
+- [x] 1.1 The other agents in Rakazo are exported and ended (26 December 2026).
+- [x] 1.2 One yes per purchase (D9, 26 December 2026).
+- [x] 1.3 The new Linux VM and the packages it needs may be installed (26 December 2026).
 - [ ] 1.4 The first spending limit. Needed before section 6 is tried with real money, not earlier.
 
 ## 2. Prove the two uncertain things (throwaway chat, no accounts of the owner)
