@@ -98,6 +98,44 @@ test('a second daemon leaves it to the first',async t=>{
   assert.notEqual(other.pids()[0],pid)
 })
 
+test('an update moves it when it is idle: the same chat, one process, and what was sent meanwhile is done once',async t=>{
+  const lab=await assistant(t)
+  const chat=await lab.openAssistant()
+  await chat.turn('Before')
+  lab.slow(1500)
+  chat.send('chat.send',{message:'During'})
+  await until(()=>lab.requests.some(r=>JSON.stringify(r.messages.at(-1)).includes('During')))
+  const newer=await lab.secondDaemon(true)
+  await delay(500)
+  assert.equal(newer.pids().length,0,'not while it works')
+  await until(async()=>(await newer.agent()).link==='live','moved')
+  assert.equal((await newer.agent()).chat.sessionId,chat.id)
+  assert.deepEqual((await newer.sessions()).map((s:any)=>s.sessionId),[chat.id])
+  await until(()=>lab.assistantPids().length===1,'one process')
+  assert.deepEqual(newer.pids(),lab.assistantPids())
+  await delay(400)
+  assert.equal(lab.requests.filter(r=>JSON.stringify(r.messages.at(-1)).includes('During')).length,1)
+  assert.equal((await readdir(join(lab.assistantDir,'sessions'))).length,1)
+  // The older one is stopped later. That changes nothing.
+  const pid=newer.pids()[0]
+  await lab.closeFirst(); await delay(300)
+  assert.deepEqual(newer.pids(),[pid])
+})
+
+test('an update in which it cannot start leaves it where it is, and it is there again when the older one ends',async t=>{
+  const lab=await assistant(t,{quick:true} as any)
+  const chat=await lab.openAssistant(), pid=lab.assistantPid()
+  const file=join(lab.assistantDir,'package.mjs'), good=await readFile(file,'utf8')
+  await writeFile(file,'export default () => {}')
+  const newer=await lab.secondDaemon(true)
+  await until(()=>newer.pids().length===1,'tried'); await until(()=>newer.pids().length===0,'gave it back')
+  assert.ok(lab.assistantPids().includes(pid))
+  await chat.turn('Still here')
+  await writeFile(file,good)
+  await lab.closeFirst()
+  await until(async()=>(await newer.agent()).link==='live','took over')
+})
+
 test('messages are read from a chat file whose last line was cut off',async t=>{
   const lab=await studio(t)
   const file=join(lab.root,'chat.jsonl')

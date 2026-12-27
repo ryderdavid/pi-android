@@ -104,6 +104,8 @@ export type ResidentTimes={
 }
 export const TIMES:ResidentTimes={pauses:[0,1000,3000,10_000,30_000],steadyMs:60_000,readyMs:45_000,lockMs:3000}
 
+const MOVE_AGAIN=10*60_000
+
 /** Changing to another conversation would leave this one without anybody. A new one is allowed: it clears the chat. */
 const REFUSED=/^session\.(open|switch|fork|forkFrom|clone|import\w*)$/
 const say=(e:unknown)=>String((e as Error)?.message??e).slice(0,200)
@@ -124,6 +126,7 @@ export class Resident {
   private begun=0
   private timer?:NodeJS.Timeout
   private closing=false
+  private moveAgain=0
   private waiters:(()=>void)[]=[]
   private statuses=new Set<string>()
   /** One of its packages says that it must not work like this, and why. */
@@ -157,9 +160,9 @@ export class Resident {
     this.takeOver()
     return this.holder()===this.me
   }
-  private takeOver(){
+  private takeOver(holder=this.me){
     const temp=this.file('holder.'+randomUUID()), handle=openSync(temp,'wx',0o600)
-    writeSync(handle,this.me); closeSync(handle); renameSync(temp,this.file('holder'))
+    writeSync(handle,holder); closeSync(handle); renameSync(temp,this.file('holder'))
   }
   private release(){ if(this.holder()===this.me)rmSync(this.file('holder'),{force:true}) }
 
@@ -257,6 +260,7 @@ export class Resident {
   async adopt(commit:()=>Promise<string[]>){
     if(this.session)throw Error('Already here')
     clearTimeout(this.timer)
+    const before=this.holder()
     this.takeOver()
     this.state='starting'; this.begun=Date.now(); this.statuses.clear(); this.refused=null; this.taken.clear()
     this.waiting=load(this.file('inbox.json'),z.array(waitingMessage),[])
@@ -265,9 +269,19 @@ export class Resident {
     try {
       await this.open(session)
       session.frozen.unshift(...await commit())
-    } catch(e){ this.session=undefined; session.stop(); this.state='waiting'; throw e }
+    } catch(e){
+      this.session=undefined; session.stop(); this.state='waiting'
+      console.warn('assistant: not moved here:',say(e))
+      // The other one has it again. Each try stops its chat for a while, so the next is not at once. When the other
+      // one ends, this one starts it.
+      this.moveAgain=Date.now()+MOVE_AGAIN
+      if(before)this.takeOver(before); else this.release()
+      this.timer=setTimeout(()=>this.start(),this.times.lockMs)
+      throw e
+    }
     await this.ready(session)
   }
+  get mayMove(){ return !this.session&&Date.now()>=this.moveAgain }
   /** After a failed move the old holder is again the one. */
   keep(){ this.takeOver() }
 

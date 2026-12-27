@@ -10,7 +10,11 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { WebSocket } from 'ws'
 import { schema } from '../src/config.ts'
+import { PreviousSessions } from '../src/previous-sessions.ts'
 import { buildServer } from '../src/server.ts'
+
+// A key from the caller's shell would make real models available, and a test could then ask one (pia-mb1).
+for (const name of Object.keys(process.env)) if (/_API_KEY$|_TOKEN$/.test(name)) delete process.env[name]
 
 process.env.PI_OFFLINE = '1'
 
@@ -92,7 +96,7 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
     await writeFile(join(assistantDir, 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 's', extensions: [join(assistantDir, 'package.mjs')] }))
     await writeFile(join(agentFiles, 'assistant.json'), JSON.stringify({ agentDir: assistantDir, desk: join(root, 'desk'), ...(assistant.screen ? { screen: assistant.screen } : {}) }), { mode: 0o600 })
   }
-  const config = schema.parse({ ...(assistant ? { agentFiles, assistantTimes: { ...assistant.times, ...(quick ? { readyMs: 2500 } : {}) } } : {}), codeRoot: code, agentDir, knowledgeRoot, watchedProjects: [], adoptSessions: false, attentionSettleMs: 300, ...(classifier ? {} : { ideaClassifier: 'off' }), bearerToken: randomBytes(32).toString('hex') })
+  const config = schema.parse({ ...(assistant ? { agentFiles, handoverQuietMs: 150, assistantTimes: { ...assistant.times, ...(quick ? { readyMs: 2500 } : {}) } } : {}), codeRoot: code, agentDir, knowledgeRoot, watchedProjects: [], adoptSessions: false, attentionSettleMs: 300, ...(classifier ? {} : { ideaClassifier: 'off' }), bearerToken: randomBytes(32).toString('hex') })
   const app = await buildServer(config)
   const base = await app.listen({ host: '127.0.0.1', port: 0 })
   const headers = { authorization: 'Bearer ' + config.bearerToken, 'content-type': 'application/json' }
@@ -190,16 +194,19 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
   }
 
   /** The processes this one has started. In a test of the assistant those are its chat's. */
-  const assistantPids = () => { try { return execFileSync('/usr/bin/pgrep', ['-P', String(process.pid)], { encoding: 'utf8' }).trim().split('\n').map(Number) } catch { return [] } }
-  async function secondDaemon() {
+  const assistantPids = () => { try { return execFileSync('/usr/bin/pgrep', ['-P', String(process.pid), '-f', 'sdk-host'], { encoding: 'utf8' }).trim().split('\n').map(Number) } catch { return [] } }
+  /** With [linked] it is the newer one of an update, and takes over what is idle in the first. */
+  async function secondDaemon(linked = false) {
     const first = assistantPids()
-    const second = await buildServer({ ...config })
-    await second.listen({ host: '127.0.0.1', port: 0 })
+    const second = await buildServer({ ...config, ...(linked ? { adoptSessions: true, adoptIntervalMs: 100 } : {}) },
+      linked ? new PreviousSessions(config, process.pid, Number(new URL(base).port)) : undefined)
+    const at = await second.listen({ host: '127.0.0.1', port: 0 })
     t.after(() => second.close())
-    return { pids: () => assistantPids().filter(p => !first.includes(p)) }
+    return { pids: () => assistantPids().filter(p => !first.includes(p)), sessions: async () => (await (await fetch(at + '/api/v1/sessions', { headers })).json()).sessions,
+      agent: async () => (await (await fetch(at + '/api/v1/agent', { headers })).json()).agent }
   }
 
-  return { assistantDir, openAssistant: () => open('assistant', undefined, true), assistantPid: () => assistantPids()[0], secondDaemon, closeFirst: () => app.close(), root, code, watch, attach, says: (text: string | null) => { reply = text }, fails: (on: boolean) => { failing = on }, scripts: (next: typeof script) => { script = next }, scratch, agentDir, config, api, open, requests, slow: (ms: number) => { slowMs = ms },
+  return { assistantDir, openAssistant: () => open('assistant', undefined, true), assistantPid: () => assistantPids()[0], assistantPids, secondDaemon, closeFirst: () => app.close(), root, code, watch, attach, says: (text: string | null) => { reply = text }, fails: (on: boolean) => { failing = on }, scripts: (next: typeof script) => { script = next }, scratch, agentDir, config, base, headers, api, open, requests, slow: (ms: number) => { slowMs = ms },
     decisions, slowDecisions: (ms: number) => { decisionMs = ms } }
 }
 

@@ -1,7 +1,8 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { LiveTests } from './live-tests.ts'
 import { randomUUID, createHash } from 'node:crypto'
-import { resolve } from 'node:path'
+import { open, rm } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import * as pty from 'node-pty'
 import { WebSocket } from 'ws'
 import { z } from 'zod'
@@ -103,6 +104,7 @@ export class Session {
   closed = false
   ready?: string
   sessionDir?: string
+  readonly agentDir: string
   /** The conversation file the host has open, from its `session.bound` events. */
   sessionFile?: string
   /** When a host was last told to open some conversation and has not yet said which: no chat file may move then. */
@@ -136,6 +138,7 @@ export class Session {
       finished:(kind,text)=>this.onAttention?.finished(kind,text),held:()=>this.onAttention?.held()},config.attentionSettleMs)
     this.replay = new Replay(config.ringBufferSize)
     this.cwd = cwd
+    this.agentDir = config.agentDir
     this.workspace = workspace
     const bundle = resolve(import.meta.dirname,'../../app/src/main/assets/guest/sdk-host/host.bundle.mjs')
     const extra:string[]=['--extension',ideaExtension]
@@ -229,6 +232,18 @@ export class Session {
     const state = await this.request('session.snapshot',{messages})
     if(!messages)return {host:this.host,headSeq:this.replay.head,ready:this.ready,state}
     return {host:this.host,headSeq:this.replay.head,ready:this.ready,state,history:state.messages ?? []}
+  }
+  /**
+   * This chat as a file for the phone (openspec export-import-mac-chats D1). It has no name any more when it is
+   * returned, so nothing stays behind whatever happens to the reader. The host only writes inside the project or the
+   * sessions folder; no list of chats shows a hidden file that does not end in `.jsonl`.
+   */
+  async exportFile(format:'html'|'jsonl', themeName?:string) {
+    const outputPath = join(this.sessionDir??defaultSessionDir(this.agentDir),'.export-'+randomUUID())
+    try {
+      await this.request('session.export',{outputPath,format,...(themeName?{themeName}:{})},120000)
+      return await open(outputPath,'r')
+    } finally { await rm(outputPath,{force:true}) }
   }
   /** Opens [file] in this host, as the client's own `session.open` would. Waits for `host.ready` first. */
   async openFile(file:string, timeoutMs=30000) {

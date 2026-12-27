@@ -520,7 +520,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     for(const item of older){
       if(sessions.has(item.sessionId)||item.running||item.terminals||!item.sessionFile||item.idleMs<handoverQuietMs)continue
       const assistant=item.workspaceId===ASSISTANT
-      if(assistant?!resident||!!resident.session:others().length>=config.maxConcurrentSessions)continue
+      if(assistant?!resident?.mayMove:others().length>=config.maxConcurrentSessions)continue
       const path='/api/v1/sessions/'+encodeURIComponent(item.sessionId)+'/handover/'
       let begun:{sessionFile:string,workspaceId:string}
       try { begun=await previous!.call(path+'begin','POST',{}) } catch { continue }
@@ -569,6 +569,14 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const {id}=idSchema.parse(req.params)
     if(previous&&!sessions.has(id))return {run:null}
     return {run:await requireSession(id).tests.latest()}
+  })
+  app.get('/api/v1/sessions/:id/export',async (req,reply)=>{
+    const {id}=idSchema.parse(req.params)
+    const {format,theme}=z.object({format:z.enum(['html','jsonl']),theme:z.string().max(200).optional()}).parse(req.query)
+    if(previous&&!sessions.has(id))throw fail(409)
+    // Pi refuses to write a chat that has nothing in it yet.
+    const file=await requireSession(id).exportFile(format,theme).catch(()=>{throw fail(422)})
+    return reply.type('application/octet-stream').header('content-length',(await file.stat()).size).send(file.createReadStream())
   })
   app.delete('/api/v1/sessions/:id',async (req,reply)=>{
     const {id}=idSchema.parse(req.params)
