@@ -31,7 +31,7 @@ export type Build = {
   parts?: string[]
 }
 /** Finished work that is in no build yet. Not a build: an older script would take it for one that waits (D1). */
-export type Ready = { id: string, project: string, branch: string | null, commit: string, chat: BuildChat, at: number }
+export type Ready = { id: string, project: string, branch: string | null, commit: string, chat: BuildChat, at: number, /** Of work that the Mac found (openspec find-finished-work). */ title?: string }
 export type Shipped = { commit: string, branch: string | null, chat: BuildChat | null, at: number }
 export type Line = { v: 1, builds: Build[], shipped: Record<string, Shipped>, ready?: Ready[] }
 export type Missing = { id: string | null, branch: string | null, commit: string, chat: BuildChat | null, shipped: boolean }
@@ -164,9 +164,12 @@ export function markReady(agentDir: string, w: Where, now = Date.now()): Ready {
 }
 
 /** The owner sends ready work [ids] as one build to the end of the line. The first one's chat leads (D4). */
-export function send(agentDir: string, ids: string[], now = Date.now()): { build: Build, entries: Ready[] } {
+export function send(agentDir: string, ids: string[], now = Date.now(), found: Ready[] = []): { build: Build, entries: Ready[] } {
   return changeLine(agentDir, line => {
     drop(line, dead)
+    // Work that the Mac found is written down when it is sent.
+    const fresh = found.filter(f => ids.includes(f.id) && !line.ready?.some(r => r.id === f.id))
+    if (fresh.length) line.ready = [...line.ready ?? [], ...fresh]
     const listed = unsent(line.ready, line.builds), entries = ids.map(id => listed.find(r => r.id === id))
     const [lead] = entries
     if (!lead || entries.some(r => r?.project !== lead.project)) throw new Refused('Not all of it is ready any more.')

@@ -10,7 +10,7 @@ import { registerHandoff, worktreeRoot, preparedProjects, projectRecord, type Pr
 import { addLink, bindWorker, readLinks, startWorker } from './handoff-links.ts'
 import { ContinueHandoffs, listChanges, changesSchema } from './continue.ts'
 import { readPlan, readWork } from './plan-progress.ts'
-import { chatWork, specChats } from './spec-chats.ts'
+import { chatsOfWork, chatWork, specChats } from './spec-chats.ts'
 import { timingSafeEqual, randomUUID } from 'node:crypto'
 import { open, readdir, realpath, stat, readFile, writeFile, mkdir, rename } from 'node:fs/promises'
 import { constants } from 'node:fs'
@@ -297,6 +297,11 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       const sessionFile=await locateChat(config.agentDir,chat.file)
       return {sessionFile,workspaceId:await workspaceOf((await readHeader(sessionFile))?.header.cwd)}
     },
+    owners:async(groups,project)=>{
+      const prepared=(await preparedProjects(config)).filter(p=>p.id.startsWith('worktree:'+basename(project)+':')).map(p=>p.path)
+      const trees=groups.map(g=>g.cwd).filter(c=>c!==null)
+      return chatsOfWork(chatRoots,new Set([project,...code.aliases(project),...prepared,...trees]),groups)
+    },
     busy:async()=>new Set([...[...sessions.values()].filter(s=>!s.closed&&s.running).map(s=>s.sessionFile),
       ...((previous?await previous.list():null)??[]).filter(s=>s.running).map(s=>s.sessionFile)].map(f=>chatId(f)).filter(id=>id!==undefined)),
     send:async(chat,message)=>{
@@ -354,10 +359,10 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
         again=false
         if(!watchers.size)return
         // The agent has its own field: an app from before it would take an item for a Pi chat and try to open it.
-        const items=await attentionItems(), agent=ownAgent.summary(), builds=buildLine.items, ready=buildLine.ready, body=JSON.stringify([items,agent,builds,ready])
+        const items=await attentionItems(), agent=ownAgent.summary(), builds=buildLine.items, {ready,making,last}=buildLine, body=JSON.stringify([items,agent,builds,ready,making,last])
         if(body===sent)continue
         sent=body
-        const line=JSON.stringify({kind:'attention',now:Date.now(),items,agent,builds,ready})
+        const line=JSON.stringify({kind:'attention',now:Date.now(),items,agent,builds,ready,making,last})
         for(const socket of watchers)if(socket.readyState===socket.OPEN)socket.send(line)
       } while(again)
     } catch { sent='' } finally { telling=false }
@@ -374,6 +379,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   let stamp='', ticks=0
   const attentionTimer=setInterval(()=>{
     if(!watchers.size)return
+    // Looking through Git takes longer, so it is done beside the list and shows with the next one.
+    void buildLine.look().catch(e=>console.warn('finding work:',(e as Error).message.slice(0,200)))
     void buildLine.refresh().then(news=>{ if(news)void tell() }).catch(e=>console.warn('builds:',(e as Error).message.slice(0,200)))
     const now=attentionStamp(config.agentDir)
     if(now!==stamp||(previous&&++ticks%5===0)){stamp=now;void tell()}
@@ -438,7 +445,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const items=await attentionItems()
     await buildLine.refresh().catch(()=>{})
     if(socket.readyState!==socket.OPEN)return
-    socket.send(JSON.stringify({kind:'attention',now:Date.now(),items,agent:ownAgent.summary(),builds:buildLine.items,ready:buildLine.ready}))
+    socket.send(JSON.stringify({kind:'attention',now:Date.now(),items,agent:ownAgent.summary(),builds:buildLine.items,ready:buildLine.ready,making:buildLine.making,last:buildLine.last}))
     // What this one has may differ from what the others were last sent, so compare afresh.
     watchers.add(socket); sent=''; void tell()
   })

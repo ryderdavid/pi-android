@@ -17,7 +17,7 @@ type Work={changes:string[],issues:string[],
   /** Issues it claimed. [unnamed]: it claimed some through a variable, so only the output names them. */
   claimed?:string[],unnamed?:boolean}
 type Known={offset:number,cwd:string|null,startedAt:number,held:Map<string,number>,name:string|null,firstMessage:string|null,
-  changes:Map<string,number>,claims:Map<string,{ids:string[],at:number}>,pending:Map<string,Work&{at:number}>}
+  changes:Map<string,number>,/** How often it worked on each change. */ times:Map<string,number>,claims:Map<string,{ids:string[],at:number}>,pending:Map<string,Work&{at:number}>}
 
 const PER_CHANGE=8
 const CHANGE=/openspec\/changes\/(?!archive\b)([A-Za-z0-9][A-Za-z0-9._-]*)/g
@@ -79,7 +79,10 @@ function take(k:Known,text:string){
     if(!work)return
     k.pending.delete(m.toolCallId)
     if(m.isError)return
-    for(const c of work.changes)k.changes.set(c,Math.max(k.changes.get(c)??0,work.at))
+    for(const c of work.changes){
+      k.changes.set(c,Math.max(k.changes.get(c)??0,work.at))
+      k.times.set(c,(k.times.get(c)??0)+1)
+    }
     const printed=work.unnamed?[...(Array.isArray(m.content)?m.content:[]).map((c:any)=>c?.text??'').join('\n').matchAll(UPDATED)].map(x=>x[1]):[]
     const issues=unique([...work.issues,...printed])
     if(issues.length)k.claims.set(issues.join(' '),{ids:issues,at:work.at})
@@ -96,7 +99,7 @@ function take(k:Known,text:string){
 
 async function follow(file:string,size:number,wanted:(cwd:string)=>boolean):Promise<Known|undefined>{
   let k=known.get(file)
-  if(!k||size<k.offset)known.set(file,k={offset:0,cwd:null,startedAt:0,held:new Map(),name:null,firstMessage:null,changes:new Map(),claims:new Map(),pending:new Map()})
+  if(!k||size<k.offset)known.set(file,k={offset:0,cwd:null,startedAt:0,held:new Map(),name:null,firstMessage:null,changes:new Map(),times:new Map(),claims:new Map(),pending:new Map()})
   if(k.cwd!==null&&!wanted(k.cwd))return undefined
   if(size===k.offset)return k
   let parts:Buffer[]=[]
@@ -215,5 +218,23 @@ export async function chatWork(roots:string[],projects:WorkProject[]):Promise<Re
       if(shown||issue)out[c.file]={change:shown,issue:issue&&{id:issue.id,title:issue.title}}
     }
   }))
+  return out
+}
+
+/** The chat that worked most on each of [groups], not the last one that touched it in passing, by key; for a branch first one in its worktree (openspec find-finished-work D4). */
+export async function chatsOfWork(roots:string[],folders:Set<string>,groups:{key:string,changes:string[],issues:string[],cwd:string|null}[]){
+  const all=await queued(()=>readChats(roots,folders)), out=new Map<string,{file:string,name:string|null}>()
+  for(const g of groups){
+    let best:{c:Chat,here:boolean,much:number,at:number}|undefined
+    for(const c of all){
+      const here=!!g.cwd&&c.k.cwd===g.cwd
+      const claims=[...c.k.claims.values()].filter(x=>x.ids.some(i=>g.issues.includes(i)))
+      const much=g.changes.reduce((n,name)=>n+(c.k.times.get(name)??0),0)+claims.length, at=c.activeAt
+      if(!here&&!much)continue
+      if(best&&(Number(here)-Number(best.here)||much-best.much||at-best.at)<=0)continue
+      best={c,here,much,at}
+    }
+    if(best)out.set(g.key,{file:best.c.file,name:best.c.k.name})
+  }
   return out
 }
