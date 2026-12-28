@@ -13,7 +13,12 @@ import app.pi.host.HostException
 import app.pi.i18n.tr
 import app.pi.remote.StudioHttpException
 import app.pi.remote.StudioWatch
+import app.pi.studio.chat.StudioUploadTarget
+import app.pi.studio.chat.StudioUploads
+import app.pi.ui.StagedFile
 import app.pi.ui.a2ui.A2uiLink
+import app.pi.ui.chat.formatAttachmentSize
+import app.pi.ui.chat.inferImageMime
 import app.pi.ui.a2ui.A2uiSessionStore
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +45,8 @@ import kotlinx.serialization.json.longOrNull
 internal object AgentStore {
     private const val PREFS = "pi_studio_agent.v1"
     private const val RETRY_MS = 5_000L
+    /** The Mac takes no more with one message. */
+    const val MAX_FILES = 20
     /** The name by which the Mac knows the agent that is a Pi session. */
     private const val PI = "assistant"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -89,7 +96,7 @@ internal object AgentStore {
         val other = next?.host != api?.host
         api = next
         if (next == null || other) {
-            closeWatch()
+            closeWatch(); unstage()
             computer?.close(); computer = null; crew = AgentCrew()
             summary = null; view = null; history = AgentHistory(); writing = ""; page = null; heard = next != null; cloud = null; modelFailed = false; missed = null
             if (next != null) restore()
@@ -214,6 +221,7 @@ internal object AgentStore {
             val done = attempt("clear") { link.agentClear(to) } != null
             // These arrived, and are deleted with the rest: they must not wait to be seen.
             if (done && to == whom) keep(outbox.filter { it.seq == null })
+            if (done) app?.let { AgentPreviews.forget(it) }
             onResult(done)
         }
     }
@@ -336,6 +344,25 @@ internal object AgentStore {
         }
     }
 
+    // -------------------------------------------------------------- files (openspec assistant-attachments)
+
+    private val stagedFiles = mutableStateOf<List<StagedFile>>(emptyList())
+    private val uploads = StudioUploads(scope, stagedFiles)
+    /** What goes with the next message, some of it still on its way to the Mac. */
+    val staged: List<StagedFile> get() = stagedFiles.value
+    /** Whether he takes files. */
+    val takesFiles: Boolean get() = view?.files ?: summary?.files ?: false
+    /** What Send would send now is complete. */
+    val ready: Boolean get() = AgentRules.ready(draft, draftFor != null, staged)
+
+    fun attach(name: String, length: Long?, open: () -> java.io.InputStream?) {
+        val link = api ?: return
+        if (staged.size < MAX_FILES) uploads.add(name, length, StudioUploadTarget(link), open)
+    }
+    fun retry(file: StagedFile) { file.uploadId?.let(uploads::retry) }
+    fun remove(files: List<StagedFile>) { stagedFiles.value = staged - files.toSet(); uploads.discard(files) }
+    private fun unstage() { if (staged.isNotEmpty()) remove(staged) }
+
     // -------------------------------------------------------------- writing
 
     /** The field that waited when the owner began to type this draft. A field that opens later is not what it was typed for. */
@@ -356,18 +383,22 @@ internal object AgentStore {
      * goes to that one or nowhere: it is no message for the conversation. Returns the message's name.
      */
     fun send(): String? {
-        if (draft.isBlank()) return null
-        val name = say(draft, cloud?.takeIf { id -> view?.model?.choices.orEmpty().any { it.id == id } }, draftFor)
+        if (!ready) return null
+        val going = if (AgentRules.takesFiles(draft, draftFor != null)) staged else emptyList()
+        val name = say(draft, cloud?.takeIf { id -> view?.model?.choices.orEmpty().any { it.id == id } }, draftFor,
+            going.mapNotNull { f -> f.stored?.let { AgentFile(it, f.displayName, formatAttachmentSize(f.sizeBytes), inferImageMime(null, f.displayName) != null) } })
+        // These belong to the conversation now.
+        uploads.sent(going); stagedFiles.value = staged - going.toSet()
         cloud = null
         edit("")
         return name
     }
     /** Sends [text] as the owner's message, such as an option picked on a card. */
-    fun say(text: String, model: String? = null, answers: String? = null): String? {
+    fun say(text: String, model: String? = null, answers: String? = null, files: List<AgentFile> = emptyList()): String? {
         val said = text.trim()
-        if (said.isEmpty()) return null
+        if (said.isEmpty() && files.isEmpty()) return null
         val name = UUID.randomUUID().toString()
-        keep(outbox + AgentOutgoing(name, said, System.currentTimeMillis(), model = model, answers = answers))
+        keep(outbox + AgentOutgoing(name, said, System.currentTimeMillis(), model = model, answers = answers, files = files))
         flush()
         return name
     }
@@ -391,7 +422,7 @@ internal object AgentStore {
             if (old) for (name in listOf("draft", "outbox")) { p.getString(name, null)?.let { if (!p.contains("$name.$id")) putString("$name.$id", it) }; remove(name) }
         }
         // Nothing of the one before may be looked at, answered or cleared as if it were his.
-        computer?.close(); computer = null; loadingOlder?.cancel()
+        computer?.close(); computer = null; loadingOlder?.cancel(); unstage()
         view = null; crew = AgentCrew(); history = AgentHistory(); writing = ""; page = null; pageFailed = false; answering = emptySet()
         if (summary?.id != id) summary = null
         whom = id
@@ -420,8 +451,10 @@ internal object AgentStore {
         sending = scope.launch {
             while (api === link) {
                 val next = outbox.firstOrNull { it.seq == null && !it.refused } ?: return@launch
+                // The next word from the Mac tries again. A daemon that does not know files would refuse them for good.
+                if (next.files.isNotEmpty() && !takesFiles) return@launch
                 try {
-                    val (seq, joined) = withContext(Dispatchers.IO) { link.agentSend(next.id, next.text, next.model, to, next.answers) }
+                    val (seq, joined) = withContext(Dispatchers.IO) { link.agentSend(next.id, next.text, next.model, to, next.answers, next.files.map { it.id }) }
                     if (joined) missed = next.model
                     keep(AgentRules.unsent(outbox.map { if (it.id == next.id) it.copy(seq = seq) else it }, history.messages, view?.over.orEmpty()))
                 } catch (e: Exception) {
@@ -450,7 +483,7 @@ internal object AgentStore {
     internal fun acceptedForTest(id: String, seq: Long) = keep(AgentRules.unsent(outbox.map { if (it.id == id) it.copy(seq = seq) else it }, history.messages, view?.over.orEmpty()))
 
     internal fun resetForTest(context: Context?) {
-        computer?.close(); computer = null
+        computer?.close(); computer = null; stagedFiles.value = emptyList()
         closeWatch(); api = null; app = context; viewers = 0; chats = 0; whom = ""
         summary = null; view = null; crew = AgentCrew(); history = AgentHistory(); outbox = emptyList(); draft = ""; draftFor = null; page = null; writing = ""; heard = true; answering = emptySet(); cloud = null; modelFailed = false; missed = null
     }

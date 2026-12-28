@@ -83,7 +83,9 @@ internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (A
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = if (message.mine) Alignment.End else Alignment.Start,
     ) {
+        val files = message.blocks.filter { it.kind == "file" && it.file.isNotEmpty() }
         message.blocks.forEachIndexed { index, block -> when (block.kind) {
+            "file" -> if (block === files.firstOrNull()) AgentFilesView(files.map(AgentFile::of))
             "text" -> if (message.mine) OwnerBubble(CardReport.shown(block.text)) else CompositionLocalProvider(LocalA2uiItemKey provides cardKey(message, index)) { AgentText(block.text, key = message.id.takeIf { onPi && !it.startsWith("said:") }) }
             "receipt" -> receiptOf(message, index, block)?.let { A2uiReceiptRow(it) }
             // What he wrote while working. The tools he used are his business (openspec share-composer-parts D7).
@@ -298,7 +300,9 @@ internal fun AgentTimeLine(at: Long) = Text(
 @Composable
 internal fun OutgoingMessage(item: AgentOutgoing, reachable: Boolean, onPi: Boolean = false, onDiscard: () -> Unit) {
     Column(Modifier.fillMaxWidth().testTag("agent-outgoing"), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OwnerBubble(CardReport.shown(item.text), Modifier.alpha(if (item.seq == null) 0.75f else 1f))
+        val waiting = Modifier.alpha(if (item.seq == null) 0.75f else 1f)
+        if (item.text.isNotBlank()) OwnerBubble(CardReport.shown(item.text), waiting)
+        if (item.files.isNotEmpty()) AgentFilesView(item.files, waiting)
         val state = when {
             item.refused && onPi -> tr("没有被接受。点按删除。", "Not sent: it wasn’t accepted. Tap to remove.")
             item.refused -> tr("Rakazo 没有接受。点按删除。", "Not sent: Rakazo didn’t accept it. Tap to remove.")

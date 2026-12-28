@@ -59,6 +59,8 @@ internal data class AgentBlock(
     val report: Boolean = false,
     /** He goes on with it himself, so only that it came back is said. */
     val quiet: Boolean = false,
+    /** What the owner attached: the Mac's name for it. [label] is its name, [detail] its size, [type] image or file (openspec assistant-attachments). */
+    val file: String = "",
     /** The owner's answer to a card, for a receipt. */
     val card: JsonObject? = null,
 ) {
@@ -109,7 +111,7 @@ internal data class AgentMessage(
 internal data class AgentSummary(
     val id: String = "", val name: String = "", val link: String = "", val mood: String = "", val preview: String = "",
     val at: Long = 0, val seq: Double = 0.0, val unread: Boolean = false, val artwork: String? = null, val attention: AgentWish? = null,
-    val engine: String = "",
+    val engine: String = "", val files: Boolean = false,
 ) { val onPi: Boolean get() = engine == "pi" }
 
 @Serializable
@@ -123,6 +125,8 @@ internal data class AgentView(
     val canClear: Boolean = false,
     /** Whether the Mac can show his screen (openspec agent-live-view). */
     val screen: Boolean = false,
+    /** Whether he takes files with a message (openspec assistant-attachments D4). */
+    val files: Boolean = false,
     /** The run that is using his screen, or was just now (openspec live-view-in-chat). */
     val driving: String? = null,
     /** Null when there is nothing to choose: an older Mac, or an account that does not think on the Mac. */
@@ -175,7 +179,14 @@ internal data class AgentOutgoing(
     val model: String? = null,
     /** The open field, by its message, that the owner typed this for. */
     val answers: String? = null,
+    /** What goes with it. It is on the Mac already. */
+    val files: List<AgentFile> = emptyList(),
 )
+
+/** One attached file. [id] is the Mac's name for it. */
+@Serializable internal data class AgentFile(val id: String, val name: String, val size: String, val image: Boolean) {
+    companion object { fun of(b: AgentBlock) = AgentFile(b.file, b.label, b.detail, b.type == "image") }
+}
 
 /** Where a file, a form or anything else the app cannot draw is named. */
 internal fun unsupportedLabel(block: AgentBlock): String {
