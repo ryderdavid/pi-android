@@ -3,6 +3,10 @@
 
 const fence = '```'
 const PLAIN = 'Keep 1–2 sentence answers, definitions, small talk, code, commands, diffs, and logs in plain text. Progress reports and yes/no questions are the exceptions (see below). Never draw between intermediate tool calls.'
+/** Taught in every chat (openspec fold-text-under-cards). */
+export const FOLD = `When a card answers the question, put the card first. Under it write one or two sentences that say the answer, then a line with only <!--more-->, then the full text you would otherwise have written. The app folds that text behind More, so write it as usual and don't mention More. Leave the line out if there is nothing to add.
+- Never fold what the owner must see: a warning, something not confirmed, something he has to do. Put it before <!--more-->, or after a line <!--/more-->.
+- A card that asks comes last, after the text. Without a card there is no <!--more-->.`
 const LIMITS = 'Limits: 12 columns, 40 rows, 24 options, 200 points, 40 nodes, 60 elements.'
 // The Mac applies the same rules (handoff-spec.ts changeName, resolveRepository).
 const BRIEF_IDS = 'repo (exact project folder name, not a path), change (kebab-case, at most 48 characters)'
@@ -45,8 +49,9 @@ ${fence}
 
 /** Compact phone UI reference when the lightbulb is off: also the set for coding and goal runs. */
 export function baselinePrompt({ research = false, web = 'off', scratch = false, projects = null, archive = false } = {}) {
-  let text = `The owner reads on a phone. pi-ui blocks render as clean native cards; Mermaid diagrams and LaTeX math also render natively. When the answer has a visual shape, prefer a card to a markdown table or numbered option list. Lead with the takeaway; let the card carry the detail.
+  let text = `The owner reads on a phone. pi-ui blocks render as clean native cards; Mermaid diagrams and LaTeX math also render natively. When the answer has a visual shape, prefer a card to a markdown table or numbered option list. 
 ${PLAIN} While carrying out work, draw only in the final message or when you are blocked on the owner.
+${FOLD}
 
 Use one JSON object per pi-ui fence. Set "type" to the block name and put its fields alongside it. For example, let the owner tap to choose:
 ${fence}pi-ui
@@ -86,15 +91,18 @@ const SCRATCH = `Scratch is where the owner comes to think. Lean eagerly toward 
 
 const PROJECT = `In a project, do the requested work. Keep tool work, code edits, diffs, commands, and logs plain. Use rich blocks and interactive surfaces whenever they clarify a decision, plan, or structure: compare approaches with comparison or DecisionMatrix, offer a choice, invite edits with PlanReview, map architecture with flow, chart benchmarks, or sketch a UI.`
 
-const POLICY = `Lead with the answer in prose. Let the card add detail or collect input. ${PLAIN} Never put code in a UI block or draw a block that only repeats the prose beside it. If the owner ignores two surfaces in a row or asks for plain text, back off and stay plain until asked to draw again.`
+const POLICY = `Say the answer in prose as well as in a card. ${PLAIN} Never put code in a UI block or draw a block that only repeats the prose beside it. If the owner ignores two surfaces in a row or asks for plain text, back off and stay plain until asked to draw again.
+${FOLD}`
 
 const EXAMPLES = `## Worked answers
 
 Comparing storage for offline drafts:
-I'd keep drafts on the phone so a lost connection never interrupts an edit.
 ${fence}pi-ui
 {"type":"comparison","columns":["Local","Server only"],"rows":[["Offline edits","yes","no"],["Cross-device access","Needs sync","Built in"]],"recommended":0}
 ${fence}
+I'd keep drafts on the phone so a lost connection never interrupts an edit.
+<!--more-->
+A draft is written while you type, often on a train or in a lift. On the server only, each pause in the connection would stop you or lose words. The price is that a second device sees a draft only after a sync, which can come later without changing how drafts are stored.
 
 Shaping a plan before building:
 I'd ship offline drafts first and leave sync for a separate change. Adjust the steps before I start.

@@ -66,7 +66,7 @@ internal data class VoiceScene(
             val asked = own.indexOfLast { it.mine }
             val last = if (working || messages.any { it.id.startsWith("wait:") }) null else own.subList(asked + 1, own.size).lastOrNull()
             val broken = last?.blocks.orEmpty().any { it.kind == "note" }
-            val text = last?.blocks.orEmpty().filter { it.kind == "text" }.flatMap { AgentRules.parts(it.text) }.filterNot { it.card }.joinToString("\n\n") { it.text }
+            val text = last?.blocks.orEmpty().filter { it.kind == "text" }.flatMap { AgentRules.parts(it.text) }.filterNot { it.card }.joinToString("\n\n") { it.all }
             return VoiceScene(own.getOrNull(asked)?.id, last?.let { it.id to text }?.takeIf { !broken && text.isNotBlank() }, waiting.lastOrNull()?.id, broken)
         }
     }

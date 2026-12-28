@@ -1,6 +1,7 @@
 package app.pi.studio.agent
 
 import app.pi.i18n.tr
+import app.pi.ui.render.FoldedText
 
 /** What the character does. [wire] is the pose's name in the artwork's rules. */
 internal enum class AgentPose(val wire: String) {
@@ -113,15 +114,22 @@ internal object AgentRules {
     }
 
     /** A stretch of a reply: his words, or one card, which is drawn at full width outside the bubble. */
-    data class Part(val card: Boolean, val text: String)
+    data class Part(val card: Boolean, val text: String, /** What More opens under [text]. */ val full: String? = null, /** A card stands before these words. */ val under: Boolean = false) {
+        /** All of the words, folded or not. */
+        val all: String get() = listOfNotNull(text.takeIf { it.isNotBlank() }, full).joinToString("\n\n")
+    }
 
     private val OPEN = Regex(""" {0,3}(`{3,}|~{3,})\s*(pi-ui|a2ui|mermaid)\s*""", RegexOption.IGNORE_CASE)
 
     /** Splits a reply at its cards. A card whose end is missing runs to the end of the text. */
-    fun parts(text: String): List<Part> {
+    fun parts(text: String, writing: Boolean = false): List<Part> {
         val out = ArrayList<Part>()
         val words = StringBuilder()
-        fun flush() { if (words.isNotBlank()) out += Part(false, words.toString().trim('\n')); words.clear() }
+        fun flush() { 
+            val under = out.any { it.card }
+            if (words.isNotBlank()) for (p in FoldedText.parts(words.toString().trim('\n'), writing, under)) if (p.text.isNotBlank() || p.full != null) out += Part(false, p.text, p.full, under)
+            words.clear()
+        }
         val lines = text.split('\n')
         var i = 0
         while (i < lines.size) {

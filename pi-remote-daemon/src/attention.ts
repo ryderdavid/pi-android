@@ -46,7 +46,7 @@ export function judgeReply(text:string):{kind:'answer'|'done',text:string}{
       for(const m of body.matchAll(/"event"\s*:\s*\{\s*"name"\s*:\s*"([^"]+)"/g))if(!OFFERS.has(m[1]))card=true
     }
     return '\n'
-  }).split('\n').map(l=>l.replace(/^\s*(?:#{1,6}|>|[-*+]|\d+\.)\s+/,'').replace(/[*_`]+/g,'').trim()).filter(Boolean)
+  }).replace(/<!--[\s\S]*?(?:-->|$)/g,'').split('\n').map(l=>l.replace(/^\s*(?:#{1,6}|>|[-*+]|\d+\.)\s+/,'').replace(/[*_`]+/g,'').trim()).filter(Boolean)
   const last=prose.at(-1)??''
   const asks=/[?？]["'”’)\]]*$/.test(last)
   return {kind:card||asks?'answer':'done',text:clip(asks?last:question||prose[0])}
