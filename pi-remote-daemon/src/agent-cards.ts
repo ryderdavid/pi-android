@@ -109,6 +109,30 @@ function rebalance(s:string){
 const parsed=(s:string|null)=>{ try { return s===null?null:JSON.parse(s) } catch { return null } }
 /** What the card cannot do without. Without them it would be drawn with nothing to tap. */
 const WIRED:Record<string,Record<string,string>>={MailReview:{act:'mail.act'}}
+/** The actions of his own cards, each a property of the card itself (PiChatCatalog.kt; a test compares them). */
+export const CARD_ACTIONS:Record<string,string[]>={Places:['places.plan'],DayOut:['day.use','day.swap'],Trip:['trip.fix'],MailReview:['mail.act'],Waiting:['waiting.act'],Watch:['watch.start','watch.decline','watch.stop'],Deadline:['deadline.prepare','deadline.lapse','deadline.remind'],BuyCheck:['buy.next','buy.skip'],Offers:['offers.reply','offers.hold'],FamilyWeek:['week.use'],Proof:['proof.check','proof.enough']}
+const keyOf=(event:string)=>event.slice(event.lastIndexOf('.')+1)
+/** Puts actions where the app looks for them. Models group them, such as day: {use, swap}, or keep the whole name, and the card then has no buttons. */
+function lift(part:any):boolean{
+  const known=CARD_ACTIONS[part?.component]
+  if(!known)return false
+  let moved=false
+  const place=(action:any,from:any,at:string)=>{
+    const name=action?.event?.name, key=known.includes(name)?keyOf(name):null
+    if(!key||(from===part&&at===key))return
+    // One that stands in its place already counts.
+    part[key]??=action; delete from[at]; moved=true
+  }
+  for(const [at,value] of Object.entries(part)){
+    if(!value||typeof value!=='object'||Array.isArray(value))continue
+    if((value as any).event)place(value,part,at)
+    else {
+      for(const [inner,action] of Object.entries(value))place(action,value,inner)
+      if(!Object.keys(value).length)delete part[at]
+    }
+  }
+  return moved
+}
 /** His reply with its cards made drawable, if only their brackets, their last line or known actions are missing. */
 export function mendCards(text:string):string{ return mendSurfaces(splitTables(text)) }
 /** The app draws this many rows of a table and leaves out the rest without a word (GenUiParser.kt). */
@@ -130,6 +154,7 @@ function mendSurfaces(text:string):string{
     const parts=card?.createSurface?.components
     if(!Array.isArray(parts))return whole
     let wired=false
+    for(const part of parts)if(lift(part))wired=true
     for(const part of parts)for(const [prop,name] of Object.entries(WIRED[part?.component]??{}))if(!part[prop]?.event?.name){ part[prop]={event:{name,context:{}}}; wired=true }
     return sound&&!wired&&end.startsWith('\n')?whole:'```a2ui\n'+JSON.stringify(card)+'\n```'
   })

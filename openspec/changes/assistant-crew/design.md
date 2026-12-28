@@ -39,7 +39,7 @@ The last message of a turn that the assistant began is the report. It is written
 
 A turn that the owner began in the side conversation stays there. The specialist has `report_back` for what the assistant should know, and an answer to a question of the specialist is reported like the work it belongs to.
 
-A message that ends in a question is "needs you". Then the owner is told.
+A message that ends in a question is "needs you". Then the owner is told. So is one with a choice in it. The assistant's everyday cards, such as a plan for a day, only offer something: with them the work is finished. Actions that a model put into a group or under their whole name are moved to where the app looks for them, else the card has no buttons.
 
 ### D6. Who gets it
 For each message of the owner a decision model (`openrouter/~typesafe/jev-latest`, as in `auto-idea-mode`) chooses among the roles, "an open side conversation" and "the assistant himself". It sees the message, the end of the last reply and the titles of open side conversations. Its answer is a note to the assistant that the owner does not see. Less sure than 0.6, later than 800 ms, or no such model: no note.

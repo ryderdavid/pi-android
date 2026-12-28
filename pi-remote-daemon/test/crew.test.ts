@@ -1,7 +1,8 @@
 // Work handed to a specialist and what comes back (openspec assistant-crew): the daemon's own routes, real SDK hosts and
 // a scripted model. The crew here is made up.
 import assert from 'node:assert/strict'
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -9,7 +10,7 @@ import { test } from 'node:test'
 import { WebSocket } from 'ws'
 import { readRoster } from '../src/crew-roster.ts'
 import { suggest } from '../src/crew-router.ts'
-import { days } from '../src/crew.ts'
+import { asksOwner, Crew, days } from '../src/crew.ts'
 import { studio } from './studio-harness.ts'
 
 const TIMES={pauses:[0,50,50],steadyMs:60_000,readyMs:15_000,lockMs:100,ackMs:2000}
@@ -223,6 +224,38 @@ test('artwork by name, and nothing else by that way',async t=>{
   const art=(await s.l.api('agent/artwork?who=maple')).json
   assert.equal(art.cell.width,10); assert.equal((await s.l.api('agent/artwork')).status,404)
   for(const who of ['..','../maple','maple/..','Maple'])assert.equal((await s.l.api('agent/artwork?who='+encodeURIComponent(who))).status,400)
+})
+
+const dayOut=(more:object={})=>'```a2ui\n'+JSON.stringify({version:'1.0',createSurface:{surfaceId:'d1',catalogId:'pi.chat/v1',components:[{id:'root',component:'DayOut',title:'Saturday',stops:{'@path':'/stops'},...more}],dataModel:{stops:[{id:'a',name:'Garden',from:'09:00'}]}}})+'\n```'
+const act=(name:string)=>({event:{name,context:{}}})
+
+test('a report that offers something is finished, one that asks waits, and an old wrong mark is put right',async t=>{
+  const plan='**Saturday, at the garden.** I would go early.\n\n'+dayOut({day:{use:act('day.use'),swap:act('day.swap')}})+'\n\nCheck the gate first.'
+  assert.equal(asksOwner(plan),false); assert.equal(asksOwner(plan+'\n\nShall I look at Sunday as well?'),true)
+  assert.equal(asksOwner('Two fit.\n\n```pi-ui\n{"type":"choice","title":"Which bed?","options":[{"label":"North"}]}\n```'),true)
+  assert.equal(asksOwner('```a2ui\n{broken\n```'),false)
+  // What an earlier version marked wrongly, and one that really asks.
+  const dir=await mkdtemp(join(tmpdir(),'crew-old-')); t.after(()=>rm(dir,{recursive:true,force:true}))
+  await mkdir(join(dir,'assistant')); const old=[]
+  for(const [id,said] of [['cr-000001',plan],['cr-000002','Which bed do you mean?']]){
+    await writeFile(join(dir,id+'.jsonl'),'{"type":"session"}\n'+JSON.stringify({type:'message',message:{role:'assistant',content:[{type:'text',text:said}]}})+'\n')
+    old.push({id,who:'maple',title:'T',goal:'G',at:1,changed:1,state:'needs_owner',file:join(dir,id+'.jsonl')})
+  }
+  await writeFile(join(dir,'assistant','crew.json'),JSON.stringify(old))
+  const crew=new Crew({agentDir:dir,desk:dir,name:'A',needs:['computer']},{changed(){},artwork:()=>null,elsewhere:async()=>[]} as any)
+  await crew.tell(); crew.close()
+  assert.deepEqual(crew.records().map(r=>r.state),['finished','needs_owner'])
+  const s=await lab(t,{crewTimes:{graceMs:300}})
+  s.his.push(s.start(),{text:'Asked.'}); s.theirs.push({text:plan})
+  await s.says('A plan for Saturday?')
+  const v=await s.shown('I would go early')
+  assert.equal((await s.threads())[0].state,'finished')
+  assert.equal((await s.l.api('agent')).json.agent.attention.kind,'done')
+  // In his chat and in the side conversation the buttons are where the app looks for them.
+  for(const view of [v,await s.side((await s.threads())[0].id)]){
+    const root=JSON.parse(/```a2ui\n(.*)\n```/.exec(s.texts(view).find((x:string)=>x.includes('a2ui')))![1]).createSurface.components[0]
+    assert.deepEqual([root.use.event.name,root.swap.event.name,root.day],['day.use','day.swap',undefined])
+  }
 })
 
 test('the coming days have their right weekdays, also over the turn of the year',()=>{

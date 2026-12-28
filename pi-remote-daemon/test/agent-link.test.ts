@@ -12,7 +12,7 @@ import { buildServer } from '../src/server.ts'
 import { readArtwork, readSettings, readToken, writeSettings, writeToken } from '../src/agent-config.ts'
 import { interruptionHours, rakazoSignIn } from '../src/rakazo.ts'
 import { AGENT_COMPONENTS } from '../src/a2ui-catalog.ts'
-import { CARDS_VERSION, cardsSection, mendCards, readAnswer, withCards } from '../src/agent-cards.ts'
+import { CARD_ACTIONS, CARDS_VERSION, cardsSection, mendCards, readAnswer, withCards } from '../src/agent-cards.ts'
 import { FakeRakazo, PASSWORD, TOKEN } from './fixtures/fake-rakazo.ts'
 
 /** A daemon connected to the fake Rakazo, and a phone on its live socket. */
@@ -776,4 +776,19 @@ test('a table with more rows than the app draws becomes several, and nothing is 
   assert.deepEqual(cards.flatMap(c=>c.rows.map((r:string[])=>r[0])),Array.from({length:53},(_,i)=>'r'+i))
   assert.match(out,/^Before\.\n\n```[\s\S]*```\n\nAfter\.$/)
   for(const odd of ['```pi-ui\n{broken\n```','```pi-ui\n{"type":"steps","items":[]}\n```'])assert.equal(mendCards(odd),odd)
+})
+
+test('the actions of his cards are those that the app knows, and are put where it looks for them',async()=>{
+  const catalog=await readFile(new URL('../../protocol/src/main/kotlin/app/pi/protocol/a2ui/PiChatCatalog.kt',import.meta.url),'utf8')
+  for(const [name,actions] of Object.entries(CARD_ACTIONS))assert.deepEqual([...new RegExp(`Spec\\("${name}"[^\\n]*?actions = listOf\\(([^)]*)`).exec(catalog)![1].matchAll(/"([\w.]+)"/g)].map(m=>m[1]),actions,name)
+  const act=(name:string,context={})=>({event:{name,context}})
+  const card=(root:object)=>'```a2ui\n'+JSON.stringify({version:'1.0',createSurface:{surfaceId:'x',catalogId:'pi.chat/v1',components:[{id:'root',...root}]}})+'\n```'
+  const mended=(root:object)=>{ const {id:_id,...rest}=JSON.parse(mendCards(card(root)).split('\n')[1]).createSurface.components[0]; return rest }
+  assert.deepEqual(mended({component:'DayOut',title:'T',day:{use:act('day.use'),swap:act('day.swap',{a:1})}}),{component:'DayOut',title:'T',use:act('day.use'),swap:act('day.swap',{a:1})})
+  // The whole name as the key, a group with something else in it, and an action that is there already.
+  assert.deepEqual(mended({component:'Trip','trip.fix':act('trip.fix')}),{component:'Trip',fix:act('trip.fix')})
+  assert.deepEqual(mended({component:'Watch',watch:{start:act('watch.start'),note:'x'}}),{component:'Watch',watch:{note:'x'},start:act('watch.start')})
+  assert.deepEqual(mended({component:'DayOut',use:act('day.use',{mine:1}),day:{use:act('day.use')}}),{component:'DayOut',use:act('day.use',{mine:1})})
+  // What is right, unknown or of another kind stays word for word.
+  for(const root of [{component:'DayOut',use:act('day.use')},{component:'DayOut',day:{use:act('mail.act')}},{component:'Column',go:{use:act('day.use')}}])assert.equal(mendCards(card(root)),card(root))
 })
