@@ -125,7 +125,7 @@ private fun copiedPicture(context: Context): Uri? {
 }
 
 /** The file as it is. Only a picture in a format no model reads, such as HEIC, is turned into one that they do. */
-private suspend fun attach(context: Context, uri: Uri) {
+internal suspend fun attach(context: Context, uri: Uri) {
     val resolver = context.contentResolver
     val (name, size) = withContext(Dispatchers.IO) { displayNameOf(context, uri) to sizeOf(context, uri) }
     val mime = inferImageMime(resolver.getType(uri), name)

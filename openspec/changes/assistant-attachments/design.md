@@ -17,6 +17,7 @@ So the inbox that survives a crash stays small, and a message that is handed ove
 ### D3. `pi-computer` brings them to him
 - **Pictures**: on `input` the package adds PNG, JPEG, GIF and WebP files of the message as images, up to 20 MB each. Pi shrinks them to what the model takes.
 - **Files**: before a tool of his runs whose input names an attachment, the file is copied to the same path in his computer. It is his to change; an existing copy is not replaced. This also works after a restart or when his computer was built anew.
+- **A specialist of the crew** works in the same computer. When the assistant hands him a file by its path, it is copied before the work begins.
 - **Only what the owner sent here**: the id must be in a message of the owner in this conversation. Other uploads, such as those for coding chats, stay out. No link is followed.
 - If the copy fails, the tool does not run and he is told why.
 

@@ -223,4 +223,15 @@ class AgentRulesTest {
         assertTrue(AgentRules.stoppable(view)); assertTrue(AgentRules.stoppable(view.copy(mood = "working", engine = "")))
         assertEquals(false, AgentRules.stoppable(view.copy(mood = "idle"))); assertEquals(false, AgentRules.stoppable(view.copy(engine = "")))
     }
+
+    @Test fun `files hold Send until they have arrived, and stay out of fields and commands`() {
+        val there = app.pi.ui.StagedFile("/x", "a.pdf", 1, stored = "id"); val coming = there.copy(stored = null, transfer = app.pi.ui.StagedFile.Transfer.Sending(0.5f))
+        val failed = coming.copy(transfer = app.pi.ui.StagedFile.Transfer.Failed(app.pi.ui.StagedFile.Reason.Connection))
+        assertTrue("a file needs no words", AgentRules.ready("", false, listOf(there)))
+        assertFalse(AgentRules.ready("Look", false, listOf(there, coming))); assertFalse(AgentRules.ready("Look", false, listOf(failed)))
+        assertFalse(AgentRules.ready("", false, emptyList())); assertTrue(AgentRules.ready("Look", false, emptyList()))
+        // The words go alone.
+        assertTrue(AgentRules.ready("Main St", true, listOf(coming))); assertFalse(AgentRules.ready("", true, listOf(there)))
+        for (command in listOf("/wallet", " !ls")) { assertFalse(AgentRules.takesFiles(command, false)); assertTrue(AgentRules.ready(command, false, listOf(coming))) }
+    }
 }
