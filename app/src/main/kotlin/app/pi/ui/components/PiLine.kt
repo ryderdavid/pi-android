@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import app.pi.ui.theme.PiTheme
 
 /** A place in a line of things that go out one after another (openspec show-builds-in-line). */
-enum class PiStopState { Now, Waiting, Broken }
+enum class PiStopState { Now, Waiting, Broken, /** On its way in: it is still taking in what is ahead. */ Joining }
 
 private val STOP = 26.dp
 private val SMALL = 11.dp
@@ -31,7 +31,7 @@ private val STROKE = 1.5.dp
 
 @Composable
 private fun stopColor(state: PiStopState): Color = when (state) {
-    PiStopState.Now -> PiTheme.palette.accent
+    PiStopState.Now, PiStopState.Joining -> PiTheme.palette.accent
     PiStopState.Waiting -> PiTheme.palette.dim
     PiStopState.Broken -> PiTheme.palette.warning
 }
@@ -40,9 +40,20 @@ private fun stopColor(state: PiStopState): Color = when (state) {
 @Composable
 fun PiLineStop(state: PiStopState, number: Int, modifier: Modifier = Modifier) {
     val color = stopColor(state)
-    Box(modifier.size(STOP).border(if (state == PiStopState.Now) STROKE * 2 else STROKE, color, CircleShape), contentAlignment = Alignment.Center) {
+    val ring = when (state) {
+        PiStopState.Joining -> Modifier.drawBehind {
+            val stroke = STROKE.toPx()
+            val r = size.minDimension / 2 - stroke / 2
+            // Ten dashes, so that the last meets the first.
+            val dash = (2 * Math.PI * r / 20).toFloat()
+            drawCircle(color, r, style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))))
+        }
+        PiStopState.Now -> Modifier.border(STROKE * 2, color, CircleShape)
+        else -> Modifier.border(STROKE, color, CircleShape)
+    }
+    Box(modifier.size(STOP).then(ring), contentAlignment = Alignment.Center) {
         if (state == PiStopState.Now) Box(Modifier.size(8.dp).background(color, CircleShape))
-        else Text("$number", style = PiType.monoSmall, color = if (state == PiStopState.Broken) color else PiTheme.palette.muted, maxLines = 1, softWrap = false)
+        else Text("$number", style = PiType.monoSmall, color = if (state == PiStopState.Broken || state == PiStopState.Joining) color else PiTheme.palette.muted, maxLines = 1, softWrap = false)
     }
 }
 

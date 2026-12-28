@@ -87,6 +87,19 @@ class BuildsLiveTest {
             assertEquals("asked once", 1, vm.state.value.transcript.count { it is UserMessage && it.text.contains("Ask this chat to add it") })
             shot("chat")
 
+            // Ready work, ticked and sent as one build (openspec send-ready-builds).
+            drawer()
+            until("two are ready") { compose.onAllNodesWithTag(BuildTags.TICK).fetchSemanticsNodes().size == 2 }
+            compose.onAllNodesWithTag(BuildTags.TICK)[0].performClick(); compose.onAllNodesWithTag(BuildTags.TICK)[1].performClick()
+            shot("ticked")
+            compose.onNodeWithTag(BuildTags.SEND).performClick()
+            until("it is in line") { StudioBuilds.line.size == 4 && StudioBuilds.ready.isEmpty() }
+            assertEquals("Files for the assistant, Quotes in the box", StudioBuilds.line.last().name)
+            until("the card shows it") { !there(BuildTags.TICK) }
+            shot("sent")
+            inCard("Files for the assistant, Quotes in the box").performClick()
+            until("the leading chat has the message") { vm.state.value.transcript.any { it is UserMessage && it.text.contains("It is not a yes to install") } }
+
             drawer()
             lab("merge")
             until("the warning goes") { says("Contains the build ahead") }

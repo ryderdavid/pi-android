@@ -129,6 +129,11 @@ class StudioApi internal constructor(
         execute(request("api","v1","builds",id,"ask").post("{}".toRequestBody("application/json".toMediaType())),
             http.newBuilder().readTimeout(75, TimeUnit.SECONDS).build())
     }
+    /** Sends finished work [ids] as one build to the end of the line (openspec send-ready-builds). 409: not all of it is ready any more. */
+    fun sendBuilds(ids: List<String>) {
+        execute(request("api","v1","builds","send").post(buildJsonObject { put("ready", JsonArray(ids.map(::JsonPrimitive))) }.toString()
+            .toRequestBody("application/json".toMediaType())), http.newBuilder().readTimeout(75, TimeUnit.SECONDS).build())
+    }
     internal fun attentionSocket() = request("ws","v1","attention").build()
     // ---- the owner's agent (openspec add-agent-chat). Every call is a 404 from a daemon without it.
     internal fun agentSocket() = request("ws","v1","agent").build()

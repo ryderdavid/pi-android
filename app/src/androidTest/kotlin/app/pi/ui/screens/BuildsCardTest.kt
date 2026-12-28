@@ -33,6 +33,7 @@ import app.pi.studio.builds.Build
 import app.pi.studio.builds.BuildChat
 import app.pi.studio.builds.BuildState
 import app.pi.studio.builds.MissingBuild
+import app.pi.studio.builds.ReadyWork
 import app.pi.ui.theme.PiTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -71,6 +72,77 @@ class BuildsCardTest {
             }
         }
     }
+    /** openspec send-ready-builds, board builds-ready b. */
+    private fun work(id: String, name: String, commits: Int = 0) = ReadyWork(id, "pi-android", name, commits, BuildChat("c-$id", "/s/2026_c-$id.jsonl", "repo:pi-android"))
+    private val files = work("f", "Files for the assistant")
+    private val quotes = work("q", "Block select and quotes")
+    private val spaces = work("s", "Spaces show inline in the timeline", commits = 1)
+
+    private fun showReady(line: List<Build>, dark: Boolean, width: Int = 412, fontScale: Float = 1f): MutableList<List<String>> {
+        builds = line; folded = false
+        val sent = mutableListOf<List<String>>()
+        rule.setContent {
+            var ticked by androidx.compose.runtime.remember { mutableStateOf(emptySet<String>()) }
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                PiTheme(dark = dark) {
+                    Column(Modifier.width(width.dp).background(MaterialTheme.colorScheme.background).padding(vertical = 12.dp).testTag("page")) {
+                        BuildsCard(builds, emptySet(), folded, { folded = !folded }, { _, chat -> opened += chat.id }, {}, listOf(files, quotes, spaces), ticked, asking,
+                            { id -> ticked = if (id in ticked) ticked - id else ticked + id }, { sent += it })
+                    }
+                }
+            }
+        }
+        return sent
+    }
+
+    @Test fun readyWorkIsTickedAndSentAsOne() {
+        val sent = showReady(listOf(follow, select), dark = false)
+        text("3, in no build yet").assertIsDisplayed()
+        text("Still has to be merged · 1 commit").assertIsDisplayed()
+        rule.onNodeWithTag(BuildTags.SEND).assertDoesNotExist()
+        val ticks = rule.onAllNodesWithTag(BuildTags.TICK)
+        ticks[0].performClick()
+        text("Build this one").assertIsDisplayed(); text("After the 2 in line").assertIsDisplayed()
+        ticks[1].performClick()
+        text("As one build, after the 2 in line").assertIsDisplayed()
+        picture("ready-light")
+        rule.onNodeWithText("Build these 2").performClick()
+        rule.runOnIdle { assertEquals(listOf(listOf("f", "q")), sent); assertEquals(emptyList<String>(), opened); asking = setOf("f", "q") }
+        text("Sending…").assertIsDisplayed(); rule.onNodeWithTag(BuildTags.SEND).assertIsNotEnabled()
+        text("Spaces show inline in the timeline").performClick()
+        rule.runOnIdle { assertEquals(listOf("c-s"), opened) }
+
+        // In line and taking in what is ahead: no warning. Its chat stops without it: the warning is there.
+        val joined = build("4", BuildState.Working, "Files for the assistant, Block select and quotes", "release/both", "Following another copy").copy(merging = true)
+        rule.runOnIdle { asking = emptySet(); builds = listOf(follow, select, joined) }
+        text("Merging the builds ahead · release/both").assertIsDisplayed()
+        rule.onNodeWithTag(BuildTags.LACKS, useUnmergedTree = true).assertDoesNotExist()
+        picture("ready-merging")
+        rule.runOnIdle { builds = listOf(follow, select, joined.copy(merging = false)) }
+        rule.onNodeWithTag(BuildTags.LACKS, useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag(BuildTags.ASK).assertHasClickAction()
+    }
+
+    @Test fun readyWorkAloneAndFolded() {
+        showReady(emptyList(), dark = true)
+        rule.onAllNodesWithTag(BuildTags.TICK)[0].performClick()
+        text("Right away").assertIsDisplayed()
+        picture("ready-alone")
+        rule.onNodeWithTag(BuildTags.HEADER).performClick()
+        rule.waitForIdle()
+        text("3 ready").assertIsDisplayed()
+        rule.runOnIdle { builds = listOf(follow) }
+        rule.onNodeWithTag(BuildTags.MINI, useUnmergedTree = true).assertIsDisplayed()
+        picture("ready-folded")
+    }
+
+    @Test fun readyWorkOnANarrowScreenWithLargeText() {
+        showReady(listOf(follow), dark = false, width = 340, fontScale = 1.3f)
+        rule.onAllNodesWithTag(BuildTags.TICK)[0].performClick(); rule.onAllNodesWithTag(BuildTags.TICK)[1].performClick()
+        text("Build these 2").assertIsDisplayed()
+        picture("ready-narrow")
+    }
+
     private fun rows() = rule.onAllNodesWithTag(BuildTags.ROW, useUnmergedTree = true)
     private fun text(text: String) = rule.onNodeWithText(text, useUnmergedTree = true)
 
@@ -81,7 +153,7 @@ class BuildsCardTest {
         assertEquals(tops.sorted(), tops)
         text("4 min").assertIsDisplayed()
         text("Building · follow-other-copy").assertIsDisplayed()
-        text("Ready, needs your yes · block-select-and-quotes").assertIsDisplayed()
+        text("Waiting to build · block-select-and-quotes").assertIsDisplayed()
         text("Still being worked on · assistant-crew").assertIsDisplayed()
         text("2").assertIsDisplayed()
         assertTrue(text("Contains the build ahead").getBoundsInRoot().top > tops[1])
