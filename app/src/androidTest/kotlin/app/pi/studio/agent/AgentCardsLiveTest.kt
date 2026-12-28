@@ -45,8 +45,9 @@ class AgentCardsLiveTest {
         mac.agentClear("assistant")
         until("an empty chat") { AgentStore.view?.link == "live" && AgentStore.history.messages.isEmpty() }
         scenario = ActivityScenario.launch(ComponentActivity::class.java)
-        scenario.onActivity { it.setContent { PiTheme(dark = true) { AgentScreen(PaddingValues(), covered = false, onOpenSessions = {}, onLeave = {}) } } }
+        draw()
     }
+    private fun draw(dark: Boolean = true) { scenario.onActivity { it.setContent { PiTheme(dark = dark) { AgentScreen(PaddingValues(), covered = false, onOpenSessions = {}, onLeave = {}) } } } }
     @After fun close() {
         if (token == null) return
         scenario.close()
@@ -113,12 +114,80 @@ class AgentCardsLiveTest {
         key(4); until("the chat has it") { see("Back to the chat") == null && see("hello") != null }
     }
 
+    // ------------------------------------------------------------------ openspec made-things-gallery, with LAB_MADE
+
+    private fun hold(text: String) {
+        val at = Rect(); until(text) { see(text)?.also { it.getBoundsInScreen(at) } != null && at.height() > 8 }
+// While a dialog or the keyboard goes away, a press reaches nothing.
+        until("its menu") { see("Rename") != null || run("input swipe ${at.centerX()} ${at.centerY()} ${at.centerX()} ${at.centerY()} 900").let { Thread.sleep(900); see("Rename") != null } }
+    }
+    private fun madeThings() = app.pi.studio.made.MadeStore.items.orEmpty()
+    private fun openGallery() { press("Everything made for you"); until("the gallery") { see("Made for you") != null && see("Shopping list") != null } }
+    /** No tile on the screen shows only an icon any more. */
+    private fun pictured() = until("every picture is taken", 90) { app.pi.studio.made.MadePreviews.wanted.isEmpty() }
+
+    @Test fun everythingHeMadeIsInOnePlace() {
+        val context = instrumentation.targetContext
+        java.io.File(context.cacheDir, "made-things").deleteRecursively(); context.getSharedPreferences("made-things", 0).edit().clear().commit()
+        val mac = AgentStore.artworkSource()!!
+        openGallery(); shot("made-first"); pictured(); shot("made")
+        assertTrue("a question is not a thing", madeThings().none { it.title == "Which plan?" })
+        assertTrue("three words at most", madeThings().all { it.name.split(' ').size <= 3 })
+        assertEquals("its picture changed nothing", null, (AgentStore.let { kotlinx.coroutines.runBlocking { it.ask("spaceLoad", kotlinx.serialization.json.JsonObject(mapOf("id" to kotlinx.serialization.json.JsonPrimitive("shopping-0a1b")))) } } as kotlinx.serialization.json.JsonObject)["data"].let { (it as kotlinx.serialization.json.JsonObject)["opened"] })
+        press("Spaces"); until("only spaces") { see("Phone plans") == null && see("spaces, last changed first") != null }; shot("made-spaces")
+        press("Spaces"); press("Sort and group"); until("the menu") { see("Who made it") != null }; shot("made-sort"); press("Who made it"); until("by person") { see("Maple") != null }; shot("made-who")
+        press("Sort and group"); press("Date")
+        // Inside a report, not in its name.
+        press("Search"); until("the keyboard") { "mInputShown=true" in run("dumpsys input_method") }; run("input text bud"); until("found inside") { see("1 result") != null && see("Roses in winter") != null }; shot("made-search")
+        run("input keyevent 4"); Thread.sleep(500); if (see("End the search") != null) press("End the search"); until("all again") { see("Plant care") != null || see("Phone plans") != null }
+        press("Gym contract"); until("the report") { see("Cancel in writing") != null && see("by Maple") != null }; shot("made-report")
+        key(4); until("back") { see("Cancel in writing") == null && see("Made for you") != null }
+        press("Phone plans"); until("the card") { see("Roaming") != null && see("Back to everything") != null }; shot("made-card"); key(4)
+        until("back") { see("Roaming") == null }
+        press("Shopping list"); until("its own screen") { see("Back to the chat") != null && see("Oat milk") != null }; Thread.sleep(600); shot("made-space"); key(4)
+        until("the gallery again") { see("Back to the chat") == null && see("Made for you") != null }
+        key(4); until("the chat") { see("Made for you") == null && see("Message Alex") != null }
+        assertEquals("nothing was sent", 0, AgentStore.history.messages.size)
+        assertTrue(mac === AgentStore.artworkSource())
+    }
+
+    @Test fun heKeepsOrderInTheGallery() {
+        openGallery(); pictured()
+        hold("Phone plans"); until("what can be done") { see("Archive") != null && see("Rename") != null && see("Card by Alex") != null }; shot("made-held")
+        assertEquals("it came up before the chat was cleared", null, see("Show in the chat"))
+        press("Archive"); until("gone, with a way back") { see("Phone plans is archived") != null }; shot("made-undo")
+        press("Undo"); until("back") { madeThings().first { it.title == "Phone plans" }.archived.not() && see("is archived") == null }
+        hold("Phone plans"); press("Archive"); until("the Mac has it") { madeThings().any { it.archived } }
+        val row = Rect(); see("All")!!.getBoundsInScreen(row); run("input swipe 900 ${row.centerY()} 200 ${row.centerY()} 300"); Thread.sleep(600)
+        press("Archived"); until("only that") { see("1 archived") != null && see("Shopping list") == null }
+        hold("Phone plans"); press("Take back"); until("all") { see("Shopping list") != null }
+        hold("Phone plans"); press("Rename"); until("the name") { see("Save") != null }; run("input keyevent KEYCODE_MOVE_END"); repeat(14) { run("input keyevent 67") }; run("input text Telephones"); press("Save"); until("renamed") { see("Telephones") != null }
+        hold("Telephones"); press("Rename"); until("the name") { see("Save") != null }; run("input keyevent KEYCODE_MOVE_END"); repeat(14) { run("input keyevent 67") }; press("Save")
+        until("its own name again") { madeThings().any { it.name == "Phone plans" } }
+    }
+
+    @Test fun aNewThingLeadsToWhereItCameUp() {
+        say("Please compare the two"); until("the card") { see("Tantivy") != null }
+        for (n in 1..9) { say("line $n"); until("answered") { AgentStore.history.messages.count { !it.mine } > n && AgentStore.view?.mood == "idle" } }
+        until("it has scrolled away") { see("Tantivy") == null }
+        openGallery(); until("it is there") { see("Search index") != null }
+        hold("Search index"); press("Show in the chat"); until("the chat, at the card") { see("Made for you") == null && see("Tantivy") != null }; shot("made-there")
+    }
+
+    @Test fun unfoldedItStandsBesideTheChat() {
+        run("wm size 2076x2152"); Thread.sleep(2500)
+        // A plain activity is made anew when its size changes; the app's own is not.
+        try { draw(dark = false); openGallery(); pictured(); until("both") { see("Message Alex") != null && see("Made for you") != null }; shot("made-beside")
+            press("Close Made for you"); until("his page again") { see("Made for you") == null && see("Phone plans") == null } } finally { run("wm size reset"); Thread.sleep(1500) }
+    }
+
     /** The list is longer than its card, the field is at its end, and the message box and the keyboard take their room. */
     @Test fun aThingIsAddedInTheChat() {
         say("things"); until("the page") { see("12 to get") != null }; Thread.sleep(1500); shot("things")
         val at = Rect()
-        for (n in 1..4) if (see("New thing")?.also { it.getBoundsInScreen(at) } == null) {
-            see("Thing 4")?.getBoundsInScreen(at) ?: see("Thing 8")!!.getBoundsInScreen(at)
+        // At the very edge of the card it is there and has no height.
+        for (n in 1..4) if (see("New thing")?.also { it.getBoundsInScreen(at) } == null || at.height() < 60) {
+            (see("Thing 5") ?: see("Thing 9"))!!.getBoundsInScreen(at)
             run("input swipe ${at.centerX()} ${at.centerY()} ${at.centerX()} ${at.centerY() - 500} 400"); Thread.sleep(900)
         }
         press("New thing"); until("the keyboard") { "mInputShown=true" in run("dumpsys input_method") }; Thread.sleep(1500); shot("things-typing")

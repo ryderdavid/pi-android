@@ -101,7 +101,7 @@ class AssistantPackagesLiveTest {
         until("the page", 90) { see("12 to get") }; Thread.sleep(1500)
         fun run(command: String) = ui.executeShellCommand(command).use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes().decodeToString() }
         val at = Rect()
-        for (n in 1..4) if (see("New thing") == null) {
+        for (n in 1..4) if (see("New thing")?.also { it.getBoundsInScreen(at) } == null || at.height() < 60) {
             (see("Thing 5") ?: see("Thing 9"))!!.getBoundsInScreen(at)
             run("input swipe ${at.centerX()} ${at.centerY()} ${at.centerX()} ${at.centerY() - 500} 400"); Thread.sleep(900)
         }

@@ -15,8 +15,8 @@ The assistant's chat SHALL offer a gallery of the spaces, reports and cards made
 The gallery SHALL filter by type, by time and by who made a thing, SHALL sort and group, and SHALL search names and contents. A filter that would find nothing MUST NOT be offered.
 
 #### Scenario: Two filters
-- **WHEN** the owner chooses Spaces and This month
-- **THEN** only spaces changed this month are shown, and one line says how many
+- **WHEN** the owner chooses Spaces and Past 30 days
+- **THEN** only spaces changed in that time are shown, and one line says how many
 
 ### Requirement: The owner keeps order
 The owner SHALL be able to pin, rename and archive a thing and to take an archived one back. This MUST NOT change the thing itself.

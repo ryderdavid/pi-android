@@ -15,10 +15,13 @@ At most three words, made by rule from the title: the part before a colon or a c
 `GET agent/made` (with `q` for a search in names and contents), `GET agent/made/text?key=` for a card or a report, `POST agent/made` to pin, rename or archive. They pass through the relay like his other calls. The view says `made` when they exist.
 
 ### D5. Previews are pictures the phone takes
-A page, a card or a report is drawn once on a hidden stage as wide as a small phone, photographed, and kept in the app's cache under its key, its revision and light or dark. One at a time, and only for what is on screen. A space's page runs in the same locked-down view as before; what it tries to save while it is photographed is dropped. Until its picture is there a tile shows the icon of its type.
+A page, a card or a report is drawn once on a hidden stage as wide as a small phone, photographed, and kept in the app's cache under its key, its revision and light or dark. One at a time, and only for what is on screen. A space's page runs in the same locked-down view as before; what it tries to save while it is photographed is dropped. A card or a report is laid out narrower than a phone, so that its words can be told apart in a tile. Until its picture is there a tile shows the icon of its type.
 
 ### D6. Opening
-A space opens on its full screen. A card or a report opens on a screen of its own, to be read: an old question must not be answered by accident. "Show in the chat" goes to where it came up, loading older messages when needed; it is offered only for the present conversation.
+A space opens on its full screen. A card or a report opens on a screen of its own, to be read: an old question must not be answered by accident. Its link to the Mac only loads (`onlyLoads`), whatever a card asks for. "Show in the chat" goes to where it came up, loading older messages when needed; it is offered only for the present conversation.
+
+### D8. Time is counted back
+Past 7 days and past 30 days instead of the board's week and month: on a Monday, "this week" would leave out yesterday.
 
 ### D7. Place
 Folded, the gallery covers the chat like a side conversation. Unfolded it takes the right pane. A side conversation and the gallery take each other's place. The chat, its draft and its place stay.
@@ -40,3 +43,10 @@ Folded, the gallery covers the chat like a side conversation. Unfolded it takes 
 ## Risks
 
 - A page that changes after the picture was taken (a clock) looks older than it is. The picture is taken again when its revision changes.
+
+## Evidence (28 December 2026)
+
+- Read once over the owner's real folder, without changing it: twelve things, 17 ms for the first look and 1 ms after that. Every name had three words or fewer.
+- `made.test.ts` (6 tests), `MadeRulesTest` (6 tests).
+- Emulator with Android 16, the real packages and made-up things (`LAB_MADE`), `AgentCardsLiveTest`: a picture of each type, a page that saves at its start left unchanged, filters, sorting, search inside a report, opening each type and back, archive with undo, taken back, renamed, the way to an older message, unfolded beside the chat. Looked at in dark, light and at a text size of 1.5.
+- Not done: a real phone, and elements and watches of the real packages in the gallery.

@@ -352,6 +352,8 @@ private fun piPlaceholder(streaming: Boolean) = A2uiPlaceholder { reason, modifi
 @Composable
 internal fun A2uiStandaloneFence(
     body: String, closed: Boolean, modifier: Modifier, interactive: Boolean = false,
+    /** What a card may load by itself where it is only shown (openspec made-things-gallery D6). */
+    agent: A2uiSessionStore? = null, toolUrls: Set<String> = emptySet(),
     /** For tests: what a live chat would send, and its receipt line. */
     onAction: (ActionMessage, String) -> Unit = { _, _ -> },
 ) {
@@ -363,7 +365,7 @@ internal fun A2uiStandaloneFence(
         renderer to delta.view
     }
     val (renderer, view) = folded
-    val env = remember(interactive) { A2uiSurfaceEnv("", interactive = interactive, connected = interactive, sending = false, sendFailed = null, toolUrls = emptySet()) { action, summary, _ -> onAction(action, summary) } }
+    val env = remember(interactive, agent, toolUrls) { A2uiSurfaceEnv("", interactive = interactive, connected = interactive || agent != null, sending = false, sendFailed = null, toolUrls = toolUrls, agent = agent) { action, summary, _ -> onAction(action, summary) } }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(PiSpacing.blockGap)) {
         val drawn = view.drawn["standalone#0"].orEmpty()
         val problems = view.problems["standalone#0"].orEmpty()

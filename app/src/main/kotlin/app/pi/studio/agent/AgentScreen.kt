@@ -80,6 +80,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.studio.attention.StudioAttention
+import app.pi.studio.made.MadeScreen
+import app.pi.studio.made.MadeStore
 import app.pi.studio.voice.StudioVoice
 import app.pi.studio.voice.VoiceNotice
 import app.pi.studio.voice.VoiceState
@@ -108,6 +110,8 @@ import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.piWidthClass
+import com.composables.icons.lucide.LayoutGrid
+import com.composables.icons.lucide.Lucide
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -153,8 +157,15 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
     BackHandler(enabled = showPage && !covered) { pageOpen = false }
     // A side conversation of one of his specialists (openspec assistant-crew): over his chat, or beside it where there is room.
     var crewOpen by rememberSaveable { mutableStateOf<String?>(null) }
-    val openCrew: (String) -> Unit = { pageOpen = false; crewOpen = it }
+    // Everything he made (openspec made-things-gallery D7), in the same place as a side conversation.
+    var madeOpen by rememberSaveable { mutableStateOf(false) }
+    if (!MadeStore.offered && view != null) SideEffect { madeOpen = false }
+    val openCrew: (String) -> Unit = { pageOpen = false; madeOpen = false; crewOpen = it }
+    val openMade: (() -> Unit)? = if (MadeStore.offered) ({ crewOpen = null; madeOpen = !madeOpen }) else null
     BackHandler(enabled = crewOpen != null && !covered) { crewOpen = null }
+    BackHandler(enabled = madeOpen && !covered) { madeOpen = false }
+    /** Something of its own stands where the chat was. */
+    val aside = (crewOpen != null || madeOpen) && !wide
 
     val stray = remember(view, history) { view?.let { AgentRules.stray(it, history.messages) }.orEmpty() }
     val unsent = remember(AgentStore.outbox, history) { AgentRules.unsent(AgentStore.outbox, history.messages) }
@@ -177,6 +188,17 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
         if (at >= 0) scope.launch { list.scrollToItem(at) }
     }
 
+    // Where a thing came up: perhaps further back than what was read.
+    var seek by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(seek, items.size) {
+        val wanted = seek ?: return@LaunchedEffect
+        val at = items.indexOfFirst { it.key == wanted }
+        if (at >= 0) { list.scrollToItem(at); seek = null; return@LaunchedEffect }
+        for (n in 1..40) { if (AgentStore.history.olderCursor == null) break; AgentStore.loadOlder(); kotlinx.coroutines.delay(500) }
+        seek = null
+    }
+    val showInChat: (String) -> Unit = { follow = false; if (!wide) madeOpen = false; seek = it }
+
     val cleared = { pageOpen = false; follow = true }
     var computerOpen by rememberSaveable { mutableStateOf(false) }
     val computer = if (computerOpen) AgentStore.computer() else null
@@ -196,7 +218,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
     BackHandler(enabled = picker.open && !showPage && !covered && !computerOpen) { picker.open = false }
     val openPicker = { if (picker.open) picker.open = false else { picker.typing = typing; picker.open = true; focus.clearFocus() } }
     val picked = { if (picker.typing) { scope.launch { picker.giveBack { field.requestFocus() } } } else picker.open = false }
-    val live = if (view?.screen == true && view.driving != null && !showPage && (crewOpen == null || wide) && !computerOpen && !covered) AgentStore.computer() else null
+    val live = if (view?.screen == true && view.driving != null && !showPage && !aside && !computerOpen && !covered) AgentStore.computer() else null
     val openComputer: (() -> Unit)? = if (view?.screen == true) ({ computerOpen = true }) else null
 
     // Voice does not go on where its Stop cannot be reached.
@@ -207,7 +229,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
         Box(Modifier.weight(1f).fillMaxHeight()) {
             val density = LocalDensity.current
             var boxHeight by remember { mutableStateOf(110.dp) }
-            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime).then(if (showPage || (crewOpen != null && !wide)) Modifier.clearAndSetSemantics { } else Modifier)) {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime).then(if (showPage || aside) Modifier.clearAndSetSemantics { } else Modifier)) {
                 AgentCards { Feed(items, list, Modifier.fillMaxSize(), boxHeight + picker.taken, follow, { follow = it }, top = feedTop(typing || picker.open), reachable, onPi, openRakazo = { openRakazo("chat") }, openComputer, HisFeed, onOpenCrew = openCrew) }
                 // The conversation passes behind the message box and is gone below it. Nothing darkens above it.
                 val under = PiSpacing.composerBottomGap + with(density) { WindowInsets.navigationBars.exclude(WindowInsets.ime).getBottom(density).toDp() }
@@ -218,7 +240,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
                         if (live != null) AgentLiveStrip(live, name, working = view?.mood == "working", unfolded = liveUnfolded && !typing && !low,
                             // There is no room to unfold it on a phone on its side.
                             onFold = { when { low -> computerOpen = true; typing -> { focus.clearFocus(); liveUnfolded = true }; else -> liveUnfolded = !liveUnfolded } }, onOpen = { computerOpen = true }, Modifier.padding(horizontal = PiSpacing.composerPageMargin))
-                        VoiceStrip(view, history.messages, voice, hidden = showPage || computerOpen || covered || (crewOpen != null && !wide)) { follow = true }
+                        VoiceStrip(view, history.messages, voice, hidden = showPage || computerOpen || covered || aside) { follow = true }
                         if (AgentStore.staged.isNotEmpty()) AgentStagedFiles(AgentStore.staged)
                         MessageBox(name, view, reachable, model, voice, picker.open, field, onPicker = openPicker, onTyping = { if (it && !picker.givingBack) picker.open = false }, onSent = { follow = true; picker.open = false; scope.launch { list.scrollToItem(0) } })
                     }
@@ -231,17 +253,19 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(top = headerHeight() + 6.dp).padding(horizontal = 14.dp))
             }
-            if (crewOpen == null || wide) Header(name, view, small = !showPage && (typing || picker.open), showPage, canOpenPage = !wide, onSessions = onOpenSessions, onPage = { pageOpen = !pageOpen }, onRakazo = if (onPi) null else ({ openRakazo("chat") }))
+            if (!aside) Header(name, view, small = !showPage && (typing || picker.open), showPage, canOpenPage = !wide, onSessions = onOpenSessions, onPage = { pageOpen = !pageOpen }, onRakazo = if (onPi) null else ({ openRakazo("chat") }), onMade = openMade, madeOpen = madeOpen)
             // What it showed stays while it leaves.
             var last by remember { mutableStateOf(crewOpen) }
             SideEffect { if (crewOpen != null) last = crewOpen }
             if (!wide) PageLayer(crewOpen != null) { (crewOpen ?: last)?.let { CrewScreen(it, covered, onClose = { crewOpen = null }) } }
+            if (!wide) PageLayer(madeOpen) { MadeScreen(covered, beside = false, onClose = { madeOpen = false }, onShowInChat = showInChat) }
         }
         if (wide) {
             val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             Box(Modifier.padding(top = top + 8.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
             val side = crewOpen
             if (side != null) Box(Modifier.weight(1f).fillMaxHeight()) { CrewScreen(side, covered, onClose = { crewOpen = null }) }
+            else if (madeOpen) Box(Modifier.weight(1f).fillMaxHeight()) { MadeScreen(covered, beside = true, onClose = { madeOpen = false }, onShowInChat = showInChat) }
             else AgentPagePanel(waiting, wide = true, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, onOpenCrew = openCrew, modifier =
                 Modifier.weight(1f).fillMaxHeight().padding(top = top + 8.dp, bottom = contentPadding.calculateBottomPadding()).padding(horizontal = 14.dp))
         }
@@ -319,7 +343,7 @@ internal fun Feed(items: List<AgentItem>, state: LazyListState, modifier: Modifi
 }
 
 @Composable
-private fun Header(name: String, view: AgentView?, small: Boolean, page: Boolean, canOpenPage: Boolean, onSessions: () -> Unit, onPage: () -> Unit, onRakazo: (() -> Unit)?) {
+private fun Header(name: String, view: AgentView?, small: Boolean, page: Boolean, canOpenPage: Boolean, onSessions: () -> Unit, onPage: () -> Unit, onRakazo: (() -> Unit)?, onMade: (() -> Unit)?, madeOpen: Boolean) {
     val plate = AgentRules.plate(name, view, AgentStore.heard)
     val pose = AgentRules.pose(view, AgentStore.heard, AgentStore.summary?.attention)
     Box {
@@ -343,7 +367,9 @@ private fun Header(name: String, view: AgentView?, small: Boolean, page: Boolean
             } else Box(who, contentAlignment = Alignment.TopCenter) {
                 StandingOnPlate(plate, pose, dimmed, press)
             }
-            if (page && onRakazo != null) RoundButton(PiIcons.OpenInNew, tr("打开 Rakazo", "Open Rakazo"), onClick = onRakazo) else Spacer(Modifier.size(48.dp))
+            if (page && onRakazo != null) RoundButton(PiIcons.OpenInNew, tr("打开 Rakazo", "Open Rakazo"), onClick = onRakazo)
+            else if (!page && onMade != null) RoundButton(Lucide.LayoutGrid, if (madeOpen) tr("关闭为你制作", "Close Made for you") else tr("为你制作的一切", "Everything made for you"), tag = "agent-made", lit = madeOpen, onClick = onMade)
+            else Spacer(Modifier.size(48.dp))
         }
     }
 }
@@ -404,13 +430,13 @@ internal fun NamePlate(plate: AgentPlate, modifier: Modifier, height: Dp = 32.dp
 
 /** A header pill like the main chat's, as a circle. */
 @Composable
-internal fun RoundButton(icon: ImageVector?, label: String, dot: Boolean = false, onClick: () -> Unit) {
+internal fun RoundButton(icon: ImageVector?, label: String, dot: Boolean = false, tag: String = "agent-round-button", /** What it opens is open. */ lit: Boolean = false, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Box(Modifier.size(48.dp).testTag("agent-round-button").piClickable(role = Role.Button, haptic = PiHaptic.Tick, indication = null, pressedScale = PiMotion.pressScale, onClick = onClick)
+    Box(Modifier.size(48.dp).testTag(tag).piClickable(role = Role.Button, haptic = PiHaptic.Tick, indication = null, pressedScale = PiMotion.pressScale, onClick = onClick)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         Box(Modifier.size(PiSpacing.chatTopBarAction).piFloatingCapsule(shape = CircleShape, lifted = false), contentAlignment = Alignment.Center) {
             // The Sessions glyph is the same as in every other chat.
-            if (icon == null) PiSidebarBarsGlyph(color = scheme.onSurface) else PiIcon(icon, size = PiIconSize.Tile, tint = scheme.onSurface)
+            if (icon == null) PiSidebarBarsGlyph(color = scheme.onSurface) else PiIcon(icon, size = PiIconSize.Tile, tint = if (lit) PiTheme.palette.accent else scheme.onSurface)
         }
         if (dot) Box(Modifier.align(Alignment.TopEnd).padding(2.dp).size(11.dp).clip(CircleShape).background(scheme.background).padding(2.dp).clip(CircleShape).background(PiTheme.palette.accent))
     }

@@ -12,6 +12,7 @@
 // LAB_GOAL=<pi-goal-loop folder> loads that extension and gives the model a price (openspec goal-card): the first check of a goal finds it unmet, the second met; a goal that says "needs me" pauses until the owner replies. The saved chat "A long run" has a goal set 400 messages back.
 // LAB_PACKAGES=<pi-studio-extensions/packages> loads the assistant packages (openspec draw-assistant-packages; needs the network for its pictures): "stars" → an app with a cover, "things" → a long list with an entry field at its end, "maya" → a text for the owner to send, "calendar" → an invitation, "train" → a watch with a picture whose first check comes after LAB_SOON seconds (default 15) and finds nothing new, "cheaper" → one that finds a lower price, "rainy" → a choice with pictures, "show <id>" → a space that is already in the lab's agent/spaces.
 // With LAB_ASSISTANT=1 (openspec assistant-fixes-himself), in his chat: "mend" → a coding session in `reader`, "briefer" → a change of his instructions, "take it back" → undoes the last one, "stop asking" → tries to change an approval gate.
+// LAB_MADE=1 beside LAB_ASSISTANT, or a folder with saturn.jpg: he made spaces, cards and reports before (openspec made-things-gallery, made-lab.ts).
 // LAB_AGENT=1 adds the owner's agent with a control port on [port]+1 (agent-lab.ts, openspec add-agent-chat); LAB_AGENT_ARTWORK=<folder> gives him a character.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -23,6 +24,7 @@ import { schema } from '../src/config.ts'
 import { buildServer } from '../src/server.ts'
 import { Heartbeat } from '../src/heartbeat.ts'
 import { agentLab } from './agent-lab.ts'
+import { seedMade } from './made-lab.ts'
 // @ts-expect-error: a plain .mjs module, loaded as-is
 import { baselinePrompt } from '../src/idea-prompt.mjs'
 
@@ -350,6 +352,7 @@ if (process.env.LAB_ASSISTANT && process.env.LAB_PACKAGES) {
   await writeFile(join(own, 'AGENTS.md'), '# Rules\n- Be friendly.\n- Mail always needs his yes.\n')
   await writeFile(join(agentFiles, 'assistant-projects.json'), JSON.stringify({ projects: [{ name: 'reader' }] }), { mode: 0o600 })
   for (const name of ['pi-spaces', 'pi-outbox', 'pi-routines', 'pi-assistant', 'pi-feed', 'pi-activity']) await writeFile(join(own, 'extensions', name + '.ts'), `export { default } from ${JSON.stringify(join(process.env.LAB_PACKAGES, name, 'extensions', 'index.ts'))}\n`)
+  if (process.env.LAB_MADE) seedMade(own, process.env.LAB_MADE === '1' ? undefined : process.env.LAB_MADE)
   await writeFile(join(agentFiles, 'assistant.json'), JSON.stringify({ agentDir: own, desk: join(root, 'desk'), name: 'Alex' }), { mode: 0o600 })
 }
 const app = await buildServer({ ...config, agentFiles })

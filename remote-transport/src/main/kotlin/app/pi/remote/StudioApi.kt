@@ -142,6 +142,12 @@ class StudioApi internal constructor(
         execute(request("api","v1","agent",*call.split('/').toTypedArray()).apply { if (!whom.isNullOrEmpty()) header("X-Pi-Agent", whom) }.post(body.toString().toRequestBody("application/json".toMediaType())), transport)
     /** `{messages, olderCursor}` before the message at [before]. */
     fun agentOlder(before: Long): JsonObject = execute(request("api","v1","agent","messages",query=mapOf("before" to before.toString())))
+    /** `{items}` of what he made for the owner, or of those with all words of [find] in them (openspec made-things-gallery D4). */
+    fun agentMade(find: String = ""): JsonObject = execute(request("api","v1","agent","made",query=if (find.isBlank()) emptyMap() else mapOf("q" to find.take(200))))
+    /** `{text}` of a card or a report. */
+    fun agentMadeText(key: String): JsonObject = execute(request("api","v1","agent","made","text",query=mapOf("key" to key)))
+    /** Pins, renames or archives one: `{item}` as it is now. */
+    fun agentMadeMark(change: JsonObject, whom: String? = null): JsonObject = agentPost("made", change, whom)
     fun agentPage(): JsonObject = execute(request("api","v1","agent","page"))
     /** The message's position, and whether it joined a reply that was being written, so that its own model was not used. */
     data class AgentSent(val seq: Long, val joined: Boolean)
