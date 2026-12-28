@@ -2,7 +2,8 @@
 /**
  * The builds in line (openspec show-builds-in-line), which the phone shows on top of Sessions.
  *
- *   node tools/build-line.mjs join          this chat's work is ready for the owner's yes
+ *   node tools/build-line.mjs ready         this chat's work is finished and in no build yet (openspec send-ready-builds)
+ *   node tools/build-line.mjs join          the owner has said yes to building it
  *   node tools/build-line.mjs leave [id]    it is not going out, or not now
  *   node tools/build-line.mjs list          who is in line, and who lacks what
  *   node tools/build-line.mjs forget        the last release was rebased, so nothing can contain it
@@ -10,7 +11,7 @@
  * For the release script: start <pid> (prints the id, exit 3 when refused) and finish <id> ok|failed.
  */
 import { basename } from "node:path";
-import { Refused, agentDirOf, describe, enter, finish, forget, leave, nameOf, start, whereabouts } from "../pi-remote-daemon/src/build-line.ts";
+import { Refused, agentDirOf, describe, enter, finish, forget, leave, markReady, nameOf, start, whereabouts } from "../pi-remote-daemon/src/build-line.ts";
 
 const [command, ...args] = process.argv.slice(2);
 const dir = agentDirOf();
@@ -19,6 +20,11 @@ const lacking = (missing) => missing.map((m) => nameOf(m) + (m.shipped ? ", whic
 
 try {
   switch (command) {
+    case "ready": {
+      const entry = markReady(dir, here());
+      console.log(`${nameOf(entry)} is listed as ready, as ${entry.id}. The owner sends it to a build from the phone.`);
+      break;
+    }
     case "join": {
       const { build, place, missing } = enter(dir, here());
       console.log(`${nameOf(build)} is number ${place} in line for ${basename(build.project)}, as ${build.id}.`);
@@ -27,13 +33,14 @@ try {
     }
     case "leave": {
       const build = leave(dir, args[0] ? null : here(), args[0]);
-      console.log(`${nameOf(build)} has left the line.`);
+      console.log(`${nameOf(build)} is no longer listed.`);
       break;
     }
     case "list": {
-      const { project } = here(), { shipped, builds } = describe(dir, project);
+      const { project } = here(), { shipped, builds, ready } = describe(dir, project);
       console.log(`${basename(project)}: last out ${shipped ? nameOf(shipped) : "unknown"}`);
       builds.forEach((b, i) => console.log(`${i + 1}. ${b.id} ${nameOf(b)} ${b.state === "running" ? "building" : "waiting"}${b.chat ? "" : ", outside a chat"}${b.missing.length ? `, lacks ${lacking(b.missing).join(" and ")}` : ""}`));
+      for (const r of ready) console.log(`ready: ${r.id} ${nameOf(r)}`);
       break;
     }
     case "forget": {
@@ -43,7 +50,7 @@ try {
     }
     case "start": console.log(start(dir, here(), Number(args[0])).id); break;
     case "finish": finish(dir, args[0], args[1] === "ok"); break;
-    default: console.error("Use join, leave [id], list or forget."); process.exit(2);
+    default: console.error("Use ready, join, leave [id], list or forget."); process.exit(2);
   }
 } catch (error) {
   if (!(error instanceof Refused)) throw error;

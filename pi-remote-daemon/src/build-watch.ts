@@ -3,7 +3,7 @@
 import { execFile } from 'node:child_process'
 import { basename } from 'node:path'
 import { promisify } from 'node:util'
-import { PS_ENV, changeLine, inOrder, lineStamp, psArgs, readLine, type Build, type BuildChat } from './build-line.ts'
+import { PS_ENV, Refused, changeLine, inOrder, leave, lineStamp, psArgs, readLine, readyRef, send, unsent, type Build, type BuildChat } from './build-line.ts'
 
 const run=promisify(execFile)
 
@@ -12,7 +12,13 @@ export type Lacked={id:string|null,title:string|null,branch:string|null,commit:s
 export type BuildItem={id:string,project:string,branch:string|null,commit:string,state:'building'|'ready'|'working',title:string|null,
   /** Null: started outside a chat. */
   chat:{id:string,sessionFile:string,workspaceId:string|null}|null,
-  startedAt:number|null,lacks:Lacked[],/** Its chat was asked for exactly this. */ asked:boolean}
+  startedAt:number|null,lacks:Lacked[],/** Its chat was asked for exactly this. */ asked:boolean,
+  /** The owner sent it and its chat is taking in what it lacks (openspec send-ready-builds D7). A field of its own: older apps skip a state they don't know. */ merging:boolean}
+/** Finished work in no build yet. [commits]: how many of its commits main lacks; 0 when it is on main. */
+export type ReadyItem={id:string,project:string,branch:string|null,commit:string,title:string|null,commits:number,chat:NonNullable<BuildItem['chat']>}
+type View={builds:BuildItem[],ready:ReadyItem[]}
+/** A chat that was just told needs a moment to begin. */
+const BEGIN_MS=60_000
 
 export type BuildHost={
   title(chat:BuildChat):Promise<string|null>
@@ -37,33 +43,51 @@ ${b.lacks.map(l=>`- ${called(l)}, ${l.shipped?'which has gone out already':'ahea
 Merge or rebase so that your branch contains ${many?'them':'it'}, keep both sides' work, and run the affected tests again. Then say here that it is ready. This is not yet a yes to release.`
 }
 
+/** What the chat that leads a sent build is told (openspec send-ready-builds D4, D5). */
+export function sendRequest(project:string,parts:Pick<ReadyItem,'title'|'branch'|'commit'|'commits'>[]){
+  const one=parts.length===1
+  return `The owner tapped "Build" in the Builds card of ${project} for ${one?'this work':`these ${parts.length}, to go out as one build, and you put it together`}:
+
+${parts.map(p=>`- ${called(p)}, ${p.commits?`${p.commits} ${p.commits===1?'commit':'commits'} not on main yet`:'on main'}`).join('\n')}
+
+It has its place in line already. What to do:
+1. Merge into main what is not there yet.
+2. Put the release together from the builds ahead of it, or the last one that went out, plus only the work above. Main may hold other work that the owner has not ticked: leave that out and tell him.
+3. On that release branch run \`node tools/build-line.mjs join\`, which keeps the place and names what is missing.
+4. Run the affected tests. When nothing is ahead of it any more, build and sign it.
+
+The tap is his yes to merging, building and signing. It is not a yes to install or to roll out a daemon: ask him once when the build is there.`
+}
+
 export class BuildWatch {
   private readonly agentDir:string
   private readonly host:BuildHost
   /** What contains what never changes, so each pair is asked once. */
   private readonly known=new Map<string,boolean>()
   private readonly asking=new Set<string>()
-  private shown='[]'
-  private reading:Promise<BuildItem[]>|undefined
+  private shown=JSON.stringify({builds:[],ready:[]})
+  private reading:Promise<View>|undefined
   items:BuildItem[]=[]
+  ready:ReadyItem[]=[]
   constructor(agentDir:string,host:BuildHost){ this.agentDir=agentDir; this.host=host }
 
   /** Reads the line again. True when the phone has to hear of it. */
   async refresh():Promise<boolean>{
-    this.items=await(this.reading??=this.read().finally(()=>{this.reading=undefined}))
-    const now=JSON.stringify(this.items)
+    const view=await(this.reading??=this.read().finally(()=>{this.reading=undefined}))
+    this.items=view.builds; this.ready=view.ready
+    const now=JSON.stringify(view)
     if(now===this.shown)return false
     this.shown=now
     return true
   }
 
-  private async contains(repo:string,commit:string,earlier:string){
+  /** Null when Git no longer has one of them. */
+  private async contains(repo:string,commit:string,earlier:string):Promise<boolean|null>{
     if(commit===earlier)return true
     const key=commit+' '+earlier, known=this.known.get(key)
     if(known!==undefined)return known
     const answer=await run('/usr/bin/git',['-C',repo,'merge-base','--is-ancestor',earlier,commit],{timeout:10000}).then(()=>true,e=>e.code===1?false:null)
-    // Git no longer has one of them: nothing can be said, so nothing is claimed to be missing.
-    if(answer===null)return true
+    if(answer===null)return null
     if(this.known.size>=500)this.known.clear()
     this.known.set(key,answer)
     return answer
@@ -72,10 +96,10 @@ export class BuildWatch {
     if(b.state==='running'||!b.branch)return b.commit
     return run('/usr/bin/git',['-C',b.project,'rev-parse','--verify','--quiet',`refs/heads/${b.branch}^{commit}`],{timeout:10000}).then(r=>r.stdout.trim(),()=>b.commit)
   }
-  private async read():Promise<BuildItem[]>{
-    if(!lineStamp(this.agentDir))return []
+  private async read():Promise<View>{
+    if(!lineStamp(this.agentDir))return {builds:[],ready:[]}
     const line=readLine(this.agentDir)
-    if(!line.builds.length)return []
+    if(!line.builds.length&&!line.ready?.length)return {builds:[],ready:[]}
     const alive=(await Promise.all(line.builds.map(async b=>b.state==='waiting'
       ||await run('/bin/ps',psArgs(b.pid!),{timeout:10000,env:PS_ENV}).then(r=>r.stdout.trim()===b.pidStart,()=>false)?b:null))).filter(b=>b!==null)
     const busy=alive.some(b=>b.state==='waiting'&&b.chat)?await this.host.busy():new Set<string>()
@@ -85,15 +109,49 @@ export class BuildWatch {
       const out=line.shipped[project], ahead:Lacked[]=[]
       if(out)ahead.push({id:null,title:out.chat&&await this.host.title(out.chat),branch:out.branch,commit:out.commit,shipped:true})
       for(const b of inOrder(alive.filter(b=>b.project===project))){
-        const commit=await this.tip(b), title=b.chat&&await this.host.title(b.chat), lacks:Lacked[]=[]
-        for(const a of ahead)if(!await this.contains(project,commit,a.commit))lacks.push(a)
+        const commit=await this.tip(b), title=await this.titleOf(b,line.ready??[]), lacks:Lacked[]=[]
+        // When nothing can be said, nothing is claimed to be missing.
+        for(const a of ahead)if(await this.contains(project,commit,a.commit)===false)lacks.push(a)
+        const working=!!b.chat&&busy.has(b.chat.id)
         const at=b.chat&&await this.host.place(b.chat)
-        items.push({id:b.id,project:basename(project),branch:b.branch,commit,state:b.state==='running'?'building':b.chat&&busy.has(b.chat.id)?'working':'ready',title,
-          chat:b.chat&&{id:b.chat.id,...at!},startedAt:b.startedAt??null,lacks,asked:!!b.asked&&b.asked===askedFor({commit,lacks})})
+        items.push({id:b.id,project:basename(project),branch:b.branch,commit,state:b.state==='running'?'building':working?'working':'ready',title,
+          chat:b.chat&&{id:b.chat.id,...at!},startedAt:b.startedAt??null,lacks,asked:!!b.asked&&b.asked===askedFor({commit,lacks}),
+          merging:b.state==='waiting'&&!!b.parts&&!!lacks.length&&(working||Date.now()-b.joinedAt<BEGIN_MS)})
         ahead.push({id:b.id,title,branch:b.branch,commit,shipped:false})
       }
     }
-    return items
+    const ready:ReadyItem[]=[]
+    for(const r of unsent(line.ready,alive)){
+      const commit=await this.tip({...r,branch:readyRef(r),state:'waiting',joinedAt:0}), out=line.shipped[r.project]
+      if(out&&await this.contains(r.project,out.commit,commit))continue
+      ready.push({id:r.id,project:basename(r.project),branch:r.branch,commit,title:await this.host.title(r.chat),commits:await this.unmerged(r.project,commit),chat:{id:r.chat.id,...await this.host.place(r.chat)}})
+    }
+    return {builds:items,ready}
+  }
+  /** A sent build is called after everything in it. */
+  private async titleOf(b:Build,ready:{id:string,chat:BuildChat,branch:string|null}[]){
+    const parts=(b.parts??[]).map(id=>ready.find(r=>r.id===id)).filter(r=>r!==undefined)
+    if(parts.length>1)return (await Promise.all(parts.map(async r=>await this.host.title(r.chat)??r.branch))).filter(Boolean).join(', ')
+    return b.chat&&this.host.title(b.chat)
+  }
+  /** How many commits up to [commit] main lacks. What was pushed counts: the main checkout is often behind. */
+  private async unmerged(repo:string,commit:string){
+    for(const main of ['refs/remotes/origin/main','refs/heads/main','refs/remotes/origin/master','refs/heads/master']){
+      const count=await run('/usr/bin/git',['-C',repo,'rev-list','--count',`${main}..${commit}`,'--'],{timeout:10000}).then(r=>Number(r.stdout),()=>null)
+      if(count!==null)return count
+    }
+    return 0
+  }
+
+  /** Sends ready work [ids] as one build, and tells the chat that leads. Throws, with the line as before, when that chat cannot be told. */
+  async send(ids:string[]){
+    const known=(await this.read()).ready, parts=ids.map(id=>known.find(r=>r.id===id)), [lead]=parts
+    if(!lead||parts.some(p=>!p))throw new Refused('Not all of it is ready any more.')
+    if(!lead.chat.workspaceId)throw new Refused('The folder of its chat is gone.')
+    // Its place is taken first, so that a second tap finds nothing to send.
+    const {build}=send(this.agentDir,ids)
+    try { await this.host.send({...lead.chat,workspaceId:lead.chat.workspaceId},sendRequest(lead.project,parts as ReadyItem[])) }
+    catch(e){ try { leave(this.agentDir,null,build.id) } catch {} throw e }
   }
 
   /** Asks the chat of build [id] to add what it lacks. False: there is nothing to ask, or nobody. */
@@ -101,7 +159,7 @@ export class BuildWatch {
     if(this.asking.has(id))return true
     this.asking.add(id)
     try {
-      const b=(await this.read()).find(b=>b.id===id)
+      const b=(await this.read()).builds.find(b=>b.id===id)
       if(!b?.chat?.workspaceId||!b.lacks.length)return false
       if(b.asked)return true
       await this.host.send({...b.chat,workspaceId:b.chat.workspaceId},request(b))

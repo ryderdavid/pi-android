@@ -1,5 +1,6 @@
 import {changeLibrary,LibraryDamaged,libraryOp,libraryView,readLibrary} from './library-state.ts'
 import { BuildWatch } from './build-watch.ts'
+import { Refused as NotInLine } from './build-line.ts'
 import { attentionStamp, chatId, clearAttention, firstMessage, holdAttention, judgeReply, putAttention, readAttention, savedName, withHold, type AttentionItem } from './attention.ts'
 import type { PreviousSessions, LiveSession } from './previous-sessions.ts'
 import {checkedFolder, codeChange, codeFolders} from './code-folder.ts'
@@ -330,6 +331,12 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     await tellChat(requireSession(id),message)
     return {}
   })
+  app.post('/api/v1/builds/send',async req=>{
+    const {ready}=z.object({ready:z.array(z.string().regex(/^r-[0-9a-f]{8}$/)).min(1).max(12)}).strict().parse(req.body)
+    try { await buildLine.send([...new Set(ready)]) } catch(e){ throw e instanceof NotInLine?fail(409):e }
+    if(await buildLine.refresh())void tell()
+    return {}
+  })
   app.post('/api/v1/builds/:id/ask',async req=>{
     const {id}=z.object({id:z.string().regex(/^b-[0-9a-f]{8}$/)}).parse(req.params)
     if(!await buildLine.ask(id))throw fail(404)
@@ -346,10 +353,10 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
         again=false
         if(!watchers.size)return
         // The agent has its own field: an app from before it would take an item for a Pi chat and try to open it.
-        const items=await attentionItems(), agent=ownAgent.summary(), builds=buildLine.items, body=JSON.stringify([items,agent,builds])
+        const items=await attentionItems(), agent=ownAgent.summary(), builds=buildLine.items, ready=buildLine.ready, body=JSON.stringify([items,agent,builds,ready])
         if(body===sent)continue
         sent=body
-        const line=JSON.stringify({kind:'attention',now:Date.now(),items,agent,builds})
+        const line=JSON.stringify({kind:'attention',now:Date.now(),items,agent,builds,ready})
         for(const socket of watchers)if(socket.readyState===socket.OPEN)socket.send(line)
       } while(again)
     } catch { sent='' } finally { telling=false }
@@ -429,7 +436,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const items=await attentionItems()
     await buildLine.refresh().catch(()=>{})
     if(socket.readyState!==socket.OPEN)return
-    socket.send(JSON.stringify({kind:'attention',now:Date.now(),items,agent:ownAgent.summary(),builds:buildLine.items}))
+    socket.send(JSON.stringify({kind:'attention',now:Date.now(),items,agent:ownAgent.summary(),builds:buildLine.items,ready:buildLine.ready}))
     // What this one has may differ from what the others were last sent, so compare afresh.
     watchers.add(socket); sent=''; void tell()
   })
