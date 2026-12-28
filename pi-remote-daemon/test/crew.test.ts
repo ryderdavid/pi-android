@@ -196,6 +196,20 @@ test('an update while a specialist works: he moves on, it finishes where it is, 
   assert.ok(!(await (await fetch(next.base+'/api/v1/sessions',{headers:s.l.headers})).json()).sessions.length)
 })
 
+test('an older daemon that is still there leaves work in the newer one alone',async t=>{
+  const s=await lab(t,{crewTimes:{graceMs:400}})
+  const next=await s.l.secondDaemon(true)
+  await until(async()=>!(await s.l.api('sessions?all=1',undefined,'GET',s.l.daemon)).json.sessions.some((x:any)=>x.workspaceId==='assistant')&&(await next.agent())?.link==='live','moved')
+  s.his.push(s.start(),{text:'Asked.'}); s.theirs.push({text:'In January.',slowMs:9000},{text:'Twice!'})
+  assert.equal((await next.api('agent/send',{id:randomUUID(),text:'Roses?'})).status,200)
+  await until(async()=>s.texts((await next.api('agent/view')).json).includes('In January.'),'report')
+  await delay(4000)
+  const v=(await next.api('agent/view')).json, id=v.crew.threads[0].id, side=(await next.api(`agent/crew/${id}/view`)).json
+  assert.deepEqual(s.texts(side),['BRIEF','In January.'])
+  assert.equal(s.texts(v).filter((x:string)=>x==='In January.').length,1)
+  assert.equal(v.crew.threads[0].state,'finished')
+})
+
 test('nothing is handed over while the package with its computer is missing',async t=>{
   const s=await lab(t,{crewTimes:{readyMs:6000}})
   // Without it Pi's own tools of the same names would work on the Mac.
@@ -242,7 +256,7 @@ test('a report that offers something is finished, one that asks waits, and an ol
     old.push({id,who:'maple',title:'T',goal:'G',at:1,changed:1,state:'needs_owner',file:join(dir,id+'.jsonl')})
   }
   await writeFile(join(dir,'assistant','crew.json'),JSON.stringify(old))
-  const crew=new Crew({agentDir:dir,desk:dir,name:'A',needs:['computer']},{changed(){},artwork:()=>null,elsewhere:async()=>[]} as any)
+  const crew=new Crew({agentDir:dir,desk:dir,name:'A',needs:['computer']},{holds:()=>true,changed(){},artwork:()=>null,elsewhere:async()=>[]} as any)
   await crew.tell(); crew.close()
   assert.deepEqual(crew.records().map(r=>r.state),['finished','needs_owner'])
   const s=await lab(t,{crewTimes:{graceMs:300}})

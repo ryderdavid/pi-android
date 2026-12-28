@@ -442,6 +442,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   },config.assistantTimes)
   if(resident){
     codings=new CodingSessions(config,agentDir(config),join(ownAssistant!.agentDir,'assistant'),{
+      holds:()=>resident.holds,
       ask:(block,signal)=>assistantLink.ask(block,signal),
       live:id=>{ const s=sessions.get(id); return s&&!s.closed&&!s.frozen?s:undefined },
       elsewhere:async()=>previous?(await previous.list())?.map(s=>s.sessionId)??null:[],
@@ -464,6 +465,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     })
     const drawn=new Map<string,{at:number,version:string|null}>()
     crew=new Crew(ownAssistant!,{
+      holds:()=>resident.holds,
       create:(workspaceId,dir,desk,onEnd)=>new Session({...config,agentDir:dir,sessionRoot:undefined},workspaceId,desk,onEnd,metrics,[]),
       elsewhere:async()=>previous?(await previous.list())?.map(s=>s.sessionId)??null:[],
       owner:async()=>{

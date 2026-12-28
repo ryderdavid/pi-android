@@ -51,6 +51,8 @@ It suggests and does not decide, because a wrong turn by a small model would cos
 
 A daemon that is ending keeps its side conversations until they have finished. The newer one reads them from the file and answers "later" to writing, which the phone repeats.
 
+Several daemons run for a while after an update, and an older one cannot see the work of a newer one. On 28 December 2026 one took a job for cut off and started it a second time. So only the daemon that has the assistant judges what became of work and tells it, each daemon says every 20 seconds that its own work goes on, and a result is told only by whoever took it. The same holds for coding sessions.
+
 ### D8. On the phone
 The row: a curved line from the message, the character, the title, how it stands. It takes its state from the newest view, not from the message, so an old row is never wrong. While he works the character moves; else it stands still.
 

@@ -60,6 +60,8 @@ export function asksOwner(said:string){
 }
 
 export type CrewHost={
+  /** This daemon has the assistant. Several can run, and only one may judge what became of work, or tell it. */
+  holds():boolean
   /** A process for [workspace] with the folder of its specialist. Not started when this throws. */
   create(workspace:string,agentDir:string,desk:string,onEnd:()=>void):Session
   /** Session IDs that an earlier daemon still has. Null when it cannot be asked. */
@@ -304,6 +306,16 @@ export class Crew {
     const r=this.change(id,now=>now.due?null:{report:a.data.text,then:''})
     return {text:r?.due?'Not needed: your last message goes to him anyway.':'Passed on. It reaches him when this turn ends.'}
   }
+  private beaten=0
+  /** Says that its own work goes on. A daemon that does not know of it, such as an older one, would take it for cut off. */
+  private beat(){
+    const now=Date.now()
+    if(this.closed||now-this.beaten<Math.min(20_000,this.times.graceMs/3))return
+    this.beaten=now
+    const mine=new Set([...this.sessions].filter(([,s])=>!s.closed).map(([id])=>id).concat([...this.opening.keys()]))
+    if(!mine.size)return
+    try { locked(this.file,()=>{ const all=this.records(), next=all.map(r=>r.state==='running'&&mine.has(r.id)?{...r,changed:now}:r); if(next.some((r,i)=>r!==all[i]))save(this.file,next) }) } catch {}
+  }
   private judged=false
   /** Reports that an earlier version took for a question although they only offer something. Looked at once. */
   private judgeAgain(){
@@ -326,15 +338,18 @@ export class Crew {
   }
   /** Brings back what is new. Called by the daemon that has the assistant, every few seconds and when something ends. */
   async tell(){
-    if(this.posting||this.closed)return
+    this.beat()
+    if(this.posting||this.closed||!this.host.holds())return
     this.posting=true
     try {
       if(Date.now()-this.swept>this.times.graceMs){ this.swept=Date.now(); await this.tidy() }
       for(const r of this.records().filter(r=>r.news)){
         if(this.closed)return
         // Marked first: one that is lost is better than one that comes twice.
-        const mine=this.change(r.id,now=>now.news&&now.changed===r.changed?{news:false}:null)
-        if(!mine||mine.news||mine.changed!==r.changed)continue
+        let took=false
+        const mine=this.change(r.id,now=>now.news&&now.changed===r.changed?(took=true,{news:false}):null)
+        // Another daemon has it: from before this rule, one could tell it as well.
+        if(!mine||!took)continue
         // A question is the owner's to answer. For results, only the last one that he waits for calls him.
         const go=!!mine.then&&mine.state!=='needs_owner'&&!this.records().some(o=>o.id!==mine.id&&o.then&&o.due&&o.state==='running')
         const done=await this.host.post(mine,this.member(mine.who),mine.report,go).catch(e=>{ console.warn('crew report:',(e as Error).message.slice(0,200)); return false })
