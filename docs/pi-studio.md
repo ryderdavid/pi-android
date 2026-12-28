@@ -514,4 +514,6 @@ Build 105 (0.4.3-studio.83, tag `studio-105`) is on the Fold8 over build 104, an
 
 Build 107 (0.4.3-studio.85, tag `studio-107`) is on the Fold8 over build 106, and `com.pi.remote-daemon.roll84` on 4234 runs `releases/f8a9c29899c2` (backup `config.before84.json`): the sessions that the assistant opens ask only about what cannot be undone or switches off a protection, and permissions in coding chats are cards (openspec `assistant-fixes-himself`, section 6). To go back: build 106, and that config backup with roll83.
 
+Build 108 (0.4.3-studio.86, tag `studio-108`, app only) is on the Fold8 over build 107 with its data kept: Needs attention in Sessions folds into one row that names the latest chat (openspec `fold-needs-attention`). To go back: build 107.
+
 To go back to Rakazo behind that screen: rename `assistant.json` to `assistant.off.json` and restart roll81 when no chat is working. Neither the app nor the daemon has to change. Do not restart an older daemon release next to a newer one: all read their port from the same `config.json`.
