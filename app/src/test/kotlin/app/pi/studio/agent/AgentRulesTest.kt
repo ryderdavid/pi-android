@@ -27,6 +27,17 @@ class AgentRulesTest {
         assertEquals(2L, h.olderCursor)
     }
 
+    @Test fun `specialists stand as tall as he does, and none is wider than the circle`() {
+        // Cell of 208, body height and width as in real pictures: a tall one, a short one, and a short and wide one.
+        val tall = AgentStance.of(208, 177, 98); val short = AgentStance.of(208, 142, 89); val wide = AgentStance.of(208, 119, 119)
+        assertEquals(166.4f, 177 * tall.grow, 0.1f); assertEquals(166.4f, 142 * short.grow, 0.1f)
+        assertEquals(1f, tall.circle, 0.001f); assertEquals(1f, short.circle, 0.001f)
+        // It would be wider than the circle at full height, so the circle comes down to its head instead.
+        assertEquals(149.8f, 119 * wide.grow, 0.1f); assertEquals(0.9f, wide.circle, 0.01f)
+        assertTrue(119 * wide.grow < 208 * 0.76f)
+        assertEquals(AgentStance.his, AgentStance.of(208, 0, 0))
+    }
+
     @Test fun `a gap is never hidden - the older part is read again`() {
         val h = AgentRules.merge(AgentHistory((2..8).map(::said), 2), view((20..24).map(::said), older = 20))
         assertEquals((20..24).map { "m$it" }, ids(h))

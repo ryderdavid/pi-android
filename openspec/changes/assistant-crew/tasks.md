@@ -18,6 +18,7 @@
 - [x] 3.2 Row and report in his chat (D8)
 - [x] 3.3 The side conversation
 - [x] 3.4 The crew on his page
+- [x] 3.5 Everyone the same height (D10)
 
 ## 4. Together
 

@@ -33,6 +33,13 @@ The system SHALL let the owner open a side conversation, read it, write in it, a
 - **WHEN** a turn that the owner began there ends
 - **THEN** it stays there, unless the specialist reports it back
 
+### Requirement: One stance for every character
+The system SHALL draw every specialist as tall as the assistant, with the circle around the head and the feet below it, and without changing the picture's proportions.
+
+#### Scenario: A short character
+- **WHEN** a specialist's picture is shorter than the assistant's
+- **THEN** its head is in the middle of the circle as his is, in the header and in the rows
+
 ### Requirement: Reporting back
 The system SHALL bring what a specialist found into the assistant's chat once, under the specialist's name and character.
 

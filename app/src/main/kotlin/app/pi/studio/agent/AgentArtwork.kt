@@ -34,6 +34,25 @@ internal data class ArtworkRules(val version: String = "", val cell: ArtworkCell
         poses.values.all { p -> p.frames.isNotEmpty() && p.still in p.frames.indices && p.frames.all { it.size == 3 && it[0] in 0..63 && it[1] in 0..63 && it[2] >= 20 } }
 }
 
+/**
+ * How a specialist is drawn, so that all of them stand as he does: the circle around the head, the feet below it (openspec
+ * assistant-crew D10). [grow]: how much larger than its own size. [circle]: the circle's part of its usual size, and of its
+ * usual height above the feet. Both come from the picture alone, so a new character needs no numbers of its own.
+ */
+internal data class AgentStance(val grow: Float, val circle: Float) {
+    companion object {
+        /** His own height and the widest that stays within the circle, as parts of the cell's height. */
+        const val TALL = 0.8f
+        private const val WIDE = 0.72f
+        val his = AgentStance(1f, 1f)
+        fun of(cell: Int, tall: Int, wide: Int): AgentStance {
+            if (cell <= 0 || tall <= 0 || wide <= 0) return his
+            val grow = minOf(TALL * cell / tall, WIDE * cell / wide)
+            return AgentStance(grow, tall * grow / (TALL * cell))
+        }
+    }
+}
+
 /** One character, ready to draw. Frames are cut out one by one, because the whole sheet would fill 14 MB. */
 internal class AgentSprite(val rules: ArtworkRules, private val sheet: File) {
     private val frames = HashMap<Long, ImageBitmap>()
@@ -41,6 +60,8 @@ internal class AgentSprite(val rules: ArtworkRules, private val sheet: File) {
 
     /** The rows his body fills in the idle frame, measured once. The rest of a cell is empty margin. */
     var body: IntRange = 0 until rules.cell.height; private set
+    /** How wide his body is there. */
+    var breadth: Int = rules.cell.width; private set
     private var measured = false
     /** Only the still picture of [pose], for one who does not move. */
     fun still(pose: AgentPose) = rules.pose(pose)!!.let { ArtworkPose(listOf(it.frames[it.still])) }
@@ -60,16 +81,19 @@ internal class AgentSprite(val rules: ArtworkRules, private val sheet: File) {
                 val cut = decoder.decodeRegion(area, BitmapFactory.Options().apply { inScaled = false }) ?: return false
                 synchronized(frames) { frames[key(column, row)] = cut.asImageBitmap() }
             }
-            if (!measured) rules.pose(AgentPose.Idle)!!.let { ready(it.frames[it.still]) }?.let { body = bodyOf(it.asAndroidBitmap()); measured = true }
+            if (!measured) rules.pose(AgentPose.Idle)!!.let { ready(it.frames[it.still]) }?.let { measure(it.asAndroidBitmap()); measured = true }
             return true
         } finally { decoder.recycle() }
     }
-    private fun bodyOf(image: Bitmap): IntRange {
+    private fun measure(image: Bitmap) {
         val pixels = IntArray(image.width * image.height)
         image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
         // Nearly transparent pixels are left over from cutting him out.
         val first = pixels.indexOfFirst { it ushr 24 > 32 }; val last = pixels.indexOfLast { it ushr 24 > 32 }
-        return if (first < 0) 0 until image.height else first / image.width..last / image.width
+        if (first < 0) return
+        body = first / image.width..last / image.width
+        val columns = (0 until image.width).filter { x -> body.any { y -> pixels[y * image.width + x] ushr 24 > 32 } }
+        breadth = columns.last() - columns.first() + 1
     }
     @Suppress("DEPRECATION")
     private fun open(): BitmapRegionDecoder =

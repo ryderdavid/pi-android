@@ -1,7 +1,6 @@
 package app.pi.studio.agent
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -65,14 +64,15 @@ internal fun crewWords(state: String, activity: String?): String = when (state) 
     else -> tr("已完成", "Finished")
 }
 
+/** In a row: as in his header, only smaller. The place is as wide as the circle, and as high as from its top to the feet. */
 private val FIGURE = 44.dp
-/** The ground behind it, as behind him in his header. Its feet stand below it. */
-private val GROUND = 38.dp
+private val PLACE_WIDTH = 42.dp
+private val PLACE_HEIGHT = 50.dp
 
 @Composable
-private fun Figure(who: String, state: String, moves: Boolean) = Box(Modifier.size(GROUND, FIGURE + 2.dp), contentAlignment = Alignment.BottomCenter) {
-    Box(Modifier.align(Alignment.TopCenter).size(GROUND).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest))
-    AgentCharacter(crewPose(state), scale = 0.4f, disc = false, stand = FIGURE, who = who, still = !moves)
+private fun Figure(who: String, state: String, moves: Boolean) = Box(Modifier.size(PLACE_WIDTH, PLACE_HEIGHT)) {
+    // The picture has empty margins and is larger than its place. Without this it would be squeezed into it.
+    AgentCharacter(crewPose(state), Modifier.wrapContentSize(Alignment.BottomCenter, unbounded = true), scale = 0.65f, stand = FIGURE, who = who, still = !moves)
 }
 
 /** From his message down to whoever has the work. */
@@ -111,7 +111,7 @@ internal fun CrewRow(block: AgentBlock, onOpen: (String) -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(start = if (block.report) 0.dp else 14.dp), verticalAlignment = Alignment.Top,
     ) {
-        if (!block.report) AgentElbow(Modifier.size(12.dp, 26.dp))
+        if (!block.report) AgentElbow(Modifier.size(12.dp, 28.dp))
         Row(
             Modifier.weight(1f, fill = false).clip(PiShapes.cardInner)
                 .piClickable(role = Role.Button, haptic = PiHaptic.Click, onClickLabel = tr("打开对话", "Open the conversation")) { onOpen(block.id) }

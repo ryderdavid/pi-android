@@ -5,7 +5,16 @@ import android.graphics.Rect
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -141,6 +150,16 @@ class CrewLiveTest {
                 ui.executeShellCommand("input swipe ${screen.widthPixels / 12} ${screen.heightPixels * 3 / 10} ${screen.widthPixels / 12} ${screen.heightPixels * 7 / 10} 500").close(); Thread.sleep(1500)
             }
         }
+    }
+
+    /** All of them side by side, in the header's size and in a row's, for comparing with the board (design D10). */
+    @Test fun everyoneStandsAlike() {
+        val ids = AgentStore.crew.members.map { it.id }
+        scenario.onActivity { it.setContent { PiTheme(dark = !light) { Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 60.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            for (some in ids.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (id in some) StandingOnPlate(AgentPlate(id, AgentPlate.Tone.Name), AgentPose.Idle, false, who = id) }
+            for (id in ids) CrewRow(AgentBlock(kind = "crew", id = "cr-none", who = id, label = "A row of $id", state = "finished")) { }
+        } } } }
+        Thread.sleep(2500); shot("13-everyone")
     }
 
     @Test fun twoWorkAtOnceAndHeGoesOn() {

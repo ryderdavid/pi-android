@@ -56,6 +56,9 @@ The row: a curved line from the message, the character, the title, how it stands
 
 The side conversation covers the chat, or stands beside it on an unfolded phone, and has its header with the character on a plate. Back returns to the same place. The brief stands at the top, folded to its title.
 
+### D10. Everyone the same height
+The owner's choice on 28 December 2026, from a board with four ways. The circle had one size and one height, made for the assistant: behind shorter characters it stood too high and made them look shorter. Now a specialist is drawn as tall as the assistant (0.8 of the cell), from the feet up, but no wider than the circle. One that is held back by its width gets a circle as much smaller and lower. Height and width are measured in the picture, so a new character needs no numbers. In the rows it is the same drawing at 44 dp. The assistant himself is still drawn pixel for pixel.
+
 ### D9. Money
 The role for money wears the assistant's own face: money, wallet and approvals stay with one figure. It is a role like the others, so a connection to accounts can later be given to it alone.
 

@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -47,7 +48,7 @@ private val NEUTRAL_HEIGHT = 66.dp
  * The character. At [scale] 1 every artwork pixel covers exactly one screen pixel. With Android's animations
  * off he holds one still pose per state. Without artwork a neutral icon takes his place, in the same space.
  * With [stand] his body is that tall instead, and his feet are on the lower edge of what he is given.
- * [who]: one of his specialists; one without a character of its own looks like him. [still]: a picture that does not move.
+ * [who]: one of his specialists, drawn as tall as he is; one without a character of its own looks like him. [still]: a picture that does not move.
  */
 @Composable
 internal fun AgentCharacter(pose: AgentPose, modifier: Modifier = Modifier, scale: Float = 1f, disc: Boolean = true, dimmed: Boolean = false, stand: Dp? = null, who: String? = null, still: Boolean = false) {
@@ -65,7 +66,9 @@ internal fun AgentCharacter(pose: AgentPose, modifier: Modifier = Modifier, scal
         if (pose != AgentPose.Idle && pose != held) { held = pose; once = pose.once } else if (pose == AgentPose.Idle && !once) held = pose
     }
     LaunchedEffect(sprite == null, once) { if (sprite == null && once) { delay(4_000); once = false } }
-    val drawn = if (sprite != null && stand != null) with(LocalDensity.current) { stand.toPx() } / sprite.body.count() else scale
+    val stance = if (sprite == null || name == null) AgentStance.his else AgentStance.of(sprite.rules.cell.height, sprite.body.count(), sprite.breadth)
+    // What his size is at this place. A specialist is measured by it and not by its own.
+    val drawn = if (sprite != null && stand != null) with(LocalDensity.current) { stand.toPx() } / (if (name == null) sprite.body.count().toFloat() else sprite.rules.cell.height * AgentStance.TALL) else scale
     val ground = if (sprite != null && stand != null) with(LocalDensity.current) { ((sprite.rules.cell.height - 1 - sprite.body.last) * drawn).toDp() } else 0.dp
     val height = if (sprite == null) NEUTRAL_HEIGHT * scale else with(LocalDensity.current) { (sprite.rules.cell.height * drawn).roundToInt().toDp() }
     val width = if (sprite == null) height else with(LocalDensity.current) { (sprite.rules.cell.width * drawn).roundToInt().toDp() }
@@ -73,7 +76,12 @@ internal fun AgentCharacter(pose: AgentPose, modifier: Modifier = Modifier, scal
         modifier.offset(y = ground).size(width, height).testTag("agent-character").semantics { stateDescription = pose.wire },
         contentAlignment = Alignment.Center,
     ) {
-        if (disc) Disc(height * 0.76f, Modifier.align(Alignment.TopCenter).offset(y = height * 0.06f))
+        if (disc) {
+            // The lower edge stays in the same proportion above the feet.
+            val round = height * 0.76f * stance.circle
+            val low = if (sprite == null || name == null) height * 0.82f else height * ((sprite.body.last + 1f) / sprite.rules.cell.height - 0.15f * stance.circle)
+            Disc(round, Modifier.align(Alignment.TopCenter).offset(y = low - round))
+        }
         if (sprite == null) {
             if (!disc) Disc(height * 0.86f, Modifier)
             Icon(PiIcons.Bot, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (dimmed) 0.6f else 1f),
@@ -82,8 +90,12 @@ internal fun AgentCharacter(pose: AgentPose, modifier: Modifier = Modifier, scal
             val shown = rememberFrame(sprite, if (still) pose else held, still) { once = false }
             Canvas(Modifier.size(width, height).clearAndSetSemantics { }) {
                 val image = shown ?: return@Canvas
-                val exact = image.width == size.width.roundToInt() && image.height == size.height.roundToInt()
-                drawImage(image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), colorFilter = if (dimmed) Faded else null,
+                // Larger from the feet up, which stay where they are.
+                val to = IntSize((size.width * stance.grow).roundToInt(), (size.height * stance.grow).roundToInt())
+                val feet = size.height * (sprite.body.last + 1) / sprite.rules.cell.height
+                val at = IntOffset(((size.width - to.width) / 2).roundToInt(), (feet * (1 - stance.grow)).roundToInt())
+                val exact = image.width == to.width && image.height == to.height
+                drawImage(image, dstOffset = at, dstSize = to, colorFilter = if (dimmed) Faded else null,
                     filterQuality = if (exact) FilterQuality.None else FilterQuality.Medium)
             }
         }
