@@ -111,7 +111,7 @@ internal class StudioUploads(
                 }, entry.open)
                 entry.arrived = done.id
                 if (files.value.none { it.uploadId == id }) discard(id)
-                else update(id) { it.copy(relativePath = done.path, displayName = done.name, sizeBytes = done.size, transfer = Transfer.Done) }
+                else update(id) { it.copy(stored = done.id, relativePath = done.path, displayName = done.name, sizeBytes = done.size, transfer = Transfer.Done) }
             } catch (e: CancellationException) { throw e
             } catch (e: Exception) { update(id) { it.copy(transfer = Transfer.Failed(reasonFor(e))) } }
         }

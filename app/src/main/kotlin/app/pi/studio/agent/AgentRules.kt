@@ -2,6 +2,7 @@ package app.pi.studio.agent
 
 import app.pi.i18n.tr
 import app.pi.ui.render.FoldedText
+import app.pi.ui.StagedFile
 
 /** What the character does. [wire] is the pose's name in the artwork's rules. */
 internal enum class AgentPose(val wire: String) {
@@ -50,6 +51,13 @@ internal object AgentRules {
     /** The one field that waits for words, which is answered in the message box. His Pi session only: Rakazo has forms for it. */
     fun field(view: AgentView?): String? =
         view?.takeIf { it.onPi }?.waiting.orEmpty().filter { m -> m.blocks.any { it.kind == "question" && it.pending && it.options.isEmpty() } }.singleOrNull()?.id
+
+    /** Whether the staged files go with this draft. A field takes words only, and `/` and `!` are commands (openspec assistant-attachments D6). */
+    fun takesFiles(draft: String, answersField: Boolean) = !answersField && draft.trimStart().firstOrNull().let { it != '/' && it != '!' }
+
+    /** Whether Send is lit: there is something to say, and what would go with it has arrived. */
+    fun ready(draft: String, answersField: Boolean, staged: List<StagedFile>): Boolean =
+        if (staged.isEmpty() || !takesFiles(draft, answersField)) draft.isNotBlank() else staged.all { it.transfer == StagedFile.Transfer.Done && it.stored != null }
 
     /** Whether Stop is offered: he works, or a question of his holds the work up, which may be one that only the Mac can answer. */
     fun stoppable(view: AgentView?): Boolean = view?.mood == "working" || (view?.onPi == true && view.mood == "needs_you")

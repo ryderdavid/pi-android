@@ -219,6 +219,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
                             // There is no room to unfold it on a phone on its side.
                             onFold = { when { low -> computerOpen = true; typing -> { focus.clearFocus(); liveUnfolded = true }; else -> liveUnfolded = !liveUnfolded } }, onOpen = { computerOpen = true }, Modifier.padding(horizontal = PiSpacing.composerPageMargin))
                         VoiceStrip(view, history.messages, voice, hidden = showPage || computerOpen || covered || (crewOpen != null && !wide)) { follow = true }
+                        if (AgentStore.staged.isNotEmpty()) AgentStagedFiles(AgentStore.staged)
                         MessageBox(name, view, reachable, model, voice, picker.open, field, onPicker = openPicker, onTyping = { if (it && !picker.givingBack) picker.open = false }, onSent = { follow = true; picker.open = false; scope.launch { list.scrollToItem(0) } })
                     }
                     if (picker.open && model != null) AgentModelPicker(model, AgentStore.cloud, busy = view.mood == "working", failed = AgentStore.modelFailed,
@@ -462,13 +463,17 @@ internal fun MessageBoxPicture(name: String, words: () -> Float) {
         Column(Modifier.piComposerCrown(focused = false).graphicsLayer { alpha = words() }) {
             if (line != null) AgentCloudLine(line, onOpen = null, onBack = if (line.backTo) ({ }) else null, usual = usualName(AgentStore.view?.model))
             PiComposerField(AgentStore.draft, { }, tr("给${name}发消息", "Message $name"), enabled = false,
-                leading = if (line == null && AgentStore.view?.model != null) ({ AgentModelMark(AgentStore.view?.model?.always, open = false, onClick = { }) }) else null) {
+                leading = boxLeading(AgentStore.takesFiles, { }, if (line == null && AgentStore.view?.model != null) ({ AgentModelMark(AgentStore.view?.model?.always, open = false, onClick = { }) }) else null)) {
                 if (working && AgentStore.draft.isBlank()) PiComposerStopButton("", ringColor = PiTheme.palette.accent, onStop = { }, enabled = false)
                 else PiComposerSendButton(ready = AgentStore.draft.isNotBlank(), label = "", onSend = { })
             }
         }
     }
 }
+
+/** What stands before the text: attaching, then where he thinks. */
+private fun boxLeading(files: Boolean, onAttach: () -> Unit, mark: (@Composable () -> Unit)?): (@Composable () -> Unit)? =
+    if (!files) mark else ({ Row { AgentAttachButton(onAttach); mark?.invoke() } })
 
 /** The main composer's own parts, with only text, Send or Stop, and where he thinks: he brings his own tools. */
 @Composable
@@ -478,18 +483,21 @@ private fun MessageBox(name: String, view: AgentView?, reachable: Boolean, model
     val stoppable = AgentRules.stoppable(view) && reachable
     var focused by remember { mutableStateOf(false) }
     val hint = tr("给${name}发消息", "Message $name")
+    val attach = rememberAgentAttach()
+    // Files wait for Send, so its place is not given to anything else.
+    val empty = draft.isBlank() && AgentStore.staged.isEmpty()
     PiComposerShell(focused = focused, busy = working, modifier = Modifier.padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, bottom = PiSpacing.composerBottomGap).onGloballyPositioned { AgentMorph.box = it.boundsInRoot() }) {
         val line = AgentRules.cloudLine(model, AgentStore.cloud, AgentStore.outbox, AgentStore.missed)
         Column(Modifier.piComposerCrown(focused = focused)) {
             if (line != null) AgentCloudLine(line, onOpen = onPicker, onBack = if (!line.backTo) null else ({ AgentStore.chooseCloud(null) }), usual = usualName(model))
             PiComposerField(draft, AgentStore::edit, hint, Modifier.focusRequester(field).testTag("agent-input").semantics { contentDescription = hint }, onFocus = { focused = it; onTyping(it) },
-                leading = if (line == null && model != null) ({ AgentModelMark(model.always, picking, onPicker) }) else null) {
+                leading = boxLeading(AgentStore.takesFiles && reachable, attach, if (line == null && model != null) ({ AgentModelMark(model.always, picking, onPicker) }) else null)) {
                 val stop = tr("停止", "Stop"); val send = tr("发送", "Send")
                 val talk = view?.onPi == true && StudioVoice.available
-                if (talk && draft.isBlank() && (!stoppable || StudioVoice.state == VoiceState.Listening)) VoiceTalkButton(voice)
-                else if (stoppable && draft.isBlank()) PiComposerStopButton(stop, ringColor = PiTheme.palette.accent, onStop = AgentStore::stop,
+                if (talk && empty && (!stoppable || StudioVoice.state == VoiceState.Listening)) VoiceTalkButton(voice)
+                else if (stoppable && empty) PiComposerStopButton(stop, ringColor = PiTheme.palette.accent, onStop = AgentStore::stop,
                     modifier = Modifier.testTag("agent-stop"), enabled = view?.stopping != true)
-                else PiComposerSendButton(ready = draft.isNotBlank(), label = send, onSend = { AgentStore.send(); onSent() },
+                else PiComposerSendButton(ready = AgentStore.ready, label = send, onSend = { AgentStore.send(); onSent() },
                     modifier = Modifier.testTag("agent-send"))
             }
         }

@@ -446,6 +446,8 @@ internal fun StagedFileChip(
     file: app.pi.ui.StagedFile,
     onRemove: () -> Unit,
     onRetry: () -> Unit = {},
+    /** In place of the file's icon, such as the picture itself. */
+    picture: (@Composable () -> Unit)? = null,
 ) {
     val transfer = file.transfer
     val failed = transfer as? app.pi.ui.StagedFile.Transfer.Failed
@@ -470,7 +472,7 @@ internal fun StagedFileChip(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(
+                if (picture != null) picture() else Icon(
                     imageVector = PiIcons.FileText,
                     contentDescription = null,
                     tint = palette.accent,
@@ -943,7 +945,8 @@ internal fun AttachmentPickerSheet(
     onPickPhotos: () -> Unit,
     onPickFiles: () -> Unit,
     onPasteClipboardImage: () -> Unit,
-    onInsertMention: () -> Unit,
+    /** Null where there is no workspace to name a file of. */
+    onInsertMention: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     val palette = PiTheme.palette
@@ -996,7 +999,7 @@ internal fun AttachmentPickerSheet(
                 )
                 AttachmentSourceTile(
                     title = tr("本地文件", "Local Files"),
-                    subtitle = tr("多选并拷入工作区", "Copy into workspace"),
+                    subtitle = if (onInsertMention == null) tr("可多选任意类型的文件", "Pick any kind of file") else tr("多选并拷入工作区", "Copy into workspace"),
                     icon = PiIcons.FileText,
                     modifier = Modifier.weight(1f),
                     onClick = {
@@ -1009,7 +1012,7 @@ internal fun AttachmentPickerSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                AttachmentSourceTile(
+                if (onInsertMention != null) AttachmentSourceTile(
                     title = tr("工作区文件", "Workspace Files"),
                     subtitle = tr("输入 @ 模糊引用", "Reference with @ mention"),
                     icon = PiIcons.Mention,

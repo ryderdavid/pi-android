@@ -490,6 +490,8 @@ data class StagedFile(
     /** Names the upload behind this chip; null for a file on the phone. */
     val uploadId: Long? = null,
     val transfer: Transfer = Transfer.Done,
+    /** The Mac's name for the upload, once it has arrived. */
+    val stored: String? = null,
 ) {
     @Immutable
     sealed interface Transfer {

@@ -141,8 +141,9 @@ class StudioApi internal constructor(
     /** The message's position, and whether it joined a reply that was being written, so that its own model was not used. */
     data class AgentSent(val seq: Long, val joined: Boolean)
     /** Sends once however often it is repeated with the same [id]. [answers]: the open field, by its message, that this was typed for. */
-    fun agentSend(id: String, text: String, model: String? = null, whom: String? = null, answers: String? = null): AgentSent =
-        agentPost("send", buildJsonObject { put("id",id); put("text",text); model?.let { put("model",it) }; answers?.let { put("answers",it) } }, whom)
+    fun agentSend(id: String, text: String, model: String? = null, whom: String? = null, answers: String? = null, files: List<String> = emptyList()): AgentSent =
+        agentPost("send", buildJsonObject { put("id",id); put("text",text); model?.let { put("model",it) }; answers?.let { put("answers",it) }
+            if (files.isNotEmpty()) put("files", kotlinx.serialization.json.JsonArray(files.map { kotlinx.serialization.json.JsonPrimitive(it) })) }, whom)
             .let { AgentSent(it.text("seq").toDouble().toLong(), "joined" in it) }
     /** Uses a cloud model until it is called with null (openspec agent-mail-and-model). */
     fun agentModel(model: String?, whom: String? = null) { agentPost("model", buildJsonObject { put("model",model) }, whom) }
@@ -326,6 +327,10 @@ class StudioApi internal constructor(
     }
 
     /** Removes an upload whose message was never sent. */
+    /** An uploaded picture as a small JPEG, or null when the Mac has none (openspec assistant-attachments D5). */
+    fun uploadPreview(id: String): ByteArray? = http.newCall(request("api","v1","attachments",id,"preview").build()).execute().use { r ->
+        if (r.code == 404) null else if (!r.isSuccessful) throw StudioHttpException(r.code) else r.body.bytes()
+    }
     fun deleteUpload(id: String) {
         http.newCall(request("api","v1","attachments",id).delete().build()).execute().close()
     }

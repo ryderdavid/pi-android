@@ -96,7 +96,7 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
     await writeFile(join(assistantDir, 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 's', extensions: [join(assistantDir, 'package.mjs')] }))
     await writeFile(join(agentFiles, 'assistant.json'), JSON.stringify({ agentDir: assistantDir, desk: join(root, 'desk'), ...(assistant.screen ? { screen: assistant.screen } : {}) }), { mode: 0o600 })
   }
-  const config = schema.parse({ ...(assistant ? { agentFiles, handoverQuietMs: 150, assistantTimes: { ...assistant.times, ...(quick ? { readyMs: 2500 } : {}) } } : {}), codeRoot: code, agentDir, knowledgeRoot, watchedProjects: [], adoptSessions: false, attentionSettleMs: 300, ...(classifier ? {} : { ideaClassifier: 'off' }), crewRouter: 'off', ...more, bearerToken: randomBytes(32).toString('hex') })
+  const config = schema.parse({ ...(assistant ? { agentFiles, handoverQuietMs: 150, assistantTimes: { ...assistant.times, ...(quick ? { readyMs: 2500 } : {}) } } : {}), codeRoot: code, agentDir, knowledgeRoot, attachmentsRoot: join(root, 'attachments'), watchedProjects: [], adoptSessions: false, attentionSettleMs: 300, ...(classifier ? {} : { ideaClassifier: 'off' }), crewRouter: 'off', ...more, bearerToken: randomBytes(32).toString('hex') })
   const app = await buildServer(config)
   const base = await app.listen({ host: '127.0.0.1', port: (more as any).port ?? 0 })
   const headers = { authorization: 'Bearer ' + config.bearerToken, 'content-type': 'application/json' }
