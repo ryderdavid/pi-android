@@ -128,8 +128,8 @@ class StudioApi internal constructor(
     // ---- the owner's agent (openspec add-agent-chat). Every call is a 404 from a daemon without it.
     internal fun agentSocket() = request("ws","v1","agent").build()
     /** [whom]: the agent this is meant for. A Mac that has another one by now answers 409 and does nothing. An older one ignores it. */
-    private fun agentPost(call: String, body: JsonObject, whom: String? = null) =
-        execute(request("api","v1","agent",*call.split('/').toTypedArray()).apply { if (!whom.isNullOrEmpty()) header("X-Pi-Agent", whom) }.post(body.toString().toRequestBody("application/json".toMediaType())))
+    private fun agentPost(call: String, body: JsonObject, whom: String? = null, transport: OkHttpClient = http) =
+        execute(request("api","v1","agent",*call.split('/').toTypedArray()).apply { if (!whom.isNullOrEmpty()) header("X-Pi-Agent", whom) }.post(body.toString().toRequestBody("application/json".toMediaType())), transport)
     /** `{messages, olderCursor}` before the message at [before]. */
     fun agentOlder(before: Long): JsonObject = execute(request("api","v1","agent","messages",query=mapOf("before" to before.toString())))
     fun agentPage(): JsonObject = execute(request("api","v1","agent","page"))
@@ -156,6 +156,8 @@ class StudioApi internal constructor(
     }, whom)
     /** The owner's answer to a card. Once however often it is repeated with the same `id`. */
     fun agentCard(answer: JsonObject, whom: String? = null) { agentPost("card", answer, whom) }
+    /** What a card loads or saves by itself (openspec assistant-live-cards): `{value}`, or `{error, code}` when it was refused. 404 from an older Mac. */
+    fun agentCardCall(call: JsonObject, whom: String? = null): JsonObject = agentPost("card/call", call, whom, http.newBuilder().readTimeout(65, TimeUnit.SECONDS).build())
     /** Asks him to send a card again that could not be drawn. */
     fun agentCardFailed(report: JsonObject, whom: String? = null) { agentPost("card/failed", report, whom) }
     /** Where this phone is, for the question [id] he asked. Null: it cannot say. */

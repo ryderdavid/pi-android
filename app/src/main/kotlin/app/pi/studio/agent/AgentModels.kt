@@ -48,6 +48,8 @@ internal data class AgentBlock(
     val label: String = "",
     val waiting: Boolean = false,
     val note: String = "",
+    /** Addresses in [text] that a card may load without a tap. */
+    val links: List<String> = emptyList(),
     /** The owner's answer to a card, for a receipt. */
     val card: JsonObject? = null,
 ) {

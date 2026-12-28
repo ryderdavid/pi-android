@@ -4,7 +4,7 @@
 // neither repeat a message nor reorder one.
 import { RakazoClient, RakazoError, drives, reduceProgress, reduceThread, type AgentMessage, type AgentPage, type AgentThread, type RakazoBot, type RakazoEvent, type RakazoVersion } from './rakazo.ts'
 import { judgeReply } from './attention.ts'
-import { answerText, errorText, withCards, type CardAnswer } from './agent-cards.ts'
+import { answerText, errorText, withCards, type CardAnswer, type CardCall, type CardResult } from './agent-cards.ts'
 import { checkerFor, isOver, modelKey, offered, readCheckers, readOnce, splitKey, writeCheckers, writeOnce, type AgentModel, type Once } from './agent-model.ts'
 import { filesStamp, readSettings, readState, readToken, writeState, type AgentSettings, type AgentState } from './agent-config.ts'
 
@@ -462,6 +462,8 @@ export class AgentLink {
   }) }
   /** The owner's answer to a card, which he reads as a message. */
   cardAnswer(answer:CardAnswer){ return this.send('pi-studio-'+answer.id,answerText(answer)) }
+  /** Rakazo has no functions a card could call. */
+  async cardCall(call:CardCall):Promise<CardResult>{ return {error:'function not registered: '+call.name,code:'not_found'} }
   cardFailed(id:string,surfaceId:string|null,errors:string[]){ return this.send('pi-studio-'+id,errorText(surfaceId,errors)) }
   stop(){ return this.act(async client=>{
     this.stopping=true; this.publish()

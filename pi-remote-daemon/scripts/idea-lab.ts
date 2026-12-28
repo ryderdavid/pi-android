@@ -309,6 +309,17 @@ const config = schema.parse({ codeRoot: code, agentDir, knowledgeRoot: join(root
 await new Heartbeat(config).publish('repo', 'lab-briefing', 'reader: search proposal changed', 'The offline search proposal gained two tasks.', join(code, 'reader'), 'What changed in the reader search proposal?')
 const agentFiles = join(root, 'agent-files')
 const endAgent = process.env.LAB_AGENT ? await agentLab(agentFiles, port + 1, process.env.LAB_AGENT_ARTWORK) : undefined
+// The owner's assistant as a Pi chat with the real packages: LAB_ASSISTANT=1 beside LAB_PACKAGES (openspec assistant-live-cards; AgentCardsLiveTest).
+if (process.env.LAB_ASSISTANT && process.env.LAB_PACKAGES) {
+  const own = join(root, 'assistant')
+  await mkdir(join(own, 'extensions'), { recursive: true }); await mkdir(agentFiles, { recursive: true, mode: 0o700 })
+  await writeFile(join(own, 'models.json'), await readFile(join(agentDir, 'models.json')))
+  await writeFile(join(own, 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 'general' }))
+  // Stands in for pi-computer, without which nothing is let through.
+  await writeFile(join(own, 'extensions', 'computer.ts'), `export default (pi: any) => pi.on('session_start', (_e: any, ctx: any) => ctx.ui.setStatus('computer', 'own computer'))`)
+  for (const name of ['pi-spaces', 'pi-outbox', 'pi-routines', 'pi-feed', 'pi-activity']) await writeFile(join(own, 'extensions', name + '.ts'), `export { default } from ${JSON.stringify(join(process.env.LAB_PACKAGES, name, 'extensions', 'index.ts'))}\n`)
+  await writeFile(join(agentFiles, 'assistant.json'), JSON.stringify({ agentDir: own, desk: join(root, 'desk'), name: 'Alex' }), { mode: 0o600 })
+}
 const app = await buildServer({ ...config, agentFiles })
 await app.listen({ host: '127.0.0.1', port })
 console.log(JSON.stringify({ endpoint: `http://127.0.0.1:${port}`, token: config.bearerToken, root }))

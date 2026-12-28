@@ -41,7 +41,8 @@ export type CardState='pending'|'answered'|'approved'|'denied'|'expired'|'inacti
 /** What "always allow" would cover: this tool, the tools of this card, or reading one site. */
 export type Standing={scope:'tool'|'tools'}|{scope:'site',site:string}
 export type AgentBlock=
-  |{kind:'text',text:string}
+  /** [links]: addresses in it that may be loaded without a tap. */
+  |{kind:'text',text:string,links?:string[]}
   |{kind:'steps',notes:string[]}
   |{kind:'receipt',card:CardAnswer}
   |{kind:'question',runId:string,text:string,detail?:string,options:{id:string,label:string}[],state:CardState,answer?:string}

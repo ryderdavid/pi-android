@@ -97,6 +97,11 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     const {id,surfaceId,errors}=z.object({id:nonce,surfaceId:z.string().max(256).nullable(),errors:z.array(z.string().max(400)).min(1).max(8)}).strict().parse(req.body)
     return agent().cardFailed(id,surfaceId,errors)
   }))
+  // What a card loads and saves by itself (openspec assistant-live-cards). The host has the same limits.
+  app.post('/api/v1/agent/card/call',guarded(async req=>agent().cardCall(z.object({
+    surfaceId:z.string().min(1).max(256),callId:z.string().min(1).max(256),name:z.string().min(1).max(128),
+    args:z.record(z.string(),z.unknown()).refine(a=>Buffer.byteLength(JSON.stringify(a))<=4*1024),
+  }).strict().parse(req.body))))
   app.post('/api/v1/agent/stop',guarded(async()=>{ await agent().stop(); return {} }))
   const lease=z.object({leaseId:key.optional()}).strict()
   /** The same calls for whichever computer the agent has. */

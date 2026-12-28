@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { RakazoError, interruptionHours, type AgentBlock, type AgentMessage, type PageRow } from './rakazo.ts'
 import { DRIVE_LINGER_MS, LONG_WORK_MS, clip, waits, words, type AgentAttention, type AgentLive, type AgentMood, type AgentSummary, type AgentView, type LinkState } from './agent-link.ts'
-import { answerText, errorText, mendCards, readAnswer, type CardAnswer } from './agent-cards.ts'
+import { answerText, errorText, mendCards, readAnswer, type CardAnswer, type CardCall, type CardResult } from './agent-cards.ts'
 import { modelKey, short, splitKey, type AgentModel, type ModelChoice } from './agent-model.ts'
 import { readPrivate } from './agent-config.ts'
 import { clearAttention, readAttention } from './attention.ts'
@@ -31,6 +31,13 @@ const DOING:[RegExp,string][]=[[/^browser_/,'Using the browser'],[/^computer_/,'
 export const doing=(tool:string)=>DOING.find(([is])=>is.test(tool))?.[1]??null
 const drives=(tool:string)=>/^(browser_|computer_|ask_for_help$)/.test(tool)
 
+const urlsIn=(text:string)=>[...text.matchAll(/https:\/\/[^\s"'<>`\\]+/g)].map(m=>m[0].replace(/[.,)\]}"';\\]+$/,''))
+/**
+ * Pictures that his own search found, so a card may load them by itself. Not those of other tools: a picture in a
+ * mail would tell its sender that it was read.
+ */
+const pictured=(m:any)=>m?.role==='toolResult'&&m.toolName==='space'?urlsIn(contentText(m.content)):[]
+
 type Entry={type:string,id:string,timestamp?:string,message?:any,customType?:string,content?:unknown}
 export type Page={messages:AgentMessage[],first:number,last:number,more:boolean}
 /**
@@ -42,6 +49,7 @@ export function readEntries(entries:Entry[],from:number):AgentMessage[]{
   let run=''
   // A page can begin within a run.
   let routine:{from:number,run:QuietRun}|null={from:0,run:new QuietRun()}
+  const pictures=new Set<string>()
   const over=()=>{ if(routine?.run.quiet)out.length=routine.from }
   entries.forEach((e,i)=>{
     const seq=from+i, m=e.type==='message'?e.message:null
@@ -53,6 +61,7 @@ export function readEntries(entries:Entry[],from:number):AgentMessage[]{
       return
     }
     if(m?.role==='user'){ over(); routine=null } else if(m)routine?.run.take(m)
+    for(const url of pictured(m))pictures.add(url)
     if(!m||(m.role!=='user'&&m.role!=='assistant'))return
     const at=Number(m.timestamp)||Date.parse(e.timestamp??'')||0, text=contentText(m.content), blocks:AgentBlock[]=[]
     if(m.role==='user'){
@@ -63,7 +72,8 @@ export function readEntries(entries:Entry[],from:number):AgentMessage[]{
       if(Array.isArray(m.content)&&m.content.some((c:any)=>c?.type==='image'))blocks.push({kind:'unsupported',type:'image',label:''})
     } else {
       const works=Array.isArray(m.content)&&m.content.some((c:any)=>c?.type==='toolCall')
-      if(text.trim())blocks.push(works&&!text.includes('```')?{kind:'steps',notes:[text.trim().slice(0,400)]}:{kind:'text',text:mendCards(text)})
+      const links=pictures.size&&text.includes('```')?[...new Set(urlsIn(text))].filter(url=>pictures.has(url)).slice(0,40):[]
+      if(text.trim())blocks.push(works&&!text.includes('```')?{kind:'steps',notes:[text.trim().slice(0,400)]}:{kind:'text',text:mendCards(text),...(links.length?{links}:{})})
       if(m.stopReason==='aborted')blocks.push({kind:'note',note:'stopped'})
       if(m.stopReason==='error')blocks.push({kind:'note',note:'failed',...(m.errorMessage?{text:String(m.errorMessage).slice(0,600)}:{})})
     }
@@ -98,6 +108,10 @@ export function readDialog(id:string,frame:any):AgentBlock|null{
 const SPAN=1_000_000
 /** How long a message waits for a Stop that is not over. After that the phone tries again by itself. */
 const HALT_MS=15_000
+/** A little longer than the host waits for a package. */
+const CALL_MS=62_000
+/** How pi-spaces is asked for its card. In the finished text the card stands there. */
+export const SPACE=/\n?\[\[space:[a-z0-9-]*(\]\]?)?\n?/g
 /** Whatever has not ended this long after Stop never will. */
 const WEDGED_MS=30_000
 const placeShape=z.object({file:z.string(),n:z.number().int().nonnegative()})
@@ -303,7 +317,7 @@ export class AssistantLink {
     const {matched}=await this.live().request('ui.respond',value?{id,value}:{id,cancelled:true})
     return matched===true
   }
-  private speak(){ this.liveTimer??=setTimeout(()=>{ this.liveTimer=undefined; this.o.out.live({kind:'live',activity:this.activity,writing:this.writing}) },50) }
+  private speak(){ this.liveTimer??=setTimeout(()=>{ this.liveTimer=undefined; this.o.out.live({kind:'live',activity:this.activity,writing:this.writing.replace(SPACE,'')}) },50) }
   /** A line for the owner that is no part of the conversation. */
   tell(text:string,failed=false){
     this.said=[...this.said,{id:'said:'+randomUUID(),after:this.page_?.last??this.base-1,at:Date.now(),text:text.slice(0,8000),failed}].slice(-30)
@@ -433,6 +447,19 @@ export class AssistantLink {
   /** What was on its way has ended without a turn: a package took it for itself, or Pi refused it after all. */
   over(){ void this.alone(()=>this.settle()).catch(()=>{}).then(()=>this.refresh()) }
   cardAnswer(a:CardAnswer){ return this.send('pi-studio-'+a.id,answerText(a)) }
+  /** Neither a turn nor a message, so it waits for nothing (openspec assistant-live-cards D2, D3). */
+  async cardCall(call:CardCall):Promise<CardResult>{
+    const session=this.live()
+    try {
+      const r=await session.request('a2ui.call',call,CALL_MS)
+      return {value:r?.agentFunctionResponse?.value??null}
+    } catch(e){
+      const why=(e as Error).message
+      // Nobody answered: it may have been done or not, and the phone asks again.
+      if(session.closed||/(^|\s)timeout$/.test(why)||why==='Host ended')throw later()
+      return {error:why.slice(0,400),code:why.startsWith('function not registered')?'not_found':'rejected'}
+    }
+  }
   cardFailed(id:string,surfaceId:string|null,errors:string[]){ return this.send('pi-studio-'+id,errorText(surfaceId,errors)) }
   /**
    * From Stop until everything that was on its way has ended. A message that Pi was still looking at would begin only

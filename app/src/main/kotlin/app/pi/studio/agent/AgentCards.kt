@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import app.pi.protocol.AssistantText
 import app.pi.protocol.HookMessage
+import app.pi.protocol.ToolCall
 import app.pi.protocol.TranscriptItem
 import app.pi.protocol.a2ui.A2uiActions
 import app.pi.studio.chat.StudioExpandedSheet
@@ -32,7 +33,11 @@ internal fun cardKey(message: AgentMessage, block: Int) = "${message.id}/$block"
 internal fun cardTranscript(messages: List<AgentMessage>): List<TranscriptItem> = buildList {
     for (m in messages) m.blocks.forEachIndexed { i, b ->
         when {
-            b.kind == "text" && !m.mine -> add(AssistantText(cardKey(m, i), m.at, b.text))
+            b.kind == "text" && !m.mine -> {
+                // What his own picture search found, as the tool result that his conversation does not show.
+                if (b.links.isNotEmpty()) add(ToolCall("${cardKey(m, i)}/links", m.at, "", "space", output = b.links.joinToString("\n")))
+                add(AssistantText(cardKey(m, i), m.at, b.text))
+            }
             b.kind == "receipt" -> receiptOf(m, i, b)?.let(::add)
         }
     }

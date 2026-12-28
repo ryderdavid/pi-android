@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { test } from 'node:test'
 import { WebSocket } from 'ws'
-import { readDialog, readEntries } from '../src/assistant-link.ts'
+import { SPACE, readDialog, readEntries } from '../src/assistant-link.ts'
 import { studio } from './studio-harness.ts'
 
 const TIMES={pauses:[0,50,50],steadyMs:60_000,readyMs:15_000,lockMs:100,ackMs:2000}
@@ -23,6 +23,9 @@ const PACKAGE=`export default pi => {
   tool('short',(c)=>c.ui.confirm('Quickly?','',{timeout:300}))
   pi.registerTool({ name:'routine', label:'r', description:'r', parameters:{type:'object',properties:{action:{type:'string'},changed:{type:'boolean'},done:{type:'boolean'}}},
     execute:async()=>({content:[{type:'text',text:'noted'}],details:{}}) })
+  pi.events.on('a2ui:call',r=>{ if(!['load','no','never'].includes(r.name))return; r.claimed=true
+    if(r.name==='load')pi.events.emit('a2ui:result',{callId:r.callId,value:{had:r.args,html:'x'.repeat(100000)}})
+    if(r.name==='no')pi.events.emit('a2ui:result',{callId:r.callId,error:'It is archived'}) })
   pi.registerCommand('check',{description:'c',handler:async a=>pi.sendMessage({customType:'routine',content:'CHECK '+a,display:true},{triggerTurn:true})})
   pi.registerCommand('tell',{description:'t',handler:async(_a,ctx)=>ctx.ui.notify('Open this page')})
   pi.registerCommand('wake',{description:'w',handler:async()=>pi.sendMessage({customType:'routine',content:'SECRET PROMPT',display:true},{triggerTurn:true})})
@@ -228,6 +231,32 @@ test('a routine that found nothing new leaves no message and no notice, and keep
   assert.equal(await told(),2,'its end is told')
   await run({changed:false})
   assert.equal(await told(),2)
+})
+
+test('a card loads and is refused without a message, also while he works, and hears that he is away',async t=>{
+  const s=await screen(t), call=(name:string,args:object={})=>s.post('card/call',{surfaceId:'space-1',callId:randomUUID(),name,args})
+  await s.send('Hello'); await s.idle('done')
+  const before=s.said(await s.view()), asked=s.lab.requests.length
+  const loaded=await call('load',{id:'stars'})
+  assert.deepEqual([loaded.status,loaded.json.value.had,loaded.json.value.html.length],[200,{id:'stars'},100_000])
+  assert.deepEqual((await call('no')).json,{error:'It is archived',code:'rejected'})
+  assert.equal((await call('unknown')).json.code,'not_found')
+  assert.equal((await call('load',{x:'y'.repeat(5000)})).status,400)
+  await s.send('please use may_i'); await s.asks()
+  assert.equal((await call('load')).status,200,'a question that waits holds nothing up')
+  assert.deepEqual(s.said(await s.view()).slice(0,before.length),before)
+  assert.equal(s.lab.requests.length,asked+1,'only his own message reached the model')
+  const waits=call('never'); await delay(200); await s.kill()
+  assert.equal((await waits).status,503)
+})
+
+test('only pictures of his own search load by themselves, and a space has no name while he writes',()=>{
+  const at=(id:string,message:object)=>({type:'message',id,message}), text=(t:string)=>[{type:'text',text:t}]
+  const card='```pi-ui\n{"type":"choice","options":[{"image":"https://a.example/1.jpg"},{"image":"https://mail.example/p.gif"}]}\n```'
+  const [m]=readEntries([at('1',{role:'toolResult',toolName:'space',content:text('pictures/x.jpg. url: https://a.example/1.jpg\n')}),
+    at('2',{role:'toolResult',toolName:'mail_read',content:text('https://mail.example/p.gif')}),at('3',{role:'assistant',content:text(card)})],0)
+  assert.deepEqual((m.blocks[0] as any).links,['https://a.example/1.jpg'])
+  for(const part of ['Here.\n\n[[space:stars-1','Here.\n\n[[space:stars-1]]'])assert.equal(part.replace(SPACE,'').trim(),'Here.')
 })
 
 test('older pages join without a gap or a repeat',async t=>{

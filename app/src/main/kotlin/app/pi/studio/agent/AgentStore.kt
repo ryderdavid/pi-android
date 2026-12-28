@@ -9,6 +9,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.core.content.edit
 import app.pi.bridge.DeviceLocationProvider
 import app.pi.remote.StudioApi
+import app.pi.host.HostException
+import app.pi.i18n.tr
 import app.pi.remote.StudioHttpException
 import app.pi.remote.StudioWatch
 import app.pi.ui.a2ui.A2uiLink
@@ -295,7 +297,16 @@ internal object AgentStore {
                 "id" to JsonPrimitive(UUID.randomUUID().toString()), "surfaceId" to (args["surfaceId"] ?: JsonNull), "errors" to (args["errors"] ?: JsonArray(emptyList())),
             )), whom)
             "session.abort" -> to.agentStop(whom)
-            // He has no functions a card could call.
+            "a2ui.call" -> {
+                val out = try { to.agentCardCall(args, whom) } catch (e: StudioHttpException) {
+                    if (e.status == 404) throw HostException("unsupported", tr("你的 Mac 需要更新，才能在这里使用这张卡片。", "Your Mac needs an update before this card works here."))
+                    throw e
+                }
+                (out["error"] as? JsonPrimitive)?.contentOrNull?.let { throw HostException((out["code"] as? JsonPrimitive)?.contentOrNull ?: "rejected", it) }
+                return JsonObject(mapOf("agentFunctionResponse" to JsonObject(mapOf("value" to (out["value"] ?: JsonNull)))))
+            }
+            // The Mac ends a call by itself.
+            "a2ui.cancel" -> Unit
             else -> throw UnsupportedOperationException(command)
         }
         return JsonObject(emptyMap())

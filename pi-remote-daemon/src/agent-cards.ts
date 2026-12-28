@@ -124,6 +124,9 @@ export function mendCards(text:string):string{
 
 /** An answer to a surface, as the agent reads it. [id] makes the receipt findable by a later change. */
 export type CardAnswer={id:string,name:string,surfaceId:string,sourceComponentId:string,context:Record<string,unknown>,summary:string,supersedes?:string,userMessage?:string}
+/** A function of one of his packages, which a card calls without a turn, and what came of it. A refusal is an answer. */
+export type CardCall={surfaceId:string,callId:string,name:string,args:Record<string,unknown>}
+export type CardResult={value:unknown}|{error:string,code:'rejected'|'not_found'}
 const ACTION='A2UI action: ', ERROR='A2UI error: '
 export function answerText(a:CardAnswer){
   const {id,summary,supersedes,...action}=a
