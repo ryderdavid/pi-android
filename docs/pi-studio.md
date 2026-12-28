@@ -530,6 +530,8 @@ To see it on an emulator without the Mac's accounts, run `node pi-remote-daemon/
 
 Released 2026-12-28: build 116 (0.4.3-studio.94, tag `studio-116`) is on the Fold8 over build 115 with its data kept, and `com.pi.remote-daemon.roll91` on 4241 runs `releases/d0829e864bb0` (backup `config.before91.json`). Both are built from `release/builds-in-line`: build 115 plus openspec `show-builds-in-line`. A release branch has to be merged back into `main`, or the next release from `main` is refused for lacking it. To go back: build 115, and that config backup with roll90.
 
+Released 2026-12-28: build 120 (0.4.3-studio.98, tag `studio-120`) is on the Fold8 over build 119 with its data kept, and `com.pi.remote-daemon.roll94` on 4244 runs `releases/a4fc27819277` (backup `config.before94.json`). Both are built from `release/ready-builds`: build 119 plus openspec `send-ready-builds`. To go back: build 119, and that config backup with roll93.
+
 ## The feed
 
 Sessions has a view **Feed** when the Mac has an assistant of its own (openspec `add-feed`). `pi-feed` in the assistant's process keeps and fills it, and shows the ideas of coding chats too; the app asks with `feedLoad`, `feedSet`, `feedPrefs` and `feedFill` over `/api/v1/agent/card/call`. Nothing is fetched before the owner has confirmed his interests. Then it looks at 7, 10, 13, 16 and 19 o'clock. The files are in `~/.pi/assistant/agent/feed`; `settings.json` there has the last error.
