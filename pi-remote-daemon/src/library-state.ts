@@ -4,15 +4,16 @@
 // session hosts can all write it, so every change is a short synchronous read-change-rename under a
 // lock file. Chat files are never touched.
 import { randomUUID } from 'node:crypto'
-import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { locked } from './lock.ts'
+
+export { locked }
 
 export const UNDO_MS = 10000
 const MAX_PINS = 24
 const MAX_APPLIED = 1000
-const LOCK_STALE_MS = 10000
-const LOCK_WAIT_MS = 3000
 
 const sessionId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)
 const folder = z.string().min(1).max(4096).refine(s => s.startsWith('/') && !s.includes('\0'))
@@ -57,26 +58,6 @@ export function readLibrary(agentDir: string): LibraryState {
     throw error
   }
   try { return stateSchema.parse(JSON.parse(raw)) } catch { throw new LibraryDamaged('studio-library.json cannot be read') }
-}
-
-const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
-
-/** Runs [work] while holding [file]'s lock. For short synchronous changes only. */
-export function locked<T>(file: string, work: () => T): T {
-  const lock = file + '.lock'
-  const deadline = Date.now() + LOCK_WAIT_MS
-  for (;;) {
-    try { closeSync(openSync(lock, 'wx', 0o600)); break } catch (error: any) {
-      if (error.code !== 'EEXIST') throw error
-    }
-    try {
-      // The work under the lock takes milliseconds: an old lock belongs to a process that died.
-      if (Date.now() - statSync(lock).mtimeMs > LOCK_STALE_MS) { rmSync(lock, { force: true }); continue }
-    } catch (error: any) { if (error.code === 'ENOENT') continue; throw error }
-    if (Date.now() > deadline) throw Error(file + ' is busy')
-    sleep(5)
-  }
-  try { return work() } finally { rmSync(lock, { force: true }) }
 }
 
 function apply(state: LibraryState, change: LibraryOp, now: number) {

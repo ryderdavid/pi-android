@@ -25,10 +25,13 @@ target="${PI_TARGET_SDK:-36}"
 if [[ "${1:-}" != "--verify" ]]; then
 # Nobody waits for CI (openspec faster-releases), so an earlier failure is told here. The build goes on.
 bash tools/ci-status.sh || true
+# Its place in line (openspec show-builds-in-line). This stops here when the commit lacks what went out or is ahead of it.
+build="$(node tools/build-line.mjs start $$)"
+trap 'node tools/build-line.mjs finish "$build" failed' EXIT
 export PI_KEY_ALIAS=pi
 PI_KEYSTORE="$(mktemp "$signing/build.XXXXXXXX")"
 export PI_KEYSTORE
-trap 'unlink "$PI_KEYSTORE"' EXIT
+trap 'unlink "$PI_KEYSTORE"; node tools/build-line.mjs finish "$build" failed' EXIT
 PI_KEYSTORE_PASSWORD="$(openssl rand -hex 32)"
 export PI_KEYSTORE_PASSWORD
 export PI_KEY_PASSWORD="$PI_KEYSTORE_PASSWORD"
@@ -53,3 +56,5 @@ missing="$(comm -23 <(cd app/src/main/assets && ls runtime-revision.txt runtime-
 count="$(unzip -Z1 "$apk" | grep -cE '^assets/(runtime-revision.txt|runtime-payloads/.+\.(digest|list))$' || true)"
 [[ -z "$missing" && "$count" -ge 23 ]] || { echo "The APK lacks files of the phone's own engine ($count of at least 23). Run node tools/fetch-runtime.mjs first. $missing" >&2; exit 1; }
 shasum -a 256 "$apk"
+# After this the trap finds no build to end.
+[[ -z "${build:-}" ]] || node tools/build-line.mjs finish "$build" ok
