@@ -12,14 +12,9 @@
   ],
   "directions": [
     {
-      "id": "a",
-      "name": "A path for each change",
-      "idea": "Changes are grouped by what they wait for, and each one carries its own small path."
-    },
-    {
       "id": "b",
       "name": "One line, everyone on it",
-      "idea": "There is one line with the stops on it, and each change stands at the stop it has reached."
+      "idea": "There is one line with the stops on it, and each change stands at the stop it has reached. Chosen by the owner on 2026-12-28."
     }
   ],
   "screens": [
@@ -33,8 +28,17 @@
       "full": true
     },
     {
+      "id": "needs",
+      "title": "2. Only what needs you",
+      "device": {
+        "width": 444,
+        "height": 860
+      },
+      "full": true
+    },
+    {
       "id": "change",
-      "title": "2. A change, tapped",
+      "title": "3. A change, tapped",
       "device": {
         "width": 444,
         "height": 860
@@ -43,7 +47,7 @@
     },
     {
       "id": "closed",
-      "title": "3. Closed, looking back (dark)",
+      "title": "4. Closed, looking back (dark)",
       "device": {
         "width": 444,
         "height": 860
@@ -51,7 +55,7 @@
     },
     {
       "id": "unfolded",
-      "title": "4. Unfolded",
+      "title": "5. Unfolded",
       "device": "fold"
     }
   ],

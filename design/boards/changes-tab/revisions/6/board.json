@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "title": "Changes: a tab that follows each change to the end",
+  "brief": "The owner runs many chats across many repositories. From the feature side, not the chat side, he wants to see where every upcoming, current and past change stands on one fixed path, what it waits for, and whether it is fully closed. A tap opens its document, issues and chats. It replaces the Builds card on the Sessions page. It must be calm to look at with hundreds of old changes behind it.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/screens/BuildsCard.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/SessionsScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiLine.kt",
+    "app/src/main/kotlin/app/pi/studio/bench/LiveBenchCards.kt",
+    "design/boards/builds-ready/b/theme.css"
+  ],
+  "directions": [
+    {
+      "id": "b",
+      "name": "One line, everyone on it",
+      "idea": "There is one line with the stops on it, and each change stands at the stop it has reached. Chosen by the owner on 2026-12-28."
+    }
+  ],
+  "screens": [
+    {
+      "id": "open",
+      "title": "1. The Changes tab",
+      "device": {
+        "width": 444,
+        "height": 860
+      },
+      "full": true
+    },
+    {
+      "id": "needs",
+      "title": "2. Only what needs you",
+      "device": {
+        "width": 444,
+        "height": 860
+      },
+      "full": true
+    },
+    {
+      "id": "change",
+      "title": "3. A change, tapped",
+      "device": {
+        "width": 444,
+        "height": 860
+      },
+      "full": true
+    },
+    {
+      "id": "closed",
+      "title": "4. Closed, looking back (dark)",
+      "device": {
+        "width": 444,
+        "height": 860
+      }
+    },
+    {
+      "id": "unfolded",
+      "title": "5. Unfolded",
+      "device": "fold"
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "gap",
+      "label": "Space between changes",
+      "var": "--rowpad",
+      "min": 8,
+      "max": 18,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "track",
+      "label": "Width of the small path",
+      "var": "--track",
+      "min": 84,
+      "max": 180,
+      "step": 4,
+      "unit": "px"
+    }
+  ]
+}

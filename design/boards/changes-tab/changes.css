@@ -39,3 +39,10 @@ button{cursor:pointer}.seg>*{position:relative;padding:7px 13px}.seg .dot{positi
 .day{font-size:13px;line-height:18px;color:var(--muted);font-weight:500;padding:0 4px 7px}
 .two2{flex:1;min-height:0;display:grid;grid-template-columns:47% 1fr}.two2>*{min-height:0;overflow:hidden}.two2>:first-child{border-right:1px solid var(--line)}.two2 .det2{padding-top:16px}.two2 .chg{padding-bottom:0}
 .x{color:var(--ok)}
+.top .ib,.top .ib:first-child,.send .fix,.sum .f{min-width:48px;height:48px}
+.send .fix{flex:none}.send span{min-width:0}
+.sum .f{position:relative;background:none;border:0;isolation:isolate}
+.sum .f:before{content:"";position:absolute;inset:6px 0;z-index:-1;border-radius:inherit;background:var(--card);border:1px solid var(--line)}
+.sum .f.sel:before{background:var(--on);border-color:var(--accent)}
+.sum{margin:-6px 0}.two2>*{overflow-y:auto;scrollbar-width:none}
+@media(max-width:410px){.sum .r{font-size:0;gap:2px}.sum{gap:4px}}
