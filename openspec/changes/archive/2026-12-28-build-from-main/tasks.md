@@ -11,7 +11,7 @@
 ## 2. Verification
 
 - [x] 2.1 Check every scenario and record the evidence
-- [ ] 2.2 Release build 121 and the daemon from main (approved 2026-12-28), then sign-off
+- [x] 2.2 Release build 121 and the daemon from main (approved 2026-12-28), then sign-off
 
 ### Evidence (2026-12-28)
 

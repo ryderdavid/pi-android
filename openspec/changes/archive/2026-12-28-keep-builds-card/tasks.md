@@ -3,7 +3,7 @@
 - [x] 1.1 Mac: build number, last build and unfinished work, with tests
 - [x] 1.2 App: card stays, folded when idle, unfinished section, with unit and emulator tests, English and Chinese
 - [x] 1.3 Docs, and every scenario checked
-- [ ] 2.1 Release after the owner's yes and sign-off
+- [x] 2.1 Release after the owner's yes and sign-off
 
 ### Evidence (2026-12-28)
 
