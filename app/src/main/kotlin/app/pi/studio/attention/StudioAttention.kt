@@ -10,6 +10,7 @@ import app.pi.remote.RemoteTailscaleTransport
 import app.pi.remote.StudioApi
 import app.pi.remote.StudioWatch
 import app.pi.studio.agent.AgentStore
+import app.pi.studio.builds.StudioBuilds
 import app.pi.studio.library.SessionLibrarySync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +51,7 @@ internal object StudioAttention {
         linkJob?.cancel()
         val next = transport?.api
         AgentStore.connect(context, next)
+        StudioBuilds.connect(next)
         if (next == null) {
             watch?.close(); watch = null; api = null; items = emptyList(); received = true
             return publish()
@@ -69,6 +71,7 @@ internal object StudioAttention {
     private fun take(list: kotlinx.serialization.json.JsonObject) {
         (list["now"] as? JsonPrimitive)?.longOrNull?.let { macAhead = it - System.currentTimeMillis() }
         AgentStore.take(list)
+        StudioBuilds.take(list, macAhead)
         items = AttentionRules.parse(list) + listOfNotNull(AttentionRules.ofAgent(AgentStore.summary))
         received = true
         publish()

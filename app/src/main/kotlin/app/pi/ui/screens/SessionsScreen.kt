@@ -7,6 +7,7 @@ import app.pi.ui.components.PiDockScrim
 import app.pi.studio.agent.AgentStore
 import app.pi.studio.attention.AttentionRules
 import app.pi.studio.attention.StudioAttention
+import app.pi.studio.builds.StudioBuilds
 import app.pi.studio.chat.openSessionRow
 import app.pi.studio.chat.openFreshStudioSession
 import app.pi.studio.library.ARCHIVE_UNDO_MS
@@ -793,6 +794,29 @@ fun SessionsScreen(
                                         )
                                     }
                                 } else {
+                                    if (StudioBuilds.line.isNotEmpty()) {
+                                        item(key = "builds-section", contentType = "builds_section") {
+                                            BuildsCard(
+                                                builds = StudioBuilds.line,
+                                                asking = StudioBuilds.asking,
+                                                collapsed = SessionGroupCollapse.buildsCollapsed,
+                                                onToggle = {
+                                                    PiTactile.tick(hostView)
+                                                    SessionGroupCollapse.buildsCollapsed = !SessionGroupCollapse.buildsCollapsed
+                                                },
+                                                onOpen = { build, chat ->
+                                                    val file = session.sessionLibrary.hostFileOf(chat.sessionFile) ?: File(chat.sessionFile)
+                                                    val current = activeFile != null && file.name == activeFile
+                                                    session.openSessionRow(build.row(chat, file), chat.workspaceId, current, onOpenChat)
+                                                },
+                                                onAsk = { build ->
+                                                    StudioBuilds.ask(build.id) {
+                                                        session.pushNotice(tr("无法通知该会话，请稍后再试。", "Couldn't ask that chat. Try again in a moment."), app.pi.protocol.Notice.Tone.Warning)
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
                                     if (attentionRows.isNotEmpty()) {
                                         item(key = "attention-section", contentType = "attention_section") {
                                             AttentionSection(

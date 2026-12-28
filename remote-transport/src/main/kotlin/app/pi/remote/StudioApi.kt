@@ -124,6 +124,11 @@ class StudioApi internal constructor(
         execute(request("api","v1","attention","seen").post(buildJsonObject { put("id",id); put("at",at) }
             .toString().toRequestBody("application/json".toMediaType())))
     }
+    /** Asks the chat of a build in line to add what it lacks (openspec show-builds-in-line). The Mac may have to open that chat first. */
+    fun askBuild(id: String) {
+        execute(request("api","v1","builds",id,"ask").post("{}".toRequestBody("application/json".toMediaType())),
+            http.newBuilder().readTimeout(75, TimeUnit.SECONDS).build())
+    }
     internal fun attentionSocket() = request("ws","v1","attention").build()
     // ---- the owner's agent (openspec add-agent-chat). Every call is a 404 from a daemon without it.
     internal fun agentSocket() = request("ws","v1","agent").build()

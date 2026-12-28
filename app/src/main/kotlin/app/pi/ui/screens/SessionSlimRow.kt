@@ -79,6 +79,9 @@ internal sealed interface SlimRowChip {
     /** Why the session needs the owner (openspec chat-attention D1). */
     data class Attention(val kind: AttentionKind, val left: Int? = null) : SlimRowChip
 
+    /** Something is wrong that the owner can mend, such as a build that lacks another. */
+    data class Warning(val label: String) : SlimRowChip
+
     /** Why the row is archived: `Archived`, `Auto > 30d`, `Project archived`. */
     data class Archive(val label: String) : SlimRowChip
 
@@ -510,6 +513,14 @@ internal fun SlimChip(chip: SlimRowChip, modifier: Modifier = Modifier) {
             softWrap = false,
         )
         is SlimRowChip.Attention -> AttentionPill(chip.kind, modifier.testTag(SlimRowTags.ATTENTION), chip.left)
+        is SlimRowChip.Warning -> SlimChipShell(
+            text = chip.label,
+            icon = PiIcons.Warning,
+            iconTint = palette.warning,
+            background = palette.warning.copy(alpha = if (isDark) 0.16f else 0.11f),
+            textColor = palette.warning,
+            modifier = modifier,
+        )
         is SlimRowChip.Archive -> SessionArchivePill(chip.label, modifier)
         is SlimRowChip.Fork -> SlimChipShell(
             text = chip.label,

@@ -1,0 +1,36 @@
+package app.pi.studio.builds
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BuildRulesTest {
+    private fun parse(json: String, ahead: Long = 0) = BuildRules.parse(Json.parseToJsonElement(json).jsonObject, ahead)
+
+    @Test fun `reads the line and skips what it does not know`() {
+        val line = parse("""{"items":[],"builds":[
+            {"id":"b-1","project":"app","branch":"a","commit":"aaaaaaaaaaaa","state":"building","title":"Following another copy","chat":{"id":"c1","sessionFile":"/s/x_c1.jsonl","workspaceId":"repo:app"},"startedAt":5000,"lacks":[],"asked":false},
+            {"id":"b-2","project":"app","branch":"b","commit":"bbbbbbbbbbbb","state":"ready","title":null,"chat":{"id":"c2","sessionFile":"/s/x_c2.jsonl","workspaceId":"repo:app"},"startedAt":null,
+             "lacks":[{"id":"b-1","title":"Following another copy","branch":"a","commit":"aaaaaaaaaaaa","shipped":false},{"id":null,"title":null,"branch":null,"commit":"cccccccccccc","shipped":true}],"asked":true},
+            {"id":"b-3","project":"app","branch":null,"commit":"dddddddddddd","state":"working","title":null,"chat":null,"startedAt":null,"lacks":[],"asked":false},
+            {"id":"b-4","project":"app","state":"installing"},{"id":"b-5"}]}""", ahead = 1000)
+        assertEquals(listOf("b-1", "b-2", "b-3"), line.map { it.id })
+        assertEquals(4000L, line[0].startedAt)
+        assertEquals(listOf("Following another copy", "b", "dddddddd"), line.map { it.name })
+        assertEquals(listOf(MissingBuild("Following another copy", false), MissingBuild("cccccccc", true)), line[1].lacks)
+        assertTrue(line[1].asked && line[1].askable)
+        assertNull(line[2].chat)
+        assertFalse(line[2].askable)
+    }
+
+    @Test fun `a Mac from before the line sends none`() = assertEquals(emptyList<Build>(), parse("""{"items":[]}"""))
+
+    @Test fun `a chat whose folder is gone cannot be asked`() {
+        val line = parse("""{"builds":[{"id":"b-1","project":"app","branch":"a","commit":"a","state":"ready","chat":{"id":"c","sessionFile":"/s/x_c.jsonl","workspaceId":null},"lacks":[{"branch":"b","commit":"b","shipped":false}]}]}""")
+        assertFalse(line.single().askable)
+    }
+}

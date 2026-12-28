@@ -36,6 +36,8 @@ internal object SessionGroupCollapse {
     var pinnedCollapsed by mutableStateOf(false)
     /** The owner folded the Needs attention section. */
     var attentionCollapsed by mutableStateOf(false)
+    /** The owner folded the Builds card. */
+    var buildsCollapsed by mutableStateOf(false)
     /** The owner unfolded Scratch while another project is current. */
     var scratchExpanded by mutableStateOf(false)
     var projectSort by mutableStateOf(ProjectGroupSort.Recent)

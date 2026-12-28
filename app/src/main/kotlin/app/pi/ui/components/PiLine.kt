@@ -1,0 +1,79 @@
+package app.pi.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
+import app.pi.ui.theme.PiTheme
+
+/** A place in a line of things that go out one after another (openspec show-builds-in-line). */
+enum class PiStopState { Now, Waiting, Broken }
+
+private val STOP = 26.dp
+private val SMALL = 11.dp
+private val SMALL_GAP = 9.dp
+private val STROKE = 1.5.dp
+
+@Composable
+private fun stopColor(state: PiStopState): Color = when (state) {
+    PiStopState.Now -> PiTheme.palette.accent
+    PiStopState.Waiting -> PiTheme.palette.dim
+    PiStopState.Broken -> PiTheme.palette.warning
+}
+
+/** The circle at the start of a row: a dot for what is going on now, otherwise its [number]. */
+@Composable
+fun PiLineStop(state: PiStopState, number: Int, modifier: Modifier = Modifier) {
+    val color = stopColor(state)
+    Box(modifier.size(STOP).border(if (state == PiStopState.Now) STROKE * 2 else STROKE, color, CircleShape), contentAlignment = Alignment.Center) {
+        if (state == PiStopState.Now) Box(Modifier.size(8.dp).background(color, CircleShape))
+        else Text("$number", style = PiType.monoSmall, color = if (state == PiStopState.Broken) color else PiTheme.palette.muted, maxLines = 1, softWrap = false)
+    }
+}
+
+/** On the row that begins with a [PiLineStop]: the line from there to the next row, dashed when that one is [broken] off. */
+@Composable
+fun Modifier.piLineBelow(broken: Boolean): Modifier {
+    val color = stopColor(if (broken) PiStopState.Broken else PiStopState.Waiting)
+    return drawBehind {
+        val x = STOP.toPx() / 2
+        link(color, Offset(x, STOP.toPx()), Offset(x, size.height), broken, 4.dp.toPx())
+    }
+}
+
+/** The same line, small and lying down, with the first one out on the right. [stops] are in the order they go out; [broken]: those cut off from the one before them. */
+@Composable
+fun PiLineMini(stops: List<PiStopState>, broken: List<Boolean>, modifier: Modifier = Modifier) {
+    val colors = stops.map { stopColor(it) }
+    val plain = stopColor(PiStopState.Waiting)
+    val cut = stopColor(PiStopState.Broken)
+    Canvas(modifier.width(SMALL * stops.size + SMALL_GAP * (stops.size - 1).coerceAtLeast(0)).height(SMALL)) {
+        val r = SMALL.toPx() / 2
+        val step = (SMALL + SMALL_GAP).toPx()
+        val stroke = STROKE.toPx()
+        stops.forEachIndexed { i, stop ->
+            val x = size.width - r - i * step
+            if (stop == PiStopState.Now) drawCircle(colors[i], r, Offset(x, r)) else drawCircle(colors[i], r - stroke / 2, Offset(x, r), style = Stroke(stroke))
+            // To the one before it.
+            if (i > 0) link(if (broken[i]) cut else plain, Offset(x + r, r), Offset(x + step - r, r), broken[i], 2.dp.toPx())
+        }
+    }
+}
+
+private fun DrawScope.link(color: Color, from: Offset, to: Offset, broken: Boolean, dash: Float) =
+    drawLine(color, from, to, STROKE.toPx(), pathEffect = if (broken) PathEffect.dashPathEffect(floatArrayOf(dash, dash)) else null)
