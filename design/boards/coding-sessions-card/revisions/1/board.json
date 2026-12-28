@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "title": "Coding sessions card, as built",
+  "brief": "Screenshots of the built card from the emulator, with invented sessions, for the owner to compare with the mockup he agreed to.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/studio/agent/CodingCard.kt"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "As built",
+      "idea": "Real screenshots, nothing redrawn"
+    }
+  ],
+  "screens": [
+    {
+      "id": "chat",
+      "title": "In the chat",
+      "device": {
+        "width": 360,
+        "height": 780
+      }
+    },
+    {
+      "id": "details",
+      "title": "Details and What to try",
+      "device": {
+        "width": 360,
+        "height": 780
+      }
+    },
+    {
+      "id": "quiet",
+      "title": "Nothing needs you",
+      "device": {
+        "width": 360,
+        "height": 780
+      }
+    },
+    {
+      "id": "dark",
+      "title": "Dark",
+      "device": {
+        "width": 360,
+        "height": 780
+      }
+    },
+    {
+      "id": "large",
+      "title": "Largest text",
+      "device": {
+        "width": 360,
+        "height": 780
+      }
+    },
+    {
+      "id": "unfolded",
+      "title": "Unfolded",
+      "device": {
+        "width": 667,
+        "height": 720
+      }
+    }
+  ],
+  "tweaks": []
+}
