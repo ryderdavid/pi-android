@@ -6,4 +6,4 @@
 
 ## 2. Rollout, after the owner's yes
 
-- [ ] 2.1 Remove `piDir` from this Mac's configuration, deploy the service, start a chat.
+- [x] 2.1 Remove `piDir` from this Mac's configuration, deploy the service, start a chat.
