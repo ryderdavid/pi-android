@@ -93,6 +93,7 @@ const learned = dir => `<main class="scr">${top}<div class="feed">${K(card[dir].
 for (const dir of ['strip', 'lines']) {
   const w = (n, h) => writeFileSync(`${dir}/${n}.html`, h + '\n'), c = card[dir]
   writeFileSync(`${dir}/theme.css`, base + css)
+  for (const [n, d] of [['built', ''], ['built-dark', 'dark']]) w(n, `<main class="scr full ${d}"><img data-id="photo" alt="The finished agenda, drawn by the new app on an emulator with invented events" src="../assets/built-${d || 'light'}.png" style="width:100%"></main>`)
   w('installed', chat(`<div class="me">What does my week look like?</div><p class="prose">Two things today. The weekend is still missing.</p><img data-id="photo" alt="The card drawn by the code of today’s app" src="../assets/installed-${dir}.png" style="width:100%;flex:none">${more}`))
   w('week', chat(`<div class="me">What does my week look like?</div><p class="prose">Two things today. The weekend is still missing.</p>${K(c.week, 'as-' + dir)}${more}`))
   w('day', chat(`<p class="prose">Two things today. The weekend is still missing.</p>${K(c.day, 'as-' + dir)}${more}`, 'dark'))

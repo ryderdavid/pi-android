@@ -25,6 +25,18 @@
   ],
   "screens": [
     {
+      "id": "built",
+      "title": "Built: Lines with a day open",
+      "device": "fold-cover",
+      "full": true
+    },
+    {
+      "id": "built-dark",
+      "title": "Built: Lines, dark",
+      "device": "fold-cover",
+      "full": true
+    },
+    {
       "id": "installed",
       "title": "Without a build: drawn by the app you have",
       "device": "fold-cover"
