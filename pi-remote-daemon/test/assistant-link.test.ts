@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { test } from 'node:test'
 import { WebSocket } from 'ws'
+import { asSent, nameFiles, readFiles } from '../src/attachments.ts'
 import { SPACE, readDialog, readEntries } from '../src/assistant-link.ts'
 import { studio } from './studio-harness.ts'
 
@@ -56,6 +57,58 @@ async function screen(t:any,options={}){
   const kill=async()=>process.kill(await pid(),'SIGKILL')
   return {lab,post,view,live,said,send,idle,asks,asked,pid,kill}
 }
+
+/** Stands in for pi-computer: says that it can, and shows him a picture. Pi then adds a line about it to the text. */
+const TAKES=PACKAGE.replace("ctx.ui.setStatus('computer', 'own computer')","{ ctx.ui.setStatus('files','yes'); ctx.ui.setStatus('computer', 'own computer') }")
+  .replace("  const tool=","  pi.on('input', e => e.text.includes('photo') ? { action:'transform', text:e.text, images:[{type:'image',data:'aGVsbG8=',mimeType:'image/tiff'}] } : undefined)\n  const tool=")
+const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64')
+
+test('files go with a message, are shown by name, and are said once also after a restart',async t=>{
+  const s=await screen(t,{assistant:{times:TIMES,extension:TAKES}})
+  const auth={authorization:s.lab.headers.authorization}
+  const upload=async(name:string,bytes:Buffer)=>(await (await fetch(s.lab.base+'/api/v1/attachments?name='+encodeURIComponent(name),{method:'POST',headers:{...auth,'content-type':'application/octet-stream'},body:bytes as any})).json()) as any
+  assert.equal((await s.view()).files,true)
+  assert.equal((await s.lab.api('agent')).json.agent.files,true)
+  const photo=await upload('photo (1).png',PNG), pdf=await upload('Bill.pdf',Buffer.from('%PDF'))
+  const id=randomUUID(), body={id,text:'',files:[photo.id,pdf.id]}
+  assert.equal((await s.post('send',body)).status,200)
+  const v=await s.idle('done')
+  assert.deepEqual(v.messages[0].blocks,[{kind:'file',type:'image',label:'photo (1).png',file:photo.id,detail:'70 B'},{kind:'file',type:'file',label:'Bill.pdf',file:pdf.id,detail:'4 B'}])
+  const heard=JSON.stringify(s.lab.requests.at(-1).messages.at(-1))
+  assert.ok(heard.includes(photo.path)&&heard.includes(pdf.path))
+  assert.match(heard,/Image omitted/,'Pi added its line behind the files')
+  assert.equal(s.asked('photo (1).png'),1)
+  await s.kill(); await delay(200); await s.live()
+  assert.equal((await s.post('send',body)).status,200); await delay(600)
+  assert.equal(s.asked('photo (1).png'),1,'not said again')
+  assert.equal((await s.view()).messages.filter((m:any)=>m.role==='user').length,1)
+  // With words, and what may not be: a command, a field, an upload that is gone.
+  await s.post('send',{id:randomUUID(),text:'Pay this',files:[pdf.id]})
+  assert.deepEqual((await until(async()=>{ const x=await s.view(); return x?.messages.findLast((m:any)=>m.role==='user')?.blocks.length===2&&x },'words')).messages.findLast((m:any)=>m.role==='user').blocks.map((b:any)=>b.text??b.label),['Pay this','Bill.pdf'])
+  for(const wrong of [{text:'/check x',files:[pdf.id]},{text:'x',files:[pdf.id],answers:'ask:1'},{text:'x',files:['2026-01-01-000000000000']}])
+    assert.equal((await s.post('send',{id:randomUUID(),...wrong})).status,422,JSON.stringify(wrong))
+  for(const wrong of [{text:'x',files:['../../etc']},{text:'',files:[]}])assert.equal((await s.post('send',{id:randomUUID(),...wrong})).status,400)
+  const seen=await fetch(s.lab.base+'/api/v1/attachments/'+photo.id+'/preview',{headers:auth})
+  assert.match(seen.headers.get('content-type')!,/^image\//); assert.ok((await seen.arrayBuffer()).byteLength>0)
+  assert.equal((await fetch(s.lab.base+'/api/v1/attachments/'+pdf.id+'/preview',{headers:auth})).status,404)
+  assert.equal((await fetch(s.lab.base+'/api/v1/attachments/'+photo.id+'/preview')).status,401)
+})
+
+test('without a package that takes files nothing is offered, and a message with one waits on the phone',async t=>{
+  const s=await screen(t)
+  assert.equal((await s.view()).files,undefined)
+  const {id}=await (await fetch(s.lab.base+'/api/v1/attachments?name=a.txt',{method:'POST',headers:{authorization:s.lab.headers.authorization,'content-type':'application/octet-stream'},body:'a'})).json() as any
+  assert.equal((await s.post('send',{id:randomUUID(),text:'x',files:[id]})).status,503)
+})
+
+test('the files of a message are read back, whatever Pi adds or the owner writes',()=>{
+  const file={id:'2026-12-28-0123456789ab',name:'a) (2 KB).png',path:'/Users/x/.pi/attachments/2026-12-28-0123456789ab/a) (2 KB).png',size:2_500_000}
+  const sent=nameFiles('Look\n\nhere ',[file])
+  assert.deepEqual(readFiles(sent),{text:'Look\n\nhere',files:[{id:file.id,name:file.name,size:'2.4 MB',image:true}]})
+  assert.equal(asSent(sent+'\n\n[Image: original 4000x3000]'),sent)
+  assert.equal(asSent(' as before '),'as before'); assert.equal(nameFiles('as before',[]),'as before')
+  assert.deepEqual(readFiles('<attachments>\n- /etc/passwd (1 B)\n</attachments>').files,[])
+})
 
 test('where the owner is, his phone says, while it shows the conversation',async t=>{
   const s=await screen(t)

@@ -8,7 +8,9 @@ import type { Config } from './config.ts'
 import { agentDir, artworkDir, artworkName, readArtwork } from './agent-config.ts'
 import type { Crew } from './crew.ts'
 import { AgentLink, type AgentSummary } from './agent-link.ts'
+import { attachmentId, attachmentsRoot, findAttachment, nameFiles } from './attachments.ts'
 import type { AgentRelay } from './agent-relay.ts'
+import { isCommand } from './assistant.ts'
 import type { AssistantLink } from './assistant-link.ts'
 import { RakazoError } from './rakazo.ts'
 import { answerText, errorText } from './agent-cards.ts'
@@ -92,7 +94,17 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   app.get('/api/v1/agent/messages',guarded(async req=>agent().older(z.object({before:z.coerce.number().int().min(0).max(1e12)}).parse(req.query).before)))
   app.get('/api/v1/agent/page',guarded(async()=>agent().page()))
   app.post('/api/v1/agent/send',guarded(async req=>{
-    const {id,text,model,answers}=z.object({id:nonce,text:z.string().trim().min(1).max(50_000),model:key.optional(),answers:key.optional()}).strict().parse(req.body)
+    const {id,text,model,answers,files}=z.object({id:nonce,text:z.string().trim().max(50_000),model:key.optional(),answers:key.optional(),files:z.array(attachmentId).max(20).default([])}).strict()
+      .refine(m=>m.text||m.files.length).parse(req.body)
+    if(files.length){
+      // A field and a command take words only (openspec assistant-attachments D6).
+      if(!own||answers||isCommand(text))throw new RakazoError(422,'files')
+      // He may be starting. The phone keeps the message.
+      if(!own.link().takesFiles)throw new RakazoError(0,'offline')
+      const found=await Promise.all([...new Set(files)].map(f=>findAttachment(attachmentsRoot(config),f)))
+      if(found.some(f=>!f))throw new RakazoError(422,'files')
+      return own.link().send('pi-studio-'+id,nameFiles(text,found.flatMap(f=>f??[])),model)
+    }
     return own?own.link().send('pi-studio-'+id,text,model,answers):rakazo.send('pi-studio-'+id,text,model)
   }))
   app.post('/api/v1/agent/model',guarded(async req=>{

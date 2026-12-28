@@ -14,7 +14,7 @@ export type AgentMood='idle'|'working'|'needs_you'|'failed'
 /** What the agent wants from the owner, for the attention list. `unprompted`: he spoke first (design C8). */
 export type AgentAttention={kind:'question'|'answer'|'failed'|'done',at:number,text:string,unprompted:boolean}
 /** `engine`: 'pi' when he is a Pi session of this daemon (openspec run-assistant-on-pi D12). */
-export type AgentSummary={engine?:'pi',id:string,name:string,link:LinkState,mood:AgentMood,preview:string,at:number,seq:number,unread:boolean,artwork:string|null,attention:AgentAttention|null}
+export type AgentSummary={engine?:'pi',files?:true,id:string,name:string,link:LinkState,mood:AgentMood,preview:string,at:number,seq:number,unread:boolean,artwork:string|null,attention:AgentAttention|null}
 /** `now`: the Mac's clock, for the phone to judge how long ago something was. */
 /** `over`: messages, by the phone's names, that have ended without being in the conversation. The phone need not wait to see them. */
 export type AgentView={kind:'agent',engine?:'pi',over?:string[],now:number,id:string,name:string,link:LinkState,mood:AgentMood,version:RakazoVersion|null,openUrl:string,
@@ -24,6 +24,8 @@ export type AgentView={kind:'agent',engine?:'pi',over?:string[],now:number,id:st
   canClear?:true,
   /** This daemon can show his screen (openspec agent-live-view). */
   screen?:true,
+  /** He takes files with a message (openspec assistant-attachments D4). */
+  files?:true,
   /** The run that is using his screen, or was just now (openspec live-view-in-chat). */
   driving:string|null,
   /** What he thinks with, or null when there is nothing to choose (openspec agent-mail-and-model). */
@@ -53,7 +55,7 @@ export const words=(m:AgentMessage)=>{
     if(b.kind==='receipt')return b.card.summary
     if(b.kind==='question')return b.text
     if(b.kind==='approval')return b.title
-    if(b.kind==='unsupported'&&b.label)return b.label
+    if((b.kind==='unsupported'||b.kind==='file')&&b.label)return b.label
   }
   for(const b of m.blocks)if(b.kind==='crew')return b.label
   return ''

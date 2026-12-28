@@ -10,6 +10,7 @@ import { dirname, isAbsolute, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { readPrivate } from './agent-config.ts'
+import { asSent } from './attachments.ts'
 import type { Session } from './session.ts'
 import { readHeader } from './session-storage.ts'
 
@@ -505,6 +506,8 @@ export class Resident {
     if(!ack.ok){ this.forget(name); return {refused:say((ack as any).error?.message??'refused')} }
     return command||(ack.data as any)?.disposition==='handled'?'done':'taken'
   }
+  /** Whether one of his packages has said so. */
+  has(status:string){ return this.statuses.has(status) }
   /** What the owner wrote and Pi has not taken into the conversation yet. */
   unheard(){ return this.waiting.filter(w=>!this.taken.has(w.frame)) }
   /** The same with those that he has just taken, which the file may not show yet. */
@@ -540,7 +543,7 @@ export class Resident {
     const saved=session.sessionFile?await ownerMessages(session.sessionFile,Math.min(...this.waiting.map(w=>w.at))):[]
     // Only now: more may have come while the file was read.
     const queued=new Set((session.frozen??[]).map(p=>{ try { return JSON.parse(p).id } catch { return '' } }))
-    const pull=(at:number,text:string)=>{ const i=saved.findIndex(m=>m.at===at&&m.text.trim()===text.trim()); return i>=0&&!!saved.splice(i,1) }
+    const pull=(at:number,text:string)=>{ const i=saved.findIndex(m=>m.at===at&&asSent(m.text)===asSent(text)); return i>=0&&!!saved.splice(i,1) }
     const done=new Set<string>()
     for(const w of this.waiting)if(w.took!==undefined&&pull(w.took,String(w.args.message)))done.add(w.frame)
     for(const u of this.used)pull(u.at,u.text)
@@ -571,4 +574,4 @@ export const within=<T>(work:Promise<T>,ms:number):Promise<T|null>=>{
   return Promise.race([work,new Promise<null>(done=>{ timer=setTimeout(()=>done(null),ms) })]).finally(()=>clearTimeout(timer))
 }
 export const contentText=(content:unknown)=>typeof content==='string'?content:Array.isArray(content)?content.map(c=>c?.type==='text'?c.text:'').join('\n'):''
-const same=(w:Waiting,text:string)=>text.trim()===String(w.args.message).trim()
+const same=(w:Waiting,text:string)=>asSent(text)===asSent(String(w.args.message))

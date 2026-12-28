@@ -61,6 +61,8 @@ export type AgentBlock=
      /** The owner allowed it for good, as Rakazo recorded it. */
      always?:true}
   |{kind:'unsupported',label:string,type:string,waiting?:boolean}
+  /** What the owner attached (openspec assistant-attachments): [file] names the upload, [detail] is its size. */
+  |{kind:'file',type:'image'|'file',label:string,file:string,detail:string}
   |{kind:'note',note:'stopped'|'failed',text?:string}
 export type AgentMessage={id:string,seq:number,role:'user'|'agent',at:number,runId?:string,blocks:AgentBlock[]}
 
