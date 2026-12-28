@@ -31,6 +31,7 @@ import { agentDir } from './agent-config.ts'
 import { registerVoice } from './voice.ts'
 import { CodingSessions } from './coding-sessions.ts'
 import { CODING } from './assistant-link.ts'
+import { SelfUpdate } from './self-update.ts'
 import { ASSISTANT, readAssistant, Resident } from './assistant.ts'
 import { AssistantScreen, isScreenPath, registerScreen } from './assistant-screen.ts'
 
@@ -299,7 +300,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   const ownAssistant=readAssistant(agentDir(config))
   const screen=ownAssistant?.screen?new AssistantScreen(ownAssistant.screen,ownAssistant.agentDir):null
   if(screen)registerScreen(app,screen)
-  let codings:CodingSessions|null=null
+  let codings:CodingSessions|null=null, himself:SelfUpdate|null=null
   let assistantLink!:AssistantLink, relay:AgentRelay|null=null
   const ownAgent=registerAgent(app,config,()=>void tell(),ownAssistant&&{screen,link:()=>assistantLink,get relay(){ return relay }})
   // Another daemon writes the same record, and only the previous daemon knows its own questions.
@@ -315,7 +316,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   /** The record is a convenience: failing to write it must never disturb the session. */
   const record=(work:()=>void)=>{ try { work() } catch(error){ console.warn('attention record:',(error as Error).message) } void tell() }
   const follow=(session:Session)=>{
-    session.onStudio=async(name,args,signal)=>session.workspace===ASSISTANT?codings?.call(name,args,signal)??{error:'Not available.'}
+    session.onStudio=async(name,args,signal)=>session.workspace===ASSISTANT?(name.startsWith('self.')?himself:codings)?.call(name,args,signal)??{error:'Not available.'}
       :name==='report_back'&&codings?codings.report(session,args):{error:'Not available in this chat.'}
     session.onAttention={
       changed:()=>{ codings?.asks(session); void tell() },
@@ -422,6 +423,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     changed:()=>{ if(resident?.holds)screen?.recover(); assistantLink?.changed(); if(resident?.session&&relay?.held)relay.moved(); void tell() },
     refused:(message,why)=>assistantLink.lost(message,why),
     over:()=>assistantLink.over(),
+    started:()=>himself?.started(),
+    stumbled:problem=>himself?.stumbled(problem),
     failed:(text,file)=>record(()=>putAttention(config.agentDir,{id:chatId(file)??ASSISTANT,kind:'failed',at:Date.now(),name:null,text,workspaceId:ASSISTANT,sessionFile:file??''})),
   },config.assistantTimes)
   if(resident){
@@ -446,7 +449,19 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
         return true
       },
     })
-    const codingTimer=setInterval(()=>void codings!.tell().catch(e=>console.warn('coding session:',(e as Error).message.slice(0,200))),Math.min(3000,config.adoptIntervalMs))
+    himself=new SelfUpdate(ownAssistant!.agentDir,{
+      ask:(block,signal)=>assistantLink.ask(block,signal),
+      models:async()=>((await resident!.session!.request('model.list',{})).models as any[]).map(m=>m.provider+'/'+m.id),
+      restart:()=>resident!.holds&&resident!.restart(),
+      tell:text=>{
+        assistantLink.tell(text,true)
+        record(()=>putAttention(config.agentDir,{id:ASSISTANT,kind:'failed',at:Date.now(),name:null,text:clip(text),workspaceId:ASSISTANT,sessionFile:''}))
+      },
+    })
+    const codingTimer=setInterval(()=>{
+      if(resident.holds)try { himself!.tick() } catch(e){ console.warn('self-update:',(e as Error).message.slice(0,200)) }
+      void codings!.tell().catch(e=>console.warn('coding session:',(e as Error).message.slice(0,200)))
+    },Math.min(3000,config.adoptIntervalMs))
     app.addHook('preClose',async()=>clearInterval(codingTimer))
     const codingRow=(text:string)=>{
       const id=/^(?:Opened )?\[session (cs-[0-9a-f]+)\]/.exec(text)?.[1], r=id?codings!.get(id):undefined

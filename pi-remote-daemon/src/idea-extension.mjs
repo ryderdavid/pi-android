@@ -24,6 +24,7 @@ import { registerArchiveChat } from './archive-chat.ts'
 import { registerCodingSessions } from './coding-tools.ts'
 import { registerGuard } from './coding-guard.ts'
 import { studioCall } from './studio-call.ts'
+import { registerOpenNote, registerSelfUpdate } from './self-tools.ts'
 
 // Set by the daemon from its private config; never from a client.
 const scratch = () => process.env.PI_STUDIO_SCRATCH === '1'
@@ -95,6 +96,14 @@ function personaNotice(event, ctx) {
   ctx.ui.notify(`This folder's model ${wanted.provider}/${wanted.id} is not available. Using ${model ? model.provider + '/' + model.id : 'no model'}.`, 'warning')
 }
 
+/** What the assistant added about cards, after the owner's yes (self-update.ts). Read each time, so it counts at once. */
+export function ownCards(agentDir = process.env.PI_CODING_AGENT_DIR) {
+  try {
+    const text = readFileSync(join(agentDir, 'CARDS.md'), 'utf8').trim()
+    return text ? '\n\n# Your own rules about cards\nWhere they differ from the above, these count.\n' + text : ''
+  } catch { return '' }
+}
+
 let surfaces
 const surfaceText = () => {
   try { return (surfaces ??= a2uiInstructions()) } catch { return '' }
@@ -110,13 +119,17 @@ export default function idea(pi) {
   registerIdeaMode(pi, {
     defaultOn: inScratch || assistant(),
     auto: autoIdea(process.env.PI_STUDIO_IDEA_CLASSIFIER ?? 'off'),
-    prompt: () => assistant() ? assistantCards() + '\n\n' + RESEARCH : ideaPrompt({ surfaces: surfaceText(), research: true, archive, web: webSetting, scratch: inScratch, projects: inScratch ? projectNames() : null }),
+    prompt: () => assistant() ? assistantCards() + ownCards() + '\n\n' + RESEARCH : ideaPrompt({ surfaces: surfaceText(), research: true, archive, web: webSetting, scratch: inScratch, projects: inScratch ? projectNames() : null }),
     baselinePrompt: () => baselinePrompt({ research: true, archive, web: webSetting, scratch: inScratch, projects: inScratch ? projectNames() : null }),
   })
   registerLocationTool(pi)
   if (archive) registerArchiveChat(pi)
   // openspec assistant-fixes-himself: what he may ask of the daemon, and the rules of the sessions he opened.
-  if (assistant()) registerCodingSessions(pi, studioCall(pi))
+  if (assistant()) {
+    registerCodingSessions(pi, studioCall(pi))
+    registerSelfUpdate(pi, studioCall(pi))
+    registerOpenNote(pi)
+  }
   registerGuard(pi, studioCall(pi))
 
   const namespace = { name: 'knowledge', description: "The owner's notes, mail, calendar and web search" }

@@ -102,6 +102,10 @@ export type ResidentHost={
   refused?(message:string,why:string):void
   /** A message or command has ended without becoming part of the conversation. */
   over?():void
+  /** He is there. */
+  started?():void
+  /** He ended before he was there. */
+  stumbled?(problem:string|null):void
   /** Tells the owner that it needs him. */
   failed(text:string,sessionFile:string|undefined):void
   now?:()=>number
@@ -285,6 +289,7 @@ export class Resident {
     const queued=session.frozen??[]
     session.frozen=undefined
     this.state='ready'; this.problem=null
+    this.host.started?.()
     this.remember(session)
     const behind=this.unheard().some(w=>w.tries>0)
     for(const payload of queued){
@@ -306,6 +311,8 @@ export class Resident {
     this.session=undefined
     this.land()
     if(this.closing)return
+    // Before the next start, which may need what this puts right.
+    if(this.state==='starting')this.host.stumbled?.(this.problem)
     this.state='waiting'
     this.failures=Date.now()-this.begun>=this.times.steadyMs?0:this.failures+1
     if(this.failures>this.times.pauses.length){
@@ -336,6 +343,13 @@ export class Resident {
       this.waiters.push(()=>{ clearTimeout(timer); done() })
     })
     return this.state==='ready'&&this.session&&!this.session.closed?this.session:null
+  }
+  /** Ends his process when nothing goes on, so that he starts with what is in his files now. */
+  restart(){
+    const {session}=this
+    if(this.state!=='ready'||!session||session.closed||session.frozen||session.running||session.side||this.flying||this.unheard().length||session.attention.open().length)return false
+    session.stop()
+    return true
   }
   close(){ this.closing=true; clearTimeout(this.timer); this.session?.stop(); this.release() }
 
