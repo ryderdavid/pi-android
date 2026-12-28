@@ -529,3 +529,11 @@ While something is being built or waits for the owner's yes, Sessions has a **Bu
 To see it on an emulator without the Mac's accounts, run `node pi-remote-daemon/scripts/builds-lab.ts 4199`, `adb reverse` 4199 and 4200, pair a debug build with workspace `repo:other` through `StudioPairingTest`, and run `BuildsLiveTest` with `-e buildsLab yes`.
 
 Released 2026-12-28: build 116 (0.4.3-studio.94, tag `studio-116`) is on the Fold8 over build 115 with its data kept, and `com.pi.remote-daemon.roll91` on 4241 runs `releases/d0829e864bb0` (backup `config.before91.json`). Both are built from `release/builds-in-line`: build 115 plus openspec `show-builds-in-line`. A release branch has to be merged back into `main`, or the next release from `main` is refused for lacking it. To go back: build 115, and that config backup with roll90.
+
+## The feed
+
+Sessions has a view **Feed** when the Mac has an assistant of its own (openspec `add-feed`). `pi-feed` in the assistant's process keeps and fills it, and shows the ideas of coding chats too; the app asks with `feedLoad`, `feedSet`, `feedPrefs` and `feedFill` over `/api/v1/agent/card/call`. Nothing is fetched before the owner has confirmed his interests. Then it looks at 7, 10, 13, 16 and 19 o'clock. The files are in `~/.pi/assistant/agent/feed`; `settings.json` there has the last error.
+
+To try it with a real model and search, run `pi-remote-daemon/scripts/assistant-lab.ts` with `ASSISTANT_WEB=perplexity ASSISTANT_COMPUTER=off`, pair a debug build with workspace `repo:reader` through `StudioPairingTest`, and run `FeedLiveTest` with `-e wholeApp yes`.
+
+Released 2026-12-28: build 117 (0.4.3-studio.95, tag `studio-117`) is on the Fold8 over build 116 with its data kept, `com.pi.remote-daemon.roll92` on 4242 runs `releases/86b31fb2d35a` (backup `config.before92.json`), and the assistant uses packages `f93d19d5bf75` (before: `8eec34fb6d00`). App and daemon are built from `release/feed`: build 116 plus openspec `add-feed`. To go back: build 116, that config backup with roll91, and `node tools/assistant.ts use 8eec34fb6d00` in `pi-studio-extensions`.
