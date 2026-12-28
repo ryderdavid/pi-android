@@ -57,4 +57,4 @@ count="$(unzip -Z1 "$apk" | grep -cE '^assets/(runtime-revision.txt|runtime-payl
 [[ -z "$missing" && "$count" -ge 23 ]] || { echo "The APK lacks files of the phone's own engine ($count of at least 23). Run node tools/fetch-runtime.mjs first. $missing" >&2; exit 1; }
 shasum -a 256 "$apk"
 # After this the trap finds no build to end.
-[[ -z "${build:-}" ]] || node tools/build-line.mjs finish "$build" ok
+[[ -z "${build:-}" ]] || node tools/build-line.mjs finish "$build" ok "$("$tools/aapt" dump badging "$apk" | sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p")"

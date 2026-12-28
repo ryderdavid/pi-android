@@ -31,9 +31,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.pi.studio.builds.Build
 import app.pi.studio.builds.BuildChat
+import app.pi.studio.builds.BuildProject
 import app.pi.studio.builds.BuildState
 import app.pi.studio.builds.MissingBuild
 import app.pi.studio.builds.ReadyWork
+import app.pi.studio.builds.UnfinishedWork
 import app.pi.ui.theme.PiTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -141,6 +143,51 @@ class BuildsCardTest {
         rule.onAllNodesWithTag(BuildTags.TICK)[0].performClick(); rule.onAllNodesWithTag(BuildTags.TICK)[1].performClick()
         text("Build these 2").assertIsDisplayed()
         picture("ready-narrow")
+    }
+
+    /** openspec keep-builds-card. */
+    private fun showIdle(dark: Boolean, width: Int = 412, fontScale: Float = 1f) {
+        folded = true
+        val left = listOf(UnfinishedWork("One short, live card for coding session notices", 1, 2, BuildChat("c-l", "/s/2026_c-l.jsonl", "worktree:pi-android:live")), UnfinishedWork("feat/add-agent-chat", 0, 4, null))
+        val known = listOf(BuildProject("pi-android", "121", System.currentTimeMillis() - 72 * 60_000L, left))
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                PiTheme(dark = dark) {
+                    Column(Modifier.width(width.dp).background(MaterialTheme.colorScheme.background).padding(vertical = 12.dp).testTag("page")) {
+                        BuildsCard(builds, emptySet(), folded, { folded = !folded }, { _, chat -> opened += chat.id }, {}, known = known)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun withNothingInLineItSaysWhatWasBuiltAndWhatIsUnfinished() {
+        showIdle(dark = false)
+        text("Last build 121 · 1h ago").assertIsDisplayed(); text("2 unfinished").assertIsDisplayed()
+        picture("idle-folded")
+        rule.onNodeWithTag(BuildTags.HEADER).performClick()
+        rule.waitForIdle()
+        text("Last build 121 · 1h ago, nothing waiting").assertIsDisplayed()
+        text("Not on main yet").assertIsDisplayed()
+        text("1 commit · 2 files not committed").assertIsDisplayed(); text("4 files not committed").assertIsDisplayed()
+        val left = rule.onAllNodesWithTag(BuildTags.LEFT, useUnmergedTree = true)
+        left[1].assertHasNoClickAction()
+        left[0].performClick()
+        rule.runOnIdle { assertEquals(listOf("c-l"), opened) }
+        picture("idle-open")
+        // Something is building: it comes first, and what is unfinished stays below it.
+        rule.runOnIdle { builds = listOf(follow) }
+        text("Last build 121 · 1h ago, nothing waiting").assertDoesNotExist()
+        assertTrue(text("Following another copy").getBoundsInRoot().top < text("Not on main yet").getBoundsInRoot().top)
+        picture("idle-then-building")
+    }
+
+    @Test fun idleOnANarrowScreenWithLargeText() {
+        showIdle(dark = true, width = 340, fontScale = 1.3f)
+        text("2 unfinished").assertIsDisplayed()
+        val page = rule.onNodeWithTag("page").getBoundsInRoot()
+        assertTrue(rule.onNodeWithTag(BuildTags.UNFINISHED, useUnmergedTree = true).getBoundsInRoot().right < page.right)
+        picture("idle-narrow")
     }
 
     private fun rows() = rule.onAllNodesWithTag(BuildTags.ROW, useUnmergedTree = true)

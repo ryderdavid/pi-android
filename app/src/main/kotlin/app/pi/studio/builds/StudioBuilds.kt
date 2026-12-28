@@ -57,6 +57,12 @@ internal data class Build(
 /** Finished work that is in no build yet. [commits]: how many of its commits main lacks. */
 internal data class ReadyWork(val id: String, val project: String, val name: String, val commits: Int, val chat: BuildChat)
 
+/** Work in a worktree that is not on main (openspec keep-builds-card). [files]: how many are not committed. */
+internal data class UnfinishedWork(val name: String, val commits: Int, val files: Int, /** Null: no chat was held there. */ val chat: BuildChat?)
+
+/** A project whose builds the Mac knows. [last] is the number of its last build, else its commit; [at] on this phone's clock. */
+internal data class BuildProject(val project: String, val last: String, val at: Long, val unfinished: List<UnfinishedWork>)
+
 /** A drawer row for this chat, which may be archived or not read yet. */
 internal fun BuildChat.row(name: String, file: File) = SessionSummary(
     file = file, id = id, cwd = "", cwdShort = "", pathShort = sessionFile, startedAt = 0, lastActivityAt = 0,
@@ -90,6 +96,19 @@ internal object BuildRules {
         )
     }
 
+    fun parseProjects(list: JsonObject, macAhead: Long): List<BuildProject> = (list["projects"] as? JsonArray).orEmpty().mapNotNull { e ->
+        val o = e as? JsonObject ?: return@mapNotNull null
+        val last = o["last"] as? JsonObject ?: return@mapNotNull null
+        BuildProject(
+            project = o.text("project") ?: return@mapNotNull null, last = last.text("label") ?: return@mapNotNull null,
+            at = (last["at"] as? JsonPrimitive)?.longOrNull?.minus(macAhead) ?: return@mapNotNull null,
+            unfinished = (o["unfinished"] as? JsonArray).orEmpty().mapNotNull { u ->
+                (u as? JsonObject)?.let { UnfinishedWork(it.name(), it.number("commits"), it.number("files"), it.chat()) }
+            },
+        )
+    }
+
+    private fun JsonObject.number(key: String) = (this[key] as? JsonPrimitive)?.longOrNull?.toInt() ?: 0
     private fun JsonObject.chat() = (this["chat"] as? JsonObject)?.let { c ->
         BuildChat(c.text("id") ?: return@let null, c.text("sessionFile") ?: return@let null, c.text("workspaceId"))
     }
@@ -108,6 +127,9 @@ internal object StudioBuilds {
         private set
     var ready by mutableStateOf<List<ReadyWork>>(emptyList())
         private set
+    /** Empty with a Mac from before keep-builds-card. */
+    var projects by mutableStateOf<List<BuildProject>>(emptyList())
+        private set
     /** Ready work the owner has ticked and not sent yet. */
     var ticked by mutableStateOf<Set<String>>(emptySet())
         private set
@@ -119,7 +141,7 @@ internal object StudioBuilds {
         private set
 
     fun connect(next: StudioApi?) {
-        if (next == null || api?.host != next.host) { line = emptyList(); ready = emptyList(); ticked = emptySet() }
+        if (next == null || api?.host != next.host) { line = emptyList(); ready = emptyList(); projects = emptyList(); ticked = emptySet() }
         api = next
     }
 
@@ -128,6 +150,8 @@ internal object StudioBuilds {
         // The clocks are compared anew with every message, so the start moves by milliseconds.
         if (next.map { it.copy(startedAt = null) } != line.map { it.copy(startedAt = null) }) line = next
         ready = BuildRules.parseReady(list)
+        val known = BuildRules.parseProjects(list, macAhead)
+        if (known.map { it.copy(at = 0) } != projects.map { it.copy(at = 0) }) projects = known
         ticked = ticked intersect ready.mapTo(HashSet()) { it.id }
     }
 

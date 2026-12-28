@@ -296,6 +296,12 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       const sessionFile=await locateChat(config.agentDir,chat.file)
       return {sessionFile,workspaceId:await workspaceOf((await readHeader(sessionFile))?.header.cwd)}
     },
+    chatIn:async cwd=>{
+      // Pi's own name for the folder of a project's conversations.
+      const dir=join(config.agentDir,'sessions','--'+cwd.replace(/^\//,'').replace(/[/:]/g,'-')+'--')
+      const newest=(await readdir(dir).catch(()=>[] as string[])).filter(f=>f.endsWith('.jsonl')).sort().at(-1), id=newest&&chatId(newest)
+      return newest&&id?{id,file:join(dir,newest)}:null
+    },
     busy:async()=>new Set([...[...sessions.values()].filter(s=>!s.closed&&s.running).map(s=>s.sessionFile),
       ...((previous?await previous.list():null)??[]).filter(s=>s.running).map(s=>s.sessionFile)].map(f=>chatId(f)).filter(id=>id!==undefined)),
     send:async(chat,message)=>{
@@ -353,10 +359,10 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
         again=false
         if(!watchers.size)return
         // The agent has its own field: an app from before it would take an item for a Pi chat and try to open it.
-        const items=await attentionItems(), agent=ownAgent.summary(), builds=buildLine.items, ready=buildLine.ready, body=JSON.stringify([items,agent,builds,ready])
+        const items=await attentionItems(), agent=ownAgent.summary(), builds=buildLine.items, ready=buildLine.ready, projects=buildLine.projects, body=JSON.stringify([items,agent,builds,ready,projects])
         if(body===sent)continue
         sent=body
-        const line=JSON.stringify({kind:'attention',now:Date.now(),items,agent,builds,ready})
+        const line=JSON.stringify({kind:'attention',now:Date.now(),items,agent,builds,ready,projects})
         for(const socket of watchers)if(socket.readyState===socket.OPEN)socket.send(line)
       } while(again)
     } catch { sent='' } finally { telling=false }
@@ -436,7 +442,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const items=await attentionItems()
     await buildLine.refresh().catch(()=>{})
     if(socket.readyState!==socket.OPEN)return
-    socket.send(JSON.stringify({kind:'attention',now:Date.now(),items,agent:ownAgent.summary(),builds:buildLine.items,ready:buildLine.ready}))
+    socket.send(JSON.stringify({kind:'attention',now:Date.now(),items,agent:ownAgent.summary(),builds:buildLine.items,ready:buildLine.ready,projects:buildLine.projects}))
     // What this one has may differ from what the others were last sent, so compare afresh.
     watchers.add(socket); sent=''; void tell()
   })

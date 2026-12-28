@@ -16,7 +16,13 @@ export type BuildItem={id:string,project:string,branch:string|null,commit:string
   /** The owner sent it and its chat is taking in what it lacks (openspec send-ready-builds D7). A field of its own: older apps skip a state they don't know. */ merging:boolean}
 /** Finished work in no build yet. [commits]: how many of its commits main lacks; 0 when it is on main. */
 export type ReadyItem={id:string,project:string,branch:string|null,commit:string,title:string|null,commits:number,chat:NonNullable<BuildItem['chat']>}
-type View={builds:BuildItem[],ready:ReadyItem[]}
+/** Work in a worktree that is not on main (openspec keep-builds-card D2). [files]: how many are not committed. */
+export type Unfinished={branch:string|null,commit:string,title:string|null,commits:number,files:number,at:number,chat:BuildItem['chat']}
+export type ProjectItem={project:string,last:{label:string,at:number},unfinished:Unfinished[]}
+type View={builds:BuildItem[],ready:ReadyItem[],projects:ProjectItem[]}
+const NOTHING:View={builds:[],ready:[],projects:[]}
+/** Looking through the worktrees costs two Git calls each. */
+const LOOK_MS=30_000
 /** A chat that was just told needs a moment to begin. */
 const BEGIN_MS=60_000
 
@@ -24,6 +30,8 @@ export type BuildHost={
   title(chat:BuildChat):Promise<string|null>
   /** Where the chat's file is now, and the workspace it belongs to. */
   place(chat:BuildChat):Promise<{sessionFile:string,workspaceId:string|null}>
+  /** The newest conversation held in a folder. */
+  chatIn(cwd:string):Promise<BuildChat|null>
   /** Chats with a turn going on. */
   busy():Promise<Set<string>>
   /** Puts a message into the chat, wherever it is. Throws when that is not possible now. */
@@ -64,16 +72,20 @@ export class BuildWatch {
   /** What contains what never changes, so each pair is asked once. */
   private readonly known=new Map<string,boolean>()
   private readonly asking=new Set<string>()
-  private shown=JSON.stringify({builds:[],ready:[]})
+  private shown=JSON.stringify(NOTHING)
+  private readonly unfinished=new Map<string,Unfinished[]>()
+  private looked=0
+  private looking:Promise<void>|undefined
   private reading:Promise<View>|undefined
   items:BuildItem[]=[]
   ready:ReadyItem[]=[]
+  projects:ProjectItem[]=[]
   constructor(agentDir:string,host:BuildHost){ this.agentDir=agentDir; this.host=host }
 
   /** Reads the line again. True when the phone has to hear of it. */
   async refresh():Promise<boolean>{
     const view=await(this.reading??=this.read().finally(()=>{this.reading=undefined}))
-    this.items=view.builds; this.ready=view.ready
+    this.items=view.builds; this.ready=view.ready; this.projects=view.projects
     const now=JSON.stringify(view)
     if(now===this.shown)return false
     this.shown=now
@@ -107,9 +119,11 @@ export class BuildWatch {
     return {has:tip,wants:tip}
   }
   private async read():Promise<View>{
-    if(!lineStamp(this.agentDir))return {builds:[],ready:[]}
+    if(!lineStamp(this.agentDir))return NOTHING
     const line=readLine(this.agentDir)
-    if(!line.builds.length&&!line.ready?.length)return {builds:[],ready:[]}
+    const known=Object.keys(line.shipped)
+    // In the background: what was found last counts until then.
+    if(known.length&&Date.now()-this.looked>LOOK_MS)void this.look(known).catch(()=>{})
     const alive=(await Promise.all(line.builds.map(async b=>b.state==='waiting'
       ||await run('/bin/ps',psArgs(b.pid!),{timeout:10000,env:PS_ENV}).then(r=>r.stdout.trim()===b.pidStart,()=>false)?b:null))).filter(b=>b!==null)
     const busy=alive.some(b=>b.state==='waiting'&&b.chat)?await this.host.busy():new Set<string>()
@@ -136,7 +150,39 @@ export class BuildWatch {
       if(out&&await this.contains(r.project,out.commit,commit))continue
       ready.push({id:r.id,project:basename(r.project),branch:r.branch,commit,title:await this.host.title(r.chat),commits:await this.unmerged(r.project,commit),chat:{id:r.chat.id,...await this.host.place(r.chat)}})
     }
-    return {builds:items,ready}
+    const projects=known.map(path=>{
+      const project=basename(path), {label,commit,at}=line.shipped[path]
+      const taken=new Set([...alive.filter(b=>b.project===path),...(line.ready??[]).filter(r=>r.project===path)].map(x=>x.branch))
+      return {project,last:{label:label??commit.slice(0,8),at},unfinished:(this.unfinished.get(path)??[]).filter(u=>!u.branch||!taken.has(u.branch))}
+    }).sort((a,b)=>b.last.at-a.last.at)
+    return {builds:items,ready,projects}
+  }
+  /** Reads what the worktrees of [projects] have that main lacks. One look at a time. */
+  look(projects:string[]):Promise<void>{
+    return this.looking??=(async()=>{
+      for(const path of projects)this.unfinished.set(path,await this.leftIn(path).catch(()=>[]))
+      this.looked=Date.now()
+    })().finally(()=>{this.looking=undefined})
+  }
+  private async leftIn(project:string):Promise<Unfinished[]>{
+    const git=async(cwd:string,...args:string[])=>(await run('/usr/bin/git',['--no-optional-locks','-C',cwd,...args],{timeout:20000,maxBuffer:16*1024*1024})).stdout
+    const main=await this.main(project), found:Unfinished[]=[]
+    if(!main)return []
+    // The first one is the main checkout.
+    for(const entry of (await git(project,'worktree','list','--porcelain')).split('\n\n').slice(1)){
+      const of=(key:string)=>entry.split('\n').find(l=>l.startsWith(key+' '))?.slice(key.length+1)
+      const cwd=of('worktree'), commit=of('HEAD'), branch=of('branch')?.replace('refs/heads/','')??null
+      if(!cwd||!commit)continue
+      try {
+        // A copied commit is on main too, and a merge brings nothing of its own.
+        const commits=Number(await git(cwd,'rev-list','--count','--cherry-pick','--right-only','--no-merges',`${main}...HEAD`))
+        const files=(await git(cwd,'status','--porcelain','--',':(top)',':(top,exclude).beads',':(top,exclude).claude')).split('\n').filter(Boolean).length
+        if(!commits&&!files)continue
+        const chat=await this.host.chatIn(cwd), at=Number(await git(cwd,'log','-1','--format=%ct'))*1000
+        found.push({branch,commit,title:chat&&await this.host.title(chat),commits,files,at,chat:chat&&{id:chat.id,...await this.host.place(chat)}})
+      } catch { /* A worktree that is gone or broken does not hide the others. */ }
+    }
+    return found.sort((a,b)=>b.at-a.at)
   }
   /** A sent build is called after everything in it. */
   private async titleOf(b:Build,ready:{id:string,chat:BuildChat,branch:string|null}[]){

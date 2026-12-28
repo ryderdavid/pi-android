@@ -38,6 +38,8 @@ internal object SessionGroupCollapse {
     var attentionCollapsed by mutableStateOf(false)
     /** The owner folded the Builds card. */
     var buildsCollapsed by mutableStateOf(false)
+    /** The owner unfolded it while nothing was in line (openspec keep-builds-card D5). */
+    var idleBuildsExpanded by mutableStateOf(false)
     /** The owner unfolded Scratch while another project is current. */
     var scratchExpanded by mutableStateOf(false)
     var projectSort by mutableStateOf(ProjectGroupSort.Recent)
