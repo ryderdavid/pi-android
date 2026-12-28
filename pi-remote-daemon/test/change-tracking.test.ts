@@ -25,6 +25,96 @@ function setup(t:{after:(fn:()=>void)=>void}){
   return {dir,demo,other,roots,index,asks,plan,git}
 }
 
+test('a slow worktree cannot hold the first page or other projects hostage', {timeout:5000},async t=>{
+  const {dir,demo,other,plan,roots}=setup(t)
+  plan(demo.path);plan(other.path)
+  let scans=0,release!:()=>void
+  const gate=new Promise<void>(resolve=>{release=resolve})
+  const index=new ChangeIndex({dir,roots,repos:async()=>[other,demo],attention:async()=>[],watch:{ready:[],items:[]},
+    index:async(repo,events)=>{
+      scans++
+      if(repo===other)await gate
+      return indexRepo(repo,events)
+    }})
+  const pending=index.refresh()
+  try{
+    const first=await index.read({})
+    assert.equal(first.loading,false,'build 125 drops an entire page marked loading')
+    assert.equal(first.total,2)
+    const slow=first.items.find(c=>c.project===other.name)!
+    assert.ok(slow.left.includes('unknown'))
+    assert.equal(slow.ready,undefined)
+    assert.equal((await index.doc(slow.id,'proposal.md'))?.text,'# Colors')
+    assert.ok(!first.items.find(c=>c.project===demo.name)!.left.includes('unknown'))
+    const pages=await Promise.all(Array.from({length:12},()=>index.read({project:other.name})))
+    assert.ok(pages.every(p=>!p.loading&&p.revision===first.revision&&p.items[0].id===slow.id))
+    assert.equal(scans,2)
+  }finally{release();await pending}
+  const final=await index.read({})
+  assert.equal(final.total,2)
+  assert.ok(final.items.every(c=>!c.left.includes('unknown')))
+})
+
+test('a slow chat read does not hide plans or grant actions before evidence arrives',{timeout:5000},async t=>{
+  const {dir,demo,roots,plan}=setup(t)
+  plan(demo.path)
+  let release!:()=>void
+  const gate=new Promise<void>(resolve=>{release=resolve})
+  const index=new ChangeIndex({dir,roots,repos:async()=>[demo],watch:{ready:[],items:[]},attention:async()=>{await gate;return []}})
+  const pending=index.refresh()
+  try{
+    const page=await index.read({})
+    assert.equal(page.loading,false)
+    assert.ok(page.items[0].left.includes('unknown'))
+  }finally{release();await pending}
+  assert.ok(!index.list({}).items[0].left.includes('unknown'))
+})
+
+test('a warm refresh keeps its rows, isolates failures and recovers',{timeout:5000},async t=>{
+  const {dir,demo,other,plan,roots}=setup(t)
+  plan(demo.path);plan(other.path)
+  let fail=false,release!:()=>void
+  const gate=new Promise<void>(resolve=>{release=resolve})
+  const index=new ChangeIndex({dir,roots,repos:async()=>[demo,other],attention:async()=>[],watch:{ready:[],items:[]},
+    index:async(repo,events)=>{
+      if(fail&&repo===other){await gate;throw Error('temporarily unavailable')}
+      return indexRepo(repo,events)
+    }})
+  await index.refresh()
+  const before=index.list({project:other.name}).items[0]
+  recordRelease(dir,{project:other.path,commit:'a'.repeat(40),id:'retry',at:5,label:'retry',target:'build'})
+  fail=true
+  const pending=index.refresh(true)
+  try{
+    const page=await index.read({project:other.name})
+    assert.equal(page.loading,false)
+    assert.equal(page.items[0].id,before.id)
+  }finally{release();await pending}
+  const after=await index.read({})
+  assert.deepEqual(after.errors,[other.name])
+  assert.equal(after.total,2)
+  assert.ok(after.items.find(c=>c.id===before.id)!.left.includes('unknown'))
+  fail=false;await index.refresh(true)
+  assert.deepEqual(index.list({}).errors,[])
+  assert.ok(index.list({}).items.every(c=>!c.left.includes('unknown')))
+})
+
+test('a failed shared source marks the previous snapshot unavailable until it recovers',async t=>{
+  const {dir,demo,roots,plan}=setup(t)
+  plan(demo.path)
+  let failed=false
+  const index=new ChangeIndex({dir,roots,repos:async()=>[demo],watch:{ready:[],items:[]},
+    attention:async()=>{if(failed)throw Error('offline');return []}})
+  await index.refresh()
+  failed=true;await index.refresh(true)
+  const stale=await index.read({})
+  assert.equal(stale.loading,false)
+  assert.equal(stale.total,1)
+  assert.deepEqual(stale.errors,[demo.name])
+  failed=false;await index.refresh(true)
+  assert.deepEqual(index.list({}).errors,[])
+})
+
 test('same names in two projects, old and moved conversations, active branch sign-off, no open-task limit',async t=>{
   const {index,demo,other,plan,roots,asks}=setup(t);plan(demo.path);plan(other.path)
   const old=demo.path+'-old';demo.folders.set(old,'repo:pi-android')

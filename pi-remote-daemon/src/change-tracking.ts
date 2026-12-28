@@ -2,7 +2,7 @@ import {basename} from 'node:path'
 import type {FastifyInstance} from 'fastify'
 import {z} from 'zod'
 import {chatId,type AttentionItem} from './attention.ts'
-import {blank,document,indexRepo,key,type Change,type Repo} from './change-index.ts'
+import {blank,document,indexRepo,previewPlans,key,type Change,type Repo} from './change-index.ts'
 import {history,type Receipt} from './release-history.ts'
 import {changeConversations,type SpecChat} from './spec-chats.ts'
 import {readLinks} from './handoff-links.ts'
@@ -33,18 +33,23 @@ export function status(c:Change,checks:string[],current:Receipt[]){
   return {stage,left,open,required,verified,installed,built,skip,fixing}
 }
 
-type Host={dir:string,roots:string[],repos:()=>Promise<Repo[]>,attention:()=>Promise<AttentionItem[]>,watch:Pick<BuildWatch,'ready'|'items'>}
+type Host={dir:string,roots:string[],repos:()=>Promise<Repo[]>,attention:()=>Promise<AttentionItem[]>,watch:Pick<BuildWatch,'ready'|'items'>,
+  refreshBuilds?:()=>Promise<void>,index?:typeof indexRepo}
 const idOfFile=(file:string)=>chatId(file)??file
 const unique=<T>(items:T[])=>[...new Set(items)]
 function attach(c:Entry,chat:SpecChat){
   if(!c.chats.some(o=>idOfFile(o.file)===idOfFile(chat.file)))c.chats.push(chat)
 }
-/** Join by stable project and work, never by the chat's title. */
-async function connect(host:Host,repos:Repo[],entries:Entry[]){
+async function sources(host:Host,repos:Repo[]){
   const folders=new Map(repos.flatMap(r=>[...r.folders]))
-  const chats=await changeConversations(host.roots,folders), links=readLinks(host.dir), attention=await host.attention()
+  const [chats,attention]=await Promise.all([changeConversations(host.roots,folders),host.attention(),host.refreshBuilds?.()])
   const byFile=new Map(chats.map(x=>[idOfFile(x.chat.file),x.chat]))
-  const line=readLine(host.dir)
+  return {chats,attention,byFile,links:readLinks(host.dir),line:readLine(host.dir)}
+}
+type Sources=Awaited<ReturnType<typeof sources>>
+/** Join by stable project and work, never by the chat's title. */
+function connect(host:Host,repos:Repo[],entries:Entry[],data:Sources){
+  const {chats,attention,byFile,links,line}=data
   for(const repo of repos){
     const rows=entries.filter(c=>c.project===repo.name),plans=rows.map(c=>c.plan)
     const byName=(name:string,at?:number)=>{
@@ -119,6 +124,13 @@ async function connect(host:Host,repos:Repo[],entries:Entry[]){
   }
 }
 const filters=z.object({scope:z.enum(['open','needs','closed']).default('open'),project:z.string().max(255).optional(),q:z.string().max(200).default(''),offset:z.coerce.number().int().min(0).default(0)})
+async function pool<T>(items:T[],limit:number,run:(item:T)=>Promise<void>){
+  let next=0
+  await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{
+    while(next<items.length)await run(items[next++])
+  }))
+}
+
 export class ChangeIndex {
   private host:Host
   private pending?:Promise<void>
@@ -126,33 +138,130 @@ export class ChangeIndex {
   private receipts:Receipt[]=[]
   private errors:string[]=[]
   private updated=0
-  private stamp=''
-  private cache=new Map<string,{at:number,rows:Change[],folders:Map<string,string>}>()
+  private checked=0
+  private linked=0
+  private linking?:Promise<void>
+  private repos:Repo[]=[]
+  private data?:Sources
+  private cache=new Map<string,{next:number,stamp:string,rows:Change[],folders:Map<string,string>}>()
+  private sourcesFailed=false
+  private visible=new Map<string,Entry[]>()
   constructor(host:Host){this.host=host}
+
+  // Build 125 discards the whole page when loading is true. Only the absence
+  // of a first snapshot is loading; subsequent work must not blank the list.
+  async read(query:unknown){
+    const pending=this.refresh()
+    if(!this.updated)await Promise.race([pending,new Promise(resolve=>setTimeout(resolve,250))])
+    else void pending.catch(()=>{}) // cached rows remain readable, but are marked unavailable
+    return {...this.list(query),loading:!this.updated}
+  }
   async refresh(force=false){
-    if(this.pending)return this.pending
-    if(!force&&Date.now()-this.updated<8000)return
-    this.pending=this.scan().finally(()=>{this.pending=undefined})
+    if(this.pending){
+      // A long Git walk must not hold new owner questions or build state hostage.
+      if(this.repos.length&&Date.now()-this.linked>=8000)void this.relink().catch(()=>{})
+      return this.pending
+    }
+    if(!force&&Date.now()-this.checked<8000)return
+    this.pending=this.scan().catch(error=>{
+      this.sourcesFailed=true
+      if(!this.updated)throw error
+    }).finally(()=>{this.pending=undefined;this.checked=Date.now()})
     return this.pending
+  }
+  private publish(){
+    this.entries=[...this.visible.values()].flat()
+    if(this.entries.length||this.updated)this.updated=Math.max(Date.now(),this.updated+1)
+  }
+  private show(repo:Repo,rows:Change[]){
+    const entries=rows.map(row)
+    if(this.data)connect(this.host,[repo],entries,this.data)
+    else for(const c of entries)c.partial=true
+    this.visible.set(repo.path,entries)
+  }
+  private async relink(){
+    if(this.linking)return this.linking
+    const repos=this.repos
+    this.linked=Date.now()
+    this.linking=sources(this.host,repos).then(data=>{
+      if(this.repos!==repos)return
+      this.data=data
+      this.sourcesFailed=false
+      for(const r of repos){
+        const cached=this.cache.get(r.path)
+        if(cached&&!this.errors.includes(r.name))this.show(r,cached.rows)
+      }
+      this.linked=Date.now()
+      this.publish()
+    }).catch(error=>{
+      this.sourcesFailed=true
+      throw error
+    }).finally(()=>{this.linking=undefined})
+    return this.linking
   }
   private async scan(){
     const repos=await this.host.repos(),events=history(this.host.dir),line=readLine(this.host.dir)
     for(const [project,s] of Object.entries(line.shipped))if(!events.some(e=>e.project===project&&e.target==='build'&&e.commit===s.commit))events.unshift({...s,id:s.commit,project,target:'build',label:s.label??s.commit.slice(0,8),chat:s.chat?.file})
-    const stamp=key(JSON.stringify(events)),errors:string[]=[],entries:Entry[]=[]
-    const queue=[...repos]
-    await Promise.all(Array.from({length:3},async()=>{
-      while(queue.length){
-        const r=queue.shift()!
-        try{
-          const cached=this.cache.get(r.path)
-          if(stamp===this.stamp&&cached&&Date.now()-cached.at<45000){r.folders=cached.folders;entries.push(...cached.rows.map(row));continue}
-          const rows=await indexRepo(r,events.filter(e=>e.project===r.path))
-          this.cache.set(r.path,{rows,folders:r.folders,at:Date.now()});entries.push(...rows.map(row))
-        }catch{errors.push(r.name);this.cache.delete(r.path)}
+    const active=new Set(repos.map(r=>r.path))
+    for(const path of this.visible.keys())if(!active.has(path)){this.visible.delete(path);this.cache.delete(path)}
+    this.repos=repos
+    this.receipts=events
+    this.errors=this.errors.filter(name=>repos.some(r=>r.name===name))
+    const recent=new Set(events.map(e=>e.project))
+    repos.sort((a,b)=>Number(recent.has(b.path))-Number(recent.has(a.path)))
+    // Preserve discovered worktree routes on cache hits. A fresh workspace map
+    // always wins over a previous fallback route.
+    const currentFolders=repos.map(r=>new Map(r.folders))
+    for(const r of repos){
+      for(const [path,route] of this.cache.get(r.path)?.folders??[]){
+        if(!r.folders.has(path))r.folders.set(path,route)
       }
-    }))
-    await connect(this.host,repos,entries)
-    this.entries=entries;this.updated=Date.now();this.receipts=events;this.errors=errors;this.stamp=stamp
+    }
+    const initialFolders=repos.map(r=>r.folders)
+    const cold=!this.updated
+    const links=this.relink()
+    const previews=cold?pool(repos,4,async r=>{
+      const rows=await previewPlans(r).catch(()=>[])
+      if(rows.length&&!this.visible.has(r.path)){
+        this.visible.set(r.path,rows.map(row))
+        this.publish()
+      }
+    }):Promise.resolve()
+    const work=pool(repos,3,async r=>{
+      const receipts=events.filter(e=>e.project===r.path),stamp=key(JSON.stringify(receipts))
+      const cached=this.cache.get(r.path)
+      const started=Date.now()
+      if(cached&&cached.stamp===stamp&&started<cached.next&&!this.errors.includes(r.name))return
+      r.folders=currentFolders[repos.indexOf(r)]
+      try{
+        const rows=await (this.host.index??indexRepo)(r,receipts,'bd',plans=>{
+          if(!cached){
+            this.show(r,plans)
+            this.publish()
+          }
+        })
+        const finished=Date.now()
+        // Never run slow checkouts back-to-back. A new receipt always bypasses
+        // the cooldown, and the queue and requests have their own short cadence.
+        const cooldown=Math.min(300000,Math.max(45000,2*(finished-started)))
+        this.cache.set(r.path,{rows,stamp,next:finished+cooldown,folders:r.folders})
+        this.errors=this.errors.filter(name=>name!==r.name)
+        this.show(r,rows)
+      }catch{
+        if(!this.errors.includes(r.name))this.errors.push(r.name)
+        const old=this.visible.get(r.path)
+        if(old)this.visible.set(r.path,old.map(c=>({...c,ready:undefined,partial:true})))
+      }
+      if(this.visible.get(r.path)?.length||cached?.rows.length)this.publish()
+    })
+    // Wait only in the background, not on the HTTP request. Do not let a
+    // failing source orphan another scan that could overwrite its successor.
+    const results=await Promise.allSettled([links,work,previews])
+    for(const result of results)if(result.status==='rejected')throw result.reason
+    // Worktree discovery may have added folders since the first chat read.
+    if(repos.some((r,i)=>r.folders.size!==initialFolders[i].size||[...r.folders].some(([path,id])=>initialFolders[i].get(path)!==id)))await this.relink()
+    this.publish()
+    if(!this.updated)this.updated=Date.now()
   }
   private summary(c:Entry){
     const s=status(c,c.checks,this.receipts), latest=c.events.at(-1)
@@ -176,7 +285,7 @@ export class ChangeIndex {
     matches.sort((a,b)=>(scope==='closed'?0:rank(a)-rank(b))||((a.order??Infinity)-(b.order??Infinity))||Number(!!b.ready)-Number(!!a.ready)||Number(!!b.needs)-Number(!!a.needs)||b.at-a.at||a.id.localeCompare(b.id))
     const counts:Record<string,number>={}
     for(const r of matches){const group=r.stage==='main'&&r.queue?'queue':scope==='needs'||q?r.stage:r.folded??r.stage;counts[group]=(counts[group]??0)+1}
-    return {revision:this.updated,closedToday,errors:this.errors,projects:unique(this.entries.map(c=>c.project)).sort(),counts,needs:all.filter(c=>c.requests.length).length,
+    return {revision:this.updated,closedToday,errors:this.sourcesFailed?this.repos.map(r=>r.name):this.errors,projects:unique(this.entries.map(c=>c.project)).sort(),counts,needs:all.filter(c=>c.requests.length).length,
       requests:unique(this.entries.flatMap(c=>c.requests.map(r=>r.key))),total:matches.length,items:matches.slice(offset,offset+100)}
   }
   detail(id:string,offset=0){
@@ -193,12 +302,7 @@ export class ChangeIndex {
 }
 export function registerChanges(app:FastifyInstance,host:Host){
   const index=new ChangeIndex(host)
-  app.get('/api/v1/changes',async req=>{
-    // Never hold the Sessions drawer or the HTTP connection open for a large first scan.
-    const pending=index.refresh()
-    const loading=await Promise.race([pending.then(()=>false),new Promise<boolean>(resolve=>setTimeout(()=>resolve(true),300))])
-    return {...index.list(req.query),loading}
-  })
+  app.get('/api/v1/changes',req=>index.read(req.query))
   app.get('/api/v1/changes/:id',async(req,res)=>{
     const {id}=z.object({id:z.string().regex(/^[a-f0-9]{24}$/)}).parse(req.params)
     const {doc,offset}=z.object({doc:z.string().max(160).optional(),offset:z.coerce.number().int().nonnegative().default(0)}).parse(req.query)

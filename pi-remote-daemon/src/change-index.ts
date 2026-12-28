@@ -10,7 +10,9 @@ import {bd,boardOf,linkChange,type PlanChange,type Raw} from './plan-progress.ts
 import type {Receipt} from './release-history.ts'
 
 const run=promisify(execFile)
-const git=async(root:string,...args:string[])=>(await run('/usr/bin/git',['--no-optional-locks','-c','core.fsmonitor=false','-C',root,...args],{timeout:12000,maxBuffer:16*1024*1024})).stdout.trim()
+const git=async(root:string,...args:string[])=>(await run('/usr/bin/git',
+  ['--no-optional-locks','-c','core.fsmonitor=false','-C',root,...args],
+  {timeout:args[0]==='status'?2500:12000,maxBuffer:16*1024*1024,killSignal:'SIGKILL'})).stdout.trim()
 const slug=/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/
 export const key=(...parts:string[])=>createHash('sha256').update(parts.join('\0')).digest('hex').slice(0,24)
 export type Repo={name:string,path:string,folders:Map<string,string>}
@@ -33,7 +35,14 @@ export async function document(dir:string,file:string){
   if(!info.isFile()||info.size>256*1024)return
   return {text:await readFile(path,'utf8'),at:info.mtimeMs}
 }
-async function plans(repo:Repo,trees:string[],board:Raw[],unknown:boolean){
+/** The first page needs neither history, Git nor a running board. Keep the
+ * archive names for identity, but do not open archived documents twice. */
+export async function previewPlans(repo:Repo){
+  const marker=await lstat(join(repo.path,'.git')).catch(()=>null)
+  if(marker?.isFile())return []
+  return plans(repo,[],[],true,true)
+}
+async function plans(repo:Repo,trees:string[],board:Raw[],unknown:boolean,preview=false){
   const base=(p:string)=>join(p,'openspec','changes')
   const archive=join(base(repo.path),'archive'), past=await dirs(archive)
   const current=new Map<string,string>(), names=new Set(past.map(n=>n.replace(/^\d{4}-\d\d-\d\d-/,'')))
@@ -53,6 +62,7 @@ async function plans(repo:Repo,trees:string[],board:Raw[],unknown:boolean){
     previous.set(name,archived)
   }
   for(const e of entries){
+    if(preview&&e.archive)continue
     const {dir,name}=e
     const [proposal,tasks]=await Promise.all(['proposal.md','tasks.md'].map(f=>document(dir,f)))
     const title=proposal?.text.match(/^# (.+)$/m)?.[1].replace(/^(change|proposal):\s*/i,'').trim()
@@ -65,6 +75,13 @@ async function plans(repo:Repo,trees:string[],board:Raw[],unknown:boolean){
     c.plan=linkChange(name,md,board); c.left=openSteps(md).left
     const parents=new Set(board.filter(i=>c.plan.issues.includes(i.id)).map(i=>i.parent))
     c.issues=board.filter(i=>parents.has(i.id)||c.plan.issues.includes(i.id)||i.issue_type==='epic'&&(i.title.split(' · ').at(-1)===name||i.title.startsWith(name+':')))
+    if(preview){
+      c.partial=true
+      if(proposal)c.docs.push('proposal.md')
+      if(tasks)c.docs.push('tasks.md')
+      rows.push(c)
+      continue
+    }
     c.docs=(await readdir(dir,{withFileTypes:true})).filter(f=>f.isFile()&&['proposal.md','tasks.md','design.md'].includes(f.name)).map(f=>f.name)
     for(const capability of await dirs(join(dir,'specs')))c.docs.push('specs/'+capability+'/spec.md')
     rows.push(c)
@@ -132,7 +149,8 @@ async function branch(repo:Repo,root:string,main:string,rows:Change[]){
   }
   for(const c of found){c.branch=branch;c.files=(c.files??0)+files.length;c.ahead=(c.ahead??0)+ahead.length}
 }
-export async function indexRepo(repo:Repo,events:Receipt[],bdCommand='bd'){
+export async function indexRepo(repo:Repo,events:Receipt[],bdCommand='bd',
+  onPlans?:(rows:Change[])=>void){
   const root=repo.path, marker=await lstat(join(root,'.git')).catch(()=>null)
   if(marker?.isFile())return [] // secondary worktrees are indexed from their common repository
   const trees=marker?.isDirectory()?(await git(root,'worktree','list','--porcelain')).split('\n').filter(l=>l.startsWith('worktree ')).map(l=>l.slice(9)).slice(1):[]
@@ -149,6 +167,12 @@ export async function indexRepo(repo:Repo,events:Receipt[],bdCommand='bd'){
   if(rows.length)await commits(repo,main,rows,events)
   const rootBranch=await git(root,'branch','--show-current')
   if(rootBranch!=='main'&&rootBranch!=='master')safe.push(root)
-  for(const tree of safe)await branch(repo,tree,main,rows).catch(()=>{for(const c of rows)c.partial=true})
+  // Publish immutable copies before an expensive status walk. Never let the
+  // client treat a not-yet-checked branch as clean.
+  if(safe.length&&rows.length)onPlans?.(rows.map(c=>({...c,partial:true})))
+  for(const tree of safe){
+    try{await branch(repo,tree,main,rows)}
+    catch{for(const c of rows)c.partial=true}
+  }
   return rows
 }

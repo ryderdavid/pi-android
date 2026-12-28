@@ -345,9 +345,9 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     await tellChat(requireSession(id),message)
     return {}
   })
-  registerChanges(app,{dir:config.agentDir,roots:chatRoots,watch:buildLine,attention:attentionItems,repos:async()=>{
-    const [prepared,changed]=await Promise.all([preparedProjects(config),buildLine.refresh()])
-    if(changed)void tell()
+  registerChanges(app,{dir:config.agentDir,roots:chatRoots,watch:buildLine,attention:attentionItems,
+    refreshBuilds:async()=>{if(await buildLine.refresh())void tell()},repos:async()=>{
+    const prepared=await preparedProjects(config)
     return (await repositories()).map(r=>{
       const folders=new Map([r.path,...code.aliases(r.path)].map(p=>[p,'repo:'+r.name]))
       for(const p of prepared)if(p.id.startsWith('worktree:'+r.name+':'))folders.set(p.path,p.id)
