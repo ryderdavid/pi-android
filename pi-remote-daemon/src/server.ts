@@ -18,6 +18,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { z } from 'zod'
 import type { Config } from './config.ts'
+import { piInstall } from './pi-install.ts'
 import { Session, SCRATCH, extraSessionDirsFor, sessionDirFor, defaultSessionDir, legacyScratchDir } from './session.ts'
 import { applyStorage, locateChat, previewStorage, readHeader, undoStorage, type StorageHost } from './session-storage.ts'
 import { IdeaMetricsTracker } from './idea-metrics.ts'
@@ -118,8 +119,9 @@ async function changes(cwd:string) {
 }
 
 export async function buildServer(config:Config,previous?:PreviousSessions) {
-  const version = JSON.parse(await readFile(join(config.piDir,'package.json'),'utf8')).version
-  if (version!=='1.10.0') throw Error('Expected Pi SDK 1.10.0')
+  // Without a usable Pi the daemon does not start. Later, open chats must not look down because Pi is being replaced.
+  let version = piInstall(config).version
+  const piVersion = () => { try { version = piInstall(config).version } catch {} return version }
   const app = Fastify({logger:false,bodyLimit:65536})
   if(config.chatImplementation!=='builtin'||config.chatPackagePath)
     console.warn('chatImplementation and chatPackagePath are retired and ignored: every session loads Idea mode')
@@ -162,7 +164,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     reply.code(status).send({error:status<500?'Request rejected':'Service error'})
   })
   app.addHook('preClose',async()=>{for(const session of sessions.values())session.stop()})
-  app.get('/api/v1/health',async()=>({status:'ok',version:'1.0.0',piVersion:version,uptime:process.uptime(),sessions:sessions.size,
+  app.get('/api/v1/health',async()=>({status:'ok',version:'1.0.0',piVersion:piVersion(),uptime:process.uptime(),sessions:sessions.size,
     ideaMetrics:metrics.snapshot(),capabilities:{handoff:['new_change','continue_change'],brief:1,library:1,plan:1,attention:1,agent:1}}))
   // Archived and pinned chats (openspec archive-on-mac). Folders under a former code root are stored under the current one.
   const currentFolder=async(cwd:string)=>{
@@ -715,7 +717,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const file=state.sessionFile??source.sessionFile
     if(!file)throw fail(422)
     const real=await realpath(file).catch(()=>{throw fail(422)})
-    const sdk=await import(pathToFileURL(join(config.piDir,'dist','index.js')).href)
+    const sdk=await import(pathToFileURL(join(piInstall(config).dir,'dist','index.js')).href)
     const dir=sessionDirFor(config,cwd)??join(defaultSessionDir(config.agentDir),await sessionFolderName(cwd))
     let target:string
     try {
@@ -773,7 +775,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   // Move older chats into Pi's standard project folders, or back (openspec standard-session-storage D5).
   // Only the folder's name comes from the SDK here: this process may have another default agent directory.
   const sessionFolderName=async(cwd:string):Promise<string>=>{
-    const {SessionManager}=await import(pathToFileURL(join(config.piDir,'dist','index.js')).href)
+    const {SessionManager}=await import(pathToFileURL(join(piInstall(config).dir,'dist','index.js')).href)
     return basename(SessionManager.create(cwd).getSessionDir())
   }
   const storage:StorageHost={

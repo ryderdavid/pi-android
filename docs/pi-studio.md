@@ -1,12 +1,12 @@
 # Pi Studio on macOS and Android
 
-This fork uses Pi SDK 1.10.0, Node 24 and the upstream SDK host. Studio runs tools with the logged-in macOS account’s access. Pair only trusted devices. Workspace selection sets the working directory and confines file-browser requests. A terminal or coding agent can access other resources available to the Mac account.
+The Android app contains Pi SDK 1.10.0. The Mac service uses the Pi installed on the Mac (1.10 or newer, below 2.0). Both use Node 24 and the upstream SDK host. Studio runs tools with the logged-in macOS account’s access. Pair only trusted devices. Workspace selection sets the working directory and confines file-browser requests. A terminal or coding agent can access other resources available to the Mac account.
 
 ## Mac Studio
 
 The current Mac Studio uses tailnet HTTPS 8455 and loopback 4174. An existing paired device keeps the same address and token after the build 24 upgrade. The first-install example below uses 4173. Always use the configured port.
 
-Use the pinned SDK in ~/.local/lib/node_modules/@earendil-works/pi-coding-agent and configure provider access through Pi. The existing Pi agent directory is shared with the daemon. Leave existing sessions, services and Tailscale routes in place.
+Install Pi with its native installer. The service reads `~/.pi/agent/install/current-version` each time it starts a chat, so `pi update` applies to new chats without a restart. To use another installation, set `piDir` in the service's configuration. Configure provider access through Pi. The existing Pi agent directory is shared with the daemon. Leave existing sessions, services and Tailscale routes in place.
 
 From the project root, install the daemon dependencies and run its isolated tests.
 

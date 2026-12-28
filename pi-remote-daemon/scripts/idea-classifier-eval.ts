@@ -6,12 +6,13 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+import { piInstall } from '../src/pi-install.ts'
 import { DEFAULT_CLASSIFIER, QUESTION, TIMEOUT_MS, classifierState, modeFor } from '../src/idea-auto.ts'
 
 type Fixture = { id: string, want: 'full' | 'coding' | 'plain', alsoOk?: string[], prompt: string, previousReply?: string }
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { runs: { type: 'string', default: '1' } } })
-const piDir = process.env.PI_DIR ?? join(homedir(), '.local/lib/node_modules/@earendil-works/pi-coding-agent')
+const piDir = process.env.PI_DIR ?? piInstall({ agentDir: join(homedir(), '.pi/agent') }).dir
 const sdk = await import(pathToFileURL(join(piDir, 'dist/index.js')).href)
 const runtime = await sdk.ModelRuntime.create()
 const fixtures: Fixture[] = JSON.parse(readFileSync(join(import.meta.dirname, 'idea-classifier-prompts.json'), 'utf8'))

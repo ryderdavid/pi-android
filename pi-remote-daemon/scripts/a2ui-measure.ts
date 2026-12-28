@@ -10,13 +10,15 @@
 // (A2uiSessionFold) is stricter only about limits.
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { resolve } from 'node:path'
+import { piInstall } from '../src/pi-install.ts'
 // @ts-expect-error: a plain .mjs module, loaded as-is
 import { ideaPrompt } from '../src/idea-prompt.mjs'
 import { A2UI_COMPONENTS, a2uiInstructions } from '../src/a2ui-catalog.ts'
 
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : undefined }
-const pi = arg('pi') ?? resolve(process.env.HOME ?? '', '.local/lib/node_modules/@earendil-works/pi-coding-agent/dist/cli.js')
+const pi = arg('pi') ?? resolve(piInstall({ agentDir: resolve(homedir(), '.pi/agent') }).dir, 'dist/cli.js')
 const model = arg('model')
 const runs = Number(arg('runs') ?? 1)
 const prompts: { id: string, prompt: string }[] = JSON.parse(readFileSync(resolve(import.meta.dirname, 'a2ui-measure-prompts.json'), 'utf8'))

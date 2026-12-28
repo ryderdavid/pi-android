@@ -1,3 +1,4 @@
+import { piInstall } from '../src/pi-install.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
@@ -41,7 +42,7 @@ test('SDK Knowledge conversation → approved isolated worktree → dependent Be
   const bdEnv={...process.env,BEADS_DIR:join(repo,'.beads')}
   await run('bd',['init','--non-interactive','--skip-hooks','--skip-agents','--prefix','lab'],{cwd:repo,env:bdEnv})
   // Use the installed SDK to persist a known conversation, then resume it over a real socket.
-  const {SessionManager}=await import(join(config.piDir,'dist/core/session-manager.js'))
+  const {SessionManager}=await import(join(piInstall(config).dir,'dist/core/session-manager.js'))
   const manager=SessionManager.create(knowledgeRoot,join(agentDir,'knowledge-sessions'))
   manager.appendMessage({role:'user',content:'Keep reading history offline. See [[Library]].',timestamp:Date.now()})
   manager.appendMessage({role:'assistant',content:[{type:'text',text:'Plan:\n'+fence(card)}],timestamp:Date.now(),stopReason:'stop'})

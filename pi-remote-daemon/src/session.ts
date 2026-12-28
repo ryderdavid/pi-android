@@ -12,6 +12,7 @@ import { AttentionTracker, type FinishedKind } from './attention.ts'
 import type { IdeaMetricsTracker } from './idea-metrics.ts'
 import { ASSISTANT } from './assistant.ts'
 import { registry } from './handoff.ts'
+import { piInstall } from './pi-install.ts'
 
 /** The Scratch workspace (the former Chat). Its id stays `knowledge`, so older clients and session files keep working. */
 export const SCRATCH='knowledge'
@@ -161,8 +162,9 @@ export class Session {
     const assistant=workspace===ASSISTANT
     for(const dir of listed)extra.push('--extra-session-dir',dir)
     if(workspace===SCRATCH)this.id='sess_knowledge_'+randomUUID()
-    const child = this.child = spawn(process.execPath,[bundle,...extra,'--studio-workspace','--cwd',cwd,'--pi-dir',config.piDir,
-      '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,
+    const piDir=piInstall(config).dir
+    const child = this.child = spawn(process.execPath,[bundle,...extra,'--studio-workspace','--cwd',cwd,'--pi-dir',piDir,
+      '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:piDir,
         PI_CHAT_WEB:config.chatWebSearch,PI_STUDIO_IDEA_CLASSIFIER:assistant?'off':config.ideaClassifier,PI_CHAT_CONFIRM:JSON.stringify(config.chatConfirmTools),
         PI_STUDIO_SCRATCH:workspace===SCRATCH?'1':'',PI_STUDIO_ASSISTANT:assistant?'1':'',PI_STUDIO_CODE_ROOT:config.codeRoot,
         PI_LIVE_TESTS:this.tests.file,PI_STUDIO_CODING:codingRules(config,workspace)}})
