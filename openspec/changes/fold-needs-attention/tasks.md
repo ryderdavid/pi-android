@@ -4,4 +4,4 @@
 
 ## 2. Verification
 - [ ] 2.1 Unit test for the summary, device tests on the emulator, a look at the pictures
-- [ ] 2.2 Static guards, push and CI
+- [x] 2.2 Static guards, push and CI
