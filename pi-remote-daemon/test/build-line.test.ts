@@ -5,8 +5,8 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, re
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { Refused, changeLine, describe, enter, finish, forget, inOrder, leave, lineFile, readLine, start, whereabouts, type Build } from '../src/build-line.ts'
-import { BuildWatch, request, type BuildItem } from '../src/build-watch.ts'
+import { Refused, changeLine, describe, enter, finish, forget, inOrder, leave, lineFile, markReady, readLine, send, start, whereabouts, type Build } from '../src/build-line.ts'
+import { BuildWatch, request, sendRequest, type BuildItem, type ReadyItem } from '../src/build-watch.ts'
 import { studio } from './studio-harness.ts'
 
 const top = resolve(import.meta.dirname, '../..')
@@ -117,6 +117,66 @@ test('the message names what is missing and is no yes to a release', () => {
   assert.match(request({ ...item, lacks: [{ ...item.lacks[0], shipped: true }] }), /has gone out already/)
 })
 
+test('ready work is sent as one build, and is listed until that build went out', t => {
+  const l = lab(t), a = l.chat('a'), b = l.chat('b'), c = l.chat('c')
+  const listed = () => describe(l.agentDir, l.main).ready.map(r => r.branch)
+  assert.throws(() => markReady(l.agentDir, l.chat('d', 'main', false).at()), /Only a chat/)
+  const ra = markReady(l.agentDir, a.at()), rb = markReady(l.agentDir, b.at()), rc = markReady(l.agentDir, c.at())
+  assert.equal(markReady(l.agentDir, a.at()).id, ra.id)
+  assert.deepEqual(readLine(l.agentDir).builds, [], 'it holds nobody up')
+
+  const { build } = send(l.agentDir, [ra.id, rb.id])
+  assert.equal(build.chat?.id, 'chat-a'); assert.deepEqual(listed(), ['c'])
+  for (const ids of [[ra.id], [rc.id, rb.id], ['r-00000000']]) assert.throws(() => send(l.agentDir, ids), Refused)
+  // The build fails: both are ready again.
+  finish(l.agentDir, start(l.agentDir, a.at(), process.pid).id, false)
+  assert.deepEqual(listed(), ['a', 'b', 'c'])
+
+  // The release branch has copies of their commits, and joining from it keeps the place.
+  const again = send(l.agentDir, [ra.id, rb.id]).build
+  git(a.cwd, 'switch', '-q', '-c', 'release/both', 'main'); git(a.cwd, 'commit', '-q', '--allow-empty', '-m', 'other'); git(a.cwd, 'cherry-pick', 'a', 'b')
+  assert.equal(enter(l.agentDir, a.at()).build.id, again.id)
+  finish(l.agentDir, start(l.agentDir, a.at(), process.pid).id, true)
+  assert.deepEqual(listed(), ['c']); assert.deepEqual(readLine(l.agentDir).ready?.map(r => r.id), [rc.id])
+
+  // What another release contains is out too, and a chat can take its work back.
+  leave(l.agentDir, c.at()); assert.deepEqual(listed(), [])
+  markReady(l.agentDir, c.at())
+  git(b.cwd, 'switch', '-q', '-c', 'release/next', 'release/both'); git(b.cwd, 'merge', '-q', '--no-edit', 'c')
+  finish(l.agentDir, start(l.agentDir, b.at(), process.pid).id, true)
+  assert.deepEqual(readLine(l.agentDir).ready, [])
+  assert.throws(() => markReady(l.agentDir, c.at()), /gone out already/)
+})
+
+test('a sent build is merging while its chat works; one that cannot be delivered is taken back', async t => {
+  const l = lab(t), a = l.chat('a'), b = l.chat('b'), c = l.chat('c')
+  const busy = new Set<string>(), sent: string[] = []
+  let broken = true
+  const watch = new BuildWatch(l.agentDir, { title: async x => 'Chat ' + x.id.slice(5), place: async x => ({ sessionFile: x.file, workspaceId: 'repo:app' }), busy: async () => busy,
+    send: async (chat, text) => { if (broken) throw Error('gone'); sent.push(chat.id + ' ' + text) } })
+  git(l.main, 'merge', '-q', '--no-edit', 'b')
+  start(l.agentDir, c.at(), process.pid)
+  const ids = [markReady(l.agentDir, a.at()).id, markReady(l.agentDir, b.at()).id]
+  await watch.refresh()
+  assert.deepEqual(watch.ready.map(r => [r.title, r.commits]), [['Chat a', 1], ['Chat b', 0]])
+  await assert.rejects(watch.send(ids), /gone/)
+  await watch.refresh(); assert.equal(watch.ready.length, 2); assert.equal(watch.items.length, 1)
+
+  broken = false
+  const taps = await Promise.allSettled([watch.send(ids), watch.send(ids)])
+  assert.deepEqual(taps.map(x => x.status).sort(), ['fulfilled', 'rejected']); assert.equal(sent.length, 1)
+  await watch.refresh()
+  assert.deepEqual(watch.ready, []); assert.equal(watch.items[1].title, 'Chat a, Chat b')
+  assert.equal(watch.items[1].merging, true, 'its chat has just been told')
+  changeLine(l.agentDir, line => { line.builds[1].joinedAt -= 120_000 })
+  await watch.refresh(); assert.equal(watch.items[1].merging, false)
+  busy.add('chat-a'); await watch.refresh(); assert.equal(watch.items[1].merging, true)
+  git(a.cwd, 'merge', '-q', '--no-edit', 'c')
+  await watch.refresh(); assert.deepEqual([watch.items[1].merging, watch.items[1].lacks.length], [false, 0])
+  assert.match(sent[0], /^chat-a [\s\S]*"Chat a" \(branch a, commit \w{8}\), 1 commit not on main yet\n- "Chat b" .*on main\n[\s\S]*not a yes to install/)
+  assert.match(sendRequest('app', [{ title: 'One', branch: 'x', commit: 'cccccccccc', commits: 2 }]), /for this work:[\s\S]*2 commits not on main/)
+})
+
 // The real script and command, with stand-ins for what needs Android or the owner's key.
 test('the release script holds its place, stops an outdated build and tells how it ended', { timeout: 60000 }, async t => {
   const l = lab(t), home = join(l.root, 'home'), sdk = join(l.root, 'sdk'), log = join(l.root, 'gradle.log'), hold = join(l.root, 'hold')
@@ -188,10 +248,10 @@ test('the phone is sent the line, and a tap reaches the chat', { timeout: 120000
   const envOf = (id: string) => { const file = live.find(x => x.sessionId === id).sessionFile as string; return { PI_SESSION_ID: /_([\w-]+)\.jsonl$/.exec(file)![1], PI_SESSION_FILE: file } }
   const a = l.chat('a'), b = l.chat('b'), c = l.chat('c', 'main', false)
 
-  let builds: BuildItem[] | undefined
+  let builds: BuildItem[] | undefined, ready: ReadyItem[] = []
   const socket = new WebSocket(s.base.replace('http:', 'ws:') + '/ws/v1/attention', { headers: s.headers } as any)
   t.after(() => socket.close())
-  socket.addEventListener('message', m => { builds = JSON.parse(String(m.data)).builds })
+  socket.addEventListener('message', m => { ({ builds, ready } = JSON.parse(String(m.data))) })
   const until = async (ok: (b: BuildItem[]) => boolean) => {
     for (let i = 0; i < 400; i++) { if (builds && ok(builds)) return builds; await delay(50) }
     throw Error('Timed out with ' + JSON.stringify(builds))
@@ -242,4 +302,15 @@ test('the phone is sent the line, and a tap reaches the chat', { timeout: 120000
 
   leave(agentDir, null, two.id); leave(agentDir, null, three.id)
   await until(b => b.length === 0)
+
+  // Ready work, sent from the phone (openspec send-ready-builds).
+  const mine = markReady(agentDir, whereabouts(b.cwd, envOf(first.id)))
+  await until(() => ready.length === 1)
+  assert.deepEqual([ready[0].title, ready[0].project, ready[0].chat.workspaceId], ['Following another copy', 'demo', 'repo:demo']); assert.ok(ready[0].commits > 0)
+  assert.equal((await s.api('builds/send', { ready: ['r-00000000'] })).status, 409)
+  assert.equal((await s.api('builds/send', { ready: [mine.id] })).status, 200)
+  await until(x => x.length === 1 && x[0].chat?.id === mine.chat.id && !ready.length)
+  const got = async () => JSON.stringify((await s.api(`sessions/${first.id}/history`)).json.history).includes('It is not a yes to install')
+  for (let i = 0; i < 100 && !await got(); i++) await delay(50)
+  assert.ok(await got())
 })

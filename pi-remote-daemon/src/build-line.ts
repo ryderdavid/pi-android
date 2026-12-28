@@ -27,9 +27,13 @@ export type Build = {
   pidStart?: string
   /** What its chat was last asked to add, and for which commit (D10). */
   asked?: string
+  /** The owner sent these ready entries as this one build (openspec send-ready-builds D4). */
+  parts?: string[]
 }
+/** Finished work that is in no build yet. Not a build: an older script would take it for one that waits (D1). */
+export type Ready = { id: string, project: string, branch: string | null, commit: string, chat: BuildChat, at: number }
 export type Shipped = { commit: string, branch: string | null, chat: BuildChat | null, at: number }
-export type Line = { v: 1, builds: Build[], shipped: Record<string, Shipped> }
+export type Line = { v: 1, builds: Build[], shipped: Record<string, Shipped>, ready?: Ready[] }
 export type Missing = { id: string | null, branch: string | null, commit: string, chat: BuildChat | null, shipped: boolean }
 
 /** Something the caller has to know, not a fault. */
@@ -113,6 +117,12 @@ function lacks(line: Line, project: string, commit: string, ahead: Build[]): Mis
   }
   return found
 }
+/** The branch goes on, but `main` also gets the work of others. */
+export const readyRef = (r: Ready) => r.branch && !/^(main|master)$/.test(r.branch) ? r.branch : null
+const readyTip = (r: Ready) => readyRef(r) ? tipOf({ ...r, state: 'waiting', joinedAt: 0 }) : r.commit
+/** What is listed: not while a build with it, or of its chat, is in line (D6). */
+export const unsent = (ready: Ready[] | undefined, builds: Build[]) => (ready ?? []).filter(r =>
+  !builds.some(b => b.project === r.project && (b.chat?.id === r.chat.id || b.parts?.includes(r.id))))
 const drop = (line: Line, gone: (b: Build) => boolean) => { line.builds = line.builds.filter(b => !gone(b)) }
 
 /** A chat's work is ready for the owner's yes. Joining again keeps the place. */
@@ -129,9 +139,43 @@ export function enter(agentDir: string, w: Where, now = Date.now()): { build: Bu
   })
 }
 
-/** Takes a waiting build out: the one named [id], or the caller's own. */
-export function leave(agentDir: string, w: Where | null, id?: string): Build {
+/** A chat's work is finished and tested, and in no build yet. The owner decides when it goes out. */
+export function markReady(agentDir: string, w: Where, now = Date.now()): Ready {
+  const { project, branch, commit, chat } = w
+  if (!chat) throw new Refused('Only a chat can say that its work is ready: the owner sends it back to that chat.')
   return changeLine(agentDir, line => {
+    const out = line.shipped[project]
+    if (out && contains(project, out.commit, commit)) throw new Refused('This commit has gone out already.')
+    const known = line.ready?.find(r => r.project === project && r.chat.id === chat.id && r.branch === branch)
+    if (known) return Object.assign(known, { commit, chat })
+    const entry = { id: 'r-' + randomBytes(4).toString('hex'), project, branch, commit, chat, at: now }
+    line.ready = [...line.ready ?? [], entry]
+    return entry
+  })
+}
+
+/** The owner sends ready work [ids] as one build to the end of the line. The first one's chat leads (D4). */
+export function send(agentDir: string, ids: string[], now = Date.now()): { build: Build, entries: Ready[] } {
+  return changeLine(agentDir, line => {
+    drop(line, dead)
+    const listed = unsent(line.ready, line.builds), entries = ids.map(id => listed.find(r => r.id === id))
+    const [lead] = entries
+    if (!lead || entries.some(r => r?.project !== lead.project)) throw new Refused('Not all of it is ready any more.')
+    const build: Build = { id: 'b-' + randomBytes(4).toString('hex'), project: lead.project, branch: lead.branch, commit: lead.commit, chat: lead.chat, state: 'waiting', joinedAt: now, parts: ids }
+    line.builds.push(build)
+    return { build, entries: entries as Ready[] }
+  })
+}
+
+/** Takes a waiting build out: the one named [id], or the caller's own. Without one, what the caller said was ready. */
+export function leave(agentDir: string, w: Where | null, id?: string): Build | Ready {
+  return changeLine(agentDir, line => {
+    const waits = line.builds.some(b => b.state === 'waiting' && (id ? b.id === id : !!w && isMine(w)(b)))
+    const entry = waits ? undefined : line.ready?.find(r => id ? r.id === id : !!w?.chat && r.project === w.project && r.chat.id === w.chat.id)
+    if (entry) {
+      line.ready = line.ready!.filter(r => r !== entry)
+      return entry
+    }
     const build = line.builds.find(b => b.state === 'waiting' && (id ? b.id === id : !!w && isMine(w)(b)))
     if (!build) throw new Refused(id ? `No waiting build ${id}.` : 'This chat has no waiting build here.')
     drop(line, b => b === build)
@@ -150,7 +194,7 @@ export function start(agentDir: string, w: Where, pid: number, now = Date.now())
     if (missing.length) throw new Refused(refusal(w, missing))
     const known = all[own]
     const build: Build = { id: known?.id ?? 'b-' + randomBytes(4).toString('hex'), project: w.project, branch: w.branch, commit: w.commit, chat: w.chat,
-      state: 'running', joinedAt: known?.joinedAt ?? now, startedAt: now, pid, pidStart }
+      state: 'running', joinedAt: known?.joinedAt ?? now, startedAt: now, pid, pidStart, ...(known?.parts ? { parts: known.parts } : {}) }
     drop(line, b => b === known)
     line.builds.push(build)
     return build
@@ -167,7 +211,12 @@ export function finish(agentDir: string, id: string, ok: boolean, now = Date.now
     const { project, commit, branch, chat } = build, out = line.shipped[project]
     // One that began earlier and took longer does not take the place of a later one that contains it.
     if (!out || !contains(project, out.commit, commit)) line.shipped[project] = { commit, branch, chat, at: now }
-    drop(line, b => b.project === project && b.state === 'waiting' && contains(project, commit, tipOf(b)) === true)
+    const along = line.builds.filter(b => b.project === project && b.state === 'waiting' && contains(project, commit, tipOf(b)) === true)
+    drop(line, b => along.includes(b))
+    // Release branches are often cherry-picked, so what the build was sent with counts as well as what it contains (D6).
+    const gone = [build, ...along]
+    if (line.ready) line.ready = line.ready.filter(r => r.project !== project || !(gone.some(b => b.parts?.includes(r.id) || b.chat?.id === r.chat.id)
+      || contains(project, commit, readyTip(r)) === true))
   })
 }
 
@@ -190,5 +239,6 @@ export function refusal(w: { project: string, branch: string | null, commit: str
 
 export function describe(agentDir: string, project: string) {
   const line = readLine(agentDir), all = inOrder(line.builds.filter(b => b.project === project && !dead(b)))
-  return { shipped: line.shipped[project] ?? null, builds: all.map((b, i) => ({ ...b, commit: tipOf(b), missing: lacks(line, project, tipOf(b), all.slice(0, i)) })) }
+  const ready = unsent(line.ready, all).filter(r => r.project === project)
+  return { shipped: line.shipped[project] ?? null, ready, builds: all.map((b, i) => ({ ...b, commit: tipOf(b), missing: lacks(line, project, tipOf(b), all.slice(0, i)) })) }
 }
