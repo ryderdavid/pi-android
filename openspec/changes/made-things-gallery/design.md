@@ -49,4 +49,6 @@ Folded, the gallery covers the chat like a side conversation. Unfolded it takes 
 - Read once over the owner's real folder, without changing it: twelve things, 17 ms for the first look and 1 ms after that. Every name had three words or fewer.
 - `made.test.ts` (6 tests), `MadeRulesTest` (6 tests).
 - Emulator with Android 16, the real packages and made-up things (`LAB_MADE`), `AgentCardsLiveTest`: a picture of each type, a page that saves at its start left unchanged, filters, sorting, search inside a report, opening each type and back, archive with undo, taken back, renamed, the way to an older message, unfolded beside the chat. Looked at in dark, light and at a text size of 1.5.
-- Not done: a real phone, and elements and watches of the real packages in the gallery.
+- A real watch shows its present state and none of its buttons; an element is found by its contents and opens.
+- A picture from the web in a card of a cleared conversation has to be tapped to load: where its address came from is no longer known (D13 of `add-a2ui-chat-surfaces`).
+- Not done: a real phone, and the week agenda of `pi-elements` itself (a stand-in with the same kind of surface was used).

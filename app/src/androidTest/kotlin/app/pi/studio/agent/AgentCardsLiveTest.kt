@@ -121,6 +121,8 @@ class AgentCardsLiveTest {
 // While a dialog or the keyboard goes away, a press reaches nothing.
         until("its menu") { see("Rename") != null || run("input swipe ${at.centerX()} ${at.centerY()} ${at.centerX()} ${at.centerY()} 900").let { Thread.sleep(900); see("Rename") != null } }
     }
+    /** Presses a thing that may be further down. */
+    private fun pick(text: String) { for (n in 1..5) if (see(text) == null) { run("input swipe 540 1700 540 900 400"); Thread.sleep(700) }; press(text) }
     private fun madeThings() = app.pi.studio.made.MadeStore.items.orEmpty()
     private fun openGallery() { press("Everything made for you"); until("the gallery") { see("Made for you") != null && see("Shopping list") != null } }
     /** No tile on the screen shows only an icon any more. */
@@ -140,11 +142,11 @@ class AgentCardsLiveTest {
         // Inside a report, not in its name.
         press("Search"); until("the keyboard") { "mInputShown=true" in run("dumpsys input_method") }; run("input text bud"); until("found inside") { see("1 result") != null && see("Roses in winter") != null }; shot("made-search")
         run("input keyevent 4"); Thread.sleep(500); if (see("End the search") != null) press("End the search"); until("all again") { see("Plant care") != null || see("Phone plans") != null }
-        press("Gym contract"); until("the report") { see("Cancel in writing") != null && see("by Maple") != null }; shot("made-report")
+        pick("Gym contract"); until("the report") { see("Cancel in writing") != null && see("by Maple") != null }; shot("made-report")
         key(4); until("back") { see("Cancel in writing") == null && see("Made for you") != null }
-        press("Phone plans"); until("the card") { see("Roaming") != null && see("Back to everything") != null }; shot("made-card"); key(4)
+        pick("Phone plans"); until("the card") { see("Roaming") != null && see("Back to everything") != null }; shot("made-card"); key(4)
         until("back") { see("Roaming") == null }
-        press("Shopping list"); until("its own screen") { see("Back to the chat") != null && see("Oat milk") != null }; Thread.sleep(600); shot("made-space"); key(4)
+        run("input swipe 540 900 540 1900 200"); run("input swipe 540 900 540 1900 200"); Thread.sleep(700); pick("Shopping list"); until("its own screen") { see("Back to the chat") != null && see("Oat milk") != null }; Thread.sleep(600); shot("made-space"); key(4)
         until("the gallery again") { see("Back to the chat") == null && see("Made for you") != null }
         key(4); until("the chat") { see("Made for you") == null && see("Message Alex") != null }
         assertEquals("nothing was sent", 0, AgentStore.history.messages.size)
@@ -172,6 +174,17 @@ class AgentCardsLiveTest {
         until("it has scrolled away") { see("Tantivy") == null }
         openGallery(); until("it is there") { see("Search index") != null }
         hold("Search index"); press("Show in the chat"); until("the chat, at the card") { see("Made for you") == null && see("Tantivy") != null }; shot("made-there")
+    }
+
+    /** A watch loads its present state by itself, and nothing on it can be changed from here. */
+    @Test fun anElementAndAWatchAreOnlyRead() {
+        say("train"); until("the watch", 120) { see("Watching for you") != null && see("Check now") != null }
+        openGallery(); until("it is there") { madeThings().any { it.key.startsWith("routine:") } }; pictured(); shot("made-watch-tile")
+        press("Quiet train"); until("its present state") { see("267") != null && see("Back to everything") != null }; shot("made-watch")
+        for (button in listOf("Check now", "Change", "Pause", "Stop watching")) assertEquals(button, null, see(button))
+        key(4); until("back") { see("Back to everything") == null }
+        press("Search"); until("the field") { "mInputShown=true" in run("dumpsys input_method") }; run("input text dentist"); until("the element") { see("1 result") != null }; run("input keyevent 4"); Thread.sleep(500)
+        press("Week agenda"); until("inside") { see("Free until 4 PM") != null }; shot("made-element")
     }
 
     @Test fun unfoldedItStandsBesideTheChat() {
