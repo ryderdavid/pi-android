@@ -316,6 +316,15 @@ internal object AgentStore {
         return JsonObject(emptyMap())
     }
 
+    /** What a page of its own asks his process, without a turn (openspec add-feed D2). Throws what the owner should hear as [HostException]. */
+    suspend fun ask(name: String, args: JsonObject): kotlinx.serialization.json.JsonElement {
+        val to = api ?: throw java.io.IOException("no Mac")
+        val him = whom
+        val body = JsonObject(mapOf("surfaceId" to JsonPrimitive(name), "callId" to JsonPrimitive(UUID.randomUUID().toString()), "name" to JsonPrimitive(name), "args" to args))
+        val out = withContext(Dispatchers.IO) { card(to, him, "a2ui.call", body) }
+        return (out["agentFunctionResponse"] as? JsonObject)?.get("value") ?: JsonNull
+    }
+
     // -------------------------------------------------------------- what he thinks with
 
     /** For the next message: a cloud model, or null for the Mac. Nothing leaves the phone yet. */
