@@ -15,10 +15,10 @@ import kotlinx.serialization.json.decodeFromJsonElement
 internal val AgentJson = Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false; encodeDefaults = true }
 
 @Serializable internal data class AgentFact(val label: String = "", val value: String = "")
-/** What "always allow" covers: "tool", "tools" of this card, or reading one "site" (openspec always-allow-ordinary-tools). */
+/** What "always allow" covers: "tool", "tools" of this card, reading one "site" (openspec always-allow-ordinary-tools), or coding sessions in one "project", named by [site] (openspec assistant-fixes-himself). */
 @Serializable internal data class AgentStanding(val scope: String = "", val site: String = "") {
     /** A wider answer from a newer Mac is not offered, because the button could not say what it covers. */
-    val known: Boolean get() = scope == "tool" || scope == "tools" || (scope == "site" && site.isNotBlank())
+    val known: Boolean get() = scope == "tool" || scope == "tools" || ((scope == "site" || scope == "project") && site.isNotBlank())
 }
 @Serializable internal data class AgentOption(val id: String = "", val label: String = "")
 
@@ -47,6 +47,9 @@ internal data class AgentBlock(
     val type: String = "",
     val label: String = "",
     val waiting: Boolean = false,
+    /** Where a coding session he opened is. */
+    val workspaceId: String = "",
+    val sessionFile: String = "",
     val note: String = "",
     /** Addresses in [text] that a card may load without a tap. */
     val links: List<String> = emptyList(),

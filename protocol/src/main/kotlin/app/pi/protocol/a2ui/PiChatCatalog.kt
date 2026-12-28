@@ -113,7 +113,7 @@ object PiChatCatalog {
         // they show with agent functions of their package, so they stay open and start no turn.
         Spec("Space", 180, live = true, functions = listOf("spaceLoad", "spaceSave", "spacePicture"), phase = 7),
         Spec("HandOver", 220, live = true, functions = listOf("outboxLoad", "outboxMark"), phase = 7),
-        Spec("Watching", 300, live = true, actions = listOf("routine.offer", "routine.change"), functions = listOf("routineLoad", "routineSet"), phase = 7),
+        Spec("Watching", 300, live = true, actions = listOf("routine.offer", "routine.change"), functions = listOf("routineLoad", "routineSet", "routineSave"), phase = 7),
     )
 
     private val byName: Map<String, Spec> = CUSTOM.associateBy { it.name }

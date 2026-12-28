@@ -35,6 +35,10 @@ import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.ui.a2ui.A2uiReceiptRow
 import app.pi.ui.a2ui.LocalA2uiItemKey
+import app.pi.studio.attention.AttentionKind
+import app.pi.studio.attention.ChatAttention
+import app.pi.studio.attention.StudioAttention
+import app.pi.studio.library.sessionRecordKey
 import app.pi.studio.voice.listenAction
 import app.pi.ui.chat.MessageAction
 import app.pi.ui.chat.MessageActionTarget
@@ -78,13 +82,14 @@ internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (A
         horizontalAlignment = if (message.mine) Alignment.End else Alignment.Start,
     ) {
         message.blocks.forEachIndexed { index, block -> when (block.kind) {
-            "text" -> if (message.mine) OwnerBubble(block.text) else CompositionLocalProvider(LocalA2uiItemKey provides cardKey(message, index)) { AgentText(block.text, key = message.id.takeIf { onPi && !it.startsWith("said:") }) }
+            "text" -> if (message.mine) OwnerBubble(CardReport.shown(block.text)) else CompositionLocalProvider(LocalA2uiItemKey provides cardKey(message, index)) { AgentText(block.text, key = message.id.takeIf { onPi && !it.startsWith("said:") }) }
             "receipt" -> receiptOf(message, index, block)?.let { A2uiReceiptRow(it) }
             // What he wrote while working. The tools he used are his business (openspec share-composer-parts D7).
             "steps" -> for (note in block.notes) Text(note, Modifier.padding(horizontal = 14.dp), style = PiType.caption, color = PiTheme.palette.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
             "question" -> QuestionCard(message, block, busy, onAnswer)
             "approval" -> ApprovalCard(block, busy, onAnswer)
             "note" -> NoteLine(block)
+            "session" -> SessionRow(message, block)
             else -> if (block.type == "computer" && onOpenComputer != null) ComputerCard(block, onOpenComputer) else UnsupportedRow(block, onOpenRakazo.takeIf { !onPi })
         } }
     }
@@ -96,7 +101,11 @@ internal fun AgentText(text: String, streaming: Boolean = false, /** Set when it
     val parts = remember(text) { AgentRules.parts(text) }
     parts.forEachIndexed { i, part ->
         val growing = streaming && i == parts.lastIndex
-        if (part.card) Box(Modifier.fillMaxWidth().testTag("agent-card")) { PiMarkdownText(part.text, streaming = growing) }
+        if (part.card) {
+            val drawn = @Composable { Box(Modifier.fillMaxWidth().testTag("agent-card")) { PiMarkdownText(part.text, streaming = growing) } }
+            // [key]: a finished message of his Pi session.
+            if (key != null) AgentCard(part.text, drawn) else drawn()
+        }
         else AgentBubble { Copyable(part.text, listen = key?.let { listenAction(if (i == 0) it else "$it:$i", part.text) }) { PiMarkdownText(part.text, streaming = growing) } }
     }
 }
@@ -200,6 +209,7 @@ private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock
                 PiSecondaryButton(when (standing.scope) {
                     "site" -> tr("始终允许此网站", "Always allow this site")
                     "tools" -> tr("始终允许这些工具", "Always allow these tools")
+                    "project" -> tr("在 ${standing.site} 中始终允许", "Always allow for ${standing.site}")
                     else -> tr("始终允许此工具", "Always allow this tool")
                 }, { onAnswer(block, "always") { notice = noticeOf(it) } },
                     Modifier.fillMaxWidth().padding(top = 4.dp).testTag("agent-always"), enabled = !busy, containerColor = controlFill())
@@ -210,6 +220,7 @@ private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock
                 "approved" -> if (block.always) when (block.standing?.scope) {
                     "site" -> tr("已批准，以后始终允许 ${block.standing.site}。", "Approved. ${block.standing.site} is always allowed now.")
                     "tools" -> tr("已批准，以后始终允许这些工具。", "Approved. These tools are always allowed now.")
+                    "project" -> tr("已批准，以后在 ${block.standing.site} 中始终允许。", "Approved. Sessions in ${block.standing.site} are always allowed now.")
                     else -> tr("已批准，以后始终允许此工具。", "Approved. This tool is always allowed now.")
                 } else tr("已批准", "Approved")
                 "denied" -> tr("已拒绝，未执行。", "Refused. Nothing was done.")
@@ -219,9 +230,18 @@ private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock
             Modifier.testTag("agent-approval-state"), style = PiType.chipLabel,
             color = if (block.state == "approved") palette.success else palette.muted,
         )
-        if (block.always) Text(tr("可在 Rakazo 的“设置 › Approvals”中撤销。", "Undo it in Rakazo, under Settings, Approvals."), style = PiType.caption, color = palette.muted)
+        if (block.always) Text(if (block.standing?.scope == "project") tr("发送“/coding ask ${block.standing.site}”即可撤销。", "Send “/coding ask ${block.standing.site}” to be asked again.")
+            else tr("可在 Rakazo 的“设置 › Approvals”中撤销。", "Undo it in Rakazo, under Settings, Approvals."), style = PiType.caption, color = palette.muted)
     }
 }
+
+/** A coding session he opened: a press opens it like one in Sessions (openspec assistant-fixes-himself D7). */
+@Composable
+private fun SessionRow(message: AgentMessage, block: AgentBlock) = PiSecondaryButton(
+    tr("打开会话：${block.label}", "Open session: ${block.label}"),
+    { StudioAttention.opening = ChatAttention(sessionRecordKey(block.sessionFile), AttentionKind.Done, message.at, block.label, "", block.workspaceId, block.sessionFile) },
+    Modifier.fillMaxWidth(0.88f).heightIn(min = 48.dp).testTag("agent-session"), enabled = block.sessionFile.isNotBlank(),
+)
 
 /** What he needs the owner to do on his screen, and the way there (openspec agent-live-view). */
 @Composable
@@ -295,7 +315,7 @@ internal fun AgentTimeLine(at: Long) = Text(
 @Composable
 internal fun OutgoingMessage(item: AgentOutgoing, reachable: Boolean, onPi: Boolean = false, onDiscard: () -> Unit) {
     Column(Modifier.fillMaxWidth().testTag("agent-outgoing"), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OwnerBubble(item.text, Modifier.alpha(if (item.seq == null) 0.75f else 1f))
+        OwnerBubble(CardReport.shown(item.text), Modifier.alpha(if (item.seq == null) 0.75f else 1f))
         val state = when {
             item.refused && onPi -> tr("没有被接受。点按删除。", "Not sent: it wasn’t accepted. Tap to remove.")
             item.refused -> tr("Rakazo 没有接受。点按删除。", "Not sent: Rakazo didn’t accept it. Tap to remove.")

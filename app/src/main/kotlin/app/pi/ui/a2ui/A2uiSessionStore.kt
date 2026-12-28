@@ -93,6 +93,9 @@ class A2uiSessionStore internal constructor(
     /** Surface id → the receipt id being changed (Change reopened it; D6). UI state only. */
     val changing = androidx.compose.runtime.mutableStateMapOf<String, String>()
 
+    /** Surfaces that can be edited on their card, and whether they are being edited now. */
+    val editors = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+
     /** Set when the owner taps a link (`openUrl`); the host asks before opening it (D13). */
     var pendingUrl by mutableStateOf<String?>(null)
 

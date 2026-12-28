@@ -43,6 +43,8 @@ export const CODING='coding.result'
 type SessionRow=Extract<AgentBlock,{kind:'session'}>
 /** The row that opens the session a text names, if the daemon knows it. */
 export type CodingRow=(text:string)=>SessionRow|null
+/** The owner's words of a report about a card. The rest is for the assistant (openspec assistant-fixes-himself D11). */
+const withoutReport=(text:string)=>text.replace(/\n\n<file name="card-report\.json">\n[^<]*\n<\/file>$/,'')
 const codingText=(text:string)=>text.slice(text.indexOf('\n')+1).trim()
 
 type Entry={type:string,id:string,timestamp?:string,message?:any,customType?:string,content?:unknown}
@@ -82,7 +84,7 @@ export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>nul
       run=e.id
       const answer=readAnswer(text)
       if(answer){ if('receipt' in answer)blocks.push({kind:'receipt',card:answer.receipt}) }
-      else if(text.trim())blocks.push({kind:'text',text})
+      else if(text.trim())blocks.push({kind:'text',text:withoutReport(text)})
       if(Array.isArray(m.content)&&m.content.some((c:any)=>c?.type==='image'))blocks.push({kind:'unsupported',type:'image',label:''})
     } else {
       const works=Array.isArray(m.content)&&m.content.some((c:any)=>c?.type==='toolCall')
@@ -637,7 +639,7 @@ export class AssistantLink {
       extra.push(...this.resident.sent().waiting.filter(w=>!this.shown.has(w.frame)).map((w,i)=>{
         const text=String(w.args.message), answer=readAnswer(text)
         return {id:'wait:'+w.frame,seq:p.last+1+i*0.001,role:'user' as const,at:w.at,
-          blocks:answer?('receipt' in answer?[{kind:'receipt' as const,card:answer.receipt}]:[]):[{kind:'text' as const,text}]}
+          blocks:answer?('receipt' in answer?[{kind:'receipt' as const,card:answer.receipt}]:[]):[{kind:'text' as const,text:withoutReport(text)}]}
       }).filter(m=>m.blocks.length))
       if(this.resident.problem)extra.push({id:'problem',seq:p.last+1.9,role:'agent',at:Date.now(),blocks:[{kind:'note',note:'failed',text:this.resident.problem}]})
     }

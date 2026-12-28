@@ -80,6 +80,8 @@ internal object A2uiWatching {
         val checking: String? = null,
         /** Newest first. Null when the package does not tell, as before `offer-to-watch`; then it can't check on request either. */
         val past: List<Past>? = null,
+        /** Null when the package cannot save from the card, and when it has ended. */
+        val edit: RoutineEdit? = null,
     ) {
         val values: List<Double> = looks.mapNotNull { it.value }
         /** The newest value is the best so far, and there was a worse one. */
@@ -98,6 +100,7 @@ internal object A2uiWatching {
             (o["past"] as? JsonArray)?.mapNotNull { r ->
                 (r as? JsonObject)?.let { Past(A2uiHandOver.instant(it.str("at")) ?: return@mapNotNull null, EverydayLogic.double(it, "value"), it.str("summary"), it.str("changed") == "true", it.str("failed") == "true", it.str("started") == "true") }
             },
+            (o["edit"] as? JsonObject)?.let { e -> RoutineEdit(e.str("instruction") ?: return@let null, e.str("when") ?: return@let null, e.str("until").orEmpty(), e.str("endless") == "true") },
         )
     }
 
@@ -129,9 +132,22 @@ private fun A2Watching(scope: A2uiComponentScope, modifier: Modifier) {
     suspend fun call(name: String, vararg more: Pair<String, String>) {
         val out = store?.call(scope.surfaceId, UUID.randomUUID().toString(), name, JsonObject((mapOf("id" to id) + more).mapValues { JsonPrimitive(it.value) }))
         A2uiWatching.view((out as? A2uiSessionStore.CallOutcome.Value)?.value)?.let { view = it }
-        (out as? A2uiSessionStore.CallOutcome.Failed)?.let { if (name == "routineSet") throw IllegalStateException(if (it.unreachable) tr("连不上你的 Mac。", "No connection to your Mac.") else it.message) }
+        (out as? A2uiSessionStore.CallOutcome.Failed)?.let { if (name != "routineLoad") throw IllegalStateException(if (it.unreachable) tr("连不上你的 Mac。", "No connection to your Mac.") else it.message) }
     }
     fun set(action: String) = coroutines.launch { trouble = runCatching { call("routineSet", "action" to action) }.exceptionOrNull()?.message }
+    var saving by remember { mutableStateOf(false) }
+    fun save(form: RoutineEdit) {
+        // Set before anything is sent, so a second press finds it.
+        if (saving) return
+        saving = true
+        coroutines.launch {
+            trouble = runCatching { call("routineSave", "instruction" to form.instruction, "when" to form.whenText, "until" to form.until) }.exceptionOrNull()?.message
+            saving = false
+            if (trouble == null) store?.editors?.set(scope.surfaceId, false)
+        }
+    }
+    val canEdit = view?.edit != null && env?.interactive == true
+    LaunchedEffect(canEdit) { store?.editors?.let { if (!canEdit) it.remove(scope.surfaceId) else if (scope.surfaceId !in it) it[scope.surfaceId] = false } }
     LaunchedEffect(id, env?.connected, runs) { if (env?.connected == true) call("routineLoad") }
     // A check that fails reports nothing, so the card asks until it is over.
     LaunchedEffect(id, view?.checking, env?.connected) { while (view?.checking != null && env?.connected == true) { delay(CHECK_AGAIN_MS); call("routineLoad") } }
@@ -176,6 +192,10 @@ private fun A2Watching(scope: A2uiComponentScope, modifier: Modifier) {
                 listOfNotNull(before, v.detail).joinToString(tr("。", ". ")).takeIf { it.isNotEmpty() }?.let { Text(it, Modifier.padding(top = 2.dp), style = PiType.body, color = palette.text) }
             }
         }
+        if (v.edit != null && store?.editors?.get(scope.surfaceId) == true) {
+            RoutineEditor(v.edit, active, saving, trouble, env.connected, ::save, onPause = { set(if (active) "pause" else "resume") }, onCancel = { trouble = null; store.editors[scope.surfaceId] = false })
+            return@PiCard
+        }
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 10.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (offer != null && !offerLabel.isNullOrBlank() && editable) {
                 PiPrimaryButton(offerLabel, { scope.fire(offer, offerLabel, env, android) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("watching-offer"), enabled = env.canSend)
@@ -184,9 +204,11 @@ private fun A2Watching(scope: A2uiComponentScope, modifier: Modifier) {
             val change = scope.rememberAction("change")
             if (editable && v.state != "ended") {
                 val wide = Modifier.weight(1f).heightIn(min = 48.dp)
-                if (active && v.past != null || change != null) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+                if (active && v.past != null || change != null || v.edit != null) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
                     if (active && v.past != null) PiSecondaryButton(tr("现在查看", "Check now"), { set("run") }, wide.testTag("watching-now"), enabled = env.connected && v.checking == null)
-                    if (change != null) PiSecondaryButton(tr("更改", "Change"), { scope.fire(change, tr("更改：${v.title}", "Change: ${v.title}"), env, android) }, wide.testTag("watching-change"), enabled = env.canSend)
+                    // Older packages cannot save from the card: there it stays a word to the agent.
+                    if (v.edit != null) PiSecondaryButton(tr("更改", "Change"), { trouble = null; store?.editors?.set(scope.surfaceId, true) }, wide.testTag("watching-change"), enabled = env.connected)
+                    else if (change != null) PiSecondaryButton(tr("更改", "Change"), { scope.fire(change, tr("更改：${v.title}", "Change: ${v.title}"), env, android) }, wide.testTag("watching-change"), enabled = env.canSend)
                 }
             }
             // On one line where there is room. The past stays when the watch has ended.
