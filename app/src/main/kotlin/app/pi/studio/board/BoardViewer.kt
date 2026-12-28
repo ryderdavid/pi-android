@@ -2,6 +2,7 @@ package app.pi.studio.board
 
 import android.animation.ValueAnimator
 import android.graphics.Bitmap
+import android.os.SystemClock
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animate
@@ -16,7 +17,6 @@ import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +55,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,6 +79,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -96,19 +97,27 @@ import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import app.pi.i18n.tr
 import app.pi.ui.components.ConfigurePiDialogWindow
 import app.pi.ui.components.PiDepth
+import app.pi.ui.components.PiGlassBody
+import app.pi.ui.components.PiGlassGround
+import app.pi.ui.components.PiGlassPace
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIconSquareButton
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiPrimaryButton
+import app.pi.ui.components.PiScrollRow
 import app.pi.ui.components.PiSpinner
 import app.pi.ui.components.PiTextAction
 import app.pi.ui.components.PiTextField
 import app.pi.ui.components.PiType
+import app.pi.ui.components.piGlass
+import app.pi.ui.components.piGlassGround
 import app.pi.ui.components.piSurface
+import app.pi.ui.components.rememberPiGlassGround
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
@@ -265,7 +274,10 @@ internal fun BoardScene(state: BoardViewerState, files: BoardFiles, canSend: Boo
             delay(REFRESH_MS)
         }
     }
-    Box(Modifier.fillMaxSize().background(palette.pageBg)) {
+    // The canvas has a ground of its own; this one is for the bar over a plain page.
+    val glass = rememberPiGlassGround()
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().piGlassGround(glass).background(palette.pageBg))
         val board = state.board
         val live = state.live
         when {
@@ -277,10 +289,10 @@ internal fun BoardScene(state: BoardViewerState, files: BoardFiles, canSend: Boo
                         PiTextAction(tr("重试", "Retry"), { attempt++ })
                     }
                 }
-                TopBar(null, null, PiIcons.Close, tr("关闭", "Close"), onClose)
+                TopBar(glass, null, null, PiIcons.Close, tr("关闭", "Close"), onClose)
             }
             live != null -> Column(Modifier.fillMaxSize()) {
-                TopBar(tr("${live.title}，可操作", "${live.title}, live"), "${board.directionName(live.direction)}, ${live.width} × ${live.height}", PiIcons.ArrowBack, tr("返回设计板", "Back to board"), { state.live = null })
+                TopBar(glass, tr("${live.title}，可操作", "${live.title}, live"), "${board.directionName(live.direction)}, ${live.width} × ${live.height}", PiIcons.ArrowBack, tr("返回设计板", "Back to board"), { state.live = null })
                 BoardLive(files, board, live, Modifier.weight(1f).fillMaxWidth()) { added ->
                     state.keep(added.fold(state.notes, BoardFeedback::add))
                     state.live = null
@@ -354,6 +366,11 @@ private fun Board(state: BoardViewerState, files: BoardFiles, board: DesignBoard
         mover.glide(BoardCamera(scale, Offset(x, seen.center.y - part.center.y * scale)))
     }
 
+    val glass = rememberPiGlassGround()
+    val movedAt = remember { longArrayOf(0) }
+    LaunchedEffect(state) { snapshotFlow { state.camera }.collect { movedAt[0] = SystemClock.uptimeMillis() } }
+    PiGlassPace.Watch((LocalView.current.parent as? DialogWindowProvider)?.window) { SystemClock.uptimeMillis() - movedAt[0] < 60 }
+
     val dot = MaterialTheme.colorScheme.outlineVariant
     val current by rememberUpdatedState(layout)
     val range = run {
@@ -383,13 +400,6 @@ private fun Board(state: BoardViewerState, files: BoardFiles, board: DesignBoard
 
     Box(
         Modifier.fillMaxSize().testTag(BOARD_TAG).onSizeChanged { view = it }
-            .drawBehind {
-                val gap = 22.dp.toPx()
-                val r = 1.dp.toPx()
-                val start = Offset(state.camera.offset.x.mod(gap), state.camera.offset.y.mod(gap))
-                var y = start.y
-                while (y < size.height) { var x = start.x; while (x < size.width) { drawCircle(dot, r, Offset(x, y)); x += gap }; y += gap }
-            }
             .pointerInput(state) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
@@ -422,20 +432,31 @@ private fun Board(state: BoardViewerState, files: BoardFiles, board: DesignBoard
             }
             .pointerInput(state, screens) { detectTapGestures(onTap = ::tapped) },
     ) {
-        layout?.let { l ->
-            screens.forEach { s ->
-                val rect = l.frames[s.key] ?: return@forEach
-                Frame(state, files, board, s, rect, view, onOpen = { state.focus = if (state.focus == s.id) null else s.id })
+        Box(
+            Modifier.fillMaxSize().piGlassGround(glass).background(palette.pageBg)
+                .drawBehind {
+                    val gap = 22.dp.toPx()
+                    val r = 1.dp.toPx()
+                    val start = Offset(state.camera.offset.x.mod(gap), state.camera.offset.y.mod(gap))
+                    var y = start.y
+                    while (y < size.height) { var x = start.x; while (x < size.width) { drawCircle(dot, r, Offset(x, y)); x += gap }; y += gap }
+                },
+        ) {
+            layout?.let { l ->
+                screens.forEach { s ->
+                    val rect = l.frames[s.key] ?: return@forEach
+                    Frame(state, files, board, s, rect, view, onOpen = { state.focus = if (state.focus == s.id) null else s.id })
+                }
             }
         }
-        TopBar(board.title, listOfNotNull(state.focus?.let { id -> screens.firstOrNull { it.id == id }?.title }, fidelityLabel(board)).joinToString(" · "), PiIcons.Close, tr("关闭", "Close"), onClose, endGap = if (panel) PanelWidth + 12.dp else 0.dp) {
-            RevisionButton(state, board)
+        TopBar(glass, board.title, listOfNotNull(state.focus?.let { id -> screens.firstOrNull { it.id == id }?.title }, fidelityLabel(board)).joinToString(" · "), PiIcons.Close, tr("关闭", "Close"), onClose, endGap = if (panel) PanelWidth + 12.dp else 0.dp) {
+            RevisionButton(state, board, glass)
         }
-        if (target == null || wide) Dock(state, board, screens, view, wide, canSend, Modifier.align(Alignment.BottomCenter).padding(end = if (panel) PanelWidth + 12.dp else 0.dp).onSizeChanged { dock = it.height })
+        if (target == null || wide) Dock(state, board, glass, screens, view, wide, canSend, Modifier.align(Alignment.BottomCenter).padding(end = if (panel) PanelWidth + 12.dp else 0.dp).onSizeChanged { dock = it.height })
         if (panel) {
             Column(
                 Modifier.align(Alignment.CenterEnd).safeDrawingPadding().padding(top = 8.dp, end = 12.dp, bottom = 8.dp).width(PanelWidth).fillMaxHeight()
-                    .piSurface(depth = PiDepth.Floating, shape = RoundedCornerShape(PiSpacing.composerRadius), containerColor = palette.cardBg)
+                    .piGlass(glass, RoundedCornerShape(PiSpacing.composerRadius), PiGlassBody.Panel)
                     .padding(16.dp),
             ) {
                 if (target != null) TargetEditor(state, target, Modifier.onSizeChanged { sheet = it.height }) else Notes(state, board, canSend, onSend, onClose)
@@ -579,21 +600,20 @@ private fun Pin(n: Int, modifier: Modifier = Modifier) {
 private fun onAccent(): Color = if (PiTheme.isDark) PiTheme.palette.pageBg else Color.White
 
 @Composable
-private fun Modifier.capsule(): Modifier =
-    piSurface(depth = PiDepth.Floating, shape = RoundedCornerShape(28.dp), containerColor = PiTheme.palette.cardBg)
+private fun Modifier.capsule(glass: PiGlassGround): Modifier = piGlass(glass, CircleShape, PiGlassBody.Text)
 
 @Composable
-private fun TopBar(title: String?, subtitle: String?, icon: ImageVector, action: String, onAction: () -> Unit, endGap: androidx.compose.ui.unit.Dp = 0.dp, trailing: (@Composable () -> Unit)? = null) {
+private fun TopBar(glass: PiGlassGround, title: String?, subtitle: String?, icon: ImageVector, action: String, onAction: () -> Unit, endGap: androidx.compose.ui.unit.Dp = 0.dp, trailing: (@Composable () -> Unit)? = null) {
     val palette = PiTheme.palette
     Row(
         Modifier.fillMaxWidth().padding(end = endGap).safeDrawingPaddingTop().padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(PiSpacing.blockGap),
     ) {
-        Row(Modifier.weight(1f, fill = title != null).capsule().heightIn(min = TopCapsule).padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f, fill = title != null).capsule(glass).heightIn(min = TopCapsule).padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             PiIconSquareButton(icon, action, onAction, size = 48.dp)
             Column(Modifier.weight(1f, fill = false)) {
                 title?.let { Text(it, Modifier.semantics { heading() }, style = PiType.rowTitle, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                subtitle?.let { Text(it, style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                subtitle?.let { Text(it, style = PiType.caption, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
         trailing?.invoke()
@@ -608,30 +628,31 @@ private fun Modifier.safeDrawingPaddingTop(): Modifier = with(LocalDensity.curre
 }
 
 @Composable
-private fun RevisionButton(state: BoardViewerState, board: DesignBoard) {
+private fun RevisionButton(state: BoardViewerState, board: DesignBoard, glass: PiGlassGround) {
     val palette = PiTheme.palette
     val behind = board.revision < state.latest
     val label = if (behind) tr("第 ${board.revision} 版，有更新", "Revision ${board.revision}, newer available") else tr("第 ${board.revision} 版", "Revision ${board.revision}")
     Row(
-        Modifier.capsule().clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button) { state.revisionsOpen = true }
+        Modifier.capsule(glass).clip(CircleShape).clickable(role = Role.Button) { state.revisionsOpen = true }
             .heightIn(min = TopCapsule).padding(horizontal = 14.dp).semantics(mergeDescendants = true) { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        PiIcon(PiIcons.History, size = PiIconSize.Inline, tint = if (behind) palette.accent else palette.muted)
-        Text("${board.revision}", style = PiType.chipLabel, color = if (behind) palette.accent else palette.muted)
+        PiIcon(PiIcons.History, size = PiIconSize.Inline, tint = if (behind) palette.accent else palette.text)
+        Text("${board.revision}", style = PiType.chipLabel, color = if (behind) palette.accent else palette.text)
     }
 }
 
 @Composable
-private fun Dock(state: BoardViewerState, board: DesignBoard, screens: List<BoardScreen>, view: IntSize, wide: Boolean, canSend: Boolean, modifier: Modifier) {
+private fun Dock(state: BoardViewerState, board: DesignBoard, glass: PiGlassGround, screens: List<BoardScreen>, view: IntSize, wide: Boolean, canSend: Boolean, modifier: Modifier) {
     Column(
         modifier.navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 8.dp).widthIn(max = 460.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PiSpacing.blockGap),
     ) {
-        if (board.directions.size > 1) Row(Modifier.capsule().clip(RoundedCornerShape(28.dp)).horizontalScroll(rememberScrollState()).padding(3.dp)) {
-            board.directions.forEach { d -> DockButton(d.name, null, state.direction == d.id) { state.closeTarget(); state.direction = d.id } }
+        if (board.directions.size > 1) PiScrollRow(board.directions.size, board.directions.indexOfFirst { it.id == state.direction }, Modifier.capsule(glass).clip(CircleShape), inset = 3.dp) { i ->
+            val d = board.directions[i]
+            DockButton(d.name, null, state.direction == d.id) { state.closeTarget(); state.direction = d.id }
         }
-        Row(Modifier.then(if (wide) Modifier else Modifier.fillMaxWidth()).capsule().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.then(if (wide) Modifier else Modifier.fillMaxWidth()).capsule(glass).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             DockButton(tr("评论", "Comment"), Lucide.MessageSquare, state.commenting) { state.commenting = !state.commenting; if (!state.commenting) state.closeTarget() }
             DockButton(tr("试用", "Try it"), Lucide.MousePointer2, false, enabled = screens.any { it.page != null }) {
                 // The screen being looked at: the one zoomed to, else the one nearest the middle of the view.
@@ -656,7 +677,7 @@ private fun nearest(state: BoardViewerState, usable: List<BoardScreen>, view: In
 @Composable
 private fun DockButton(label: String, icon: ImageVector?, on: Boolean, enabled: Boolean = true, filled: Boolean = false, onClick: () -> Unit) {
     val palette = PiTheme.palette
-    val ink = when { filled -> onAccent(); on -> palette.accent; enabled -> palette.muted; else -> palette.dim }
+    val ink = when { filled -> onAccent(); on -> palette.accent; enabled -> palette.text; else -> palette.muted }
     Row(
         Modifier.clip(RoundedCornerShape(24.dp)).then(when { filled -> Modifier.background(palette.accent); on -> Modifier.background(palette.selectedBg); else -> Modifier })
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { selected = on }
