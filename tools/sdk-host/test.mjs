@@ -2778,6 +2778,65 @@ try {
     }
   }
 
+  // ---- 另一个进程在同一会话里工作：照实转发，读取走文件（openspec follow-other-copy）----
+  {
+    const fRoot = realpathSync(mkdtempSync(join(tmpdir(), "pi-follow-")));
+    const ext = join(fRoot, "follow.ts");
+    // Stands in for pi-turn-lock: the test plays the other copy through commands.
+    writeFileSync(ext, `import { SessionManager } from "@earendil-works/pi-coding-agent";
+    export default (pi) => {
+      let sink, working = null, view = null;
+      pi.on("session_start", () => pi.events.emit("chat-follow", { start: (s) => { sink = s; return { working: () => working, tools: () => (working ? [{ type: "tool_execution_update", toolCallId: "t1", toolName: "bash", partialResult: { content: [{ type: "text", text: "early" }] } }] : []), view: () => view }; } }));
+      pi.registerCommand("other", { handler: async (a, ctx) => {
+        if (a === "starts") { working = "desktop Pi"; sink.event({ type: "agent_start" }); sink.changed(); }
+        if (a === "wrote") { view = SessionManager.open(ctx.sessionManager.getSessionFile()); sink.event({ type: "entry_appended", entry: view.getEntries().at(-1) }); }
+        if (a === "ends") { working = null; sink.event({ type: "agent_settled" }); sink.changed(); }
+        if (a === "moved") sink.redraw();
+      } });
+      pi.registerCommand("again", { handler: async (_a, ctx) => { await ctx.switchSession(ctx.sessionManager.getSessionFile()); } });
+    };`);
+    const hf = startHost({ hostEntry: join(hostDir, "host.bundle.mjs"), extensions: [ext], extraArgs: ["--pi-dir", pi] });
+    const ts = "2026-12-28T12:00:00.000Z";
+    const m = (id, parentId, role, text) =>
+      JSON.stringify({ type: "message", id, parentId, timestamp: ts, message: { role, content: [{ type: "text", text }], timestamp: 1700000001000, ...(role === "assistant" ? { stopReason: "stop", provider: "x", model: "y", api: "z", usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } } : {}) } }) + "\n";
+    const file = join(fRoot, "2026-12-28T12-00-00-000Z_follow-1.jsonl");
+    writeFileSync(file, JSON.stringify({ type: "session", version: 3, id: "follow-1", timestamp: ts, cwd: hf.work }) + "\n" + m("m1", null, "user", "one") + m("m2", "m1", "assistant", "two"));
+    const other = async (what) => { const from = hf.frames.length; await hf.call("session.prompt", { message: what }); await new Promise((r) => setTimeout(r, 250)); return hf.frames.slice(from); };
+    const agent = (frames) => frames.filter(hf.evt("agent")).map((f) => f.data);
+    const page = async () => (await hf.call("session.entries", { branchOnly: true, limit: 50 })).data;
+    const ids = (p) => p.entries.filter((e) => e.type === "message").map((e) => e.id).join();
+    try {
+      await hf.waitFor(hf.evt("host.ready"), 5000);
+      await hf.call("session.open", { session: { file } });
+      await hf.waitFor(hf.evt("ext.bound"), 15000);
+      let frames = await other("/other starts");
+      expect("follow: 事件原样转发并带 followed 标记", agent(frames).some((e) => e.type === "agent_start" && e.followed === true), JSON.stringify(agent(frames)));
+      expect("follow: 状态说明正在工作", frames.some((f) => f.name === "state" && f.data.state.isStreaming === true) && (await hf.call("session.snapshot")).data.isStreaming === true);
+      expect("follow: 半途加入读得到正在运行的工具", (await page()).runningTools?.[0]?.toolCallId === "t1");
+      let from = hf.frames.length;
+      await hf.call("chat.stop");
+      expect("follow: 停止时说明 pi 在哪里工作", hf.frames.slice(from).some((f) => f.name === "ui.notify" && f.data.message.includes("desktop Pi")));
+      appendFileSync(file, m("m3", "m2", "user", "three"));
+      frames = await other("/other wrote");
+      expect("follow: 文件里的条目以 entry_appended 发出", agent(frames).some((e) => e.type === "entry_appended" && e.entry.id === "m3" && e.followed));
+      const tree = (await hf.call("session.tree", { flat: true })).data;
+      const snap = (await hf.call("session.snapshot", { messages: true })).data;
+      expect("follow: 落后期间从文件读", ids(await page()) === "m1,m2,m3" && tree.leafId === "m3" && JSON.stringify(snap.messages).includes("three"), ids(await page()));
+      frames = await other("/other ends");
+      expect("follow: 结束后状态恢复空闲", (await hf.call("session.snapshot")).data.isStreaming === false && agent(frames).some((e) => e.type === "agent_settled"));
+      expect("follow: 换分支时让 App 重读", (await other("/other moved")).some(hf.evt("session.reloaded")));
+      from = hf.frames.length;
+      await hf.call("chat.stop");
+      expect("follow: 没人工作时停止不提示", !hf.frames.slice(from).some((f) => f.name === "ui.notify"));
+      await other("/again");
+      expect("follow: 接管后用自己的会话", ids(await page()) === "m1,m2,m3" && (await hf.call("session.snapshot")).data.isStreaming === false);
+    } finally {
+      hf.stop();
+      rmSync(hf.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      rmSync(fRoot, { recursive: true, force: true });
+    }
+  }
+
   // ---------------------------------------------------------------- goal.get（openspec goal-card）
   {
     const gRoot = realpathSync(mkdtempSync(join(tmpdir(), "pi-goal-")));

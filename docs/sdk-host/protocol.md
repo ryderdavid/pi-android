@@ -126,6 +126,7 @@ stderr 是日志，不是协议。源码：`app/src/main/assets/guest/sdk-host/p
 | `runtime.diagnostics` | `{diagnostics:[{type,message}]}` | 1.6.0 `takeUnreportedDiagnostics()`：启动及每次会话替换后新增的诊断（含模型回退提示、扩展加载失败等，每条只发一次，同时发 `ui.notify`） |
 | `state` | `{reason, state}` | **宿主持有的完整状态快照**（会话、模型、思考等级、工具、上下文用量、token、成本、消息计数、扩展绑定）。会改变快照的 agent 事件触发，100 ms 合并推送；`open` 后、扩展绑定完成后、会话替换后也推。**App 的 UI 状态直接吃它，不要自己攒字段** |
 | `agent` | **pi 的 `AgentSessionEvent` 原样**（`message_update` 去掉 `partial`） | 对话、工具执行、队列、压缩、重试、`agent_settled`… |
+| `agent`（`followed:true`） | 同上 | 同一会话在另一个 Pi 进程里的工作（openspec `follow-other-copy`）：App 照常画；守护进程不当成本会话的一轮。文件里才有的条目以 `entry_appended` 发出。期间 `state.isStreaming` 为 true，`session.entries` / `messages` / `tree` 从文件读 |
 | `agent.error` | `{message}` | `prompt` 整轮跑完后的失败 |
 | `project.trust.required` | `{cwd}` | 项目里有需要信任才加载的资源，且没有决定。宿主已按「不信任」启动，App 应弹窗并发 `project.trust` |
 | `side` | `{sessionId,items,running,writing,doing,unread,pins:{available,board}}` | 旁聊的完整状态；`items[]` 的 `role` 为 `owner` / `side` / `pin` |

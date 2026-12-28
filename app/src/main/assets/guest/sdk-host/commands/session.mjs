@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { join, resolve } from "node:path";
 import { DEFERRED } from "./registry.mjs";
 import { ERR, HostError, bad, bool, optStr, str } from "../protocol.mjs";
-import { safeSessionStats, snapshotOf, withState } from "../state.mjs";
+import { messagesOf, runningToolsOf, safeSessionStats, snapshotOf, withState } from "../state.mjs";
 import { isInsideDir } from "./resourcefiles.mjs";
 
 function rethrowSessionCwdError(error) {
@@ -330,6 +330,7 @@ export function register(reg, { controller }) {
     withState(controller, { disposition: await controller.requireSession().followUp(promptMessage(args), args.images, { source: "interactive" }) }),
   );
   reg.add("session.abort", async () => {
+    controller.explainStop();
     await controller.requireSession().abort();
     return withState(controller);
   });
@@ -354,6 +355,7 @@ export function register(reg, { controller }) {
   });
   reg.add("chat.stop", async (args) => {
     const s = controller.requireSession();
+    controller.explainStop();
     if (bool(args, "clearQueue", false)) s.clearQueue();
     await s.abort();
     return withState(controller);
@@ -422,9 +424,9 @@ export function register(reg, { controller }) {
   });
 
   // ---- 读 -----------------------------------------------------------------
-  reg.add("session.messages", () => ({ messages: controller.requireSession().messages }));
+  reg.add("session.messages", () => ({ messages: messagesOf(controller) }));
   reg.add("session.entries", (args) => {
-    const sm = controller.requireSession().sessionManager;
+    const sm = controller.reading;
     const branchOnly = args?.branchOnly === true;
     const beforeId = optStr(args, "beforeId");
     const limit = typeof args?.limit === "number" && Number.isFinite(args.limit) && args.limit > 0
@@ -473,14 +475,14 @@ export function register(reg, { controller }) {
       const hasMore = start > 0;
       const nextBeforeId = hasMore && page.length > 0 ? (page[0]?.id ?? null) : null;
       // Only the newest page can hold a call that is still running.
-      const running = beforeId === undefined ? { runningTools: controller.runningTools.list() } : {};
+      const running = beforeId === undefined ? { runningTools: runningToolsOf(controller) } : {};
       return { entries: page, leafId, hasMore, nextBeforeId, totalCount, ...running };
     }
 
     return { entries, leafId };
   });
   reg.add("session.tree", (args) => {
-    const sm = controller.requireSession().sessionManager;
+    const sm = controller.reading;
     const roots = sm.getTree();
     const leafId = sm.getLeafId();
     if (args?.flat === true) {

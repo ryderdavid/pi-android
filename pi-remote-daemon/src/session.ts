@@ -183,6 +183,8 @@ export class Session {
         if (!line) continue
         let frame
         try { frame = JSON.parse(line) } catch { return this.stop() }
+        // The work of another copy of this chat, shown here (openspec follow-other-copy D4). Not a turn of this session.
+        if (frame.t === 'evt' && frame.name === 'agent' && frame.data?.followed) { this.emit('pi_frame',line); continue }
         this.lastActivity = Date.now()
         if (frame.t === 'req' && frame.method === 'studio.call') { this.answerStudio(frame); continue }
         if (frame.t === 'evt' && frame.name === 'ui.cancel' && this.studio.has(frame.data?.id)) { this.studio.get(frame.data.id)!.abort(); continue }

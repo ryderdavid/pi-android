@@ -42,6 +42,16 @@ export class RunningTools {
   }
 }
 
+/** The chat's messages, with those another copy has added (openspec follow-other-copy D5). */
+export function messagesOf(controller) {
+  return controller.following?.view()?.buildSessionContext().messages ?? controller.requireSession().messages;
+}
+
+/** The last update of every tool that runs, here or in the copy that is followed. */
+export function runningToolsOf(controller) {
+  return [...(controller.runningTools?.list() ?? []), ...(controller.following?.tools() ?? [])];
+}
+
 const PUSH_DEBOUNCE_MS = 100;
 
 /** Built-in tools that the Android UI renders with dedicated native cards unless an extension overrides them. */
@@ -234,7 +244,8 @@ export function snapshotOf(controller, { messages = false } = {}) {
     // 虚拟模型下，最近一次成功响应实际落到的物理模型（没有虚拟选择时为 null）。
     routedModel: s.routedModel ? { provider: s.routedModel.model.provider, id: s.routedModel.model.id, thinkingLevel: s.routedModel.thinkingLevel ?? null } : null,
     scopedModelCount: Array.isArray(s.scopedModels) ? s.scopedModels.length : 0,
-    isStreaming: s.isStreaming,
+    // Also while another open copy of the chat works and is followed here.
+    isStreaming: s.isStreaming || Boolean(controller.following?.working()),
     isCompacting: s.isCompacting,
     isRetrying: Boolean(s.isRetrying),
     retryAttempt: typeof s.retryAttempt === "number" ? s.retryAttempt : 0,
@@ -262,7 +273,7 @@ export function snapshotOf(controller, { messages = false } = {}) {
     // `ctx.ui.setStatus` values. Also sent as `ui.status` events; carried here so a client that
     // resynchronises from a snapshot (replay expired, process restart) still has them, e.g. Idea mode.
     extensionStatuses: Object.fromEntries(controller.ui?.state?.statuses ?? []),
-    ...(messages ? { messages: s.messages, runningTools: controller.runningTools?.list() ?? [] } : {}),
+    ...(messages ? { messages: messagesOf(controller), runningTools: runningToolsOf(controller) } : {}),
   };
 }
 

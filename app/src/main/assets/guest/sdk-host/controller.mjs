@@ -153,6 +153,8 @@ export class Controller {
     this.extensionsBound = false;
     this.pushState = createStatePusher(this);
     this.runningTools = new RunningTools();
+    /** What another open copy of this chat does, when an extension can tell (openspec follow-other-copy). */
+    this.following = null;
     this.trustOverride = undefined;
     /** 表态只对表态时的项目有效；会话换到别的 cwd 后，那个项目走自己的信任库记录。 */
     this.trustOverrideCwd = undefined;
@@ -371,6 +373,7 @@ export class Controller {
     // A2UI agent functions (commands/a2ui.mjs) and device RPCs (commands/ui.mjs) attach once on this bus.
     this.onA2uiBus?.(this.bus);
     this.onDeviceBus?.(this.bus);
+    this.bus.on("chat-follow", (offer) => this.#follow(offer));
     const modelRuntime = await sdk.ModelRuntime.create({
       authPath: join(agentDir, "auth.json"),
       modelsPath: join(agentDir, "models.json"),
@@ -679,6 +682,7 @@ export class Controller {
     this.unsubscribe?.();
     this.unsubscribeBackpressure?.();
     this.runningTools.clear();
+    this.following = null; // the extension offers it again for the new session
     this.extensionsBound = false;
     this.ui.reset();
     this.clearToolRenderCache?.();
@@ -782,6 +786,33 @@ export class Controller {
           });
       });
     });
+  }
+
+  /**
+   * Shows the work of another copy of this chat (openspec follow-other-copy D3, D4). Its events reach the app as this
+   * session's own, marked `followed`, because the daemon must not take them for a turn of this process.
+   */
+  #follow(offer) {
+    if (typeof offer?.start !== "function") return;
+    this.following = offer.start({
+      event: (event) => this.hub.emit("agent", { ...event, followed: true }),
+      redraw: () => this.#emitReloaded(),
+      changed: () => {
+        this.pushState("followed");
+        this.invalidateSessionList?.();
+      },
+    }) ?? null;
+  }
+
+  /** Where the chat is read from: this session, or the file while another copy has added to it (D5). Never written to. */
+  get reading() {
+    return this.following?.view() ?? this.requireSession().sessionManager;
+  }
+
+  /** Stop can't reach the other copy, so it says where the work is (D6). */
+  explainStop() {
+    const where = this.session?.isStreaming ? null : this.following?.working();
+    if (where) this.hub.emit("ui.notify", { message: `Pi is working in ${where}. Stop it there.`, tone: "info" });
   }
 
   /**
