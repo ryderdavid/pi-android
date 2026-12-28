@@ -32,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -309,8 +308,8 @@ internal fun MessageTextSelectDialog(
     val hasMarkdown = remember(text) { hasMarkdownFormatting(text) }
     val plainFullText = remember(text) { stripMarkdownForPlainCopy(text) }
 
-    // 0 = Free select (自由划选), 1 = Pick blocks (按段点选)
-    var selectTab by remember { mutableIntStateOf(0) }
+    // Blocks first: a whole block is what is wanted most (openspec block-select-and-composer-quotes, D1).
+    var pickBlocks by remember(text) { mutableStateOf(blocks.isNotEmpty()) }
     var plainMode by remember { mutableStateOf(false) }
 
     val displayText = if (plainMode && hasMarkdown) plainFullText else text
@@ -331,9 +330,9 @@ internal fun MessageTextSelectDialog(
         }
     }
 
-    val activeSelectionText = if (selectTab == 0) freeSelectedText else blocksSelectedText
+    val activeSelectionText = if (!pickBlocks) freeSelectedText else blocksSelectedText
     val hasActiveSelection = activeSelectionText.isNotEmpty()
-    val isAllSelected = if (selectTab == 0) {
+    val isAllSelected = if (!pickBlocks) {
         displayText.isNotEmpty() && selStart == 0 && selEnd == displayText.length
     } else {
         blocks.isNotEmpty() && selectedBlockIndices.size == blocks.size
@@ -422,12 +421,12 @@ internal fun MessageTextSelectDialog(
                     ) {
                         PiSeg(
                             options = listOf(
-                                tr("自由划选", "Free select"),
                                 tr("按段点选", "Pick blocks"),
+                                tr("自由划选", "Free select"),
                             ),
-                            selectedIndex = selectTab,
-                            onSelect = { selectTab = it },
-                            disabledIndices = if (blocks.isEmpty()) setOf(1) else emptySet(),
+                            selectedIndex = if (pickBlocks) 0 else 1,
+                            onSelect = { pickBlocks = it == 0 },
+                            disabledIndices = if (blocks.isEmpty()) setOf(0) else emptySet(),
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
@@ -440,7 +439,7 @@ internal fun MessageTextSelectDialog(
                                     pressedScale = PiMotion.pressScale,
                                     haptic = PiHaptic.Tick,
                                     onClick = {
-                                        if (selectTab == 0) {
+                                        if (!pickBlocks) {
                                             if (isAllSelected) {
                                                 tfv = tfv.copy(selection = TextRange(0))
                                             } else {
@@ -461,7 +460,7 @@ internal fun MessageTextSelectDialog(
                     }
 
                     // 主阅读 / 选区画布（全屏单层滚动，彻底告别弹层抢手势与嵌套滚动卡顿）
-                    if (selectTab == 0) {
+                    if (!pickBlocks) {
                         val freeScroll = rememberScrollState()
                         val selectionColors = remember(palette.accent) {
                             TextSelectionColors(
@@ -551,9 +550,9 @@ internal fun MessageTextSelectDialog(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         val statusLine = when {
-                            selectTab == 0 && hasActiveSelection ->
+                            !pickBlocks && hasActiveSelection ->
                                 tr("已选 ${freeSelectedText.length} 字", "${freeSelectedText.length} chars selected")
-                            selectTab == 0 ->
+                            !pickBlocks ->
                                 tr("共 ${displayText.length} 字", "${displayText.length} chars")
                             selectedBlockIndices.isNotEmpty() ->
                                 tr(
