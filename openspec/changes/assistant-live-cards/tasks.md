@@ -2,4 +2,4 @@
 - [x] 1.2 App: `a2ui.call` on his screen; device test
 - [x] 1.3 `pi-studio-extensions`: both packages in `tools/assistant.ts`
 - [x] 1.4 All of it together on the emulator with the real packages
-- [ ] 2.1 Release with the owner's yes: daemon, app, packages; sign-off
+- [x] 2.1 Release with the owner's yes: daemon, app, packages; sign-off

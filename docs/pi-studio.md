@@ -506,6 +506,8 @@ Build 101 (0.4.3-studio.79, tag `studio-101`) is on the Fold8 over build 100, an
 
 `com.pi.remote-daemon.roll81` on 4231 runs `releases/e1175799d459` (tag `studio-101-roll81`, backup `config.before81.json`): a routine that found nothing new stays out of the assistant's screen. The app stays build 101. To go back one step, restore that backup and start roll80 when no chat is working.
 
-Build 102 (0.4.3-studio.80, tag `studio-102`) is on the Fold8 over build 101: the quiet voice key, and Send and Stop with their names (`quiet-voice-key`). The daemon stays roll81. Build 103 (0.4.3-studio.81, tag `studio-103`) replaced it the same day: the voice key has the accent colour.
+Build 102 (0.4.3-studio.80, tag `studio-102`) is on the Fold8 over build 101: the quiet voice key, and Send and Stop with their names (`quiet-voice-key`). The daemon stayed roll81. Build 103 (0.4.3-studio.81, tag `studio-103`) replaced it the same day: the voice key has the accent colour.
+
+Build 104 (0.4.3-studio.82, tag `studio-104`) is on the Fold8 over build 103, and `com.pi.remote-daemon.roll82` on 4232 runs `releases/c5ae146efbef` (backup `config.before82.json`). The assistant uses the packages of `0e1096d51c95`, now with `pi-spaces` and `pi-feed`, and cards on his own screen load and save (openspec `assistant-live-cards`). To go back: `node tools/assistant.ts use 38ace39b678d` in `pi-studio-extensions`, and that config backup with roll81. His packages change at his next start.
 
 To go back to Rakazo behind that screen: rename `assistant.json` to `assistant.off.json` and restart roll81 when no chat is working. Neither the app nor the daemon has to change. Do not restart an older daemon release next to a newer one: all read their port from the same `config.json`.
