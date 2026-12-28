@@ -534,6 +534,10 @@ Released 2026-12-28: build 116 (0.4.3-studio.94, tag `studio-116`) is on the Fol
 
 Released 2026-12-28: build 120 (0.4.3-studio.98, tag `studio-120`) is on the Fold8 over build 119 with its data kept, and `com.pi.remote-daemon.roll94` on 4244 runs `releases/a4fc27819277` (backup `config.before94.json`). Both are built from `release/ready-builds`: build 119 plus openspec `send-ready-builds`. To go back: build 119, and that config backup with roll93.
 
+Released 2026-12-28: build 121 (0.4.3-studio.99, tag `studio-121`) is on the Fold8 over build 120 with its data kept, and `com.pi.remote-daemon.roll95` on 4245 runs `releases/26a56c737f72` (backup `config.before95.json`). Both are exactly `main` at 26a56c73, the first release made that way (openspec `build-from-main`). It also has 24df519a, which the five rollouts before it lacked. 28 empty daemons were stopped before it. `pi-mainline` is in `~/.pi/agent/settings.json` (backup `settings.json.before-mainline`). To go back: build 120, and that config backup with roll94.
+
+`tools/fetch-runtime.mjs` needs `dpkg-deb`, which this Mac lacks. A new worktree takes the ignored files under `app/src/main/assets/runtime*` and `app/src/main/jniLibs` from the worktree of the last release (pia-xeq.3).
+
 ## The feed
 
 Sessions has a view **Feed** when the Mac has an assistant of its own (openspec `add-feed`). `pi-feed` in the assistant's process keeps and fills it, and shows the ideas of coding chats too; the app asks with `feedLoad`, `feedSet`, `feedPrefs` and `feedFill` over `/api/v1/agent/card/call`. Nothing is fetched before the owner has confirmed his interests. Then it looks at 7, 10, 13, 16 and 19 o'clock. The files are in `~/.pi/assistant/agent/feed`; `settings.json` there has the last error.
