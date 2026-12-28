@@ -121,7 +121,9 @@ class CrewLiveTest {
         ui.executeShellCommand("input keyevent BACK").close(); Thread.sleep(700)
         shot("5-inside-answered")
         press("Back to chat")
-        until("the report in his chat") { see("From $name") != null || run { scrollBack(); false } }
+        // Below his header, which would take the tap.
+        val header = instrumentation.targetContext.resources.displayMetrics.heightPixels / 4
+        until("the report in his chat") { see("From $name")?.let { n -> Rect().also(n::getBoundsInScreen).top > header } == true || run { scrollBack(); false } }
         shot("6-report")
         press("From $name")
         until("the same conversation, with everything in it") { see("The narrow filter") != null }
