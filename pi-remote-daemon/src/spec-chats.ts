@@ -16,7 +16,8 @@ export type ChatWork={change:string|null,issue:{id:string,title:string}|null}
 type Work={changes:string[],issues:string[],
   /** Issues it claimed. [unnamed]: it claimed some through a variable, so only the output names them. */
   claimed?:string[],unnamed?:boolean}
-type Known={offset:number,cwd:string|null,startedAt:number,held:Map<string,number>,name:string|null,firstMessage:string|null,
+export type Checklist={title:string,status:string,surface?:string,projects:{dir:string,change?:string}[],items:{id:string,label:string,try?:string,issues:string[],state:string}[]}
+type Known={leaf?:string,parents?:Map<string,string|null>,checks?:Map<string,Checklist>,offset:number,cwd:string|null,startedAt:number,held:Map<string,number>,name:string|null,firstMessage:string|null,
   changes:Map<string,number>,/** How often it worked on each change. */ times:Map<string,number>,claims:Map<string,{ids:string[],at:number}>,pending:Map<string,Work&{at:number}>}
 
 const PER_CHANGE=8
@@ -62,6 +63,21 @@ function take(k:Known,text:string){
     k.cwd=typeof head?.cwd==='string'?head.cwd:''
     k.startedAt=Date.parse(head?.timestamp)||0
     return
+  }
+  // The SDK puts data BEFORE id on custom entries. Never look for ids inside
+  // the data (and never parse a whole streaming message just for its parent).
+  if(k.checks||text.includes('"sign-off"')){
+    const edge=/^\{\s*"type"\s*:\s*"\w+"\s*,\s*"id"\s*:\s*"([^"]+)"\s*,\s*"parentId"\s*:\s*(?:"([^"]+)"|null)/.exec(text.slice(0,512))
+    const custom=text.includes('"customType"')&&text.includes('"sign-off"')
+    const e=custom||!edge?JSON.parse(text):undefined
+    const id=e?.id??edge?.[1]
+    if(typeof id==='string'){
+      k.leaf=id
+      ;(k.parents??=new Map()).set(id,e?.parentId??edge?.[2]??null)
+      const data=e?.data
+      if(e?.type==='custom'&&e.customType==='sign-off'&&Array.isArray(data?.items)&&Array.isArray(data?.projects))
+        (k.checks??=new Map()).set(id,data)
+    }
   }
   // Most lines are text and output. Only the few that can matter are parsed.
   const result=k.pending.size>0&&text.includes('"toolResult"')
@@ -199,6 +215,23 @@ export function specChats(roots:string[],folders:Map<string,string>,plan:{change
     for(const name of Object.keys(chats))chats[name]=chats[name].sort((a,b)=>b.workedAt-a.workedAt).slice(0,PER_CHANGE)
     return {chats,claims}
   })
+}
+
+/** No bench open-task filter or eight-chat cap here. Read the files once across projects. */
+export function changeConversations(roots:string[],folders:Map<string,string>){
+  return queued(async()=> (await readChats(roots,folders)).map(({k,file,activeAt})=>{
+    let check:Checklist|undefined
+    if(k.checks){
+      const seen=new Set<string>()
+      for(let id=k.leaf;id&&!seen.has(id);id=k.parents?.get(id)??undefined){
+        seen.add(id)
+        check=k.checks.get(id)
+        if(check)break
+      }
+    }
+    const chat:SpecChat={file,activeAt,workedAt:activeAt,name:k.name,firstMessage:k.firstMessage,cwd:k.cwd!,workspaceId:folders.get(k.cwd!)!}
+    return {chat,check,started:k.startedAt,work:(changes:PlanChange[])=>workedOn(k,ownerIn(changes))}
+  }))
 }
 
 export type WorkProject={folders:Set<string>,read:()=>Promise<{changes:PlanChange[],claimed:PlanIssue[]}>}

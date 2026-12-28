@@ -13,13 +13,13 @@ const DAYS=14, MOST=12
 const RELEASE=/\b(release|roll(?:ed)?[ -]?out|rollout|sign[ -]?off|after (?:a|the owner's) yes|owner's yes)\b/i
 const CHANGE=/^openspec\/changes\/(?!archive\/)([^/]+)\//
 /** Paths that change nothing in a build. */
-const ASIDE=/^(openspec|docs|design|\.beads|\.github)\/|\.md$|(^|\/)(test|androidTest)\//
+export const ASIDE=/^(openspec|docs|design|\.beads|\.github)\/|\.md$|(^|\/)(test|androidTest)\//
 const VERSION=/^Build \d+\b/
 const one=(l:string[])=>[...new Set(l)]
-const issuesIn=(subject:string)=>[...subject.matchAll(/\(([^()]*)\)/g)].flatMap(m=>m[1].split(/,\s*/)).filter(w=>/^[a-z][a-z0-9]*-[a-z0-9]{2,5}(\.\d+)*$/.test(w))
+export const issuesIn=(subject:string)=>[...subject.matchAll(/\(([^()]*)\)/g)].flatMap(m=>m[1].split(/,\s*/)).filter(w=>/^[a-z][a-z0-9]*-[a-z0-9]{2,5}(\.\d+)*$/.test(w))
 const plain=(subject:string)=>subject.replace(/\s*\[skip ci\]\s*$/,'').replace(/\s*\([^()]*\)\s*$/,'')
 /** Stays the same while the work goes on. In the form that `ready` gives (build-line.ts). */
-const idOf=(repo:string,key:string)=>'r-'+createHash('sha256').update(repo+'\0'+key).digest('hex').slice(0,8)
+export const idOf=(repo:string,key:string)=>'r-'+createHash('sha256').update(repo+'\0'+key).digest('hex').slice(0,8)
 
 /** Open steps of a plan that are not its release, and whether it has any steps. */
 export function openSteps(tasks:string){

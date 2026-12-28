@@ -8,7 +8,9 @@ import app.pi.studio.agent.AgentStore
 import app.pi.studio.attention.AttentionRules
 import app.pi.studio.attention.StudioAttention
 import app.pi.studio.builds.StudioBuilds
-import app.pi.studio.builds.row
+import app.pi.studio.changes.ChangeNavigation
+import app.pi.studio.changes.ChangesState
+import app.pi.studio.changes.Watch
 import app.pi.studio.chat.openSessionRow
 import app.pi.studio.chat.openFreshStudioSession
 import app.pi.studio.library.ARCHIVE_UNDO_MS
@@ -178,10 +180,11 @@ enum class SessionsView {
     List,
     /** News and updates of the assistant (openspec add-feed). Only offered where there is one. */
     Feed,
-    Tree;
+    Tree, Changes;
 
     val label: String
         get() = when (this) {
+            Changes -> tr("变更", "Changes")
             List -> tr("会话", "Sessions")
             Feed -> tr("信息流", "Feed")
             Tree -> tr("会话树", "Tree")
@@ -225,6 +228,11 @@ fun SessionsScreen(
     var projectSheet by remember { mutableStateOf<SessionGroup?>(null) }
     var archivedSheetOpen by remember { mutableStateOf(false) }
     var archiveUndo by remember { mutableStateOf<ArchiveUndo?>(null) }
+    val studio = app.pi.studio.activeStudio()
+    val changeReturn = remember { ChangeNavigation.returning?.takeIf { it.host == studio?.api?.host } }
+    val changes = remember(studio?.api?.host) {
+        ChangesState(studio?.api?.host.orEmpty(), changeReturn?.takeIf { ChangeNavigation.returning === it })
+    }
     var viewIndex by rememberSaveable { mutableIntStateOf(initialView.ordinal) }
     var menuOpen by remember { mutableStateOf(false) }
 
@@ -236,11 +244,21 @@ fun SessionsScreen(
     var currentProjectOnly by rememberSaveable { mutableStateOf(false) }
 
     val feedOffered = FeedStore.offered
-    val views = remember(feedOffered) { SessionsView.entries.filter { it != SessionsView.Feed || feedOffered } }
+    val views = buildList {
+        add(SessionsView.List)
+        if (studio != null && viewIndex != SessionsView.Tree.ordinal) add(SessionsView.Changes)
+        if (feedOffered && viewIndex != SessionsView.Tree.ordinal) add(SessionsView.Feed)
+        if (studio == null || viewIndex == SessionsView.Tree.ordinal) add(SessionsView.Tree)
+    }
     val view = SessionsView.entries.getOrNull(viewIndex)?.takeIf { it in views } ?: SessionsView.List
     var feedScrolled by remember { mutableStateOf(false) }
     var feedTuning by remember { mutableStateOf(false) }
-    LaunchedEffect(initialView) { viewIndex = initialView.ordinal }
+    LaunchedEffect(initialView) {
+        viewIndex = if (changeReturn != null && initialView == SessionsView.List) SessionsView.Changes.ordinal else initialView.ordinal
+        ChangeNavigation.returning = null
+        ChangeNavigation.leave()
+    }
+    if (studio != null) changes.Watch(studio.api, view == SessionsView.Changes, context, StudioBuilds.line, StudioBuilds.ready)
 
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) session.importSession(uri)
@@ -291,7 +309,6 @@ fun SessionsScreen(
     val pinnedKeys = PinnedSessionsStore.keys
     val pinnedKeySet = remember(pinnedKeys) { pinnedKeys.toSet() }
     // Studio: every project on the Mac is listed; each group opens in its own workspace.
-    val studio = app.pi.studio.activeStudio()
     // Shared with Settings → Messages so `Manage archived (N)` matches this drawer (SessionArchiveSource.kt).
     val studioIndex = rememberStudioWorkspaceIndex(studio)
     val liveRunningFiles = rememberLiveRunningFiles(studio, uniqueRows.size)
@@ -526,13 +543,17 @@ fun SessionsScreen(
                 },
             )
         } else PiTopBar(
-            onBack = onBack,
-            scrolled = when (view) { SessionsView.List -> listScrolled; SessionsView.Feed -> feedScrolled; SessionsView.Tree -> treeScrolled },
+            onBack = { if (view != SessionsView.Changes || !changes.back()) onBack() },
+            scrolled = when (view) { SessionsView.Changes -> changes.scroll.canScrollBackward; SessionsView.List -> listScrolled; SessionsView.Feed -> feedScrolled; SessionsView.Tree -> treeScrolled },
             titleContent = {
                 PiSeg(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
                     options = views.map { it.label },
                     selectedIndex = views.indexOf(view),
-                    dotIndices = if (feedOffered && view != SessionsView.Feed && FeedStore.fresh) setOf(views.indexOf(SessionsView.Feed)) else emptySet(),
+                    dotIndices = buildSet {
+                        if (view != SessionsView.Feed && FeedStore.fresh && SessionsView.Feed in views) add(views.indexOf(SessionsView.Feed))
+                        if (view != SessionsView.Changes && changes.fresh && SessionsView.Changes in views) add(views.indexOf(SessionsView.Changes))
+                    },
                     onSelect = { index ->
                         val item = views[index]
                         viewIndex = item.ordinal
@@ -541,7 +562,10 @@ fun SessionsScreen(
                 )
             },
             actions = {
-                if (view == SessionsView.Feed) PiTopBarIcon(
+                if (view == SessionsView.Changes) PiTopBarIcon(
+                    onClick = { changes.selected = null; changes.document = null; changes.search = !changes.search; if (!changes.search) changes.choose(changes.filter.copy(query = "")) },
+                    contentDescription = tr("搜索变更", "Search changes"), icon = PiIcons.Search, highlighted = changes.search,
+                ) else if (view == SessionsView.Feed) PiTopBarIcon(
                     onClick = { feedTuning = true },
                     contentDescription = tr("关注的内容", "What it follows"),
                     icon = PiIcons.Tune,
@@ -558,6 +582,10 @@ fun SessionsScreen(
                             placement = PiMenuPlacement.Below,
                             items = buildList {
                                 if (view == SessionsView.List) {
+                                    if (studio != null) add(PiMenuItem(SessionsView.Tree.label) {
+                                        menuOpen = false
+                                        viewIndex = SessionsView.Tree.ordinal
+                                    })
                                     add(
                                         PiMenuItem(
                                             if (list.showPath) tr("隐藏文件路径", "Hide file paths") else tr("显示文件路径", "Show file paths"),
@@ -639,7 +667,9 @@ fun SessionsScreen(
             },
             label = "sessions-view-switch",
         ) { activeView ->
-            if (activeView == SessionsView.Feed) {
+            if (activeView == SessionsView.Changes && studio != null) {
+                ChangesPane(changes, studio.api, session, contentPadding.calculateBottomPadding(), onOpenChat)
+            } else if (activeView == SessionsView.Feed) {
                 fun rowOf(id: String) = uniqueRows.firstOrNull { it.file.name.contains(id) }
                 FeedPage(
                     bottomInset = contentPadding.calculateBottomPadding(),
@@ -795,41 +825,6 @@ fun SessionsScreen(
                                         )
                                     }
                                 } else {
-                                    val idleBuilds = StudioBuilds.line.isEmpty() && StudioBuilds.ready.isEmpty()
-                                    if (!idleBuilds || StudioBuilds.projects.isNotEmpty()) {
-                                        item(key = "builds-section", contentType = "builds_section") {
-                                            BuildsCard(
-                                                builds = StudioBuilds.line,
-                                                ready = StudioBuilds.ready,
-                                                known = StudioBuilds.projects,
-                                                ticked = StudioBuilds.ticked,
-                                                sending = StudioBuilds.sending,
-                                                asking = StudioBuilds.asking,
-                                                collapsed = if (idleBuilds) !SessionGroupCollapse.idleBuildsExpanded else SessionGroupCollapse.buildsCollapsed,
-                                                onToggle = {
-                                                    PiTactile.tick(hostView)
-                                                    if (idleBuilds) SessionGroupCollapse.idleBuildsExpanded = !SessionGroupCollapse.idleBuildsExpanded
-                                                    else SessionGroupCollapse.buildsCollapsed = !SessionGroupCollapse.buildsCollapsed
-                                                },
-                                                onOpen = { name, chat ->
-                                                    val file = session.sessionLibrary.hostFileOf(chat.sessionFile) ?: File(chat.sessionFile)
-                                                    val current = activeFile != null && file.name == activeFile
-                                                    session.openSessionRow(chat.row(name, file), chat.workspaceId, current, onOpenChat)
-                                                },
-                                                onTick = StudioBuilds::tick,
-                                                onSend = { ids ->
-                                                    StudioBuilds.send(ids) {
-                                                        session.pushNotice(tr("未能送去构建，请稍后再试。", "Couldn't send that to a build. It is still ready."), app.pi.protocol.Notice.Tone.Warning)
-                                                    }
-                                                },
-                                                onAsk = { build ->
-                                                    StudioBuilds.ask(build.id) {
-                                                        session.pushNotice(tr("无法通知该会话，请稍后再试。", "Couldn't ask that chat. Try again in a moment."), app.pi.protocol.Notice.Tone.Warning)
-                                                    }
-                                                },
-                                            )
-                                        }
-                                    }
                                     if (attentionRows.isNotEmpty()) {
                                         item(key = "attention-section", contentType = "attention_section") {
                                             AttentionSection(

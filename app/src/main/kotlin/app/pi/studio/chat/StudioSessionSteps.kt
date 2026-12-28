@@ -112,7 +112,7 @@ private suspend fun PiSessionViewModel.awaitSwitchable(generation: Long): Boolea
  * Opens a brand-new conversation in [workspaceId] in a fresh Mac daemon process, leaving the
  * currently attached process running its turn uninterrupted.
  */
-internal fun PiSessionViewModel.openFreshStudioSession(workspaceId: String) {
+internal fun PiSessionViewModel.openFreshStudioSession(workspaceId: String, draft: String? = null) {
     val fresh = beginFreshChat(workspaceId) ?: return
     val generation = ++sessionOpenGeneration
     val couldNotOpen = app.pi.i18n.tr("无法新建会话。", "Couldn't start a new session.")
@@ -135,6 +135,7 @@ internal fun PiSessionViewModel.openFreshStudioSession(workspaceId: String) {
             }
             if (generation != sessionOpenGeneration) return@launch
             opened = true
+            if (draft != null) StudioPendingDraft.text.value = draft
         } finally {
             endFreshChat(fresh, opened)
         }

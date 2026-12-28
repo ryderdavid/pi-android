@@ -236,7 +236,7 @@ test('a sent build is merging while its chat works; one that cannot be delivered
 test('the release script builds the latest main only, holds its place and tells how it ended', { timeout: 60000 }, async t => {
   const l = lab(t), home = join(l.root, 'home'), sdk = join(l.root, 'sdk'), log = join(l.root, 'gradle.log'), hold = join(l.root, 'hold')
   const put = (file: string, text: string) => { mkdirSync(join(file, '..'), { recursive: true }); writeFileSync(file, text); chmodSync(file, 0o755) }
-  for (const f of ['tools/build-studio-release.sh', 'tools/build-line.mjs', 'pi-remote-daemon/src/build-line.ts', 'pi-remote-daemon/src/lock.ts', 'pi-remote-daemon/package.json']) cpSync(join(top, f), join(l.main, f))
+  for (const f of ['tools/build-studio-release.sh', 'tools/build-line.mjs', 'pi-remote-daemon/src/build-line.ts', 'pi-remote-daemon/src/lock.ts', 'pi-remote-daemon/src/release-history.ts', 'pi-remote-daemon/package.json']) cpSync(join(top, f), join(l.main, f))
   put(join(l.main, 'tools/ci-status.sh'), '')
   // Builds the smallest APK the script accepts, waits while told to, or fails.
   put(join(l.main, 'gradlew'), `#!/bin/bash

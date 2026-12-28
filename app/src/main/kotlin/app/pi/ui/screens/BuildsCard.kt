@@ -310,7 +310,7 @@ private fun BuildNote(icon: ImageVector, text: String, tint: Color, ink: Color, 
     Text(text, style = PiType.caption, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
-private fun stateLabel(state: BuildState) = when (state) {
+internal fun stateLabel(state: BuildState) = when (state) {
     BuildState.Building -> tr("正在构建", "Building")
     BuildState.Ready -> tr("等待构建", "Waiting to build")
     BuildState.Working -> tr("仍在进行中", "Still being worked on")

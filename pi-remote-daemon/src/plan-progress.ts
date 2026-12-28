@@ -22,7 +22,7 @@ export type Plan={openspec:boolean,beads:boolean,changes:PlanChange[],issues:Pla
   /** In progress, newest claim first (openspec show-session-work D5). */
   claimed:PlanIssue[]}
 
-type Raw={id:string,title:string,status:string,priority?:number,issue_type?:string,parent?:string,started_at?:string}
+export type Raw={id:string,title:string,status:string,priority?:number,issue_type?:string,parent?:string,started_at?:string}
 const issue=(i:Raw):PlanIssue=>({id:i.id,title:clip(i.title),status:i.status,
   priority:typeof i.priority==='number'?i.priority:null,type:String(i.issue_type??'task')})
 
@@ -80,7 +80,7 @@ export function linkChange(name:string,markdown:string,board:Raw[]):PlanChange{
 }
 
 /** The project's own Beads board. A worktree uses the board of its main checkout. Never one further up the disk. */
-async function boardOf(cwd:string):Promise<string|undefined>{
+export async function boardOf(cwd:string):Promise<string|undefined>{
   const here=join(cwd,'.beads')
   const usable=async(dir:string)=>(await stat(join(dir,'metadata.json')).catch(()=>null))?.isFile()
   if(await usable(here))return here
@@ -89,7 +89,7 @@ async function boardOf(cwd:string):Promise<string|undefined>{
   return main&&await usable(main)?main:undefined
 }
 
-async function bd(command:string,cwd:string,board:string,args:string[]):Promise<Raw[]|undefined>{
+export async function bd(command:string,cwd:string,board:string,args:string[]):Promise<Raw[]|undefined>{
   try {
     const {stdout}=await run(command,['--readonly',...args,'--json'],{cwd,timeout:20000,maxBuffer:32*1024*1024,env:{...process.env,BEADS_DIR:board,NO_COLOR:'1'}})
     const data=JSON.parse(stdout.trim()||'[]')

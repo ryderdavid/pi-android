@@ -1,4 +1,5 @@
 import {changeLibrary,LibraryDamaged,libraryOp,libraryView,readLibrary} from './library-state.ts'
+import { registerChanges } from './change-tracking.ts'
 import { BuildWatch } from './build-watch.ts'
 import { Refused as NotInLine } from './build-line.ts'
 import { attentionStamp, chatId, clearAttention, firstMessage, holdAttention, judgeReply, putAttention, readAttention, savedName, withHold, type AttentionItem } from './attention.ts'
@@ -344,6 +345,15 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     await tellChat(requireSession(id),message)
     return {}
   })
+  registerChanges(app,{dir:config.agentDir,roots:chatRoots,watch:buildLine,attention:attentionItems,repos:async()=>{
+    const [prepared,changed]=await Promise.all([preparedProjects(config),buildLine.refresh()])
+    if(changed)void tell()
+    return (await repositories()).map(r=>{
+      const folders=new Map([r.path,...code.aliases(r.path)].map(p=>[p,'repo:'+r.name]))
+      for(const p of prepared)if(p.id.startsWith('worktree:'+r.name+':'))folders.set(p.path,p.id)
+      return {...r,folders}
+    })
+  }})
   app.post('/api/v1/builds/send',async req=>{
     const {ready}=z.object({ready:z.array(z.string().regex(/^r-[0-9a-f]{8}$/)).min(1).max(12)}).strict().parse(req.body)
     try { await buildLine.send([...new Set(ready)]) } catch(e){ throw e instanceof NotInLine?fail(409):e }

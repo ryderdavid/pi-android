@@ -15,7 +15,8 @@ import {copyFileSync, existsSync, readFileSync, readdirSync, renameSync, rmSync,
 import {join, resolve} from 'node:path'
 import {homedir} from 'node:os'
 import {loadConfig, configPath} from '../src/config.ts'
-import {needMain} from '../src/build-line.ts'
+import {recordRelease} from '../src/release-history.ts'
+import {needMain,whereabouts} from '../src/build-line.ts'
 import {LOGIN_AGENT, daemonPid, listeningPorts, nextRoll, retirable, rollingPlist, type Daemon} from '../src/rollout.ts'
 
 const args = process.argv.slice(2)
@@ -129,6 +130,7 @@ async function deploy(ref: string) {
   step(`Point the tailnet listener 8455 at ${port}`, () => sh(tailscale, ['serve', '--bg', '--https=8455', `http://127.0.0.1:${port}`]))
   step(`Point the login link at ${release}`, () => sh('/bin/bash', [join(here, 'scripts/activate.sh'), release]))
   if (dry) return
+  recordRelease(config.agentDir,{project:whereabouts(here).project,commit,at:Date.now(),target:'daemon',id:label,label:'roll'+n,chat:process.env.PI_SESSION_FILE})
   console.log('Idle sessions now move to the new daemon by themselves. Waiting for that, then the empty daemons stop.')
   // A session that is working stays where it is, and its daemon goes with the next rollout (openspec build-from-main D4).
   for (const end = Date.now() + 90_000; Date.now() < end; await new Promise(r => setTimeout(r, 3000)))

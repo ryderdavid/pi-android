@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -32,7 +34,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The Builds card in the whole app (openspec show-builds-in-line). Needs `node pi-remote-daemon/scripts/builds-lab.ts 4199`,
+ * The Changes tab in the whole app (openspec show-builds-in-line). Needs `node pi-remote-daemon/scripts/builds-lab.ts 4199`,
  * `adb reverse` of 4199 and 4200, pairing with repo:other (StudioPairingTest) and `-e buildsLab yes`.
  */
 @RunWith(AndroidJUnit4::class)
@@ -48,7 +50,7 @@ class BuildsLiveTest {
     private fun there(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     private fun says(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     /** The list below names the same chats. */
-    private fun inCard(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(BuildTags.CARD)), useUnmergedTree = true)
+    private fun inCard(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag("changes-list")), useUnmergedTree = true)
     private fun shot(name: String) {
         repeat(4) { compose.waitForIdle(); Thread.sleep(200) }
         val i = InstrumentationRegistry.getInstrumentation()
@@ -68,7 +70,13 @@ class BuildsLiveTest {
             fun chat() = vm.state.value.meta.sessionFile?.let(::sessionRecordKey)
             until("the line", 90_000) { StudioBuilds.line.size == 3 }
             drawer()
-            until("the card") { there(BuildTags.CARD) }
+            fun changes() {
+                assertTrue(!there(BuildTags.CARD))
+                compose.onNodeWithText("Changes").performClick()
+                until("changes") { there("changes-list") }
+            }
+            changes()
+            until("queued work") { says("Following another copy") }
             inCard("Following another copy").assertIsDisplayed()
             inCard("Started outside a chat").assertIsDisplayed()
             shot("open")
@@ -81,39 +89,44 @@ class BuildsLiveTest {
             shot("asked")
 
             inCard("Standing portraits").performClick()
+            until("detail") { there("change-detail") }
+            compose.onNodeWithTag("linked-$archived").performScrollTo().performClick()
             until("the archived chat opens") { chat() == archived && vm.state.value.fresh == null }
-            until("the drawer closes") { !there(BuildTags.CARD) }
+            until("the drawer closes") { !there("change-detail") }
             until("the message is in it") { vm.state.value.transcript.any { it is UserMessage && it.text.contains("\"Following another copy\" (branch follow-other-copy") } }
             assertEquals("asked once", 1, vm.state.value.transcript.count { it is UserMessage && it.text.contains("Ask this chat to add it") })
             shot("chat")
 
             // Ready work, ticked and sent as one build (openspec send-ready-builds).
-            drawer()
+            i.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            until("Back returns to the detail") { there("change-detail") }
+            i.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
             until("two are ready") { compose.onAllNodesWithTag(BuildTags.TICK).fetchSemanticsNodes().size == 2 }
-            compose.onAllNodesWithTag(BuildTags.TICK)[0].performClick(); compose.onAllNodesWithTag(BuildTags.TICK)[1].performClick()
+            compose.onAllNodesWithTag(BuildTags.TICK)[0].performScrollTo().performClick(); compose.onAllNodesWithTag(BuildTags.TICK)[1].performScrollTo().performClick()
             shot("ticked")
-            compose.onNodeWithTag(BuildTags.SEND).performClick()
+            compose.onNodeWithTag(BuildTags.SEND).performScrollTo().performClick()
             until("it is in line") { StudioBuilds.line.size == 4 && StudioBuilds.ready.isEmpty() }
             assertEquals("Files for the assistant, Quotes in the box", StudioBuilds.line.last().name)
             until("the card shows it") { !there(BuildTags.TICK) }
             shot("sent")
-            inCard("Files for the assistant, Quotes in the box").performClick()
+            inCard("Files for the assistant").performScrollTo().performClick()
+            val lead = lab("chats").getString("Files for the assistant")
+            until("lead chat") { there("linked-$lead") }
+            compose.onNodeWithTag("linked-$lead").performScrollTo().performClick()
             until("the leading chat has the message") { vm.state.value.transcript.any { it is UserMessage && it.text.contains("It is not a yes to install") } }
 
             drawer()
+            changes()
             lab("merge")
             until("the warning goes") { says("Contains the build ahead") }
-            compose.onNodeWithTag(BuildTags.HEADER).performClick()
-            until("folded") { there(BuildTags.MINI) && !there(BuildTags.ROW) }
-            shot("folded")
             lab("empty")
-            until("the card goes") { !there(BuildTags.CARD) }
-            assertTrue(there("sessions-list"))
+            until("no outstanding builds") { StudioBuilds.line.isEmpty() && !there(BuildTags.ASK) }
+            assertTrue(there("changes-list"))
             shot("none")
 
             // Nobody said anything: the Mac finds it (openspec find-finished-work).
             lab("out")
-            until("found work", 60_000) { StudioBuilds.ready.any { it.name == "files" } && there(BuildTags.CARD) }
+            until("found work", 60_000) { StudioBuilds.ready.any { it.name == "files" } && there("changes-list") }
             shot("found")
         }
     }

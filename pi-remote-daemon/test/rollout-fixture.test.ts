@@ -101,12 +101,15 @@ test('rollout.ts deploys next to a running daemon, moves its idle session over a
 
   // Another rollout from a daemon behind the launcher: linked to the daemon, not to the launcher.
   const wrapper = launchd()['com.pi.remote-daemon.roll2']
+  // deploy retires the previous job before returning. Observe its children while still alive.
+  const children = execFileSync('/bin/ps', ['-Ao','pid=,ppid='], {encoding:'utf8'}).trim().split('\n')
+    .map(line=>line.trim().split(/\s+/)).filter(([,parent])=>Number(parent)===wrapper).map(([pid])=>pid)
   rollout('deploy', 'HEAD', '--older')
   const third = next + 1
   const linked = JSON.parse(execFileSync('/usr/bin/plutil', ['-extract', 'ProgramArguments', 'json', '-o', '-', join(conf, 'roll3.plist')], {encoding: 'utf8'}))
   assert.deepEqual(linked.slice(0, 3), [env.PI_ROLLOUT_LAUNCHER, 'com.pi.remote-daemon.roll3', '--'])
   assert.notEqual(Number(linked.at(-2)), wrapper)
-  assert.equal(execFileSync('/bin/ps', ['-o', 'ppid=', '-p', linked.at(-2)], {encoding: 'utf8'}).trim(), String(wrapper))
+  assert.ok(children.includes(linked.at(-2)))
   for (let i = 0; i < 150 && await health(third) < 1; i++) await new Promise(r => setTimeout(r, 100))
   assert.equal(await health(third), 1)
   for (let i = 0; i < 50 && await health(next) >= 0; i++) await new Promise(r => setTimeout(r, 100))

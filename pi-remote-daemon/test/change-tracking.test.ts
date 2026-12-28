@@ -1,0 +1,130 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {appendFileSync,mkdirSync,mkdtempSync,realpathSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {studio} from './studio-harness.ts'
+import {blank,document,indexRepo} from '../src/change-index.ts'
+import {ChangeIndex,status} from '../src/change-tracking.ts'
+import {recordRelease,history,type Receipt} from '../src/release-history.ts'
+import type {AttentionItem} from '../src/attention.ts'
+import {finish,start,whereabouts} from '../src/build-line.ts'
+
+function setup(t:{after:(fn:()=>void)=>void}){
+  const dir=realpathSync(mkdtempSync(join(tmpdir(),'change-tab-'))), roots=[join(dir,'chats')]
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));mkdirSync(roots[0])
+  const repo=(name:string)=>{const path=join(dir,name);mkdirSync(path);return {path,name,folders:new Map([[path,'repo:'+name]])}}
+  const demo=repo('pi-android'),other=repo('other')
+  const plan=(path:string,name='color')=>{
+    const at=join(path,'openspec','changes',name);mkdirSync(at,{recursive:true});writeFileSync(join(at,'proposal.md'),'# Colors');writeFileSync(join(at,'tasks.md'),'- [x] Work\n- [ ] Release');return at
+  }
+  const asks:AttentionItem[]=[]
+  const index=new ChangeIndex({dir,roots,attention:async()=>asks,watch:{items:[],ready:[]},repos:async()=>[demo,other]})
+  const git=(...args:string[])=>execFileSync('git',['-C',demo.path,'-c','user.name=Test','-c','user.email=test@example.org',...args],{encoding:'utf8'}).trim()
+  return {dir,demo,other,roots,index,asks,plan,git}
+}
+
+test('same names in two projects, old and moved conversations, active branch sign-off, no open-task limit',async t=>{
+  const {index,demo,other,plan,roots,asks}=setup(t);plan(demo.path);plan(other.path)
+  const old=demo.path+'-old';demo.folders.set(old,'repo:pi-android')
+  const file=(n:number)=>join(roots[0],'date_abcdefgh'+n+'.jsonl')
+  const append=(n:number,x:object)=>appendFileSync(file(n),JSON.stringify(x)+'\n')
+  for(let i=0;i<12;i++){
+    append(i,{cwd:old,type:'session'});append(i,{type:'message',message:{role:'assistant',content:[{type:'toolCall',id:'x',name:'write',arguments:{path:'openspec/changes/color/tasks.md'}}]}})
+    append(i,{type:'message',message:{role:'toolResult',toolCallId:'x'}})
+  }
+  const check=(id:string,status:string,parentId:string|null)=>append(1,{type:'custom',customType:'sign-off',data:{title:'Long'.repeat(200),status,surface:id,projects:[{dir:demo.path,change:'color'}],items:['a','b'].map(id=>({id,label:id,state:'waiting',issues:[]}))},id,parentId})
+  check('first','open',null);check('second','dropped','first');append(1,{type:'message',id:'fork',parentId:'first'})
+  await index.refresh(true)
+  const all=index.list({}), needs=index.list({scope:'needs'})
+  assert.equal(all.items.length,2);assert.equal(needs.total,1);assert.equal(needs.items[0].needs,2)
+  assert.equal(index.list({project:'other'}).needs,0)
+  const detail=index.detail(needs.items[0].id)!;assert.equal(detail.chats.length,12);assert.equal(detail.requests[0].surface,'first')
+  check('next','dropped','fork');await index.refresh(true);assert.equal(index.list({}).needs,0)
+  check('reissued','open','next');await index.refresh(true)
+  assert.notDeepEqual(index.list({}).requests,all.requests)
+  check('done','signed-off','reissued');await index.refresh(true);assert.equal(index.list({}).needs,0)
+  asks.push({kind:'question',id:'abcdefgh3',sessionFile:file(3),workspaceId:'repo:pi-android',name:null,text:'Choose',at:4})
+  await index.refresh(true);assert.equal(index.list({}).needs,1);asks.length=0;await index.refresh(true);assert.equal(index.list({}).needs,0)
+})
+
+test('archiving retains identity despite a stale worktree; reusing the name starts fresh',async t=>{
+  const {demo,plan,git,dir}=setup(t)
+  git('init','-q','-b','main')
+  plan(demo.path);writeFileSync(join(demo.path,'old.ts'),'old')
+  git('add','.');git('commit','-qm','Original')
+  const [first]=await indexRepo(demo,[])
+  git('worktree','add','-q','-b','old',join(dir,'old'))
+  mkdirSync(join(demo.path,'openspec/changes/archive'))
+  git('mv','openspec/changes/color','openspec/changes/archive/2026-12-01-color')
+  git('commit','-qm','Archive')
+  const [local]=await indexRepo(demo,[])
+  assert.equal(local.archived,undefined)
+  git('update-ref','refs/remotes/origin/main','HEAD')
+  const archived=await indexRepo(demo,[])
+  assert.equal(archived.length,1);assert.equal(archived[0].id,first.id);assert.ok(archived[0].archived)
+  plan(demo.path);git('add','.');git('commit','-qm','Plan a different feature')
+  git('update-ref','refs/remotes/origin/main','HEAD')
+  const [active,past]=await indexRepo(demo,[])
+  assert.notEqual(active.id,first.id);assert.equal(active.commit,undefined);assert.equal(past.commit,first.commit)
+  assert.equal(past.id,first.id)
+})
+
+test('unknown delivery cannot close work; explicitly exempt work still needs a pushed archive and closed epic',()=>{
+  const c=blank('other','guide','User guide')
+  c.archive='2026-12-01-guide'
+  assert.deepEqual(status(c,[],[]).left,['delivery','check','push'])
+  c.events=[{id:'docs',target:'none',project:'other',commit:'a'.repeat(40),at:1,label:'docs'}]
+  assert.deepEqual(status(c,[],[]).left,['push'])
+  c.archived=5;c.issues=[{id:'other-x',title:'Guide',issue_type:'epic',status:'open'}]
+  assert.deepEqual(status(c,[],[]).left,['issues'])
+  c.issues[0].status='closed';assert.equal(status(c,[],[]).stage,'closed')
+  c.left=1;c.commit='b'.repeat(40);assert.equal(status(c,[],[]).stage,'work')
+})
+
+test('the Studio routes enforce authentication, scope, document names and missing board state',async t=>{
+  const s=await studio(t)
+  const repo=join(s.code,'demo'), dir=join(repo,'openspec','changes','theme')
+  mkdirSync(dir,{recursive:true});writeFileSync(join(dir,'proposal.md'),'# A calmer theme')
+  mkdirSync(join(repo,'.beads'),{recursive:true})
+  const unauthenticated=await fetch(s.base+'/api/v1/changes')
+  assert.equal(unauthenticated.status,401)
+  assert.equal((await s.api('changes?scope=bogus')).status,400)
+  const list=async()=>s.api('changes?project=demo&q=calmer')
+  let r=await list()
+  for(let i=0;i<30&&r.json.loading;i++){await new Promise(resolve=>setTimeout(resolve,100));r=await list()}
+  assert.equal(r.status,200);assert.equal(r.json.total,1)
+  const id=r.json.items[0].id
+  const detail=await s.api('changes/'+id)
+  assert.ok(detail.json.left.includes('unknown'))
+  assert.equal((await s.api('changes/'+id+'?doc=proposal.md')).json.text,'# A calmer theme')
+  assert.equal((await s.api('changes/'+id+'?doc=..%2Fproposal.md')).status,404)
+  assert.equal((await s.api('changes/'+id+'?offset=-1')).status,400)
+  assert.equal((await s.api('changes/'+'0'.repeat(24))).status,404)
+})
+
+test('documents stay confined, large lists page and search through folded groups',async t=>{
+  const {demo,index,plan}=setup(t);const dir=plan(demo.path)
+  for(let i=0;i<102;i++)plan(demo.path,'demo-'+i)
+  symlinkSync(join(dir,'proposal.md'),join(dir,'design.md'))
+  assert.equal(await document(dir,'design.md'),undefined);assert.equal(await document(dir,'../tasks.md'),undefined)
+  await index.refresh();assert.equal(index.list({}).total,103);assert.equal(index.list({offset:100}).items.length,3)
+  const match=index.list({q:'demo-101'});assert.equal(match.total,1);assert.equal((await index.doc(match.items[0].id,'proposal.md'))?.text,'# Colors')
+})
+
+test('signing includes unticked main work, not test installs; partial deployment, retry, rollback and closeout',async t=>{
+  const {dir,demo,plan,git}=setup(t);git('init','-q','-b','main')
+  plan(demo.path);for(const sub of ['app','pi-remote-daemon']){mkdirSync(join(demo.path,sub));writeFileSync(join(demo.path,sub,'a'),'a')}
+  git('add','.');git('commit','-qm','Color')
+  const at=whereabouts(demo.path,{});const build=start(dir,at,process.pid);finish(dir,build.id,true,12,'17')
+  const [c]=await indexRepo(demo,history(dir));assert.equal(c.commit,at.commit);assert.equal(status(c,[],history(dir)).stage,'built')
+  const receipt=(target:Receipt['target'],id:string,commit=at.commit)=>recordRelease(dir,{target,id,commit,at:13,project:demo.path,label:'17'})
+  receipt('phone','p');receipt('phone','p');assert.equal(history(dir).length,2)
+  const state=async()=>status((await indexRepo(demo,history(dir)))[0],[],history(dir))
+  assert.equal((await state()).stage,'built');receipt('daemon','r');assert.equal((await state()).stage,'installed')
+  receipt('daemon','older','0'.repeat(40));assert.equal((await state()).installed,false)
+  const closed=blank('pi-android','color','Colors');closed.archive='old';closed.archived=20;closed.events=history(dir).slice(0,3);closed.targets.add('phone')
+  assert.equal(status(closed,['dropped'],history(dir)).stage,'installed');assert.equal(status(closed,['signed-off'],history(dir)).stage,'closed')
+  assert.equal(status(closed,['problem'],history(dir)).stage,'work');closed.boardUnknown=true;assert.notEqual(status(closed,['signed-off'],history(dir)).stage,'closed')
+})

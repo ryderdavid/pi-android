@@ -211,6 +211,13 @@ class StudioApi internal constructor(
     /** `{chats}`: per change with open tasks, the chats that worked on it. 404 from a daemon without the route. */
     fun specChats(workspace: String): JsonObject = execute(request("api","v1","workspaces",workspace,"spec-chats"))
     /** `{chats}`: the change and bead each chat is on, by conversation file. 404 from a daemon without the route. */
+    fun changes(scope: String, project: String, query: String, offset: Int): JsonObject =
+        execute(request("api","v1","changes",query=mapOf("scope" to scope,"project" to project,"q" to query.take(200),"offset" to offset.toString())))
+    fun change(id: String, offset: Int = 0): JsonObject =
+        execute(request("api","v1","changes",id,query=mapOf("offset" to offset.toString())))
+    fun changeDocument(id: String, doc: String): JsonObject =
+        execute(request("api","v1","changes",id,query=mapOf("doc" to doc)))
+
     fun work(): JsonObject = execute(request("api","v1","work"))
     /** `{source, workers}`: the chats of this chat's handoffs. 404 from a daemon without the route. */
     fun handoffs(session: String): JsonObject = execute(request("api","v1","sessions",session,"handoffs"))

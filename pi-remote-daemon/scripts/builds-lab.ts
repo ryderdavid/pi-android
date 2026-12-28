@@ -30,8 +30,10 @@ const first = worktree('follow-other-copy'), second = worktree('assistant-crew')
 start(s.agentDir, whereabouts(first, await chat('Following another copy')), process.pid, Date.now() - 4 * 60_000)
 enter(s.agentDir, whereabouts(second, await chat('Standing portraits')))
 enter(s.agentDir, whereabouts(third, {}))
-// Finished work of two more chats, in no build yet (openspec send-ready-builds).
-for (const [branch, name] of [['files', 'Files for the assistant'], ['quotes', 'Quotes in the box']]) markReady(s.agentDir, whereabouts(worktree(branch), await chat(name)))
+// Both selected changes are on main, as required by the current release safeguards.
+const staged = ['files','quotes'].map(branch=>worktree(branch))
+for(const branch of ['files','quotes'])git(demo,'merge','-q','--no-edit',branch)
+for (const [i, name] of ['Files for the assistant', 'Quotes in the box'].entries()) markReady(s.agentDir, whereabouts(staged[i], await chat(name)))
 await s.api('library', { ops: [{ op: 'lab', kind: 'archive', id: ids['Standing portraits'] }] })
 
 createServer((req, res) => {
@@ -39,7 +41,8 @@ createServer((req, res) => {
   if (req.url === '/empty') changeLine(s.agentDir, line => { line.builds = []; line.ready = [] })
   // The last build has only the first commit: the work of `files`, on main by now, is found (openspec find-finished-work).
   if (req.url === '/out') {
-    const { project, commit } = whereabouts(demo, {})
+    const { project } = whereabouts(demo, {})
+    const commit=execFileSync('git',['-C',demo,'rev-list','--max-parents=0','HEAD'],{encoding:'utf8'}).trim()
     changeLine(s.agentDir, line => { line.shipped[project] = { commit, branch: 'main', chat: null, at: Date.now() - 5 * 3600_000, label: '41' } })
     git(demo, 'merge', '-q', '--no-edit', 'files')
   }

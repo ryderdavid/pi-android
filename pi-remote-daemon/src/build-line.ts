@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
+import { recordRelease } from './release-history.ts'
 import { locked } from './lock.ts'
 
 export type BuildChat = { id: string, file: string }
@@ -214,10 +215,12 @@ export function start(agentDir: string, w: Where, pid: number, now = Date.now())
 }
 
 /** The release [id] ended. [ok]: it is signed and verified, so it counts as out (D6). */
-export function finish(agentDir: string, id: string, ok: boolean, now = Date.now(), label?: string) {
+export function finish(agentDir: string, id: string, ok: boolean, now = Date.now(), label?: string, digest?:string) {
   changeLine(agentDir, line => {
     const build = line.builds.find(b => b.id === id)
     if (!build) return
+    recordRelease(agentDir,{id,project:build.project,commit:build.commit,at:now,label:label??build.commit.slice(0,8),
+      target:'build',failed:!ok,parts:build.parts,chat:build.chat?.file,digest})
     drop(line, b => b === build)
     if (!ok) return
     const { project, commit, branch, chat } = build, out = line.shipped[project]

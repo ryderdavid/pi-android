@@ -20,9 +20,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import app.pi.ui.theme.PiTheme
+import app.pi.ui.theme.contrastOn
 
 /** A place in a line of things that go out one after another (openspec show-builds-in-line). */
-enum class PiStopState { Now, Waiting, Broken, /** On its way in: it is still taking in what is ahead. */ Joining }
+enum class PiStopState { Complete, ActiveCount, Now, Waiting, Broken, /** On its way in: it is still taking in what is ahead. */ Joining }
 
 private val STOP = 26.dp
 private val SMALL = 11.dp
@@ -31,7 +32,8 @@ private val STROKE = 1.5.dp
 
 @Composable
 private fun stopColor(state: PiStopState): Color = when (state) {
-    PiStopState.Now, PiStopState.Joining -> PiTheme.palette.accent
+    PiStopState.Complete -> PiTheme.palette.muted
+    PiStopState.ActiveCount, PiStopState.Now, PiStopState.Joining -> PiTheme.palette.accent
     PiStopState.Waiting -> PiTheme.palette.dim
     PiStopState.Broken -> PiTheme.palette.warning
 }
@@ -48,22 +50,26 @@ fun PiLineStop(state: PiStopState, number: Int, modifier: Modifier = Modifier) {
             val dash = (2 * Math.PI * r / 20).toFloat()
             drawCircle(color, r, style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))))
         }
+        PiStopState.Complete, PiStopState.ActiveCount -> Modifier.background(color, CircleShape)
         PiStopState.Now -> Modifier.border(STROKE * 2, color, CircleShape)
         else -> Modifier.border(STROKE, color, CircleShape)
     }
     Box(modifier.size(STOP).then(ring), contentAlignment = Alignment.Center) {
         if (state == PiStopState.Now) Box(Modifier.size(8.dp).background(color, CircleShape))
-        else Text("$number", style = PiType.monoSmall, color = if (state == PiStopState.Broken || state == PiStopState.Joining) color else PiTheme.palette.muted, maxLines = 1, softWrap = false)
+        else if (state == PiStopState.Complete) PiIcon(PiIcons.Check, Modifier.size(14.dp), tint = PiTheme.palette.pageBg)
+        else if (state == PiStopState.ActiveCount) Text("$number", style = PiType.monoSmall, color = PiTheme.palette.contrastOn(color))
+        else if (number > 0) Text("$number", style = PiType.monoSmall, color = if (state == PiStopState.Broken || state == PiStopState.Joining) color else PiTheme.palette.muted, maxLines = 1, softWrap = false)
     }
 }
 
 /** On the row that begins with a [PiLineStop]: the line from there to the next row, dashed when that one is [broken] off. */
 @Composable
-fun Modifier.piLineBelow(broken: Boolean): Modifier {
+fun Modifier.piLineBelow(broken: Boolean, centered: Boolean = false): Modifier {
     val color = stopColor(if (broken) PiStopState.Broken else PiStopState.Waiting)
     return drawBehind {
         val x = STOP.toPx() / 2
-        link(color, Offset(x, STOP.toPx()), Offset(x, size.height), broken, 4.dp.toPx())
+        val shift = if (centered) (48.dp.toPx() - STOP.toPx()) / 2 else 0f
+        link(color, Offset(x, STOP.toPx() + shift), Offset(x, size.height + shift), broken, 4.dp.toPx())
     }
 }
 

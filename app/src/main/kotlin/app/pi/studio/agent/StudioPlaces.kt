@@ -17,6 +17,7 @@ import app.pi.studio.attention.ChatAttention
 import app.pi.studio.attention.StudioAttention
 import app.pi.studio.library.sessionRecordKey
 import app.pi.ui.PiSessionViewModel
+import app.pi.studio.changes.ChangeNavigation
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -111,6 +112,12 @@ internal fun StudioPlacesEffects(session: PiSessionViewModel, chatShown: Boolean
     val from = StudioPlaces.from
     // While the chat is still opening there is nothing else on screen that Back could mean.
     BackHandler(enabled = chatShown && from != null && (shown == null || shown == from || StudioAttention.opening != null)) { StudioPlaces.goBack() }
+    val changeChat = ChangeNavigation.from
+    BackHandler(enabled = chatShown && changeChat != null && changeChat == shown) {
+        ChangeNavigation.returning = ChangeNavigation.saved
+        ChangeNavigation.leave()
+        session.requestNav(app.pi.ui.NavRequest.SessionList)
+    }
     val returning = StudioPlaces.returning
     LaunchedEffect(returning) { if (returning) onOpenAgent() }
 }

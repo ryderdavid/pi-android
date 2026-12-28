@@ -1144,7 +1144,13 @@ private fun SessionDrawerHost(
     if (!drawer.shown) return
     // Kept while it slides out; a new opening starts on the list again.
     var view by remember { mutableStateOf(overlay?.view ?: OverlayView.List) }
-    if (overlay != null) view = overlay.view
+    // Reopening mid-exit must start a fresh list, not reuse the previous change detail.
+    val opening = remember { object { var closing = false; var serial = 0 } }
+    if (overlay != null) {
+        if (opening.closing) opening.serial++
+        opening.closing = false
+        view = overlay.view
+    } else if (!drawer.dragging) opening.closing = true
     LaunchedEffect(Unit) { back.resetImmediate() }
     Box(
         Modifier
@@ -1161,7 +1167,7 @@ private fun SessionDrawerHost(
                 .piPredictiveBackTransform(state = back),
             color = MaterialTheme.colorScheme.background,
         ) {
-            content(view)
+            androidx.compose.runtime.key(opening.serial) { content(view) }
         }
         app.pi.studio.agent.AgentStore.summary?.let { app.pi.studio.agent.AgentPillMorph(it, bottomInset) }
     }

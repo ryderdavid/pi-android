@@ -486,7 +486,7 @@ private fun JumpTo(session: PiSessionViewModel, jump: SpecJump, what: String, pr
 private val SpecJump.hasButton: Boolean get() = this is SpecJump.Open || this is SpecJump.New
 
 /** The Sessions drawer's own rule, so a chat is archived here exactly when it is archived there. */
-private fun isArchived(chat: SpecChat): Boolean = classifySessionArchive(
+internal fun isArchived(chat: SpecChat): Boolean = classifySessionArchive(
     summary = chat.row(),
     isCurrent = false,
     isRunning = false,

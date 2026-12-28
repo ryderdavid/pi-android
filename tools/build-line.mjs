@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The builds in line (openspec show-builds-in-line), which the phone shows on top of Sessions.
+ * The builds in line (openspec show-builds-in-line), which the phone shows in Changes.
  *
  * Work is on main before it is listed or joins, and a build is made from exactly the latest main (openspec build-from-main).
  *
@@ -54,7 +54,7 @@ try {
       break;
     }
     case "start": console.log(start(dir, latest(), Number(args[0])).id); break;
-    case "finish": finish(dir, args[0], args[1] === "ok", Date.now(), args[2]); break;
+    case "finish": finish(dir, args[0], args[1] === "ok", Date.now(), args[2], args[3]); break;
     default: console.error("Use ready, join, leave [id], list or forget."); process.exit(2);
   }
 } catch (error) {
