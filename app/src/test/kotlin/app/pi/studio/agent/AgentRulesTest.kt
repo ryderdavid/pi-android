@@ -146,7 +146,7 @@ class AgentRulesTest {
 
     @Test fun `cards stand between his words, and code stays inside them`() {
         val card = "```a2ui\n{\"version\":\"1.0\"}\n```"
-        assertEquals(listOf(AgentRules.Part(false, "Two fit."), AgentRules.Part(true, card), AgentRules.Part(false, "Tell me.")), AgentRules.parts("Two fit.\n\n$card\n\nTell me.\n"))
+        assertEquals(listOf(AgentRules.Part(false, "Two fit."), AgentRules.Part(true, card), AgentRules.Part(false, "Tell me.", under = true)), AgentRules.parts("Two fit.\n\n$card\n\nTell me.\n"))
         assertEquals(listOf(AgentRules.Part(true, card)), AgentRules.parts(card))
         assertEquals(listOf(AgentRules.Part(false, "```kotlin\nval a = 1\n```")), AgentRules.parts("```kotlin\nval a = 1\n```"))
         // Still being written: the end is missing.

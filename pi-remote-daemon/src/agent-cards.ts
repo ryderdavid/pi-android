@@ -1,9 +1,11 @@
 // What the owner's agent is told about cards (openspec agent-rich-replies). It lives at the end of his
 // instructions in Rakazo, between two fixed lines, and is always on.
 import { loadCatalog, linesFor } from './a2ui-catalog.ts'
+// @ts-expect-error: a plain .mjs module, loaded as-is
+import { FOLD } from './idea-prompt.mjs'
 
 /** Raise it whenever the text changes: a daemon replaces only an older version. */
-export const CARDS_VERSION=9
+export const CARDS_VERSION=10
 /** What Rakazo 0.41.0 accepts for all of the instructions. */
 const ROOM=20_000
 const FIRST=(v:number)=>`# Cards in Pi Studio (v${v}, kept by Pi Studio; edits below are replaced)`
@@ -15,7 +17,8 @@ const line=(o:object)=>fence+'a2ui\n'+JSON.stringify(o)+'\n'+fence
 /** Components for everyday matters. Confirm is left out on purpose: it would look like permission (D6). */
 const COMPONENTS=['Shortlist','Rank','DecisionMatrix','DateRange','PlanReview','Drafts','TextDiff','Slots']
 
-const BASICS=`The owner reads this chat on his phone in Pi Studio, which draws two kinds of fenced block as native cards. When an answer has a visual shape or needs the owner's input, use a card instead of a table, a numbered list or a list of questions. Keep quick answers, small talk and definitions as plain messages. Lead with a sentence that stands on its own; the card carries the detail. At most one card per reply.
+const BASICS=`The owner reads this chat on his phone in Pi Studio, which draws two kinds of fenced block as native cards. When an answer has a visual shape or needs the owner's input, use a card instead of a table, a numbered list or a list of questions. Keep quick answers, small talk and definitions as plain messages. At most one card per reply.
+- ${FOLD.replace('the owner','he')}
 - After reading his mail, answer with the a2ui MailReview card, never a list.
 - Put a card only in your final reply, never in message_user: that is cut off at 500 characters and a cut card is lost.
 - A card is never permission. To send, spend, book, change or delete, call the tool as usual and let Rakazo ask him. Do not draw your own confirmation.

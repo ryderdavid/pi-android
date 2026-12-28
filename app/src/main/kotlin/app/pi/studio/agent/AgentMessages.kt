@@ -55,6 +55,8 @@ import app.pi.ui.components.PiType
 import app.pi.ui.components.piClickable
 import app.pi.ui.components.piInteractiveSurface
 import app.pi.ui.components.piSurface
+import app.pi.ui.render.FoldedText
+import app.pi.ui.render.PiFoldedText
 import app.pi.ui.render.PiMarkdownText
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
@@ -104,7 +106,7 @@ internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (A
 /** His words in bubbles, and each card between them at full width, as the main chat draws it. */
 @Composable
 internal fun AgentText(text: String, streaming: Boolean = false, /** Set when it can be read aloud. */ key: String? = null) {
-    val parts = remember(text) { AgentRules.parts(text) }
+    val parts = remember(text, streaming) { AgentRules.parts(text, streaming) }
     parts.forEachIndexed { i, part ->
         val growing = streaming && i == parts.lastIndex
         if (part.card) {
@@ -112,7 +114,15 @@ internal fun AgentText(text: String, streaming: Boolean = false, /** Set when it
             // [key]: a finished message of his Pi session.
             if (key != null) AgentCard(part.text, drawn) else drawn()
         }
-        else AgentBubble { Copyable(part.text, listen = key?.let { listenAction(if (i == 0) it else "$it:$i", part.text) }) { PiMarkdownText(part.text, streaming = growing) } }
+        else {
+            val words = @Composable {
+                Copyable(part.all, listen = key?.let { listenAction(if (i == 0) it else "$it:$i", part.all) }) {
+                    PiFoldedText(FoldedText.Part(part.text, part.full)) { words, full -> PiMarkdownText(words, streaming = growing && full == (part.full != null)) }
+                }
+            }
+            // Under a card his words stand by themselves: a bubble there would be one frame too many.
+            if (part.under) Box(Modifier.fillMaxWidth().padding(horizontal = PiSpacing.small)) { words() } else AgentBubble { words() }
+        }
     }
 }
 

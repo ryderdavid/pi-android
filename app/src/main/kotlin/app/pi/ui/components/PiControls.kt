@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
+import app.pi.i18n.tr
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
@@ -221,6 +222,16 @@ fun PiSecondaryButton(
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+/** Opens the rest of a text below it, and folds it again. Touch reaches 48 dp around it. */
+@Composable
+fun PiMoreAction(open: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) = Row(
+    modifier.piClickable(role = Role.Button, haptic = PiHaptic.Tick, onClick = onClick).padding(top = 6.dp, bottom = 6.dp, end = 14.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+) {
+    Text(if (open) tr("收起", "Less") else tr("展开全文", "More"), style = PiType.prose.copy(fontWeight = FontWeight.Bold), color = PiTheme.palette.accent)
+    PiIcon(if (open) PiIcons.ExpandLess else PiIcons.ExpandMore, size = PiIconSize.Inline, tint = PiTheme.palette.accent, contentDescription = null)
 }
 
 @Composable

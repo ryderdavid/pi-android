@@ -13,6 +13,7 @@ const said = (text: string, stopReason = 'stop') => agent({ type: 'message_end',
 const item = (id: string, at: number) => ({ id, kind: 'done' as const, at, name: null, text: '', workspaceId: 'repo:x', sessionFile: '/x' })
 
 test('a reply that ends in a question or a card needs an answer; offers and rhetorical questions do not', () => {
+  assert.deepEqual(judgeReply('<!--more-->\nThe rest.'), { kind: 'done', text: 'The rest.' })
   assert.deepEqual(judgeReply('## Done\n\nAll **tests** pass.'), { kind: 'done', text: 'Done' })
   assert.deepEqual(judgeReply('Two ways to do it.\n\nWhich one do you want?'), { kind: 'answer', text: 'Which one do you want?' })
   assert.equal(judgeReply('**要继续吗？**').kind, 'answer')

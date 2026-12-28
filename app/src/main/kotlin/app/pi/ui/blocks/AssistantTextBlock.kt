@@ -3,11 +3,14 @@ package app.pi.ui.blocks
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import app.pi.protocol.AssistantText
 import app.pi.protocol.PiImage
 import app.pi.ui.chat.MessageActionTarget
 import app.pi.ui.chat.MessageRole
+import app.pi.ui.render.FoldedText
+import app.pi.ui.render.PiFoldedText
 import app.pi.ui.render.PiMarkdownText
 import app.pi.ui.render.withStreamingCursor
 
@@ -65,15 +68,15 @@ fun AssistantTextBlock(
         // 见 [MessageActionTarget]。正文**不再**放进系统选择容器：那样长按落在字上就被选择手柄吃掉、
         // 落在边距上才出菜单，同一个手势两种结果。要自由选择，面里有「选择文字」。
         //
-        // 「复制全部」复制的仍是 `item.text` 原文，光标 `▍` 不会进剪贴板。
-        MessageActionTarget(item = item, role = MessageRole.Assistant, text = item.text) {
+        // 「复制全部」复制的仍是全文（只去掉折叠标记，见 [FoldedText]），光标 `▍` 不会进剪贴板。
+        MessageActionTarget(item = item, role = MessageRole.Assistant, text = FoldedText.plain(item.text)) {
             // 光标 `▍` 接在 Markdown 源码末尾（`withStreamingCursor`），紧跟最后一个字，也不占
             // 布局宽度：原来是正文旁边另放一个 8×16 的方块，贴着整块正文的右缘（最后一行很短
             // 时离字很远），并且流式结束它消失的那一帧正文变宽、已断好的行会重排。
             // 扩展的 markdown transformer（`registerMarkdownTransformer`）：只对已完成的消息套用。
             val transform = app.pi.ui.extension.LocalMarkdownTransform.current
             val shown = if (item.streaming) {
-                withStreamingCursor(item.text)
+                item.text
             } else if (transform == null) {
                 item.text
             } else {
@@ -82,13 +85,18 @@ fun AssistantTextBlock(
                 }
                 transformed
             }
-            if (shown.isNotEmpty()) {
-                PiMarkdownText(
-                    markdown = shown,
-                    modifier = Modifier.fillMaxWidth(),
-                    onImageClick = onImageClick,
-                    streaming = item.streaming,
-                )
+            // The full text under a card is folded (openspec fold-text-under-cards). Without a mark there is one stretch.
+            val parts = remember(shown, item.streaming) { FoldedText.parts(shown, writing = item.streaming) }
+            if (shown.isNotEmpty() || item.streaming) parts.forEachIndexed { i, part ->
+                PiFoldedText(part) { text, full ->
+                    val growing = item.streaming && i == parts.lastIndex && full == (part.full != null)
+                    PiMarkdownText(
+                        markdown = if (growing) withStreamingCursor(text) else text,
+                        modifier = Modifier.fillMaxWidth(),
+                        onImageClick = onImageClick,
+                        streaming = growing,
+                    )
+                }
             }
         }
     }

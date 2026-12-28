@@ -7,6 +7,7 @@ import { basename, dirname, join } from 'node:path'
 import { studio, systemOf } from './studio-harness.ts'
 // @ts-expect-error: plain .mjs modules, loaded as-is
 import { baselinePrompt, ideaPrompt } from '../src/idea-prompt.mjs'
+import { assistantCards } from '../src/agent-cards.ts'
 import { a2uiInstructions } from '../src/a2ui-catalog.ts'
 // @ts-expect-error: plain .mjs modules, loaded as-is
 import { installedPiChat, projectNames } from '../src/idea-extension.mjs'
@@ -100,6 +101,18 @@ test('both prompts teach the yes or no card in the shape the app draws', () => {
     assert.deepEqual(options, [{ label: 'Yes' }, { label: 'No' }])
     assert.deepEqual(rest, {})
   }
+})
+
+test('every chat is told how to fold the full text, and what never to fold', () => {
+  for (const prompt of [baselinePrompt(), ideaPrompt(), assistantCards()]) {
+    assert.equal(prompt.split('put the card first').length, 2, 'said once')
+    assert.match(prompt, /a line with only <!--more-->/)
+    assert.match(prompt, /Never fold what (?:the owner|he) must see: a warning/)
+    assert.match(prompt, /after a line <!--\/more-->/)
+    assert.doesNotMatch(prompt, /Lead with (?:the takeaway|the answer|a sentence)/)
+  }
+  // The worked answer does what the rule says.
+  assert.match(ideaPrompt(), /```pi-ui\n\{"type":"comparison"[^\n]*\n```\n[^\n]+\n<!--more-->\n[^\n]+/)
 })
 
 test('both prompts teach a brief that setup accepts', () => {
