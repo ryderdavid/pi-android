@@ -2,14 +2,14 @@
 
 | Needed | From |
 |---|---|
-| Mic, Send | `PiComposerSendButton`, with a new `quiet` |
+| Mic, Send | `PiComposerSendButton` |
 | Stop | `PiComposerStopButton` |
 | Flat disc | the resting look of `PiComposerSendButton`, lifted out as `piQuietDisc` |
 | Icons | `PiIcons.Mic`, `PiIcons.Close`, `PiStopSquareGlyph` |
 
 ## Decisions
 
-- `quiet` means it can be pressed but is not lit. A second button would copy the look.
+- Build 102 had the mic on the flat disc. The owner took it for a disabled button, so the flat disc now only means that.
 - The name is set in the shared button, so no screen can forget it. An empty label sets none: the picture of the message box in Sessions must not offer a Send.
 - The whole strip still stops voice when tapped; the disc only shows where. So it is not a second button for a screen reader.
 - Send with nothing to send stays disabled. A watching app then finds the button and sees that it cannot be pressed.

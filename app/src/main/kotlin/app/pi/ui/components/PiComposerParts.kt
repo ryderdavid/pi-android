@@ -241,7 +241,7 @@ private fun quietFill(isDark: Boolean) = if (isDark) Color.White.copy(alpha = 0.
 /** What a screen reader, or another app that looks for the button, finds it by. A picture of the box has no name. */
 private fun Modifier.named(label: String) = if (label.isEmpty()) this else semantics { contentDescription = label }
 
-/** The round Send button. [ready]: there is something to send. [quiet]: it can be pressed, but is not lit. */
+/** The round Send button. [ready]: there is something to send. */
 @Composable
 internal fun PiComposerSendButton(
     ready: Boolean,
@@ -249,12 +249,10 @@ internal fun PiComposerSendButton(
     onSend: () -> Unit,
     modifier: Modifier = Modifier,
     tone: Color = PiTheme.palette.accent,
-    quiet: Boolean = false,
     glyph: @Composable (Color) -> Unit = { PiSendArrowGlyph(it) },
 ) {
     val palette = PiTheme.palette
     val isDark = PiTheme.isDark
-    val lit = ready && !quiet
     val view = LocalView.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -268,7 +266,7 @@ internal fun PiComposerSendButton(
         label = "sendScale",
     )
     val fill by animateColorAsState(
-        targetValue = if (lit) tone else quietFill(isDark),
+        targetValue = if (ready) tone else quietFill(isDark),
         animationSpec = PiMotion.quick(),
         label = "sendBtnBg",
     )
@@ -276,7 +274,7 @@ internal fun PiComposerSendButton(
         modifier = modifier
             .size(PiSpacing.composerSendSize)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .then(if (lit) Modifier.piAccentOrb(fill) else Modifier.piQuietDisc(fill))
+            .then(if (ready) Modifier.piAccentOrb(fill) else Modifier.piQuietDisc(fill))
             .named(label)
             .clickable(
                 interactionSource = interaction,
@@ -290,7 +288,7 @@ internal fun PiComposerSendButton(
                 },
             ),
         contentAlignment = Alignment.Center,
-    ) { glyph(if (lit) palette.contrastOn(tone) else if (ready) palette.muted else palette.muted.copy(alpha = 0.54f)) }
+    ) { glyph(if (ready) palette.contrastOn(tone) else palette.muted.copy(alpha = 0.54f)) }
 }
 
 /** The round Stop button, with a ring that turns in [ringColor] while there is work. */

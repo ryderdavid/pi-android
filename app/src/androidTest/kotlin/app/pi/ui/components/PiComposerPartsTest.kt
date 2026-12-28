@@ -125,14 +125,14 @@ class PiComposerPartsTest {
     }
 
     /** For looking at: nothing to send, the mic, listening, and Send. */
-    @Test fun theQuietKeyInDarkAndLight() {
+    @Test fun theRoundKeysInDarkAndLight() {
         var dark by mutableStateOf(true)
         rule.setContent {
             PiTheme(dark = dark) {
                 Column(Modifier.testTag("keys").width(380.dp).background(PiTheme.palette.pageBg).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val mic: @Composable (Color) -> Unit = { PiIcon(PiIcons.Mic, size = PiIconSize.Control, tint = it) }
                     PiComposerShell(focused = false, busy = false) { PiComposerField("", {}, "Nothing to send") { PiComposerSendButton(ready = false, label = "Send", onSend = {}) } }
-                    PiComposerShell(focused = false, busy = false) { PiComposerField("", {}, "Mic") { PiComposerSendButton(ready = true, quiet = true, label = "Talk", onSend = {}, modifier = Modifier.testTag("mic"), glyph = mic) } }
+                    PiComposerShell(focused = false, busy = false) { PiComposerField("", {}, "Mic") { PiComposerSendButton(ready = true, label = "Talk", onSend = {}, modifier = Modifier.testTag("mic"), glyph = mic) } }
                     PiComposerShell(focused = false, busy = false) { PiComposerField("", {}, "Listening") { PiComposerSendButton(ready = true, label = "Done speaking", onSend = {}, glyph = { PiStopSquareGlyph(it) }) } }
                     PiComposerShell(focused = false, busy = true) { PiComposerField("", {}, "Working") { PiComposerStopButton("Stop", ringColor = PiTheme.palette.accent, onStop = {}) } }
                     PiComposerShell(focused = true, busy = false) { PiComposerField("Text", {}, "") { PiComposerSendButton(ready = true, label = "Send", onSend = {}) } }

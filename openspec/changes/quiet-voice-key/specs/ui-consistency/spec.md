@@ -1,11 +1,11 @@
 ## ADDED Requirements
 
 ### Requirement: Round buttons beside a message box
-A round button beside a message box that can be pressed but is not the next step SHALL rest on the same flat disc as Send with nothing to send, and SHALL take the accent colour only while it is active.
+A round button beside a message box SHALL have the accent colour whenever it can be pressed. The flat disc is for one that cannot be.
 
 #### Scenario: Mic at rest
 - **WHEN** the assistant's message box is empty and voice is off
-- **THEN** the mic stands on the flat disc in the muted text colour
+- **THEN** the mic has the accent colour, like Send with text
 
 #### Scenario: Listening
 - **WHEN** the assistant listens

@@ -214,7 +214,6 @@ internal fun VoiceTalkButton(notice: VoiceNotice) {
             else { asked = mayAsk(); ask.launch(Manifest.permission.RECORD_AUDIO) }
         },
         modifier = Modifier.testTag("voice-talk"),
-        quiet = !listening,
         glyph = { if (listening) PiStopSquareGlyph(it) else PiIcon(PiIcons.Mic, size = PiIconSize.Control, tint = it) },
     )
 }

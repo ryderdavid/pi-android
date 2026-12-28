@@ -4,8 +4,8 @@ The mic in the assistant's message box uses Send's raised style with a grey surf
 
 ## What Changes
 
-As in `design/boards/assistant-voice-key`, direction A:
-- The mic rests on the same flat disc as Send with nothing to send. It takes the accent only while it listens.
+As in `design/boards/assistant-voice-key`, direction B (A was built first, but its flat key looked disabled to the owner):
+- The mic is an accent button like Send.
 - The voice strip ends in a cross on the same disc. It had a square like the button below it, but it drops what was said, while the button sends it.
 - Send and Stop carry their name themselves in every message box.
 
