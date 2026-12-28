@@ -51,12 +51,13 @@ const asksOf=(l:any,what:string)=>l.requests.filter((r:any)=>r.messages.some((m:
 
 test('work goes to a specialist, he goes on at once, and the result comes back under its name',async t=>{
   const s=await lab(t)
+  s.his.push({text:'Noted.'}); await s.says('Remind me of the bread'); await s.shown('Noted.')
   s.his.push(s.start({context:'Three bushes, facing north.',answer:'A month'}),{text:'Maple is on it.'})
   s.theirs.push({text:'In late **January**.',slowMs:1500})
   await s.says('When do I cut the roses?')
   const v=await s.shown('Maple is on it.')
   // The row stands under what he says about it, in the same message.
-  assert.deepEqual(s.texts(v),['> When do I cut the roses?','Maple is on it.','<to maple: Roses in winter>'])
+  assert.deepEqual(s.texts(v).slice(2),['> When do I cut the roses?','Maple is on it.','<to maple: Roses in winter>'])
   assert.equal((await s.threads())[0].state,'running')
   s.his.push({text:'It is noon.'}); await s.says('What time is it?'); await s.shown('It is noon.')
   const after=await s.shown('January')
@@ -66,8 +67,10 @@ test('work goes to a specialist, he goes on at once, and the result comes back u
   const [work]=asksOf(s.l,'Work from Assistant'), system=JSON.stringify(work.messages[0])
   assert.match(system,/You are Maple, one of the specialists of Assistant[^.]*\. Your field: Gardens/); assert.match(system,/You love Gardens/); assert.match(system,/Reed \(Boats\)/)
   const brief=wordsOf(work.messages.find((m:any)=>m.role!=='system'&&m.role!=='developer'&&wordsOf(m).includes('Work from Assistant')))
+  assert.match(brief,new RegExp(`^Work from Assistant\\. It is \\w+day, .*${new Date().getFullYear()}`))
   assert.match(brief,/When should the roses be cut back\?[\s\S]*facing north[\s\S]*Bring back: A month[\s\S]*himself wrote:\n> When do I cut the roses\?/)
   assert.doesNotMatch(system,/available_skills/)
+  assert.doesNotMatch(brief,/bread/,'what he said before is another matter')
   const tools=work.tools.map((x:any)=>x.function.name)
   assert.ok(tools.includes('report_back')&&tools.includes('mail_read'),tools.join())
   for(const no of ['wallet_pay','crew','coding_session','self_update'])assert.ok(!tools.includes(no),no)
