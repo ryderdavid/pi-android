@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,9 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
@@ -65,14 +61,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pi.i18n.tr
-import app.pi.ui.PiTopBar
 import app.pi.ui.PiTopBarIcon
-import app.pi.ui.components.ConfigurePiDialogWindow
-import app.pi.ui.components.OverlayOpened
 import app.pi.ui.components.PiCard
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiSecondaryButton
@@ -82,7 +72,6 @@ import app.pi.ui.components.PiType
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
-import app.pi.ui.theme.ProvidePiUiScale
 import com.composables.icons.lucide.AppWindow
 import com.composables.icons.lucide.Lucide
 import dev.ynagai.a2ui.compose.A2uiComponentScope
@@ -116,6 +105,10 @@ internal object A2uiSpace {
     /** JSON that can stand inside a script element. */
     fun inline(value: JsonElement): String = value.toString().replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
+    /** A computed CSS colour as 0xRRGGBB, or null when it is none. */
+    fun colour(css: String): Int? = Regex("""rgba?\((\d{1,3}), (\d{1,3}), (\d{1,3})(?:, [\d.]+)?\)""").matchEntire(css)?.groupValues?.drop(1)?.map { it.toInt() }
+        ?.takeIf { c -> c.all { it <= 255 } }?.let { (r, g, b) -> (r shl 16) or (g shl 8) or b }
+
     /** The revision a card was made at: `pi-spaces` ends the name of its surface with it. */
     fun revision(surfaceId: String): Int = surfaceId.substringAfterLast('-').toIntOrNull() ?: 0
 
@@ -126,10 +119,11 @@ internal object A2uiSpace {
     private const val LAYOUT = "const B=window.PiSpaceBridge;if(B)addEventListener('DOMContentLoaded',()=>{const b=document.body;let last=-1;" +
         "const typing=()=>{const e=document.activeElement;return e&&(e.isContentEditable||e.tagName==='TEXTAREA'||e.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|reset|range|color|file|image)${'$'}/.test(e.type))?e:null};" +
         "const field=()=>{const e=typing(),r=e&&e.getBoundingClientRect();r?B.field(r.top,r.bottom):B.field(0,0)};" +
-        "const size=()=>{const h=Math.ceil(b.getBoundingClientRect().bottom+scrollY+(parseFloat(getComputedStyle(b).marginBottom)||0));if(h!==last){last=h;B.height(h)}};" +
-        "const keep=()=>{const e=typing();if(e){e.scrollIntoView({block:'nearest'});field()}};" +
+        "const size=()=>{const h=Math.ceil(b.getBoundingClientRect().bottom+scrollY-(parseFloat(getComputedStyle(document.documentElement).paddingTop)||0)+(parseFloat(getComputedStyle(b).marginBottom)||0));if(h!==last){last=h;B.height(h)}};" +
+        "const ground=()=>{const f=[b,document.documentElement].map(e=>getComputedStyle(e).backgroundColor).find(c=>!/^rgba\\(.*, 0\\)$/.test(c)&&c!=='transparent');B.ground(f||'')};" +
+        "const keep=()=>{ground();const e=typing();if(e){e.scrollIntoView({block:'nearest'});field()}};" +
         // The window changes with the keyboard, the body with what is added.
-        "new ResizeObserver(()=>{size();keep()}).observe(b);addEventListener('resize',keep);size();" +
+        "new ResizeObserver(()=>{size();keep()}).observe(b);addEventListener('resize',keep);size();ground();addEventListener('click',()=>setTimeout(ground));" +
         "addEventListener('focusin',()=>setTimeout(field));addEventListener('focusout',()=>setTimeout(field));" +
         "addEventListener('touchstart',v=>{for(let e=v.target;e instanceof Element;e=e.parentElement){const c=getComputedStyle(e);" +
         "if(c.touchAction==='none')return B.hold(true);if(e.type==='range'||e!==b&&e!==document.documentElement&&e.scrollWidth>e.clientWidth+1&&/auto|scroll/.test(c.overflowX))return B.hold(false)}},{passive:true,capture:true})});"
@@ -226,7 +220,7 @@ private fun SpaceCover(space: String, cover: JsonObject, surfaceId: String) {
 
 /** Loading, or why there is no page. */
 @Composable
-private fun SpaceNotYet(app: A2uiSpaceApp, modifier: Modifier, waiting: @Composable () -> Unit) {
+internal fun SpaceNotYet(app: A2uiSpaceApp, modifier: Modifier, waiting: @Composable () -> Unit) {
     val palette = PiTheme.palette
     val problem = if (app.broken) tr("页面没有加载出来。", "The page didn't load.") else app.problem
     if (problem == null) return Box(modifier, contentAlignment = Alignment.Center) { waiting() }
@@ -238,7 +232,7 @@ private fun SpaceNotYet(app: A2uiSpaceApp, modifier: Modifier, waiting: @Composa
 
 /** The running page in this place. */
 @Composable
-private fun SpacePage(app: A2uiSpaceApp, inChat: Boolean, modifier: Modifier) {
+internal fun SpacePage(app: A2uiSpaceApp, inChat: Boolean, modifier: Modifier) {
     val palette = PiTheme.palette
     val surface = palette.cardBg
     val colors = remember(surface, palette.text) { CanvasColors(cssHex(surface.toArgb()), cssHex(palette.text.toArgb()), surface.luminance() < 0.5f) }
@@ -248,7 +242,7 @@ private fun SpacePage(app: A2uiSpaceApp, inChat: Boolean, modifier: Modifier) {
     AndroidView(
         factory = { FrameLayout(it) },
         modifier = modifier.testTag("space-page"),
-        update = { frames[0] = it; app.attach(it, colors, inChat) },
+        update = { frames[0] = it; app.attach(it, colors, inChat); if (inChat) app.room(0, 0) },
         onRelease = { app.detach(it) },
     )
 }
@@ -322,39 +316,11 @@ private fun SpaceInChat(app: A2uiSpaceApp, surfaceId: String, connected: Boolean
 private const val REST_MS = 160L
 private const val KEYBOARD_MS = 120L
 
-/** The space of [store] that was opened on the whole screen (D5). Drawn at the chat's root: its card may be gone by now. */
-@Composable
-internal fun A2uiSpaceScreen(store: A2uiSessionStore) {
-    val open = store.spaceApps.open ?: return
-    val app = store.spaceApps.of(open.space)
-    val connected by store.connected.collectAsStateWithLifecycle()
-    val close = { store.spaceApps.open = null }
-    val place = remember(app) { A2uiSpacePlace() }
-    DisposableEffect(app) { app.enter(place, Float.MAX_VALUE); onDispose { app.leave(place) } }
-    LaunchedEffect(app, connected) { app.refresh() }
-    OverlayOpened()
-    Dialog(close, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        ProvidePiUiScale {
-            ConfigurePiDialogWindow(isDark = PiTheme.isDark)
-            val palette = PiTheme.palette
-            Column(Modifier.fillMaxSize().background(palette.pageBg).windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).union(WindowInsets.ime)).testTag("space-screen")) {
-                PiTopBar(open.title, onBack = close)
-                val here = app.host === place && app.html != null && !app.broken
-                Box(Modifier.fillMaxWidth().weight(1f).background(palette.cardBg)) {
-                    if (here) SpacePage(app, inChat = false, Modifier.fillMaxSize())
-                    if (!here || !app.ready) SpaceNotYet(app, Modifier.fillMaxSize().background(palette.cardBg)) { PiSpinner(size = 24.dp) }
-                }
-                SpaceState(app)
-            }
-        }
-    }
-}
-
-private class SpaceStateLine(val text: String, val tone: Color, val icon: ImageVector? = null)
+internal class SpaceStateLine(val text: String, val tone: Color, val icon: ImageVector? = null)
 
 /** Whether what the owner sees is stored; null when there is nothing to say. */
 @Composable
-private fun spaceState(saving: A2uiSpaceSaves.Saving): SpaceStateLine? {
+internal fun spaceState(saving: A2uiSpaceSaves.Saving): SpaceStateLine? {
     val palette = PiTheme.palette
     return when {
         saving.refused != null -> SpaceStateLine(tr("没有保存：${saving.refused}", "Not saved: ${saving.refused}"), palette.warning, PiIcons.Warning)
@@ -362,19 +328,5 @@ private fun spaceState(saving: A2uiSpaceSaves.Saving): SpaceStateLine? {
         saving.waiting > 0 -> SpaceStateLine(tr("正在保存", "Saving"), palette.muted)
         saving.savedAt != null -> SpaceStateLine(tr("已保存到你的 Mac，${clockAt(saving.savedAt!!)}", "Saved on your Mac at ${clockAt(saving.savedAt!!)}"), palette.success, PiIcons.Check)
         else -> null
-    }
-}
-
-@Composable
-private fun SpaceState(app: A2uiSpaceApp) {
-    val palette = PiTheme.palette
-    val line = spaceState(app.saving)
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = PiSpacing.cardPadding).heightIn(min = 24.dp).testTag("space-state").semantics { liveRegion = LiveRegionMode.Polite },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
-    ) {
-        line?.icon?.let { Icon(it, null, Modifier.size(17.dp), tint = line.tone) }
-        Text(line?.text ?: tr("你的改动会马上保存到 Mac", "Your changes are saved on your Mac at once"), Modifier.weight(1f), style = PiType.caption, color = palette.muted)
-        if (app.saving.refused != null) PiTextAction(tr("重新加载", "Reload"), app::reload)
     }
 }

@@ -120,6 +120,10 @@ data class GenSource(
     val excerpt: String?,
 )
 
+/** The chat that works on a brief (openspec link-handoff-chats D5). [status] is a few words, such as "waiting for you". */
+@Immutable
+class GenWorker(val name: String, val status: String, val working: Boolean, val open: () -> Unit)
+
 /** Result of reading one `pi-ui` fence. */
 sealed interface GenParse {
     data class Ok(val block: GenBlock) : GenParse
@@ -155,6 +159,8 @@ interface GenUiHost {
     fun showSources(sources: List<GenSource>) {}
     /** Begin the consent flow that sets [brief] up as an OpenSpec change. Must never write anything by itself. */
     fun startInCode(brief: GenBlock.Brief) {}
+    /** The chat [brief] was handed to, or null while there is none. */
+    fun workerOf(brief: GenBlock.Brief): GenWorker? = null
     /**
      * The workspace a move block for [project] continues in: an available project of the Mac while this
      * conversation is in Scratch. Null otherwise, and the block is then read-only.

@@ -39,8 +39,10 @@ internal class A2uiSpaceApps(
 
     /** The space on the full screen. */
     var open by mutableStateOf<Open?>(null)
+    /** What is half written in its message box. */
+    var draft by mutableStateOf("")
 
-    private val all = HashMap<String, A2uiSpaceApp>()
+    internal val all = HashMap<String, A2uiSpaceApp>()
     fun of(space: String): A2uiSpaceApp = all.getOrPut(space) { A2uiSpaceApp(space, scope, saves, picture, now, call) }
 }
 
@@ -98,6 +100,9 @@ internal class A2uiSpaceApp(
 
     /** The page again as the Mac has it, after a change that was refused. */
     fun reload() { saving.refused = null; refresh(force = true) }
+
+    /** For a test that failed. */
+    override fun toString() = "space $space: html ${html?.length}, version $version, loaded ${loaded?.first}, ready $ready, broken $broken, problem $problem, asking ${job?.isActive}, host ${host != null} of ${places.size}, view ${web != null} in ${web?.parent != null} ${web?.width}x${web?.height}, waiting ${saving.waiting}"
 
     /** After a problem: ask again, and run the page again. */
     fun retry() { if (broken) { broken = false; loaded = null; version++ }; refresh(force = true) }
@@ -179,6 +184,26 @@ internal class A2uiSpaceApp(
     /** Where the field with the keyboard is, from the top of the page's window, in CSS px. */
     var field by mutableStateOf<ClosedFloatingPointRange<Float>?>(null); private set
 
+    /** The page's own colour, as 0xRRGGBB (openspec space-screen-glass D2). */
+    var ground by mutableStateOf<Int?>(null); private set
+    /** Parts of the page are fixed to its window, or measured by it: room inside the page would not reach them (D3). */
+    val fixed: Boolean get() = html?.let { VIEWPORT.containsMatchIn(it) || FIXED.containsMatchIn(it) } == true
+    /** Told how far the page moved, in px. */
+    var onMoved: (Int) -> Unit = {}
+    private var room = 0 to 0
+    private var place = 0
+
+    /** Room at the top and the end of the page, in CSS px, for what floats over it. */
+    fun room(top: Int, bottom: Int) {
+        if (room == top to bottom) return
+        room = top to bottom
+        giveRoom()
+    }
+    private fun giveRoom() {
+        val (top, bottom) = room
+        web?.evaluateJavascript("(s=>{for(const [k,v] of [['top',$top],['bottom',$bottom]]){for(const p of ['padding-','scroll-padding-'])v?s.setProperty(p+k,v+'px','important'):s.removeProperty(p+k)}})(document.documentElement.style)", null)
+    }
+
     internal var web: LockedWebView? = null; private set
     private var inChat = false
     private var loaded: Pair<Int, CanvasColors>? = null
@@ -200,6 +225,8 @@ internal class A2uiSpaceApp(
             view.onResume()
         }
         if (loaded != shown to colors) {
+            // The same page with new data goes back to where the owner was (openspec space-screen-glass D6).
+            place = if (loaded != null && ready) view.scrollY else 0
             loaded = shown to colors
             loadedAt = now()
             ready = false; broken = false; field = null
@@ -232,9 +259,14 @@ internal class A2uiSpaceApp(
     fun scroll(dy: Int): Int = web?.scrollPage(dy) ?: 0
 
     private fun appeared() {
-        if (ready || web == null) return
+        val view = web ?: return
+        if (ready) return
         ready = true
-        web?.visibility = View.VISIBLE
+        view.visibility = View.VISIBLE
+        giveRoom()
+        val back = place
+        // Its height is only known to the view a moment later.
+        if (back > 0) view.postDelayed({ if (web === view && view.scrollY == 0) view.scrollPage(back) }, 60)
     }
 
     private fun failed() {
@@ -259,10 +291,12 @@ internal class A2uiSpaceApp(
             pictures = { file -> runBlocking { withTimeoutOrNull(20_000) { picture(space, file) } } },
             keepsTouch = { !inChat },
         ).also { view ->
+            view.onMoved = { onMoved(it) }
             // Numbers for the layout only (D10). What a page says about itself is bounded where it is used.
             view.addJavascriptInterface(object {
                 @JavascriptInterface fun height(css: Int) { main.post { if (web === view) { if (height != Int.MAX_VALUE) height = if (css < MIN_CONTENT) Int.MAX_VALUE else css; appeared() } } }
                 @JavascriptInterface fun field(top: Float, bottom: Float) { main.post { if (web === view) field = if (bottom > top && top.isFinite() && bottom.isFinite()) top..bottom else null } }
+                @JavascriptInterface fun ground(css: String) { val c = A2uiSpace.colour(css); main.post { if (web === view) ground = c } }
                 @JavascriptInterface fun hold(all: Boolean) { main.post { view.hold(all) } }
             }, "PiSpaceBridge")
         }
@@ -273,6 +307,7 @@ internal class A2uiSpaceApp(
         const val CRASH_MS = 10_000L
         /** A body lower than this has its content outside of itself, so its height says nothing. */
         const val MIN_CONTENT = 40
+        val FIXED = Regex("""position\s*:\s*(fixed|sticky)""")
         val VIEWPORT = Regex("""\d[dsl]?vh\b""")
     }
 }

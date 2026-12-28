@@ -86,6 +86,10 @@ class AssistantPackagesLiveTest {
         Thread.sleep(1200); tap("Orion Nebula")
         until("ticked there") { see("2 of 3 seen") }
         shot("space-open")
+        tap("Ask Pi to change this"); Thread.sleep(1200); ui.executeShellCommand("input text hello").close(); Thread.sleep(800); tap("Send")
+        until("an answer over the page") { see("Hide this")?.takeIf { see("is working on it") == null } }
+        shot("space-asked")
+        assertTrue("it names the space", vm.state.value.transcript.any { it is app.pi.protocol.UserMessage && "hello" in it.text && "stargazing-with-sam-" in it.text })
         ui.executeShellCommand("input keyevent 4").close()
         Thread.sleep(1200)
         assertTrue(until("in step in the chat") { see("2 of 3 seen") }.isVisibleToUser)

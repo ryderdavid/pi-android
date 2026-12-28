@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
+import app.pi.studio.bench.BenchPulse
 import app.pi.ui.components.PiChip
 import app.pi.ui.components.PiDivider
 import app.pi.ui.components.PiIcons
@@ -44,13 +45,19 @@ import app.pi.ui.theme.PiTheme
 internal fun GenBriefBlock(block: GenBlock.Brief, modifier: Modifier, expanded: Boolean) {
     val palette = PiTheme.palette
     val host = LocalGenUiHost.current
+    val worker = host.workerOf(block)
     val footer: @Composable RowScope.() -> Unit = {
         if (block.sources.isNotEmpty()) {
             GenCitations(block.sources, Modifier.weight(1f))
         } else {
             Spacer(Modifier.weight(1f))
         }
-        PiPrimaryButton(
+        if (worker != null) PiPrimaryButton(
+            label = tr("打开执行对话", "Open worker chat"),
+            onClick = worker.open,
+            compact = true,
+            leadingIcon = PiIcons.ChatOpen,
+        ) else PiPrimaryButton(
             label = tr("设置变更", "Set up change"),
             onClick = { host.startInCode(block) },
             enabled = host.canReply,
@@ -61,7 +68,7 @@ internal fun GenBriefBlock(block: GenBlock.Brief, modifier: Modifier, expanded: 
     GenBlockCard(
         glyph = GenGlyphs.Brief,
         name = tr("构建简报", "Build brief"),
-        meta = tr("草稿", "draft"),
+        meta = if (worker != null) tr("已设置", "set up") else tr("草稿", "draft"),
         modifier = modifier,
         accentOutline = true,
         actions = genExpandAction(block, expanded),
@@ -93,7 +100,20 @@ internal fun GenBriefBlock(block: GenBlock.Brief, modifier: Modifier, expanded: 
             if (block.repo != null || block.change != null) {
                 GenBriefTarget(block.repo, block.change)
             }
+            worker?.let { GenBriefWorker(it) }
         }
+    }
+}
+
+/** Which chat works on it, and how it is doing. */
+@Composable
+private fun GenBriefWorker(worker: GenWorker) {
+    val palette = PiTheme.palette
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+        if (worker.working) BenchPulse(size = GenGlyphSize)
+        else Icon(PiIcons.ChatOpen, contentDescription = null, tint = palette.muted, modifier = Modifier.size(GenGlyphSize))
+        Text(worker.name, Modifier.weight(1f, fill = false), style = PiType.body, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(worker.status, style = PiType.caption, color = palette.muted, maxLines = 1)
     }
 }
 

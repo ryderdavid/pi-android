@@ -1,10 +1,11 @@
 import {changeLibrary,LibraryDamaged,libraryOp,libraryView,readLibrary} from './library-state.ts'
-import { attentionStamp, chatId, clearAttention, firstMessage, holdAttention, putAttention, readAttention, withHold, type AttentionItem } from './attention.ts'
+import { attentionStamp, chatId, clearAttention, firstMessage, holdAttention, putAttention, readAttention, savedName, withHold, type AttentionItem } from './attention.ts'
 import type { PreviousSessions, LiveSession } from './previous-sessions.ts'
 import {checkedFolder, codeChange, codeFolders} from './code-folder.ts'
 import Fastify from 'fastify'
 import websocket from '@fastify/websocket'
-import { registerHandoff, worktreeRoot, preparedProjects, projectRecord } from './handoff.ts'
+import { registerHandoff, worktreeRoot, preparedProjects, projectRecord, type Provision } from './handoff.ts'
+import { addLink, bindWorker, readLinks, startWorker } from './handoff-links.ts'
 import { ContinueHandoffs, listChanges, changesSchema } from './continue.ts'
 import { readPlan, readWork } from './plan-progress.ts'
 import { chatWork, specChats } from './spec-chats.ts'
@@ -17,6 +18,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { z } from 'zod'
 import type { Config } from './config.ts'
+import { piInstall } from './pi-install.ts'
 import { Session, SCRATCH, extraSessionDirsFor, sessionDirFor, defaultSessionDir, legacyScratchDir } from './session.ts'
 import { applyStorage, locateChat, previewStorage, readHeader, undoStorage, type StorageHost } from './session-storage.ts'
 import { IdeaMetricsTracker } from './idea-metrics.ts'
@@ -117,8 +119,9 @@ async function changes(cwd:string) {
 }
 
 export async function buildServer(config:Config,previous?:PreviousSessions) {
-  const version = JSON.parse(await readFile(join(config.piDir,'package.json'),'utf8')).version
-  if (version!=='1.10.0') throw Error('Expected Pi SDK 1.10.0')
+  // Without a usable Pi the daemon does not start. Later, open chats must not look down because Pi is being replaced.
+  let version = piInstall(config).version
+  const piVersion = () => { try { version = piInstall(config).version } catch {} return version }
   const app = Fastify({logger:false,bodyLimit:65536})
   if(config.chatImplementation!=='builtin'||config.chatPackagePath)
     console.warn('chatImplementation and chatPackagePath are retired and ignored: every session loads Idea mode')
@@ -161,7 +164,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     reply.code(status).send({error:status<500?'Request rejected':'Service error'})
   })
   app.addHook('preClose',async()=>{for(const session of sessions.values())session.stop()})
-  app.get('/api/v1/health',async()=>({status:'ok',version:'1.0.0',piVersion:version,uptime:process.uptime(),sessions:sessions.size,
+  app.get('/api/v1/health',async()=>({status:'ok',version:'1.0.0',piVersion:piVersion(),uptime:process.uptime(),sessions:sessions.size,
     ideaMetrics:metrics.snapshot(),capabilities:{handoff:['new_change','continue_change'],brief:1,library:1,plan:1,attention:1,agent:1}}))
   // Archived and pinned chats (openspec archive-on-mac). Folders under a former code root are stored under the current one.
   const currentFolder=async(cwd:string)=>{
@@ -315,13 +318,20 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   app.addHook('preClose',async()=>{for(const socket of watchers)socket.close(1001,'Closing')})
   /** The record is a convenience: failing to write it must never disturb the session. */
   const record=(work:()=>void)=>{ try { work() } catch(error){ console.warn('attention record:',(error as Error).message) } void tell() }
+  /** Links are a convenience too: a file that cannot be read or written must not stop a chat or a handoff. */
+  const linking=<T>(work:()=>T):T|undefined=>{ try { return work() } catch(error){ console.warn('handoff links:',(error as Error).message) } }
   const follow=(session:Session)=>{
+    session.onBound=file=>{
+      const name=linking(()=>bindWorker(config.agentDir,session.id,file))
+      if(name)void session.request('session.name',{name}).catch(()=>{})
+    }
     session.onStudio=async(name,args,signal)=>session.workspace===ASSISTANT?(name.startsWith('self.')?himself:codings)?.call(name,args,signal)??{error:'Not available.'}
       :name==='report_back'&&codings?codings.report(session,args):{error:'Not available in this chat.'}
     session.onAttention={
       changed:()=>{ codings?.asks(session); void tell() },
       started:()=>{
         codings?.began(session)
+        linking(()=>startWorker(config.agentDir,session.id,session.sessionFile))
         const id=chatId(session.sessionFile)
         const item=id&&readAttention(config.agentDir).find(i=>i.id===id)
         if(!item)return
@@ -539,6 +549,35 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const older=(previous?await previous.list():null)??[]
     return {sessions:[...own,...older.filter(o=>!sessions.has(o.sessionId))].filter(s=>all||s.workspaceId!==ASSISTANT)}
   })
+  // The chats of a handoff (openspec link-handoff-chats D4): where the open chat came from, and which chats work for it.
+  app.get('/api/v1/sessions/:id/handoffs',async req=>{
+    const {id}=z.object({id:z.string().min(1).max(255)}).parse(req.params)
+    const all=[...[...sessions.values()].filter(s=>!s.closed).map(s=>live(s)),
+      ...((previous?await previous.list():null)??[]).filter(o=>!sessions.has(o.sessionId))]
+    const here=all.find(s=>s.sessionId===id)
+    if(!here||here.workspaceId===ASSISTANT)throw fail(404)
+    const links=here.sessionFile?linking(()=>readLinks(config.agentDir))??[]:[]
+    const same=(a:string|null,b:string|null)=>!!a&&!!b&&chatId(a)===chatId(b)
+    const waiting=new Set((await attentionItems()).filter(i=>i.kind!=='done').map(i=>i.id))
+    const chat=async({workspaceId,file}:{workspaceId:string,file:string|null})=>{
+      if(!file)return null
+      const open=all.find(s=>same(s.sessionFile,file)), path=await locateChat(config.agentDir,file)
+      const saved=await stat(path).catch(()=>null)
+      // A worker that never got a message is not on disk: once its process has ended there is nothing to open.
+      if(!saved&&!open)return null
+      const head=saved?await readHeader(path):null
+      return {file:path,workspaceId,cwd:head?.header.cwd??await workspace(config,workspaceId).catch(()=>''),
+        name:open?.sessionName??(saved?await savedName(path):null),firstMessage:saved?await firstMessage(path)??'':'',
+        activeAt:saved?.mtimeMs??Date.now(),workedAt:saved?.mtimeMs??Date.now(),
+        state:open?.running?'working':open?.asking||waiting.has(chatId(file)??'')?'waiting':saved?'idle':'new'}
+    }
+    const from=links.findLast(l=>same(l.worker.file,here.sessionFile))
+    const workers=await Promise.all(links.filter(l=>same(l.source.file,here.sessionFile)).map(async l=>{
+      const worker=await chat(l.worker)
+      return worker&&{...worker,name:worker.name??l.title,change:l.change,brief:l.brief}
+    }))
+    return {source:from?await chat(from.source):null,workers:workers.filter(w=>w!==null).reverse()}
+  })
   // Handover to a newer daemon (openspec migrate-sessions-on-daemon-rollout D3). Only an idle
   // session moves; while it moves, its client frames wait and are delivered once, afterwards.
   const handoverQuietMs=config.handoverQuietMs
@@ -678,7 +717,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const file=state.sessionFile??source.sessionFile
     if(!file)throw fail(422)
     const real=await realpath(file).catch(()=>{throw fail(422)})
-    const sdk=await import(pathToFileURL(join(config.piDir,'dist','index.js')).href)
+    const sdk=await import(pathToFileURL(join(piInstall(config).dir,'dist','index.js')).href)
     const dir=sessionDirFor(config,cwd)??join(defaultSessionDir(config.agentDir),await sessionFolderName(cwd))
     let target:string
     try {
@@ -705,11 +744,13 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     }
     return inspectProject(config,await workspace(config,id))
   })
-  const reserve=(workspaceId:string)=>{
+  const reserve=(workspaceId:string,plan:Provision)=>{
     // Preparation does not start an SDK host or run a prompt. Reserve the ID for
     // the explicit transition into the new project on the paired handset.
     const id='sess_'+randomUUID()
     reservations.set(workspaceId,[...(reservations.get(workspaceId)??[]),id])
+    const {source,...rest}=plan, from=sessions.get(source)
+    if(from)linking(()=>addLink(config.agentDir,{...rest,sessionId:id,workspaceId,source:{workspaceId:from.workspace,file:from.sessionFile??null}}))
     return id
   }
   const continued=new ContinueHandoffs({
@@ -724,7 +765,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     reserve,
     openspecCli:config.openspecCli,
   })
-  registerHandoff(app,config,id=>{ const s=coding(id); if(!s)throw fail(404); return s },workspace=>reserve(workspace),
+  registerHandoff(app,config,id=>{ const s=coding(id); if(!s)throw fail(404); return s },reserve,
     async()=>(await repositories()).map(r=>({...r,aliases:code.aliases(r.path)})),continued)
   app.post('/api/v1/control/changes',async req=>{
     const {workspaceId}=changesSchema.parse(req.body)
@@ -734,7 +775,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   // Move older chats into Pi's standard project folders, or back (openspec standard-session-storage D5).
   // Only the folder's name comes from the SDK here: this process may have another default agent directory.
   const sessionFolderName=async(cwd:string):Promise<string>=>{
-    const {SessionManager}=await import(pathToFileURL(join(config.piDir,'dist','index.js')).href)
+    const {SessionManager}=await import(pathToFileURL(join(piInstall(config).dir,'dist','index.js')).href)
     return basename(SessionManager.create(cwd).getSessionDir())
   }
   const storage:StorageHost={

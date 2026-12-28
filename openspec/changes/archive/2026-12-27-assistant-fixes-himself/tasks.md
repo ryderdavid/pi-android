@@ -26,10 +26,10 @@
 
 - [x] 6.1 The guard asks only about what cannot be taken back, and reads commands step by step (D5); the two real sessions replayed give no question
 - [x] 6.2 Permissions as cards in coding chats (D14), checked on the emulator
-- [x] 6.3 Released with the owner's yes on 27 December 2026: build 107, roll84. The sign-off is open
+- [x] 6.3 Released with the owner's yes on 27 December 2026: build 107, roll84. Signed off
 
 ## 5. Together
 
 - [x] 5.1 All five results of the request on the emulator, with the real packages and a scripted model (`AgentCardsLiveTest`, `AssistantSessionLiveTest`). The new rule of the second check held three times out of three against the real model
 - [x] 5.2 His instructions name the new tools
-- [ ] 5.3 Release with the owner's yes: daemon, app, packages; sign-off. Released on 27 December 2026 as build 105 and roll83; the sign-off is open
+- [x] 5.3 Released with the owner's yes: daemon, app and packages, on 27 December 2026 as build 105 and roll83, and after his feedback as build 107 and roll84. Signed off by him the same day

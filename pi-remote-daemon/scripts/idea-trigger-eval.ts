@@ -1,5 +1,6 @@
 // Measure unprompted Idea adoption, not compliance with an output-format request.
 // Run with Node 24. One invocation of Pi per trial, with normal tools, auth and context files.
+import { piInstall } from '../src/pi-install.ts'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -38,7 +39,7 @@ const repo = resolve(import.meta.dirname, '../..')
 const extension = resolve(import.meta.dirname, '../src/idea-extension.mjs')
 const codeRoot = dirname(repo)
 const agentDir = join(homedir(), '.pi/agent')
-const defaultPi = join(homedir(), '.local/lib/node_modules/@earendil-works/pi-coding-agent/dist/cli.js')
+const defaultPi = join(piInstall({ agentDir }).dir, 'dist/cli.js')
 const exec = promisify(execFile)
 
 // Keep project instructions out of Scratch. Honor Studio's configured folder when available.

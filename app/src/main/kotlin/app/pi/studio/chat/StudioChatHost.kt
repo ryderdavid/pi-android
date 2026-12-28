@@ -106,6 +106,7 @@ private class StudioGenUiHost(
     private val wide: State<Boolean>,
     private val moveTargets: State<StudioMoveTargets?>,
     private val answered: State<Map<GenBlock.Choice, String>?>,
+    private val links: State<State<HandoffLinks>>,
 ) : GenUiHost {
     override val answers: Map<GenBlock.Choice, String>? get() = answered.value
     override val canReply: Boolean get() = replyable.value
@@ -151,6 +152,9 @@ private class StudioGenUiHost(
         canvas.closeSources()
         canvas.brief = brief
     }
+
+    override fun workerOf(brief: GenBlock.Brief) =
+        links.value.value.workerFor(brief.fingerprint)?.let { worker -> worker.forCard { session.openHandoffChat(worker) } }
 
     override fun moveTarget(project: String): String? = moveTargets.value?.workspaceFor(project)
     override val canMove: Boolean get() = moveTargets.value != null
@@ -225,7 +229,9 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
             .mapLatest { answeredChoices(turnsOf(it.transcript)) }
             .flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(initialValue = null)
-    val host = remember(session, canvas) { StudioGenUiHost(session, canvas, replyable, uriHandler, wide, moveTargets, answered) }
+    val links = rememberHandoffLinks(session, engine?.process as? app.pi.remote.RemoteTailscaleTransport)
+    val latestLinks = rememberUpdatedState(links)
+    val host = remember(session, canvas) { StudioGenUiHost(session, canvas, replyable, uriHandler, wide, moveTargets, answered, latestLinks) }
     // One form per brief, shared by sheet and pane so a fold mid-form loses nothing.
     val brief = canvas.brief
     val handoff = remember(brief) { brief?.let { StudioHandoffState(it) } }
@@ -249,6 +255,7 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
         LocalGenUiHost provides host,
         LocalStudioCanvas provides canvas,
         LocalLiveBenchPlaces provides places,
+        LocalHandoffLinks provides links,
         app.pi.ui.a2ui.LocalA2uiStore provides a2uiHandle,
     ) {
         // The chat keeps one place in the tree whether or not the pane is beside it, so its
@@ -289,7 +296,27 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
         }
         val moving by StudioMoveRequests.open.collectAsStateWithLifecycle()
         if (moving) StudioMoveSheet(session, moveTargets.value) { StudioMoveRequests.open.value = false }
-        if (session.a2uiStarted) { app.pi.ui.a2ui.A2uiLinkConfirm(session.a2ui); app.pi.ui.a2ui.A2uiSpaceScreen(session.a2ui) }
+        if (session.a2uiStarted) { app.pi.ui.a2ui.A2uiLinkConfirm(session.a2ui); app.pi.ui.a2ui.A2uiSpaceScreen(session.a2ui) { rememberSpaceTalk(session, host) } }
+    }
+}
+
+/** Writing to this chat from the full screen of a space (openspec space-screen-glass D5). Only while one is open. */
+@Composable
+private fun rememberSpaceTalk(session: PiSessionViewModel, host: StudioGenUiHost): app.pi.ui.a2ui.A2uiSpaceTalk {
+    val state = remember(session) {
+        session.state.map { ui ->
+            val said = ui.transcript.lastOrNull { it is app.pi.protocol.AssistantText && !it.streaming } as? app.pi.protocol.AssistantText
+            ui.streaming to said?.let { app.pi.ui.a2ui.SpaceSaid(it.key, it.text) }
+        }.distinctUntilChanged().flowOn(Dispatchers.Default)
+    }.collectAsStateWithLifecycle(initialValue = null)
+    return remember(session, host) {
+        object : app.pi.ui.a2ui.A2uiSpaceTalk {
+            override val name = "Pi"
+            override val ready get() = host.canReply && state.value != null
+            override val busy get() = state.value?.first == true
+            override val last get() = state.value?.second
+            override fun say(text: String) = host.reply(text)
+        }
     }
 }
 

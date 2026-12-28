@@ -122,6 +122,7 @@ import app.pi.ui.Boot
 import app.pi.ui.NavRequest
 import app.pi.ui.PiSessionViewModel
 import app.pi.studio.chat.holdForFiles
+import app.pi.studio.chat.openHandoffChat
 import app.pi.studio.chat.uploadTarget
 import app.pi.ui.withFreshChat
 import app.pi.ui.blocks.BlockRenderer
@@ -2727,14 +2728,19 @@ internal fun ChatBody(
                 // On a narrow screen the live bench is summed up here too (openspec bench-jump-and-gutter D6).
                 val benchInStrip = app.pi.studio.bench.liveBenchInStrip(session) &&
                     app.pi.ui.extension.HIDE_KEY_STATUSES !in hiddenWidgetSet
+                // The chats of a handoff lead to each other here (openspec link-handoff-chats D5).
+                val handoffLinks = app.pi.studio.chat.LocalHandoffLinks.current?.value?.takeIf { it.any }
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = !imeVisible && (showFooterStatuses || benchInStrip),
+                    visible = !imeVisible && (showFooterStatuses || benchInStrip || handoffLinks != null),
                     enter = androidx.compose.animation.expandVertically(tween(150)) + fadeIn(tween(130)),
                     exit = androidx.compose.animation.shrinkVertically(tween(130)) + fadeOut(tween(110)),
                 ) {
                     app.pi.ui.extension.ExtensionFooterStatusStrip(
                         statuses = if (showFooterStatuses) stripStatuses else emptyList(),
-                        leading = if (benchInStrip) ({ app.pi.studio.bench.LiveBenchPills(session) }) else null,
+                        leading = if (!benchInStrip && handoffLinks == null) null else ({
+                            handoffLinks?.let { links -> app.pi.studio.chat.HandoffPills(links) { session.openHandoffChat(it) } }
+                            if (benchInStrip) app.pi.studio.bench.LiveBenchPills(session)
+                        }),
                         onHide = if (state.ext.visibleStatuses.isEmpty()) null else ({
                             if (app.pi.ui.extension.HIDE_KEY_STATUSES !in hiddenWidgetKeys) {
                                 hiddenWidgetKeys = hiddenWidgetKeys + app.pi.ui.extension.HIDE_KEY_STATUSES

@@ -1,4 +1,5 @@
 import {loadConfig} from '../src/config.ts'
+import {supported} from '../src/pi-install.ts'
 import WebSocket from 'ws'
 const config=loadConfig()
 const base=new URL(process.argv[2] ?? 'http://127.0.0.1:'+config.port)
@@ -11,7 +12,7 @@ if (denied.status!==401) throw Error('Unpaired client was not rejected')
 const response=await fetch(health,{headers,redirect:'error',signal:AbortSignal.timeout(10000)})
 if (!response.ok) throw Error('Health failed: '+response.status)
 const data=await response.json() as {piVersion:string,status:string}
-if (data.piVersion!=='1.10.0'||data.status!=='ok')throw Error('Unexpected SDK or status')
+if (!supported(data.piVersion)||data.status!=='ok')throw Error('Unexpected SDK or status')
 console.log('Unauthenticated 401, authenticated 200, Pi',data.piVersion)
 const socketUrl=new URL('/ws/v1/sessions/probe?afterSeq=0',base)
 socketUrl.protocol=base.protocol==='https:'?'wss:':'ws:'

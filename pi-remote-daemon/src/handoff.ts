@@ -27,7 +27,7 @@ export const planSchema=z.object({
 }).strict()
 type Input=z.infer<typeof planSchema>
 /** `local`: the repository already has its own Beads board. Otherwise setup creates one. */
-type Plan={repo:string,head:string|null,local:boolean,input:Input,nonce:string,hash:string,artifacts:Artifact[],corrections:Correction[],expires:number}
+type Plan={title:string,repo:string,head:string|null,local:boolean,input:Input,nonce:string,hash:string,artifacts:Artifact[],corrections:Correction[],expires:number}
 const fail=(statusCode:number)=>Object.assign(new Error('Could not prepare project'),{statusCode})
 
 // Any owned session can be the source of a new change (unify-chat-into-idea-mode: there is no Chat-only path).
@@ -43,7 +43,7 @@ async function conversation(session:Session){
   return {messages,hash:createHash('sha256').update(JSON.stringify(messages)).digest('hex')}
 }
 
-type Planned={diagnostics:Diagnostic[],corrections:Correction[],artifacts:Artifact[]}
+type Planned={diagnostics:Diagnostic[],corrections:Correction[],artifacts:Artifact[],title:string}
 /** The files for the selected brief, or what is wrong with it. Never a different brief or an excerpt. */
 async function planned(messages:{role:string,text:string}[],input:Input,target:{repo:string,head:string|null},
     repositories:()=>Promise<Repository[]>):Promise<Planned> {
@@ -51,9 +51,9 @@ async function planned(messages:{role:string,text:string}[],input:Input,target:{
   const chosen=input.briefFingerprint?selectCard(messages,input.briefFingerprint):
     only?{body:only}:{diagnostics:[{code:'not_found' as const,field:'brief'}]}
   const read='body' in chosen?readBrief(chosen.body):chosen
-  if('diagnostics' in read)return {diagnostics:read.diagnostics,corrections:[],artifacts:[]}
+  if('diagnostics' in read)return {diagnostics:read.diagnostics,corrections:[],artifacts:[],title:''}
   const known=target.head?await git(target.repo,'ls-tree','-d','--name-only',target.head,'openspec/specs/'):''
-  return {diagnostics:[],corrections:correctionsFor(read.brief,input.targetRepo,input.branchOrWorktree,await repositories()),
+  return {title:read.brief.title,diagnostics:[],corrections:correctionsFor(read.brief,input.targetRepo,input.branchOrWorktree,await repositories()),
     artifacts:draftSpec(read.brief,input.branchOrWorktree,new Set(known.split('\n').map(path=>basename(path))))}
 }
 
@@ -270,8 +270,11 @@ async function prepare(config:Config,plan:Plan) {
   }
 }
 
+/** What the new session is for, so that it can be named and tied to the chat it came from (handoff-links.ts). */
+export type Provision={source:string,kind:'new_change'|'continue_change',title:string,change:string,brief:string|null}
+
 export function registerHandoff(app:FastifyInstance,config:Config,lookup:(id:string)=>Session,
-    provision:(workspace:string,cwd:string)=>string,repositories:()=>Promise<Repository[]>,continued?:ContinueHandoffs) {
+    provision:(workspace:string,plan:Provision)=>string,repositories:()=>Promise<Repository[]>,continued?:ContinueHandoffs) {
   const plans=new Map<string,Plan>()
   const isContinue=(body:unknown)=>!!continued&&typeof body==='object'&&body!==null&&(body as any).intent==='continue_change'
   app.post('/api/v1/control/handoff/preview',async req=>{
@@ -279,7 +282,7 @@ export function registerHandoff(app:FastifyInstance,config:Config,lookup:(id:str
     const input=planSchema.parse(req.body)
     const target=await destination(config,input)
     const {messages,hash}=await conversation(lookup(input.sourceSessionId))
-    const {diagnostics,corrections,artifacts}=await planned(messages,input,target,repositories)
+    const {diagnostics,corrections,artifacts,title}=await planned(messages,input,target,repositories)
     // A phone that cannot show problems or corrections gets a refusal, not a preview that hides them.
     if(!input.briefFingerprint&&(diagnostics.length||corrections.some(c=>c.accept)))throw fail(400)
     const folder='openspec/changes/'+input.branchOrWorktree+'/'
@@ -291,7 +294,7 @@ export function registerHandoff(app:FastifyInstance,config:Config,lookup:(id:str
     const nonce=randomUUID()
     for(const plan of plans.values())if(plan.expires<Date.now())plans.delete(plan.nonce)
     if(plans.size>=32)throw fail(429)
-    plans.set(nonce,{...target,input,hash,artifacts,corrections,nonce,expires:Date.now()+600000})
+    plans.set(nonce,{...target,title,input,hash,artifacts,corrections,nonce,expires:Date.now()+600000})
     // `files` and `brief` are what phones without `artifacts` show.
     return {...preview,nonce,files:[...preview.artifacts.map(a=>a.path),folder+'handoff.json'],
       brief:artifacts.map(a=>a.path+'\n\n'+a.body).join('\n')}
@@ -308,6 +311,7 @@ export function registerHandoff(app:FastifyInstance,config:Config,lookup:(id:str
     const result=await prepare(config,plan)
     // A change OpenSpec rejects is kept: the owner needs its files to fix it, and the review still blocks the work.
     return {...result,readiness:await readiness(config,result.cwd,plan.input.branchOrWorktree),
-      sessionId:provision(result.workspaceId,result.cwd),started:false}
+      sessionId:provision(result.workspaceId,{source:plan.input.sourceSessionId,kind:'new_change',title:plan.title,
+        change:plan.input.branchOrWorktree,brief:plan.input.briefFingerprint??null}),started:false}
   })
 }

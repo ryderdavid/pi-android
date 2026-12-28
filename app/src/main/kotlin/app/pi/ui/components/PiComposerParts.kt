@@ -75,7 +75,7 @@ import app.pi.ui.theme.contrastOn
 
 private const val PULSE_MS = 1500
 private const val PULSE_MIN = 0.42f
-private val COMPOSER_RADIUS = 26.dp
+internal val COMPOSER_RADIUS = 26.dp
 /** The outline of every message box. */
 internal val COMPOSER_SHAPE = RoundedCornerShape(COMPOSER_RADIUS)
 
@@ -99,6 +99,9 @@ internal fun PiComposerShell(
     busy: Boolean,
     modifier: Modifier = Modifier,
     tone: Color? = null,
+    /** See-through, over a page (openspec space-screen-glass). */
+    glass: PiGlassGround? = null,
+    glassBody: Float = if (glass?.blurs == false) PiGlassBody.Text.clear else PiGlassBody.Text.blurred,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = PiTheme.palette
@@ -149,13 +152,15 @@ internal fun PiComposerShell(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .piUpwardShadow(shape = shape, isDark = isDark)
-            .piCeramicSurface(
+            .then(
+                if (glass != null) Modifier.piGlass(glass, shape, glassBody, drawBorder = false) else
+                Modifier.piUpwardShadow(shape = shape, isDark = isDark).piCeramicSurface(
                 shape = shape,
                 containerColor = fill,
                 drawBorder = false,
                 topHighlightAlpha = if (isDark) (if (focused) 0.30f else 0.24f) else 0.98f,
                 surfaceAlpha = if (isDark) 0.99f else 0.995f,
+            ),
             ),
     ) {
         content()

@@ -153,6 +153,36 @@ class StudioHandoffLiveTest {
         shot("opened")
     }
 
+    /** openspec link-handoff-chats: the worker has its name before the first message, and both chats lead to each other. */
+    @Test fun theChatsOfAHandoffLeadToEachOther() = card("brief please") {
+        val origin = vm.state.value.meta.sessionFile
+        until("the short name") { shows(name).takeIf { it } }
+        tap("Preview")
+        until("the plan is complete") { shows("Different from the brief").takeIf { it } }
+        tap("Use these names")
+        tap("Create and open")
+        until("the worktree is open") { draft().takeIf { "openspec/changes/$name" in it } }
+        val title = until("a name before the first message") { vm.state.value.meta.sessionName?.takeIf { it.isNotBlank() } }
+        until("the header shows it") { (title in texts()).takeIf { it } }
+        assertEquals("nothing was sent", emptyList<String>(), said())
+        shot("worker-new")
+        instrumentation.runOnMainSync { vm.composerDraft.clear(); vm.send("hello") }
+        until("answered") { vm.state.value.takeIf { !it.streaming && said() == listOf("hello") } }
+        val worker = vm.state.value.meta.sessionFile
+        val from = until("the way back") { texts().firstOrNull { it.startsWith("From: ") } }
+        shot("worker")
+        tap(from)
+        until("the original chat") { vm.state.value.takeIf { it.fresh == null && it.meta.sessionFile == origin } }
+        until("the card knows its worker") { ("Open worker chat" in texts()).takeIf { it } }
+        assertFalse(shows("Set up change"))
+        assertTrue("its name on the card", title in texts())
+        assertTrue("and in the strip", texts().any { it.startsWith("Worker · ") })
+        shot("original")
+        tap("Open worker chat")
+        until("the worker chat again") { vm.state.value.takeIf { it.fresh == null && it.meta.sessionFile == worker && said() == listOf("hello") } }
+        assertEquals(title, vm.state.value.meta.sessionName)
+    }
+
     @Test fun aPlanWithGapsSaysWhichAndOffersToAskPi() = card("partial plan") {
         tap("Preview")
         until("blocked") { shows("This plan isn’t complete").takeIf { it } }

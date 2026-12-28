@@ -56,7 +56,12 @@ class AgentCardsLiveTest {
     private fun until(what: String, seconds: Int = 45, done: () -> Boolean) {
         val end = System.currentTimeMillis() + seconds * 1000
         while (System.currentTimeMillis() < end) { if (runCatching(done).getOrDefault(false)) return; Thread.sleep(150) }
-        shot("failed"); throw AssertionError("timed out: $what")
+        shot("failed")
+        var page = "no answer"; val told = java.util.concurrent.CountDownLatch(1)
+        if (AgentStore.surfacesStarted) instrumentation.runOnMainSync { AgentStore.surfaces.spaceApps.all.values.firstOrNull()?.web?.let { w -> page = "attached ${w.isAttachedToWindow} shown ${w.isShown} vis ${w.visibility} layoutAsked ${w.isLayoutRequested} parent ${(w.parent as? android.view.View)?.let { "${it.width}x${it.height} asked ${it.isLayoutRequested} ${it.parent}" }}"
+            w.evaluateJavascript("[document.readyState,innerWidth,innerHeight,document.body&&document.body.innerText.slice(0,60),document.hidden].join('|')") { page += " js $it"; told.countDown() } } }
+        told.await(5, java.util.concurrent.TimeUnit.SECONDS)
+        throw AssertionError("timed out: $what; $page; ${if (AgentStore.surfacesStarted) AgentStore.surfaces.spaceApps.all.values.toString() else "no card"}")
     }
     private fun say(text: String) = instrumentation.runOnMainSync { AgentStore.say(text) }
     /** What is on the screen, also inside a page. */
@@ -82,14 +87,30 @@ class AgentCardsLiveTest {
     }
 
     @Test fun aSpaceIsUsedInTheChatAndOnAScreenOfItsOwn() {
-        say("stars"); until("the page, without opening it") { see("Orion Nebula") != null && see("0 of 3 seen") != null }
+        // Its pictures come from the web first, so the card may take a while. The page may not.
+        val asked = System.currentTimeMillis(); say("stars"); until("the card", 120) { see("Stargazing with Sam") != null }
+        val came = System.currentTimeMillis(); until("the page, without opening it", 8) { see("Orion Nebula") != null && see("0 of 3 seen") != null }
+        android.util.Log.i("SpaceInChat", "card after ${came - asked} ms, its page ${System.currentTimeMillis() - came} ms later")
         val messages = AgentStore.history.messages.size
         Thread.sleep(1200); press("Orion Nebula"); until("saved") { see("Saved on your Mac") != null && see("1 of 3 seen") != null }
         shot("space-card")
-        press("full screen"); until("the same there") { see("1 of 3 seen") != null && see("Message ") == null }
+        press("full screen"); until("the same there") { see("1 of 3 seen") != null && see("Back to the chat") != null }
         Thread.sleep(800); press("The Seven Sisters"); until("ticked there") { see("2 of 3 seen") != null }; shot("space-screen")
         key(4); until("back, and in step") { see("2 of 3 seen") != null && see("Message ") != null }
         assertEquals("no message", messages, AgentStore.history.messages.size)
+    }
+
+    /** openspec space-screen-glass: he is asked from the page, and his answer comes back to it. */
+    @Test fun heIsAskedFromThePage() {
+        say("stars"); until("the page", 120) { see("0 of 3 seen") != null }; Thread.sleep(1200)
+        press("full screen"); until("the screen") { see("Back to the chat") != null }; Thread.sleep(900); shot("glass")
+        press("to change this"); until("the keyboard") { "mInputShown=true" in run("dumpsys input_method") }; Thread.sleep(600)
+        run("input text hello"); Thread.sleep(400); press("Send")
+        until("it is in the chat, with the space") { AgentStore.history.messages.any { m -> m.mine && m.blocks.any { "hello" in it.text && "stargazing-with-sam-" in it.text } } }
+        val said = { AgentStore.history.messages.last().takeIf { !it.mine }?.blocks?.firstOrNull { it.kind == "text" }?.text }
+        until("his answer") { said() != null }
+        until("on the page") { see("Hide this") != null && see("is working on it") == null }; shot("glass-answer")
+        key(4); until("the chat has it") { see("Back to the chat") == null && see("hello") != null }
     }
 
     /** The list is longer than its card, the field is at its end, and the message box and the keyboard take their room. */

@@ -19,7 +19,8 @@ export const schema = z.object({
   attachmentsRoot:absolutePath.optional(),
   maxAttachmentBytes:z.int().min(1).max(16*1024**3).default(2*1024**3),
   agentDir:absolutePath.default(join(home,'.pi/agent')),
-  piDir:absolutePath.default(join(home,'.local/lib/node_modules/@earendil-works/pi-coding-agent')),
+  // Another installation of Pi. Default: the one Pi's native installer marks as current (pi-install.ts).
+  piDir:absolutePath.optional(),
   bearerToken:z.string().regex(/^[a-f0-9]{64}$/),
   projectEpics:z.record(z.string(),z.string().regex(/^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$/)).default({'pi-android':'personal-swba'}),
   watchedProjects:z.array(z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$/)).max(32).default(['pi-android']),
