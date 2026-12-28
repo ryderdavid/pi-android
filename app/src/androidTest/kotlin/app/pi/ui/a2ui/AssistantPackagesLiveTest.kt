@@ -44,7 +44,7 @@ class AssistantPackagesLiveTest {
         }
     }
     private fun find(node: AccessibilityNodeInfo, text: String): AccessibilityNodeInfo? =
-        if (node.isVisibleToUser && (node.text?.toString()?.let { if (text == "Send") it == text else text in it } == true || node.contentDescription?.toString()?.contains(text) == true)) node
+        if (node.isVisibleToUser && (node.text?.toString()?.let { if (text == "Send") it == text else text in it } == true || node.contentDescription?.toString()?.contains(text) == true || node.hintText?.contains(text) == true)) node
         else (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let { find(it, text) } }
     private fun see(text: String): AccessibilityNodeInfo? {
         // Otherwise a node keeps the text it had when it was first read.
@@ -74,28 +74,49 @@ class AssistantPackagesLiveTest {
     }
     private fun settled() = until("the answer") { vm.state.value.takeIf { !it.streaming && it.transcript.any { t -> t is AssistantText } } }
 
-    @Test fun aSpaceArrivesOpensAndKeepsWhatIsTicked() = chat("stars") {
-        tap("Open", 90)
+    @Test fun aSpaceArrivesRunsInTheChatAndKeepsWhatIsTicked() = chat("stars") {
+        until("the page, without opening it", 90) { see("0 of 3 seen") }
         assertFalse("the tag is replaced in the live chat", vm.state.value.transcript.any { it is AssistantText && "[[space:" in it.text })
-        until("the page") { see("Orion Nebula") }
         Thread.sleep(1500)
-        tap("Orion Nebula")
+        // Not a name that the step above the card has too.
+        tap("The Seven Sisters")
         until("it is saved") { see("Saved on your Mac") }
-        shot("space-open")
-        tap("Close")
-        until("the card again") { see("Stargazing with Sam") }
         shot("space-card")
-        // The card is from before the tick; the page shows the present data.
-        tap("Open")
-        assertTrue(until("still ticked") { see("1 of 3 seen") }.isVisibleToUser)
+        tap("full screen")
+        Thread.sleep(1200); tap("Orion Nebula")
+        until("ticked there") { see("2 of 3 seen") }
+        shot("space-open")
+        ui.executeShellCommand("input keyevent 4").close()
+        Thread.sleep(1200)
+        assertTrue(until("in step in the chat") { see("2 of 3 seen") }.isVisibleToUser)
+        assertTrue(until("the chat again") { see("Start with Saturn at 6:00") ?: see("full screen") }.isVisibleToUser)
+    }
+
+    /** The chat follows its newest message, and must not pull the field away from the owner (openspec spaces-in-the-timeline D6). */
+    @Test fun aThingIsAddedInTheChat() = chat("things") {
+        until("the page", 90) { see("12 to get") }; Thread.sleep(1500)
+        fun run(command: String) = ui.executeShellCommand(command).use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes().decodeToString() }
+        val at = Rect()
+        for (n in 1..4) if (see("New thing") == null) {
+            (see("Thing 5") ?: see("Thing 9"))!!.getBoundsInScreen(at)
+            run("input swipe ${at.centerX()} ${at.centerY()} ${at.centerX()} ${at.centerY() - 500} 400"); Thread.sleep(900)
+        }
+        tap("New thing"); until("the keyboard") { true.takeIf { "mInputShown=true" in run("dumpsys input_method") } }; Thread.sleep(1500)
+        shot("things-typing")
+        val box = Rect().also { see("Message pi")!!.getBoundsInScreen(it) }
+        see("New thing")!!.getBoundsInScreen(at)
+        assertTrue("the field $at is above the message box $box", at.bottom <= box.top && at.height() > 60)
+        run("input text Lemons"); run("input keyevent 66"); until("added") { see("Lemons") }; Thread.sleep(1200)
+        shot("things-added")
+        see("New thing")!!.getBoundsInScreen(at); assertTrue("still in sight: $at", at.bottom <= box.top && at.height() > 60)
     }
 
     /** For looking at a space made elsewhere: `-e space <id>`, copied into the lab's agent/spaces before. */
     @Test fun showASpace() {
         val id = InstrumentationRegistry.getArguments().getString("space"); assumeTrue(id != null)
         chat("show $id") {
-            until("the card") { see("Open") }; Thread.sleep(3000); shot("$id-card")
-            tap("Open"); Thread.sleep(5000); shot("$id-1")
+            until("the card") { see("full screen") }; Thread.sleep(3000); shot("$id-card")
+            tap("full screen"); Thread.sleep(3000); shot("$id-1")
             for (n in 2..3) { ui.executeShellCommand("input swipe 540 1700 540 600 500").close(); Thread.sleep(1500); shot("$id-$n") }
         }
     }

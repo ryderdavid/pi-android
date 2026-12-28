@@ -14,6 +14,7 @@ import app.pi.ui.theme.PiTheme
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -62,7 +63,7 @@ class AgentCardsLiveTest {
     private fun see(text: String): AccessibilityNodeInfo? {
         fun find(n: AccessibilityNodeInfo?): AccessibilityNodeInfo? = when {
             n == null -> null
-            n.isVisibleToUser && (n.text?.contains(text) == true || n.contentDescription?.contains(text) == true) -> n
+            n.isVisibleToUser && (n.text?.contains(text) == true || n.contentDescription?.contains(text) == true || n.hintText?.contains(text) == true) -> n
             else -> (0 until n.childCount).firstNotNullOfOrNull { find(n.getChild(it)) }
         }
         // Otherwise a node keeps the text it had when it was first read.
@@ -80,15 +81,34 @@ class AgentCardsLiveTest {
         ui.executeShellCommand("input tap ${at.centerX()} ${at.centerY()}").close()
     }
 
-    @Test fun aSpaceOpensAndKeepsWhatIsTicked() {
-        say("stars"); press("Open"); until("the page") { see("Orion Nebula") != null }
+    @Test fun aSpaceIsUsedInTheChatAndOnAScreenOfItsOwn() {
+        say("stars"); until("the page, without opening it") { see("Orion Nebula") != null && see("0 of 3 seen") != null }
         val messages = AgentStore.history.messages.size
-        Thread.sleep(1200); press("Orion Nebula"); until("saved") { see("Saved on your Mac") != null }
-        shot("space-saved")
-        press("Close"); until("closed") { see("Stargazing with Sam") != null && see("Close") == null }; shot("space-card")
-        press("Open"); until("still ticked") { see("1 of 3 seen") != null }
+        Thread.sleep(1200); press("Orion Nebula"); until("saved") { see("Saved on your Mac") != null && see("1 of 3 seen") != null }
+        shot("space-card")
+        press("full screen"); until("the same there") { see("1 of 3 seen") != null && see("Message ") == null }
+        Thread.sleep(800); press("The Seven Sisters"); until("ticked there") { see("2 of 3 seen") != null }; shot("space-screen")
+        key(4); until("back, and in step") { see("2 of 3 seen") != null && see("Message ") != null }
         assertEquals("no message", messages, AgentStore.history.messages.size)
     }
+
+    /** The list is longer than its card, the field is at its end, and the message box and the keyboard take their room. */
+    @Test fun aThingIsAddedInTheChat() {
+        say("things"); until("the page") { see("12 to get") != null }; Thread.sleep(1500); shot("things")
+        val at = Rect()
+        for (n in 1..4) if (see("New thing")?.also { it.getBoundsInScreen(at) } == null) {
+            see("Thing 4")?.getBoundsInScreen(at) ?: see("Thing 8")!!.getBoundsInScreen(at)
+            run("input swipe ${at.centerX()} ${at.centerY()} ${at.centerX()} ${at.centerY() - 500} 400"); Thread.sleep(900)
+        }
+        press("New thing"); until("the keyboard") { "mInputShown=true" in run("dumpsys input_method") }; Thread.sleep(1500); shot("things-typing")
+        see("New thing")!!.getBoundsInScreen(at)
+        val box = Rect().also { see("Message ")!!.getBoundsInScreen(it) }
+        assertTrue("the field $at is above the message box $box", at.bottom <= box.top && at.height() > 60)
+        run("input text Lemons"); run("input keyevent 66"); until("added") { see("13 to get") != null || see("Lemons") != null }
+        until("saved") { see("Saved on your Mac") != null || see("Lemons") != null }; Thread.sleep(900); shot("things-added")
+    }
+    private fun run(command: String) = ui.executeShellCommand(command).use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes().decodeToString() }
+    private fun key(code: Int) { run("input keyevent $code") }
 
     private fun texts() = AgentStore.history.messages.flatMap { m -> m.blocks.map { it.text.ifBlank { it.title } } }
     private fun live(what: String) = until(what) { AgentStore.heard && AgentStore.view?.link == "live" && AgentStore.view?.mood == "idle" }

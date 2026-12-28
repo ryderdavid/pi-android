@@ -53,3 +53,10 @@ Nothing new is drawn.
 
 - **A WebView in a list costs frames.** D2. Measured on the emulator with a list that flies past a space.
 - **Two pages of one origin.** They share nothing: storage is off.
+
+## Evidence (27 December 2026, emulator with Android 16)
+
+- `SpaceInChatTest`, with a stand-in for the Mac: tick and add in the card with the real keyboard; there and back with a half-typed word while the list moves on; drags and flicks that go on in the chat; a slider that keeps its drag; at most two pages kept; the same space twice, then changed by the agent; a waiting change that survives a new store.
+- With the real `pi-spaces` and a separate daemon, in the assistant's chat (`AgentCardsLiveTest`) and an ordinary chat (`AssistantPackagesLiveTest`): used without opening, in step with the full screen, and an item added above the message box and the keyboard.
+- Flicking through the list, debug build: median frame 24 to 25 ms over words alone, 27 ms past a space; the slowest frame was not slower (81 against 100 ms, 76 against 116 ms).
+- Not measured on a phone, and not on a release build.
