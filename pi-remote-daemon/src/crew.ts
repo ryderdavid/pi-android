@@ -43,6 +43,9 @@ const STATE:Record<CrewRecord['state'],string>={running:'working',needs_owner:'n
 /** Nothing else tells a specialist what "Saturday" is. */
 const today=(at=new Date())=>`${at.toLocaleString('en-US',{dateStyle:'full',timeStyle:'short'})} (${Intl.DateTimeFormat().resolvedOptions().timeZone})`
 
+/** The next two weeks with their weekdays: a model that works them out gets them wrong now and then. */
+export const days=(at=new Date())=>'The coming days: '+Array.from({length:15},(_,i)=>new Date(at.getFullYear(),at.getMonth(),at.getDate()+i,12).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})).join(' · ')
+
 export type CrewHost={
   /** A process for [workspace] with the folder of its specialist. Not started when this throws. */
   create(workspace:string,agentDir:string,desk:string,onEnd:()=>void):Session
@@ -136,7 +139,7 @@ export class Crew {
       const record:CrewRecord={id,who:m.id,title:s.title,goal:s.goal.slice(0,1000),then:s.then??'',sessionId:'',at:now,changed:now,state:'running',due:true,report:'',news:false,held:false,resumed:false,names:[]}
       locked(this.file,()=>save(this.file,[...this.records(),record].slice(-KEEP)))
       this.host.changed()
-      const brief=[`Work from ${this.own.name}. It is ${today()}.`,`# ${s.title}`,s.goal,s.context&&`What is known:\n${s.context}`,s.answer&&`Bring back: ${s.answer}`,this.quoted(owner)].filter(Boolean).join('\n\n')
+      const brief=[`Work from ${this.own.name}. It is ${today()}.`,`# ${s.title}`,s.goal,s.context&&`What is known:\n${s.context}`,s.answer&&`Bring back: ${s.answer}`,this.quoted(owner),days()].filter(Boolean).join('\n\n')
       // In the background: the assistant goes on at once. What goes wrong comes back like a report.
       void this.hand(id,brief,owner).catch(e=>this.failed(id,(e as Error).message))
       return {id,text:`Started [crew ${id}]: ${m.name} has "${s.title}". The owner sees that under your message, with a way in. ${s.then?'You are called when the result is here.':'The result appears here by itself, under the name of '+m.name+'.'} Do not wait for it and set no routine.`}
@@ -154,7 +157,7 @@ export class Crew {
     if(r.state!=='running'&&this.busy().length+this.starting>=AT_ONCE)throw new Refused(`${AT_ONCE} conversations are at work already. Wait until one comes back.`)
     if(await this.away(r))throw later()
     this.change(id,()=>({state:'running',changed:Date.now(),due:true,news:false,report:'',resumed:false}))
-    void this.hand(id,[`Work from ${this.own.name}, in addition. It is ${today()}.`,said,this.quoted(owner)].filter(Boolean).join('\n\n'),owner).catch(e=>this.failed(id,(e as Error).message))
+    void this.hand(id,[`Work from ${this.own.name}, in addition. It is ${today()}.`,said,this.quoted(owner),days()].filter(Boolean).join('\n\n'),owner).catch(e=>this.failed(id,(e as Error).message))
     return {id,text:`Passed on to [crew ${id}].`}
   }
   private status(id?:string){

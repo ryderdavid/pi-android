@@ -9,6 +9,7 @@ import { test } from 'node:test'
 import { WebSocket } from 'ws'
 import { readRoster } from '../src/crew-roster.ts'
 import { suggest } from '../src/crew-router.ts'
+import { days } from '../src/crew.ts'
 import { studio } from './studio-harness.ts'
 
 const TIMES={pauses:[0,50,50],steadyMs:60_000,readyMs:15_000,lockMs:100,ackMs:2000}
@@ -71,6 +72,7 @@ test('work goes to a specialist, he goes on at once, and the result comes back u
   assert.match(brief,/When should the roses be cut back\?[\s\S]*facing north[\s\S]*Bring back: A month[\s\S]*himself wrote:\n> When do I cut the roses\?/)
   assert.doesNotMatch(system,/available_skills/)
   assert.doesNotMatch(brief,/bread/,'what he said before is another matter')
+  assert.match(brief,/The coming days: /)
   const tools=work.tools.map((x:any)=>x.function.name)
   assert.ok(tools.includes('report_back')&&tools.includes('mail_read'),tools.join())
   for(const no of ['wallet_pay','crew','coding_session','self_update'])assert.ok(!tools.includes(no),no)
@@ -221,6 +223,11 @@ test('artwork by name, and nothing else by that way',async t=>{
   const art=(await s.l.api('agent/artwork?who=maple')).json
   assert.equal(art.cell.width,10); assert.equal((await s.l.api('agent/artwork')).status,404)
   for(const who of ['..','../maple','maple/..','Maple'])assert.equal((await s.l.api('agent/artwork?who='+encodeURIComponent(who))).status,400)
+})
+
+test('the coming days have their right weekdays, also over the turn of the year',()=>{
+  const all=days(new Date(2026,11,28,23,50))
+  assert.match(all,/^The coming days: Mon, Dec 28 · Tue, Dec 29 /); assert.match(all,/Fri, Jan 1 · Sat, Jan 2 · Sun, Jan 3/); assert.match(all,/Mon, Jan 11$/)
 })
 
 test('the suggestion: a clear answer is passed on, and every doubt or failure is silence',async()=>{
