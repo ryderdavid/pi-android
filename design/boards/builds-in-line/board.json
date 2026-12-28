@@ -13,13 +13,18 @@
   "directions": [
     {
       "id": "a",
-      "name": "Down the line",
-      "idea": "One bubble per build on a vertical line, first out on top. Each says where it is and whether it contains the ones ahead."
+      "name": "Down the line, first out on top",
+      "idea": "Vertical. The build furthest ahead is at the top and the others wait below it."
+    },
+    {
+      "id": "c",
+      "name": "Down the line, first out at the bottom",
+      "idea": "Vertical, the other way. New builds join at the top and move down until they go out."
     },
     {
       "id": "b",
-      "name": "Along the track",
-      "idea": "One short track per project from left to right. Tap a bubble to read about it below."
+      "name": "Along the track, first out on the right",
+      "idea": "One short track per project. New builds join on the left and move right until they go out. Tap a bubble to read about it."
     }
   ],
   "screens": [
