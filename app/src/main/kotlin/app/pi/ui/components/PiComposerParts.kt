@@ -99,6 +99,8 @@ internal fun PiComposerShell(
     busy: Boolean,
     modifier: Modifier = Modifier,
     tone: Color? = null,
+    /** See-through, over a page (openspec space-screen-glass). */
+    glass: PiGlassGround? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = PiTheme.palette
@@ -149,13 +151,15 @@ internal fun PiComposerShell(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .piUpwardShadow(shape = shape, isDark = isDark)
-            .piCeramicSurface(
+            .then(
+                if (glass != null) Modifier.piGlass(glass, shape, PiGlassBody.Text, drawBorder = false) else
+                Modifier.piUpwardShadow(shape = shape, isDark = isDark).piCeramicSurface(
                 shape = shape,
                 containerColor = fill,
                 drawBorder = false,
                 topHighlightAlpha = if (isDark) (if (focused) 0.30f else 0.24f) else 0.98f,
                 surfaceAlpha = if (isDark) 0.99f else 0.995f,
+            ),
             ),
     ) {
         content()

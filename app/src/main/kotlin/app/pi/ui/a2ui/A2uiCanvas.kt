@@ -323,6 +323,10 @@ internal class LockedWebView(context: android.content.Context, private val keeps
         return super.onTouchEvent(event)
     }
 
+    /** The page was moved by this many px, down when positive. */
+    var onMoved: (Int) -> Unit = {}
+    override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) { super.onScrollChanged(l, t, oldl, oldt); onMoved(t - oldt) }
+
     /** What is under the finger needs this gesture: all of it, or only a drag to the side. */
     fun hold(all: Boolean) {
         if (!touching) return

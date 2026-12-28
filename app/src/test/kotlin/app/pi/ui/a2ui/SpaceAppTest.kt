@@ -156,4 +156,30 @@ class SpaceAppTest {
         for (n in listOf("width:100vw", "4 vhs", "height:100%")) assertTrue(n, !A2uiSpaceApp.VIEWPORT.containsMatchIn(n))
         assertEquals(12, A2uiSpace.revision("space-list-86ae-12")); assertEquals(0, A2uiSpace.revision("space"))
     }
+
+    // ------------------------------------------------------------------ openspec space-screen-glass
+
+    @Test fun `the note says what the answer to his wish is`() {
+        val old = SpaceSaid("m1", "Here is your list.")
+        assertEquals(SpaceNote.Working, SpaceNote.of("m1", began = false, busy = false, old))
+        assertEquals(SpaceNote.Working, SpaceNote.of("m1", began = true, busy = true, SpaceSaid("m2", "Let me look.")))
+        assertNull("stopped without an answer", SpaceNote.of("m1", began = true, busy = false, old))
+        fun said(text: String, asks: Boolean = false) = SpaceNote.of("m1", began = true, busy = false, SpaceSaid("m2", text, asks))
+        assertEquals(SpaceNote.Said("Added two things. See the list."), said("**Added** two things.\n\n- See [the list](https://x.example).\n\n```a2ui\n{\"components\":[{\"component\":\"Space\"}]}\n```\n[[space:a-0a1b]]"))
+        assertEquals(SpaceNote.InChat, said("Which one?\n```pi-ui\n{\"type\":\"choice\"}\n```"))
+        assertEquals(SpaceNote.InChat, SpaceNote.of("m1", began = true, busy = true, SpaceSaid("m2", "Shall I?", asks = true)))
+        assertNull("only the space again", said("```a2ui\n{\"component\":\"Space\"}\n```"))
+        assertTrue(spaceMessage(" Add milk ", "List", "list-0a1b").let { it.startsWith("Add milk\n\n") && "list-0a1b" in it })
+    }
+
+    @Test fun `the page's colour is read, and nothing else is`() {
+        assertEquals(0x07090F, A2uiSpace.colour("rgb(7, 9, 15)")); assertEquals(0xFFFFFF, A2uiSpace.colour("rgba(255, 255, 255, 0.5)"))
+        for (bad in listOf("", "transparent", "rgb(300, 0, 0)", "red", "rgb(1, 2, 3);x")) assertNull(bad, A2uiSpace.colour(bad))
+        for (y in listOf("position:fixed", "position: sticky;")) assertTrue(A2uiSpaceApp.FIXED.containsMatchIn(y))
+    }
+
+    @Test fun `glass is only given up when most frames are slow`() {
+        val pace = app.pi.ui.components.PiGlassPace
+        assertTrue(pace.tooSlow(List(48) { 30f })); assertTrue(!pace.tooSlow(List(20) { 90f })); assertTrue(!pace.tooSlow(List(40) { 9f } + List(20) { 80f }))
+    }
 }

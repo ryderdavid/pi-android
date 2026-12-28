@@ -289,7 +289,27 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
         }
         val moving by StudioMoveRequests.open.collectAsStateWithLifecycle()
         if (moving) StudioMoveSheet(session, moveTargets.value) { StudioMoveRequests.open.value = false }
-        if (session.a2uiStarted) { app.pi.ui.a2ui.A2uiLinkConfirm(session.a2ui); app.pi.ui.a2ui.A2uiSpaceScreen(session.a2ui) }
+        if (session.a2uiStarted) { app.pi.ui.a2ui.A2uiLinkConfirm(session.a2ui); app.pi.ui.a2ui.A2uiSpaceScreen(session.a2ui) { rememberSpaceTalk(session, host) } }
+    }
+}
+
+/** Writing to this chat from the full screen of a space (openspec space-screen-glass D5). Only while one is open. */
+@Composable
+private fun rememberSpaceTalk(session: PiSessionViewModel, host: StudioGenUiHost): app.pi.ui.a2ui.A2uiSpaceTalk {
+    val state = remember(session) {
+        session.state.map { ui ->
+            val said = ui.transcript.lastOrNull { it is app.pi.protocol.AssistantText && !it.streaming } as? app.pi.protocol.AssistantText
+            ui.streaming to said?.let { app.pi.ui.a2ui.SpaceSaid(it.key, it.text) }
+        }.distinctUntilChanged().flowOn(Dispatchers.Default)
+    }.collectAsStateWithLifecycle(initialValue = null)
+    return remember(session, host) {
+        object : app.pi.ui.a2ui.A2uiSpaceTalk {
+            override val name = "Pi"
+            override val ready get() = host.canReply && state.value != null
+            override val busy get() = state.value?.first == true
+            override val last get() = state.value?.second
+            override fun say(text: String) = host.reply(text)
+        }
     }
 }
 

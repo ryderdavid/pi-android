@@ -17,7 +17,9 @@ import app.pi.studio.chat.StudioExpandedSheet
 import app.pi.studio.chat.webUrl
 import app.pi.ui.a2ui.A2uiLinkConfirm
 import app.pi.ui.a2ui.A2uiSpaceScreen
+import app.pi.ui.a2ui.A2uiSpaceTalk
 import app.pi.ui.a2ui.LocalA2uiStore
+import app.pi.ui.a2ui.SpaceSaid
 import app.pi.ui.genui.GenBlock
 import app.pi.ui.genui.GenSource
 import app.pi.ui.genui.GenTurn
@@ -60,6 +62,17 @@ private class AgentGenUiHost(private val open: (String) -> Unit, private val onE
     override fun act(action: A2uiActions.Outgoing): Boolean = AgentStore.surfaces.act(action)
 }
 
+/** Writing to him from the full screen of a space (openspec space-screen-glass D5). */
+private object AgentSpaceTalk : A2uiSpaceTalk {
+    override val name: String get() = AgentStore.summary?.name ?: AgentStore.view?.name?.ifBlank { null } ?: "Pi"
+    override val ready: Boolean get() = AgentStore.heard && AgentStore.view?.link == "live"
+    override val busy: Boolean get() = AgentStore.view?.mood == "working" || AgentStore.outbox.isNotEmpty()
+    override val last: SpaceSaid? get() = AgentStore.history.messages.lastOrNull { !it.mine && it.blocks.isNotEmpty() }?.let { m ->
+        SpaceSaid(m.id, m.blocks.filter { it.kind == "text" }.joinToString("\n") { it.text }, asks = m.waits)
+    }
+    override fun say(text: String) { AgentStore.say(text) }
+}
+
 @Composable
 internal fun AgentCards(content: @Composable () -> Unit) {
     val uri = LocalUriHandler.current
@@ -68,6 +81,6 @@ internal fun AgentCards(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalGenUiHost provides host, LocalA2uiStore provides { AgentStore.surfaces }) {
         content()
         large?.let { StudioExpandedSheet(it, onDismiss = { large = null }) }
-        if (AgentStore.surfacesStarted) { A2uiLinkConfirm(AgentStore.surfaces); A2uiSpaceScreen(AgentStore.surfaces) }
+        if (AgentStore.surfacesStarted) { A2uiLinkConfirm(AgentStore.surfaces); A2uiSpaceScreen(AgentStore.surfaces) { AgentSpaceTalk } }
     }
 }
