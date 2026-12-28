@@ -12,7 +12,7 @@
   "corner": 1
  },
  "app/src/main/kotlin/app/pi/studio/board/BoardViewer.kt": {
-  "corner": 4
+  "corner": 1
  },
  "app/src/main/kotlin/app/pi/studio/chat/StudioHandoffSheet.kt": {
   "corner": 1
@@ -126,7 +126,7 @@
   "corner": 4
  },
  "app/src/main/kotlin/app/pi/ui/render/PiCodeChrome.kt": {
-  "gradient": 3,
+  "gradient": 1,
   "corner": 2
  },
  "app/src/main/kotlin/app/pi/ui/render/PiMarkdownComponents.kt": {
