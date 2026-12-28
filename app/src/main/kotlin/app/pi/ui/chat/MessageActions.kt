@@ -205,7 +205,7 @@ private fun MessageActionSheet(
                         }
                         MessageQuickTile(
                             icon = PiIcons.SelectAll,
-                            label = tr("选择复制", "Select & copy"),
+                            label = tr("按段点选", "Pick blocks"),
                             tint = palette.mdLink,
                             modifier = Modifier.weight(1f),
                         ) { onOpenSelect() }
