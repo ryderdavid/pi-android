@@ -1,7 +1,7 @@
 # Tasks
 
 ## 0. Agreement
-- [ ] 0.1 The owner chooses the look of WeekAgenda and agrees to step 1 in a session of pi-studio-extensions.
+- [x] 0.1 The owner chooses the look of WeekAgenda: Lines (27 December 2026). Step 1 gets a session of its own in pi-studio-extensions.
 
 ## 1. The extension, without a build (pi-studio-extensions)
 - [ ] 1.1 The contract: parts of today with their limits, blocks, refused cases. Verify with a test that compares it with `PiChatCatalog`.

@@ -26,6 +26,9 @@ Limits that the extension has to respect:
 
 ## Decisions
 
+### D0. WeekAgenda starts as Lines
+The owner chose Lines on 27 December 2026: one line for each day, the whole week at a glance. Step 1 makes what the screen `lines/installed` shows, where Open brings up a day in a sheet. Step 2 brings it to `lines/week` and `lines/day`. It is only the first version: he changes it later by saying so, also to days side by side.
+
 ### D1. The extension works out, the app draws
 A definition is a list of parts with conditions, repeats and formats. `pi-elements` works these out with the data when the card is shown and writes plain A2UI parts. Lists are written out, not left to the app's repeat. So conditions, filters, sorting, dates and amounts can grow in the extension without a build.
 
