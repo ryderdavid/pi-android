@@ -46,8 +46,9 @@ jobs:
           build=yes
           if [ "$EVENT" = schedule ]; then
             # A run that found nothing to build succeeds too, so the APK itself is looked for.
-            built="$(gh api "repos/$REPO/actions/artifacts?name=pi-android-modern36&per_page=1" --jq '.artifacts[0].workflow_run.head_sha // ""')"
-            [ "$built" != "$GITHUB_SHA" ] || build=no
+            # They are not listed by age, so every one of the last hundred counts.
+            built="$(gh api "repos/$REPO/actions/artifacts?name=pi-android-modern36&per_page=100" --jq "[.artifacts[] | select(.expired | not) | .workflow_run.head_sha] | any(. == \"$GITHUB_SHA\")")"
+            [ "$built" != true ] || build=no
           elif [ "$EVENT" = push ]; then
             # The version number alone is no change of the build setup.
             files="$(gh api "repos/$REPO/compare/$BEFORE...$GITHUB_SHA" --jq '.files[] | select(.filename | test("\\.gradle\\.kts$|^gradle|^app/(proguard-rules\\.pro|src/main/AndroidManifest\\.xml)$|^runtime\\.lock\\.json$|^tools/(fetch-runtime\\.mjs|pi-engine\\.lock\\.json|build-tawcroot\\.sh)$|workflows/apk\\.yml$")) | select((.patch // "+") | split("\n") | any(test("^[+-]") and (test("^[+-]\\s*version(Code|Name) = ") | not))) | .filename' || echo unknown)"
