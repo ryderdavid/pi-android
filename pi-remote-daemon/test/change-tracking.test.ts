@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {appendFileSync,mkdirSync,mkdtempSync,realpathSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
+import {appendFileSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {studio} from './studio-harness.ts'
@@ -217,4 +217,67 @@ test('signing includes unticked main work, not test installs; partial deployment
   const closed=blank('pi-android','color','Colors');closed.archive='old';closed.archived=20;closed.events=history(dir).slice(0,3);closed.targets.add('phone')
   assert.equal(status(closed,['dropped'],history(dir)).stage,'installed');assert.equal(status(closed,['signed-off'],history(dir)).stage,'closed')
   assert.equal(status(closed,['problem'],history(dir)).stage,'work');closed.boardUnknown=true;assert.notEqual(status(closed,['signed-off'],history(dir)).stage,'closed')
+})
+
+// openspec answer-checks-in-changes
+const release={title:'Build 9',status:'open',surface:'card-1',items:['one','two','three'].map((id,i)=>({id,label:'Check '+id,state:'waiting',issues:i===2?['x-1']:[]}))}
+const receipt=(surfaceId:string)=>({type:'custom_message',customType:'a2ui.action',content:'A2UI action: {}',display:true,details:{id:'r',name:'signoff.submit',surfaceId,context:{}}})
+
+test('a checklist is answered once, only as it stands now, and what cannot be delivered still waits',async t=>{
+  const {dir,demo,roots,plan}=setup(t);plan(demo.path)
+  const file=join(roots[0],'date_abcdefgh1.jsonl');let last:string|null=null,n=0
+  const append=(x:object)=>{const id='e'+n++;appendFileSync(file,JSON.stringify({...x,id,parentId:last})+'\n');last=id}
+  appendFileSync(file,JSON.stringify({type:'session',cwd:demo.path})+'\n')
+  const keep=(data:object)=>append({type:'custom',customType:'sign-off',data:{projects:[{dir:demo.path,change:'color'}],...data}})
+  keep(release)
+  const got:any[]=[];let broken=false
+  const index=new ChangeIndex({dir,roots,attention:async()=>[],watch:{items:[],ready:[]},repos:async()=>[demo],answer:async(chat,action)=>{if(broken)throw Error('gone');got.push([chat,action])}})
+  await index.refresh(true)
+  const id=index.list({scope:'needs'}).items[0].id, say=(more:object={})=>index.answer(id,{file,surface:'card-1',works:['one'],problems:[{id:'two',note:'Too slow'}],summary:'1 works, 1 problem, 1 later',...more})
+  assert.equal(await say({works:['nope']}),false);assert.equal(await say({surface:'card-0'}),false);assert.equal(await say({works:['two']}),false);assert.equal(await index.answer('0'.repeat(24),{file,surface:'card-1',works:['one'],problems:[],summary:'x'}),null)
+  broken=true;await assert.rejects(say(),/gone/);assert.equal(index.detail(id)!.requests.length,3);broken=false
+  assert.deepEqual(got,[])
+
+  // Two taps, one answer. The chat is busy: nothing of it is in the file yet.
+  assert.deepEqual((await Promise.all([say(),say()])).sort(),[false,true])
+  assert.deepEqual(got,[[{id:'abcdefgh1',sessionFile:file,workspaceId:'repo:pi-android'},{name:'signoff.submit',surfaceId:'card-1',sourceComponentId:'root',summary:'1 works, 1 problem, 1 later',
+    context:{release:'Build 9',works:['one'],problems:[{id:'two',note:'Too slow'}],waiting:['three']}}]])
+  const detail=index.detail(id)!
+  assert.deepEqual([detail.requests.length,detail.sent.length,index.list({}).needs],[0,3,0])
+  assert.notEqual(detail.stage,'closed')
+
+  // The receipt is in the chat: it stays sent for a daemon that knows nothing of it.
+  append(receipt('card-1'))
+  const next=new ChangeIndex({dir,roots,attention:async()=>[],watch:{items:[],ready:[]},repos:async()=>[demo],answer:async()=>{}})
+  await next.refresh(true);assert.equal(next.list({}).needs,0);assert.equal(next.detail(id)!.sent.length,3)
+  // The package dealt with it. The card stays the same while something is being fixed, and what waits can be answered.
+  keep({...release,items:release.items.map((x,i)=>({...x,state:['works','problem','waiting'][i]}))})
+  await index.refresh(true)
+  assert.deepEqual(index.detail(id)!.requests.map(r=>r.check),['three']);assert.equal(index.detail(id)!.sent.length,0)
+  assert.equal(await say({works:['three'],problems:[]}),true);assert.equal(got.length,2)
+  // Answered in the chat itself, to a new card.
+  keep({...release,surface:'card-2'});await index.refresh(true);assert.equal(index.list({}).needs,1)
+  append(receipt('card-2'));assert.equal(await say({surface:'card-2'}),false);assert.equal(index.list({}).needs,0)
+})
+
+test('the answer reaches a real chat as the card would send it, also one that is closed',{timeout:120000},async t=>{
+  const s=await studio(t), repo=join(s.code,'demo'), dir=join(repo,'openspec','changes','theme')
+  mkdirSync(dir,{recursive:true});writeFileSync(join(dir,'proposal.md'),'# A calmer theme');mkdirSync(join(repo,'.beads'),{recursive:true})
+  const chat=await s.open('repo:demo');await chat.turn('Release it')
+  const file=(await s.api('sessions')).json.sessions.find((x:any)=>x.sessionId===chat.id).sessionFile as string
+  assert.ok((await fetch(s.base+'/api/v1/sessions/'+chat.id,{method:'DELETE',headers:{authorization:s.headers.authorization}})).ok)
+  await new Promise(r=>setTimeout(r,500))
+  const last=JSON.parse(readFileSync(file,'utf8').trim().split('\n').at(-1)!).id
+  appendFileSync(file,JSON.stringify({type:'custom',customType:'sign-off',id:'cafe0001',parentId:last,timestamp:new Date().toISOString(),data:{projects:[{dir:repo,change:'theme'}],...release}})+'\n')
+  const wait=async<T>(what:string,read:()=>Promise<T|undefined|false>)=>{for(let i=0;i<300;i++){const v=await read();if(v)return v;await new Promise(r=>setTimeout(r,100))}throw Error('never: '+what)}
+  const row=await wait('needs',async()=>(await s.api('changes?scope=needs')).json.items?.[0])
+  const send=()=>s.api(`changes/${row.id}/answer`,{file,surface:'card-1',works:['one','two'],problems:[{id:'three',note:'Still blue'}],summary:'2 work, 1 problem'})
+  assert.equal((await s.api(`changes/${row.id}/answer`,{file,surface:'card-1',works:[],problems:[],summary:'x'})).status,400)
+  assert.equal((await fetch(s.base+`/api/v1/changes/${row.id}/answer`,{method:'POST'})).status,401)
+  assert.equal((await send()).status,200);assert.equal((await send()).status,409)
+  const entry=await wait('receipt',async()=>readFileSync(file,'utf8').split('\n').filter(Boolean).map(l=>JSON.parse(l)).find(e=>e.type==='custom_message'))
+  assert.equal(entry.customType,'a2ui.action');assert.equal(entry.details.summary,'2 work, 1 problem')
+  assert.deepEqual(entry.details.context,{release:'Build 9',works:['one','two'],problems:[{id:'three',note:'Still blue'}],waiting:[]})
+  await wait('its turn',async()=>JSON.stringify(s.requests.at(-1)).includes('signoff.submit'))
+  assert.equal((await s.api('changes')).json.needs,0)
 })

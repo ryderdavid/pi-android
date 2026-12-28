@@ -11,8 +11,8 @@ import {idOf} from './build-work.ts'
 import type {BuildWatch} from './build-watch.ts'
 
 export type Request={key:string,file:string,text:string,check?:string,advice?:string,surface?:string,release?:string}
-type Entry=Change&{chats:SpecChat[],requests:Request[],checks:string[],ready?:string,build?:string,order?:number,queue?:string}
-const row=(change:Change):Entry=>({...change,chats:[],requests:[],checks:[]})
+type Entry=Change&{chats:SpecChat[],requests:Request[],/** Answered, and its chat has not dealt with it yet. */ sent:Request[],checks:string[],ready?:string,build?:string,order?:number,queue?:string}
+const row=(change:Change):Entry=>({...change,chats:[],requests:[],sent:[],checks:[]})
 const stages=['closed','installed','built','main','work','planned']
 export function status(c:Change,checks:string[],current:Receipt[]){
   const ok=c.events.filter(e=>!e.failed), events=ok.filter(e=>e.target!=='none')
@@ -34,9 +34,16 @@ export function status(c:Change,checks:string[],current:Receipt[]){
 }
 
 type Host={dir:string,roots:string[],repos:()=>Promise<Repo[]>,attention:()=>Promise<AttentionItem[]>,watch:Pick<BuildWatch,'ready'|'items'>,
-  refreshBuilds?:()=>Promise<void>,index?:typeof indexRepo}
+  refreshBuilds?:()=>Promise<void>,
+  /** Puts the owner's answer to a card into its chat. Throws when that is not possible now. */
+  answer?:(chat:{id:string,sessionFile:string,workspaceId:string},action:object)=>Promise<void>,
+  index?:typeof indexRepo}
 const idOfFile=(file:string)=>chatId(file)??file
 const unique=<T>(items:T[])=>[...new Set(items)]
+/** Names this very state of a checklist: what is answered leaves it, and a new card has another surface. */
+const checkKey=(file:string,check:{surface?:string,items:{id:string,state:string}[]})=>[idOfFile(file),check.surface,...check.items.filter(i=>i.state==='waiting').map(i=>i.id)].join(' ')
+/** A busy chat takes the answer when its turn ends. After this long it is asked for again. */
+const SENT_MS=30*60_000
 function attach(c:Entry,chat:SpecChat){
   if(!c.chats.some(o=>idOfFile(o.file)===idOfFile(chat.file)))c.chats.push(chat)
 }
@@ -48,7 +55,7 @@ async function sources(host:Host,repos:Repo[]){
 }
 type Sources=Awaited<ReturnType<typeof sources>>
 /** Join by stable project and work, never by the chat's title. */
-function connect(host:Host,repos:Repo[],entries:Entry[],data:Sources){
+function connect(host:Host,repos:Repo[],entries:Entry[],data:Sources,sent:Map<string,number>=new Map()){
   const {chats,attention,byFile,links,line}=data
   for(const repo of repos){
     const rows=entries.filter(c=>c.project===repo.name),plans=rows.map(c=>c.plan)
@@ -69,7 +76,8 @@ function connect(host:Host,repos:Repo[],entries:Entry[],data:Sources){
         attach(c,found??{workspaceId:p.workspaceId,file:p.file,cwd:'',activeAt:link.at,workedAt:link.at,name:link.title,firstMessage:null})
       }
     }
-    for(const {chat,work,check,started} of chats){
+    for(const {chat,work,check,answered,started} of chats){
+      const gone=check&&(answered||Date.now()-(sent.get(checkKey(chat.file,check))??0)<SENT_MS)
       if(!repo.folders.has(chat.cwd))continue
       const names=[...work(plans)].sort((a,b)=>b[1]-a[1])
       for(const [name,at] of names){
@@ -83,7 +91,7 @@ function connect(host:Host,repos:Repo[],entries:Entry[],data:Sources){
         attach(c,chat)
         const items=matched.length?matched:check.items
         c.checks.push(check.status==='open'&&items.some(i=>i.state==='problem')?'problem':check.status)
-        if(check.status==='open')for(const i of items)if(i.state==='waiting')c.requests.push({key:key(chat.file,check.surface??String(started),i.id),file:chat.file,text:i.label,advice:i.try,check:i.id,surface:check.surface,release:check.title})
+        if(check.status==='open')for(const i of items)if(i.state==='waiting')(gone?c.sent:c.requests).push({key:key(chat.file,check.surface??String(started),i.id),file:chat.file,text:i.label,advice:i.try,check:i.id,surface:check.surface,release:check.title})
       }
       const ask=attention.find(a=>a.id===chatId(chat.file)&&(a.kind==='question'||a.kind==='answer'&&!a.hold))
       const owner=names.length?byName(names[0][0],names[0][1]):rows.filter(c=>c.chats.some(h=>h.file===chat.file))
@@ -131,6 +139,11 @@ async function pool<T>(items:T[],limit:number,run:(item:T)=>Promise<void>){
   }))
 }
 
+const mark=z.string().min(1).max(80)
+const answer=z.object({file:z.string().min(1).max(4096),surface:z.string().min(1).max(256),works:z.array(mark).max(40),
+  problems:z.array(z.object({id:mark,note:z.string().max(500)}).strict()).max(40),summary:z.string().min(1).max(160)}).strict().refine(a=>a.works.length+a.problems.length>0)
+type Answer=z.infer<typeof answer>
+
 export class ChangeIndex {
   private host:Host
   private pending?:Promise<void>
@@ -146,6 +159,7 @@ export class ChangeIndex {
   private cache=new Map<string,{next:number,stamp:string,rows:Change[],folders:Map<string,string>}>()
   private sourcesFailed=false
   private visible=new Map<string,Entry[]>()
+  private sent=new Map<string,number>()
   constructor(host:Host){this.host=host}
 
   // Build 125 discards the whole page when loading is true. Only the absence
@@ -175,7 +189,7 @@ export class ChangeIndex {
   }
   private show(repo:Repo,rows:Change[]){
     const entries=rows.map(row)
-    if(this.data)connect(this.host,[repo],entries,this.data)
+    if(this.data)connect(this.host,[repo],entries,this.data,this.sent)
     else for(const c of entries)c.partial=true
     this.visible.set(repo.path,entries)
   }
@@ -290,9 +304,31 @@ export class ChangeIndex {
   }
   detail(id:string,offset=0){
     const c=this.entries.find(c=>c.id===id);if(!c)return
-    return {...this.summary(c),docs:c.docs,issues:c.issues.map(i=>({id:i.id,title:i.title,status:i.status})),requests:c.requests,
+    return {...this.summary(c),docs:c.docs,issues:c.issues.map(i=>({id:i.id,title:i.title,status:i.status})),requests:c.requests,sent:c.sent,
       planned:c.planned,landed:c.landed,archived:c.archived,commit:c.commit,events:c.events.map(({label,at,target,failed,commit})=>({label,at,target,failed,commit})),
       chats:c.chats.sort((a,b)=>Number(c.requests.some(r=>r.file===b.file))-Number(c.requests.some(r=>r.file===a.file))||b.workedAt-a.workedAt).slice(offset,offset+40),chatCount:c.chats.length}
+  }
+  /** Sends the owner's answer to the chat that asked (openspec answer-checks-in-changes D1, D2). Null: there is no such change. */
+  async answer(id:string,a:Answer):Promise<boolean|null>{
+    const c=this.entries.find(c=>c.id===id)
+    if(!c||!this.host.answer)return null
+    const asked=new Set(c.requests.filter(r=>r.file===a.file&&r.surface===a.surface).map(r=>r.check))
+    // What the index shows may be seconds old.
+    const found=(await changeConversations(this.host.roots,new Map(this.repos.flatMap(r=>[...r.folders])))).find(x=>x.chat.file===a.file)
+    const check=found?.check, given=[...a.works,...a.problems.map(p=>p.id)]
+    const waiting=new Set(check?.status==='open'&&check.surface===a.surface&&!found?.answered?check.items.filter(i=>i.state==='waiting').map(i=>i.id):[])
+    const key=check?checkKey(a.file,check):''
+    const ok=new Set(given).size===given.length&&given.every(i=>waiting.has(i)&&asked.has(i))&&Date.now()-(this.sent.get(key)??0)>=SENT_MS
+    if(ok){
+      this.sent.set(key,Date.now())
+      const context={release:check!.title,works:a.works,problems:a.problems,waiting:[...waiting].filter(i=>!given.includes(i))}
+      try { await this.host.answer({id:idOfFile(a.file),sessionFile:a.file,workspaceId:found!.chat.workspaceId},{name:'signoff.submit',surfaceId:a.surface,sourceComponentId:'root',context,summary:a.summary}) }
+      catch(e){ this.sent.delete(key); throw e }
+    }
+    for(const [k,at] of this.sent)if(Date.now()-at>=SENT_MS)this.sent.delete(k)
+    await this.linking?.catch(()=>{})
+    await this.relink().catch(()=>{})
+    return ok
   }
   async doc(id:string,name:string){
     const c=this.entries.find(c=>c.id===id)
@@ -307,5 +343,11 @@ export function registerChanges(app:FastifyInstance,host:Host){
     const {id}=z.object({id:z.string().regex(/^[a-f0-9]{24}$/)}).parse(req.params)
     const {doc,offset}=z.object({doc:z.string().max(160).optional(),offset:z.coerce.number().int().nonnegative().default(0)}).parse(req.query)
     return (doc?await index.doc(id,doc):index.detail(id,offset))??res.code(404).send({})
+  })
+  app.post('/api/v1/changes/:id/answer',async(req,res)=>{
+    const {id}=z.object({id:z.string().regex(/^[a-f0-9]{24}$/)}).parse(req.params)
+    const ok=await index.answer(id,answer.parse(req.body))
+    // 410, not 404: that is what a Mac without this route says.
+    return ok?{}:res.code(ok===null?410:409).send({})
   })
 }

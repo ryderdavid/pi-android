@@ -312,24 +312,29 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     },
     busy:async()=>new Set([...[...sessions.values()].filter(s=>!s.closed&&s.running).map(s=>s.sessionFile),
       ...((previous?await previous.list():null)??[]).filter(s=>s.running).map(s=>s.sessionFile)].map(f=>chatId(f)).filter(id=>id!==undefined)),
-    send:async(chat,message)=>{
-      const has=(s:{sessionFile?:string|null})=>chatId(s.sessionFile)===chat.id
-      let session=[...sessions.values()].find(s=>!s.closed&&has(s))
-      if(!session){
-        const older=((previous?await previous.list():null)??[]).find(has)
-        if(older){ await previous!.call('/api/v1/sessions/'+encodeURIComponent(older.sessionId)+'/tell','POST',{message}); return }
-        const cwd=await workspace(config,chat.workspaceId), file=await sessionFileFor(chat.workspaceId,cwd,chat.sessionFile)
-        session=start(chat.workspaceId,cwd)
-        sessions.set(session.id,session)
-        try { await session.openFile(file) } catch(e){ session.stop(); sessions.delete(session.id); throw e }
-      }
-      await tellChat(session,message)
-    },
+    send:(chat,message)=>intoChat(chat,{message}),
   })
+  /** What the daemon puts into a chat: a message, or the owner's answer to one of its cards. */
+  type Into={message:string}|{action:object}
+  const intoChat=async(chat:{id:string,sessionFile:string,workspaceId:string},what:Into)=>{
+    const has=(s:{sessionFile?:string|null})=>chatId(s.sessionFile)===chat.id
+    let session=[...sessions.values()].find(s=>!s.closed&&has(s))
+    if(!session){
+      const older=((previous?await previous.list():null)??[]).find(has)
+      if(older){ await previous!.call('/api/v1/sessions/'+encodeURIComponent(older.sessionId)+'/tell','POST',what); return }
+      const cwd=await workspace(config,chat.workspaceId), file=await sessionFileFor(chat.workspaceId,cwd,chat.sessionFile)
+      session=start(chat.workspaceId,cwd)
+      sessions.set(session.id,session)
+      try { await session.openFile(file) } catch(e){ session.stop(); sessions.delete(session.id); throw e }
+    }
+    await tellChat(session,what)
+  }
   /** A message from the daemon into a chat. One that is moving to the next daemon cannot take it now. */
-  const tellChat=async(session:Session,message:string)=>{
+  const tellChat=async(session:Session,what:Into)=>{
     if(session.frozen)throw fail(409)
-    await session.request('chat.send',{message,...(session.running?{behavior:'followUp'}:{})},20_000)
+    // The host itself lets an answer wait for the end of a turn.
+    if('action' in what)await session.request('a2ui.action',what.action,20_000)
+    else await session.request('chat.send',{message:what.message,...(session.running?{behavior:'followUp'}:{})},20_000)
   }
   /** The workspace a chat's folder belongs to now. */
   const workspaceOf=async(cwd:unknown)=>{
@@ -340,12 +345,12 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   }
   // For the next daemon, while this one still has the chat.
   app.post('/api/v1/sessions/:id/tell',async req=>{
-    const {id}=idSchema.parse(req.params), {message}=z.object({message:z.string().min(1).max(8000)}).strict().parse(req.body)
+    const {id}=idSchema.parse(req.params), what=z.union([z.object({message:z.string().min(1).max(8000)}).strict(),z.object({action:z.record(z.string(),z.unknown())}).strict()]).parse(req.body)
     if(!req.headers[FROM_DAEMON])throw fail(404)
-    await tellChat(requireSession(id),message)
+    await tellChat(requireSession(id),what)
     return {}
   })
-  registerChanges(app,{dir:config.agentDir,roots:chatRoots,watch:buildLine,attention:attentionItems,
+  registerChanges(app,{dir:config.agentDir,roots:chatRoots,answer:(chat,action)=>intoChat(chat,{action}),watch:buildLine,attention:attentionItems,
     refreshBuilds:async()=>{if(await buildLine.refresh())void tell()},repos:async()=>{
     const prepared=await preparedProjects(config)
     return (await repositories()).map(r=>{

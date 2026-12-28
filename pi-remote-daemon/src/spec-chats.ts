@@ -17,7 +17,7 @@ type Work={changes:string[],issues:string[],
   /** Issues it claimed. [unnamed]: it claimed some through a variable, so only the output names them. */
   claimed?:string[],unnamed?:boolean}
 export type Checklist={title:string,status:string,surface?:string,projects:{dir:string,change?:string}[],items:{id:string,label:string,try?:string,issues:string[],state:string}[]}
-type Known={leaf?:string,parents?:Map<string,string|null>,checks?:Map<string,Checklist>,offset:number,cwd:string|null,startedAt:number,held:Map<string,number>,name:string|null,firstMessage:string|null,
+type Known={leaf?:string,parents?:Map<string,string|null>,checks?:Map<string,Checklist>,/** Answers by the entry they are in: the surface they are for. */ answers?:Map<string,string>,offset:number,cwd:string|null,startedAt:number,held:Map<string,number>,name:string|null,firstMessage:string|null,
   changes:Map<string,number>,/** How often it worked on each change. */ times:Map<string,number>,claims:Map<string,{ids:string[],at:number}>,pending:Map<string,Work&{at:number}>}
 
 const PER_CHANGE=8
@@ -68,7 +68,7 @@ function take(k:Known,text:string){
   // the data (and never parse a whole streaming message just for its parent).
   if(k.checks||text.includes('"sign-off"')){
     const edge=/^\{\s*"type"\s*:\s*"\w+"\s*,\s*"id"\s*:\s*"([^"]+)"\s*,\s*"parentId"\s*:\s*(?:"([^"]+)"|null)/.exec(text.slice(0,512))
-    const custom=text.includes('"customType"')&&text.includes('"sign-off"')
+    const custom=text.includes('"customType"')&&(text.includes('"sign-off"')||text.includes('"signoff.submit"'))
     const e=custom||!edge?JSON.parse(text):undefined
     const id=e?.id??edge?.[1]
     if(typeof id==='string'){
@@ -77,6 +77,9 @@ function take(k:Known,text:string){
       const data=e?.data
       if(e?.type==='custom'&&e.customType==='sign-off'&&Array.isArray(data?.items)&&Array.isArray(data?.projects))
         (k.checks??=new Map()).set(id,data)
+      // The owner's answer to a checklist, until the package has dealt with it (openspec answer-checks-in-changes D4).
+      const answer=(e?.type==='custom_message'?e:e?.message)?.details
+      if(answer?.name==='signoff.submit'&&typeof answer.surfaceId==='string')(k.answers??=new Map()).set(id,answer.surfaceId)
     }
   }
   // Most lines are text and output. Only the few that can matter are parsed.
@@ -220,17 +223,18 @@ export function specChats(roots:string[],folders:Map<string,string>,plan:{change
 /** No bench open-task filter or eight-chat cap here. Read the files once across projects. */
 export function changeConversations(roots:string[],folders:Map<string,string>){
   return queued(async()=> (await readChats(roots,folders)).map(({k,file,activeAt})=>{
-    let check:Checklist|undefined
+    let check:Checklist|undefined, answered:string|undefined
     if(k.checks){
       const seen=new Set<string>()
       for(let id=k.leaf;id&&!seen.has(id);id=k.parents?.get(id)??undefined){
         seen.add(id)
         check=k.checks.get(id)
         if(check)break
+        answered??=k.answers?.get(id)
       }
     }
     const chat:SpecChat={file,activeAt,workedAt:activeAt,name:k.name,firstMessage:k.firstMessage,cwd:k.cwd!,workspaceId:folders.get(k.cwd!)!}
-    return {chat,check,started:k.startedAt,work:(changes:PlanChange[])=>workedOn(k,ownerIn(changes))}
+    return {chat,check,answered:!!check&&answered!==undefined&&answered===check.surface,started:k.startedAt,work:(changes:PlanChange[])=>workedOn(k,ownerIn(changes))}
   }))
 }
 
