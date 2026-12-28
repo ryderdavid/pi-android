@@ -1,0 +1,77 @@
+## ADDED Requirements
+
+### Requirement: Elements without a release
+The assistant SHALL be able to define a native card from the building blocks of the installed app, show it in the same chat, and use it again later, without a new version of the app.
+
+#### Scenario: First use
+- **WHEN** the assistant defines an element that passes the checks and shows it with data
+- **THEN** the card is drawn natively in the chat and the element is in the collection
+
+#### Scenario: A week
+- **WHEN** the assistant shows WeekAgenda with seven days of which two were not read
+- **THEN** the next event stands on top, a tap on a day shows only that day, a tap on an event opens it, and the two days are marked as not read and never as free
+
+#### Scenario: A missing block
+- **WHEN** a definition uses a block that the app does not have
+- **THEN** nothing is stored and the answer names the missing block
+
+### Requirement: A definition is data within limits
+A definition MUST NOT run code, reach the network or read anything but the data of its card. Its size, depth and repetition MUST be limited. The package and the app MUST each enforce this.
+
+#### Scenario: Refused definitions
+- **WHEN** a definition contains a script, an address, an agent function, a built-in name, a field for a secret, a built-in approval card or more parts than allowed
+- **THEN** the package does not store it, and the app does not draw it if it arrives anyway
+
+#### Scenario: Words from outside
+- **WHEN** a text in a definition stands word for word in a result of a mail or web tool
+- **THEN** the definition is refused with the advice to put it into the data
+
+### Requirement: Elements give no permission
+An action of an element SHALL reach the assistant as a message and MUST NOT count as an approval, a payment, a login or a sent message.
+
+#### Scenario: A button that sounds like consent
+- **WHEN** an element's button is tapped and the assistant then wants to send something
+- **THEN** the owner is asked in the same way as without the element
+
+### Requirement: Readable when it fails
+A card that cannot be drawn SHALL show its title and its data as plain rows and MUST NOT leave a gap or stop the chat.
+
+#### Scenario: Broken element
+- **WHEN** a card has a broken definition or one that is too large
+- **THEN** its data is readable in its place and the rest of the chat works
+
+### Requirement: Versions
+Every change SHALL make a new version that can be undone. A card in the chat MUST keep the version it was made with.
+
+#### Scenario: Smaller days
+- **WHEN** the owner asks for smaller days
+- **THEN** a new version is shown in the reply and the earlier card looks as before
+
+#### Scenario: Undo
+- **WHEN** the owner undoes the change in words or on the phone
+- **THEN** the next card uses the earlier version, and both versions can still be read
+
+### Requirement: The owner's style
+What the owner says about cards in general SHALL be kept as short lines with his words, which he can read, correct, remove and undo. Nothing MUST be learned from taps alone.
+
+#### Scenario: A line without his words
+- **WHEN** the assistant wants to keep a line and quotes something the owner did not write
+- **THEN** the line is refused
+
+#### Scenario: Applied
+- **WHEN** a new element is made after a line was kept
+- **THEN** the assistant was given that line before it could define the element
+
+### Requirement: The assistant can look first
+The assistant SHALL be able to get a picture of an element with its sample data, drawn by the owner's app, before showing it.
+
+#### Scenario: No phone
+- **WHEN** the assistant's chat is not open on the phone
+- **THEN** the tool says that there is no picture and gives only the checks that need none
+
+### Requirement: Usable by everyone, on every screen
+Everything that can be tapped in an element SHALL be at least 48 dp in each direction and have a label for the screen reader. Elements MUST follow the theme, the text size and both widths of a folding phone.
+
+#### Scenario: Large text on the narrow screen
+- **WHEN** WeekAgenda is drawn at the largest text size on the narrow screen
+- **THEN** no word is cut without an ellipsis and every day can be tapped
