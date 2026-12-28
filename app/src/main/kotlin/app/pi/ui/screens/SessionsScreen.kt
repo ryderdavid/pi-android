@@ -141,6 +141,9 @@ import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.StateTone
 import app.pi.ui.theme.piStagger
 import app.pi.ui.tree.SessionTreeView
+import app.pi.studio.feed.FeedFollowsSheet
+import app.pi.studio.feed.FeedPage
+import app.pi.studio.feed.FeedStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -172,11 +175,14 @@ private fun PiSessionViewModel.UiState.toSessionsOverlaySlice(): SessionsOverlay
 /** 覆盖层里的两个视图，嵌入顶栏分段控件直接切换。 */
 enum class SessionsView {
     List,
+    /** News and updates of the assistant (openspec add-feed). Only offered where there is one. */
+    Feed,
     Tree;
 
     val label: String
         get() = when (this) {
             List -> tr("会话", "Sessions")
+            Feed -> tr("信息流", "Feed")
             Tree -> tr("会话树", "Tree")
         }
 }
@@ -202,6 +208,7 @@ fun SessionsScreen(
     initialView: SessionsView = SessionsView.List,
 ) {
     val list by session.sessionList.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val hostView = LocalView.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     // 仅订阅会话列表/会话树所需字段，避免后台流式生成逐 token 触发整张覆盖层重组。
@@ -227,7 +234,11 @@ fun SessionsScreen(
     var treeJumpCurrentTick by remember { mutableIntStateOf(0) }
     var currentProjectOnly by rememberSaveable { mutableStateOf(false) }
 
-    val view = SessionsView.entries.getOrNull(viewIndex) ?: SessionsView.List
+    val feedOffered = FeedStore.offered
+    val views = remember(feedOffered) { SessionsView.entries.filter { it != SessionsView.Feed || feedOffered } }
+    val view = SessionsView.entries.getOrNull(viewIndex)?.takeIf { it in views } ?: SessionsView.List
+    var feedScrolled by remember { mutableStateOf(false) }
+    var feedTuning by remember { mutableStateOf(false) }
     LaunchedEffect(initialView) { viewIndex = initialView.ordinal }
 
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -239,6 +250,8 @@ fun SessionsScreen(
     androidx.compose.runtime.DisposableEffect(session) {
         onDispose { session.cancelSessionListLoad() }
     }
+    // For the dot, each time the drawer is opened.
+    LaunchedEffect(feedOffered) { if (feedOffered) FeedStore.load(context) }
     LaunchedEffect(view, sessionSlice.sessionFile) {
         if (view == SessionsView.Tree) session.refreshTree()
     }
@@ -259,7 +272,6 @@ fun SessionsScreen(
         }
     }
 
-    val context = LocalContext.current
     val labelsKey = Triple(sessionSlice.workspaceGuestPath, uniqueRows.size, uniqueRows.firstOrNull()?.file?.name)
     val workspaceLabels by produceState(emptyMap<String, String>(), labelsKey) {
         value = withContext(Dispatchers.IO) { WorkspaceStore.labels(context) }
@@ -461,6 +473,7 @@ fun SessionsScreen(
     }
     var treeScrolled by remember { mutableStateOf(false) }
 
+    if (feedTuning) FeedStore.state?.let { FeedFollowsSheet(it) { feedTuning = false } }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -513,20 +526,25 @@ fun SessionsScreen(
             )
         } else PiTopBar(
             onBack = onBack,
-            scrolled = if (view == SessionsView.List) listScrolled else treeScrolled,
+            scrolled = when (view) { SessionsView.List -> listScrolled; SessionsView.Feed -> feedScrolled; SessionsView.Tree -> treeScrolled },
             titleContent = {
                 PiSeg(
-                    options = SessionsView.entries.map { it.label },
-                    selectedIndex = view.ordinal,
+                    options = views.map { it.label },
+                    selectedIndex = views.indexOf(view),
+                    dotIndices = if (feedOffered && view != SessionsView.Feed && FeedStore.fresh) setOf(views.indexOf(SessionsView.Feed)) else emptySet(),
                     onSelect = { index ->
-                        val item = SessionsView.entries[index]
+                        val item = views[index]
                         viewIndex = item.ordinal
                         if (item == SessionsView.Tree) session.refreshTree()
                     },
                 )
             },
             actions = {
-                Box {
+                if (view == SessionsView.Feed) PiTopBarIcon(
+                    onClick = { feedTuning = true },
+                    contentDescription = tr("关注的内容", "What it follows"),
+                    icon = PiIcons.Tune,
+                ) else Box {
                     PiTopBarIcon(
                         onClick = { menuOpen = true },
                         contentDescription = tr("更多", "More"),
@@ -591,7 +609,7 @@ fun SessionsScreen(
                         icon = PiIcons.Search,
                         highlighted = treeSearchOpen,
                     )
-                } else {
+                } else if (view == SessionsView.List) {
                     SessionsBarControls(options, countText, onSearch = { searchOpen = true }, onNewSession = {
                         PiTactile.click(hostView)
                         keyboard?.hide()
@@ -605,7 +623,7 @@ fun SessionsScreen(
             targetState = view,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             transitionSpec = {
-                val toTree = targetState == SessionsView.Tree
+                val toTree = targetState.ordinal > initialState.ordinal
                 val slideSpec = spring<IntOffset>(
                     dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMediumLow,
@@ -620,7 +638,19 @@ fun SessionsScreen(
             },
             label = "sessions-view-switch",
         ) { activeView ->
-            if (activeView == SessionsView.Tree) {
+            if (activeView == SessionsView.Feed) {
+                fun rowOf(id: String) = uniqueRows.firstOrNull { it.file.name.contains(id) }
+                FeedPage(
+                    bottomInset = contentPadding.calculateBottomPadding(),
+                    onOpenAgent = onOpenAgent,
+                    canOpen = { rowOf(it) != null },
+                    onOpenSession = { id ->
+                        rowOf(id)?.let { row -> openSummary(row, activeFile == row.file.name, WorkspaceChoice.canonicalSessionCwd(row.cwd) in currentCwds) }
+                    },
+                    onScrolled = { feedScrolled = it },
+                    onTune = { feedTuning = true },
+                )
+            } else if (activeView == SessionsView.Tree) {
                 SessionTreeView(
                     roots = sessionSlice.tree?.tree.orEmpty(),
                     leafId = sessionSlice.tree?.leafId,
