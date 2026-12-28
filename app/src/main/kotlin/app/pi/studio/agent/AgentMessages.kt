@@ -185,7 +185,7 @@ private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock
     ) {
         Text(block.title, Modifier.semantics { heading() }, style = PiType.sectionTitle, color = MaterialTheme.colorScheme.onSurface)
         // One column for the labels, as wide as the longest needs at the owner's text size.
-        val labels = (block.facts.maxOfOrNull { it.label.length } ?: 0).let { (it * 8).coerceIn(20, 110).dp * LocalDensity.current.fontScale }
+        val labels = (block.facts.maxOfOrNull { it.label.length } ?: 0).let { (it * 8).coerceIn(44, 110).dp * LocalDensity.current.fontScale }
         if (block.facts.isNotEmpty()) SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             for (fact in block.facts) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(fact.label, Modifier.width(labels), style = PiType.body, color = palette.muted)

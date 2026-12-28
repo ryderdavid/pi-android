@@ -24,10 +24,10 @@ async function self(t:any,answer:'allow'|'deny'|null='allow'){
 
 test('one line changes after a yes to exactly that difference, and undo restores the file byte for byte',async t=>{
   const s=await self(t), r=await s.brief()
-  assert.equal(s.asked[0].body,'- - Be brief.\n+ - Be very brief.'); assert.equal(s.asked[0].standing,undefined)
+  assert.equal(s.asked[0].body,'Removed: - Be brief.\nAdded: - Be very brief.'); assert.equal(s.asked[0].standing,undefined)
   assert.equal(s.file(),RULES.replace('Be brief','Be very brief'))
   assert.match(r.text,/takes effect after this reply/); s.it.started(); assert.match((await s.call('history')).text,/Shorter \(in use\)/)
-  const u=await s.call('undo',{id:r.id}); assert.equal(s.asked[1].body,'- - Be very brief.\n+ - Be brief.'); assert.ok(u.id)
+  const u=await s.call('undo',{id:r.id}); assert.equal(s.asked[1].body,'Removed: - Be very brief.\nAdded: - Be brief.'); assert.ok(u.id)
   assert.equal(s.file(),RULES)
 })
 test('a no, no answer, and a file that changed meanwhile change nothing',async t=>{
@@ -54,7 +54,7 @@ test('a line about asking may change, and the card says what stays',async t=>{
 test('settings, the model with them, and one undo after a later change',async t=>{
   const s=await self(t), before=s.file('settings.json')
   const a=await s.call('propose',{target:'settings',why:'Think more',set:{defaultThinkingLevel:'high',model:'lab/persona'}})
-  assert.match(s.asked[0].body,/- defaultThinkingLevel: not set\n\+ defaultThinkingLevel: "high"\n- model: "lab\/s"\n\+ model: "lab\/persona"/)
+  assert.match(s.asked[0].body,/defaultThinkingLevel: not set → "high"\nmodel: "lab\/s" → "lab\/persona"/)
   assert.deepEqual(JSON.parse(s.file('assistant/model.json')),{provider:'lab',id:'persona'}); assert.deepEqual(JSON.parse(s.file('settings.json')).packages,['/a'])
   const b=await s.call('propose',{target:'settings',why:'Notices',set:{'notices.cacheMisses':true}})
   assert.equal(b.error,undefined)
@@ -75,7 +75,7 @@ test('after two failed starts what he had is back, also after several changes',a
   s.it.stumbled('again'); assert.equal(s.told.length,1); assert.match((await s.call('history')).text,/taken back by itself/)
 })
 test('the difference shows what is gone and new, and nothing else',()=>{
-  assert.equal(difference('a\nb\nc\nd\ne','a\nB\nc\nd\nE'),'- b\n+ B\n\n- e\n+ E'); assert.equal(difference('','x\n'),'+ x'); assert.equal(difference('a','a'),'')
+  assert.equal(difference('a\nb\nc\nd\ne','a\nB\nc\nd\nE'),'Removed: b\nAdded: B\n\nRemoved: e\nAdded: E'); assert.equal(difference('','x\n'),'Added: x'); assert.equal(difference('a','a'),'')
 })
 test('a found note opens, and nothing outside the vault does',async t=>{
   const root=await mkdtemp(join(tmpdir(),'vault-')); t.after(()=>rm(root,{recursive:true}))
@@ -109,7 +109,7 @@ test('he starts again by himself with new instructions, and undo brings the old 
   const s=await host(t); await writeFile(s.file,RULES)
   const pid=s.l.assistantPid()
   await s.propose({target:'instructions',edits:[{old:'- Be brief.',new:'- Speak like a sailor.'}]}); const card=await s.yes()
-  assert.equal(card.code,true); assert.match(card.body,/\+ - Speak like a sailor/)
+  assert.equal(card.code,true); assert.match(card.body,/Added: - Speak like a sailor/)
   await until(()=>s.index().versions[0].state==='live','live version'); assert.notEqual(s.l.assistantPid(),pid)
   await s.live(); await s.says('Hello'); await until(()=>s.l.requests.some((r:any)=>systemOf(r).includes('Speak like a sailor')),'in his prompt')
   assert.ok(JSON.stringify((await s.view()).messages).includes('Change yourself'),'the conversation goes on')

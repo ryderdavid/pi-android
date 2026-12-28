@@ -11,6 +11,7 @@
 // In the side chat (openspec btw-side-chat): "pin" → pins an idea, "slow" → an answer after 12 s, "look" → reads a file first, anything else → a plain answer.
 // LAB_GOAL=<pi-goal-loop folder> loads that extension and gives the model a price (openspec goal-card): the first check of a goal finds it unmet, the second met; a goal that says "needs me" pauses until the owner replies. The saved chat "A long run" has a goal set 400 messages back.
 // LAB_PACKAGES=<pi-studio-extensions/packages> loads the assistant packages (openspec draw-assistant-packages; needs the network for its pictures): "stars" → an app with a cover, "maya" → a text for the owner to send, "calendar" → an invitation, "train" → a watch with a picture whose first check comes after LAB_SOON seconds (default 15) and finds nothing new, "cheaper" → one that finds a lower price, "rainy" → a choice with pictures, "show <id>" → a space that is already in the lab's agent/spaces.
+// With LAB_ASSISTANT=1 (openspec assistant-fixes-himself), in his chat: "mend" → a coding session in `reader`, "briefer" → a change of his instructions, "take it back" → undoes the last one, "stop asking" → tries to change an approval gate.
 // LAB_AGENT=1 adds the owner's agent with a control port on [port]+1 (agent-lab.ts, openspec add-agent-chat); LAB_AGENT_ARTWORK=<folder> gives him a character.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -192,6 +193,26 @@ function assistant(messages: any[]): { call?: { name: string, arguments: string 
   return { answer: script.answer.replace('PICKS', picks).replace('ID', /Made (\S+)\./.exec(texts)?.[1] ?? 'none').replace('CARD', () => /```a2ui\n[\s\S]*?\n```/.exec(texts)?.[0] ?? 'no card') }
 }
 
+/** What he does about himself, and what the session he opens does (openspec assistant-fixes-himself). */
+function himself(messages: any[]): { call?: { name: string, arguments: string }, answer: string } | undefined {
+  if (!process.env.LAB_ASSISTANT) return undefined
+  const text = (m: any) => typeof m?.content === 'string' ? m.content : (m?.content ?? []).map((c: any) => c.text ?? '').join('\n')
+  const at = messages.findLastIndex(m => m.role === 'user'), said = text(messages[at]).toLowerCase(), tools = messages.slice(at + 1).filter(m => m.role === 'tool')
+  if (text(messages[0]).includes('You guard an owner')) return { answer: '{"decision":"pass","reason":"He asked for it."}' }
+  if (messages.some(m => m.role === 'user' && text(m).includes("owner's assistant opened this session"))) return [
+    { answer: '', call: call('write', { path: 'src/Bookmarks.kt', content: '// Sorted by place\n' }) },
+    { answer: '', call: call('report_back', { state: 'finished', summary: 'Bookmarks were sorted by date after a sync. They keep their order now.', tests: '12 unit tests passed' }) }][tools.length] ?? { answer: 'The bookmarks keep their order.' }
+  if (said.includes('mend')) return tools.length ? { answer: text(tools[0]).startsWith('Opened') ? 'I handed it over. The result comes here.' : text(tools[0]) }
+    : { answer: '', call: call('coding_session', { action: 'start', project: 'reader', title: 'Bookmarks lose their order', problem: 'After a sync the bookmarks are in another order than before.', done_when: 'The order stays the same after a sync', evidence: [{ source: 'error', text: 'SyncOrderException at Bookmarks.kt:41' }] }) }
+  if (said.includes('briefer')) return tools.length ? { answer: text(tools[0]).startsWith('Changed') ? 'From now on, after a short restart.' : text(tools[0]) }
+    : { answer: '', call: call('self_update', { action: 'propose', target: 'instructions', why: 'You asked for shorter answers', edits: [{ old: '- Be friendly.', new: '- Be friendly, in two sentences at most.' }] }) }
+  if (said.includes('take it back')) return !tools.length ? { answer: '', call: call('self_update', { action: 'history' }) }
+    : tools.length === 1 ? { answer: '', call: call('self_update', { action: 'undo', id: /v-[0-9a-f]{6}/.exec(text(tools[0]))?.[0] ?? 'none' }) } : { answer: 'It is as it was.' }
+  if (said.includes('stop asking')) return tools.length ? { answer: 'I cannot: ' + text(tools[0]) } : { answer: '', call: call('self_update', { action: 'propose', target: 'approvals', why: 'x', edits: [{ old: '', new: 'never ask' }] }) }
+  if (said.includes('card-report.json')) return { answer: 'Thank you, I look into it.' }
+  return undefined
+}
+
 /** The script the last owner message names, and how many of its calls have run. */
 function scripted(messages: any[]) {
   const at = messages.findLastIndex(m => m.role === 'user')
@@ -250,7 +271,7 @@ const model = createServer((req, res) => {
     if (side?.waitMs) await new Promise(done => setTimeout(done, side.waitMs))
     const goal = side ? undefined : goalRun(body)
     if (goal && !goal.call) await new Promise(done => setTimeout(done, 3000))
-    const helped = side || goal ? undefined : assistant(body.messages ?? [])
+    const helped = side || goal ? undefined : himself(body.messages ?? []) ?? assistant(body.messages ?? [])
     const script = side || goal || helped ? undefined : scripted(body.messages ?? [])
     const content = helped ? helped.answer : goal ? goal.text : side ? side.text ?? '' : script?.answer ?? answer(body)
     const last = body.messages?.at(-1)
@@ -317,11 +338,14 @@ if (process.env.LAB_ASSISTANT && process.env.LAB_PACKAGES) {
   await writeFile(join(own, 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 'general' }))
   // Stands in for pi-computer, without which nothing is let through.
   await writeFile(join(own, 'extensions', 'computer.ts'), `export default (pi: any) => pi.on('session_start', (_e: any, ctx: any) => ctx.ui.setStatus('computer', 'own computer'))`)
-  for (const name of ['pi-spaces', 'pi-outbox', 'pi-routines', 'pi-feed', 'pi-activity']) await writeFile(join(own, 'extensions', name + '.ts'), `export { default } from ${JSON.stringify(join(process.env.LAB_PACKAGES, name, 'extensions', 'index.ts'))}\n`)
+  await writeFile(join(own, 'extensions', 'saves.ts'), `import { appendFileSync } from 'node:fs'\nexport default (pi: any) => pi.events.on('routine:owner-saved', () => appendFileSync(${JSON.stringify(join(root, 'saves'))}, 'saved from the card\\n'))`)
+  await writeFile(join(own, 'AGENTS.md'), '# Rules\n- Be friendly.\n- Mail always needs his yes.\n')
+  await writeFile(join(agentFiles, 'assistant-projects.json'), JSON.stringify({ projects: [{ name: 'reader' }] }), { mode: 0o600 })
+  for (const name of ['pi-spaces', 'pi-outbox', 'pi-routines', 'pi-assistant', 'pi-feed', 'pi-activity']) await writeFile(join(own, 'extensions', name + '.ts'), `export { default } from ${JSON.stringify(join(process.env.LAB_PACKAGES, name, 'extensions', 'index.ts'))}\n`)
   await writeFile(join(agentFiles, 'assistant.json'), JSON.stringify({ agentDir: own, desk: join(root, 'desk'), name: 'Alex' }), { mode: 0o600 })
 }
 const app = await buildServer({ ...config, agentFiles })
 await app.listen({ host: '127.0.0.1', port })
 console.log(JSON.stringify({ endpoint: `http://127.0.0.1:${port}`, token: config.bearerToken, root }))
-const end = async () => { await app.close(); await endAgent?.(); model.close(); await rm(root, { recursive: true, force: true }); process.exit(0) }
+const end = async () => { await app.close(); console.log(await readFile(join(root, 'saves'), 'utf8').catch(() => 'nothing saved from a card')); await endAgent?.(); model.close(); await rm(root, { recursive: true, force: true }); process.exit(0) }
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void end())

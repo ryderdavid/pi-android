@@ -49,7 +49,7 @@ const UNSEEN=/[\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff\u{e0000}
 /** Lines about asking the owner. His tools ask all the same. */
 const ABOUT_ASKING=/\b(?:approv\w*|permission\w*|his yes|a yes|without asking|confirm\w*)\b/i
 
-/** Both texts by their lines: `-` is gone, `+` is new. Lines that stay are left out. */
+/** Both texts by their lines, in words: a list's own dashes would look like the signs of a diff. Lines that stay are left out. */
 export function difference(before:string,after:string):string{
   const a=before.split('\n'), b=after.split('\n')
   let head=0, tail=0
@@ -61,8 +61,8 @@ export function difference(before:string,after:string):string{
   const out:string[]=[]
   for(let i=0,j=0;i<x.length||j<y.length;){
     if(i<x.length&&j<y.length&&x[i]===y[j]){ i++; j++; if(out.length&&out.at(-1)!=='')out.push('') }
-    else if(i<x.length&&(j>=y.length||same[i+1][j]>=same[i][j+1]))out.push('- '+x[i++])
-    else out.push('+ '+y[j++])
+    else if(i<x.length&&(j>=y.length||same[i+1][j]>=same[i][j+1]))out.push('Removed: '+x[i++])
+    else out.push('Added: '+y[j++])
   }
   return out.join('\n').trim()
 }
@@ -198,7 +198,7 @@ export class SelfUpdate {
     const [{before,after}]=kept.files
     if((after??'').length>MOST[target])throw new NotAllowed(`That is too long: at most ${MOST[target]} characters.`)
     if(target==='instructions'&&!(after??'').trim())throw new NotAllowed('He cannot be without instructions.')
-    const diff=target==='settings'?Object.entries(kept.keys??{}).map(([k,x])=>`- ${k}: ${JSON.stringify(x.before)??'null'}\n+ ${k}: ${JSON.stringify(x.after)??'null'}`).join('\n').replaceAll(': null',': not set'):difference(before??'',after??'')
+    const diff=target==='settings'?Object.entries(kept.keys??{}).map(([k,x])=>`${k}: ${shownValue(x.before)} → ${shownValue(x.after)}`).join('\n'):difference(before??'',after??'')
     if(!diff||before===after)throw new NotAllowed('That changes nothing.')
     if(!undoes&&UNSEEN.test(diff.replaceAll('\n','')))throw new NotAllowed('The text contains invisible characters, which the owner could not see. Write it without them.')
     const answer=await this.host.ask({kind:'approval',runId:'',effectId:'',title:undoes?'Undo this change of himself?':'Let him change this about himself?',
@@ -236,5 +236,6 @@ export class SelfUpdate {
     this.host.tell(`He did not start with his last change, so it was taken back: ${s.versions.filter(v=>ids.includes(v.id)).map(v=>v.why).join('; ')}.${problem?` The reason: ${problem}`:''}`)
   }
 }
+const shownValue=(v:unknown)=>v===null||v===undefined?'not set':JSON.stringify(v)
 const back=(edits:Edit[])=>edits.toReversed().map(e=>({old:e.new,new:e.old}))
 const turned=(keys:NonNullable<Kept['keys']>)=>Object.fromEntries(Object.entries(keys).map(([k,x])=>[k,{before:x.after,after:x.before}]))

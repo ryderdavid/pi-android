@@ -52,7 +52,9 @@ Everything else is refused in code, with the way to a coding session: approval r
 His instructions may say anything the owner agrees to. The gates do not read them. If a change touches a line about asking the owner, the card says that the built-in questions stay.
 
 ### D9. Applying and going back
-After the yes the file is written whole, with the version before kept in `assistant/versions`. When his turn has settled, the daemon ends his process and starts it again, which reads everything afresh. If he does not get ready, the version before is put back and he starts with that; the owner is told. `undo` puts back what one change replaced, also after later ones, if those places are unchanged. It asks as well, with the difference.
+The card shows the lines in words, `Removed:` and `Added:`, because the dashes of a list look like the signs of a diff.
+
+After the yes the file is written whole, with the version before kept in `assistant/versions`. Card guidance is read for each message and needs no restart. For the rest, when his turn has settled, the daemon ends his process and starts it again, which reads everything afresh. If he does not get ready twice in a row, the version before is put back and he starts with that; the owner is told. `undo` puts back what one change replaced, also after later ones, if those places are unchanged. It asks as well, with the difference.
 
 ### D10. The routine on its card
 "Change" opens the card itself: instruction, schedule, end, with Save, Pause and Cancel. Fields are filled from `routineLoad`. Save calls `routineSave` once; until it has answered nothing else can be pressed. No message, no turn. The end is optional for a routine that looks at a source first. An older package has no `edit` in its view, and the button stays as it was.
@@ -60,10 +62,13 @@ After the yes the file is written whole, with the version before kept in `assist
 The instruction that the second check of a later run goes by is stored by `pi-assistant` when he changes a routine. A save from the card tells it with `routine:owner-saved`; the owner wrote that text himself.
 
 ### D11. Something's wrong
-A menu on every card of his chat. It asks for a few words and sends one message with the card's type, id, data and render error, at most 8 KB. It is a message of the owner; the data in it is marked as the card's and not his words.
+A menu on every card of his chat. It asks for a few words and sends one message with the card's type, id, data and render error, at most 8 KB. The card's part is a `<file>` block, which `pi-assistant` never takes for the owner's words, and his screen shows only what he wrote.
 
 ### D12. Opening a note
 `knowledge_open {ref}` reads one Markdown page of the vault, by the address that a search returned. The real path must be inside the vault and not in a hidden folder. What it returns is marked as data. The owner knows that this includes areas his selected notes leave out.
+
+### D13. Order of the release
+`pi-studio-extensions` is loaded from its checkout by the owner's coding chats, so merging there is part of the release. An app from before this shows a session as something it does not know, and offers no "Always allow" for a project. A daemon from before this has none of the tools. Neither breaks the other.
 
 ## Component inventory
 

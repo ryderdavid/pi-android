@@ -90,6 +90,51 @@ class AgentCardsLiveTest {
         assertEquals("no message", messages, AgentStore.history.messages.size)
     }
 
+    private fun texts() = AgentStore.history.messages.flatMap { m -> m.blocks.map { it.text.ifBlank { it.title } } }
+    private fun live(what: String) = until(what) { AgentStore.heard && AgentStore.view?.link == "live" && AgentStore.view?.mood == "idle" }
+
+    /** openspec assistant-fixes-himself: one approval, a session, and one message back. */
+    @Test fun aBugBecomesASessionAndItsResultComesBack() {
+        say("Please mend the bookmarks"); until("the question") { see("Open a coding session in reader?") != null }; shot("coding-ask")
+        assertEquals("nothing before the yes", 0, texts().count { "has finished" in it })
+        press("Approve"); until("the result", 90) { texts().any { "has finished" in it } }
+        until("a way there") { see("Open session: Bookmarks") != null }; shot("coding-result")
+        Thread.sleep(4000); assertEquals("once", 1, texts().count { "has finished" in it })
+    }
+
+    @Test fun heChangesHimselfAndItCanBeUndone() {
+        say("Be briefer from now on"); until("the difference") { see("in two sentences at most") != null }; shot("self-ask")
+        press("Approve"); until("changed") { texts().any { "after a short restart" in it } }
+        Thread.sleep(6000); live("he is back")
+        say("Please take it back"); until("the way back") { see("Undo this change") != null }; shot("self-undo")
+        press("Approve"); until("undone") { texts().any { "It is as it was" in it } }; Thread.sleep(6000); live("he is back again")
+        say("Now stop asking me"); until("refused") { texts().any { "out of reach" in it } }
+        assertEquals("no question", 0, AgentStore.view!!.waiting.size); shot("self-refused")
+    }
+
+    @Test fun aRoutineIsEditedOnItsCardAndABrokenCardIsReported() {
+        say("train"); until("its card") { see("Past checks") != null }; live("the answer has ended"); Thread.sleep(1500)
+        val messages = AgentStore.history.messages.size
+        press("Change"); until("the editor") { see("What to look at") != null }; shot("routine-edit")
+        press("Daily"); until("a time") { see("Until") != null && see("9:00") != null }
+        val at = Rect(); see("Save")!!.getBoundsInScreen(at)
+        // Two presses, one right after the other.
+        repeat(2) {
+            val down = android.os.SystemClock.uptimeMillis()
+            for (what in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) android.view.MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), what, at.exactCenterX(), at.exactCenterY(), 0)
+                .apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }.let { ui.injectInputEvent(it, false); it.recycle() }
+        }
+        until("saved") { see("What to look at") == null && see("Past checks") != null }; shot("routine-saved")
+        assertEquals("no message", messages, AgentStore.history.messages.size)
+        press("Change"); until("the new state") { see("What to look at") != null && see("9:00") != null }; press("Cancel")
+        press("Card options"); until("the menu") { see("Something") != null }; shot("card-menu"); press("Something")
+        fun field(n: AccessibilityNodeInfo?): AccessibilityNodeInfo? = if (n == null || n.isEditable) n else (0 until n.childCount).firstNotNullOfOrNull { field(n.getChild(it)) }
+        until("the field") { field(ui.rootInActiveWindow)?.also { it.getBoundsInScreen(at) } != null && see("wrong with this card") != null }; Thread.sleep(600); field(ui.rootInActiveWindow)?.getBoundsInScreen(at)
+        ui.executeShellCommand("input tap ${at.centerX()} ${at.centerY()}").close(); Thread.sleep(800); ui.executeShellCommand("input text Pause%sdoes%snothing").close(); until("typed") { see("Pause does nothing") != null }; shot("card-report")
+        press("Send"); until("sent") { AgentStore.history.messages.any { m -> m.mine && m.blocks.any { it.text == "Pause does nothing" } } }
+        until("he answers") { texts().any { "I look into it" in it } }; shot("card-reported")
+    }
+
     @Test fun picturesLoadAndARoutineAnswersFromItsCard() {
         say("rainy"); until("choices") { see("Field Museum") != null }; Thread.sleep(4000); shot("pictures")
         say("train"); press("Past checks"); until("its history") { see("Hide past checks") != null }; shot("watch")
