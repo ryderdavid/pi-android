@@ -264,6 +264,7 @@ internal fun componentLabel(type: String): String = when (type) {
     "Space" -> tr("小应用", "App")
     "HandOver" -> tr("待你发送", "For you to send")
     "Watching" -> tr("替你盯着", "Watching for you")
+    "Element" -> tr("卡片", "Card")
     else -> tr("表单", "Form")
 }
 

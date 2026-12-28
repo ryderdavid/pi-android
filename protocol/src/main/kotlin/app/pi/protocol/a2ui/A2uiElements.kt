@@ -88,6 +88,26 @@ object A2uiElements {
         e.message
     }
 
+    /** What is drawn instead of a refused element: why, then its words in plain rows. It has nothing to tap. */
+    fun plain(parts: Collection<Component>, why: String): List<Component> {
+        val title = parts.firstOrNull { it.id == "root" }?.properties?.get("title").words() ?: "Card"
+        val rows = parts.asSequence().filter { it.id != "root" }
+            .flatMap { p -> listOf("text", "label", "title").asSequence().mapNotNull { p.properties[it].words() }.take(1) }
+            .distinct().toList()
+        val shown = listOf("# ${title.trimStart('#', ' ').take(80)}" to false, "Shown as plain lines: ${why.take(200)}" to true) +
+            rows.take(PLAIN).map { it.trimStart('#', ' ').take(300) to false } +
+            if (rows.size > PLAIN) listOf("${rows.size - PLAIN} more not shown" to true) else emptyList()
+        val texts = shown.mapIndexed { i, (t, small) ->
+            Component(id = "plain$i", component = "Text", properties = buildMap { put("text", JsonPrimitive(t)); if (small) put("variant", JsonPrimitive("caption")) })
+        }
+        return listOf(
+            Component(id = "root", component = "Card", properties = mapOf("child" to JsonPrimitive("plain"))),
+            Component(id = "plain", component = "Column", properties = mapOf("children" to JsonArray(texts.map { JsonPrimitive(it.id) }))),
+        ) + texts
+    }
+    private const val PLAIN = 50
+    private fun JsonElement?.words(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
+
     /** True for a name that an element may have: its own, and none that a card of the app has or looks like. */
     fun freeName(name: String): Boolean = NAME.matches(name) && plain(name) !in TAKEN
 

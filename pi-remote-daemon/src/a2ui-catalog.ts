@@ -10,7 +10,7 @@ import { resolve } from 'node:path'
 /** Agent functions declared in `pi.chat/v1` (D11). Only these names pass the policy, and only registered ones run. */
 export const A2UI_FUNCTIONS = ['searchContacts', 'freeBusy', 'revalidateSlot'] as const
 /** Agent functions a Pi package answers for its own card (openspec draw-assistant-packages). The model never uses them. */
-export const PACKAGE_FUNCTIONS = ['spaceLoad', 'spaceSave', 'spacePicture', 'outboxLoad', 'outboxMark', 'routineLoad', 'routineSet', 'routineSave'] as const
+export const PACKAGE_FUNCTIONS = ['spaceLoad', 'spaceSave', 'spacePicture', 'outboxLoad', 'outboxMark', 'routineLoad', 'routineSet', 'routineSave', 'elementClient'] as const
 export type A2uiFunction = typeof A2UI_FUNCTIONS[number]
 
 const SHARED = ['Comparison', 'Steps', 'Choice', 'Chart', 'Flow', 'Sketch', 'Brief', 'Sources']
@@ -32,7 +32,9 @@ export const A2UI_COMPONENTS: readonly string[] = [
 export const AGENT_COMPONENTS: readonly string[] = ['Places', 'DayOut', 'Trip', 'Waiting', 'Watch', 'Deadline', 'BuyCheck', 'Offers', 'FamilyWeek', 'Proof', 'MailReview']
 
 /** Cards that a Pi package writes itself (openspec add-sign-off-card). The app draws them; no instructions teach them. */
-export const PACKAGE_COMPONENTS: readonly string[] = ['SignOff', 'Space', 'HandOver', 'Watching']
+export const PACKAGE_COMPONENTS: readonly string[] = ['SignOff', 'Space', 'HandOver', 'Watching',
+  // The assistant's own cards and their blocks (openspec assistant-made-elements), written by pi-elements.
+  'Element', 'Words', 'Moment', 'Box', 'Grid', 'Press', 'Show', 'Fold', 'Badge', 'Meter', 'TimeTrack', 'Draw']
 
 type Entry = { id: string, component: string, purpose: string, useWhen: string, props: string, actions: string | null, a2uiSketch: string }
 

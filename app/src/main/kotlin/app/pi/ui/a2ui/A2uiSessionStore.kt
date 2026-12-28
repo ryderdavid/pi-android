@@ -130,6 +130,9 @@ class A2uiSessionStore internal constructor(
                 publish(step)
             }
         }
+        // Each time the Mac is back: which blocks this app draws (openspec assistant-made-elements D3). Where nothing
+        // listens, such as in a coding chat, it is refused and that is all.
+        scope.launch { this@A2uiSessionStore.connected.collect { if (it) call("element", java.util.UUID.randomUUID().toString(), "elementClient", A2uiElementCards.client) } }
     }
 
     private class Step(

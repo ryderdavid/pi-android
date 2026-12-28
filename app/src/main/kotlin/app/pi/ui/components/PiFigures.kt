@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -21,14 +22,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -42,10 +52,10 @@ import app.pi.ui.theme.PiTheme
 
 /** The one number a card is about. */
 @Composable
-fun PiFigure(text: String, modifier: Modifier = Modifier) = Text(
-    text, modifier, color = PiTheme.palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-    style = PiType.display.copy(fontSize = 42.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp, fontFeatureSettings = "tnum"),
-)
+fun PiFigure(text: String, modifier: Modifier = Modifier) = Text(text, modifier, color = PiTheme.palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = piFigureStyle())
+
+@Composable
+fun piFigureStyle() = PiType.display.copy(fontSize = 42.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp, fontFeatureSettings = "tnum")
 
 /** A few words on a picture. */
 @Composable
@@ -157,4 +167,104 @@ internal fun piDayHours(events: List<PiDayEvent>): Pair<Int, Int> {
     first = first.coerceAtLeast(lowMain - 3); last = last.coerceAtMost(highMain + 3)
     if (last - first > 8) { first = maxOf(first, lowMain - 1); last = minOf(last, maxOf(first + 8, lowMain + 1)) }
     return first.coerceIn(0, 23) to last.coerceIn(1, 24)
+}
+
+/** The quiet ground that a track or a share is drawn on. */
+@Composable
+fun piTrackColor(): Color = PiTheme.palette.muted.copy(alpha = 0.22f)
+
+/** Something on a [PiTimeTrack], in hours after midnight of its day. Without [to] its end is not known. */
+data class PiTrackBlock(val from: Float, val to: Float?, val sure: Boolean = true)
+
+/** The hours from [first] to [last] as one line with [blocks] on it. [now]: the present hour. [unknown]: nobody has looked. */
+@Composable
+fun PiTimeTrack(first: Int, last: Int, blocks: List<PiTrackBlock>, now: Float?, unknown: Boolean, hour: ((Int) -> String)?, description: String, modifier: Modifier = Modifier) {
+    val palette = PiTheme.palette
+    val track = piTrackColor()
+    val shape = remember { Path() }
+    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = description }) {
+        Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+            val top = 3.dp.toPx(); val tall = 10.dp.toPx(); val round = CornerRadius(tall / 2)
+            val span = (last - first).coerceAtLeast(1)
+            fun x(h: Float) = ((h - first) / span).coerceIn(0f, 1f) * size.width
+            if (unknown) {
+                shape.rewind(); shape.addRoundRect(RoundRect(Rect(Offset(0f, top), Size(size.width, tall)), round))
+                clipPath(shape) {
+                    var at = -tall
+                    while (at < size.width) { drawLine(track, Offset(at, top + tall), Offset(at + tall, top), 3.dp.toPx()); at += 7.dp.toPx() }
+                }
+            } else drawRoundRect(track, Offset(0f, top), Size(size.width, tall), round)
+            for (b in blocks) {
+                val until = b.to ?: b.from
+                if (until < first || b.from > last) continue
+                val wide = maxOf(x(until) - x(b.from), tall)
+                val at = Offset(x(b.from).coerceAtMost(size.width - wide), top)
+                if (b.sure) drawRoundRect(palette.accent, at, Size(wide, tall), round)
+                else {
+                    val line = 2.dp.toPx()
+                    drawRoundRect(palette.cardBg, at, Size(wide, tall), round)
+                    drawRoundRect(palette.accent, at + Offset(line / 2, line / 2), Size(wide - line, tall - line), round, style = Stroke(line))
+                }
+            }
+            if (now != null && now >= first && now <= last) drawLine(palette.text, Offset(x(now), 0f), Offset(x(now), size.height), 2.dp.toPx(), StrokeCap.Round)
+        }
+        if (hour != null) PiHourScale(first, last, hour)
+    }
+}
+
+/** The hours under a track, each at its place. Those that would touch their neighbour are left out. */
+@Composable
+private fun PiHourScale(first: Int, last: Int, hour: (Int) -> String) {
+    val measurer = rememberTextMeasurer(16)
+    val style = PiType.label
+    val color = PiTheme.palette.muted
+    val tall = with(LocalDensity.current) { style.lineHeight.toDp() }
+    Canvas(Modifier.fillMaxWidth().height(tall)) {
+        val span = (last - first).coerceAtLeast(1)
+        val step = listOf(1, 2, 3, 4, 6, 12, 24).first { span / it <= 4 }
+        val end = measurer.measure(hour(last), style, maxLines = 1)
+        val endX = size.width - end.size.width
+        var free = 0f
+        for (h in first until last step step) {
+            val t = measurer.measure(hour(h), style, maxLines = 1)
+            val at = ((h - first).toFloat() / span * size.width - if (h == first) 0f else t.size.width / 2f).coerceAtLeast(0f)
+            if (at < free || at + t.size.width + 8.dp.toPx() > endX) continue
+            drawText(t, color, Offset(at, 0f))
+            free = at + t.size.width + 8.dp.toPx()
+        }
+        drawText(end, color, Offset(endX, 0f))
+    }
+}
+
+/** How much of something, from 0 to 1, as a bar or a ring. */
+@Composable
+fun PiShare(share: Float, ring: Boolean, tone: Color, description: String, modifier: Modifier = Modifier) {
+    val track = piTrackColor()
+    val part = share.coerceIn(0f, 1f)
+    val said = Modifier.semantics { contentDescription = description; progressBarRangeInfo = ProgressBarRangeInfo(part, 0f..1f) }
+    if (ring) Canvas(modifier.then(said).size(44.dp)) {
+        val thick = 5.dp.toPx(); val box = Size(size.width - thick, size.height - thick); val at = Offset(thick / 2, thick / 2)
+        drawArc(track, 0f, 360f, false, at, box, style = Stroke(thick))
+        if (part > 0f) drawArc(tone, -90f, 360f * part, false, at, box, style = Stroke(thick, cap = StrokeCap.Round))
+    } else Canvas(modifier.then(said).fillMaxWidth().height(8.dp)) {
+        val round = CornerRadius(size.height / 2)
+        drawRoundRect(track, cornerRadius = round)
+        if (part > 0f) drawRoundRect(tone, size = Size(maxOf(size.width * part, size.height), size.height), cornerRadius = round)
+    }
+}
+
+/** Equal columns. There are fewer of them when each would get narrower than [least]. */
+@Composable
+fun PiEvenGrid(columns: Int, least: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) = Layout(content, modifier) { items, room ->
+    val gap = 4.dp.roundToPx()
+    val width = room.maxWidth
+    var n = columns.coerceAtLeast(1)
+    while (n > 1 && (width - gap * (n - 1)) / n < least.roundToPx()) n--
+    val each = ((width - gap * (n - 1)) / n).coerceAtLeast(0)
+    val rows = items.map { it.measure(androidx.compose.ui.unit.Constraints.fixedWidth(each)) }.chunked(n)
+    val tall = rows.map { r -> r.maxOf { it.height } }
+    layout(width, tall.sum() + gap * (rows.size - 1).coerceAtLeast(0)) {
+        var y = 0
+        rows.forEachIndexed { i, r -> r.forEachIndexed { k, p -> p.placeRelative(k * (each + gap), y) }; y += tall[i] + gap }
+    }
 }

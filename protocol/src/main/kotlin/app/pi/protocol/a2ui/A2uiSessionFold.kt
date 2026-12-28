@@ -43,6 +43,8 @@ data class A2uiLimits(
     val maxFenceBytes: Int = 128 * 1024,
     val maxComponentsPerSurface: Int = 200,
     val maxLiveSurfaces: Int = 20,
+    /** The assistant's own cards count for themselves: his chat never ends (openspec assistant-made-elements D6). */
+    val maxElements: Int = 100,
 )
 
 /** What the conversation's fences add up to, for drawing. Immutable. */
@@ -114,6 +116,10 @@ class A2uiSessionFold(private val limits: A2uiLimits = A2uiLimits()) {
     private val remote = LinkedHashMap<String, Int>()
     private val roots = LinkedHashMap<String, String>()
     private val deleted = LinkedHashSet<String>()
+    /** The assistant's own cards that are drawn in full, oldest first. */
+    private val elements = LinkedHashSet<String>()
+    /** Those that became plain rows because there were too many. */
+    private val faded = LinkedHashSet<String>()
     private var view = A2uiFoldView.EMPTY
 
     fun view(): A2uiFoldView = view
@@ -151,7 +157,7 @@ class A2uiSessionFold(private val limits: A2uiLimits = A2uiLimits()) {
     private fun clear() {
         state = RendererState()
         fences.clear(); owners.clear(); drawn.clear(); problems.clear(); failed.clear()
-        remote.clear(); roots.clear(); deleted.clear()
+        remote.clear(); roots.clear(); deleted.clear(); elements.clear(); faded.clear()
     }
 
     /** Applies the fence's new complete messages. True when anything visible changed. */
@@ -202,6 +208,10 @@ class A2uiSessionFold(private val limits: A2uiLimits = A2uiLimits()) {
                 if (unknown != null) {
                     fail(key, id, A2uiProblem(A2uiProblem.Kind.UnknownComponent, unknown.component, id), fresh); return
                 }
+                if (id in elements || message.components.any { it.component in A2uiElements.BLOCKS }) {
+                    // A finished element does not change: a new version is a new card.
+                    problem(key, A2uiProblem(A2uiProblem.Kind.Malformed, "the parts of an element cannot be changed afterwards", id), fresh); return
+                }
                 val kept = clipComponents(key, id, message.components, fresh)
                 commit(UpdateComponentsMessage(id, kept), out)
                 touched(key, id)
@@ -224,6 +234,7 @@ class A2uiSessionFold(private val limits: A2uiLimits = A2uiLimits()) {
                     problem(key, A2uiProblem(A2uiProblem.Kind.UnknownSurface, id, id), fresh); return
                 }
                 commit(message, out)
+                elements -= id; faded -= id
                 deleted += id
                 failed.remove(id)
             }
@@ -254,17 +265,27 @@ class A2uiSessionFold(private val limits: A2uiLimits = A2uiLimits()) {
             }
             problem(key, A2uiProblem(A2uiProblem.Kind.SurfaceExists, id, id), fresh); return
         }
-        val live = state.surfaces.size - (if (replacing) 1 else 0)
-        if (live >= limits.maxLiveSurfaces) {
+        val given = message.components.orEmpty()
+        val made = given.any { it.component in A2uiElements.BLOCKS }
+        val element = made || id.startsWith(ELEMENT)
+        val live = state.surfaces.size - elements.size - faded.size - (if (replacing) 1 else 0)
+        if (!element && live >= limits.maxLiveSurfaces) {
             problem(key, A2uiProblem(A2uiProblem.Kind.Limit, "more than ${limits.maxLiveSurfaces} live surfaces in this session; delete one first", id), fresh)
             return
         }
         val unknown = message.components.orEmpty().firstOrNull { !PiChatCatalog.renders(it.component, it.catalogId ?: catalogId) }
         if (replacing) commit(DeleteSurfaceMessage(id), out)
-        val components = message.components?.let { clipComponents(key, id, it, fresh) }
+        // Judged as a whole: a part that is left out could be the one that says what a button does.
+        val refused = if (made) A2uiElements.refusal(given, message.dataModel) else null
+        val components = when {
+            refused != null -> A2uiElements.plain(given, refused)
+            made -> given
+            else -> message.components?.let { clipComponents(key, id, it, fresh) }
+        }
         commit(message.copy(catalogId = catalogId, components = components), out)
         deleted.remove(id)
         failed.remove(id)
+        if (element) fade(id, out)
         if (id !in owners) {
             owners[id] = key
             drawn.getOrPut(key) { ArrayList() } += id
@@ -273,6 +294,20 @@ class A2uiSessionFold(private val limits: A2uiLimits = A2uiLimits()) {
         }
         components?.firstOrNull { it.id == ROOT }?.let { roots[id] = it.component }
         if (unknown != null) fail(key, id, A2uiProblem(A2uiProblem.Kind.UnknownComponent, unknown.component, id), fresh)
+    }
+
+    /** Counts [id] among the assistant's cards; past the limit the oldest becomes plain rows. */
+    private fun fade(id: String, out: MutableList<AgentToRendererMessage>) {
+        elements += id
+        if (elements.size <= limits.maxElements) return
+        val old = elements.first()
+        elements -= old
+        val surface = state.surface(old) ?: return
+        val rows = A2uiElements.plain(surface.components.values, "it is an old card")
+        commit(DeleteSurfaceMessage(old), out)
+        commit(CreateSurfaceMessage(surfaceId = old, catalogId = PiChatCatalog.ID, components = rows), out)
+        roots[old] = "Card"
+        faded += old
     }
 
     /** Keeps at most the per-surface component limit (counting what the surface already holds). */
@@ -332,6 +367,8 @@ class A2uiSessionFold(private val limits: A2uiLimits = A2uiLimits()) {
     companion object {
         const val ROOT = "root"
         const val SPACE = "Space"
+        /** How pi-elements names the surfaces of its cards, also of those made of the app's older parts. */
+        const val ELEMENT = "element-"
 
         fun utf8Length(s: String): Int {
             var n = 0
