@@ -12,6 +12,7 @@ import { attachmentId, attachmentsRoot, findAttachment, nameFiles } from './atta
 import type { AgentRelay } from './agent-relay.ts'
 import { isCommand } from './assistant.ts'
 import type { AssistantLink } from './assistant-link.ts'
+import { Made } from './made.ts'
 import { RakazoError } from './rakazo.ts'
 import { answerText, errorText } from './agent-cards.ts'
 import { ScreenRefused, type AssistantScreen } from './assistant-screen.ts'
@@ -30,7 +31,7 @@ const answerShape=z.object({messageId:key,runId:key,effectId:key.optional(),answ
 const MAX_BUFFERED=8*1024*1024
 
 /** The assistant that is a Pi session (openspec run-assistant-on-pi D12). Where there is one, it answers these calls instead of Rakazo. */
-export type OwnAssistant={link():AssistantLink,screen:AssistantScreen|null,relay:AgentRelay|null,crew():Crew|null}
+export type OwnAssistant={link():AssistantLink,screen:AssistantScreen|null,relay:AgentRelay|null,crew():Crew|null,made:Made}
 /** [changed] is called when the attention list may have a new answer. */
 export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void,own:OwnAssistant|null=null){
   const dir=agentDir(config)
@@ -120,6 +121,15 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     surfaceId:z.string().min(1).max(256),callId:z.string().min(1).max(256),name:z.string().min(1).max(128),
     args:z.record(z.string(),z.unknown()).refine(a=>Buffer.byteLength(JSON.stringify(a))<=4*1024),
   }).strict().parse(req.body))))
+  // What he made for the owner (openspec made-things-gallery D4). Only the assistant on this Mac has it.
+  const made=<T>(work:(all:Made,req:any)=>T)=>guarded(async req=>{ if(!own)throw new RakazoError(404,'gone'); return work(own.made,req) })
+  const madeKey=z.string().min(1).max(300)
+  app.get('/api/v1/agent/made',made((all,req)=>all.list(z.object({q:z.string().max(200).optional()}).parse(req.query).q)))
+  app.get('/api/v1/agent/made/text',made((all,req)=>all.text(z.object({key:madeKey}).parse(req.query).key)))
+  app.post('/api/v1/agent/made',made((all,req)=>{
+    const {key,...change}=z.object({key:madeKey,name:z.string().max(40).optional(),pinned:z.boolean().optional(),archived:z.boolean().optional()}).strict().parse(req.body)
+    return all.mark(key,change)
+  }))
   app.post('/api/v1/agent/stop',guarded(async()=>{ await agent().stop(); return {} }))
   const lease=z.object({leaseId:key.optional()}).strict()
   /** The same calls for whichever computer the agent has. */

@@ -703,7 +703,7 @@ export class AssistantLink {
     const unread=!!this.item()
     return {kind:'agent',engine:'pi',now:Date.now(),id:ASSISTANT,name:this.resident.settings.name,link:this.link(),mood:this.mood(),version:null,openUrl:'',
       activity:this.activity,writing:this.writing,unread,unprompted:unread&&this.unprompted(),finishedLongAt:this.finishedLongAt,stopping:this.stopping,
-      messages:this.withExtras(page,true),waiting:this.open().map(this.message),olderCursor:page.more?page.first:null,over:this.resident.unsaid.map(n=>n.replace(/^pi-studio-/,'')),artwork:this.o.artwork(),canClear:true,
+      messages:this.withExtras(page,true),waiting:this.open().map(this.message),olderCursor:page.more?page.first:null,over:this.resident.unsaid.map(n=>n.replace(/^pi-studio-/,'')),artwork:this.o.artwork(),canClear:true,made:true,
       ...(this.o.screen?{screen:true as const}:{}),...(this.takesFiles?{files:true as const}:{}),driving:this.driving(),model:this.model(),...(this.o.crewed?{crew:this.o.crewed()}:{})}
   }
   publish(){
