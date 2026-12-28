@@ -135,6 +135,10 @@ export default function idea(pi) {
     registerCrew(pi, studioCall(pi))
     registerCodingSessions(pi, studioCall(pi))
     registerSelfUpdate(pi, studioCall(pi))
+    // openspec add-feed D3: pi-feed looks by itself, with the same read-only search. Never mail.
+    pi.events.on('feed:sources', ({ reply }) => {
+      for (const source of ['notes', 'calendar', ...(webSetting === 'off' ? [] : ['web'])]) reply(source, async (query, signal) => (await search({ source, query }, signal, webSetting)).items)
+    })
     registerOpenNote(pi)
   }
   registerGuard(pi, studioCall(pi))
