@@ -12,4 +12,4 @@
 - [x] 2.3 D7 in the app.
 
 ## 3. Release
-- [ ] 3.1 After a yes: merge, daemon, build, sign-off.
+- [x] 3.1 After a yes: merge, daemon, build, sign-off.
