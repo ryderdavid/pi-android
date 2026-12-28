@@ -1,24 +1,16 @@
 ## ADDED Requirements
 
-### Requirement: The attention section folds into a summary
-The owner SHALL be able to fold the drawer's attention section by its header, as with Pinned. While folded it SHALL show the number of chats and up to three of them on one line each, most urgent first, and SHALL say how many more there are.
+### Requirement: The attention section folds into its header
+The owner SHALL be able to fold the drawer's attention section by its header, as with Pinned. While folded only the header SHALL remain, with the number of chats and the title and status of the most recent one.
 
-#### Scenario: More than three
-- **WHEN** seven chats need attention and the section is folded
-- **THEN** the three most urgent are shown on one line each, followed by "+4 more"
+#### Scenario: Folded
+- **WHEN** seven chats need attention and the owner folds the section
+- **THEN** one header row remains, with the number seven and the most recent chat's title and status
 
-#### Scenario: Three or fewer
-- **WHEN** at most three chats need attention and the section is folded
-- **THEN** each has its line and nothing says "more"
-
-#### Scenario: Open from the summary
-- **WHEN** the owner taps a line of the summary
-- **THEN** that chat opens
-
-#### Scenario: New question while folded
-- **WHEN** a chat asks something while the section is folded
-- **THEN** it takes its place among the lines without unfolding the section
+#### Scenario: Something new while folded
+- **WHEN** another chat needs attention while the section is folded
+- **THEN** the header names that chat, and the section stays folded
 
 #### Scenario: Unfold
-- **WHEN** the owner taps the header or "+N more"
+- **WHEN** the owner taps the folded header
 - **THEN** the full rows are shown again

@@ -1,13 +1,13 @@
 ## Decisions
 
 ### D1. One foldable card
-The frame of `PinnedSessionsCard` (header, chevron, segments, animation) moves to `DrawerFoldCard`, and both sections use it. It takes an optional summary that takes the place of the rows while the card is folded.
+The frame of `PinnedSessionsCard` (header, chevron, segments, animation) moves to `DrawerFoldCard`, and both sections use it. The header has room for a line of text after the count and for a chip before the chevron.
 
-### D2. The summary
-At most three lines, in the section's own order, so a question always comes before unread replies. A line holds the chat's title, what it asked or said in the space that is left, and the same status pill as its row. Tapping a line opens the chat and holding it opens its actions, like the row. "+N more" counts every chat that is not on a line, also replies the unfolded section leaves out, and unfolds the card.
+### D2. The folded header
+It names the most recent chat with its title, as far as it fits, and its status pill. The owner asked for the most recent, so it can be a new reply while an older question waits; the count covers both, and the Sessions button still counts what waits on the owner. Tapping anywhere on the header unfolds.
 
 ### D3. Mark all read
-It stays in the header while the card is unfolded. Folded, the chats behind "+N more" are not in sight, so it is absent.
+Only while the card is unfolded, when the chats are in sight.
 
 ### D4. State
 `SessionGroupCollapse.attentionCollapsed`, for the app process, like Pinned.
@@ -18,4 +18,4 @@ It stays in the header while the card is unfolded. Folded, the chats behind "+N 
 
 ## Risks
 
-- The lines are lower than a full touch target. They span the whole width, and unfolding gives the full rows.
+- At large text sizes little of the title fits. The count and the pill keep their room.

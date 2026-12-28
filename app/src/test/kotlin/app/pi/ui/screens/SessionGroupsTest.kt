@@ -1,5 +1,7 @@
 package app.pi.ui.screens
 
+import app.pi.studio.attention.AttentionKind
+import app.pi.studio.attention.ChatAttention
 import app.pi.remote.Workspace
 import app.pi.session.SessionSummary
 import app.pi.studio.SCRATCH_WORKSPACE
@@ -378,11 +380,10 @@ class SessionGroupsTest {
         }
     }
 
-    /** openspec fold-needs-attention: chats without a line, also the replies the section leaves out. */
-    @Test fun `the folded attention section counts what it does not name`() {
-        assertEquals(0, attentionSummaryMore(listed = 2, total = 2))
-        assertEquals(0, attentionSummaryMore(listed = 3, total = 3))
-        assertEquals(4, attentionSummaryMore(listed = 7, total = 7))
-        assertEquals(9, attentionSummaryMore(listed = 5, total = 12))
+    /** openspec fold-needs-attention: the latest, also when something older is more urgent. */
+    @Test fun `the folded attention section names the latest chat`() {
+        fun row(id: String, kind: AttentionKind, at: Long) = ChatAttention(id, kind, at, id, "", "repo:x", "/s/$id.jsonl").let { AttentionRow(it, it.row(), null) }
+        assertEquals("new", latestAttention(listOf(row("asks", AttentionKind.Question, 1), row("new", AttentionKind.Done, 9), row("old", AttentionKind.Done, 2)))?.chat?.id)
+        assertEquals(null, latestAttention(emptyList()))
     }
 }

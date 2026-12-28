@@ -1,7 +1,8 @@
 ## 1. Card
-- [ ] 1.1 `DrawerFoldCard` out of `PinnedSessionsCard`, which looks and behaves as before
-- [ ] 1.2 Needs attention uses it, with the folded summary
+- [x] 1.1 `DrawerFoldCard` out of `PinnedSessionsCard`, which looks and behaves as before
+- [x] 1.2 Needs attention uses it
+- [x] 1.3 Folded, only the header, with the most recent chat (owner's feedback)
 
 ## 2. Verification
-- [ ] 2.1 Unit test for the summary, device tests on the emulator, a look at the pictures
-- [x] 2.2 Static guards, push and CI
+- [x] 2.1 Unit test for the most recent chat, device tests on the emulator, a look at the pictures
+- [ ] 2.2 Static guards, push and CI

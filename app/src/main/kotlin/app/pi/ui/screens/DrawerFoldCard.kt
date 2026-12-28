@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.ui.components.PiCardGroupPosition
@@ -45,8 +47,8 @@ import app.pi.ui.theme.PiTheme
 
 /**
  * A section on top of the Sessions drawer (openspec fold-needs-attention D1): one rounded card at the
- * page margin whose first segment is its header. Tapping the header folds [rows] away; [summary], when
- * there is one, takes their place. Both draw their own segments below the header.
+ * page margin whose first segment is its header. Tapping the header folds [rows] away.
+ * They draw their own segments below the header.
  */
 @Composable
 internal fun DrawerFoldCard(
@@ -59,17 +61,16 @@ internal fun DrawerFoldCard(
     onToggle: () -> Unit,
     cardTag: String,
     headerTag: String,
-    /** Between the count and the chevron. */
+    /** What the header says in the space after the count, such as the latest chat of a folded card. */
+    headline: String? = null,
+    /** Before the chevron. */
     headerEnd: @Composable RowScope.() -> Unit = {},
-    summary: (@Composable () -> Unit)? = null,
     rows: @Composable () -> Unit,
 ) {
     val open = remember { MutableTransitionState(!collapsed) }
     open.targetState = !collapsed
-    val folded = remember { MutableTransitionState(collapsed) }
-    folded.targetState = collapsed
     // The header keeps its square lower corners until the last row is gone.
-    val alone = summary == null && !open.currentState && !open.targetState
+    val alone = !open.currentState && !open.targetState
     val angle by animateFloatAsState(if (collapsed) 0f else 180f, PiMotion.tweenQuick(), label = "fold-chevron")
     val palette = PiTheme.palette
     val colors = slimGroupColors()
@@ -115,10 +116,18 @@ internal fun DrawerFoldCard(
             )
             Text(
                 text = count,
-                modifier = Modifier.weight(1f),
                 style = PiType.monoSmall.copy(fontFeatureSettings = "tnum"),
                 color = palette.muted,
                 maxLines = 1,
+            )
+            Text(
+                text = headline.orEmpty(),
+                modifier = Modifier.weight(1f),
+                style = PiType.caption,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             headerEnd()
             PiIcon(
@@ -129,18 +138,12 @@ internal fun DrawerFoldCard(
                 contentDescription = null,
             )
         }
-        if (summary != null) FoldPart(folded, summary)
-        FoldPart(open, rows)
-    }
-}
-
-@Composable
-private fun FoldPart(visible: MutableTransitionState<Boolean>, content: @Composable () -> Unit) {
-    AnimatedVisibility(
-        visibleState = visible,
-        enter = expandVertically(PiMotion.tweenStandard()) + fadeIn(PiMotion.tweenQuick()),
-        exit = shrinkVertically(PiMotion.tweenStandard()) + fadeOut(PiMotion.tweenQuick()),
-    ) {
-        Column { content() }
+        AnimatedVisibility(
+            visibleState = open,
+            enter = expandVertically(PiMotion.tweenStandard()) + fadeIn(PiMotion.tweenQuick()),
+            exit = shrinkVertically(PiMotion.tweenStandard()) + fadeOut(PiMotion.tweenQuick()),
+        ) {
+            Column { rows() }
+        }
     }
 }
