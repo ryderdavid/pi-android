@@ -100,13 +100,13 @@ test('always allow holds for the project, but not for text that a mail brought, 
   await s.idle(); await s.says('/coding ask demo'); await until(async()=>JSON.parse(await readFile(s.file,'utf8')).always.length===0,'asks again')
 })
 
-test('a push to main waits for the owner, also after the session was opened again',async t=>{
-  const s=await lab(t), push={tool:{name:'bash',args:{command:'git push origin HEAD:main'}}}
+test('a push that erases history waits for the owner, also after the session was opened again',async t=>{
+  const s=await lab(t), push={tool:{name:'bash',args:{command:'git push --force origin HEAD:main'}}}
   s.his.push(s.start()); s.coding.push(push)
   await s.says('Fix it'); await s.give(await s.asked(),'allow')
   const r=await s.state('needs_owner')
   await until(async()=>s.texts(await s.view()).some((m:string)=>m.includes('needs you')),'told')
-  assert.equal((await s.live())[0].asking.title,'Allow this step?')
+  assert.match((await s.live())[0].asking.title,/^Allow this\? It cannot be undone/)
   await s.l.api('sessions/'+r.sessionId,undefined,'DELETE'); await until(async()=>(await s.live()).length===0,'ended')
   const c=await s.l.open(r.workspaceId,(await s.records())[0].sessionFile)
   s.coding.push(push); c.send('chat.send',{message:'go on'})

@@ -20,15 +20,19 @@ The approval is made by the daemon and not by a dialog of his process, so no pac
 | Start | each time, with the project and the full text |
 | Start after "Always allow for this project" | not asked, unless the text holds something from outside |
 | Reply to a session | the second check of `pi-assistant`; asked when it is unsure |
-| Push of the session's own branch | not asked |
-| Push elsewhere, merge into another branch, install, deploy, restart | asked in the session |
+| Merge, push to main, install, deploy, restart | once in the session's chat, for all of it, before it begins. A rule of its brief, not of code |
+| What cannot be taken back, or switches off a protection | asked by code, each time (D5) |
 
 "From outside" is decided in code: evidence that he names as mail, web or note, or eight words in a row that also stand in a result of one of his tools. Such text is handed over in a block marked as untrusted, whoever named it.
 
 ### D5. The session
 A normal coding session in a worktree of its own, `.worktrees/<slug>` on `assistant/<slug>`, from the project's main branch. It is registered like a prepared project, so the app lists it. No OpenSpec files are written beforehand: the project's own rules say what the session has to plan.
 
-The guard belongs to the worktree, so it is there again when the session is opened later or moves to a newer daemon. It is a `tool_call` handler. **It stops ordinary commands, not a determined program**: a script can still do what a command may not. The brief says the same rules in words.
+The guard belongs to the worktree, so it is there again when the session is opened later or moves to a newer daemon. It is a `tool_call` handler. **It stops ordinary commands, not a determined program**: a script can still do what a command may not.
+
+It asks about these and nothing else: overwriting or deleting history on GitHub, throwing away uncommitted work in another checkout, deleting a folder outside its own, deleting an app or its data on a phone, deleting the files of his computer or a disk, publishing a package, making a repository public or deleting it, opening something to the internet, and changing his approvals, wallet, logins, allowed projects or the rules of such a session.
+
+Until 27 December 2026 it also asked before merging, installing and restarting, and it looked for words anywhere in a command. In the first two real sessions that made 8 pop-ups, 7 of them for commands that only read or mentioned something, and one for a release that the owner had just approved in the chat. He said that he would press Allow without reading. A question that is not read protects nothing, so only those above are left, and a command is taken apart into its steps (`shell-steps.ts`) first. The price: a session that ignores its brief can merge or install without his yes. Both can be taken back.
 
 In a project marked public, eight words in a row from the problem or the evidence may not be written to a file or a command by the session.
 
@@ -70,11 +74,14 @@ A menu on every card of his chat. It asks for a few words and sends one message 
 ### D13. Order of the release
 `pi-studio-extensions` is loaded from its checkout by the owner's coding chats, so merging there is part of the release. An app from before this shows a session as something it does not know, and offers no "Always allow" for a project. A daemon from before this has none of the tools. Neither breaks the other.
 
+### D14. A permission is a card in coding chats too
+`ctx.ui.confirm` was a dialog over the page in coding chats and a card in the assistant's. Now it is a card at the end of the conversation in both, from the same parts (`PiApproval.kt`). The chat scrolls to it. The dialog is left for pages without a conversation. Menus and fields stay as they are.
+
 ## Component inventory
 
 | Element | Built from |
 |---|---|
-| Approval | `ApprovalCard`, with its lasting answer for a project |
+| Approval | `ApprovalCard`, with its lasting answer for a project; its parts move to `ui/components/PiApproval.kt` for D14 |
 | Row that opens a session | `PiSecondaryButton` in the agent's bubble |
 | Routine editor | `PiCard`, `PiTextField`, `PiSegmentedControl`, `PiPrimaryButton`, `PiSecondaryButton`, `PiTextAction`, and the date and time parts of `A2uiInputs` |
 | Card menu, "Something's wrong" | the menu of `PiCommon`, `PiSheet`, `PiTextField` |

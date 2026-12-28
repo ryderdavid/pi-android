@@ -75,6 +75,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.computedStateOf
@@ -1707,6 +1708,13 @@ internal fun ChatBody(
                 app.pi.ui.render.LocalViewportTopCompensator provides viewportTopCompensator,
                 app.pi.ui.theme.LocalChatTextMarginDp provides prefs.chatTextMarginDp,
             ) {
+            // A permission is a card at the end of the conversation, and is shown wherever he had scrolled to.
+            val asking = state.extensionDialog?.takeIf(app.pi.ui.extension.ExtensionAsks::shows)
+            DisposableEffect(Unit) {
+                app.pi.ui.extension.ExtensionAsks.inConversation = true
+                onDispose { app.pi.ui.extension.ExtensionAsks.inConversation = false }
+            }
+            LaunchedEffect(asking?.id) { if (asking != null) reArmTail() }
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -1857,6 +1865,9 @@ internal fun ChatBody(
                         waitSeconds,
                         Modifier.testTag("activity-working").padding(horizontal = PiSpacing.pageHorizontal).padding(top = (gap - blockSpacing).coerceAtLeast(0.dp)),
                     )
+                }
+                if (asking != null) item(key = "ask:" + asking.id, contentType = "ask") {
+                    app.pi.ui.extension.ExtensionAskCard(asking, state.extensionDialogBacklog, Modifier.padding(horizontal = PiSpacing.pageHorizontal).padding(top = PiSpacing.inline)) { id, answer -> session.answerDialog(id, answer) }
                 }
             }
             }

@@ -162,7 +162,8 @@ fun ExtensionUiHost(
         }
 
         ExtensionDialogHost(
-            dialog = hostSlice.extensionDialog,
+            // In a conversation it is a card (ExtensionAskCard).
+            dialog = hostSlice.extensionDialog?.takeUnless { ExtensionAsks.inConversation && ExtensionAsks.shows(it) },
             backlog = hostSlice.extensionDialogBacklog,
             onAnswer = { id, answer -> session.answerDialog(id, answer) },
         )

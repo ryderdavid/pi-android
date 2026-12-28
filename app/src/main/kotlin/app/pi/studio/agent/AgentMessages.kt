@@ -43,6 +43,8 @@ import app.pi.studio.voice.listenAction
 import app.pi.ui.chat.MessageAction
 import app.pi.ui.chat.MessageActionTarget
 import app.pi.ui.chat.MessageRole
+import app.pi.ui.components.PiApprovalButtons
+import app.pi.ui.components.PiApprovalText
 import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiDivider
 import app.pi.ui.components.PiHaptic
@@ -183,37 +185,16 @@ private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock
         Modifier.fillMaxWidth().bubble().padding(horizontal = 14.dp, vertical = 14.dp).testTag("agent-approval:" + block.effectId),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(block.title, Modifier.semantics { heading() }, style = PiType.sectionTitle, color = MaterialTheme.colorScheme.onSurface)
-        // One column for the labels, as wide as the longest needs at the owner's text size.
-        val labels = (block.facts.maxOfOrNull { it.label.length } ?: 0).let { (it * 8).coerceIn(44, 110).dp * LocalDensity.current.fontScale }
-        if (block.facts.isNotEmpty()) SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            for (fact in block.facts) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(fact.label, Modifier.width(labels), style = PiType.body, color = palette.muted)
-                Text(fact.value, Modifier.weight(1f), style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
-            }
-        } }
-        if (block.body.isNotBlank()) {
-            if (block.facts.isNotEmpty()) PiDivider()
-            // Never shortened: what is approved has to be readable in full.
-            SelectionContainer { Text(block.body, style = if (block.code) PiType.mono else PiType.body, color = MaterialTheme.colorScheme.onSurface) }
-        }
+        PiApprovalText(block.title, block.facts.map { it.label to it.value }, block.body, block.code)
         if (block.pending) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp)) {
-                PiPrimaryButton(block.approveLabel.ifBlank { tr("批准", "Approve") }, { onAnswer(block, "allow") { notice = noticeOf(it) } },
-                    Modifier.weight(1f).testTag("agent-approve"), enabled = !busy)
-                PiSecondaryButton(block.denyLabel.ifBlank { tr("拒绝", "Refuse") }, { onAnswer(block, "deny") { notice = noticeOf(it) } },
-                    Modifier.weight(1f).testTag("agent-refuse"), enabled = !busy, containerColor = controlFill())
-            }
-            // Apart from the two, so that it is not pressed by mistake.
-            block.standing?.takeIf { it.known }?.let { standing ->
-                PiSecondaryButton(when (standing.scope) {
-                    "site" -> tr("始终允许此网站", "Always allow this site")
-                    "tools" -> tr("始终允许这些工具", "Always allow these tools")
-                    "project" -> tr("在 ${standing.site} 中始终允许", "Always allow for ${standing.site}")
-                    else -> tr("始终允许此工具", "Always allow this tool")
-                }, { onAnswer(block, "always") { notice = noticeOf(it) } },
-                    Modifier.fillMaxWidth().padding(top = 4.dp).testTag("agent-always"), enabled = !busy, containerColor = controlFill())
-            }
+            val lasting = block.standing?.takeIf { it.known }?.let { standing -> when (standing.scope) {
+                "site" -> tr("始终允许此网站", "Always allow this site")
+                "tools" -> tr("始终允许这些工具", "Always allow these tools")
+                "project" -> tr("在 ${standing.site} 中始终允许", "Always allow for ${standing.site}")
+                else -> tr("始终允许此工具", "Always allow this tool")
+            } }
+            fun give(answer: String) = onAnswer(block, answer) { notice = noticeOf(it) }
+            PiApprovalButtons(block.approveLabel.ifBlank { tr("批准", "Approve") }, block.denyLabel.ifBlank { tr("拒绝", "Refuse") }, !busy, { give("allow") }, { give("deny") }, lasting, { give("always") })
             notice?.let { Text(it, style = PiType.caption, color = palette.warning) }
         } else Text(
             when (block.state) {

@@ -26,20 +26,31 @@ Text from mail, pages and other tool results SHALL reach the session in a block 
 - **WHEN** the assistant puts a sentence of a mail into the problem without naming it as evidence
 - **THEN** it is recognized and the whole text is marked
 
-### Requirement: Binding steps need the owner
-A session that the assistant opened SHALL ask the owner before it pushes anywhere but its own branch, merges into another branch, installs, deploys or restarts.
+### Requirement: What cannot be taken back needs the owner
+A session that the assistant opened SHALL wait for the owner before a command that deletes or publishes something for good, or changes a protection of his, and SHALL NOT interrupt him for any other command.
 
-#### Scenario: Push to main
-- **WHEN** the session runs a push to the main branch
-- **THEN** the command waits for the owner
+#### Scenario: History on GitHub
+- **WHEN** the session runs a forced push
+- **THEN** the command waits for the owner, and the question names that step
 
-#### Scenario: Its own branch
-- **WHEN** it pushes its own branch
-- **THEN** it is not asked
+#### Scenario: Reading and mentioning
+- **WHEN** a command only reads a protected file, or names such a step in a note
+- **THEN** it runs without a question
+
+#### Scenario: Merge and install
+- **WHEN** the work is ready to be merged and installed
+- **THEN** the session is told to ask once in the chat, and no step after his yes is asked about again
 
 #### Scenario: Opened again
 - **WHEN** the session is opened again after a restart
 - **THEN** the same rules hold
+
+### Requirement: Permissions are cards
+A permission that a package asks for SHALL be shown as a card in the conversation, in coding chats as in the assistant's.
+
+#### Scenario: Coding chat
+- **WHEN** a package asks for a permission while the chat is open
+- **THEN** a card at its end shows the question with Approve and Refuse, and no window covers the page
 
 ### Requirement: No session twice
 The daemon SHALL refuse a second session for a problem that is still open, and more than two at once.

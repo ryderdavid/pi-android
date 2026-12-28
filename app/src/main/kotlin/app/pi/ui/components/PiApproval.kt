@@ -1,0 +1,62 @@
+package app.pi.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.pi.i18n.tr
+import app.pi.ui.theme.PiSpacing
+import app.pi.ui.theme.PiTheme
+
+// An approval as a card in a conversation: the assistant's chat and the coding chats draw it from these parts.
+
+/** What is asked: a title, labelled facts, and the text it is about. */
+@Composable
+internal fun PiApprovalText(title: String, facts: List<Pair<String, String>>, body: String, code: Boolean, /** Longer than this many lines, [body] is unfolded by a press. */ foldAfter: Int = Int.MAX_VALUE) {
+    val palette = PiTheme.palette
+    Text(title, Modifier.semantics { heading() }, style = PiType.sectionTitle, color = MaterialTheme.colorScheme.onSurface)
+    // One column for the labels, as wide as the longest needs at the owner's text size.
+    val labels = (facts.maxOfOrNull { it.first.length } ?: 0).let { (it * 8).coerceIn(44, 110).dp * LocalDensity.current.fontScale }
+    if (facts.isNotEmpty()) SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        for ((label, value) in facts) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(label, Modifier.width(labels), style = PiType.body, color = palette.muted)
+            Text(value, Modifier.weight(1f), style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
+        }
+    } }
+    if (body.isBlank()) return
+    if (facts.isNotEmpty()) PiDivider()
+    var open by rememberSaveable(body) { mutableStateOf(false) }
+    val lines = body.lines()
+    val folded = !open && lines.size > foldAfter
+    SelectionContainer { Text(if (folded) lines.take(foldAfter).joinToString("\n") else body, style = if (code) PiType.mono else PiType.body, color = MaterialTheme.colorScheme.onSurface) }
+    // What is approved can always be read in full.
+    if (folded) PiTextAction(tr("显示其余 ${lines.size - foldAfter} 行", "Show ${lines.size - foldAfter} more lines"), { open = true }, Modifier.heightIn(min = 48.dp).testTag("approval-unfold"))
+}
+
+/** The two answers, and apart from them, so that it is not pressed by mistake, one that lasts. */
+@Composable
+internal fun PiApprovalButtons(approve: String, refuse: String, enabled: Boolean, onApprove: () -> Unit, onRefuse: () -> Unit, lasting: String? = null, onLasting: () -> Unit = {}, tag: String = "agent") {
+    val quiet = if (PiTheme.isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
+    Row(horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline), modifier = Modifier.padding(top = 2.dp)) {
+        PiPrimaryButton(approve, onApprove, Modifier.weight(1f).testTag("$tag-approve"), enabled = enabled)
+        PiSecondaryButton(refuse, onRefuse, Modifier.weight(1f).testTag("$tag-refuse"), enabled = enabled, containerColor = quiet)
+    }
+    if (lasting != null) PiSecondaryButton(lasting, onLasting, Modifier.fillMaxWidth().padding(top = 4.dp).testTag("$tag-always"), enabled = enabled, containerColor = quiet)
+}

@@ -22,6 +22,12 @@
 - [x] 4.1 Targets, difference, versions and undo (D8, D9), with tests for refusal
 - [x] 4.2 Applying, and going back when he does not start, with a test on a real host
 
+## 6. After the first real sessions (pia-xqr.6)
+
+- [x] 6.1 The guard asks only about what cannot be taken back, and reads commands step by step (D5); the two real sessions replayed give no question
+- [x] 6.2 Permissions as cards in coding chats (D14), checked on the emulator
+- [ ] 6.3 Release with the owner's yes
+
 ## 5. Together
 
 - [x] 5.1 All five results of the request on the emulator, with the real packages and a scripted model (`AgentCardsLiveTest`, `AssistantSessionLiveTest`). The new rule of the second check held three times out of three against the real model
