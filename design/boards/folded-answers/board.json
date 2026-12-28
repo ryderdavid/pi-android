@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "title": "The text under a card, folded",
+  "brief": "For the owner on his folding phone. When a card answers the question, the full text around it says everything again and fills the stream. The text is still written, but under the card only its short version shows, as plain text without a card of its own. A bold More opens the full text in place and Less folds it back. What the owner must know or answer is never folded. It must look like the chat he has. All content is invented.",
+  "fidelity": "recreation",
+  "basis": [
+    "design/boards/assistant-elements/build.mjs",
+    "design/boards/assistant-primitives/a/theme.css",
+    "app/src/main/kotlin/app/pi/ui/genui/GenBlockChrome.kt",
+    "app/src/main/kotlin/app/pi/ui/genui/GenComparison.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiType.kt"
+  ],
+  "directions": [
+    {
+      "id": "link",
+      "name": "More link",
+      "idea": "A short summary in normal text, and a bold More on its own line under it."
+    },
+    {
+      "id": "headline",
+      "name": "Bold line",
+      "idea": "The one-line takeaway is bold and is itself what you tap. Quietest in the stream, but it says less."
+    }
+  ],
+  "screens": [
+    {
+      "id": "today",
+      "title": "How it is today",
+      "device": "fold-cover",
+      "full": true
+    },
+    {
+      "id": "folded",
+      "title": "Folded (tap to open)",
+      "device": "fold-cover"
+    },
+    {
+      "id": "open",
+      "title": "Opened",
+      "device": "fold-cover",
+      "full": true
+    },
+    {
+      "id": "stays",
+      "title": "What is never folded",
+      "device": "fold-cover"
+    },
+    {
+      "id": "stream",
+      "title": "Several answers in a row, light",
+      "device": "fold-cover",
+      "full": true
+    },
+    {
+      "id": "unfolded",
+      "title": "Unfolded",
+      "device": "fold"
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "text",
+      "label": "Size of the summary",
+      "var": "--sum",
+      "min": 13,
+      "max": 17,
+      "step": 0.5,
+      "unit": "px"
+    },
+    {
+      "id": "gap",
+      "label": "Space between card and text",
+      "var": "--gap",
+      "min": 2,
+      "max": 18,
+      "step": 1,
+      "unit": "px"
+    }
+  ]
+}
