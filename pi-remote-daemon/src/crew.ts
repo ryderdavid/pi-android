@@ -7,6 +7,8 @@ import { z } from 'zod'
 import { contentText, save, type AssistantSettings } from './assistant.ts'
 import { BRIEF, CREW, TOOLS, prepareMember, readRoster, type Member } from './crew-roster.ts'
 import { CrewView } from './crew-view.ts'
+import { AGENT_COMPONENTS } from './a2ui-catalog.ts'
+import { judgeReply } from './attention.ts'
 import { alike, Refused } from './coding-sessions.ts'
 import { locked } from './library-state.ts'
 import { RakazoError } from './rakazo.ts'
@@ -45,6 +47,17 @@ const today=(at=new Date())=>`${at.toLocaleString('en-US',{dateStyle:'full',time
 
 /** The next two weeks with their weekdays: a model that works them out gets them wrong now and then. */
 export const days=(at=new Date())=>'The coming days: '+Array.from({length:15},(_,i)=>new Date(at.getFullYear(),at.getMonth(),at.getDate()+i,12).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})).join(' · ')
+
+/**
+ * Whether a report waits for the owner: it ends in a question, or holds a choice. His everyday cards, such as a plan for a day,
+ * have buttons as well, but they only offer something, and the work is done.
+ */
+export function asksOwner(said:string){
+  const rest=said.replace(/^```a2ui[ \t]*\n([\s\S]*?)\n[ \t]*```[ \t]*$/gm,(whole,body:string)=>{
+    try { return AGENT_COMPONENTS.includes(JSON.parse(body).createSurface.components.find((c:any)=>c.id==='root')?.component)?'':whole } catch { return whole }
+  })
+  return judgeReply(rest).kind==='answer'
+}
 
 export type CrewHost={
   /** A process for [workspace] with the folder of its specialist. Not started when this throws. */
@@ -279,7 +292,7 @@ export class Crew {
   private settled(id:string,session:Session,kind:'answer'|'failed'|'done'){
     if(session.running)return
     const said=kind==='failed'?`It stopped with an error: ${this.viewOf(id).error||'unknown'}`:this.viewOf(id).last
-    const state=kind==='failed'?'failed' as const:kind==='answer'?'needs_owner' as const:'finished' as const
+    const state=kind==='failed'?'failed' as const:kind==='answer'&&asksOwner(said)?'needs_owner' as const:'finished' as const
     this.resumes.delete(id)
     this.change(id,r=>r.state==='stopped'?null:{state:r.due||kind==='failed'?state:'finished',changed:Date.now(),
       ...(r.due?{report:said.slice(0,REPORT_CHARS),news:true,due:state==='needs_owner'}:r.report?{news:true}:{})})
@@ -291,8 +304,19 @@ export class Crew {
     const r=this.change(id,now=>now.due?null:{report:a.data.text,then:''})
     return {text:r?.due?'Not needed: your last message goes to him anyway.':'Passed on. It reaches him when this turn ends.'}
   }
+  private judged=false
+  /** Reports that an earlier version took for a question although they only offer something. Looked at once. */
+  private judgeAgain(){
+    if(this.judged)return
+    this.judged=true
+    for(const r of this.records())if(r.state==='needs_owner'&&!r.news&&!this.sessions.has(r.id)){
+      const said=this.lastSaid(r)
+      if(said&&!asksOwner(said))this.change(r.id,now=>now.state==='needs_owner'?{state:'finished',due:false}:null)
+    }
+  }
   /** Work whose process is gone, such as after a crash of the Mac. */
   private async tidy(){
+    this.judgeAgain()
     const stale=this.records().filter(r=>r.state==='running'&&Date.now()-r.changed>this.times.graceMs&&!this.sessions.has(r.id)&&!this.opening.has(r.id))
     if(!stale.length)return
     const others=await this.host.elsewhere()

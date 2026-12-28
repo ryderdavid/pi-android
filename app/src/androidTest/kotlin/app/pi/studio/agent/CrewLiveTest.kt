@@ -145,6 +145,12 @@ class CrewLiveTest {
             say("show $id")
             until("the report of $id") { AgentStore.history.messages.any { m -> m.blocks.any { it.kind == "crew" && it.report } } }
             Thread.sleep(3500)
+            arguments.getString("tap")?.let { label ->
+                until(label) { see(label) != null || run { scrollBack(); false } }
+                shot("report-$id-button"); press(label)
+                until("he has the answer") { AgentStore.history.messages.any { m -> m.blocks.any { it.kind == "receipt" } } }
+                shot("report-$id-tapped"); return
+            }
             for (page in 1..12) {
                 shot("report-$id-$page")
                 assertTrue("$id: a card is broken", see("couldn’t") == null && see("can't be shown") == null)
