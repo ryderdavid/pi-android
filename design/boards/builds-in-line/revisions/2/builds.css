@@ -1,0 +1,25 @@
+
+/* Builds in line. */
+:root{--bub:26px;--gap:14px}
+.chip.go{flex:none;background:var(--on);color:var(--accent);font-weight:600}.chip.bad{flex:none;background:color-mix(in srgb,var(--warn) 15%,transparent);color:var(--warn);font-weight:600}
+.proj{display:flex;align-items:center;gap:6px;padding:11px 13px 0 12px;color:var(--muted);font-size:13px;line-height:18px}.proj b{color:var(--text);font-weight:600}.proj span{margin-left:auto}
+.ph+.body,.body+.body{border-top:1px solid var(--line)}
+.bub{position:relative;z-index:1;flex:none;width:var(--bub);height:var(--bub);border-radius:50%;display:grid;place-items:center;font:500 12px/1 Geist,monospace;color:var(--muted);background:var(--card);box-shadow:inset 0 0 0 1.5px var(--dimt)}
+.bub.now{color:var(--accent);background:conic-gradient(var(--accent) 62%,var(--line) 0);box-shadow:none}.bub.now::before{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--card)}.bub.now::after{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.bub.bad{color:var(--warn);box-shadow:inset 0 0 0 1.5px var(--warn)}
+.bub.sm{width:12px;height:12px;font-size:0}.bub.sm.now::before{inset:2.5px}.bub.sm.now::after{display:none}
+.mini{display:flex;align-items:center}.mini u{width:9px;height:1.5px;background:var(--dimt)}.mini u.bad{background:repeating-linear-gradient(90deg,var(--warn) 0 2px,transparent 2px 4px)}
+.ok,.lack{display:flex;align-items:center;gap:5px;font-size:13px;line-height:18px;color:var(--muted)}.ok svg{color:var(--ok)}.lack{color:var(--warn);font-weight:500}
+.fix{display:inline-flex;align-items:center;height:36px;margin-top:8px;padding:0 14px;border-radius:12px;background:var(--accent);color:var(--onacc);font-size:13px;font-weight:600}
+/* A: down the line */
+.line{padding:10px 13px 12px 12px}.bd{position:relative;width:100%;display:flex;align-items:flex-start;gap:11px;padding-bottom:var(--gap)}.bd:last-child{padding-bottom:0}
+.bd:not(:last-child)::before{content:"";position:absolute;left:calc(var(--bub)/2 - .75px);top:var(--bub);bottom:0;width:1.5px;background:var(--dimt)}
+.bd.cut::before{background:repeating-linear-gradient(var(--warn) 0 4px,transparent 4px 8px)!important}
+.bt{flex:1;min-width:0;padding-top:2px}.bt .l1 .age{margin-left:auto}.bt .l1 .chip{margin-left:auto}.sub{font-size:13px;line-height:18px;color:var(--muted);margin-top:1px}
+.bt .ok,.bt .lack{margin-top:3px}
+/* B: along the track */
+.track{display:flex;padding:12px 6px 4px}.stop{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:0 5px}
+.stop:not(:first-child)::before{content:"";position:absolute;top:calc(var(--bub)/2 - .75px);right:calc(50% + var(--bub)/2);width:calc(100% - var(--bub));height:1.5px;background:var(--dimt)}
+.stop.cut::before{background:repeating-linear-gradient(90deg,var(--warn) 0 4px,transparent 4px 8px)}
+.stop b{font-weight:500;font-size:13px;line-height:17px}.stop small{font-size:12px;line-height:15px;color:var(--muted);margin-top:-3px}.stop.sel b{font-weight:600;color:var(--accent)}
+.det{margin:8px 12px 12px;padding:10px 12px;border-radius:10px;background:var(--hi)}.det .l1 .age{margin-left:auto}.det .ok,.det .lack{margin-top:4px}

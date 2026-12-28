@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "title": "Sessions drawer: builds in line",
+  "brief": "The owner runs several chats that each end in a release. On the Fold8 cover screen he must see at the top of Sessions, only while there is something to see, which project is building, in which chat, what is in line behind it, and whether each later build contains the ones ahead of it. A build that lacks one ahead must be unmistakable and fixable with one tap. Folded it costs one 48 px header.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/screens/DrawerFoldCard.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/PinnedSessionsCard.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/SessionsAttentionUi.kt",
+    "design/boards/drawer-quiet-bottom/base.css",
+    "tools/build-studio-release.sh"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Down the line",
+      "idea": "One bubble per build on a vertical line, first out on top. Each says where it is and whether it contains the ones ahead."
+    },
+    {
+      "id": "b",
+      "name": "Along the track",
+      "idea": "One short track per project from left to right. Tap a bubble to read about it below."
+    }
+  ],
+  "screens": [
+    {
+      "id": "open",
+      "title": "One building, two in line",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "folded",
+      "title": "Folded, with a warning",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "missing",
+      "title": "One lacks what is ahead",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "two",
+      "title": "Two projects, dark",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "bub",
+      "label": "Bubble size",
+      "var": "--bub",
+      "min": 20,
+      "max": 32,
+      "step": 2,
+      "unit": "px"
+    },
+    {
+      "id": "gap",
+      "label": "Space between builds",
+      "var": "--gap",
+      "min": 8,
+      "max": 24,
+      "step": 2,
+      "unit": "px"
+    }
+  ]
+}
