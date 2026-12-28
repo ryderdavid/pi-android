@@ -5,6 +5,7 @@
 // destination is an authorized workspace holding the named change, shows what would be opened, and
 // on a fresh, single confirmation reserves one session ID for the destination. The client opens that
 // session and places the note as a draft. Nothing here sends a prompt or starts work.
+import type { Provision } from './handoff.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -40,7 +41,7 @@ export type ContinueDeps={
   /** The confined working directory of a workspace ID; throws 403/404 like the rest of the daemon. */
   workspace:(id:string)=>Promise<string>
   /** Reserves one session ID for a workspace. */
-  reserve:(workspace:string)=>string
+  reserve:(workspace:string,plan:Provision)=>string
   /** OpenSpec CLI: a binary, or an openspec.js run with this Node. Default `openspec` from PATH. */
   openspecCli?:string
   now?:()=>number
@@ -192,7 +193,8 @@ export class ContinueHandoffs {
       const facts=await destinationFacts(this.deps,plan.input)
       if(facts.fingerprint!==plan.fingerprint) throw fail(STATUS.stale)
       return {intent:'continue_change',prepared:true,started:false,workspaceId:plan.input.targetWorkspace,
-        cwd:facts.cwd,sessionId:this.deps.reserve(plan.input.targetWorkspace),change:plan.input.change}
+        cwd:facts.cwd,sessionId:this.deps.reserve(plan.input.targetWorkspace,{source:plan.input.sourceSessionId,kind:'continue_change',
+          title:plan.input.change,change:plan.input.change,brief:null}),change:plan.input.change}
     })()
     try { return await plan.confirm }
     catch(error){ this.plans.delete(nonce); throw error }

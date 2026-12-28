@@ -67,7 +67,7 @@ internal object BenchChats {
     fun alsoOn(chats: List<SpecChat>?, current: String?, archived: (SpecChat) -> Boolean): SpecChat? =
         chats?.firstOrNull { it.current && it.key != current && !archived(it) }
 
-    private fun chat(e: JsonElement): SpecChat? {
+    internal fun chat(e: JsonElement): SpecChat? {
         val o = e as? JsonObject ?: return null
         fun text(key: String) = (o[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.takeIf { it.isNotBlank() }
         fun time(key: String) = (o[key] as? JsonPrimitive)?.longOrNull ?: 0L

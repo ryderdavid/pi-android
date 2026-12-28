@@ -140,6 +140,8 @@ export class Session {
   /** Answers what the daemon's own extension asks of the daemon (studio-call.ts). Null: it is not for this session. */
   onStudio: ((name:string,args:unknown,signal:AbortSignal)=>Promise<object>)|undefined
   private readonly studio=new Map<string,AbortController>()
+  /** A conversation is open in the host. Set by the server. */
+  onBound: ((file:string)=>void)|undefined
   onAttention: {changed():void,started():void,finished(kind:FinishedKind,text:string):void,held():void}|undefined
   constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void, metrics?:IdeaMetricsTracker,
     /** Other folders whose chats the phone's list shows. */ listed=extraSessionDirsFor(config)) {
@@ -214,6 +216,7 @@ export class Session {
   track({t,name,data}:{t?:string,name?:string,data?:any}) {
     if (name === 'session.bound' && typeof data?.sessionFile === 'string') this.sessionFile = data.sessionFile
     if (name === 'session.bound') this.opening = 0
+    if (name === 'session.bound' && this.sessionFile) this.onBound?.(this.sessionFile)
     let idea
     if (name === 'ui.status' && data?.key === 'idea') idea = data.text
     else if (t === 'res' || name === 'state' || name === 'state.snapshot' || name === 'session.bound' || name === 'session.state') {

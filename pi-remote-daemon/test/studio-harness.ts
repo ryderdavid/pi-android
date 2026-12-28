@@ -114,9 +114,9 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
   }
 
   /** Opens a session the way the app does: POST, then a socket, then `session.open` (unless the daemon opened a file). */
-  async function open(workspaceId: string, sessionFile?: string, opened = !!sessionFile) {
+  async function open(workspaceId: string, sessionFile?: string, opened = !!sessionFile, /** One that a handoff has reserved. */ reserved?: string) {
     const as = workspaceId === 'assistant' ? daemon : {}
-    const created = await api('sessions', { workspaceId, ...(sessionFile ? { sessionFile } : {}) }, 'POST', as)
+    const created = await api('sessions', { workspaceId, ...(sessionFile ? { sessionFile } : {}), ...(reserved ? { sessionId: reserved } : {}) }, 'POST', as)
     assert.equal(created.status, 200, JSON.stringify(created.json))
     const id: string = created.json.sessionId
     const frames: Frame[] = []

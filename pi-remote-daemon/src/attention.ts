@@ -240,3 +240,24 @@ export async function firstMessage(file:string):Promise<string|null>{
   } catch {} finally { lines.close(); input.destroy() }
   return null
 }
+
+const names=new Map<string,{stamp:string,name:string|null}>()
+/** The name saved in a chat's file: the last one given counts. Read again only when the file has changed. */
+export async function savedName(file:string):Promise<string|null>{
+  let stamp:string
+  try { const s=statSync(file); stamp=s.mtimeMs+':'+s.size } catch { return null }
+  const known=names.get(file)
+  if(known?.stamp===stamp)return known.name
+  let name:string|null=null
+  const input=createReadStream(file,{encoding:'utf8'})
+  const lines=createInterface({input,crlfDelay:Infinity})
+  try {
+    for await(const line of lines){
+      if(!line.includes('"type":"session_info"'))continue
+      try { const entry=JSON.parse(line); if(entry.type==='session_info')name=String(entry.name??'').trim()||null } catch {}
+    }
+  } catch { return known?.name??null } finally { lines.close(); input.destroy() }
+  if(names.size>=500)names.clear()
+  names.set(file,{stamp,name})
+  return name
+}
