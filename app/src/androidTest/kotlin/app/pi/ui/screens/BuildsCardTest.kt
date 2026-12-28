@@ -1,0 +1,152 @@
+package app.pi.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.pi.studio.builds.Build
+import app.pi.studio.builds.BuildChat
+import app.pi.studio.builds.BuildState
+import app.pi.studio.builds.MissingBuild
+import app.pi.ui.theme.PiTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The Builds card on top of Sessions (openspec show-builds-in-line). Pictures go to files/builds. */
+@RunWith(AndroidJUnit4::class)
+class BuildsCardTest {
+    @get:Rule val rule = createComposeRule()
+
+    private fun build(id: String, state: BuildState, name: String, branch: String, vararg lacks: String, project: String = "pi-android", chat: Boolean = true, minutes: Int? = null, asked: Boolean = false) =
+        Build(id, project, branch, state, name, if (chat) BuildChat("c-$id", "/s/2026_c-$id.jsonl", "repo:$project") else null,
+            minutes?.let { System.currentTimeMillis() - it * 60_000L - 5_000 }, lacks.map { MissingBuild(it, false) }, asked)
+
+    private val follow = build("1", BuildState.Building, "Following another copy", "follow-other-copy", minutes = 4)
+    private val select = build("2", BuildState.Ready, "Block select and quotes", "block-select-and-quotes")
+    private val crew = build("3", BuildState.Working, "Assistant crew: standing portraits", "assistant-crew")
+
+    private var builds by mutableStateOf(emptyList<Build>())
+    private var folded by mutableStateOf(false)
+    private var asking by mutableStateOf(emptySet<String>())
+    private val opened = mutableListOf<String>()
+    private val asked = mutableListOf<String>()
+
+    private fun show(line: List<Build>, dark: Boolean = false, width: Int = 412, fontScale: Float = 1f, fold: Boolean = false) {
+        builds = line; folded = fold
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                PiTheme(dark = dark) {
+                    Column(Modifier.width(width.dp).background(MaterialTheme.colorScheme.background).padding(vertical = 12.dp).testTag("page")) {
+                        if (builds.isNotEmpty()) BuildsCard(builds, asking, folded, { folded = !folded }, { _, chat -> opened += chat.id }, { asked += it.id })
+                    }
+                }
+            }
+        }
+    }
+    private fun rows() = rule.onAllNodesWithTag(BuildTags.ROW, useUnmergedTree = true)
+    private fun text(text: String) = rule.onNodeWithText(text, useUnmergedTree = true)
+
+    @Test fun theFirstOneOutIsOnTopAndTheOthersAreNumbered() {
+        show(listOf(follow, select, crew))
+        rows().assertCountEquals(3)
+        val tops = listOf("Following another copy", "Block select and quotes", "Assistant crew: standing portraits").map { text(it).assertIsDisplayed().getBoundsInRoot().top }
+        assertEquals(tops.sorted(), tops)
+        text("4 min").assertIsDisplayed()
+        text("Building · follow-other-copy").assertIsDisplayed()
+        text("Ready, needs your yes · block-select-and-quotes").assertIsDisplayed()
+        text("Still being worked on · assistant-crew").assertIsDisplayed()
+        text("2").assertIsDisplayed()
+        assertTrue(text("Contains the build ahead").getBoundsInRoot().top > tops[1])
+        text("Contains both builds ahead").assertIsDisplayed()
+        rule.onNodeWithText("Block select and quotes").performClick()
+        rule.runOnIdle { assertEquals(listOf("c-2"), opened) }
+        picture("light-open")
+        // The last one went out: nothing is left of the card.
+        rule.runOnIdle { builds = emptyList() }
+        rule.onNodeWithTag(BuildTags.CARD).assertDoesNotExist()
+    }
+
+    @Test fun whatIsMissingIsNamedAndCanBeAskedFor() {
+        val lacking = build("3", BuildState.Ready, "Assistant crew: standing portraits", "assistant-crew", "Following another copy")
+        show(listOf(follow, lacking, select))
+        text("Lacks Following another copy").assertIsDisplayed()
+        rule.onNodeWithTag(BuildTags.WARNING, useUnmergedTree = true).assertDoesNotExist()
+        picture("light-missing")
+        rule.onNodeWithTag(BuildTags.ASK).assertHasClickAction().performClick()
+        rule.runOnIdle { assertEquals(listOf("3"), asked); assertEquals("the row itself was not tapped", emptyList<String>(), opened); asking = setOf("3") }
+        text("Asking…").assertIsDisplayed()
+        rule.onNodeWithTag(BuildTags.ASK).assertIsNotEnabled()
+        rule.runOnIdle { asking = emptySet(); builds = listOf(follow, lacking.copy(asked = true), select) }
+        text("Asked").assertIsDisplayed()
+        rule.onNodeWithTag(BuildTags.ASK).assertIsNotEnabled()
+        rule.onNodeWithTag(BuildTags.HEADER).performClick()
+        rule.waitForIdle()
+        rows().assertCountEquals(0)
+        text("1 lacks a build").assertIsDisplayed()
+        rule.onNodeWithTag(BuildTags.MINI, useUnmergedTree = true).assertIsDisplayed()
+        val card = rule.onNodeWithTag(BuildTags.CARD, useUnmergedTree = true).getBoundsInRoot()
+        assertEquals("only the header is left", 48f, (card.bottom - card.top).value, 0.6f)
+        picture("light-folded")
+    }
+
+    @Test fun twoProjectsAndOneOutsideAChat() {
+        val terminal = build("9", BuildState.Building, "main", "main", project = "VoiceBar", chat = false, minutes = 1)
+        show(listOf(follow, select, terminal), dark = true)
+        text("pi-android").assertIsDisplayed(); text("VoiceBar").assertIsDisplayed()
+        text("Started outside a chat").assertIsDisplayed()
+        rows()[2].assertHasNoClickAction()
+        text("main").performClick()
+        rule.runOnIdle { assertEquals(emptyList<String>(), opened) }
+        picture("dark-two")
+        rule.onNodeWithTag(BuildTags.HEADER).performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithTag(BuildTags.MINI, useUnmergedTree = true).assertCountEquals(2)
+        picture("dark-two-folded")
+    }
+
+    /** A narrow phone with large text still shows the warning. */
+    @Test fun foldedOnANarrowScreenWithLargeText() {
+        val lacking = select.copy(lacks = listOf(MissingBuild("Following another copy", false)))
+        show(listOf(follow, lacking, crew.copy(lacks = listOf(MissingBuild("Following another copy", true)))), width = 340, fontScale = 1.3f, fold = true)
+        text("2 lack a build").assertIsDisplayed()
+        val page = rule.onNodeWithTag("page").getBoundsInRoot()
+        assertTrue(rule.onNodeWithTag(BuildTags.WARNING, useUnmergedTree = true).getBoundsInRoot().right < page.right)
+        picture("narrow-folded")
+        rule.onNodeWithTag(BuildTags.HEADER).performClick()
+        picture("narrow-open")
+    }
+
+    private fun picture(name: String) {
+        rule.waitForIdle()
+        val dir = java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "builds").apply { mkdirs() }
+        java.io.File(dir, "$name.png").outputStream().use { rule.onNodeWithTag("page").captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}

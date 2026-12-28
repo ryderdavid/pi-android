@@ -1,0 +1,102 @@
+package app.pi.studio
+
+import android.graphics.Bitmap
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.pi.MainActivity
+import app.pi.protocol.UserMessage
+import app.pi.studio.builds.StudioBuilds
+import app.pi.studio.library.sessionRecordKey
+import app.pi.ui.NavRequest
+import app.pi.ui.PiSessionViewModel
+import app.pi.ui.screens.BuildTags
+import java.io.File
+import java.net.URL
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The Builds card in the whole app (openspec show-builds-in-line). Needs `node pi-remote-daemon/scripts/builds-lab.ts 4199`,
+ * `adb reverse` of 4199 and 4200, pairing with repo:other (StudioPairingTest) and `-e buildsLab yes`.
+ */
+@RunWith(AndroidJUnit4::class)
+class BuildsLiveTest {
+    @get:Rule val compose = createEmptyComposeRule()
+
+    private fun lab(word: String) = JSONObject(URL("http://127.0.0.1:4200/$word").readText())
+    private fun until(what: String, ms: Long = 30_000, test: () -> Boolean) = try {
+        compose.waitUntil(ms) { test() }
+    } catch (e: Throwable) {
+        shot("failed"); throw AssertionError("Never: $what. line=${StudioBuilds.line}", e)
+    }
+    private fun there(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    private fun says(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    /** The list below names the same chats. */
+    private fun inCard(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(BuildTags.CARD)), useUnmergedTree = true)
+    private fun shot(name: String) {
+        repeat(4) { compose.waitForIdle(); Thread.sleep(200) }
+        val i = InstrumentationRegistry.getInstrumentation()
+        val dir = File(i.targetContext.filesDir, "builds").apply { mkdirs() }
+        File(dir, "live-$name.png").outputStream().use { i.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun askOpenAndEmpty() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("buildsLab") == "yes")
+        val i = InstrumentationRegistry.getInstrumentation()
+        i.uiAutomation.grantRuntimePermission(i.targetContext.packageName, "android.permission.POST_NOTIFICATIONS")
+        val archived = lab("chats").getString("Standing portraits")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var vm: PiSessionViewModel
+            scenario.onActivity { vm = ViewModelProvider(it)[PiSessionViewModel::class.java] }
+            fun drawer() { scenario.onActivity { vm.requestNav(NavRequest.SessionList) }; until("the drawer") { there("sessions-list") } }
+            fun chat() = vm.state.value.meta.sessionFile?.let(::sessionRecordKey)
+            until("the line", 90_000) { StudioBuilds.line.size == 3 }
+            drawer()
+            until("the card") { there(BuildTags.CARD) }
+            inCard("Following another copy").assertIsDisplayed()
+            inCard("Started outside a chat").assertIsDisplayed()
+            shot("open")
+
+            // The chat that is asked is archived, and its process gets the message without being on screen.
+            val before = chat()
+            compose.onAllNodesWithTag(BuildTags.ASK)[0].performClick()
+            until("asked") { says("Asked") }
+            assertEquals("the chat on screen stays", before, chat())
+            shot("asked")
+
+            inCard("Standing portraits").performClick()
+            until("the archived chat opens") { chat() == archived && vm.state.value.fresh == null }
+            until("the drawer closes") { !there(BuildTags.CARD) }
+            until("the message is in it") { vm.state.value.transcript.any { it is UserMessage && it.text.contains("\"Following another copy\" (branch follow-other-copy") } }
+            assertEquals("asked once", 1, vm.state.value.transcript.count { it is UserMessage && it.text.contains("Ask this chat to add it") })
+            shot("chat")
+
+            drawer()
+            lab("merge")
+            until("the warning goes") { says("Contains the build ahead") }
+            compose.onNodeWithTag(BuildTags.HEADER).performClick()
+            until("folded") { there(BuildTags.MINI) && !there(BuildTags.ROW) }
+            shot("folded")
+            lab("empty")
+            until("the card goes") { !there(BuildTags.CARD) }
+            assertTrue(there("sessions-list"))
+            shot("none")
+        }
+    }
+}

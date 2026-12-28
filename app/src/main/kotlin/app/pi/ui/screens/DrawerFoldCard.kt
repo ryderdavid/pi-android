@@ -63,6 +63,8 @@ internal fun DrawerFoldCard(
     headerTag: String,
     /** What the header says in the space after the count, such as the latest chat of a folded card. */
     headline: String? = null,
+    /** Right after the count, such as the small line of folded builds. */
+    afterCount: @Composable RowScope.() -> Unit = {},
     /** Before the chevron. */
     headerEnd: @Composable RowScope.() -> Unit = {},
     rows: @Composable () -> Unit,
@@ -120,6 +122,7 @@ internal fun DrawerFoldCard(
                 color = palette.muted,
                 maxLines = 1,
             )
+            afterCount()
             Text(
                 text = headline.orEmpty(),
                 modifier = Modifier.weight(1f),
