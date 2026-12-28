@@ -537,3 +537,7 @@ Sessions has a view **Feed** when the Mac has an assistant of its own (openspec 
 To try it with a real model and search, run `pi-remote-daemon/scripts/assistant-lab.ts` with `ASSISTANT_WEB=perplexity ASSISTANT_COMPUTER=off`, pair a debug build with workspace `repo:reader` through `StudioPairingTest`, and run `FeedLiveTest` with `-e wholeApp yes`.
 
 Released 2026-12-28: build 117 (0.4.3-studio.95, tag `studio-117`) is on the Fold8 over build 116 with its data kept, `com.pi.remote-daemon.roll92` on 4242 runs `releases/86b31fb2d35a` (backup `config.before92.json`), and the assistant uses packages `f93d19d5bf75` (before: `8eec34fb6d00`). App and daemon are built from `release/feed`: build 116 plus openspec `add-feed`. To go back: build 116, that config backup with roll91, and `node tools/assistant.ts use 8eec34fb6d00` in `pi-studio-extensions`.
+
+## Glass over the canvas
+
+Released 2026-12-28: build 118 (0.4.3-studio.96, tag `studio-118`) is on the Fold8 over build 117 with its data kept. It is built from `release/canvas-glass`: build 117 plus openspec `canvas-glass-and-picker`, app only, so the daemon stays at roll92. To go back: build 117.
