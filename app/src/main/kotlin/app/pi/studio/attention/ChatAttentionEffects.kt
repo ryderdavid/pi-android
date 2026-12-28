@@ -27,6 +27,7 @@ import app.pi.ui.PiSessionViewModel
 import java.io.File
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import app.pi.studio.agent.StudioPlacesEffects
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
@@ -81,6 +82,7 @@ internal fun ChatAttentionEffects(
         StudioAttention.opening = null
     }
 
+    StudioPlacesEffects(session, chatShown, onOpenAgent)
     AskToNotify(session)
 }
 

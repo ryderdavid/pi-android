@@ -32,6 +32,8 @@ export type AgentView={kind:'agent',engine?:'pi',over?:string[],now:number,id:st
   model:AgentModel|null
   /** The specialists and what they have (openspec assistant-crew). */
   crew?:{members:CrewMember[],threads:CrewThread[]}
+  /** The card of the coding sessions, wherever it stands (openspec coding-sessions-card D5). It is among the messages too. */
+  card?:AgentMessage|null
   /** Set when this is the side conversation of a specialist and not his own. */
   thread?:{id:string,who:string,title:string,state:string,role:string,captain:string}}
 export type AgentLive={kind:'live',activity:string|null,writing:string}

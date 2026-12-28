@@ -1226,6 +1226,25 @@ internal fun ChatBody(
         }
     }
 
+    var arrivedAt by remember(sessionKey) { mutableStateOf<String?>(null) }
+    // From the assistant's chat to the checklist here (openspec coding-sessions-card D8).
+    app.pi.studio.agent.StudioPlaceArrival(session, app.pi.studio.agent.StudioPlaces.CHECKLIST, displayRows) {
+        val at = displayRows.indexOfLast { row -> ((row as? ChatRow.Single)?.item as? app.pi.protocol.AssistantText)?.text?.contains("\"SignOff\"") == true }
+        if (at >= 0) { pauseTail(); reveal(at); arrivedAt = displayRows[at].key }
+        at >= 0
+    }
+    // The rows above it grow while they are first drawn, and would push it away. The owner's own scrolling ends this.
+    LaunchedEffect(arrivedAt) {
+        val key = arrivedAt ?: return@LaunchedEffect
+        repeat(12) {
+            kotlinx.coroutines.delay(120)
+            if (listState.isScrollInProgress) { arrivedAt = null; return@LaunchedEffect }
+            val at = anchorRows.indexOfFirst { it.key == key }
+            if (at >= 0 && (listState.firstVisibleItemIndex != at || listState.firstVisibleItemScrollOffset != 0)) reveal(at)
+        }
+        arrivedAt = null
+    }
+
     // `set_editor_text`: an extension owns the composer content until the user
     // types again, so the fill is applied once and then consumed. Consuming is
     // load-bearing — this effect is keyed on the sequence, but leaving and

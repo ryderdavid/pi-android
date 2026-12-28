@@ -158,11 +158,21 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
 
     val stray = remember(view, history) { view?.let { AgentRules.stray(it, history.messages) }.orEmpty() }
     val unsent = remember(AgentStore.outbox, history) { AgentRules.unsent(AgentStore.outbox, history.messages) }
-    val items = remember(history, stray, AgentStore.writing, unsent) { itemsOf(history.messages, stray, AgentStore.writing, unsent).asReversed() }
+    val items = remember(history, view?.card, stray, AgentStore.writing, unsent) { itemsOf(AgentRules.withCard(history, view?.card), stray, AgentStore.writing, unsent).asReversed() }
     val waiting = remember(history, stray) { (history.messages + stray).filter { it.waits }.reversed() }
-    val list = rememberLazyListState()
+    // Back from a place that he opened here: where he was (openspec coding-sessions-card D9).
+    val left = remember { StudioPlaces.takeReturn() }
+    val spot = remember { left?.lines?.firstNotNullOfOrNull { (key, offset) -> items.indexOfFirst { it.key == key }.takeIf { it >= 0 }?.let { it to maxOf(-offset, 0) } } }
+    val list = rememberLazyListState(spot?.first ?: 0, spot?.second ?: 0)
     // Stays at the newest message until the owner scrolls away from it.
-    var follow by rememberSaveable { mutableStateOf(true) }
+    var follow by rememberSaveable { mutableStateOf(left == null) }
+    // Only from the next message on: close to the end is not the end, and he would not find his place.
+    LaunchedEffect(Unit) { if (left?.follow == true) follow = true }
+    DisposableEffect(list) {
+        val stand = { StudioPlaces.Return(list.layoutInfo.visibleItemsInfo.mapNotNull { i -> (i.key as? String)?.let { it to i.offset } }, follow) }
+        StudioPlaces.standing = stand
+        onDispose { if (StudioPlaces.standing === stand) StudioPlaces.standing = null }
+    }
     val scope = rememberCoroutineScope()
 
     val uri = LocalUriHandler.current

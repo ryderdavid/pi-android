@@ -115,16 +115,25 @@ export function registerGuard(pi:any,call:(name:string,args:object,signal?:Abort
   })
   pi.registerTool({
     name:'report_back',label:'Report',
-    description:"Tells the owner's assistant how this work stands. Call it once at the end of your work, or when you cannot go on without the owner. Then finish with a short message.",
-    promptGuidelines:['Before you end your work, call report_back. Say in tests exactly which checks you ran and what came of them; if you ran none, say so.'],
+    description:"Says how this work stands: a report for the owner's assistant, and in `owner` the few words that the owner reads himself, on his phone. Call it once at the end of your work, or when you cannot go on without him. Then finish with a short message.",
+    promptGuidelines:['Before you end your work, call report_back. Say in tests exactly which checks you ran and what came of them; if you ran none, say so.',
+      'Fill in owner of report_back each time, in plain words for someone who does not follow the work. Say "you". For an approval, name the step and its effect. Branches, file counts and tests stay out of it.'],
     parameters:{type:'object',additionalProperties:false,required:['state','summary','tests'],properties:{
       state:{type:'string',enum:['finished','needs_owner','failed']},
       summary:{type:'string',maxLength:600,description:'What was wrong and what you did, or what you need, in two or three plain sentences'},
-      tests:{type:'string',maxLength:300,description:'Which checks ran and their result, or that none ran'}}},
+      tests:{type:'string',maxLength:300,description:'Which checks ran and their result, or that none ran'},
+      owner:{type:'object',additionalProperties:false,required:['name','text'],description:'For the owner himself',properties:{
+        name:{type:'string',maxLength:40,description:'What to call this work: two or three words'},
+        text:{type:'string',maxLength:240,description:'At most two sentences: what is different for him now, or which step waits for his yes and what it does'},
+        needs:{type:'string',enum:['approval','try','drawings','answer'],description:'What you wait for: a yes, a trial, a look at drawings, an answer. Leave it out if nothing waits'},
+        try:{type:'string',maxLength:400,description:'With needs try: where to go and what to look for'},
+        board:{type:'string',description:'With needs drawings: design/boards/<name>'},
+        untested:{type:'string',maxLength:300,description:'What nobody has checked yet'},
+        left:{type:'string',maxLength:300,description:'What else is open'}}}}},
     async execute(_id:string,args:any,signal?:AbortSignal){
       const r=await call('report_back',args,signal)
       if(r?.error)throw Error(r.error)
-      return {content:[{type:'text',text:'Passed on. It reaches the owner when this turn ends.'}],details:{}}
+      return {content:[{type:'text',text:'Passed on. It counts when this turn ends.'}],details:{}}
     },
   })
 }

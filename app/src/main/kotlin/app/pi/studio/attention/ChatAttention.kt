@@ -44,6 +44,8 @@ internal data class ChatAttention(
     val held: Boolean = false,
     /** How many things are left, when it said so. */
     val left: Int? = null,
+    /** The card in the assistant's chat speaks for it, so it is listed and not notified (openspec coding-sessions-card D7). */
+    val quiet: Boolean = false,
 ) {
     val key: String get() = "$id:$at:${kind.wire}"
     /** This is the owner's agent, not a Pi chat: it has no session file and opens its own page. */
@@ -79,6 +81,7 @@ internal object AttentionRules {
             sessionFile = text("sessionFile") ?: return@mapNotNull null,
             held = o["hold"] is JsonObject,
             left = ((o["hold"] as? JsonObject)?.get("count") as? JsonPrimitive)?.longOrNull?.toInt()?.takeIf { it > 0 },
+            quiet = (o["quiet"] as? JsonPrimitive)?.contentOrNull == "true",
         )
     }
 
@@ -106,5 +109,5 @@ internal object AttentionRules {
 
     /** What to raise now (D7). [raised] holds the keys already dealt with. [now] is on the Mac's clock. */
     fun toNotify(shown: List<ChatAttention>, raised: Set<String>, foreground: Boolean, now: Long): List<ChatAttention> =
-        shown.filter { it.key !in raised && (it.kind != AttentionKind.Done || !foreground || it.unprompted) && now - it.at < NOTIFY_WITHIN_MS }
+        shown.filter { !it.quiet && it.key !in raised && (it.kind != AttentionKind.Done || !foreground || it.unprompted) && now - it.at < NOTIFY_WITHIN_MS }
 }

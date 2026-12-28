@@ -26,7 +26,7 @@ internal object AgentRules {
      * the phone was away, the older part is dropped and read again on demand: a gap must never look complete.
      */
     fun merge(loaded: AgentHistory, view: AgentView): AgentHistory {
-        val newest = view.messages
+        val newest = view.messages.filterNot(::coding)
         val first = newest.firstOrNull()?.seq ?: return AgentHistory(olderCursor = view.olderCursor)
         val before = loaded.messages.filter { it.seq < first }
         val touches = loaded.messages.any { it.seq >= first }
@@ -38,7 +38,17 @@ internal object AgentRules {
     fun prepend(loaded: AgentHistory, asked: Long, page: List<AgentMessage>, olderCursor: Long?): AgentHistory {
         if (loaded.olderCursor != asked) return loaded
         val known = loaded.messages.mapTo(HashSet()) { it.id }
-        return AgentHistory(page.filter { it.id !in known } + loaded.messages, olderCursor)
+        return AgentHistory(page.filter { it.id !in known && !coding(it) } + loaded.messages, olderCursor)
+    }
+
+    /** The card of the coding sessions moves about, so it is no part of what was said. The view has the present one. */
+    private fun coding(m: AgentMessage) = m.blocks.any { it.sessions.isNotEmpty() }
+    /** The conversation with that card at its place, or without it while its place is not loaded. */
+    fun withCard(history: AgentHistory, card: AgentMessage?): List<AgentMessage> {
+        val all = history.messages
+        if (card == null || !coding(card)) return all
+        val at = all.indexOfFirst { it.seq > card.seq }.let { if (it < 0) all.size else it }
+        return if (at == 0 && all.isNotEmpty() && history.olderCursor != null) all else all.subList(0, at) + card + all.subList(at, all.size)
     }
 
     /** Written messages the conversation does not contain yet. */

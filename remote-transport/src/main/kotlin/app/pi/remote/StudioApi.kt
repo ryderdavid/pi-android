@@ -142,6 +142,8 @@ class StudioApi internal constructor(
         execute(request("api","v1","agent",*call.split('/').toTypedArray()).apply { if (!whom.isNullOrEmpty()) header("X-Pi-Agent", whom) }.post(body.toString().toRequestBody("application/json".toMediaType())), transport)
     /** `{messages, olderCursor}` before the message at [before]. */
     fun agentOlder(before: Long): JsonObject = execute(request("api","v1","agent","messages",query=mapOf("before" to before.toString())))
+    /** `{place}`: where a coding session has [kind], or null. 404 from a daemon without the route. */
+    fun agentPlace(session: String, kind: String): JsonObject = execute(request("api","v1","agent","place",query=mapOf("session" to session,"kind" to kind)))
     fun agentPage(): JsonObject = execute(request("api","v1","agent","page"))
     /** The message's position, and whether it joined a reply that was being written, so that its own model was not used. */
     data class AgentSent(val seq: Long, val joined: Boolean)

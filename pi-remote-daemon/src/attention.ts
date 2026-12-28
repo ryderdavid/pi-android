@@ -14,7 +14,8 @@ export type FinishedKind='answer'|'failed'|'done'
 export type Asking={title:string,at:number}
 /** Something a Pi package waits for, such as a release the owner has to check (openspec add-sign-off-card D3). */
 export type Hold={count:number|null,text:string}
-export type AttentionItem={id:string,kind:'question'|FinishedKind,at:number,name:string|null,text:string,workspaceId:string,sessionFile:string,hold?:Hold}
+export type AttentionItem={id:string,kind:'question'|FinishedKind,at:number,name:string|null,text:string,workspaceId:string,sessionFile:string,hold?:Hold,
+  /** Somebody else tells the owner about it, so it is listed and no more (openspec coding-sessions-card D7). */ quiet?:true}
 
 /** A goal run or a follow-up starts the next turn at once, so a turn is only finished after this long. */
 export const SETTLE_MS=2000
@@ -167,7 +168,7 @@ export class AttentionTracker {
 const itemSchema=z.object({id:z.string(),kind:z.enum(['answer','failed','done']),at:z.number(),name:z.string().nullable(),
   text:z.string(),workspaceId:z.string(),sessionFile:z.string(),
   // Not a kind of its own: an older daemon drops a field it doesn't know, but would reject the whole file for a kind.
-  hold:z.object({count:z.number().int().nullable(),text:z.string()}).optional()})
+  hold:z.object({count:z.number().int().nullable(),text:z.string()}).optional(),quiet:z.literal(true).optional()})
 const stateSchema=z.object({v:z.literal(1),items:z.array(itemSchema)})
 type Stored=z.infer<typeof itemSchema>
 export const attentionFile=(agentDir:string)=>join(agentDir,'studio-attention.json')

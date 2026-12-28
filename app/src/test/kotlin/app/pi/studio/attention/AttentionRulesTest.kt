@@ -76,4 +76,12 @@ class AttentionRulesTest {
         // A notification that was raised before the update still opens his screen.
         assertTrue(list[0].copy(workspaceId = "assistant").agent)
     }
+
+    @Test fun `a chat that the assistant's card speaks for is listed and not notified`() {
+        val list = AttentionRules.parse(Json.parseToJsonElement("""{"items":[
+            {"id":"a","kind":"question","at":3,"text":"May I?","workspaceId":"w","sessionFile":"/x_a.jsonl","quiet":true},
+            {"id":"b","kind":"answer","at":3,"text":"Go on?","workspaceId":"w","sessionFile":"/x_b.jsonl"}]}""").jsonObject)
+        assertEquals(listOf("a", "b"), AttentionRules.shown(list, null, emptySet()).map { it.id })
+        assertEquals(listOf("b"), AttentionRules.toNotify(list, emptySet(), foreground = false, now = 10).map { it.id })
+    }
 }
