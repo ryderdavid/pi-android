@@ -536,6 +536,8 @@ Released 2026-12-28: build 120 (0.4.3-studio.98, tag `studio-120`) is on the Fol
 
 Released 2026-12-28: build 121 (0.4.3-studio.99, tag `studio-121`) is on the Fold8 over build 120 with its data kept, and `com.pi.remote-daemon.roll95` on 4245 runs `releases/26a56c737f72` (backup `config.before95.json`). Both are exactly `main` at 26a56c73, the first release made that way (openspec `build-from-main`). It also has 24df519a, which the five rollouts before it lacked. 28 empty daemons were stopped before it. `pi-mainline` is in `~/.pi/agent/settings.json` (backup `settings.json.before-mainline`). To go back: build 120, and that config backup with roll94.
 
+Released 2026-12-28: build 123 (0.4.3-studio.101, tag `studio-123`) is on the Fold8 over build 122 with its data kept, and `com.pi.remote-daemon.roll97` on 4247 runs `releases/2cf26b6e3ab6` (backup `config.before97.json`). Both are exactly `main` at 2cf26b6e: build 122 plus openspec `keep-builds-card` and the search for finished work (pia-dpi). To go back: build 122, and that config backup with roll96.
+
 `tools/fetch-runtime.mjs` needs `dpkg-deb`, which this Mac lacks. A new worktree takes the ignored files under `app/src/main/assets/runtime*` and `app/src/main/jniLibs` from the worktree of the last release (pia-xeq.3).
 
 Released 2026-12-28: build 122 (0.4.3-studio.100, tag `studio-122`) is on the Fold8 over build 121 with its data kept, and `com.pi.remote-daemon.roll96` on 4246 runs `releases/3c8c502ec5d5` (backup `config.before96.json`). Both are exactly `main` at 3c8c502e. It has the gallery Made for you (openspec `made-things-gallery`). To go back: build 121, and that config backup with roll95.
