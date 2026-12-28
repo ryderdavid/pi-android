@@ -110,6 +110,16 @@ class BuildsLiveTest {
             until("the card goes") { !there(BuildTags.CARD) }
             assertTrue(there("sessions-list"))
             shot("none")
+
+            // Nobody said anything: the Mac finds it (openspec find-finished-work).
+            lab("out")
+            until("found work") { StudioBuilds.making.size == 5 && there(BuildTags.CARD) }
+            compose.onNodeWithTag(BuildTags.HEADER).performClick()
+            until("it is listed") { says("Still being worked on") }
+            shot("found")
+            lab("nothing")
+            until("nothing to build") { says("Nothing to build") }
+            shot("nothing")
         }
     }
 }

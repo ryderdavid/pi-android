@@ -795,11 +795,13 @@ fun SessionsScreen(
                                         )
                                     }
                                 } else {
-                                    if (StudioBuilds.line.isNotEmpty() || StudioBuilds.ready.isNotEmpty()) {
+                                    if (StudioBuilds.last != null || StudioBuilds.line.isNotEmpty() || StudioBuilds.ready.isNotEmpty()) {
                                         item(key = "builds-section", contentType = "builds_section") {
                                             BuildsCard(
                                                 builds = StudioBuilds.line,
                                                 ready = StudioBuilds.ready,
+                                                making = StudioBuilds.making,
+                                                last = StudioBuilds.last,
                                                 ticked = StudioBuilds.ticked,
                                                 sending = StudioBuilds.sending,
                                                 asking = StudioBuilds.asking,

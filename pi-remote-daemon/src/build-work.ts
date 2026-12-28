@@ -77,7 +77,8 @@ export async function findWork(repo:string,main:string,built:string[],now=Date.n
       const dirty=left===0&&cwd?!!(await run('/usr/bin/git',['-C',cwd,'status','--porcelain','--untracked-files=no','--','.',':(exclude).beads'],{timeout:20000}).then(r=>r.stdout,()=>'')).trim():false
       const key='branch '+branch
       out.push({id:idOf(repo,key),key,changes,issues:one(mine.flatMap(c=>c.issues)),cwd,branch,commit:mine[0].commit,title:await titleOf(ref,changes),
-        subject:plain(mine.at(-1)!.subject),commits:mine.length,finished:left===0&&!dirty,left})
+        // The newest: a branch that builds on another one begins with the other's commits.
+        subject:plain(mine[0].subject),commits:mine.length,finished:left===0&&!dirty,left})
     } catch { /* A branch that was just removed. */ }
   }
   return out.slice(0,MOST)

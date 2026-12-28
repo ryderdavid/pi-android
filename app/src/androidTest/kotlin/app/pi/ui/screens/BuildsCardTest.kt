@@ -32,6 +32,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.pi.studio.builds.Build
 import app.pi.studio.builds.BuildChat
 import app.pi.studio.builds.BuildState
+import app.pi.studio.builds.LastBuild
+import app.pi.studio.builds.MakingWork
 import app.pi.studio.builds.MissingBuild
 import app.pi.studio.builds.ReadyWork
 import app.pi.ui.theme.PiTheme
@@ -141,6 +143,37 @@ class BuildsCardTest {
         rule.onAllNodesWithTag(BuildTags.TICK)[0].performClick(); rule.onAllNodesWithTag(BuildTags.TICK)[1].performClick()
         text("Build these 2").assertIsDisplayed()
         picture("ready-narrow")
+    }
+
+    /** openspec find-finished-work. */
+    @Test fun unfinishedWorkHasNoTickAndNothingToBuildSaysWhatWentOut() {
+        val chat = BuildChat("c-m", "/s/2026_c-m.jsonl", "repo:pi-android")
+        var ready by mutableStateOf(listOf(files))
+        var making by mutableStateOf(listOf(MakingWork("m", "pi-android", "A single card for coding work", 3, 2, chat), MakingWork("n", "pi-android", "Crash on rotation", 0, 0, null), MakingWork("o", "pi-android", "Try another font", 1, null, null)))
+        val last = LastBuild("pi-android", 121, "Build from main", System.currentTimeMillis() - 5 * 3600_000L - 1000)
+        rule.setContent {
+            PiTheme(dark = false) {
+                Column(Modifier.width(412.dp).background(MaterialTheme.colorScheme.background).padding(vertical = 12.dp).testTag("page")) {
+                    BuildsCard(emptyList(), emptySet(), folded, { folded = !folded }, { _, c -> opened += c.id }, {}, ready, making = making, last = last)
+                }
+            }
+        }
+        rule.onAllNodesWithTag(BuildTags.TICK).assertCountEquals(1)
+        text("2, in no build yet").assertIsDisplayed()
+        text("2 steps left").assertIsDisplayed(); text("On main, goes out with the next build").assertIsDisplayed(); text("No plan · 1 commit").assertIsDisplayed()
+        text("Crash on rotation").performClick(); text("A single card for coding work").performClick()
+        rule.runOnIdle { assertEquals(listOf("c-m"), opened) }
+        picture("making")
+        rule.runOnIdle { ready = emptyList() }
+        text("Still being worked on").assertIsDisplayed()
+        rule.runOnIdle { making = emptyList() }
+        text("Nothing to build").assertIsDisplayed(); text("Last out: pi-android build 121 · 5h").assertIsDisplayed()
+        picture("nothing")
+        rule.onNodeWithTag(BuildTags.HEADER).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(BuildTags.NOTHING, useUnmergedTree = true).assertDoesNotExist()
+        text("Nothing to build").assertIsDisplayed()
+        picture("nothing-folded")
     }
 
     private fun rows() = rule.onAllNodesWithTag(BuildTags.ROW, useUnmergedTree = true)

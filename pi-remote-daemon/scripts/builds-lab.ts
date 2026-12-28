@@ -1,5 +1,5 @@
 // A throwaway daemon with builds in line, for seeing the Builds card in the app (openspec show-builds-in-line 1.8).
-//   node scripts/builds-lab.ts [port]     prints {endpoint, token}; the port after it takes /chats, /merge and /empty
+//   node scripts/builds-lab.ts [port]     prints {endpoint, token}; the port after it takes /chats, /merge, /empty, /out and /nothing
 // One build is running, an archived chat waits behind it without its work, and one was started outside a chat. Pair with
 // workspace repo:other, through `adb reverse` of both ports, then run BuildsLiveTest. Nothing of the owner's is used. Ctrl-C ends it.
 import { execFileSync } from 'node:child_process'
@@ -37,6 +37,10 @@ await s.api('library', { ops: [{ op: 'lab', kind: 'archive', id: ids['Standing p
 createServer((req, res) => {
   if (req.url === '/merge') git(second, 'merge', '-q', '--no-edit', 'follow-other-copy')
   if (req.url === '/empty') changeLine(s.agentDir, line => { line.builds = []; line.ready = [] })
+  // A build went out, so the branches with work of their own are found (openspec find-finished-work); then all of it goes out.
+  const out = () => changeLine(s.agentDir, line => { const { project, commit } = whereabouts(demo, {}); line.shipped[project] = { commit, branch: 'main', chat: null, at: Date.now() - 5 * 3600_000 } })
+  if (req.url === '/out') out()
+  if (req.url === '/nothing') { git(demo, 'merge', '-q', '--no-edit', 'follow-other-copy', 'assistant-crew', 'by-hand', 'files', 'quotes'); out() }
   res.end(JSON.stringify(ids))
 }).listen(port + 1, '127.0.0.1')
 console.log(JSON.stringify({ endpoint: s.base, token: s.config.bearerToken }))

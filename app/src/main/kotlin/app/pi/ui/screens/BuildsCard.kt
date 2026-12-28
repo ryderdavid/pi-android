@@ -20,10 +20,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.pi.i18n.PiLocale
 import app.pi.i18n.tr
 import app.pi.studio.builds.Build
 import app.pi.studio.builds.BuildChat
 import app.pi.studio.builds.BuildState
+import app.pi.studio.builds.LastBuild
+import app.pi.studio.builds.MakingWork
 import app.pi.studio.builds.ReadyWork
 import app.pi.ui.components.PiCardGroupPosition
 import app.pi.ui.components.PiHaptic
@@ -46,7 +49,8 @@ import kotlinx.coroutines.delay
  * What the Mac is building and what waits behind it, on top of the Sessions drawer while there is any
  * (openspec show-builds-in-line). One line per project, the first one out on top. A build that lacks one before it
  * hangs on a dashed line, and its chat can be asked to add it. Below the line: finished work in no build yet, which
- * the owner ticks and sends as one build (openspec send-ready-builds).
+ * the owner ticks and sends as one build (openspec send-ready-builds), and what is still being worked on. With nothing at
+ * all it says what went out last (openspec find-finished-work).
  */
 @Composable
 internal fun BuildsCard(
@@ -61,9 +65,14 @@ internal fun BuildsCard(
     sending: Set<String> = emptySet(),
     onTick: (String) -> Unit = {},
     onSend: (List<String>) -> Unit = {},
+    making: List<MakingWork> = emptyList(),
+    last: LastBuild? = null,
 ) {
     // Projects with something in line come first.
-    val projects = (builds.map { it.project } + ready.map { it.project }).distinct().map { p -> p to builds.filter { it.project == p } }
+    val projects = (builds.map { it.project } + ready.map { it.project } + making.map { it.project }).distinct().map { p -> p to builds.filter { it.project == p } }
+    // On main, but nobody could be told to build it alone: ready without a tick.
+    val (landed, unfinished) = making.partition { it.commits == 0 }
+    val readyCount = ready.size + landed.size
     val lacking = builds.count { it.lacks.isNotEmpty() && !it.merging }
     DrawerFoldCard(
         icon = PiIcons.Layers,
@@ -73,6 +82,7 @@ internal fun BuildsCard(
         foldLabel = tr("收起构建", "Collapse builds"),
         unfoldLabel = tr("展开构建", "Expand builds"),
         onToggle = onToggle,
+        headline = if (collapsed && builds.isEmpty() && readyCount == 0) tr("没有可构建的内容", "Nothing to build") else null,
         cardTag = BuildTags.CARD,
         headerTag = BuildTags.HEADER,
         afterCount = {
@@ -87,12 +97,13 @@ internal fun BuildsCard(
         headerEnd = {
             if (collapsed && lacking > 0) {
                 SlimChip(SlimRowChip.Warning(tr("$lacking 个缺少构建", if (lacking == 1) "1 lacks a build" else "$lacking lack a build")), Modifier.testTag(BuildTags.WARNING))
-            } else if (collapsed && ready.isNotEmpty()) {
-                SlimChip(SlimRowChip.Note(tr("${ready.size} 项就绪", "${ready.size} ready")), Modifier.testTag(BuildTags.READY))
+            } else if (collapsed && readyCount > 0) {
+                SlimChip(SlimRowChip.Note(tr("$readyCount 项就绪", "$readyCount ready")), Modifier.testTag(BuildTags.READY))
             }
         },
     ) {
         val colors = slimGroupColors()
+        if (projects.isEmpty()) NothingToBuild(last)
         projects.forEachIndexed { index, (project, line) ->
             Column(
                 Modifier
@@ -113,45 +124,95 @@ internal fun BuildsCard(
                     BuildRow(build, number = i + 1, next = line.getOrNull(i + 1), asking = build.id in asking, onOpen = onOpen, onAsk = onAsk)
                 }
                 val waiting = ready.filter { it.project == project }
-                if (waiting.isNotEmpty()) ReadySection(waiting, inLine = line.size, ticked, sending, onTick, onOpen, onSend)
+                val along = landed.filter { it.project == project }
+                val open = unfinished.filter { it.project == project }
+                if (waiting.isNotEmpty() || along.isNotEmpty()) ReadySection(waiting, along, inLine = line.size, ticked, sending, onTick, onOpen, onSend)
+                if (open.isNotEmpty()) MakingSection(open, first = line.isEmpty() && waiting.isEmpty() && along.isEmpty(), onOpen)
             }
+        }
+    }
+}
+
+/** The heading of a part below the line. */
+@Composable
+private fun PartHead(title: String, note: String, first: Boolean) {
+    if (!first) HorizontalDivider(Modifier.padding(top = 6.dp), thickness = PiSpacing.hairlineThin, color = slimGroupColors().divider)
+    Row(Modifier.padding(start = 12.dp, end = 13.dp, top = if (first) 0.dp else 10.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text(title, style = PiType.chipLabel.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+        Text(note, style = PiType.caption, color = PiTheme.palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The name of an effort and where it stands. [chat] opens with a tap. */
+@Composable
+private fun WorkText(name: String, note: String, chat: BuildChat?, onOpen: (String, BuildChat) -> Unit, modifier: Modifier, start: Int = 0) = Column(
+    modifier
+        .then(if (chat == null) Modifier else Modifier.piClickable(onClickLabel = tr("打开会话", "Open chat"), pressedScale = 1f, haptic = PiHaptic.None) { onOpen(name, chat) })
+        .testTag(BuildTags.WORK)
+        .heightIn(min = 52.dp)
+        .padding(start = start.dp, end = 13.dp),
+    verticalArrangement = Arrangement.Center,
+) {
+    Text(name, style = PiType.body.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(note, style = PiType.caption, color = PiTheme.palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+private fun MakingSection(work: List<MakingWork>, first: Boolean, onOpen: (String, BuildChat) -> Unit) {
+    PartHead(tr("仍在进行中", "Still being worked on"), "${work.size}", first)
+    work.forEach { item ->
+        val left = item.left
+        val note = when {
+            left == null -> tr("没有计划 · ${item.commits} 个提交", "No plan · ${item.commits} " + if (item.commits == 1) "commit" else "commits")
+            left == 0 -> tr("还有未提交的更改", "Has uncommitted changes")
+            else -> tr("还剩 $left 步", if (left == 1) "1 step left" else "$left steps left")
+        }
+        WorkText(item.name, note, item.chat, onOpen, Modifier.fillMaxWidth(), start = 12)
+    }
+}
+
+@Composable
+private fun NothingToBuild(last: LastBuild?) {
+    val colors = slimGroupColors()
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .slimGroupSegment(PiCardGroupPosition.Bottom, colors.container, colors.border, colors.divider)
+            .testTag(BuildTags.NOTHING)
+            .padding(start = 12.dp, end = 13.dp, top = 10.dp, bottom = 12.dp),
+    ) {
+        Text(tr("没有可构建的内容", "Nothing to build"), style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
+        if (last != null) {
+            val name = listOfNotNull(last.project, last.number?.let { tr("构建 $it", "build $it") } ?: last.name).joinToString(" ")
+            val zh = PiLocale.isZh
+            Text(
+                tr("上次发出：$name · ", "Last out: $name · ") + slimAgeLabel(System.currentTimeMillis() - last.at, zh),
+                style = PiType.caption, color = PiTheme.palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
 
 @Composable
 private fun ReadySection(
-    work: List<ReadyWork>, inLine: Int, ticked: Set<String>, sending: Set<String>,
+    work: List<ReadyWork>, along: List<MakingWork>, inLine: Int, ticked: Set<String>, sending: Set<String>,
     onTick: (String) -> Unit, onOpen: (String, BuildChat) -> Unit, onSend: (List<String>) -> Unit,
 ) {
     val palette = PiTheme.palette
-    if (inLine > 0) HorizontalDivider(Modifier.padding(top = 6.dp), thickness = PiSpacing.hairlineThin, color = slimGroupColors().divider)
-    Row(Modifier.padding(start = 12.dp, end = 13.dp, top = if (inLine > 0) 10.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text(tr("可以构建", "Ready to build"), style = PiType.chipLabel.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-        Text(tr("${work.size} 项，尚未进入构建", "${work.size}, in no build yet"), style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+    PartHead(tr("可以构建", "Ready to build"), tr("${work.size + along.size} 项，尚未进入构建", "${work.size + along.size}, in no build yet"), first = inLine == 0)
     work.forEach { item ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Its circle stands below the circles of the line.
             PiTick(item.id in ticked, tr("选择 ${item.name}", "Pick ${item.name}"), { onTick(item.id) }, Modifier.padding(start = 1.dp).testTag(BuildTags.TICK), enabled = item.id !in sending)
-            Column(
-                Modifier
-                    .weight(1f)
-                    .piClickable(onClickLabel = tr("打开会话", "Open chat"), pressedScale = 1f, haptic = PiHaptic.None) { onOpen(item.name, item.chat) }
-                    .testTag(BuildTags.WORK)
-                    .heightIn(min = 52.dp)
-                    .padding(end = 13.dp),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(item.name, style = PiType.body.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    if (item.commits == 0) tr("已在 main 上", "On main")
-                    else tr("还需合并 · ${item.commits} 个提交", "Still has to be merged · ${item.commits} " + if (item.commits == 1) "commit" else "commits"),
-                    style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
+            WorkText(
+                item.name,
+                if (item.commits == 0) tr("已在 main 上", "On main")
+                else tr("还需合并 · ${item.commits} 个提交", "Still has to be merged · ${item.commits} " + if (item.commits == 1) "commit" else "commits"),
+                item.chat, onOpen, Modifier.weight(1f),
+            )
         }
     }
+    along.forEach { WorkText(it.name, tr("已在 main 上，随下一个构建发出", "On main, goes out with the next build"), it.chat, onOpen, Modifier.fillMaxWidth(), start = 49) }
     val picked = work.filter { it.id in ticked }
     if (picked.isEmpty()) return
     val busy = picked.any { it.id in sending }
@@ -289,4 +350,5 @@ internal object BuildTags {
     const val WORK = "builds-work"
     const val TICK = "builds-tick"
     const val SEND = "builds-send"
+    const val NOTHING = "builds-nothing"
 }

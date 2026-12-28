@@ -37,6 +37,14 @@ class BuildRulesTest {
         assertEquals(listOf(ReadyWork("r-1", "app", "Files", 2, BuildChat("c", "/s/x_c.jsonl", "repo:app"))), BuildRules.parseReady(Json.parseToJsonElement(json).jsonObject))
     }
 
+    @Test fun `reads unfinished work and the last build`() {
+        val o = Json.parseToJsonElement("""{"making":[{"id":"r-1","project":"app","branch":"x","commit":"c","title":"Files","commits":2,"left":3,"chat":null},{"id":"r-2","project":"app","branch":"y","commit":"d","title":null,"commits":1,"left":null,"chat":null},{"id":"r-3"}],
+            "last":[{"project":"app","commit":"eeeeeeeeeeee","title":null,"number":121,"at":9000}]}""").jsonObject
+        assertEquals(listOf(MakingWork("r-1", "app", "Files", 2, 3, null), MakingWork("r-2", "app", "y", 1, null, null)), BuildRules.parseMaking(o))
+        assertEquals(LastBuild("app", 121, "eeeeeeee", 8000), BuildRules.parseLast(o, 1000))
+        assertNull(BuildRules.parseLast(Json.parseToJsonElement("{}").jsonObject, 0))
+    }
+
     @Test fun `a chat whose folder is gone cannot be asked`() {
         val line = parse("""{"builds":[{"id":"b-1","project":"app","branch":"a","commit":"a","state":"ready","chat":{"id":"c","sessionFile":"/s/x_c.jsonl","workspaceId":null},"lacks":[{"branch":"b","commit":"b","shipped":false}]}]}""")
         assertFalse(line.single().askable)

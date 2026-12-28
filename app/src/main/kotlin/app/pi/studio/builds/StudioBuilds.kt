@@ -57,6 +57,12 @@ internal data class Build(
 /** Finished work that is in no build yet. [commits]: how many of its commits main lacks. */
 internal data class ReadyWork(val id: String, val project: String, val name: String, val commits: Int, val chat: BuildChat)
 
+/** Work with more to do than its release (openspec find-finished-work). [left]: its open steps, null without a plan. */
+internal data class MakingWork(val id: String, val project: String, val name: String, val commits: Int, val left: Int?, val chat: BuildChat?)
+
+/** The last build of a project that went out. [at] is on this phone's clock. */
+internal data class LastBuild(val project: String, val number: Int?, val name: String, val at: Long)
+
 /** A drawer row for this chat, which may be archived or not read yet. */
 internal fun BuildChat.row(name: String, file: File) = SessionSummary(
     file = file, id = id, cwd = "", cwdShort = "", pathShort = sessionFile, startedAt = 0, lastActivityAt = 0,
@@ -90,6 +96,22 @@ internal object BuildRules {
         )
     }
 
+    fun parseMaking(list: JsonObject): List<MakingWork> = (list["making"] as? JsonArray).orEmpty().mapNotNull { e ->
+        val o = e as? JsonObject ?: return@mapNotNull null
+        MakingWork(
+            id = o.text("id") ?: return@mapNotNull null, project = o.text("project") ?: return@mapNotNull null, name = o.name(),
+            commits = o.number("commits") ?: 0, left = o.number("left"), chat = o.chat(),
+        )
+    }
+
+    /** The build that went out last, of any project. */
+    fun parseLast(list: JsonObject, macAhead: Long): LastBuild? = (list["last"] as? JsonArray).orEmpty().firstNotNullOfOrNull { e ->
+        val o = e as? JsonObject ?: return@firstNotNullOfOrNull null
+        val at = (o["at"] as? JsonPrimitive)?.longOrNull ?: return@firstNotNullOfOrNull null
+        LastBuild(o.text("project") ?: return@firstNotNullOfOrNull null, o.number("number"), o.name(), at - macAhead)
+    }
+
+    private fun JsonObject.number(key: String) = (this[key] as? JsonPrimitive)?.longOrNull?.toInt()
     private fun JsonObject.chat() = (this["chat"] as? JsonObject)?.let { c ->
         BuildChat(c.text("id") ?: return@let null, c.text("sessionFile") ?: return@let null, c.text("workspaceId"))
     }
@@ -108,6 +130,10 @@ internal object StudioBuilds {
         private set
     var ready by mutableStateOf<List<ReadyWork>>(emptyList())
         private set
+    var making by mutableStateOf<List<MakingWork>>(emptyList())
+        private set
+    var last by mutableStateOf<LastBuild?>(null)
+        private set
     /** Ready work the owner has ticked and not sent yet. */
     var ticked by mutableStateOf<Set<String>>(emptySet())
         private set
@@ -119,7 +145,7 @@ internal object StudioBuilds {
         private set
 
     fun connect(next: StudioApi?) {
-        if (next == null || api?.host != next.host) { line = emptyList(); ready = emptyList(); ticked = emptySet() }
+        if (next == null || api?.host != next.host) { line = emptyList(); ready = emptyList(); ticked = emptySet(); making = emptyList(); last = null }
         api = next
     }
 
@@ -128,6 +154,9 @@ internal object StudioBuilds {
         // The clocks are compared anew with every message, so the start moves by milliseconds.
         if (next.map { it.copy(startedAt = null) } != line.map { it.copy(startedAt = null) }) line = next
         ready = BuildRules.parseReady(list)
+        making = BuildRules.parseMaking(list)
+        val out = BuildRules.parseLast(list, macAhead)
+        if (out?.copy(at = 0) != last?.copy(at = 0)) last = out
         ticked = ticked intersect ready.mapTo(HashSet()) { it.id }
     }
 
