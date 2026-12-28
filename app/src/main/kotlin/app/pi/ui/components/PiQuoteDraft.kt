@@ -144,7 +144,7 @@ internal fun Modifier.piDraftQuotes(layout: () -> TextLayoutResult?): Modifier =
     drawBehind {
         val result = layout() ?: return@drawBehind
         val reach = 10.dp.toPx()
-        val reachRight = 5.dp.toPx()
+        val reachRight = 2.dp.toPx()
         val railWidth = 2.5.dp.toPx()
         val rise = 2.dp.toPx()
         result.layoutInput.text.getStringAnnotations(QUOTE_TAG, 0, result.layoutInput.text.length).forEach { quote ->
