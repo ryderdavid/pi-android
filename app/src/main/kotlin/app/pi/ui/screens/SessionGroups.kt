@@ -34,7 +34,7 @@ internal object SessionGroupCollapse {
     var collapsed by mutableStateOf(emptySet<String>())
     /** The owner folded the top Pinned sessions section. */
     var pinnedCollapsed by mutableStateOf(false)
-    /** The owner folded the Needs attention section into its summary. */
+    /** The owner folded the Needs attention section. */
     var attentionCollapsed by mutableStateOf(false)
     /** The owner unfolded Scratch while another project is current. */
     var scratchExpanded by mutableStateOf(false)

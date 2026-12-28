@@ -9,7 +9,7 @@
 1. **先审计，再改版本号**：绝不盲改 `PI_VERSION`。升级判断以「旧版 vs 新版真实 `dist/` 逐字节/AST 差异 + 契约测试」为依据，不靠猜 changelog。
 2. **宿主优先吸收差异**：凡是上游内部路径变动、新增运行时诊断、子进程输出控制、扩展生命周期修复，优先在 `app/src/main/assets/guest/sdk-host/` 消化，保持 App 层协议稳定。
 3. **单一版本真源**：`PI_VERSION` 只写在 `tools/fetch-runtime.mjs` 一处；依赖树精确锁定在 `tools/pi-engine.lock.json`（构建用 `npm ci`）。
-4. **六道门禁全部通过才算完成**：本地契约与 3 组宿主测试全绿 + 静态守卫全绿 + GitHub Actions 6/6 CI 全绿。
+4. **六道门禁全部通过才算完成**：本地契约与 3 组宿主测试全绿 + 静态守卫全绿 + `ci.yml` 与 `apk.yml` 全绿。
 
 ---
 
@@ -106,15 +106,16 @@ python3 tools/check-nested-comments.py
 
 ---
 
-### 第 6 步：提交推送并确认 6/6 CI 全绿
+### 第 6 步：提交推送并确认 CI 全绿
 
-推送到 `main` 后，等待 GitHub Actions **全部 6 个 Job 绿色通过**：
+> 升级引擎是少数需要等待 CI 的情况：`ci.yml` 与 `apk.yml` 都要通过（引擎锁文件变更会自动触发后者）。
+
+推送到 `main` 后，等待以下 Job **全部绿色通过**：
 
 1. `JVM unit tests (:protocol & :app)`（`:protocol:test` 与 `:app` 单测）
 2. `SDK Host (real Pi SDK contract & tests)`（`contract.mjs` + `test.mjs` ×3）
 3. `Static safety guards (Kotlin & Android APIs)`
-4. `tawcroot`
-5. `APK (sideload28)`（真实执行 `node tools/fetch-runtime.mjs` 按 `pi-engine.lock.json` 打包 `pi-engine.tgz` 并验证签名与 APK 体积）
-6. `APK (modern36)`
+4. `tawcroot`（`apk.yml`）
+5. `APK (modern36)`（`apk.yml`，真实执行 `node tools/fetch-runtime.mjs` 按 `pi-engine.lock.json` 打包 `pi-engine.tgz` 并验证签名与 APK 体积）
 
 > 提示：升级完成后可清理临时缓存目录 `rm -rf build/pi-upgrade-audit`（该目录在 `build/` 下已被 `.gitignore` 忽略，不会污染仓库）。

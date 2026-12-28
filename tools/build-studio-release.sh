@@ -23,6 +23,8 @@ PY
 target="${PI_TARGET_SDK:-36}"
 [[ "$target" == 28 || "$target" == 36 ]] || { echo "PI_TARGET_SDK must be 28 or 36" >&2; exit 1; }
 if [[ "${1:-}" != "--verify" ]]; then
+# Nobody waits for CI (openspec faster-releases), so an earlier failure is told here. The build goes on.
+bash tools/ci-status.sh || true
 export PI_KEY_ALIAS=pi
 PI_KEYSTORE="$(mktemp "$signing/build.XXXXXXXX")"
 export PI_KEYSTORE

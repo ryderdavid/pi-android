@@ -1,16 +1,16 @@
 ## Why
 
-The owner can fold Pinned at the top of Sessions but not Needs attention, which takes most of the screen when several chats wait. Folded, it should still say what waits.
+The owner can fold Pinned at the top of Sessions but not Needs attention, which takes most of the screen when several chats wait. Folded, it should still hint at what waits.
 
 ## What Changes
 
 - Needs attention becomes a card with a header that folds it, the same as Pinned.
-- Folded, it shows its count and up to three chats on one line each, most urgent first, then "+N more".
+- Folded, only the header is left. It shows the count and the most recent chat: its title and status pill. (A three-line summary was built first; the owner wanted it to fold entirely.)
 
 ## Capabilities
 
 ### Modified Capabilities
-- `chat-attention`: the section on top of the drawer can be folded into a summary.
+- `chat-attention`: the section on top of the drawer can be folded into its header.
 
 ## Out of Scope
 

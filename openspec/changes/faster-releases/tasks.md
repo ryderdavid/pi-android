@@ -1,0 +1,3 @@
+- [x] 1.1 `apk.yml` with its deciding job, and the two jobs out of `ci.yml`. Verify on GitHub: an ordinary push, a run by hand, and that the schedule is active in this fork. Done: everyday CI took 4 minutes instead of 11. The first run by night is still to come
+- [x] 1.2 `ci-status.sh`, and the signed build shows it. Verify with a passed and a failed run
+- [x] 1.3 Working rules and guides

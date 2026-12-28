@@ -1,6 +1,7 @@
 package app.pi.ui.screens
 
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
@@ -87,53 +88,52 @@ class AttentionSectionTest {
     }
 
     /** openspec fold-needs-attention. Pictures go to files/attention. */
-    @Test fun foldsIntoThreeLinesAndACount() = folding(dark = false, names = "light")
+    @Test fun foldsIntoItsHeader() = folding(dark = false, names = "light")
     @Test fun foldsInTheDark() = folding(dark = true, names = "dark")
 
     private fun folding(dark: Boolean, names: String) {
-        fun chat(id: String, kind: AttentionKind, name: String, text: String, left: Int? = null) =
-            ChatAttention(id, kind, 1L, name, text, "repo:pi-android", "/s/2026_$id.jsonl", held = left != null, left = left)
+        fun chat(id: String, kind: AttentionKind, name: String, text: String, at: Long, left: Int? = null) =
+            ChatAttention(id, kind, at, name, text, "repo:pi-android", "/s/2026_$id.jsonl", held = left != null, left = left)
         val chats = listOf(
-            chat("a", AttentionKind.Question, "Move backups", "Should the old archive stay on FileStore?"),
-            chat("b", AttentionKind.Answer, "Voicebar theme and comma key", "Round mic button, Comma key", left = 4),
-            chat("c", AttentionKind.Failed, "Add a connection page to the launcher and plan its settings", "The provider refused the request"),
-            chat("d", AttentionKind.Done, "Star chart", "Saturn is up at nine."),
-            chat("e", AttentionKind.Done, "Rename the lab", "Done."),
+            chat("a", AttentionKind.Question, "Move backups", "Should the old archive stay on FileStore?", 5),
+            chat("b", AttentionKind.Answer, "Voicebar theme and comma key", "Round mic button, Comma key", 9, left = 4),
+            chat("c", AttentionKind.Failed, "Add a connection page to the launcher and plan its settings", "The provider refused the request", 3),
+            chat("d", AttentionKind.Done, "Star chart", "Saturn is up at nine.", 2),
+            chat("e", AttentionKind.Done, "Rename the lab", "Done.", 1),
         )
         var folded by mutableStateOf(true)
         var shown by mutableStateOf(chats)
-        var total by mutableStateOf(9)
-        val opened = mutableListOf<String>()
         rule.setContent {
             PiTheme(dark = dark) {
                 Column(Modifier.width(400.dp).background(MaterialTheme.colorScheme.background).padding(vertical = 12.dp).testTag("page")) {
-                    AttentionSection(shown.map { AttentionRow(it, it.row(), null) }, total = total, showPath = false, pinnedKeys = emptySet(),
-                        collapsed = folded, onToggle = { folded = !folded }, onClear = {}, onOpen = { opened += it.chat.id }, onActions = {})
+                    AttentionSection(shown.map { AttentionRow(it, it.row(), null) }, total = 9, showPath = false, pinnedKeys = emptySet(),
+                        collapsed = folded, onToggle = { folded = !folded }, onClear = {}, onOpen = {}, onActions = {})
                 }
             }
         }
-        val lines = rule.onAllNodesWithTag(AttentionTags.LINE, useUnmergedTree = true)
         val rows = rule.onAllNodesWithTag(SlimRowTags.ROW, useUnmergedTree = true)
-        lines.assertCountEquals(3); rows.assertCountEquals(0)
+        val header = rule.onNodeWithTag(AttentionTags.HEADER, useUnmergedTree = true)
+        val latest = rule.onAllNodesWithTag(AttentionTags.LATEST, useUnmergedTree = true)
+        fun height(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).getBoundsInRoot().let { it.bottom - it.top }
+        rows.assertCountEquals(0); latest.assertCountEquals(1)
         rule.onNodeWithText("9", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithText("+6 more").assertIsDisplayed()
+        rule.onNodeWithText("Voicebar theme and comma key", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("4 to check", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithText("Mark all read").assertDoesNotExist()
-        lines[1].performClick()
-        rule.runOnIdle { assertEquals(listOf("b"), opened) }
+        assertEquals("only the header is left", height(AttentionTags.HEADER).value, height(AttentionTags.SECTION).value, 0.5f)
         picture("$names-folded")
 
-        rule.onNodeWithText("+6 more").performClick()
+        // Something newer takes its place without unfolding.
+        rule.runOnIdle { shown = chats.map { if (it.id == "d") it.copy(at = 20) else it } }
+        rule.onNodeWithText("New reply", useUnmergedTree = true).assertIsDisplayed()
+        rows.assertCountEquals(0)
+        picture("$names-reply")
+
+        header.performClick()
         rule.waitForIdle()
-        lines.assertCountEquals(0); rows.assertCountEquals(5)
+        rows.assertCountEquals(5); latest.assertCountEquals(0)
         rule.onNodeWithText("Mark all read").assertIsDisplayed()
         picture("$names-open")
-
-        rule.runOnIdle { shown = chats.take(3); total = 3 }
-        rule.onNodeWithTag(AttentionTags.HEADER, useUnmergedTree = true).performClick()
-        rule.waitForIdle()
-        lines.assertCountEquals(3); rows.assertCountEquals(0)
-        rule.onNodeWithTag(AttentionTags.MORE).assertDoesNotExist()
-        picture("$names-three")
     }
 
     private fun picture(name: String) {

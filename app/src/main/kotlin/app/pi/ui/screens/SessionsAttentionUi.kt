@@ -1,16 +1,11 @@
 package app.pi.ui.screens
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -23,11 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.session.SessionSummary
@@ -101,15 +92,12 @@ internal fun AttentionCount(chats: List<ChatAttention>, modifier: Modifier = Mod
     )
 }
 
-/** How many chats the folded section names, one line each. */
-internal const val ATTENTION_SUMMARY_LINES = 3
-
-/** How many of [total] chats the folded section, which lists the first of [listed] rows, has no line for. */
-internal fun attentionSummaryMore(listed: Int, total: Int): Int = (total - listed.coerceAtMost(ATTENTION_SUMMARY_LINES)).coerceAtLeast(0)
+/** The chat a folded section names in its header: the one that came last, whatever its kind. */
+internal fun latestAttention(rows: List<AttentionRow>): AttentionRow? = rows.maxByOrNull { it.chat.at }
 
 /**
  * The drawer's top section (openspec chat-attention): what waits on the owner, then the latest unread
- * replies. It folds like Pinned, into a short summary (openspec fold-needs-attention).
+ * replies. It folds into its header like Pinned, which then names the latest one (openspec fold-needs-attention).
  */
 @Composable
 internal fun AttentionSection(
@@ -124,6 +112,7 @@ internal fun AttentionSection(
     onOpen: (AttentionRow) -> Unit,
     onActions: (AttentionRow) -> Unit,
 ) {
+    val latest = if (collapsed) latestAttention(rows) else null
     DrawerFoldCard(
         icon = PiIcons.Bell,
         title = tr("需要关注", "Needs attention"),
@@ -134,7 +123,9 @@ internal fun AttentionSection(
         onToggle = onToggle,
         cardTag = AttentionTags.SECTION,
         headerTag = AttentionTags.HEADER,
+        headline = latest?.let { sessionTitleOf(it.summary) },
         headerEnd = {
+            if (latest != null) AttentionPill(latest.chat.kind, Modifier.testTag(AttentionTags.LATEST), latest.chat.left)
             // A question that holds a turn cannot be put aside, only answered. Folded, not everything is in sight.
             if (!collapsed && rows.any { it.chat.clearable }) {
                 Text(
@@ -149,7 +140,6 @@ internal fun AttentionSection(
                 )
             }
         },
-        summary = { AttentionSummary(rows, total, onToggle, onOpen, onActions) },
     ) {
         rows.forEachIndexed { index, row ->
             DrawerSessionRow(
@@ -177,74 +167,8 @@ internal fun AttentionSection(
     }
 }
 
-/** What the folded section still says: the most urgent chats on one line each, and how many more there are. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun AttentionSummary(
-    rows: List<AttentionRow>,
-    total: Int,
-    onMore: () -> Unit,
-    onOpen: (AttentionRow) -> Unit,
-    onActions: (AttentionRow) -> Unit,
-) {
-    val colors = slimGroupColors()
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .slimGroupSegment(PiCardGroupPosition.Bottom, colors.container, colors.border, colors.divider)
-            .padding(vertical = 4.dp),
-    ) {
-        for (row in rows.take(ATTENTION_SUMMARY_LINES)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .combinedClickable(
-                        onClickLabel = tr("打开会话", "Open session"),
-                        onLongClickLabel = tr("会话操作", "Session actions"),
-                        onClick = { onOpen(row) },
-                        onLongClick = { onActions(row) },
-                    )
-                    .heightIn(min = 36.dp)
-                    .padding(horizontal = 12.dp)
-                    .testTag(AttentionTags.LINE),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(SpanStyle(color = scheme.onSurface, fontWeight = FontWeight.Medium)) { append(sessionTitleOf(row.summary)) }
-                        if (row.chat.text.isNotBlank()) append("  " + row.chat.text.replace('\n', ' '))
-                    },
-                    modifier = Modifier.weight(1f),
-                    style = PiType.caption,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                AttentionPill(row.chat.kind, left = row.chat.left)
-            }
-        }
-        val more = attentionSummaryMore(rows.size, total)
-        if (more > 0) {
-            Text(
-                text = tr("还有 $more 个", "+$more more"),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .piClickable(onClickLabel = tr("展开需要关注", "Expand needs attention"), pressedScale = 1f, haptic = PiHaptic.None, onClick = onMore)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .testTag(AttentionTags.MORE),
-                style = PiType.label.copy(fontFeatureSettings = "tnum"),
-                color = PiTheme.palette.muted,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
 internal object AttentionTags {
     const val SECTION = "attention-section"
     const val HEADER = "attention-header"
-    const val LINE = "attention-line"
-    const val MORE = "attention-more"
+    const val LATEST = "attention-latest"
 }

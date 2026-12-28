@@ -26,7 +26,7 @@
 
 - [x] 6.1 The guard asks only about what cannot be taken back, and reads commands step by step (D5); the two real sessions replayed give no question
 - [x] 6.2 Permissions as cards in coding chats (D14), checked on the emulator
-- [ ] 6.3 Release with the owner's yes
+- [x] 6.3 Released with the owner's yes on 27 December 2026: build 107, roll84. The sign-off is open
 
 ## 5. Together
 
