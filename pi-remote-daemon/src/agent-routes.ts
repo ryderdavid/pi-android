@@ -5,24 +5,33 @@ import type { WebSocket } from 'ws'
 import { readFile } from 'node:fs/promises'
 import { z } from 'zod'
 import type { Config } from './config.ts'
-import { agentDir, readArtwork } from './agent-config.ts'
+import { agentDir, artworkDir, artworkName, readArtwork } from './agent-config.ts'
+import type { Crew } from './crew.ts'
 import { AgentLink, type AgentSummary } from './agent-link.ts'
 import type { AgentRelay } from './agent-relay.ts'
 import type { AssistantLink } from './assistant-link.ts'
 import { RakazoError } from './rakazo.ts'
+import { answerText } from './agent-cards.ts'
 import { ScreenRefused, type AssistantScreen } from './assistant-screen.ts'
 
 const nonce=z.string().regex(/^[A-Za-z0-9-]{8,64}$/)
 const key=z.string().min(1).max(200)
+// Within the limits the app applies to every surface (protocol A2uiActions).
+const cardShape=z.object({
+    id:nonce,name:z.string().min(1).max(128),surfaceId:z.string().min(1).max(256),sourceComponentId:z.string().max(256),
+    context:z.record(z.string(),z.unknown()).refine(c=>Buffer.byteLength(JSON.stringify(c))<=16*1024),
+    summary:z.string().max(160),supersedes:z.string().max(256).optional(),userMessage:z.string().max(2048).optional(),
+  }).strict()
+const answerShape=z.object({messageId:key,runId:key,effectId:key.optional(),answer:z.string().trim().min(1).max(20_000)}).strict()
 /** A phone that cannot keep up is dropped; it reconnects and starts from the current state. */
 const MAX_BUFFERED=8*1024*1024
 
 /** The assistant that is a Pi session (openspec run-assistant-on-pi D12). Where there is one, it answers these calls instead of Rakazo. */
-export type OwnAssistant={link():AssistantLink,screen:AssistantScreen|null,relay:AgentRelay|null}
+export type OwnAssistant={link():AssistantLink,screen:AssistantScreen|null,relay:AgentRelay|null,crew():Crew|null}
 /** [changed] is called when the attention list may have a new answer. */
 export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void,own:OwnAssistant|null=null){
   const dir=agentDir(config)
-  const phones=new Set<WebSocket>()
+  const phones=new Set<WebSocket>(), threads=new Set<WebSocket>()
   const send=(line:string)=>{
     for(const p of phones){
       if(p.readyState!==p.OPEN)continue
@@ -35,12 +44,13 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     live:(frame:object)=>{ if(phones.size)send(JSON.stringify(frame)) },
     /** Something only a phone knows. False when none has his page open. */
     ask:(frame:object)=>{ send(JSON.stringify(frame)); return [...phones].some(p=>p.readyState===p.OPEN) },
+    crew:(frame:object)=>{ if(phones.size)send(JSON.stringify({kind:'crew',...frame})) },
     summary:()=>{ const next=JSON.stringify(summary()); if(next!==last){ last=next; changed() } },
   }
   const rakazo=new AgentLink(dir,out,()=>readArtwork(dir)?.version??null,config.agentRetryMs,config.agentLingerMs)
   // With an assistant of its own the daemon leaves Rakazo alone. It goes on by itself, in its own app.
   if(!own)app.addHook('onReady',async()=>rakazo.start())
-  app.addHook('preClose',async()=>{ rakazo.close(); for(const p of phones)p.close(1001,'Closing') })
+  app.addHook('preClose',async()=>{ rakazo.close(); for(const p of [...phones,...threads])p.close(1001,'Closing') })
 
   /** Whoever stands behind his screen. */
   const agent=()=>own?own.link():rakazo
@@ -87,12 +97,7 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   app.post('/api/v1/agent/model',guarded(async req=>{
     await agent().use(z.object({model:key.nullable()}).strict().parse(req.body).model); return {}
   }))
-  // Within the limits the app applies to every surface (protocol A2uiActions).
-  app.post('/api/v1/agent/card',guarded(async req=>agent().cardAnswer(z.object({
-    id:nonce,name:z.string().min(1).max(128),surfaceId:z.string().min(1).max(256),sourceComponentId:z.string().max(256),
-    context:z.record(z.string(),z.unknown()).refine(c=>Buffer.byteLength(JSON.stringify(c))<=16*1024),
-    summary:z.string().max(160),supersedes:z.string().max(256).optional(),userMessage:z.string().max(2048).optional(),
-  }).strict().parse(req.body))))
+  app.post('/api/v1/agent/card',guarded(async req=>agent().cardAnswer(cardShape.parse(req.body))))
   app.post('/api/v1/agent/card/failed',guarded(async req=>{
     const {id,surfaceId,errors}=z.object({id:nonce,surfaceId:z.string().max(256).nullable(),errors:z.array(z.string().max(400)).min(1).max(8)}).strict().parse(req.body)
     return agent().cardFailed(id,surfaceId,errors)
@@ -144,7 +149,7 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   }))
   app.post('/api/v1/agent/clear',guarded(async()=>{ await agent().clear(); return {} }))
   app.post('/api/v1/agent/answer',guarded(async req=>agent().answer(
-    z.object({messageId:key,runId:key,effectId:key.optional(),answer:z.string().trim().min(1).max(20_000)}).strict().parse(req.body))))
+    answerShape.parse(req.body))))
   app.post('/api/v1/agent/location',guarded(async req=>{
     const {id,value}=z.object({id:key,value:z.record(z.string(),z.unknown()).refine(v=>Buffer.byteLength(JSON.stringify(v))<=16*1024).nullable()}).strict().parse(req.body)
     return {accepted:own?await own.link().located(id,value):false}
@@ -152,14 +157,15 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   app.post('/api/v1/agent/seen',guarded(async req=>{
     await agent().seen(z.object({seq:z.number().min(0).max(1e12)}).strict().parse(req.body).seq); return {}
   }))
-  app.get('/api/v1/agent/artwork',async(_req,reply)=>{
-    const art=readArtwork(dir)
+  const wanted=(req:any)=>{ const {who}=z.object({who:artworkName.optional()}).parse(req.query); return readArtwork(dir,artworkDir(dir,who)) }
+  app.get('/api/v1/agent/artwork',async(req,reply)=>{
+    const art=wanted(req)
     if(!art)return reply.code(404).send({error:'no_artwork'})
     const {file:_file,...rules}=art
     return rules
   })
-  app.get('/api/v1/agent/artwork/sheet',async(_req,reply)=>{
-    const art=readArtwork(dir)
+  app.get('/api/v1/agent/artwork/sheet',async(req,reply)=>{
+    const art=wanted(req)
     if(!art)return reply.code(404).send({error:'no_artwork'})
     return reply.type(art.sheet.endsWith('.webp')?'image/webp':'image/png').header('x-artwork-version',art.version).send(await readFile(art.file))
   })
@@ -175,6 +181,36 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     phones.add(socket)
     const view=agent().view()
     if(view)socket.send(JSON.stringify(view))
+  })
+  // The side conversations of his specialists (openspec assistant-crew D7), in the same terms as his own.
+  const thread=<T>(work:(crew:Crew,id:string,req:any)=>Promise<T>)=>guarded(async req=>{
+    const {id}=z.object({id:z.string().regex(/^cr-[0-9a-f]{6}$/)}).parse(req.params), crew=own?.crew()
+    if(!crew?.known(id))throw new RakazoError(404,'gone')
+    return work(crew,id,req)
+  })
+  app.get('/api/v1/agent/crew/:id/view',thread((crew,id)=>crew.view(id)))
+  app.get('/api/v1/agent/crew/:id/messages',thread((crew,id,req)=>crew.older(id,z.object({before:z.coerce.number().int().min(1).max(1e12)}).parse(req.query).before)))
+  app.post('/api/v1/agent/crew/:id/send',thread((crew,id,req)=>{
+    const b=z.object({id:nonce,text:z.string().trim().min(1).max(50_000)}).strict().parse(req.body)
+    return crew.send(id,b.id,b.text)
+  }))
+  app.post('/api/v1/agent/crew/:id/card',thread((crew,id,req)=>{ const a=cardShape.parse(req.body); return crew.send(id,a.id,answerText(a)) }))
+  app.post('/api/v1/agent/crew/:id/stop',thread(async(crew,id)=>{ await crew.stop(id); return {} }))
+  app.post('/api/v1/agent/crew/:id/answer',thread((crew,id,req)=>crew.answer(id,answerShape.parse(req.body))))
+  app.get('/ws/v1/agent/crew/:id',{websocket:true},async(socket,req)=>{
+    socket.on('error',()=>socket.terminate())
+    const {id}=req.params as {id:string}
+    const there=await elsewhere()
+    if(there)return there.attach(socket,'/ws/v1/agent/crew/'+encodeURIComponent(id)).catch(()=>socket.terminate())
+    const crew=own?.crew()
+    if(!crew?.known(id))return socket.close(4004,'No such conversation')
+    const off=crew.watch(id,frame=>{
+      if(socket.readyState!==socket.OPEN)return
+      if(socket.bufferedAmount>MAX_BUFFERED)socket.terminate(); else socket.send(JSON.stringify(frame))
+    })
+    socket.on('close',off); threads.add(socket); socket.on('close',()=>threads.delete(socket))
+    const view=await crew.view(id).catch(()=>null)
+    if(view&&socket.readyState===socket.OPEN)socket.send(JSON.stringify(view))
   })
   return {summary,out,artwork:()=>readArtwork(dir)?.version??null}
 }

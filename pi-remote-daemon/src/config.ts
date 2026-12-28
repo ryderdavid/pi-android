@@ -37,6 +37,10 @@ export const schema = z.object({
   // The decision model (provider/model) that chooses Idea mode for each message (auto-idea-mode). The message and
   // the end of the previous reply go to its provider. off: only goal runs switch the mode.
   ideaClassifier:z.union([z.literal('off'),z.string().max(200).regex(/^[a-z0-9-]+\/\S+$/)]).default(DEFAULT_CLASSIFIER),
+  // The decision model that suggests to the assistant which specialist a message belongs to (openspec assistant-crew D6). The
+  // message, the end of the reply before it and the titles of open side conversations go to its provider.
+  crewRouter:z.union([z.literal('off'),z.string().max(200).regex(/^[a-z0-9-]+\/\S+$/)]).default(DEFAULT_CLASSIFIER),
+  crewTimes:z.object({readyMs:z.int(),ackMs:z.int(),restMs:z.int(),graceMs:z.int()}).partial().strict().optional(),
   // D14: tools that run in Scratch only after the owner confirms a card built from the real call (name globs).
   chatConfirmTools:z.array(z.string().min(1).max(128)).max(64).default([...DEFAULT_CONFIRM_TOOLS]),
   allowedTailscaleUsers:z.array(z.string().min(1)).default([]),

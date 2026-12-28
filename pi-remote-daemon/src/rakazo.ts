@@ -50,6 +50,10 @@ export type AgentBlock=
   |{kind:'question',runId:string,text:string,detail?:string,options:{id:string,label:string}[],state:CardState,answer?:string}
   /** A coding session he opened (openspec assistant-fixes-himself D7). */
   |{kind:'session',label:string,workspaceId:string,sessionFile:string}
+  /** Work that a specialist has (openspec assistant-crew). [report]: what follows came from there. */
+  |{kind:'crew',id:string,who:string,label:string,state:string,report?:true}
+  /** What the assistant wrote to a specialist, in that conversation. */
+  |{kind:'brief',text:string}
   |{kind:'approval',runId:string,effectId:string,title:string,facts:{label:string,value:string}[],body?:string,code?:boolean,
      approveLabel:string,denyLabel:string,state:CardState,standing?:Standing,
      /** The owner allowed it for good, as Rakazo recorded it. */

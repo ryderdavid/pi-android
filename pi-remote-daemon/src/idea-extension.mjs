@@ -23,6 +23,7 @@ import { confirmGate, parseConfirmList } from './confirm-gate.ts'
 import { registerArchiveChat } from './archive-chat.ts'
 import { registerCodingSessions } from './coding-tools.ts'
 import { registerGuard } from './coding-guard.ts'
+import { registerCrew, registerReport } from './crew-tools.ts'
 import { studioCall } from './studio-call.ts'
 import { registerOpenNote, registerSelfUpdate } from './self-tools.ts'
 
@@ -30,6 +31,8 @@ import { registerOpenNote, registerSelfUpdate } from './self-tools.ts'
 const scratch = () => process.env.PI_STUDIO_SCRATCH === '1'
 /** The owner's assistant (assistant.ts): always the same mode, and its one chat is never archived or moved. */
 const assistant = () => process.env.PI_STUDIO_ASSISTANT === '1'
+/** One of his specialists, in a side conversation (openspec assistant-crew). */
+const crew = () => process.env.PI_STUDIO_CREW === '1'
 const web = () => process.env.PI_CHAT_WEB ?? 'off'
 export const sourcesFor = web => ['notes', 'mail', 'calendar', ...(web === 'off' ? [] : ['web'])]
 
@@ -125,7 +128,11 @@ export default function idea(pi) {
   registerLocationTool(pi)
   if (archive) registerArchiveChat(pi)
   // openspec assistant-fixes-himself: what he may ask of the daemon, and the rules of the sessions he opened.
-  if (assistant()) {
+  if (crew()) {
+    registerReport(pi, studioCall(pi))
+    registerOpenNote(pi)
+  } else if (assistant()) {
+    registerCrew(pi, studioCall(pi))
     registerCodingSessions(pi, studioCall(pi))
     registerSelfUpdate(pi, studioCall(pi))
     registerOpenNote(pi)

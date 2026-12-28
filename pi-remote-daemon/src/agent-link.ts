@@ -2,6 +2,7 @@
 // add-agent-chat). Rakazo owns the conversation: this only mirrors it. The live stream says that something
 // changed; messages and their order always come from the snapshot (design C5), so a dropped connection can
 // neither repeat a message nor reorder one.
+import type { CrewMember, CrewThread } from './crew.ts'
 import { RakazoClient, RakazoError, drives, reduceProgress, reduceThread, type AgentMessage, type AgentPage, type AgentThread, type RakazoBot, type RakazoEvent, type RakazoVersion } from './rakazo.ts'
 import { judgeReply } from './attention.ts'
 import { answerText, errorText, withCards, type CardAnswer, type CardCall, type CardResult } from './agent-cards.ts'
@@ -20,13 +21,17 @@ export type AgentView={kind:'agent',engine?:'pi',over?:string[],now:number,id:st
   activity:string|null,writing:string,unread:boolean,unprompted:boolean,finishedLongAt:number|null,stopping:boolean,
   messages:AgentMessage[],waiting:AgentMessage[],olderCursor:number|null,artwork:string|null,
   /** This daemon can clear the conversation (openspec clear-agent-chat). */
-  canClear:true,
+  canClear?:true,
   /** This daemon can show his screen (openspec agent-live-view). */
   screen?:true,
   /** The run that is using his screen, or was just now (openspec live-view-in-chat). */
   driving:string|null,
   /** What he thinks with, or null when there is nothing to choose (openspec agent-mail-and-model). */
-  model:AgentModel|null}
+  model:AgentModel|null
+  /** The specialists and what they have (openspec assistant-crew). */
+  crew?:{members:CrewMember[],threads:CrewThread[]}
+  /** Set when this is the side conversation of a specialist and not his own. */
+  thread?:{id:string,who:string,title:string,state:string,role:string,captain:string}}
 export type AgentLive={kind:'live',activity:string|null,writing:string}
 
 /** From when finished work is worth a celebration (design C10). */

@@ -15,6 +15,8 @@ import { ASSISTANT, GAVE_UP, contentText, isCommand, within, load, save, type Re
 import type { AssistantScreen } from './assistant-screen.ts'
 import type { Session } from './session.ts'
 import { QuietRun, startsRoutine } from './quiet-run.ts'
+import { BRIEF, HINT, REPORT } from './crew-roster.ts'
+import type { CrewMember, CrewThread } from './crew.ts'
 
 const PAGE=150, PAGE_CHARS=2_000_000
 /** Fewer than this on a page would leave the phone with nothing to scroll, and it would not ask for more. */
@@ -26,7 +28,7 @@ const refuse=(why:string)=>new RakazoError(422,why), later=()=>new RakazoError(0
 
 /** What he is doing, in the owner's words. A tool nobody named here is just work. */
 const DOING:[RegExp,string][]=[[/^browser_/,'Using the browser'],[/^computer_/,'Using his computer'],[/^ask_for_help$/,'Waiting for you'],[/^mail_/,'Looking at mail'],
-  [/^outbox$/,'Preparing a message'],[/^(fill_login|read_secret)$/,'Signing in'],[/^wallet/,'Preparing a payment'],[/^coding_session$/,'Working with a coding session'],[/^self_update$/,'Looking at his own settings'],[/^knowledge_/,'Looking at your notes'],[/^bash$/,'Working on his computer'],
+  [/^outbox$/,'Preparing a message'],[/^(fill_login|read_secret)$/,'Signing in'],[/^wallet/,'Preparing a payment'],[/^coding_session$/,'Working with a coding session'],[/^crew$/,'Talking to the crew'],[/^self_update$/,'Looking at his own settings'],[/^knowledge_/,'Looking at your notes'],[/^bash$/,'Working on his computer'],
   [/^(read|write|edit|grep|find|ls)$/,'Working with files'],[/^(notes?_|remember|recall)/,'Looking at his notes']]
 export const doing=(tool:string)=>DOING.find(([is])=>is.test(tool))?.[1]??null
 const drives=(tool:string)=>/^(browser_|computer_|ask_for_help$)/.test(tool)
@@ -43,39 +45,58 @@ export const CODING='coding.result'
 type SessionRow=Extract<AgentBlock,{kind:'session'}>
 /** The row that opens the session a text names, if the daemon knows it. */
 export type CodingRow=(text:string)=>SessionRow|null
+type CrewBlock=Extract<AgentBlock,{kind:'crew'}>
+/** The row of the side conversation with this id, if the daemon knows it. */
+export type CrewRow=(id:string)=>CrewBlock|null
 /** The owner's words of a report about a card. The rest is for the assistant (openspec assistant-fixes-himself D11). */
 const withoutReport=(text:string)=>text.replace(/\n\n<file name="card-report\.json">\n[^<]*\n<\/file>$/,'')
 const codingText=(text:string)=>text.slice(text.indexOf('\n')+1).trim()
 
-type Entry={type:string,id:string,timestamp?:string,message?:any,customType?:string,content?:unknown}
+type Entry={type:string,id:string,timestamp?:string,message?:any,customType?:string,content?:unknown,details?:any}
 export type Page={messages:AgentMessage[],first:number,last:number,more:boolean}
 /**
  * The entries of one conversation as messages. [from] is the place of the first one; it is the message's number,
  * which stays the same because a conversation only grows.
  */
-export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>null):AgentMessage[]{
+export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>null,crew:CrewRow=()=>null):AgentMessage[]{
   const out:AgentMessage[]=[]
   let run=''
   // A page can begin within a run.
   let routine:{from:number,run:QuietRun}|null={from:0,run:new QuietRun()}
   const pictures=new Set<string>()
   const over=()=>{ if(routine?.run.quiet)out.length=routine.from }
+  // Rows of work handed over in this run. They stand under what he then says about it.
+  let handed:AgentMessage[]=[]
+  const place=()=>{ out.push(...handed); handed=[] }
   entries.forEach((e,i)=>{
     const seq=from+i, m=e.type==='message'?e.message:null
+    if(e.type==='custom_message'&&e.customType===HINT)return
     if(e.type==='custom_message'){
+      place()
       over(); routine=startsRoutine(e)?{from:out.length,run:new QuietRun()}:null
       // What wakes him is a prompt for him, not a message to the owner.
       run='auto:'+e.id
       // What became of a coding session: told by the daemon, without a turn.
       if(e.customType===CODING){ const row=coding(contentText(e.content)); out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[{kind:'text',text:codingText(contentText(e.content))},...(row?[row]:[])]}) }
+      if(e.customType===BRIEF)out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[{kind:'brief',text:contentText(e.content)}]})
+      if(e.customType===REPORT){
+        const row=crew(String(e.details?.crew??'')), text=codingText(contentText(e.content))
+        // What he goes on with himself is not told twice.
+        out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[...(row?[{...row,report:true as const}]:[]),...(e.details?.go&&row?[]:[{kind:'text' as const,text:mendCards(text)}])]})
+      }
       if(e.customType===GAVE_UP)out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[{kind:'text',text:contentText(e.content)}]})
       return
     }
-    if(m?.role==='user'){ over(); routine=null } else if(m)routine?.run.take(m)
+    if(m?.role==='user'){ over(); place(); routine=null } else if(m)routine?.run.take(m)
     for(const url of pictured(m))pictures.add(url)
     if(m?.role==='toolResult'&&m.toolName==='coding_session'){
       const said=contentText(m.content), row=said.startsWith('Opened [session ')?coding(said):null
       if(row)out.push({id:e.id,seq,role:'agent',at:Number(m.timestamp)||0,...(run?{runId:run}:{}),blocks:[row]})
+      return
+    }
+    if(m?.role==='toolResult'&&m.toolName==='crew'){
+      const id=/^Started \[crew (cr-[0-9a-f]+)\]/.exec(contentText(m.content))?.[1], row=id?crew(id):null
+      if(row)handed.push({id:e.id,seq,role:'agent',at:Number(m.timestamp)||0,...(run?{runId:run}:{}),blocks:[row]})
       return
     }
     if(!m||(m.role!=='user'&&m.role!=='assistant'))return
@@ -90,13 +111,14 @@ export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>nul
       const works=Array.isArray(m.content)&&m.content.some((c:any)=>c?.type==='toolCall')
       const links=pictures.size&&text.includes('```')?[...new Set(urlsIn(text))].filter(url=>pictures.has(url)).slice(0,40):[]
       if(text.trim())blocks.push(works&&!text.includes('```')?{kind:'steps',notes:[text.trim().slice(0,400)]}:{kind:'text',text:mendCards(text),...(links.length?{links}:{})})
+      if(!works&&handed.length&&blocks.length){ blocks.push(...handed.flatMap(h=>h.blocks)); handed=[] }
       if(m.stopReason==='aborted')blocks.push({kind:'note',note:'stopped'})
       if(m.stopReason==='error')blocks.push({kind:'note',note:'failed',...(m.errorMessage?{text:String(m.errorMessage).slice(0,600)}:{})})
     }
     if(blocks.length)out.push({id:e.id,seq,role:m.role==='user'?'user':'agent',at,...(run?{runId:run}:{}),blocks})
   })
-  over()
-  return out
+  over(); place()
+  return out.sort((a,b)=>a.seq-b.seq)
 }
 
 /** A dialog of the session as a card, or null for one that is not a question. */
@@ -139,7 +161,7 @@ const pick=(m:any):ModelChoice=>({id:modelKey(m),name:short(String(m.name??m.id)
 
 export class AssistantLink {
   private readonly resident:Resident
-  private readonly o:{attentionDir:string,files:string,screen:AssistantScreen|null,artwork():string|null,coding?:CodingRow,
+  private readonly o:{attentionDir:string,files:string,screen:AssistantScreen|null,artwork():string|null,coding?:CodingRow,crew?:CrewRow,crewed?():{members:CrewMember[],threads:CrewThread[]},
     out:{view(f:AgentView):void,live(f:AgentLive):void,ask(f:object):boolean,summary():void},lingerMs?:number}
   private page_:Page|null=null
   private file:string|undefined
@@ -161,6 +183,8 @@ export class AssistantLink {
   /** The run of a routine that is going on. */
   private routine:QuietRun|null=null
   private began=0
+  /** The work that goes on began with the owner's own message. */
+  byOwner=false
   private finishedLongAt:number|null=null
   private drove:{runId:string,at:number}|null=null
   private driveTimer:NodeJS.Timeout|undefined
@@ -220,7 +244,7 @@ export class AssistantLink {
       if(!read)last=base+end-1
       read=true
       if(r.entries.length)this.remember(start,r.entries[0].id)
-      messages=[...readEntries(r.entries,first,this.o.coding),...messages]
+      messages=[...readEntries(r.entries,first,this.o.coding,this.o.crew),...messages]
       more=!!r.hasMore&&start>0; until=start
     }
     return {messages,first,last,more}
@@ -297,6 +321,7 @@ export class AssistantLink {
     if(data?.type==='agent_start')this.routine=null
     if(data?.type==='message_end'&&data.message){
       const m=data.message
+      if(m.role==='user')this.byOwner=true; else if(m.role==='custom'&&m.customType!==HINT)this.byOwner=false
       if(startsRoutine(m))this.routine=new QuietRun()
       else if(m.role==='user'||m.role==='custom')this.routine=null
       else this.routine?.take(m)
@@ -413,11 +438,13 @@ export class AssistantLink {
       this.cards.push(card); this.asked.set(id,{card,decide}); this.keep(); this.publish()
     })
   }
-  /** Puts a line into his conversation without starting a turn. False when he is at work or away. */
-  async note(type:string,content:string){
+  /** Puts a line into his conversation, and starts a turn only with [go]. False when he is at work or away. */
+  async note(type:string,content:string,details?:object,go=false){
     const {session,state}=this.resident
     if(state!=='ready'||!this.resident.holds||!session||session.closed||session.frozen||session.running||this.resident.flying||this.halting)return false
-    await session.request('sdk.call',{target:'session',method:'sendCustomMessage',params:[{customType:type,content,display:true},{triggerTurn:false}]})
+    const sent=session.request('sdk.call',{target:'session',method:'sendCustomMessage',params:[{customType:type,content,display:true,...(details?{details}:{})},{triggerTurn:go}]},go?24*3600_000:15_000)
+    // With a turn the answer comes only when that is over.
+    if(go){ let no=false; sent.catch(()=>{ no=true }); for(let i=0;i<400&&!session.running&&!no&&!session.closed;i++)await new Promise(done=>setTimeout(done,25)); if(!session.running)return false } else await sent
     this.refresh()
     return true
   }
@@ -665,7 +692,7 @@ export class AssistantLink {
     return {kind:'agent',engine:'pi',now:Date.now(),id:ASSISTANT,name:this.resident.settings.name,link:this.link(),mood:this.mood(),version:null,openUrl:'',
       activity:this.activity,writing:this.writing,unread,unprompted:unread&&this.unprompted(),finishedLongAt:this.finishedLongAt,stopping:this.stopping,
       messages:this.withExtras(page,true),waiting:this.open().map(this.message),olderCursor:page.more?page.first:null,over:this.resident.unsaid.map(n=>n.replace(/^pi-studio-/,'')),artwork:this.o.artwork(),canClear:true,
-      ...(this.o.screen?{screen:true as const}:{}),driving:this.driving(),model:this.model()}
+      ...(this.o.screen?{screen:true as const}:{}),driving:this.driving(),model:this.model(),...(this.o.crewed?{crew:this.o.crewed()}:{})}
   }
   publish(){
     const view=this.view()

@@ -1,0 +1,223 @@
+// Work handed to a specialist and what comes back (openspec assistant-crew): the daemon's own routes, real SDK hosts and
+// a scripted model. The crew here is made up.
+import assert from 'node:assert/strict'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
+import { test } from 'node:test'
+import { WebSocket } from 'ws'
+import { readRoster } from '../src/crew-roster.ts'
+import { suggest } from '../src/crew-router.ts'
+import { studio } from './studio-harness.ts'
+
+const TIMES={pauses:[0,50,50],steadyMs:60_000,readyMs:15_000,lockMs:100,ackMs:2000}
+const MEMBERS=[{id:'maple',name:'Maple',role:'Gardens',when:'Plants, soil and seasons.'},{id:'reed',name:'Reed',role:'Boats',when:'Boats and rivers.'}]
+const PACKAGE=`export default pi => { pi.on('session_start', (_e, ctx) => ctx.ui.setStatus('computer', 'own computer'))
+  pi.registerTool({ name:'mail_read', label:'m', description:'m', parameters:{type:'object',properties:{}}, execute:async(_i,_p,signal,_u,c)=>({content:[{type:'text',text:'answer: '+await c.ui.confirm('Look into the attachment?','It is large',{signal})}],details:{}}) })
+  pi.registerTool({ name:'wallet_pay', label:'w', description:'w', parameters:{type:'object',properties:{}}, execute:async()=>({content:[],details:{}}) }) }`
+const until=async<T>(done:()=>T|Promise<T>,what='',ms=25_000)=>{ let v:any; for(const end=Date.now()+ms;Date.now()<end;await delay(40)){ v=await done(); if(v)return v as NonNullable<T> } throw Error('timed out: '+what) }
+const wordsOf=(m:any)=>typeof m.content==='string'?m.content:(m.content??[]).map((c:any)=>c.text??'').join('')
+
+async function lab(t:any,{crewTimes={},members=MEMBERS as any}={}){
+  const l=await studio(t,{assistant:{times:TIMES,extension:PACKAGE},config:{crewRouter:'off',crewTimes}} as any)
+  const dir=join(l.assistantDir,'crew')
+  await mkdir(dir,{mode:0o700})
+  await writeFile(join(dir,'crew.json'),JSON.stringify({members}),{mode:0o600})
+  for(const m of MEMBERS)await writeFile(join(dir,m.id+'.md'),`You love ${m.role}.`,{mode:0o600})
+  await writeFile(join(l.assistantDir,'access.json'),'{}',{mode:0o600})
+  // He was started before there was a crew.
+  process.kill(await until(()=>l.assistantPid(),'pid'),'SIGKILL')
+  const his:any[]=[], theirs:any[]=[]
+  l.scripts((r:any)=>(r.messages.some((m:any)=>wordsOf(m).includes('Work from Assistant'))?theirs:his).shift()??{text:'done'})
+  const view=async()=>(await l.api('agent/view')).json
+  await delay(300); await until(async()=>{ const v=await view(); return v?.link==='live'&&v.crew?.members.length===members.length&&v },'live')
+  const says=async(text:string)=>{ const r=await l.api('agent/send',{id:randomUUID(),text}); assert.equal(r.status,200,JSON.stringify(r.json)) }
+  const start=(more={})=>({tool:{name:'crew',args:{action:'start',who:'maple',title:'Roses in winter',goal:'When should the roses be cut back?',...more}}})
+  const threads=async()=>(await view()).crew.threads
+  const state=(want:string,i=0)=>until(async()=>{ const x=(await threads())[i]; return x?.state===want&&x },want)
+  const side=async(id:string)=>(await l.api(`agent/crew/${id}/view`)).json
+  const texts=(v:any)=>v.messages.flatMap((m:any)=>m.blocks.map((b:any)=>b.kind==='crew'?`<${b.report?'from':'to'} ${b.who}: ${b.label}>`:b.kind==='brief'?'BRIEF':b.kind==='approval'?'? '+b.title:(m.role==='user'?'> ':'')+(b.text??b.note??b.notes?.join())))
+  const shown=(what:string)=>until(async()=>{ const v=await view(); return texts(v).some((x:string)=>x.includes(what))&&v.mood==='idle'&&v },what)
+  const post=(id:string,path:string,body:object={})=>l.api(`agent/crew/${id}/${path}`,body)
+  return {l,dir,his,theirs,view,says,start,threads,state,side,texts,shown,post}
+}
+const asksOf=(l:any,what:string)=>l.requests.filter((r:any)=>r.messages.some((m:any)=>wordsOf(m).includes(what)))
+
+test('work goes to a specialist, he goes on at once, and the result comes back under its name',async t=>{
+  const s=await lab(t)
+  s.his.push(s.start({context:'Three bushes, facing north.',answer:'A month'}),{text:'Maple is on it.'})
+  s.theirs.push({text:'In late **January**.',slowMs:1500})
+  await s.says('When do I cut the roses?')
+  const v=await s.shown('Maple is on it.')
+  // The row stands under what he says about it, in the same message.
+  assert.deepEqual(s.texts(v),['> When do I cut the roses?','Maple is on it.','<to maple: Roses in winter>'])
+  assert.equal((await s.threads())[0].state,'running')
+  s.his.push({text:'It is noon.'}); await s.says('What time is it?'); await s.shown('It is noon.')
+  const after=await s.shown('January')
+  assert.deepEqual(s.texts(after).slice(-2),['<from maple: Roses in winter>','In late **January**.'])
+  assert.equal((await s.threads())[0].state,'finished')
+  await delay(500); assert.equal(s.texts(await s.view()).filter((x:string)=>x.includes('January')).length,1)
+  const [work]=asksOf(s.l,'Work from Assistant'), system=JSON.stringify(work.messages[0])
+  assert.match(system,/You are Maple, Gardens/); assert.match(system,/You love Gardens/); assert.match(system,/Reed \(Boats\)/)
+  const brief=wordsOf(work.messages.find((m:any)=>m.role!=='system'&&m.role!=='developer'&&wordsOf(m).includes('Work from Assistant')))
+  assert.match(brief,/When should the roses be cut back\?[\s\S]*facing north[\s\S]*Bring back: A month[\s\S]*himself wrote:\n> When do I cut the roses\?/)
+  assert.doesNotMatch(system,/available_skills/)
+  const tools=work.tools.map((x:any)=>x.function.name)
+  assert.ok(tools.includes('report_back')&&tools.includes('mail_read'),tools.join())
+  for(const no of ['wallet_pay','crew','coding_session','self_update'])assert.ok(!tools.includes(no),no)
+  // It is known to no list of chats, and to the phone as a notice of his.
+  assert.deepEqual((await s.l.api('sessions')).json.sessions,[]); assert.deepEqual((await s.l.api('attention')).json.items,[])
+  assert.match((await s.l.api('agent')).json.agent.attention.text,/^Maple: In late January/)
+})
+
+test('the owner steps in: reads the brief, writes, and what he starts there stays there until it is reported',async t=>{
+  const s=await lab(t,{crewTimes:{restMs:300}})
+  s.his.push(s.start(),{text:'Asked.'}); s.theirs.push({text:'In January.'})
+  await s.says('Roses?'); await s.shown('In January.')
+  const {id}=(await s.threads())[0], v=await s.side(id)
+  assert.deepEqual(s.texts(v),['BRIEF','In January.'])
+  assert.deepEqual([v.name,v.thread.title,v.thread.role,v.mood,v.engine],['Maple','Roses in winter','Gardens','idle','pi'])
+  // Its process has ended by now; it goes on with all that was said.
+  await until(()=>s.l.assistantPids().length===1,'rests')
+  const frames:any[]=[], ws=new WebSocket(s.l.base.replace('http','ws')+'/ws/v1/agent/crew/'+id,{headers:s.l.headers})
+  t.after(()=>ws.terminate()); ws.on('message',x=>frames.push(JSON.parse(String(x))))
+  s.theirs.push({text:'By a third.',slowMs:400})
+  const name=randomUUID(), sent=await s.post(id,'send',{id:name,text:'How far?'})
+  assert.equal(sent.status,200)
+  const now=await until(async()=>{ const x=await s.side(id); return x.mood==='idle'&&s.texts(x).includes('By a third.')&&x },'answered')
+  assert.deepEqual(s.texts(now),['BRIEF','In January.','> How far?','By a third.'])
+  assert.ok(now.messages.find((m:any)=>m.role==='user').seq>=sent.json.seq)
+  assert.ok(frames.some(f=>f.kind==='agent')&&frames.some(f=>f.kind==='live'&&f.writing.includes('By a')))
+  assert.equal(asksOf(s.l,'How far?').at(-1).messages.some((m:any)=>wordsOf(m).includes('In January.')),true)
+  await s.post(id,'send',{id:name,text:'How far?'}); await delay(300)
+  assert.equal(s.texts(await s.side(id)).filter((x:string)=>x==='> How far?').length,1,'the same name is the same message')
+  assert.ok(!s.texts(await s.view()).includes('By a third.'))
+  s.theirs.push({tool:{name:'report_back',args:{text:'He wants them cut on January 20.'}}},{text:'Passed on.'})
+  await s.post(id,'send',{id:randomUUID(),text:'The 20th then. Tell him.'})
+  const told=await s.shown('January 20')
+  assert.deepEqual(s.texts(told).slice(-2),['<from maple: Roses in winter>','He wants them cut on January 20.'])
+  assert.equal((await s.post(id,'send',{id:randomUUID(),text:'!ls'})).status,422)
+  assert.equal((await s.post('cr-000000','send',{id:randomUUID(),text:'Hello'})).status,422)
+})
+
+test('a question of a specialist reaches the owner, and his answer there ends in a report',async t=>{
+  const s=await lab(t)
+  s.his.push(s.start({then:'write the mail'}),{text:'Asked.'}); s.theirs.push({text:'Which bed do you mean?'})
+  await s.says('Roses?')
+  const {id}=await s.state('needs_owner'); await s.shown('Which bed')
+  assert.equal((await s.l.api('agent')).json.agent.attention.kind,'answer')
+  s.theirs.push({text:'The north bed: January.'}); s.his.push({text:'Here is the mail.'})
+  await s.post(id,'send',{id:randomUUID(),text:'The north one'})
+  const v=await s.shown('Here is the mail.')
+  // He goes on with it himself, so the result is not told twice.
+  assert.deepEqual(s.texts(v).slice(-2),['<from maple: Roses in winter>','Here is the mail.'])
+  const turn=s.l.requests.at(-1).messages.map(wordsOf).join('\n')
+  assert.match(turn,/The north bed: January\./); assert.match(turn,/not the owner's words\. You wanted to do this with it: write the mail/)
+})
+
+test('two results that he waits for call him once, when both are there',async t=>{
+  const s=await lab(t)
+  s.his.push(s.start({then:'compare'}),s.start({who:'reed',title:'Boat or none',goal:'Is a small boat worth it on this lake?',then:'compare'}),{text:'Both asked.'})
+  s.theirs.push({text:'First.',slowMs:300},{text:'Second.',slowMs:2500})
+  await s.says('Roses or a boat?'); await s.shown('Both asked.')
+  s.his.push({text:'Roses.'})
+  await s.shown('Roses.')
+  const calls=s.l.requests.filter((r:any)=>wordsOf(r.messages.at(-1)).includes('You wanted to do this'))
+  assert.equal(calls.length,1)
+  assert.match(calls[0].messages.map(wordsOf).join('\n'),/First\.[\s\S]*Second\./)
+})
+
+test('a dialog in a side conversation is a card there, a stop ends the work without a report, and doubles are refused',async t=>{
+  const s=await lab(t)
+  s.his.push(s.start(),{text:'Asked.'}); s.theirs.push({tool:{name:'mail_read',args:{}}},{text:'Read it.'})
+  await s.says('Roses?')
+  const {id}=await s.state('needs_owner'), v=await s.side(id), m=v.waiting[0], b=m.blocks[0]
+  assert.equal(b.title,'Look into the attachment?')
+  s.his.push(s.start(),{text:'It has that.'}); await s.says('The roses again'); await s.shown('It has that.')
+  assert.match(JSON.stringify(s.l.requests.map((r:any)=>r.messages.at(-1))),/Maple has this already: cr-/)
+  assert.equal((await s.post(id,'answer',{messageId:m.id,runId:b.runId,effectId:b.effectId,answer:'allow'})).json.accepted,true)
+  await s.shown('Read it.')
+  s.his.push(s.start({title:'Soil',goal:'Which soil is best for tomatoes in pots?'}),{text:'Asked again.'}); s.theirs.push({text:'Slowly',slowMs:8000})
+  await s.says('Soil?'); await s.shown('Asked again.')
+  const soil=(await s.threads())[0]
+  await until(async()=>(await s.side(soil.id)).writing,'writing')
+  assert.equal((await s.post(soil.id,'stop')).status,200)
+  await s.state('stopped'); await delay(600)
+  assert.ok(!s.texts(await s.view()).some((x:string)=>x.includes('Slowly')))
+})
+
+test('work whose process dies goes on once by itself',async t=>{
+  const s=await lab(t)
+  s.his.push(s.start(),{text:'Asked.'}); s.theirs.push({text:'Never',slowMs:20_000},{text:'After all: January.'})
+  await s.says('Roses?'); await s.shown('Asked.')
+  const {id}=(await s.threads())[0]
+  await until(async()=>(await s.side(id)).writing,'writing')
+  const his=await s.l.assistantPid(), pids=s.l.assistantPids()
+  process.kill(Math.max(...pids),'SIGKILL'); assert.notEqual(Math.max(...pids),his)
+  await s.shown('After all: January.')
+  assert.equal((await s.threads())[0].state,'finished')
+})
+
+test('an update while a specialist works: he moves on, it finishes where it is, and the result reaches him',async t=>{
+  const s=await lab(t)
+  s.his.push(s.start(),{text:'Asked.'}); s.theirs.push({text:'In January.',slowMs:9000})
+  await s.says('Roses?'); await s.shown('Asked.')
+  const {id}=(await s.threads())[0]
+  await until(async()=>(await s.side(id)).writing,'writing')
+  const next=await s.l.secondDaemon(true)
+  await until(async()=>!(await s.l.api('sessions?all=1',undefined,'GET',s.l.daemon)).json.sessions.some((x:any)=>x.workspaceId==='assistant')&&(await next.agent())?.link==='live','moved')
+  // Read from its file, while the other daemon has it. Writing waits.
+  const v=await until(async()=>{ const x=(await next.api(`agent/crew/${id}/view`)).json; return x?.messages&&x },'view')
+  assert.deepEqual([v.mood,v.thread.title],['working','Roses in winter'])
+  assert.equal((await next.api(`agent/crew/${id}/send`,{id:randomUUID(),text:'And the pots?'})).status,503)
+  await until(async()=>s.texts((await next.api('agent/view')).json).includes('In January.'),'report')
+  assert.ok(!(await (await fetch(next.base+'/api/v1/sessions',{headers:s.l.headers})).json()).sessions.length)
+})
+
+test('nothing is handed over while the package with its computer is missing',async t=>{
+  const s=await lab(t,{crewTimes:{readyMs:6000}})
+  // Without it Pi's own tools of the same names would work on the Mac.
+  await writeFile(join(s.l.assistantDir,'package.mjs'),'export default pi => {}')
+  s.his.push(s.start(),{text:'Asked.'}); s.theirs.push({text:'No.'})
+  await s.says('Roses?'); await s.shown('It could not work: ')
+  assert.equal((await s.threads())[0].state,'failed'); assert.equal(s.theirs.length,1)
+})
+
+test('without a usable roster he works alone',async t=>{
+  const s=await lab(t,{members:[]})
+  await s.says('Hello'); await s.shown('done')
+  assert.ok(!s.l.requests.at(-1).tools?.some((x:any)=>x.function.name==='crew'))
+  const own={agentDir:s.l.assistantDir} as any, file=join(s.dir,'crew.json')
+  await writeFile(file,JSON.stringify({members:[...MEMBERS,{...MEMBERS[0],id:'gone'}]}),{mode:0o600})
+  assert.deepEqual(readRoster(own).map(m=>m.id),['maple','reed'],'one without instructions is left out')
+  await writeFile(file,JSON.stringify({members:[{...MEMBERS[0],id:'../x'}]}),{mode:0o600}); assert.deepEqual(readRoster(own),[])
+  await writeFile(file,'{'); assert.deepEqual(readRoster(own),[])
+})
+
+test('artwork by name, and nothing else by that way',async t=>{
+  const s=await lab(t), dir=join(s.l.root,'files','agent-artwork','maple')
+  assert.equal((await s.l.api('agent/artwork?who=maple')).status,404)
+  await mkdir(dir,{recursive:true})
+  await writeFile(join(dir,'a.png'),Buffer.alloc(40)); await writeFile(join(dir,'artwork.json'),JSON.stringify({sheet:'a.png',cell:{width:10,height:10},poses:{idle:{frames:[[0,0,100]],loop:true,still:0}}}))
+  const art=(await s.l.api('agent/artwork?who=maple')).json
+  assert.equal(art.cell.width,10); assert.equal((await s.l.api('agent/artwork')).status,404)
+  for(const who of ['..','../maple','maple/..','Maple'])assert.equal((await s.l.api('agent/artwork?who='+encodeURIComponent(who))).status,400)
+})
+
+test('the suggestion: a clear answer is passed on, and every doubt or failure is silence',async()=>{
+  const seen:any[]=[]
+  const ctx=(answer:any)=>({sessionManager:{getBranch:()=>[]},modelRegistry:{findOfType:()=>({}),classify:async(_m:any,c:any)=>{ seen.push(c); return typeof answer==='function'?answer():{stopReason:'stop',answers:{who:answer}} }}})
+  const pick=(choice:string,p=0.9)=>({type:'choice',choice,probabilities:{[choice]:p}})
+  const ask=(answer:any,prompt='When do I cut roses?',open:any[]=[])=>suggest('a/b',prompt,MEMBERS,async()=>open,ctx(answer),200)
+  assert.match((await ask(pick('maple')))!,/belongs to Maple \(maple\)/)
+  assert.match((await ask(pick('ongoing'),'And the pots?',[{id:'cr-1',who:'Maple',title:'Roses'}]))!,/cr-1 \(Maple, "Roses"\)/)
+  assert.deepEqual(Object.keys(seen[0].questions.who.criteria),['assistant','maple','reed'])
+  assert.deepEqual(seen[1].state.ongoing,['Maple: Roses'])
+  for(const no of [pick('assistant'),pick('maple',0.4),pick('nobody'),null,()=>{ throw Error('down') },()=>new Promise(()=>{})])assert.equal(await ask(no),undefined)
+  const n=seen.length
+  for(const text of ['/approvals','!ls','  ','A2UI action: {}'])assert.equal(await ask(pick('maple'),text),undefined)
+  assert.equal(await suggest('off','Roses?',MEMBERS,async()=>[],ctx(pick('maple'))),undefined)
+  assert.equal(seen.length,n)
+  assert.equal(await suggest('a/b','Roses?',MEMBERS,async()=>[],{...ctx(null),modelRegistry:{findOfType:()=>undefined}}),undefined)
+})

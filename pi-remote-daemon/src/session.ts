@@ -11,6 +11,7 @@ import type { Config } from './config.ts'
 import { AttentionTracker, type FinishedKind } from './attention.ts'
 import type { IdeaMetricsTracker } from './idea-metrics.ts'
 import { ASSISTANT } from './assistant.ts'
+import { CREW } from './crew-roster.ts'
 import { registry } from './handoff.ts'
 import { piInstall } from './pi-install.ts'
 
@@ -145,7 +146,7 @@ export class Session {
   onBound: ((file:string)=>void)|undefined
   onAttention: {changed():void,started():void,finished(kind:FinishedKind,text:string):void,held():void}|undefined
   constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void, metrics?:IdeaMetricsTracker,
-    /** Other folders whose chats the phone's list shows. */ listed=extraSessionDirsFor(config)) {
+    /** Other folders whose chats the phone's list shows. */ listed=extraSessionDirsFor(config), env:Record<string,string>={}) {
     this.ideaOn = workspace === SCRATCH
     this.metrics = metrics
     this.tests = new LiveTests(config.agentDir)
@@ -159,14 +160,14 @@ export class Session {
     const extra:string[]=['--extension',ideaExtension]
     const sessionDir=this.sessionDir=sessionDirFor(config,cwd)
     if(sessionDir)extra.push('--session-dir',sessionDir)
-    const assistant=workspace===ASSISTANT
+    const crew=workspace.startsWith(CREW), assistant=workspace===ASSISTANT||crew
     for(const dir of listed)extra.push('--extra-session-dir',dir)
     if(workspace===SCRATCH)this.id='sess_knowledge_'+randomUUID()
     const piDir=piInstall(config).dir
     const child = this.child = spawn(process.execPath,[bundle,...extra,'--studio-workspace','--cwd',cwd,'--pi-dir',piDir,
       '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:piDir,
         PI_CHAT_WEB:config.chatWebSearch,PI_STUDIO_IDEA_CLASSIFIER:assistant?'off':config.ideaClassifier,PI_CHAT_CONFIRM:JSON.stringify(config.chatConfirmTools),
-        PI_STUDIO_SCRATCH:workspace===SCRATCH?'1':'',PI_STUDIO_ASSISTANT:assistant?'1':'',PI_STUDIO_CODE_ROOT:config.codeRoot,
+        PI_STUDIO_SCRATCH:workspace===SCRATCH?'1':'',PI_STUDIO_ASSISTANT:assistant?'1':'',PI_STUDIO_CREW:crew?'1':'',...env,PI_STUDIO_CODE_ROOT:config.codeRoot,
         PI_LIVE_TESTS:this.tests.file,PI_STUDIO_CODING:codingRules(config,workspace)}})
     child.stderr.resume() // SDK diagnostics can contain private prompts and configuration.
     child.stdin.on('error',()=>this.stop())

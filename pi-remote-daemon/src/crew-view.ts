@@ -1,0 +1,131 @@
+// One side conversation as the phone sees it (openspec assistant-crew D7): the same view as the assistant's own chat, so
+// that the same parts draw it. While its process runs the process is asked, else the file is read.
+import { existsSync, readFileSync } from 'node:fs'
+import { RakazoError, type AgentBlock, type AgentMessage } from './rakazo.ts'
+import type { AgentView } from './agent-link.ts'
+import { doing, readDialog, readEntries } from './assistant-link.ts'
+import { contentText } from './assistant.ts'
+import type { CrewMember, CrewRecord } from './crew.ts'
+import type { Session } from './session.ts'
+
+const PAGE=150, PAGE_CHARS=2_000_000
+type Card={id:string,after:number,at:number,block:AgentBlock}
+
+export class CrewView {
+  private readonly id:string
+  private readonly o:{record():CrewRecord|undefined,member():CrewMember|null,session():Session|undefined,captain:string}
+  private readonly out=new Set<(frame:object)=>void>()
+  private messages:AgentMessage[]=[]
+  private first=0
+  /** The number that the next entry gets. */
+  end=0
+  private cards:Card[]=[]
+  private writing=''
+  private stopping=false
+  private timer:NodeJS.Timeout|undefined
+  private reading:Promise<void>|null=null
+  private again=false
+  activity:string|null=null
+  /** The last thing it said, whole, and why it failed. */
+  last=''
+  error=''
+  constructor(id:string,o:CrewView['o']){ this.id=id; this.o=o }
+
+  watch(out:(frame:object)=>void){ this.out.add(out); return ()=>{ this.out.delete(out) } }
+  close(){ clearTimeout(this.timer) }
+  ended(){ this.activity=null; this.writing=''; this.cards=[]; this.refresh() }
+
+  private entries():unknown[]{
+    const file=this.o.record()?.file
+    if(!file||!existsSync(file))return []
+    // The first line is the header. A side conversation has no branches.
+    return readFileSync(file,'utf8').split('\n').slice(1).flatMap(l=>{ try { return l?[JSON.parse(l)]:[] } catch { return [] } })
+  }
+  private async page(before?:number){
+    const session=this.o.session()
+    if(session&&before===undefined){
+      const r=await session.request('session.entries',{branchOnly:true,limit:PAGE,maxChars:PAGE_CHARS},30_000)
+      const first=r.totalCount-r.entries.length
+      return {entries:r.entries,first,end:r.totalCount as number}
+    }
+    const all=this.entries(), end=before??all.length, first=Math.max(0,end-PAGE)
+    return {entries:all.slice(first,end),first,end}
+  }
+  /** Reads the newest page. Calls that arrive meanwhile share a second read after it. */
+  read():Promise<void>{
+    if(this.reading){ this.again=true; return this.reading }
+    const work=(async()=>{ do { this.again=false; const p=await this.page(); this.messages=readEntries(p.entries as any,p.first); this.first=p.first; this.end=p.end } while(this.again) })()
+    this.reading=work
+    const over=()=>{ this.reading=null }
+    work.then(over,over)
+    return work
+  }
+  private refresh(){ void this.read().catch(()=>{}).then(()=>this.publish()) }
+  publish(){ if(this.out.size){ const v=this.made(); for(const out of this.out)out(v) } }
+  private speak(){ this.timer??=setTimeout(()=>{ this.timer=undefined; for(const out of this.out)out({kind:'live',activity:this.activity,writing:this.writing}) },50) }
+
+  frame(f:any){
+    const {data}=f
+    if(f.t==='req'||f.name==='ui.cancel'||f.name==='session.bound')return this.refresh()
+    if(f.t!=='evt'||f.name!=='agent')return
+    switch(data?.type){
+      case 'agent_start': this.writing=''; this.activity=null; this.error=''; this.publish(); break
+      case 'message_start': if(data.message?.role==='assistant')this.writing=''; break
+      case 'message_update': { const u=data.assistantMessageEvent; if(u?.type==='text_delta'&&typeof u.delta==='string'){ this.writing=(this.writing+u.delta).slice(0,100_000); this.speak() } break }
+      case 'message_end': {
+        const m=data.message
+        if(m?.role==='assistant'){ this.last=contentText(m.content).trim()||this.last; if(m.stopReason==='error')this.error=String(m.errorMessage??'').slice(0,300) }
+        void this.read().then(()=>{ if(m?.role==='assistant')this.writing=''; this.publish() },()=>{})
+        break
+      }
+      case 'tool_execution_start': this.activity=doing(String(data.toolName)); this.speak(); break
+      case 'tool_execution_end': this.activity=null; this.speak(); break
+      case 'agent_settled': this.writing=''; this.activity=null; this.stopping=false; this.refresh()
+    }
+  }
+
+  /** Its questions that wait. One that is gone without an answer ran out. */
+  private open():Card[]{
+    const asked=this.o.session()?.attention.open()??[]
+    const now=asked.flatMap(a=>{
+      const block=readDialog(a.id,a.frame)
+      if(!block)return []
+      let card=this.cards.find(c=>c.id===a.id)
+      if(!card)this.cards.push(card={id:a.id,after:this.end-1,at:a.at,block})
+      return [card]
+    })
+    for(const c of this.cards)if(!now.includes(c)&&'state' in c.block&&c.block.state==='pending')c.block={...c.block,state:'expired'} as AgentBlock
+    return now
+  }
+  private message=(c:Card):AgentMessage=>({id:'ask:'+c.id,seq:c.after+0.3,role:'agent',at:c.at,runId:c.id,blocks:[c.block]})
+  private with(messages:AgentMessage[]){ return [...messages,...this.cards.filter(c=>c.after>=this.first-1).map(this.message)].sort((a,b)=>a.seq-b.seq) }
+  async answer(card:{messageId:string,runId:string,effectId?:string,answer:string}){
+    const session=this.o.session(), found=this.open().find(c=>'ask:'+c.id===card.messageId&&c.id===card.runId), b=found?.block
+    let accepted=false
+    const give=async(value:unknown,state:string,answer?:string)=>{
+      const {matched}=await session!.request('ui.respond',{id:found!.id,value})
+      if(matched===true)found!.block={...found!.block,state,...(answer?{answer}:{})} as AgentBlock
+      session!.attention.client({cmd:'ui.respond',args:{id:found!.id}})
+      return matched===true
+    }
+    if(session&&b?.kind==='approval'&&card.effectId===found!.id&&(card.answer==='allow'||card.answer==='deny'))accepted=await give(card.answer==='allow',card.answer==='allow'?'approved':'denied')
+    else if(session&&b?.kind==='question'&&!card.effectId&&(!b.options.length||b.options.some(o=>o.id===card.answer)))accepted=await give(card.answer,'answered',card.answer)
+    this.publish()
+    const now=this.cards.find(c=>'ask:'+c.id===card.messageId)
+    return {accepted,message:now?this.message(now):null}
+  }
+
+  async view():Promise<AgentView>{ await this.read(); return this.made() }
+  private made():AgentView{
+    const r=this.o.record(), m=this.o.member(), waiting=this.open().map(this.message)
+    const mood=waiting.length?'needs_you' as const:r?.state==='running'?'working' as const:r?.state==='needs_owner'?'needs_you' as const:r?.state==='failed'?'failed' as const:'idle' as const
+    return {kind:'agent',engine:'pi',now:Date.now(),id:'crew:'+this.id,name:m?.name??'',link:'live',mood,version:null,openUrl:'',activity:this.activity,writing:this.writing,
+      unread:false,unprompted:false,finishedLongAt:null,stopping:this.stopping,messages:this.with(this.messages),waiting,olderCursor:this.first>0?this.first:null,artwork:m?.artwork??null,driving:null,model:null,
+      thread:{id:this.id,who:r?.who??'',title:r?.title??'',state:r?.state??'finished',role:m?.role??'',captain:this.o.captain}}
+  }
+  async older(before:number){
+    const p=await this.page(before)
+    if(!p.entries.length)throw new RakazoError(422,'place')
+    return {messages:readEntries(p.entries as any,p.first),olderCursor:p.first>0?p.first:null}
+  }
+}

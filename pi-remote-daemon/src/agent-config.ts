@@ -81,7 +81,9 @@ const artwork=z.object({
 }).strict()
 export type Artwork=z.infer<typeof artwork>&{version:string}
 export const MAX_SHEET_BYTES=8*1024*1024
-export const artworkDir=(dir:string)=>join(dir,'agent-artwork')
+export const artworkDir=(dir:string,who?:string)=>join(dir,'agent-artwork',...(who?[who]:[]))
+/** A specialist's own, by its name in the roster. */
+export const artworkName=z.string().regex(/^[a-z][a-z0-9-]{0,30}$/)
 /** Null when there is none or it cannot be used: the phone then shows its neutral icon. */
 export function readArtwork(dir:string,from=artworkDir(dir)):(Artwork&{file:string})|null{
   try {

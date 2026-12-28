@@ -49,9 +49,9 @@ export class AgentRelay {
     const answer=await this.previous.forward(req.url,req.method as 'GET'|'POST',body,req.headers['x-pi-agent'] as string|undefined)
     return reply.code(answer.status).type('application/json').send(answer.text)
   }
-  async attach(socket:WebSocket){
+  async attach(socket:WebSocket,path='/ws/v1/agent'){
     this.sockets.add(socket)
     socket.on('close',()=>this.sockets.delete(socket))
-    await this.previous.pipe('/ws/v1/agent',socket)
+    await this.previous.pipe(path,socket)
   }
 }
