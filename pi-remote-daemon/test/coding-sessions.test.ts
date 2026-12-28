@@ -38,11 +38,14 @@ async function lab(t:any,projects:object|null={projects:[{name:'demo'}]}){
   const idle=()=>until(async()=>{ const v=await view(); return v?.mood==='idle'&&v },'idle')
   const start=(more={})=>({tool:{name:'coding_session',args:{action:'start',...PAUSE,...more}}})
   const live=async()=>(await l.api('sessions')).json.sessions.filter((s:any)=>s.workspaceId.startsWith('worktree:'))
-  const records=async()=>JSON.parse(await readFile(join(l.assistantDir,'assistant','coding-sessions.json'),'utf8').catch(()=>'[]'))
+  const records=async()=>JSON.parse(await readFile(join(l.assistantDir,'assistant','coding-work.json'),'utf8').catch(()=>'[]'))
   const state=(want:string,i=-1)=>until(async()=>{ const r=(await records()).at(i); return r?.state===want&&r },want)
   const texts=(v:any)=>v.messages.flatMap((m:any)=>m.blocks.map((b:any)=>b.text??b.kind))
   return {l,git,repo,file,his,coding,view,says,asked,give,heard,idle,start,live,records,state,texts}
 }
+
+/** What he was told, from his conversation file. */
+const told=async(s:any)=>{ const file=JSON.parse(await readFile(join(s.l.assistantDir,'assistant','chat.json'),'utf8')).file; return (await readFile(file,'utf8')).split('\n').filter(x=>x.includes('coding.result')).map(x=>{ const c=JSON.parse(x).content; return typeof c==='string'?c:c.map((y:any)=>y.text).join('') }) }
 
 test('a reported bug becomes a session after one yes, and its result comes back once',async t=>{
   const s=await lab(t)
@@ -56,17 +59,20 @@ test('a reported bug becomes a session after one yes, and its result comes back 
   assert.equal((await s.give(card,'allow')).accepted,true)
   const r=await s.state('finished')
   assert.deepEqual([r.summary,r.tests],['The button was not connected.','npm test: 4 passed'])
-  const v=await until(async()=>{ const x=await s.view(); return s.texts(x).some((m:string)=>m.includes('has finished'))&&x },'result')
-  const line=s.texts(v).filter((m:string)=>m.includes('has finished'))
-  assert.equal(line.length,1); assert.match(line[0],/1 file changed, not on main yet[\s\S]*npm test: 4 passed/); assert.doesNotMatch(line[0],/session cs-/)
-  // A button under the start and one under the result, and both open the session that the list shows.
+  // He has the report, and nobody draws it. The owner has the card.
+  await until(async()=>(await told(s)).length===1,'told'); assert.match((await told(s))[0],/1 file changed, not on main yet[\s\S]*npm test: 4 passed/); assert.match((await told(s))[0],/not the owner's words/)
+  const v=await until(async()=>{ const x=await s.view(); return x.card?.blocks[0].sessions[0].status==='done'&&x },'card')
+  assert.ok(!s.texts(v).some((m:string)=>m.includes('not on main')||m.includes('npm test')))
+  assert.equal(v.messages.filter((m:any)=>m.blocks[0].sessions).length,1)
   const rows=v.messages.flatMap((m:any)=>m.blocks.filter((x:any)=>x.kind==='session'))
-  assert.equal(rows.length,2); assert.deepEqual([rows[0].label,rows[0].workspaceId],['Pause does nothing',r.workspaceId])
+  assert.equal(rows.length,1); assert.deepEqual([rows[0].label,rows[0].workspaceId],['Pause does nothing',r.workspaceId])
   const [open]=await s.live(); assert.equal(open.sessionId,r.sessionId)
   const again=await s.l.api('sessions',{workspaceId:rows[0].workspaceId,sessionFile:rows[0].sessionFile}); assert.equal(again.json.sessionId,r.sessionId,JSON.stringify(again))
   assert.equal(await readFile(join(s.repo,'a.txt'),'utf8'),'one\n','the main checkout is untouched'); assert.equal(s.git('status','--porcelain'),'')
-  assert.equal((await s.l.api('agent')).json.agent.unread,true)
-  await delay(1500); assert.equal(s.texts(await s.view()).filter((m:string)=>m.includes('has finished')).length,1)
+  assert.doesNotMatch((await s.l.api('agent')).json.agent.attention?.text??'',/Pause does nothing/,'nothing waits for him')
+  await delay(1500); assert.equal((await told(s)).length,1)
+  const place=async(kind:string,id=r.id)=>(await s.l.api(`agent/place?session=${id}&kind=${kind}`)).json.place
+  assert.equal((await place('session')).sessionFile,rows[0].sessionFile); assert.equal(await place('approval'),null); assert.equal(await place('session','cs-000000'),null); assert.equal(await place('elsewhere'),null)
   s.his.push({tool:{name:'coding_session',args:{action:'status',id:r.id}}})
   await s.says('How is it?'); await until(async()=>/a\.txt/.test(await s.heard()),'status')
   // Once it is told, the same problem in other words does not get a second session while the first is not merged.
@@ -106,7 +112,10 @@ test('a push that erases history waits for the owner, also after the session was
   s.his.push(s.start()); s.coding.push(push)
   await s.says('Fix it'); await s.give(await s.asked(),'allow')
   const r=await s.state('needs_owner')
-  await until(async()=>s.texts(await s.view()).some((m:string)=>m.includes('needs you')),'told')
+  const row=await until(async()=>(await s.view()).card?.blocks[0].sessions.find((x:any)=>x.status==='ok'),'told')
+  assert.equal(row.place,'approval'); assert.match(row.command,/git push --force/)
+  await until(async()=>(await s.l.api('agent')).json.agent.attention?.text.includes('Needs your OK'),'notified')
+  assert.equal((await s.l.api('attention')).json.items.find((i:any)=>i.workspaceId===r.workspaceId).quiet,true)
   assert.match((await s.live())[0].asking.title,/^Allow this\? It cannot be undone/)
   await s.l.api('sessions/'+r.sessionId,undefined,'DELETE'); await until(async()=>(await s.live()).length===0,'ended')
   const c=await s.l.open(r.workspaceId,(await s.records())[0].sessionFile)
@@ -148,8 +157,8 @@ test('a session begins at the latest main, lands without asking unless its text 
   await s.says('Pause does nothing')
   await s.state('finished')
   assert.equal(at(origin,'show','main:a.txt'),'two','it worked on the latest main and landed there')
-  const v=await until(async()=>{ const x=await s.view(); return s.texts(x).some((m:string)=>m.includes('has finished'))&&x },'result')
-  assert.match(s.texts(v).find((m:string)=>m.includes('has finished')),/Nothing is waiting outside main/)
+  await until(async()=>(await told(s)).some(m=>m.includes('has finished')),'result')
+  assert.match((await told(s)).find(m=>m.includes('has finished'))!,/Nothing is waiting outside main/)
 
   const given={project:'demo',title:'T',problem:'P',done_when:'D',evidence:[],outside:false}, where={branch:'b',cwd:'/c',id:'cs-1'}
   assert.match(brief(given,where,false),/bring it onto main yourself, without asking/)

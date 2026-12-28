@@ -1,0 +1,175 @@
+{
+ "version": 1,
+ "title": "Coding sessions card, as built",
+ "fidelity": "recreation",
+ "basis": [
+  "app/src/main/kotlin/app/pi/studio/agent/CodingCard.kt"
+ ],
+ "revision": 1,
+ "latest": 1,
+ "revisions": [
+  1
+ ],
+ "renderedAt": "2026-12-28T21:07:17.721Z",
+ "directions": [
+  {
+   "id": "a",
+   "name": "As built",
+   "idea": "Real screenshots, nothing redrawn"
+  }
+ ],
+ "tweaks": [],
+ "problems": [],
+ "screens": [
+  {
+   "direction": "a",
+   "id": "chat",
+   "title": "In the chat",
+   "device": "custom",
+   "width": 360,
+   "height": 780,
+   "scale": 2,
+   "hash": "4dde50916dfbee521e194884",
+   "problems": [
+    {
+     "kind": "no-ids",
+     "detail": "no element has a data-id, so comments cannot name parts reliably"
+    },
+    {
+     "kind": "empty",
+     "detail": "nothing is drawn"
+    }
+   ],
+   "png": "1/a-chat.png",
+   "preview": "1/a-chat.jpg",
+   "elements": "1/a-chat.json",
+   "html": "1/a-chat.html",
+   "values": {}
+  },
+  {
+   "direction": "a",
+   "id": "details",
+   "title": "Details and What to try",
+   "device": "custom",
+   "width": 360,
+   "height": 780,
+   "scale": 2,
+   "hash": "4db3233fa37986f9a8e0b194",
+   "problems": [
+    {
+     "kind": "no-ids",
+     "detail": "no element has a data-id, so comments cannot name parts reliably"
+    },
+    {
+     "kind": "empty",
+     "detail": "nothing is drawn"
+    }
+   ],
+   "png": "1/a-details.png",
+   "preview": "1/a-details.jpg",
+   "elements": "1/a-details.json",
+   "html": "1/a-details.html",
+   "values": {}
+  },
+  {
+   "direction": "a",
+   "id": "quiet",
+   "title": "Nothing needs you",
+   "device": "custom",
+   "width": 360,
+   "height": 780,
+   "scale": 2,
+   "hash": "b2e209a99de531175465cba4",
+   "problems": [
+    {
+     "kind": "no-ids",
+     "detail": "no element has a data-id, so comments cannot name parts reliably"
+    },
+    {
+     "kind": "empty",
+     "detail": "nothing is drawn"
+    }
+   ],
+   "png": "1/a-quiet.png",
+   "preview": "1/a-quiet.jpg",
+   "elements": "1/a-quiet.json",
+   "html": "1/a-quiet.html",
+   "values": {}
+  },
+  {
+   "direction": "a",
+   "id": "dark",
+   "title": "Dark",
+   "device": "custom",
+   "width": 360,
+   "height": 780,
+   "scale": 2,
+   "hash": "7396f78705dfa523ae0926a6",
+   "problems": [
+    {
+     "kind": "no-ids",
+     "detail": "no element has a data-id, so comments cannot name parts reliably"
+    },
+    {
+     "kind": "empty",
+     "detail": "nothing is drawn"
+    }
+   ],
+   "png": "1/a-dark.png",
+   "preview": "1/a-dark.jpg",
+   "elements": "1/a-dark.json",
+   "html": "1/a-dark.html",
+   "values": {}
+  },
+  {
+   "direction": "a",
+   "id": "large",
+   "title": "Largest text",
+   "device": "custom",
+   "width": 360,
+   "height": 780,
+   "scale": 2,
+   "hash": "3821792a8249f404caa04e0a",
+   "problems": [
+    {
+     "kind": "no-ids",
+     "detail": "no element has a data-id, so comments cannot name parts reliably"
+    },
+    {
+     "kind": "empty",
+     "detail": "nothing is drawn"
+    }
+   ],
+   "png": "1/a-large.png",
+   "preview": "1/a-large.jpg",
+   "elements": "1/a-large.json",
+   "html": "1/a-large.html",
+   "values": {}
+  },
+  {
+   "direction": "a",
+   "id": "unfolded",
+   "title": "Unfolded",
+   "device": "custom",
+   "width": 667,
+   "height": 720,
+   "scale": 2,
+   "hash": "5ed57aec4dbf2cd4bb2907fe",
+   "problems": [
+    {
+     "kind": "no-ids",
+     "detail": "no element has a data-id, so comments cannot name parts reliably"
+    },
+    {
+     "kind": "empty",
+     "detail": "nothing is drawn"
+    }
+   ],
+   "png": "1/a-unfolded.png",
+   "preview": "1/a-unfolded.jpg",
+   "elements": "1/a-unfolded.json",
+   "html": "1/a-unfolded.html",
+   "values": {}
+  }
+ ]
+}

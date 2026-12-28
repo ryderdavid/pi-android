@@ -1,0 +1,122 @@
+{
+ "version": 1,
+ "title": "Coding sessions card, as built",
+ "fidelity": "recreation",
+ "basis": [
+  "app/src/main/kotlin/app/pi/studio/agent/CodingCard.kt"
+ ],
+ "revision": 2,
+ "latest": 2,
+ "revisions": [
+  1,
+  2
+ ],
+ "renderedAt": "2026-12-28T21:08:39.445Z",
+ "directions": [
+  {
+   "id": "a",
+   "name": "As built",
+   "idea": "Real screenshots, nothing redrawn"
+  }
+ ],
+ "tweaks": [],
+ "problems": [],
+ "screens": [
+  {
+   "direction": "a",
+   "id": "chat",
+   "title": "In the chat",
+   "device": "custom",
+   "width": 360,
+   "height": 780,
+   "scale": 2,
+   "hash": "332eca78f7bfb79b0c2f6063",
+   "problems": [],
+   "png": "2/a-chat.png",
+   "preview": "2/a-chat.jpg",
+   "elements": "2/a-chat.json",
+   "html": "2/a-chat.html",
+   "values": {}
+  },
+  {
+   "direction": "a",
+   "id": "details",
+   "title": "Details and What to try",
+   "device": "custom",
+   "width": 360,
+   "height": 780,
+   "scale": 2,
+   "hash": "0584cff96720dd0ce299945d",
+   "problems": [],
+   "png": "2/a-details.png",
+   "preview": "2/a-details.jpg",
+   "elements": "2/a-details.json",
+   "html": "2/a-details.html",
+   "values": {}
+  },
+  {
+   "direction": "a",
+   "id": "quiet",
+   "title": "Nothing needs you",
+   "device": "custom",
+   "width": 360,
+   "height": 780,
+   "scale": 2,
+   "hash": "57f124847be2f0d8eccc884e",
+   "problems": [],
+   "png": "2/a-quiet.png",
+   "preview": "2/a-quiet.jpg",
+   "elements": "2/a-quiet.json",
+   "html": "2/a-quiet.html",
+   "values": {}
+  },
+  {
+   "direction": "a",
+   "id": "dark",
+   "title": "Dark",
+   "device": "custom",
+   "width": 360,
+   "height": 780,
+   "scale": 2,
+   "hash": "2610e7f47bf899dbedaec581",
+   "problems": [],
+   "png": "2/a-dark.png",
+   "preview": "2/a-dark.jpg",
+   "elements": "2/a-dark.json",
+   "html": "2/a-dark.html",
+   "values": {}
+  },
+  {
+   "direction": "a",
+   "id": "large",
+   "title": "Largest text",
+   "device": "custom",
+   "width": 360,
+   "height": 780,
+   "scale": 2,
+   "hash": "4cd922a0459a3fac5f95b9a3",
+   "problems": [],
+   "png": "2/a-large.png",
+   "preview": "2/a-large.jpg",
+   "elements": "2/a-large.json",
+   "html": "2/a-large.html",
+   "values": {}
+  },
+  {
+   "direction": "a",
+   "id": "unfolded",
+   "title": "Unfolded",
+   "device": "custom",
+   "width": 667,
+   "height": 720,
+   "scale": 2,
+   "hash": "a7937461f6d23ef6624fdebc",
+   "problems": [],
+   "png": "2/a-unfolded.png",
+   "preview": "2/a-unfolded.jpg",
+   "elements": "2/a-unfolded.json",
+   "html": "2/a-unfolded.html",
+   "values": {}
+  }
+ ]
+}

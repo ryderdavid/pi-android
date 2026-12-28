@@ -88,7 +88,7 @@ internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (A
         val files = message.blocks.filter { it.kind == "file" && it.file.isNotEmpty() }
         message.blocks.forEachIndexed { index, block -> when (block.kind) {
             "file" -> if (block === files.firstOrNull()) AgentFilesView(files.map(AgentFile::of))
-            "text" -> if (message.mine) OwnerBubble(CardReport.shown(block.text)) else CompositionLocalProvider(LocalA2uiItemKey provides cardKey(message, index)) { AgentText(block.text, key = message.id.takeIf { onPi && !it.startsWith("said:") }) }
+            "text" -> if (block.sessions.isNotEmpty()) CodingCard(block.sessions) else if (message.mine) OwnerBubble(CardReport.shown(block.text)) else CompositionLocalProvider(LocalA2uiItemKey provides cardKey(message, index)) { AgentText(block.text, key = message.id.takeIf { onPi && !it.startsWith("said:") }) }
             "receipt" -> receiptOf(message, index, block)?.let { A2uiReceiptRow(it) }
             // What he wrote while working. The tools he used are his business (openspec share-composer-parts D7).
             "steps" -> for (note in block.notes) Text(note, Modifier.padding(horizontal = 14.dp), style = PiType.caption, color = PiTheme.palette.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)

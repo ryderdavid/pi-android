@@ -36,6 +36,8 @@ import app.pi.studio.bench.LiveBenchPlaces
 import app.pi.studio.bench.LocalLiveBenchPlaces
 import app.pi.studio.side.SideChatPane
 import app.pi.studio.side.SideChatSheet
+import app.pi.studio.agent.StudioPlaceArrival
+import app.pi.studio.agent.StudioPlaces
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.archiveOpenChat
 import app.pi.ui.genui.GenBlock
@@ -73,6 +75,8 @@ internal class StudioCanvasState {
     var brief by mutableStateOf<GenBlock.Brief?>(null)
     /** A design board open full screen, over everything else: `design/boards/<name>`. */
     var board by mutableStateOf<String?>(null)
+    /** Opened from the assistant's chat, and closes to it unless he wrote something here. */
+    var boardFromAgent = false
 
     fun showSources(list: List<GenSource>) {
         expanded = null
@@ -169,7 +173,7 @@ private class StudioGenUiHost(
         canvas.expanded = block
     }
 
-    override fun openBoard(path: String) { canvas.board = path }
+    override fun openBoard(path: String) { canvas.boardFromAgent = false; canvas.board = path }
 
     override fun act(action: app.pi.protocol.a2ui.A2uiActions.Outgoing): Boolean {
         if (action.name != app.pi.protocol.a2ui.A2uiActions.ARCHIVE_CHAT) return session.a2ui.act(action)
@@ -288,8 +292,10 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
         if (!wide.value) StudioCanvasSheets(session, canvas, handoff, view)
         if (!wide.value && view == null && side.open) SideChatSheet(session)
         canvas.board?.let { path ->
-            app.pi.studio.board.BoardViewer(path, canSend = host.canReply, onSend = host::reply, onClose = { canvas.board = null })
+            app.pi.studio.board.BoardViewer(path, canSend = host.canReply, onSend = { canvas.boardFromAgent = false; host.reply(it) },
+                onClose = { canvas.board = null; if (canvas.boardFromAgent) { canvas.boardFromAgent = false; StudioPlaces.goBack() } })
         }
+        StudioPlaceArrival(session, StudioPlaces.DRAWINGS) { place -> canvas.boardFromAgent = true; canvas.board = place.board; true }
         val continueRequest by StudioContinueRequests.request.collectAsStateWithLifecycle()
         continueRequest?.let { request ->
             StudioContinueSheet(session, request) { StudioContinueRequests.request.value = null }

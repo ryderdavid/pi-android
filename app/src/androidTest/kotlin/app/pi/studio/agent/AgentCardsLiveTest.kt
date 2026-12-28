@@ -216,13 +216,14 @@ class AgentCardsLiveTest {
     private fun texts() = AgentStore.history.messages.flatMap { m -> m.blocks.map { it.text.ifBlank { it.title } } }
     private fun live(what: String) = until(what) { AgentStore.heard && AgentStore.view?.link == "live" && AgentStore.view?.mood == "idle" }
 
-    /** openspec assistant-fixes-himself: one approval, a session, and one message back. */
+    /** openspec assistant-fixes-himself: one approval, a session, and its line on the card (openspec coding-sessions-card). */
     @Test fun aBugBecomesASessionAndItsResultComesBack() {
         say("Please mend the bookmarks"); until("the question") { see("Open a coding session in reader?") != null }; shot("coding-ask")
-        assertEquals("nothing before the yes", 0, texts().count { "has finished" in it })
-        press("Approve"); until("the result", 90) { texts().any { "has finished" in it } }
-        until("a way there") { see("Open session: Bookmarks") != null }; shot("coding-result")
-        Thread.sleep(4000); assertEquals("once", 1, texts().count { "has finished" in it })
+        fun rows() = AgentStore.view?.card?.blocks?.firstOrNull()?.sessions.orEmpty()
+        assertEquals("nothing before the yes", 0, rows().size)
+        press("Approve"); until("the result", 90) { rows().any { it.status == "done" } }
+        until("a way there") { see("Open session: Bookmarks") != null && see("Coding sessions") != null }; shot("coding-result")
+        Thread.sleep(4000); assertEquals("no message of its own", 0, texts().count { "has finished" in it || "12 unit tests" in it })
     }
 
     @Test fun heChangesHimselfAndItCanBeUndone() {

@@ -148,6 +148,8 @@ class StudioApi internal constructor(
     fun agentMadeText(key: String): JsonObject = execute(request("api","v1","agent","made","text",query=mapOf("key" to key)))
     /** Pins, renames or archives one: `{item}` as it is now. */
     fun agentMadeMark(change: JsonObject, whom: String? = null): JsonObject = agentPost("made", change, whom)
+    /** `{place}`: where a coding session has [kind], or null. 404 from a daemon without the route. */
+    fun agentPlace(session: String, kind: String): JsonObject = execute(request("api","v1","agent","place",query=mapOf("session" to session,"kind" to kind)))
     fun agentPage(): JsonObject = execute(request("api","v1","agent","page"))
     /** The message's position, and whether it joined a reply that was being written, so that its own model was not used. */
     data class AgentSent(val seq: Long, val joined: Boolean)

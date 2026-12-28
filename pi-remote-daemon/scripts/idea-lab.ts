@@ -11,7 +11,7 @@
 // In the side chat (openspec btw-side-chat): "pin" → pins an idea, "slow" → an answer after 12 s, "look" → reads a file first, anything else → a plain answer.
 // LAB_GOAL=<pi-goal-loop folder> loads that extension and gives the model a price (openspec goal-card): the first check of a goal finds it unmet, the second met; a goal that says "needs me" pauses until the owner replies. The saved chat "A long run" has a goal set 400 messages back.
 // LAB_PACKAGES=<pi-studio-extensions/packages> loads the assistant packages (openspec draw-assistant-packages; needs the network for its pictures): "stars" → an app with a cover, "things" → a long list with an entry field at its end, "maya" → a text for the owner to send, "calendar" → an invitation, "train" → a watch with a picture whose first check comes after LAB_SOON seconds (default 15) and finds nothing new, "cheaper" → one that finds a lower price, "rainy" → a choice with pictures, "show <id>" → a space that is already in the lab's agent/spaces.
-// With LAB_ASSISTANT=1 (openspec assistant-fixes-himself), in his chat: "mend" → a coding session in `reader`, "briefer" → a change of his instructions, "take it back" → undoes the last one, "stop asking" → tries to change an approval gate.
+// With LAB_ASSISTANT=1 (openspec assistant-fixes-himself), in his chat: "mend", "drawings", "release" or "trial" → a coding session in `reader` that ends in its own way, "button" → a card that leads to the last one, "briefer" → a change of his instructions, "take it back" → undoes the last one, "stop asking" → tries to change an approval gate.
 // LAB_MADE=1 beside LAB_ASSISTANT, or a folder with saturn.jpg: he made spaces, cards and reports before (openspec made-things-gallery, made-lab.ts).
 // LAB_AGENT=1 adds the owner's agent with a control port on [port]+1 (agent-lab.ts, openspec add-agent-chat); LAB_AGENT_ARTWORK=<folder> gives him a character.
 import { execFileSync } from 'node:child_process'
@@ -203,17 +203,43 @@ function assistant(messages: any[]): { call?: { name: string, arguments: string 
   return { answer: script.answer.replace('PICKS', picks).replace('ID', /Made (\S+)\./.exec(texts)?.[1] ?? 'none').replace('CARD', () => /```a2ui\n[\s\S]*?\n```/.exec(texts)?.[0] ?? 'no card') }
 }
 
+/** The card of pi-sign-off, with a lot said after it. */
+function signOff() {
+  return '```a2ui\n' + JSON.stringify({ version: '1.0', createSurface: { surfaceId: 'signoff-lab', catalogId: 'pi.chat/v1', components: [{ id: 'root', component: 'SignOff', title: 'Build 12', items: { '@path': '/items' },
+    submit: { event: { name: 'signoff.submit', context: {} } } }], dataModel: { items: [{ id: 'a', label: 'A page is read aloud', try: 'Hold a page' }] } } }) + '\n```'
+}
+/** The sessions he can open, by the word that asks for them (openspec coding-sessions-card). LAB_BOARD=<a rendered board> is what "drawings" shows. */
+const WORK: Record<string, { title: string, problem: string, answer: string, report: any }> = {
+  mend: { title: 'Bookmarks lose their order', problem: 'After a sync the bookmarks are in another order than before.', answer: 'The bookmarks keep their order.',
+    report: { state: 'finished', owner: { name: 'Bookmarks', text: 'Your bookmarks keep their order after a sync.' } } },
+  drawings: { title: 'Covers on the shelf', problem: 'Books without a picture look empty on the shelf page.', answer: 'Two drawings are ready.',
+    report: { state: 'needs_owner', owner: { name: 'Shelf covers', text: 'Two ways to show books without a cover. Pick the one you like.', needs: 'drawings', board: 'design/boards/shelf' } } },
+  release: { title: 'Night mode for reading', problem: 'White pages are too bright in a dark room.', answer: 'It is ready.\n\n```pi-ui\n{"type":"choice","title":"Install it on your phone?","options":[{"label":"Yes"},{"label":"No"}]}\n```',
+    report: { state: 'needs_owner', owner: { name: 'Night reading', text: 'Install build 12 on your phone? The app restarts once.', needs: 'approval', untested: 'Reading for more than an hour', left: 'The checklist of build 11' } } },
+  trial: { title: 'Read pages aloud', problem: 'There is no way to listen to a page.', answer: signOff() + '\n\n' + Array.from({ length: 30 }, (_, i) => `Note ${i + 1} about reading aloud, which stands below the checklist.`).join('\n\n'),
+    report: { state: 'finished', owner: { name: 'Reading aloud', text: 'Books can be read aloud now.', needs: 'try', try: 'Open any book and hold the page. It starts to read from there.' } } },
+}
+const lead = (id: string) => '```a2ui\n' + JSON.stringify({ version: '1.0', createSurface: { surfaceId: 'lead-' + id, catalogId: 'pi.chat/v1', components: [
+  { id: 'root', component: 'Button', child: 't', variant: 'primary', action: { functionCall: { call: 'openUrl', args: { url: `https://studio.invalid/session/${id}/session` } } } }, { id: 't', component: 'Text', text: 'Open the session' }] } }) + '\n```'
+
 /** What he does about himself, and what the session he opens does (openspec assistant-fixes-himself). */
 function himself(messages: any[]): { call?: { name: string, arguments: string }, answer: string } | undefined {
   if (!process.env.LAB_ASSISTANT) return undefined
   const text = (m: any) => typeof m?.content === 'string' ? m.content : (m?.content ?? []).map((c: any) => c.text ?? '').join('\n')
   const at = messages.findLastIndex(m => m.role === 'user'), said = text(messages[at]).toLowerCase(), tools = messages.slice(at + 1).filter(m => m.role === 'tool')
   if (text(messages[0]).includes('You guard an owner')) return { answer: '{"decision":"pass","reason":"He asked for it."}' }
-  if (messages.some(m => m.role === 'user' && text(m).includes("owner's assistant opened this session"))) return [
-    { answer: '', call: call('write', { path: 'src/Bookmarks.kt', content: '// Sorted by place\n' }) },
-    { answer: '', call: call('report_back', { state: 'finished', summary: 'Bookmarks were sorted by date after a sync. They keep their order now.', tests: '12 unit tests passed' }) }][tools.length] ?? { answer: 'The bookmarks keep their order.' }
-  if (said.includes('mend')) return tools.length ? { answer: text(tools[0]).startsWith('Opened') ? 'I handed it over. The result comes here.' : text(tools[0]) }
-    : { answer: '', call: call('coding_session', { action: 'start', project: 'reader', title: 'Bookmarks lose their order', problem: 'After a sync the bookmarks are in another order than before.', done_when: 'The order stays the same after a sync', evidence: [{ source: 'error', text: 'SyncOrderException at Bookmarks.kt:41' }] }) }
+  const task = messages.map(m => m.role === 'user' ? text(m) : '').find(t => t.includes("owner's assistant opened this session"))
+  if (task) {
+    const kind = Object.keys(WORK).find(k => task.includes(WORK[k].title)) ?? 'mend', { report, answer } = WORK[kind], board = 'design/boards/shelf'
+    return [
+      kind === 'drawings' && process.env.LAB_BOARD ? { answer: '', call: call('bash', { command: `mkdir -p design/boards && cp -R '${process.env.LAB_BOARD}' ${board}` }) } : { answer: '', call: call('write', { path: 'src/Bookmarks.kt', content: '// Sorted by place\n' }) },
+      { answer: '', call: call('report_back', { summary: 'Bookmarks were sorted by date after a sync. They keep their order now.', tests: '12 unit tests passed', ...report }) }][tools.length] ?? { answer }
+  }
+  const place = [...messages.filter(m => m.role === 'tool').map(text).join('\n').matchAll(/\[session (cs-[0-9a-f]+)\]/g)].at(-1)?.[1]
+  if (said.includes('button')) return { answer: `It waits for you.\n\n${lead(place ?? 'cs-000000')}` }
+  const wanted = Object.keys(WORK).findLast(k => said.includes(k))
+  if (wanted) return tools.length ? { answer: text(tools[0]).startsWith('Opened') ? 'I handed it over.' : text(tools[0]) }
+    : { answer: '', call: call('coding_session', { action: 'start', project: 'reader', title: WORK[wanted].title, name: WORK[wanted].report.owner.name, problem: WORK[wanted].problem, done_when: 'The owner is content', evidence: [{ source: 'error', text: 'SyncOrderException at Bookmarks.kt:41' }] }) }
   if (said.includes('briefer')) return tools.length ? { answer: text(tools[0]).startsWith('Changed') ? 'From now on, after a short restart.' : text(tools[0]) }
     : { answer: '', call: call('self_update', { action: 'propose', target: 'instructions', why: 'You asked for shorter answers', edits: [{ old: '- Be friendly.', new: '- Be friendly, in two sentences at most.' }] }) }
   if (said.includes('take it back')) return !tools.length ? { answer: '', call: call('self_update', { action: 'history' }) }

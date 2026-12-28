@@ -196,6 +196,17 @@ internal object AgentStore {
         }
     }
 
+    /** Where a session has something, or null if there is nothing any more (openspec coding-sessions-card D8). */
+    fun place(session: String, kind: String, onResult: (Result<StudioPlace?>) -> Unit) {
+        val link = api
+        scope.launch {
+            onResult(runCatching {
+                val found = withContext(Dispatchers.IO) { (link ?: throw java.io.IOException("no Mac")).agentPlace(session, kind) }
+                (found["place"] as? JsonObject)?.let { AgentJson.decodeFromJsonElement<StudioPlace>(it) }
+            })
+        }
+    }
+
     /** The owner has seen everything the Mac knows of. Cards that wait keep waiting. */
     fun seen() {
         val link = api ?: return
@@ -290,6 +301,7 @@ internal object AgentStore {
             connected = snapshotFlow { heard && view?.link == "live" },
             link = { api?.let { to -> val him = whom; A2uiLink { command, args, _ -> withContext(Dispatchers.IO) { card(to, him, command, args) } } } },
             repairs = false,
+            openPlace = StudioPlaces::follow,
         )
     }
     /** The last answer that may or may not have arrived, and its name. */

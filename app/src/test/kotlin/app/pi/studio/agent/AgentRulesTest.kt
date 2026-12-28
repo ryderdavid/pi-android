@@ -234,4 +234,26 @@ class AgentRulesTest {
         assertTrue(AgentRules.ready("Main St", true, listOf(coming))); assertFalse(AgentRules.ready("", true, listOf(there)))
         for (command in listOf("/wallet", " !ls")) { assertFalse(AgentRules.takesFiles(command, false)); assertTrue(AgentRules.ready(command, false, listOf(coming))) }
     }
+
+    @Test fun `the card of the sessions stands where the Mac says, once, however it moved`() {
+        fun card(seq: Double, older: Boolean = false) = AgentMessage("sessions:$seq", seq, "agent", blocks = listOf(AgentBlock(kind = "text", text = "Coding sessions", sessions = listOf(CodingRow("cs-1", if (older) "Old" else "New")))))
+        val said = (0..3).map { AgentMessage("m$it", it.toDouble(), "agent") }
+        val first = AgentRules.merge(AgentHistory(), view(said.take(3) + card(2.2, older = true)).copy(card = card(2.2, older = true)))
+        assertEquals("it is no part of the conversation", listOf("m0", "m1", "m2"), first.messages.map { it.id })
+        assertEquals(listOf("m0", "m1", "m2", "sessions:2.2"), AgentRules.withCard(first, card(2.2)).map { it.id })
+        val later = AgentRules.merge(first, view(said.drop(2) + card(3.2)))
+        assertEquals(listOf("m0", "m1", "m2", "m3", "sessions:3.2"), AgentRules.withCard(later, card(3.2)).map { it.id })
+        assertEquals(listOf("m0", "sessions:0.2", "m1", "m2", "m3"), AgentRules.withCard(later, card(0.2)).map { it.id })
+        // Its place is further back than what is loaded.
+        assertEquals(said.drop(2), AgentRules.withCard(AgentHistory(said.drop(2), olderCursor = 2), card(0.2)))
+        assertEquals(1, AgentRules.withCard(AgentHistory(), card(-0.8)).size); assertEquals(later.messages, AgentRules.withCard(later, null))
+        assertEquals(listOf("m0"), AgentRules.prepend(AgentHistory(said.drop(1), 1), 1, listOf(said[0], card(0.2)), null).messages.take(1).map { it.id })
+    }
+
+    @Test fun `only an address of a session and a known kind is a place`() {
+        assertEquals("cs-1a2b3c" to "checklist", StudioPlaces.parse("https://studio.invalid/session/cs-1a2b3c/checklist"))
+        for (other in listOf("https://example.org/session/cs-1/session", "https://studio.invalid/session/cs-1", "https://studio.invalid/session/cs-1/approve", "https://studio.invalid/session/../session", "https://studio.invalid.example.org/session/cs-1/session", "intent://x"))
+            assertNull(other, StudioPlaces.parse(other))
+        assertFalse(StudioPlaces.follow("https://example.org"))
+    }
 }

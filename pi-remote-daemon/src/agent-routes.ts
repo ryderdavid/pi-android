@@ -14,6 +14,7 @@ import { isCommand } from './assistant.ts'
 import type { AssistantLink } from './assistant-link.ts'
 import { Made } from './made.ts'
 import { RakazoError } from './rakazo.ts'
+import { PLACES, type Place, type PlaceKind } from './coding-sessions.ts'
 import { answerText, errorText } from './agent-cards.ts'
 import { ScreenRefused, type AssistantScreen } from './assistant-screen.ts'
 
@@ -31,7 +32,7 @@ const answerShape=z.object({messageId:key,runId:key,effectId:key.optional(),answ
 const MAX_BUFFERED=8*1024*1024
 
 /** The assistant that is a Pi session (openspec run-assistant-on-pi D12). Where there is one, it answers these calls instead of Rakazo. */
-export type OwnAssistant={link():AssistantLink,screen:AssistantScreen|null,relay:AgentRelay|null,crew():Crew|null,made:Made}
+export type OwnAssistant={link():AssistantLink,screen:AssistantScreen|null,relay:AgentRelay|null,crew():Crew|null,made:Made,/** Where a coding session has something. Null: nowhere any more. */ place(id:string,kind:PlaceKind):Promise<Place|null>}
 /** [changed] is called when the attention list may have a new answer. */
 export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void,own:OwnAssistant|null=null){
   const dir=agentDir(config)
@@ -93,6 +94,11 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   app.get('/api/v1/agent',async()=>({agent:summary()}))
   app.get('/api/v1/agent/view',guarded(async()=>agent().view()))
   app.get('/api/v1/agent/messages',guarded(async req=>agent().older(z.object({before:z.coerce.number().int().min(0).max(1e12)}).parse(req.query).before)))
+  // Where a button of a card leads (openspec coding-sessions-card D8). Gone is an answer, not an error.
+  app.get('/api/v1/agent/place',guarded(async req=>{
+    const q=z.object({session:z.string().max(20),kind:z.string().max(20)}).parse(req.query), kind=PLACES.find(k=>k===q.kind)
+    return {place:kind&&own?await own.place(q.session,kind):null}
+  }))
   app.get('/api/v1/agent/page',guarded(async()=>agent().page()))
   app.post('/api/v1/agent/send',guarded(async req=>{
     const {id,text,model,answers,files}=z.object({id:nonce,text:z.string().trim().max(50_000),model:key.optional(),answers:key.optional(),files:z.array(attachmentId).max(20).default([])}).strict()

@@ -89,6 +89,8 @@ class A2uiSessionStore internal constructor(
     private val link: () -> A2uiLink?,
     /** False: a card that cannot be drawn is never reported by itself, and "Try again" is offered at once. */
     private val repairs: Boolean = true,
+    /** Takes an address that means a place in this app, and says whether it did. */
+    openPlace: (String) -> Boolean = { false },
     /** Changes to spaces that wait for the connection, across restarts. */
     waiting: A2uiSpaceWaiting? = A2uiSpaceWaiting(java.io.File(app.pi.PiApplication.context.noBackupFilesDir, "spaces-waiting")),
 ) {
@@ -101,7 +103,7 @@ class A2uiSessionStore internal constructor(
     /** Set when the owner taps a link (`openUrl`); the host asks before opening it (D13). */
     var pendingUrl by mutableStateOf<String?>(null)
 
-    private val urlOpener = UrlOpener { url -> pendingUrl = url }
+    private val urlOpener = UrlOpener { url -> if (!openPlace(url)) pendingUrl = url }
     private val config = PiChatCatalogDefinition.config(urlOpener)
 
     /** Replaced (never mutated in place) when the transcript stops extending the folded one. */

@@ -1,6 +1,7 @@
 package app.pi.studio.agent
 
 import app.pi.i18n.tr
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -21,6 +22,17 @@ internal val AgentJson = Json { ignoreUnknownKeys = true; coerceInputValues = tr
     val known: Boolean get() = scope == "tool" || scope == "tools" || ((scope == "site" || scope == "project") && site.isNotBlank())
 }
 @Serializable internal data class AgentOption(val id: String = "", val label: String = "")
+
+/** One coding session on the card (openspec coding-sessions-card). [status]: working, ok, try, drawings, answer, stopped or done. */
+@Serializable internal data class CodingRow(
+    val id: String = "", val name: String = "", val status: String = "",
+    /** The owner has to do something. */
+    val waits: Boolean = false,
+    /** Where its button leads: session, drawings, checklist or approval. */
+    val place: String = "session",
+    val text: String = "", val command: String = "", @SerialName("try") val attempt: String = "", val tests: String = "", val untested: String = "", val left: String = "",
+    val title: String = "", val project: String = "", val branch: String = "",
+)
 
 /** One part of a message. Which fields are set depends on [kind]. */
 @Serializable
@@ -61,6 +73,8 @@ internal data class AgentBlock(
     val quiet: Boolean = false,
     /** What the owner attached: the Mac's name for it. [label] is its name, [detail] its size, [type] image or file (openspec assistant-attachments). */
     val file: String = "",
+    /** The coding sessions. [text] then says the same for an app that cannot draw them. */
+    val sessions: List<CodingRow> = emptyList(),
     /** The owner's answer to a card, for a receipt. */
     val card: JsonObject? = null,
 ) {
@@ -138,6 +152,8 @@ internal data class AgentView(
     val engine: String = "",
     /** Null from a Mac without them. */
     val crew: AgentCrew? = null,
+    /** The card of the coding sessions, wherever it stands. */
+    val card: AgentMessage? = null,
     val thread: CrewAbout? = null,
 ) {
     /** He is a Pi session on the Mac: nothing of him is in Rakazo. */
