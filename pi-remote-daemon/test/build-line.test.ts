@@ -5,7 +5,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, re
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { Refused, changeLine, describe, enter, finish, forget, inOrder, leave, lineFile, markReady, readLine, send, start, whereabouts, type Build } from '../src/build-line.ts'
+import { Refused, changeLine, describe, enter, finish, forget, inOrder, leave, lineFile, markReady, needClean, needLanded, needMain, readLine, send, start, whereabouts, type Build } from '../src/build-line.ts'
 import { BuildWatch, request, sendRequest, type BuildItem, type ReadyItem } from '../src/build-watch.ts'
 import { studio } from './studio-harness.ts'
 
@@ -75,6 +75,41 @@ test('a release that lacks what is ahead or what went out is refused by name', t
   finish(l.agentDir, start(l.agentDir, c.at(), process.pid, 50).id, true, 60)
   assert.deepEqual(readLine(l.agentDir).builds, [])
   assert.equal(readLine(l.agentDir).shipped[l.main].branch, 'c')
+})
+
+test('a build is exactly the latest main; what waits on main takes the rest along (openspec build-from-main)', t => {
+  const l = lab(t), origin = join(l.root, 'origin.git')
+  git(l.root, 'init', '-q', '--bare', '-b', 'main', origin)
+  git(l.main, 'remote', 'add', 'origin', origin); git(l.main, 'push', '-q', '-u', 'origin', 'main')
+  const a = l.chat('a'), b = l.chat('b')
+  const tip = (cwd: string) => git(cwd, 'rev-parse', 'HEAD')
+  assert.throws(() => needLanded(a.cwd, tip(a.cwd)), /not on main: 1 commit of it/)
+  assert.throws(() => needMain(a.cwd, tip(a.cwd)), /has 1 commit that main lacks[\s\S]*Land it first/)
+  git(a.cwd, 'push', '-q', 'origin', 'HEAD:main')
+  needLanded(a.cwd, tip(a.cwd)); needMain(a.cwd, tip(a.cwd))
+  enter(l.agentDir, a.at(), 10)
+
+  // Another computer pushed: this one learns of it by asking.
+  const other = join(l.root, 'other')
+  git(l.root, 'clone', '-q', origin, other); l.commit(other, 'elsewhere'); git(other, 'push', '-q', 'origin', 'main')
+  assert.throws(() => needMain(a.cwd, tip(a.cwd)), /lacks 1 commit of the latest main/)
+  needLanded(a.cwd, tip(a.cwd))
+  git(b.cwd, 'merge', '-q', '--no-edit', 'origin/main'); git(b.cwd, 'push', '-q', 'origin', 'HEAD:main')
+  enter(l.agentDir, b.at(), 20)
+  // a joined before b landed, and goes on with something else on its branch. Neither holds anybody up.
+  l.commit(a.cwd, 'next thing')
+  const line = describe(l.agentDir, l.main).builds
+  assert.deepEqual(line.map(x => [x.branch, x.missing.length]), [['a', 0], ['b', 0]])
+  assert.equal(line[0].commit, tip(b.cwd), 'it will be built from what main is now')
+  needMain(b.cwd, tip(b.cwd))
+  // The build has the work of both, so both are out.
+  finish(l.agentDir, start(l.agentDir, b.at(), process.pid, 30).id, true, 40)
+  assert.deepEqual(readLine(l.agentDir).builds, [])
+
+  mkdirSync(join(b.cwd, '.beads')); writeFileSync(join(b.cwd, '.beads/log'), 'x'); git(b.cwd, 'add', '.beads'); needClean(b.cwd)
+  writeFileSync(join(b.cwd, 'first'), 'changed'); assert.throws(() => needClean(b.cwd), /uncommitted changes in first\./)
+  git(l.main, 'remote', 'set-url', 'origin', join(l.root, 'gone'))
+  assert.throws(() => needMain(b.cwd, tip(b.cwd)), /could not be fetched/)
 })
 
 test('failed and killed builds leave the line; a slow earlier one does not count as the last', async t => {
@@ -178,7 +213,7 @@ test('a sent build is merging while its chat works; one that cannot be delivered
 })
 
 // The real script and command, with stand-ins for what needs Android or the owner's key.
-test('the release script holds its place, stops an outdated build and tells how it ended', { timeout: 60000 }, async t => {
+test('the release script builds the latest main only, holds its place and tells how it ended', { timeout: 60000 }, async t => {
   const l = lab(t), home = join(l.root, 'home'), sdk = join(l.root, 'sdk'), log = join(l.root, 'gradle.log'), hold = join(l.root, 'hold')
   const put = (file: string, text: string) => { mkdirSync(join(file, '..'), { recursive: true }); writeFileSync(file, text); chmodSync(file, 0o755) }
   for (const f of ['tools/build-studio-release.sh', 'tools/build-line.mjs', 'pi-remote-daemon/src/build-line.ts', 'pi-remote-daemon/src/lock.ts', 'pi-remote-daemon/package.json']) cpSync(join(top, f), join(l.main, f))
@@ -208,11 +243,17 @@ touch $d/assets/runtime/{pi-engine,ubuntu-base,node}.tgz $d/lib/arm64-v8a/libstu
   const tool = (w: { cwd: string, env: object }, ...args: string[]) => spawnSync(process.execPath, ['tools/build-line.mjs', ...args], { cwd: w.cwd, env: { ...plain, ...w.env }, encoding: 'utf8' })
   const runs = () => existsSync(log) ? readFileSync(log, 'utf8').split('\n').length - 1 : 0
 
+  for (const command of ['ready', 'join']) { const r = tool(a, command); assert.equal(r.status, 3); assert.match(r.stderr, /not on main/) }
+  assert.match(release(a).stderr, /that main lacks/)
+  git(l.main, 'merge', '-q', '--no-edit', 'a')
   assert.match(tool(a, 'join').stdout, /number 1 in line for app/)
-  assert.match(tool(b, 'join').stdout, /number 2[\s\S]*It lacks a \(/)
-  const refused = release(b)
-  assert.equal(refused.status, 3); assert.match(refused.stderr, /Not built: b \([\s\S]*- a \(/); assert.equal(runs(), 0, 'nothing was built')
-  assert.match(tool(b, 'list').stdout, /1\. b-\w+ a \(\w+\) waiting\n2\. b-\w+ b \(\w+\) waiting, lacks a/)
+  git(b.cwd, 'merge', '-q', '--no-edit', 'main'); git(l.main, 'merge', '-q', '--ff-only', 'b')
+  assert.doesNotMatch(tool(b, 'join').stdout, /lacks/)
+  // a is on main and lacks b by now.
+  const refused = release(a)
+  assert.equal(refused.status, 3); assert.match(refused.stderr, /lacks 2 commits of the latest main/); assert.equal(runs(), 0, 'nothing was built')
+  assert.match(tool(b, 'list').stdout, /1\. b-\w+ a \(\w+\) waiting\n2\. b-\w+ b \(\w+\) waiting\n/)
+  git(a.cwd, 'merge', '-q', '--ff-only', 'main')
 
   // A failure ends the place.
   assert.notEqual(release(a, { LAB_FAIL: '1' }).status, 0)
@@ -233,7 +274,6 @@ touch $d/assets/runtime/{pi-engine,ubuntu-base,node}.tgz $d/lib/arm64-v8a/libstu
   const good = release(a)
   assert.equal(good.status, 0, good.stderr)
   assert.equal(readLine(l.agentDir).shipped[l.main].branch, 'a'); assert.deepEqual(readLine(l.agentDir).builds, [])
-  assert.match(release(b).stderr, /which went out last/)
   // Checking an APK is not a release.
   assert.equal(spawnSync('bash', ['tools/build-studio-release.sh', '--verify'], { cwd: a.cwd, env, encoding: 'utf8' }).status, 0)
   assert.deepEqual(readLine(l.agentDir).builds, [])

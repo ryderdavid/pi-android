@@ -26,7 +26,7 @@ async function freePorts(): Promise<number> {
   throw Error('No free ports')
 }
 
-test('rollout.ts deploys next to a running daemon, moves its idle session over, then retires it', {timeout: 180000}, async t => {
+test('rollout.ts deploys next to a running daemon, moves its idle session over and retires it', {timeout: 180000}, async t => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'pi-rollout-')))
   const conf = join(root, 'conf'), agents = join(root, 'agents'), releases = join(root, 'releases')
   const agentDir = join(root, 'agent'), code = join(root, 'code')
@@ -71,15 +71,15 @@ test('rollout.ts deploys next to a running daemon, moves its idle session over, 
   const rollout = (...args: string[]) => execFileSync(process.execPath, [join(daemonDir, 'scripts/rollout.ts'), ...args],
     {env, encoding: 'utf8', cwd: daemonDir})
 
-  assert.match(rollout('deploy', 'HEAD', '--dry-run'), /Studio Launcher was not found/)
+  assert.match(rollout('deploy', 'HEAD', '--older', '--dry-run'), /Studio Launcher was not found/)
   // Stands in for the launcher: starts the command, stays its parent and passes SIGTERM on.
   await writeFile(env.PI_ROLLOUT_LAUNCHER, '#!/bin/bash\nshift 2\n"$@" &\nchild=$!\ntrap \'kill -TERM $child\' TERM\nwait $child\nwait $child\n', {mode: 0o755})
-  const dry = rollout('deploy', 'HEAD', '--dry-run')
+  const dry = rollout('deploy', 'HEAD', '--older', '--dry-run')
   assert.match(dry, /starts through Studio Launcher/)
   assert.match(dry, /roll2 on \d+/)
   assert.equal(JSON.parse(readFileSync(configFile, 'utf8')).port, port, 'a dry run changes nothing')
 
-  rollout('deploy', 'HEAD')
+  rollout('deploy', 'HEAD', '--older')
   const next = port + 1
   assert.equal(JSON.parse(readFileSync(configFile, 'utf8')).port, next)
   assert.equal(JSON.parse(readFileSync(join(conf, 'config.before2.json'), 'utf8')).port, port)
@@ -88,14 +88,11 @@ test('rollout.ts deploys next to a running daemon, moves its idle session over, 
   assert.ok(launchd()['com.pi.remote-daemon.roll2'])
   // The idle session moves onto the new daemon by itself.
   for (let i = 0; i < 150 && await health(next) < 1; i++) await new Promise(r => setTimeout(r, 100))
-  for (let i = 0; i < 100 && await health(port) > 0; i++) await new Promise(r => setTimeout(r, 100))
   assert.equal(await health(next), 1)
-  assert.equal(await health(port), 0)
   assert.equal((await fetch(`http://127.0.0.1:${next}/api/v1/sessions/${opened.sessionId}/history`, {headers})).status, 200)
-  // The empty old daemon retires; the current one never does.
+  // The empty old daemon has stopped without another command; the current one never does.
   const status = rollout('status')
   assert.match(status, new RegExp(`\\* ${next}`))
-  rollout('retire')
   assert.equal(launchd()['com.pi.remote-daemon.roll1'], undefined)
   assert.ok(existsSync(join(conf, 'retired', 'roll1.plist')))
   for (let i = 0; i < 50 && await health(port) >= 0; i++) await new Promise(r => setTimeout(r, 100))
@@ -104,16 +101,14 @@ test('rollout.ts deploys next to a running daemon, moves its idle session over, 
 
   // Another rollout from a daemon behind the launcher: linked to the daemon, not to the launcher.
   const wrapper = launchd()['com.pi.remote-daemon.roll2']
-  rollout('deploy', 'HEAD')
+  rollout('deploy', 'HEAD', '--older')
   const third = next + 1
   const linked = JSON.parse(execFileSync('/usr/bin/plutil', ['-extract', 'ProgramArguments', 'json', '-o', '-', join(conf, 'roll3.plist')], {encoding: 'utf8'}))
   assert.deepEqual(linked.slice(0, 3), [env.PI_ROLLOUT_LAUNCHER, 'com.pi.remote-daemon.roll3', '--'])
   assert.notEqual(Number(linked.at(-2)), wrapper)
   assert.equal(execFileSync('/bin/ps', ['-o', 'ppid=', '-p', linked.at(-2)], {encoding: 'utf8'}).trim(), String(wrapper))
   for (let i = 0; i < 150 && await health(third) < 1; i++) await new Promise(r => setTimeout(r, 100))
-  for (let i = 0; i < 100 && await health(next) > 0; i++) await new Promise(r => setTimeout(r, 100))
   assert.equal(await health(third), 1)
-  rollout('retire')
   for (let i = 0; i < 50 && await health(next) >= 0; i++) await new Promise(r => setTimeout(r, 100))
   assert.equal(await health(next), -1, 'the daemon behind the launcher stopped too')
   assert.equal(await health(third), 1)

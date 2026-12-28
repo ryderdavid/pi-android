@@ -11,6 +11,7 @@ import app.pi.runtime.WorkspaceChoice
 import app.pi.session.SessionSummary
 import app.pi.remote.RemoteTailscaleTransport
 import app.pi.studio.SCRATCH_WORKSPACE
+import app.pi.studio.StudioProjects
 import app.pi.studio.StudioWorkspaceIndex
 import app.pi.ui.PiSessionViewModel
 import kotlinx.coroutines.Dispatchers
@@ -77,15 +78,11 @@ internal fun runningSessionKeysOf(
     return rows.mapNotNullTo(HashSet()) { r -> r.file.absolutePath.takeIf { guestPathOf(r.file) in liveRunningFiles } }
 }
 
-/** The Mac's workspace index while attached to Studio; null locally or until it loads. */
+/** The Mac's workspace index while attached to Studio; null locally or until it was read once. */
 @Composable
 internal fun rememberStudioWorkspaceIndex(studio: RemoteTailscaleTransport?): StudioWorkspaceIndex? {
-    val index by produceState<StudioWorkspaceIndex?>(null, studio) {
-        value = studio?.let { link ->
-            withContext(Dispatchers.IO) { runCatching { StudioWorkspaceIndex(link.api.workspaces()) }.getOrNull() }
-        }
-    }
-    return index
+    LaunchedEffect(studio) { studio?.api?.let { api -> StudioProjects.read(api.host) { api.workspaces() } } }
+    return studio?.let { StudioProjects.of(it.api.host) }
 }
 
 /** Guest session paths live and replying on Studio, refreshed when [refreshKey] changes. */

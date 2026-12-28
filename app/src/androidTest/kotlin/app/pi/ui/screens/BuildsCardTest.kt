@@ -102,9 +102,9 @@ class BuildsCardTest {
         rule.onNodeWithTag(BuildTags.SEND).assertDoesNotExist()
         val ticks = rule.onAllNodesWithTag(BuildTags.TICK)
         ticks[0].performClick()
-        text("Build this one").assertIsDisplayed(); text("After the 2 in line").assertIsDisplayed()
+        text("Build this one").assertIsDisplayed(); text("With everything on main, after the 2 in line").assertIsDisplayed()
         ticks[1].performClick()
-        text("As one build, after the 2 in line").assertIsDisplayed()
+        text("With everything on main, after the 2 in line").assertIsDisplayed()
         picture("ready-light")
         rule.onNodeWithText("Build these 2").performClick()
         rule.runOnIdle { assertEquals(listOf(listOf("f", "q")), sent); assertEquals(emptyList<String>(), opened); asking = setOf("f", "q") }
@@ -126,7 +126,7 @@ class BuildsCardTest {
     @Test fun readyWorkAloneAndFolded() {
         showReady(emptyList(), dark = true)
         rule.onAllNodesWithTag(BuildTags.TICK)[0].performClick()
-        text("Right away").assertIsDisplayed()
+        text("With everything on main, right away").assertIsDisplayed()
         picture("ready-alone")
         rule.onNodeWithTag(BuildTags.HEADER).performClick()
         rule.waitForIdle()

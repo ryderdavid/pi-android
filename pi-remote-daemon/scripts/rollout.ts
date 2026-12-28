@@ -2,18 +2,20 @@
 // (openspec migrate-sessions-on-daemon-rollout D6, D7).
 //
 //   node scripts/rollout.ts status
-//   node scripts/rollout.ts deploy <commit-or-tag> [--dry-run]
+//   node scripts/rollout.ts deploy <commit-or-tag> [--older] [--dry-run]
 //   node scripts/rollout.ts retire [--legacy] [--dry-run]
 //
 // deploy: builds the release (scripts/release.sh), starts it as the next com.pi.remote-daemon.rollN job
 // linked to the running daemon, checks it on loopback, points the tailnet listener and the login link
-// at it. Idle sessions then move onto it by themselves. Nothing is changed if the new daemon fails.
+// at it. Idle sessions then move onto it by themselves, and the daemons that become empty stop. Nothing is changed if
+// the new daemon fails. The commit has to be the latest main; --older is for going back (openspec build-from-main).
 // retire: stops old daemons from the old end of the chain once they and everything older hold nothing.
 import {execFileSync} from 'node:child_process'
 import {copyFileSync, existsSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync, mkdirSync} from 'node:fs'
 import {join, resolve} from 'node:path'
 import {homedir} from 'node:os'
 import {loadConfig, configPath} from '../src/config.ts'
+import {needMain} from '../src/build-line.ts'
 import {LOGIN_AGENT, daemonPid, listeningPorts, nextRoll, retirable, rollingPlist, type Daemon} from '../src/rollout.ts'
 
 const args = process.argv.slice(2)
@@ -79,6 +81,7 @@ async function deploy(ref: string) {
   if (!running) throw Error(`No daemon is listening on the configured port ${config.port}`)
   const node = process.env.PI_DAEMON_NODE ?? process.execPath
   const commit = sh('/usr/bin/git', ['-C', here, 'rev-parse', '--verify', ref + '^{commit}'])
+  if (!args.includes('--older')) needMain(here, commit)
   const releases = process.env.PI_DAEMON_RELEASES ?? join(homedir(), '.local/share/pi-remote-daemon/releases')
   let release = join(releases, commit.slice(0, 12))
   if (existsSync(release)) console.log('Using the existing release ' + release)
@@ -125,7 +128,12 @@ async function deploy(ref: string) {
   }
   step(`Point the tailnet listener 8455 at ${port}`, () => sh(tailscale, ['serve', '--bg', '--https=8455', `http://127.0.0.1:${port}`]))
   step(`Point the login link at ${release}`, () => sh('/bin/bash', [join(here, 'scripts/activate.sh'), release]))
-  console.log('Idle sessions now move to the new daemon by themselves. Check with: rollout.ts status, then rollout.ts retire.')
+  if (dry) return
+  console.log('Idle sessions now move to the new daemon by themselves. Waiting for that, then the empty daemons stop.')
+  // A session that is working stays where it is, and its daemon goes with the next rollout (openspec build-from-main D4).
+  for (const end = Date.now() + 90_000; Date.now() < end; await new Promise(r => setTimeout(r, 3000)))
+    if ((await discover()).every(d => d.port === port || d.sessions <= 0)) break
+  await retire(false)
 }
 
 async function retire(legacy: boolean) {
@@ -143,6 +151,7 @@ async function retire(legacy: boolean) {
       renameSync(p, join(configDir, 'retired', p.split('/').pop()!))
     }
   })
+  if (held.length) console.log(`Still running: ${held.map(d => `${d.label} (${d.sessions} chats)`).join(', ')}. What is empty then stops with the next rollout.`)
   const legacyHeld = held.filter(d => !d.handover)
   if (legacyHeld.length && !legacy) console.log(`${legacyHeld.length} older daemon(s) predate handover. Stop the empty ones with: rollout.ts retire --legacy`)
 }
@@ -151,6 +160,6 @@ const main = async () => {
   if (command === 'status') print(await discover(), loadConfig().port)
   else if (command === 'deploy') await deploy(target)
   else if (command === 'retire') await retire(args.includes('--legacy'))
-  else throw Error('usage: rollout.ts status | deploy <commit-or-tag> [--dry-run] | retire [--legacy] [--dry-run]')
+  else throw Error('usage: rollout.ts status | deploy <commit-or-tag> [--older] [--dry-run] | retire [--legacy] [--dry-run]')
 }
 main().catch(e => { console.error(String(e.message ?? e)); process.exit(1) })

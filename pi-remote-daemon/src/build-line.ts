@@ -77,15 +77,24 @@ const quiet = { encoding: 'utf8' as const, stdio: ['ignore', 'pipe', 'ignore'] a
 const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-C', cwd, ...args], quiet).trim()
 const tried = <T>(work: () => T): T | null => { try { return work() } catch { return null } }
 
-/** The branch is read again, so that work added after joining counts (D4). */
-const tipOf = (b: Build) => b.state === 'running' || !b.branch ? b.commit
-  : tried(() => git(b.project, 'rev-parse', '--verify', '--quiet', `refs/heads/${b.branch}^{commit}`)) ?? b.commit
 /** Null when Git no longer has one of them, so nothing can be said. */
 function contains(project: string, commit: string, earlier: string): boolean | null {
   if (commit === earlier) return true
   const code = spawnSync('git', ['-C', project, 'merge-base', '--is-ancestor', earlier, commit], { stdio: 'ignore' }).status
   return code === 0 ? true : code === 1 ? false : null
 }
+
+/** Where `main` can be, the pushed one first: the main checkout is often behind. */
+export const MAIN_REFS = ['refs/remotes/origin/main', 'refs/remotes/origin/master', 'refs/heads/main', 'refs/heads/master']
+const commitOf = (project: string, ref: string) => tried(() => git(project, 'rev-parse', '--verify', '--quiet', ref + '^{commit}'))
+const mainTip = (project: string) => { for (const ref of MAIN_REFS) { const commit = commitOf(project, ref); if (commit) return commit } return null }
+const onMain = (project: string, commit: string) => { const main = mainTip(project); return main && contains(project, main, commit) ? main : null }
+const branchTip = (b: Build) => (b.branch && commitOf(b.project, 'refs/heads/' + b.branch)) || b.commit
+/** What a build will have. Work on `main` is built from what `main` is then (openspec build-from-main D2); of other work
+ *  the branch is read again, so that what was added after joining counts. */
+const tipOf = (b: Build) => b.state === 'running' ? b.commit : onMain(b.project, b.commit) ?? branchTip(b)
+/** What was asked to go out with it. */
+const wantOf = (b: Build) => b.state === 'running' || onMain(b.project, b.commit) ? b.commit : branchTip(b)
 
 export const PS_ENV = { PATH: '/bin:/usr/bin', LC_ALL: 'C', TZ: 'UTC' }
 export const psArgs = (pid: number) => ['-o', 'lstart=', '-p', String(pid)]
@@ -112,14 +121,14 @@ function lacks(line: Line, project: string, commit: string, ahead: Build[]): Mis
   const out = line.shipped[project]
   if (out && contains(project, commit, out.commit) === false) found.push({ id: null, branch: out.branch, commit: out.commit, chat: out.chat, shipped: true })
   for (const b of ahead) {
-    const tip = tipOf(b)
+    const tip = wantOf(b)
     if (contains(project, commit, tip) === false) found.push({ id: b.id, branch: b.branch, commit: tip, chat: b.chat, shipped: false })
   }
   return found
 }
 /** The branch goes on, but `main` also gets the work of others. */
 export const readyRef = (r: Ready) => r.branch && !/^(main|master)$/.test(r.branch) ? r.branch : null
-const readyTip = (r: Ready) => readyRef(r) ? tipOf({ ...r, state: 'waiting', joinedAt: 0 }) : r.commit
+const readyTip = (r: Ready) => readyRef(r) ? wantOf({ ...r, state: 'waiting', joinedAt: 0 }) : r.commit
 /** What is listed: not while a build with it, or of its chat, is in line (D6). */
 export const unsent = (ready: Ready[] | undefined, builds: Build[]) => (ready ?? []).filter(r =>
   !builds.some(b => b.project === r.project && (b.chat?.id === r.chat.id || b.parts?.includes(r.id))))
@@ -211,7 +220,7 @@ export function finish(agentDir: string, id: string, ok: boolean, now = Date.now
     const { project, commit, branch, chat } = build, out = line.shipped[project]
     // One that began earlier and took longer does not take the place of a later one that contains it.
     if (!out || !contains(project, out.commit, commit)) line.shipped[project] = { commit, branch, chat, at: now }
-    const along = line.builds.filter(b => b.project === project && b.state === 'waiting' && contains(project, commit, tipOf(b)) === true)
+    const along = line.builds.filter(b => b.project === project && b.state === 'waiting' && contains(project, commit, wantOf(b)) === true)
     drop(line, b => along.includes(b))
     // Release branches are often cherry-picked, so what the build was sent with counts as well as what it contains (D6).
     const gone = [build, ...along]
@@ -231,7 +240,7 @@ export function refusal(w: { project: string, branch: string | null, commit: str
   const waiting = missing.find(m => !m.shipped)
   return [`Not built: ${nameOf(w)} of ${basename(w.project)} lacks`,
     ...missing.map(m => `  - ${nameOf(m)}, ${m.shipped ? 'which went out last' : `ahead of it in line as ${m.id}`}`),
-    'Merge or rebase so that it contains them, run the affected tests again and start the build again.',
+    'Bring what is missing onto main if it is not there, take in the latest main, run the affected tests again and start the build again.',
     ...(waiting ? [`Only if the owner says that this one goes first: node tools/build-line.mjs leave ${waiting.id}`] : []),
     ...(missing.some(m => m.shipped) ? ['Only if that commit was rebased after its release: node tools/build-line.mjs forget'] : []),
   ].join('\n')
@@ -241,4 +250,34 @@ export function describe(agentDir: string, project: string) {
   const line = readLine(agentDir), all = inOrder(line.builds.filter(b => b.project === project && !dead(b)))
   const ready = unsent(line.ready, all).filter(r => r.project === project)
   return { shipped: line.shipped[project] ?? null, ready, builds: all.map((b, i) => ({ ...b, commit: tipOf(b), missing: lacks(line, project, tipOf(b), all.slice(0, i)) })) }
+}
+
+/** Asks the remote what `main` is now. Without one the `main` on this Mac counts. */
+function latestMain(cwd: string) {
+  if (tried(() => git(cwd, 'remote'))?.split('\n').includes('origin') && tried(() => git(cwd, 'fetch', '--quiet', 'origin')) === null)
+    throw new Refused('The latest main could not be fetched from origin, so nobody can say what is missing. Try again when the connection is back.')
+  const main = mainTip(cwd)
+  if (!main) throw new Refused('This project has no main branch.')
+  return main
+}
+const commits = (cwd: string, range: string) => { const n = Number(git(cwd, 'rev-list', '--count', range)); return `${n} commit${n === 1 ? '' : 's'}` }
+const LAND = 'Land it first: the land tool, or take in the latest main, run the checks on that, and push main without force.'
+
+/** Finished work is on `main` before it is listed or joins the line (openspec build-from-main D1). */
+export function needLanded(cwd: string, commit: string) {
+  const main = latestMain(cwd)
+  if (contains(cwd, main, commit) !== true) throw new Refused(`${short(commit)} is not on main: ${commits(cwd, `${main}..${commit}`)} of it are missing there. ${LAND}`)
+}
+/** A build is made from exactly the latest `main`, so that nothing finished is left out. */
+export function needMain(cwd: string, commit: string) {
+  const main = latestMain(cwd)
+  if (commit !== main) {
+    if (contains(cwd, main, commit) !== true) throw new Refused(`Not built: ${short(commit)} has ${commits(cwd, `${main}..${commit}`)} that main lacks. ${LAND}`)
+    throw new Refused(`Not built: ${short(commit)} lacks ${commits(cwd, `${commit}..${main}`)} of the latest main. Take them in (git merge --ff-only origin/main) and start again.`)
+  }
+}
+/** What is built is what is committed. The board is written all the time and is in no build. */
+export function needClean(cwd: string) {
+  const changed = git(cwd, 'diff', '--name-only', 'HEAD', '--', ':(top)', ':(top,exclude).beads').split('\n').filter(Boolean)
+  if (changed.length) throw new Refused(`Not built: uncommitted changes in ${changed.slice(0, 10).join(', ')}${changed.length > 10 ? ` and ${changed.length - 10} more` : ''}.`)
 }

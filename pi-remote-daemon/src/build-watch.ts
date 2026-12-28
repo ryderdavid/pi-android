@@ -3,7 +3,7 @@
 import { execFile } from 'node:child_process'
 import { basename } from 'node:path'
 import { promisify } from 'node:util'
-import { PS_ENV, Refused, changeLine, inOrder, leave, lineStamp, psArgs, readLine, readyRef, send, unsent, type Build, type BuildChat } from './build-line.ts'
+import { MAIN_REFS, PS_ENV, Refused, changeLine, inOrder, leave, lineStamp, psArgs, readLine, readyRef, send, unsent, type Build, type BuildChat } from './build-line.ts'
 
 const run=promisify(execFile)
 
@@ -40,7 +40,7 @@ export function request(b:Pick<BuildItem,'project'|'branch'|'commit'|'lacks'>){
 
 ${b.lacks.map(l=>`- ${called(l)}, ${l.shipped?'which has gone out already':'ahead of yours in line'}`).join('\n')}
 
-Merge or rebase so that your branch contains ${many?'them':'it'}, keep both sides' work, and run the affected tests again. Then say here that it is ready. This is not yet a yes to release.`
+Bring your work onto main if it is not there, and make sure that ${many?'they are':'it is'} on main too: take in the latest main, keep both sides' work, and run the affected tests again. Then say here that it is ready. This is not yet a yes to release.`
 }
 
 /** What the chat that leads a sent build is told (openspec send-ready-builds D4, D5). */
@@ -51,10 +51,9 @@ export function sendRequest(project:string,parts:Pick<ReadyItem,'title'|'branch'
 ${parts.map(p=>`- ${called(p)}, ${p.commits?`${p.commits} ${p.commits===1?'commit':'commits'} not on main yet`:'on main'}`).join('\n')}
 
 It has its place in line already. What to do:
-1. Merge into main what is not there yet.
-2. Put the release together from the builds ahead of it, or the last one that went out, plus only the work above. Main may hold other work that the owner has not ticked: leave that out and tell him.
-3. On that release branch run \`node tools/build-line.mjs join\`, which keeps the place and names what is missing.
-4. Run the affected tests. When nothing is ahead of it any more, build and sign it.
+1. Bring onto main what is not there yet, with its tests green (the land tool).
+2. Run \`node tools/build-line.mjs join\` from there, which keeps the place.
+3. When nothing is ahead of it any more, take the latest main and build and sign exactly that. A build has everything on main, also what the owner did not tick: leave nothing out, and tell him in a sentence what else goes along.
 
 The tap is his yes to merging, building and signing. It is not a yes to install or to roll out a daemon: ask him once when the build is there.`
 }
@@ -92,9 +91,20 @@ export class BuildWatch {
     this.known.set(key,answer)
     return answer
   }
-  private async tip(b:Build){
-    if(b.state==='running'||!b.branch)return b.commit
-    return run('/usr/bin/git',['-C',b.project,'rev-parse','--verify','--quiet',`refs/heads/${b.branch}^{commit}`],{timeout:10000}).then(r=>r.stdout.trim(),()=>b.commit)
+  private async commitOf(repo:string,ref:string){
+    return run('/usr/bin/git',['-C',repo,'rev-parse','--verify','--quiet',ref+'^{commit}'],{timeout:10000}).then(r=>r.stdout.trim(),()=>null)
+  }
+  private async main(repo:string){
+    for(const ref of MAIN_REFS){ const commit=await this.commitOf(repo,ref); if(commit)return commit }
+    return null
+  }
+  /** What a build will have, and what was asked to go out with it (openspec build-from-main D2; the same as in build-line.ts). */
+  private async tips(b:Build):Promise<{has:string,wants:string}>{
+    if(b.state==='running')return {has:b.commit,wants:b.commit}
+    const main=await this.main(b.project)
+    if(main&&await this.contains(b.project,main,b.commit))return {has:main,wants:b.commit}
+    const tip=b.branch&&await this.commitOf(b.project,'refs/heads/'+b.branch)||b.commit
+    return {has:tip,wants:tip}
   }
   private async read():Promise<View>{
     if(!lineStamp(this.agentDir))return {builds:[],ready:[]}
@@ -109,7 +119,7 @@ export class BuildWatch {
       const out=line.shipped[project], ahead:Lacked[]=[]
       if(out)ahead.push({id:null,title:out.chat&&await this.host.title(out.chat),branch:out.branch,commit:out.commit,shipped:true})
       for(const b of inOrder(alive.filter(b=>b.project===project))){
-        const commit=await this.tip(b), title=await this.titleOf(b,line.ready??[]), lacks:Lacked[]=[]
+        const {has:commit,wants}=await this.tips(b), title=await this.titleOf(b,line.ready??[]), lacks:Lacked[]=[]
         // When nothing can be said, nothing is claimed to be missing.
         for(const a of ahead)if(await this.contains(project,commit,a.commit)===false)lacks.push(a)
         const working=!!b.chat&&busy.has(b.chat.id)
@@ -117,12 +127,12 @@ export class BuildWatch {
         items.push({id:b.id,project:basename(project),branch:b.branch,commit,state:b.state==='running'?'building':working?'working':'ready',title,
           chat:b.chat&&{id:b.chat.id,...at!},startedAt:b.startedAt??null,lacks,asked:!!b.asked&&b.asked===askedFor({commit,lacks}),
           merging:b.state==='waiting'&&!!b.parts&&!!lacks.length&&(working||Date.now()-b.joinedAt<BEGIN_MS)})
-        ahead.push({id:b.id,title,branch:b.branch,commit,shipped:false})
+        ahead.push({id:b.id,title,branch:b.branch,commit:wants,shipped:false})
       }
     }
     const ready:ReadyItem[]=[]
     for(const r of unsent(line.ready,alive)){
-      const commit=await this.tip({...r,branch:readyRef(r),state:'waiting',joinedAt:0}), out=line.shipped[r.project]
+      const {wants:commit}=await this.tips({...r,branch:readyRef(r),state:'waiting',joinedAt:0}), out=line.shipped[r.project]
       if(out&&await this.contains(r.project,out.commit,commit))continue
       ready.push({id:r.id,project:basename(r.project),branch:r.branch,commit,title:await this.host.title(r.chat),commits:await this.unmerged(r.project,commit),chat:{id:r.chat.id,...await this.host.place(r.chat)}})
     }
@@ -136,7 +146,7 @@ export class BuildWatch {
   }
   /** How many commits up to [commit] main lacks. What was pushed counts: the main checkout is often behind. */
   private async unmerged(repo:string,commit:string){
-    for(const main of ['refs/remotes/origin/main','refs/heads/main','refs/remotes/origin/master','refs/heads/master']){
+    for(const main of MAIN_REFS){
       const count=await run('/usr/bin/git',['-C',repo,'rev-list','--count',`${main}..${commit}`,'--'],{timeout:10000}).then(r=>Number(r.stdout),()=>null)
       if(count!==null)return count
     }

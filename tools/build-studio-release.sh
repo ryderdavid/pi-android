@@ -25,7 +25,7 @@ target="${PI_TARGET_SDK:-36}"
 if [[ "${1:-}" != "--verify" ]]; then
 # Nobody waits for CI (openspec faster-releases), so an earlier failure is told here. The build goes on.
 bash tools/ci-status.sh || true
-# Its place in line (openspec show-builds-in-line). This stops here when the commit lacks what went out or is ahead of it.
+# Its place in line (openspec show-builds-in-line). This stops here unless it is exactly the latest main (openspec build-from-main).
 build="$(node tools/build-line.mjs start $$)"
 trap 'node tools/build-line.mjs finish "$build" failed' EXIT
 export PI_KEY_ALIAS=pi

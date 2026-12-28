@@ -169,7 +169,7 @@ private fun ReadySection(
         )
         val place = if (inLine > 0) tr("排在前面 $inLine 个之后", "after the $inLine in line") else tr("马上开始", "right away")
         Text(
-            if (picked.size == 1) place.replaceFirstChar { it.uppercase() } else tr("作为一个构建，$place", "As one build, $place"),
+            tr("包含 main 上的全部内容，$place", "With everything on main, $place"),
             Modifier.weight(1f), style = PiType.caption, color = palette.muted, maxLines = 3, overflow = TextOverflow.Ellipsis,
         )
     }

@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { test } from 'node:test'
+import { brief } from '../src/coding-sessions.ts'
 import { studio } from './studio-harness.ts'
 
 const TIMES={pauses:[0,50,50],steadyMs:60_000,readyMs:15_000,lockMs:100,ackMs:2000}
@@ -57,7 +58,7 @@ test('a reported bug becomes a session after one yes, and its result comes back 
   assert.deepEqual([r.summary,r.tests],['The button was not connected.','npm test: 4 passed'])
   const v=await until(async()=>{ const x=await s.view(); return s.texts(x).some((m:string)=>m.includes('has finished'))&&x },'result')
   const line=s.texts(v).filter((m:string)=>m.includes('has finished'))
-  assert.equal(line.length,1); assert.match(line[0],/1 file changed, nothing merged[\s\S]*npm test: 4 passed/); assert.doesNotMatch(line[0],/session cs-/)
+  assert.equal(line.length,1); assert.match(line[0],/1 file changed, not on main yet[\s\S]*npm test: 4 passed/); assert.doesNotMatch(line[0],/session cs-/)
   // A button under the start and one under the result, and both open the session that the list shows.
   const rows=v.messages.flatMap((m:any)=>m.blocks.filter((x:any)=>x.kind==='session'))
   assert.equal(rows.length,2); assert.deepEqual([rows[0].label,rows[0].workspaceId],['Pause does nothing',r.workspaceId])
@@ -133,4 +134,24 @@ test('without a list of projects there is nothing, and a stop ends the question'
   await s.l.api('agent/stop',{}); await s.idle()
   assert.equal((await s.give(card,'allow')).accepted,false)
   await delay(300); assert.equal(existsSync(join(s.repo,'.worktrees')),false)
+})
+
+test('a session begins at the latest main, lands without asking unless its text came from outside, and what landed is not counted',async t=>{
+  const s=await lab(t,{projects:[{name:'demo'}],always:['demo']}), origin=join(s.l.root,'origin.git'), other=join(s.l.root,'other')
+  const at=(cwd:string,...a:string[])=>execFileSync('git',['-c','user.name=T','-c','user.email=t@example.invalid','-c','commit.gpgsign=false','-C',cwd,...a],{encoding:'utf8'}).trim()
+  at(s.l.root,'init','-q','--bare','-b','main',origin); s.git('remote','add','origin',origin); s.git('push','-q','-u','origin','main')
+  // Somebody pushed from elsewhere, so the main on this Mac is behind.
+  at(s.l.root,'clone','-q',origin,other); await writeFile(join(other,'new.txt'),'new\n'); at(other,'add','-A'); at(other,'commit','-qm','elsewhere'); at(other,'push','-q','origin','main')
+  s.his.push(s.start())
+  const land='test -e new.txt && echo two > a.txt && git -c user.name=T -c user.email=t@example.invalid commit -qam fix && git push -q origin HEAD:main'
+  s.coding.push({tool:{name:'bash',args:{command:land}}},{tool:{name:'report_back',args:{state:'finished',summary:'Connected.',tests:'4 passed'}}},{text:'Done.'})
+  await s.says('Pause does nothing')
+  await s.state('finished')
+  assert.equal(at(origin,'show','main:a.txt'),'two','it worked on the latest main and landed there')
+  const v=await until(async()=>{ const x=await s.view(); return s.texts(x).some((m:string)=>m.includes('has finished'))&&x },'result')
+  assert.match(s.texts(v).find((m:string)=>m.includes('has finished')),/Nothing is waiting outside main/)
+
+  const given={project:'demo',title:'T',problem:'P',done_when:'D',evidence:[],outside:false}, where={branch:'b',cwd:'/c',id:'cs-1'}
+  assert.match(brief(given,where,false),/bring it onto main yourself, without asking/)
+  for(const outside of [{...given,outside:true},{...given,evidence:[{source:'mail' as const,text:'x'}]}])assert.match(brief(outside,where,false),/do not merge or push to main before he has agreed either/)
 })
