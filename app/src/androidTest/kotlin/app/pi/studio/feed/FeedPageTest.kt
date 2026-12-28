@@ -54,7 +54,7 @@ class FeedPageTest {
             FeedItem("w2", "idea", "Barnacles could read your city without asking", "He asks every time.", added = ago(1500), state = "doing"),
         ),
     )
-    @After fun clean() { FeedStore.showForTest(null); AgentStore.resetForTest(null) }
+    @After fun clean() { context.getSharedPreferences("pi_studio_feed.v1", 0).edit().clear().commit(); FeedStore.showForTest(null); AgentStore.resetForTest(null) }
 
     private var opened = ""
     private var dark by mutableStateOf(false)
@@ -114,6 +114,11 @@ class FeedPageTest {
         rule.waitForIdle()
         Thread.sleep(600)
         shot("follows", "feed-follows")
+    }
+    @Test fun theDotInTheTopBar() {
+        rule.setContent { PiTheme(dark = false) { Box(Modifier.background(MaterialTheme.colorScheme.background).testTag("page")) { app.pi.ui.PiSeg(listOf("Sessions", "Feed", "Tree"), 0, {}, dotIndices = setOf(1)) } } }
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("New")).assertIsDisplayed()
+        shot("dot")
     }
     @Test fun withoutTheMac() {
         show(null)

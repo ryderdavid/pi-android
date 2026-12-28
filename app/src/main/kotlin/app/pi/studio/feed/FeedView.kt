@@ -83,7 +83,7 @@ internal fun FeedPage(
     val state = FeedStore.state
     LifecycleResumeEffect(AgentStore.whom) { FeedStore.load(context); onPauseOrDispose { } }
     // Seen when it is on screen, not when it arrived.
-    LaunchedEffect(state?.items) { if (state != null) FeedStore.markSeen(context) }
+    LaunchedEffect(state?.items, state?.confirmed) { if (state?.confirmed == true) FeedStore.markSeen(context) }
     var filter by rememberSaveable { mutableStateOf(FeedFilter.All) }
     var gone by remember { mutableStateOf<FeedItem?>(null) }
     LaunchedEffect(gone) { if (gone != null) { delay(UNDO_MS); gone = null } }
@@ -229,7 +229,7 @@ internal fun FeedCard(
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                     if (item.kind != "update") PiIconSquareButton(
                         PiIcons.Bookmark, if (item.saved) tr("取消保存", "Saved. Tap to undo") else tr("保存", "Save"), onSave,
-                        tint = if (item.saved) palette.accent else palette.muted, size = PiSpacing.scrollArrowTap,
+                        tint = if (item.saved) palette.accent else palette.muted, size = PiSpacing.chatTopBarAction,
                         containerColor = if (item.saved) palette.selectedBg else androidx.compose.ui.graphics.Color.Transparent,
                     )
                     PiIconSquareButton(PiIcons.Close, tr("不感兴趣", "Not for me"), onDismiss, Modifier.offset(x = 10.dp), tint = palette.muted, size = PiSpacing.scrollArrowTap)

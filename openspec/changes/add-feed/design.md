@@ -25,17 +25,20 @@ Before the first fill he sees proposals. They come from one request over the nam
 ### D7. Acting
 Start on an idea sends one message to the assistant and marks the item as being worked on. It is a request to begin, not permission to send, buy or delete. Discuss puts the item in his message box, not sent. "Not for me" dismisses, with Undo.
 
+### D8. Unfolded, and what it follows
+Unfolded the stream has two columns. The board drew the chosen item beside the list, but it would only repeat the card's own words. What the feed follows opens as a sheet, as other settings of a page do in this app. A page's own picture is shown with its story, except GitHub's, which is a picture of text.
+
 ## Component inventory
 
 | Element | Built from |
 |---|---|
-| The way in | `PiSeg` in the top bar of Sessions, with a dot |
-| Filters | `PiChip` parts in `ui/components` |
-| Item | `piCardGroup` surface, `PiType` |
-| Buttons | the buttons of `ui/components` |
-| Switch rows | the settings switch row |
-| Picture | the loader that cards use for https pictures |
-| Undo | the notice the app has |
+| The way in | `PiSeg` in the top bar of Sessions, with a dot (new: `dotIndices`) |
+| Filters | `PiChip` |
+| Item | `PiCardGroupRow`, `PiType` |
+| Buttons | `PiPrimaryButton`, `PiTextAction`, `PiIconSquareButton` |
+| Switch rows | `PiCardGroup` with `PiSwitchRow` |
+| Picture | `A2uiRemoteImage` |
+| Undo | `PiNoticeBar` |
 
 ## Risks
 
