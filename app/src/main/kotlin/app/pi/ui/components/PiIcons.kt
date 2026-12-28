@@ -135,6 +135,7 @@ import com.composables.icons.lucide.Target
 import com.composables.icons.lucide.Terminal
 import com.composables.icons.lucide.TriangleAlert
 import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.Users
 import com.composables.icons.lucide.Volume2
 import com.composables.icons.lucide.VolumeX
 import com.composables.icons.lucide.WandSparkles
@@ -232,6 +233,7 @@ object PiIcons {
     val Bookmark: ImageVector get() = Lucide.Bookmark
     val Pin: ImageVector get() = Lucide.Pin
     val Reply: ImageVector get() = Lucide.CornerDownLeft
+    val Users: ImageVector get() = Lucide.Users
     val PinOff: ImageVector get() = Lucide.PinOff
     val Touch: ImageVector get() = Lucide.Hand
 

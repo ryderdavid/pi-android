@@ -17,7 +17,7 @@ The daemon already keeps the assistant (`assistant.ts`), draws his chat (`assist
 ## Decisions
 
 ### D1. The roster is data
-`<assistant>/crew/crew.json` lists `{id, name, role, when, model?, thinking?}` and `<id>.md` holds the instructions. The daemon reads them at each use, so a change needs no restart. A damaged roster means no crew, never no assistant. Artwork is in `agent-artwork/<id>/`, in the form the assistant's has; without one the assistant's own is used.
+`<assistant>/crew/crew.json` lists `{id, name, role, when, model?, thinking?}` and `<id>.md` holds the instructions. A specialist's instructions count for its next work. The assistant learns the roster when his process starts. A damaged roster means no crew, never no assistant. Artwork is in `agent-artwork/<id>/` beside the daemon's configuration, in the form the assistant's has; without one the assistant's own is used.
 
 ### D2. A side conversation is a Pi chat of its own
 Workspace `crew:<id>`, a process of its own while it works, and a folder per specialist, `crew/<id>/agent`, with its settings, sign-in link, notes and conversations. The assistant's folder cannot be shared: his packages keep one record of unfinished work, routines and backup there.
@@ -27,7 +27,7 @@ Workspace `crew:<id>`, a process of its own while it works, and a folder per spe
 A process ends two minutes after its last work. Opening the conversation reads the file; writing starts it again.
 
 ### D3. What a specialist may do
-The daemon opens the chat with a list of allowed tools: reading and searching, notes, his mail to read, commands and files in the assistant's computer, its own notebook, and `report_back`. Everything else does not exist there. So nothing leaves in the owner's name from a side conversation, and no two of them fight over the browser. If that is needed, the specialist says so and the assistant does it, with his approvals.
+The daemon opens the chat with a list of allowed tools, without Pi's own and without skills, and hands nothing over before the packages with the computer and the approvals have reported themselves: reading and searching, notes, his mail to read, commands and files in the assistant's computer, its own notebook, and `report_back`. Everything else does not exist there. So nothing leaves in the owner's name from a side conversation, and no two of them fight over the browser. If that is needed, the specialist says so and the assistant does it, with his approvals.
 
 The approvals of `pi-assistant` hold as in the assistant's chat. The brief is written by the assistant and is not the owner's word. The daemon adds what the owner himself wrote last, from the chat file, and only that counts.
 
@@ -35,7 +35,7 @@ The approvals of `pi-assistant` hold as in the assistant's chat. The brief is wr
 `crew {action: start|reply|status|stop}`. `start` takes `who`, `title`, `goal`, `context`, `answer` (what to bring back) and `then` (what the assistant will do with it, if anything). It returns at once. At most four work at a time. The same work twice is refused with the id of the first, as for coding sessions.
 
 ### D5. Coming back
-The last message of a turn that the assistant began is the report. It is written into his chat without a turn and shown under the specialist's face: no second model rewrites it. With `then`, a turn of the assistant follows. If others with `then` still work, only the last one starts it. It waits while he is at work, and is marked before it is sent, so that a crash loses one rather than repeating it.
+The last message of a turn that the assistant began is the report. It is written into his chat without a turn and shown under the specialist's face: no second model rewrites it. With `then`, a turn of the assistant follows, and the chat says only that it came back, because he goes on with it himself. If others with `then` still work, only the last one starts it. It waits while he is at work, and is marked before it is sent, so that a crash loses one rather than repeating it.
 
 A turn that the owner began in the side conversation stays there. The specialist has `report_back` for what the assistant should know, and an answer to a question of the specialist is reported like the work it belongs to.
 
@@ -54,7 +54,7 @@ A daemon that is ending keeps its side conversations until they have finished. T
 ### D8. On the phone
 The row: a curved line from the message, the character, the title, how it stands. It takes its state from the newest view, not from the message, so an old row is never wrong. While he works the character moves; else it stands still.
 
-The side conversation covers the chat and has its header with the character on a plate. Back returns to the same place. The brief stands at the top, folded to its title.
+The side conversation covers the chat, or stands beside it on an unfolded phone, and has its header with the character on a plate. Back returns to the same place. The brief stands at the top, folded to its title.
 
 ### D9. Money
 The role for money wears the assistant's own face: money, wallet and approvals stay with one figure. It is a role like the others, so a connection to accounts can later be given to it alone.

@@ -114,25 +114,25 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the conversation shows, from the oldest loaded message to what is still being written. */
-private sealed interface Item {
+internal sealed interface AgentItem {
     val key: String
-    data class Time(val at: Long, val of: String) : Item { override val key get() = "time:$of" }
-    data class Said(val message: AgentMessage, val close: Boolean) : Item { override val key get() = message.id }
-    data class Writing(val text: String) : Item { override val key get() = "writing" }
-    data class Unsent(val item: AgentOutgoing) : Item { override val key get() = "out:" + item.id }
+    data class Time(val at: Long, val of: String) : AgentItem { override val key get() = "time:$of" }
+    data class Said(val message: AgentMessage, val close: Boolean) : AgentItem { override val key get() = message.id }
+    data class Writing(val text: String) : AgentItem { override val key get() = "writing" }
+    data class Unsent(val item: AgentOutgoing) : AgentItem { override val key get() = "out:" + item.id }
 }
 private const val PAUSE_MS = 60 * 60_000L
 
-private fun itemsOf(messages: List<AgentMessage>, stray: List<AgentMessage>, writing: String, unsent: List<AgentOutgoing>): List<Item> = buildList {
+internal fun itemsOf(messages: List<AgentMessage>, stray: List<AgentMessage>, writing: String, unsent: List<AgentOutgoing>): List<AgentItem> = buildList {
     var before: AgentMessage? = null
     for (m in messages) {
-        if (m.at > 0 && (before == null || m.at - before.at > PAUSE_MS)) add(Item.Time(m.at, m.id))
-        add(Item.Said(m, close = before?.role == m.role && lastOrNull() is Item.Said))
+        if (m.at > 0 && (before == null || m.at - before.at > PAUSE_MS)) add(AgentItem.Time(m.at, m.id))
+        add(AgentItem.Said(m, close = before?.role == m.role && lastOrNull() is AgentItem.Said))
         before = m
     }
-    for (m in stray) { add(Item.Time(m.at, m.id)); add(Item.Said(m, close = false)) }
-    if (writing.isNotBlank()) add(Item.Writing(writing))
-    for (o in unsent) add(Item.Unsent(o))
+    for (m in stray) { add(AgentItem.Time(m.at, m.id)); add(AgentItem.Said(m, close = false)) }
+    if (writing.isNotBlank()) add(AgentItem.Writing(writing))
+    for (o in unsent) add(AgentItem.Unsent(o))
 }
 
 /**
@@ -151,6 +151,10 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
     var pageOpen by rememberSaveable { mutableStateOf(false) }
     val showPage = pageOpen && !wide
     BackHandler(enabled = showPage && !covered) { pageOpen = false }
+    // A side conversation of one of his specialists (openspec assistant-crew): over his chat, or beside it where there is room.
+    var crewOpen by rememberSaveable { mutableStateOf<String?>(null) }
+    val openCrew: (String) -> Unit = { pageOpen = false; crewOpen = it }
+    BackHandler(enabled = crewOpen != null && !covered) { crewOpen = null }
 
     val stray = remember(view, history) { view?.let { AgentRules.stray(it, history.messages) }.orEmpty() }
     val unsent = remember(AgentStore.outbox, history) { AgentRules.unsent(AgentStore.outbox, history.messages) }
@@ -192,7 +196,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
     BackHandler(enabled = picker.open && !showPage && !covered && !computerOpen) { picker.open = false }
     val openPicker = { if (picker.open) picker.open = false else { picker.typing = typing; picker.open = true; focus.clearFocus() } }
     val picked = { if (picker.typing) { scope.launch { picker.giveBack { field.requestFocus() } } } else picker.open = false }
-    val live = if (view?.screen == true && view.driving != null && !showPage && !computerOpen && !covered) AgentStore.computer() else null
+    val live = if (view?.screen == true && view.driving != null && !showPage && (crewOpen == null || wide) && !computerOpen && !covered) AgentStore.computer() else null
     val openComputer: (() -> Unit)? = if (view?.screen == true) ({ computerOpen = true }) else null
 
     // Voice does not go on where its Stop cannot be reached.
@@ -203,8 +207,8 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
         Box(Modifier.weight(1f).fillMaxHeight()) {
             val density = LocalDensity.current
             var boxHeight by remember { mutableStateOf(110.dp) }
-            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime).then(if (showPage) Modifier.clearAndSetSemantics { } else Modifier)) {
-                AgentCards { Feed(items, list, Modifier.fillMaxSize(), boxHeight + picker.taken, follow, { follow = it }, small = typing || picker.open, reachable, onPi, openRakazo = { openRakazo("chat") }, openComputer) }
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime).then(if (showPage || (crewOpen != null && !wide)) Modifier.clearAndSetSemantics { } else Modifier)) {
+                AgentCards { Feed(items, list, Modifier.fillMaxSize(), boxHeight + picker.taken, follow, { follow = it }, top = feedTop(typing || picker.open), reachable, onPi, openRakazo = { openRakazo("chat") }, openComputer, HisFeed, onOpenCrew = openCrew) }
                 // The conversation passes behind the message box and is gone below it. Nothing darkens above it.
                 val under = PiSpacing.composerBottomGap + with(density) { WindowInsets.navigationBars.exclude(WindowInsets.ime).getBottom(density).toDp() }
                 PiDockScrim(fade = boxHeight - under, solid = under + picker.taken, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
@@ -214,7 +218,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
                         if (live != null) AgentLiveStrip(live, name, working = view?.mood == "working", unfolded = liveUnfolded && !typing && !low,
                             // There is no room to unfold it on a phone on its side.
                             onFold = { when { low -> computerOpen = true; typing -> { focus.clearFocus(); liveUnfolded = true }; else -> liveUnfolded = !liveUnfolded } }, onOpen = { computerOpen = true }, Modifier.padding(horizontal = PiSpacing.composerPageMargin))
-                        VoiceStrip(view, history.messages, voice, hidden = showPage || computerOpen || covered) { follow = true }
+                        VoiceStrip(view, history.messages, voice, hidden = showPage || computerOpen || covered || (crewOpen != null && !wide)) { follow = true }
                         MessageBox(name, view, reachable, model, voice, picker.open, field, onPicker = openPicker, onTyping = { if (it && !picker.givingBack) picker.open = false }, onSent = { follow = true; picker.open = false; scope.launch { list.scrollToItem(0) } })
                     }
                     if (picker.open && model != null) AgentModelPicker(model, AgentStore.cloud, busy = view.mood == "working", failed = AgentStore.modelFailed,
@@ -222,16 +226,22 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
                 }
             }
             PageLayer(showPage) {
-                AgentPagePanel(waiting, wide = false, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, modifier =
+                AgentPagePanel(waiting, wide = false, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, onOpenCrew = openCrew, modifier =
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(top = headerHeight() + 6.dp).padding(horizontal = 14.dp))
             }
-            Header(name, view, small = !showPage && (typing || picker.open), showPage, canOpenPage = !wide, onSessions = onOpenSessions, onPage = { pageOpen = !pageOpen }, onRakazo = if (onPi) null else ({ openRakazo("chat") }))
+            if (crewOpen == null || wide) Header(name, view, small = !showPage && (typing || picker.open), showPage, canOpenPage = !wide, onSessions = onOpenSessions, onPage = { pageOpen = !pageOpen }, onRakazo = if (onPi) null else ({ openRakazo("chat") }))
+            // What it showed stays while it leaves.
+            var last by remember { mutableStateOf(crewOpen) }
+            SideEffect { if (crewOpen != null) last = crewOpen }
+            if (!wide) PageLayer(crewOpen != null) { (crewOpen ?: last)?.let { CrewScreen(it, covered, onClose = { crewOpen = null }) } }
         }
         if (wide) {
             val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             Box(Modifier.padding(top = top + 8.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
-            AgentPagePanel(waiting, wide = true, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, modifier =
+            val side = crewOpen
+            if (side != null) Box(Modifier.weight(1f).fillMaxHeight()) { CrewScreen(side, covered, onClose = { crewOpen = null }) }
+            else AgentPagePanel(waiting, wide = true, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, onOpenCrew = openCrew, modifier =
                 Modifier.weight(1f).fillMaxHeight().padding(top = top + 8.dp, bottom = contentPadding.calculateBottomPadding()).padding(horizontal = 14.dp))
         }
     }
@@ -244,7 +254,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
 
 /** His page rises over the conversation, which keeps its place and its draft beneath it. */
 @Composable
-private fun PageLayer(shown: Boolean, content: @Composable () -> Unit) {
+internal fun PageLayer(shown: Boolean, content: @Composable () -> Unit) {
     val animated = remember(shown) { ValueAnimator.areAnimatorsEnabled() }
     val rise = with(LocalDensity.current) { 14.dp.roundToPx() }
     AnimatedVisibility(
@@ -256,12 +266,28 @@ private fun PageLayer(shown: Boolean, content: @Composable () -> Unit) {
 
 /** The space the character, his plate and the fade beneath them take. */
 @Composable
-private fun headerHeight() = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + characterHeight() * 0.845f + 40.dp
+internal fun headerHeight() = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + characterHeight() * 0.845f + 40.dp
 @Composable
-private fun characterHeight() = AgentArtwork.sprite?.let { with(LocalDensity.current) { it.rules.cell.height.toDp() } } ?: 66.dp
+internal fun characterHeight() = AgentArtwork.sprite?.let { with(LocalDensity.current) { it.rules.cell.height.toDp() } } ?: 66.dp
+
+/** What a list of messages needs from whoever keeps them. */
+internal interface FeedSource {
+    val answering: Set<String>
+    fun loadOlder()
+    fun answer(message: AgentMessage, block: AgentBlock, answer: String, onResult: (AgentStore.AnswerResult) -> Unit)
+    fun discard(id: String)
+}
+private object HisFeed : FeedSource {
+    override val answering get() = AgentStore.answering
+    override fun loadOlder() = AgentStore.loadOlder()
+    override fun answer(message: AgentMessage, block: AgentBlock, answer: String, onResult: (AgentStore.AnswerResult) -> Unit) = AgentStore.answer(message, block, answer, onResult)
+    override fun discard(id: String) = AgentStore.discard(id)
+}
+@Composable
+private fun feedTop(small: Boolean) = if (small) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 70.dp else headerHeight() + 24.dp
 
 @Composable
-private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, below: Dp, follow: Boolean, onFollow: (Boolean) -> Unit, small: Boolean, reachable: Boolean, onPi: Boolean, openRakazo: () -> Unit, openComputer: (() -> Unit)?) {
+internal fun Feed(items: List<AgentItem>, state: LazyListState, modifier: Modifier, below: Dp, follow: Boolean, onFollow: (Boolean) -> Unit, top: Dp, reachable: Boolean, onPi: Boolean, openRakazo: () -> Unit, openComputer: (() -> Unit)?, of: FeedSource, onOpenCrew: (String) -> Unit = {}) {
     val near = with(LocalDensity.current) { 48.dp.toPx() }
     // Only the owner's own scrolling decides whether the newest message is followed.
     LaunchedEffect(state) {
@@ -271,21 +297,20 @@ private fun Feed(items: List<Item>, state: LazyListState, modifier: Modifier, be
     LaunchedEffect(items.firstOrNull()?.key, items.size) { if (follow) state.scrollToItem(0) }
     LaunchedEffect(state, items.size) {
         snapshotFlow { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= state.layoutInfo.totalItemsCount - 6 }
-            .collectLatest { if (it) AgentStore.loadOlder() }
+            .collectLatest { if (it) of.loadOlder() }
     }
-    val top = if (small) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 70.dp else headerHeight() + 24.dp
     LazyColumn(
         modifier.fillMaxWidth().testTag("agent-feed"), state = state, reverseLayout = true,
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = top, bottom = below + 12.dp),
     ) {
         items(items, key = { it.key }, contentType = { it::class }) { item ->
-            Box(Modifier.padding(top = if (item is Item.Said && item.close) 5.dp else 10.dp)) {
+            Box(Modifier.padding(top = if (item is AgentItem.Said && item.close) 5.dp else 10.dp)) {
                 when (item) {
-                    is Item.Time -> AgentTimeLine(item.at)
-                    is Item.Said -> AgentMessageView(item.message, busy = item.message.id in AgentStore.answering,
-                        onAnswer = { block, answer, done -> AgentStore.answer(item.message, block, answer, done) }, onOpenRakazo = openRakazo, onOpenComputer = openComputer, onPi = onPi)
-                    is Item.Writing -> Column(Modifier.testTag("agent-writing"), verticalArrangement = Arrangement.spacedBy(6.dp)) { AgentText(item.text, streaming = true) }
-                    is Item.Unsent -> OutgoingMessage(item.item, reachable, onPi) { AgentStore.discard(item.item.id) }
+                    is AgentItem.Time -> AgentTimeLine(item.at)
+                    is AgentItem.Said -> AgentMessageView(item.message, busy = item.message.id in of.answering,
+                        onAnswer = { block, answer, done -> of.answer(item.message, block, answer, done) }, onOpenRakazo = openRakazo, onOpenComputer = openComputer, onPi = onPi, onOpenCrew = onOpenCrew)
+                    is AgentItem.Writing -> Column(Modifier.testTag("agent-writing"), verticalArrangement = Arrangement.spacedBy(6.dp)) { AgentText(item.text, streaming = true) }
+                    is AgentItem.Unsent -> OutgoingMessage(item.item, reachable, onPi) { of.discard(item.item.id) }
                 }
             }
         }
@@ -315,27 +340,32 @@ private fun Header(name: String, view: AgentView?, small: Boolean, page: Boolean
             if (small) Box(who, contentAlignment = Alignment.TopCenter) {
                 AgentPill(plate, pose, dimmed, press)
             } else Box(who, contentAlignment = Alignment.TopCenter) {
-                Column(press, horizontalAlignment = Alignment.CenterHorizontally) {
-                    // He stands on his plate, so the plate starts a little above his feet.
-                    AgentCharacter(pose, dimmed = dimmed)
-                    val overlap = characterHeight() * 0.055f
-                    NamePlate(plate, Modifier.layout { measurable, constraints ->
-                        val placed = measurable.measure(constraints); val up = overlap.roundToPx()
-                        layout(placed.width, placed.height - up) { placed.place(0, -up) }
-                    })
-                }
+                StandingOnPlate(plate, pose, dimmed, press)
             }
             if (page && onRakazo != null) RoundButton(PiIcons.OpenInNew, tr("打开 Rakazo", "Open Rakazo"), onClick = onRakazo) else Spacer(Modifier.size(48.dp))
         }
     }
 }
 
+/** He stands on his plate, so the plate starts a little above his feet. */
+@Composable
+internal fun StandingOnPlate(plate: AgentPlate, pose: AgentPose, dimmed: Boolean, modifier: Modifier = Modifier, who: String? = null, /** A second line on the plate. */ about: String? = null) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        AgentCharacter(pose, dimmed = dimmed, who = who)
+        val overlap = characterHeight() * 0.055f
+        NamePlate(plate, Modifier.layout { measurable, constraints ->
+            val placed = measurable.measure(constraints); val up = overlap.roundToPx()
+            layout(placed.width, placed.height - up) { placed.place(0, -up) }
+        }, about = about)
+    }
+}
+
 /** The small header (openspec agent-pill-alignment): he stands in his plate, with his head above it. */
 @Composable
-internal fun AgentPill(plate: AgentPlate, pose: AgentPose, dimmed: Boolean, modifier: Modifier = Modifier) {
+internal fun AgentPill(plate: AgentPlate, pose: AgentPose, dimmed: Boolean, modifier: Modifier = Modifier, who: String? = null) {
     Layout(modifier = modifier, content = {
         NamePlate(plate, Modifier, height = PILL, start = 48.dp)
-        AgentCharacter(pose, scale = 0.5f, disc = false, dimmed = dimmed, stand = PILL_STAND)
+        AgentCharacter(pose, scale = 0.5f, disc = false, dimmed = dimmed, stand = PILL_STAND, who = who)
     }) { (name, him), constraints ->
         val pill = name.measure(constraints.copy(minWidth = 0, minHeight = 0))
         val body = him.measure(Constraints())
@@ -355,7 +385,7 @@ private val PILL = 40.dp
 private val PILL_STAND = 46.dp
 
 @Composable
-internal fun NamePlate(plate: AgentPlate, modifier: Modifier, height: Dp = 32.dp, start: Dp = 14.dp) {
+internal fun NamePlate(plate: AgentPlate, modifier: Modifier, height: Dp = 32.dp, start: Dp = 14.dp, about: String? = null) {
     val palette = PiTheme.palette
     val busy = plate.tone == AgentPlate.Tone.Busy
     Box(
@@ -363,8 +393,11 @@ internal fun NamePlate(plate: AgentPlate, modifier: Modifier, height: Dp = 32.dp
             .heightIn(min = height).padding(start = start, end = if (start > 14.dp) 18.dp else 14.dp, top = 4.dp, bottom = 4.dp).testTag("agent-plate").semantics { liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.Center,
     ) {
-        Text(plate.text, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = when (plate.tone) { AgentPlate.Tone.Busy -> palette.accent; AgentPlate.Tone.Trouble -> palette.warning; else -> MaterialTheme.colorScheme.onSurface })
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(plate.text, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = when (plate.tone) { AgentPlate.Tone.Busy -> palette.accent; AgentPlate.Tone.Trouble -> palette.warning; else -> MaterialTheme.colorScheme.onSurface })
+            if (about != null) Text(about, Modifier.testTag("agent-plate-about"), style = PiType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis, color = palette.muted)
+        }
     }
 }
 

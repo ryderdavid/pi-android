@@ -29,6 +29,10 @@ class StudioWatch internal constructor(
         /** The owner's agent, while its chat is on screen (openspec add-agent-chat). */
         fun agent(api: StudioApi, onLink: (Boolean) -> Unit, onFrame: (JsonObject) -> Unit) =
             StudioWatch(api.http, api.agentSocket(), "studio-agent", 15, onLink, onFrame)
+
+        /** A side conversation, while it is on screen (openspec assistant-crew). */
+        fun crew(api: StudioApi, id: String, onLink: (Boolean) -> Unit, onFrame: (JsonObject) -> Unit) =
+            StudioWatch(api.http, api.crewSocket(id), "studio-crew", 15, onLink, onFrame)
     }
 
     private val executor = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, name).apply { isDaemon = true } }

@@ -162,11 +162,23 @@ class StudioApi internal constructor(
     fun agentCardFailed(report: JsonObject, whom: String? = null) { agentPost("card/failed", report, whom) }
     /** Where this phone is, for the question [id] he asked. Null: it cannot say. */
     fun agentLocation(id: String, value: JsonObject?, whom: String? = null) { agentPost("location", buildJsonObject { put("id",id); put("value",value ?: JsonNull) }, whom) }
+    // ---- a side conversation of one of his specialists (openspec assistant-crew D7), in the same terms as his own.
+    internal fun crewSocket(id: String) = request("ws","v1","agent","crew",id).build()
+    fun crewOlder(id: String, before: Long): JsonObject = execute(request("api","v1","agent","crew",id,"messages",query=mapOf("before" to before.toString())))
+    fun crewSend(id: String, name: String, text: String, whom: String? = null): Long = agentPost("crew/$id/send", buildJsonObject { put("id",name); put("text",text) }, whom).text("seq").toDouble().toLong()
+    fun crewStop(id: String, whom: String? = null) { agentPost("crew/$id/stop", buildJsonObject { }, whom) }
+    fun crewAnswer(id: String, message: String, run: String, effect: String?, answer: String, whom: String? = null): JsonObject = agentPost("crew/$id/answer", buildJsonObject {
+        put("messageId",message); put("runId",run); put("answer",answer); effect?.let { put("effectId",it) }
+    }, whom)
+    fun crewCard(id: String, answer: JsonObject, whom: String? = null) { agentPost("crew/$id/card", answer, whom) }
+    fun crewCardFailed(id: String, report: JsonObject, whom: String? = null) { agentPost("crew/$id/card/failed", report, whom) }
     fun agentSeen(seq: Double, whom: String? = null) { agentPost("seen", buildJsonObject { put("seq",seq) }, whom) }
     /** How to cut the character's spritesheet, or null when the Mac has none. */
-    fun agentArtwork(): JsonObject? = try { execute(request("api","v1","agent","artwork")) }
+    /** [who]: one of his specialists, or himself (openspec assistant-crew). */
+    fun agentArtwork(who: String? = null): JsonObject? = try { execute(request("api","v1","agent","artwork",query=whose(who))) }
         catch (e: StudioHttpException) { if (e.status == 404) null else throw e }
-    fun agentSheet(): ByteArray = http.newCall(request("api","v1","agent","artwork","sheet").build()).execute().use { r ->
+    private fun whose(who: String?) = who?.let { mapOf("who" to it) }.orEmpty()
+    fun agentSheet(who: String? = null): ByteArray = http.newCall(request("api","v1","agent","artwork","sheet",query=whose(who)).build()).execute().use { r ->
         if (!r.isSuccessful) throw StudioHttpException(r.code)
         val length = r.body.contentLength()
         if (length > MAX_SHEET_BYTES) throw IOException("Artwork too large")

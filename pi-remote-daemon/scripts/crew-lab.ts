@@ -1,0 +1,54 @@
+// A throwaway daemon for the side conversations of the assistant's specialists (openspec assistant-crew): real chat
+// processes, a scripted model and a crew that is made up. For CrewLiveTest and for looking at it on a phone.
+//
+//   node scripts/crew-lab.ts [port]        LAB_CREW=<folder with crew.json, <id>.md and artwork/> shows that crew instead
+//
+// In his chat: "night" → one specialist works for a while and reports with a card · "both" → two at once, and he goes on with
+// the results · "ask" → a specialist needs an answer · "allow" → one asks for permission · "fail" → one cannot work
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { studio } from '../test/studio-harness.ts'
+
+const ends:(()=>unknown)[]=[], port=Number(process.argv[2]??4297)
+const PACKAGE=`export default pi => { pi.on('session_start', (_e, ctx) => ctx.ui.setStatus('computer', 'own computer'))
+  pi.registerTool({ name:'mail_read', label:'m', description:'m', parameters:{type:'object',properties:{}}, execute:async(_i,_p,signal,_u,c)=>({content:[{type:'text',text:'answer: '+await c.ui.confirm('Run this in his computer?','python3 plan.py --site club',{signal})}],details:{}}) })
+  pi.registerTool({ name:'notes', label:'n', description:'n', parameters:{type:'object',properties:{}}, execute:async()=>{ await new Promise(r=>setTimeout(r,Number(process.env.LAB_SLOW??5000))); return {content:[{type:'text',text:'Looked.'}],details:{}} } }) }`
+const l=await studio({after:f=>ends.push(f)},{assistant:{times:{pauses:[0,50,50],steadyMs:60_000,readyMs:20_000,lockMs:100},extension:PACKAGE},config:{port}} as any)
+const crew=join(l.assistantDir,'crew'), from=process.env.LAB_CREW
+mkdirSync(crew,{mode:0o700})
+const members=[{id:'maple',name:'Maple',role:'Gardens',when:'Plants.'},{id:'reed',name:'Reed',role:'Boats',when:'Boats.'}]
+writeFileSync(join(l.assistantDir,'access.json'),'{}',{mode:0o600})
+if(from){
+  cpSync(from,crew,{recursive:true,filter:f=>!/artwork|tools/.test(f.slice(from.length))})
+  const art=join(from,'artwork'), to=join(l.root,'files','agent-artwork')
+  if(existsSync(art)){ cpSync(art,to,{recursive:true}); if(existsSync(join(to,'captain')))cpSync(join(to,'captain'),to,{recursive:true}) }
+} else { writeFileSync(join(crew,'crew.json'),JSON.stringify({members})); for(const m of members)writeFileSync(join(crew,m.id+'.md'),'You know '+m.role) }
+const roster=JSON.parse(readFileSync(join(crew,'crew.json'),'utf8')).members as {id:string,name:string}[]
+for(const f of ['crew.json',...roster.map(m=>m.id+'.md')])chmodSync(join(crew,f),0o600)
+const said=(m:any)=>typeof m.content==='string'?m.content:(m.content??[]).map((c:any)=>c.text??'').join('')
+const card='```pi-ui\n{"type":"steps","title":"Saturday","items":[{"label":"Leave at 3:30 PM","state":"todo"},{"label":"Dark at 6:52 PM","state":"todo"},{"label":"Pack up by 1:00 AM","state":"todo","detail":"High cloud moves in"}]}\n```'
+const REPORT=`**Go.** Saturday is clear until about 1 AM, with almost no wind.\n\nBoth forecasts agree, as of 6 PM today. The target stands above 40° from 7:10 PM, and the moon rises after you have packed.\n\n${card}\n\nI would look again on Friday at noon: if high cloud arrives before 11 PM, stay home.`
+const start=(i:number,title:string,goal:string,more={})=>({tool:{name:'crew',args:{action:'start',who:roster[i%roster.length].id,title,goal,context:'He has one free evening. The club site is about an hour away.',answer:'A clear yes or no, then the plan for the evening.',...more}}})
+l.scripts((r:any)=>{
+  const talk=r.messages.filter((m:any)=>m.role!=='system'&&m.role!=='developer'), last=talk.at(-1), users=talk.filter((m:any)=>m.role==='user'), brief=users.find((m:any)=>said(m).startsWith('Work from'))
+  const calls=talk.slice(talk.lastIndexOf(users.at(-1))).filter((m:any)=>m.role==='tool').length
+  if(brief){
+    const all=said(brief), newest=said(users.at(-1))
+    if(newest!==all)return calls===0&&/slow/i.test(newest)?{tool:{name:'notes',args:{}}}:{text:/north/i.test(newest)?'Then it is the north gate, and the plan holds.\n\nIt opens at 5 PM.':'The narrow filter: the moon is out of the way, but the town is not.',slowMs:700}
+    if(all.includes('ASK'))return {text:'Do you mean the north gate or the south gate?'}
+    if(all.includes('ALLOW'))return calls?{text:'The plan is ready.'}:{tool:{name:'mail_read',args:{}}}
+    if(calls===0)return {tool:{name:'notes',args:{}}}
+    return {text:all.includes('SECOND')?'The small one is enough, and it is in stock.':REPORT}
+  }
+  const what=said(users.at(-1)??{})
+  if(what.includes('Do it now.'))return {text:'Both are in: go on Saturday, and take the small one with you. Shall I put it on your calendar?'}
+  if(last.role==='tool'&&!(/both/i.test(what)&&calls<2))return {text:/both/i.test(what)?'Two of the crew are on it.':`${roster[/ask|allow/i.test(what)?1%roster.length:0].name} is looking at that.`}
+  if(/both/i.test(what))return calls===0?start(0,'Saturday at the club site','Is Saturday worth the drive?',{then:'compare'}):start(2,'Which power bank','Which power bank lasts the night? SECOND',{then:'compare'})
+  if(/night/i.test(what))return start(0,'Saturday at the club site','Is Saturday worth the drive, and what should he photograph?')
+  if(/ask/i.test(what))return start(1,'The way in','Which entrance is open that evening? ASK')
+  if(/allow/i.test(what))return start(1,'A plan for the day','Plan the day. ALLOW')
+  return {text:'Good evening.'}
+})
+process.kill(l.assistantPid(),'SIGKILL')
+console.log(JSON.stringify({base:l.base,token:l.config.bearerToken}))
+for(const signal of ['SIGINT','SIGTERM'] as const)process.once(signal,async()=>{ for(const f of ends)await f(); process.exit(0) })

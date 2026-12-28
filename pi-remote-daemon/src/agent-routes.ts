@@ -11,7 +11,7 @@ import { AgentLink, type AgentSummary } from './agent-link.ts'
 import type { AgentRelay } from './agent-relay.ts'
 import type { AssistantLink } from './assistant-link.ts'
 import { RakazoError } from './rakazo.ts'
-import { answerText } from './agent-cards.ts'
+import { answerText, errorText } from './agent-cards.ts'
 import { ScreenRefused, type AssistantScreen } from './assistant-screen.ts'
 
 const nonce=z.string().regex(/^[A-Za-z0-9-]{8,64}$/)
@@ -22,6 +22,7 @@ const cardShape=z.object({
     context:z.record(z.string(),z.unknown()).refine(c=>Buffer.byteLength(JSON.stringify(c))<=16*1024),
     summary:z.string().max(160),supersedes:z.string().max(256).optional(),userMessage:z.string().max(2048).optional(),
   }).strict()
+const failedShape=z.object({id:nonce,surfaceId:z.string().max(256).nullable(),errors:z.array(z.string().max(400)).min(1).max(8)}).strict()
 const answerShape=z.object({messageId:key,runId:key,effectId:key.optional(),answer:z.string().trim().min(1).max(20_000)}).strict()
 /** A phone that cannot keep up is dropped; it reconnects and starts from the current state. */
 const MAX_BUFFERED=8*1024*1024
@@ -99,7 +100,7 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   }))
   app.post('/api/v1/agent/card',guarded(async req=>agent().cardAnswer(cardShape.parse(req.body))))
   app.post('/api/v1/agent/card/failed',guarded(async req=>{
-    const {id,surfaceId,errors}=z.object({id:nonce,surfaceId:z.string().max(256).nullable(),errors:z.array(z.string().max(400)).min(1).max(8)}).strict().parse(req.body)
+    const {id,surfaceId,errors}=failedShape.parse(req.body)
     return agent().cardFailed(id,surfaceId,errors)
   }))
   // What a card loads and saves by itself (openspec assistant-live-cards). The host has the same limits.
@@ -195,6 +196,7 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     return crew.send(id,b.id,b.text)
   }))
   app.post('/api/v1/agent/crew/:id/card',thread((crew,id,req)=>{ const a=cardShape.parse(req.body); return crew.send(id,a.id,answerText(a)) }))
+  app.post('/api/v1/agent/crew/:id/card/failed',thread((crew,id,req)=>{ const f=failedShape.parse(req.body); return crew.send(id,f.id,errorText(f.surfaceId,f.errors)) }))
   app.post('/api/v1/agent/crew/:id/stop',thread(async(crew,id)=>{ await crew.stop(id); return {} }))
   app.post('/api/v1/agent/crew/:id/answer',thread((crew,id,req)=>crew.answer(id,answerShape.parse(req.body))))
   app.get('/ws/v1/agent/crew/:id',{websocket:true},async(socket,req)=>{

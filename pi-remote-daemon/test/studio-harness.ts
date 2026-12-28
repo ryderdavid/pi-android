@@ -98,7 +98,7 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
   }
   const config = schema.parse({ ...(assistant ? { agentFiles, handoverQuietMs: 150, assistantTimes: { ...assistant.times, ...(quick ? { readyMs: 2500 } : {}) } } : {}), codeRoot: code, agentDir, knowledgeRoot, watchedProjects: [], adoptSessions: false, attentionSettleMs: 300, ...(classifier ? {} : { ideaClassifier: 'off' }), crewRouter: 'off', ...more, bearerToken: randomBytes(32).toString('hex') })
   const app = await buildServer(config)
-  const base = await app.listen({ host: '127.0.0.1', port: 0 })
+  const base = await app.listen({ host: '127.0.0.1', port: (more as any).port ?? 0 })
   const headers = { authorization: 'Bearer ' + config.bearerToken, 'content-type': 'application/json' }
   const sockets: WebSocket[] = []
   t.after(async () => { for (const s of sockets) s.terminate(); await app.close(); server.close(); /* A process that is ending may still write. */ await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) })

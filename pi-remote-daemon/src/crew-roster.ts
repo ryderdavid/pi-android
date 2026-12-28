@@ -46,7 +46,7 @@ export const TOOLS=['read','grep','find','ls','write','edit','bash','knowledge_s
 const PACKAGES=new Set(['pi-computer','pi-assistant','pi-access'])
 
 const rules=(captain:string,m:Member,others:Member[])=>`# Who you are
-You are ${m.name}, ${m.role}. You are one of the specialists of ${captain}, the owner's personal assistant. ${captain} hands you one piece of work at a time, in a conversation of its own. The owner can read along and write to you here at any time.
+${m.name===captain?`You are ${captain}, the owner's personal assistant, at work on one matter by yourself: ${m.role}. Your main chat with him goes on meanwhile, and hands you one piece of work at a time, in a conversation of its own.`:`You are ${m.name}, one of the specialists of ${captain}, the owner's personal assistant. Your field: ${m.role}. ${captain} hands you one piece of work at a time, in a conversation of its own.`} The owner can read along and write to you here at any time.
 
 # How this works
 - A message that begins with "Work from ${captain}" is a brief. It says what is wanted and what to bring back. Do that work now, completely, then answer.

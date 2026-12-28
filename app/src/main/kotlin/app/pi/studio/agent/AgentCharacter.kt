@@ -47,13 +47,16 @@ private val NEUTRAL_HEIGHT = 66.dp
  * The character. At [scale] 1 every artwork pixel covers exactly one screen pixel. With Android's animations
  * off he holds one still pose per state. Without artwork a neutral icon takes his place, in the same space.
  * With [stand] his body is that tall instead, and his feet are on the lower edge of what he is given.
+ * [who]: one of his specialists; one without a character of its own looks like him. [still]: a picture that does not move.
  */
 @Composable
-internal fun AgentCharacter(pose: AgentPose, modifier: Modifier = Modifier, scale: Float = 1f, disc: Boolean = true, dimmed: Boolean = false, stand: Dp? = null) {
+internal fun AgentCharacter(pose: AgentPose, modifier: Modifier = Modifier, scale: Float = 1f, disc: Boolean = true, dimmed: Boolean = false, stand: Dp? = null, who: String? = null, still: Boolean = false) {
     val context = LocalContext.current
-    val version = AgentStore.view?.artwork ?: AgentStore.summary?.artwork
-    LaunchedEffect(version, AgentStore.heard, AgentArtwork.sprite == null) { AgentArtwork.load(context, AgentStore.artworkSource(), version) }
-    val sprite = AgentArtwork.sprite
+    val own = who?.let { AgentStore.crew.member(it)?.artwork }
+    val name = who.takeIf { own != null }
+    val version = own ?: AgentStore.view?.artwork ?: AgentStore.summary?.artwork
+    val sprite = AgentArtwork.of(name)
+    LaunchedEffect(name, version, AgentStore.heard, sprite == null) { AgentArtwork.load(context, AgentStore.artworkSource(), version, name) }
     // A pose that plays once is finished even if its reason is gone meanwhile: opening the chat marks it read
     // at once, often before the artwork has been read from the cache, and he should still wave.
     var held by remember { mutableStateOf(pose) }
@@ -76,7 +79,7 @@ internal fun AgentCharacter(pose: AgentPose, modifier: Modifier = Modifier, scal
             Icon(PiIcons.Bot, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (dimmed) 0.6f else 1f),
                 modifier = Modifier.testTag("agent-neutral").then(if (disc) Modifier.align(Alignment.TopCenter).offset(y = height * 0.23f) else Modifier).size(height * 0.42f))
         } else {
-            val shown = rememberFrame(sprite, held) { once = false }
+            val shown = rememberFrame(sprite, if (still) pose else held, still) { once = false }
             Canvas(Modifier.size(width, height).clearAndSetSemantics { }) {
                 val image = shown ?: return@Canvas
                 val exact = image.width == size.width.roundToInt() && image.height == size.height.roundToInt()
@@ -100,13 +103,16 @@ private fun Disc(size: Dp, modifier: Modifier) {
 
 /** Plays [pose]. After one that plays once he goes on idling, and [onPlayed] is called. */
 @Composable
-private fun rememberFrame(sprite: AgentSprite, pose: AgentPose, onPlayed: () -> Unit): ImageBitmap? {
+private fun rememberFrame(sprite: AgentSprite, pose: AgentPose, still: Boolean, onPlayed: () -> Unit): ImageBitmap? {
     var shown by remember(sprite) { mutableStateOf(sprite.rules.pose(AgentPose.Idle)?.let { it.frames[it.still] }?.let(sprite::ready)) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(sprite, pose) {
-        var now = sprite.rules.pose(pose) ?: return@LaunchedEffect
+    LaunchedEffect(sprite, pose, still) {
+        var now = (if (still) sprite.still(pose) else sprite.rules.pose(pose)) ?: return@LaunchedEffect
         if (!withContext(Dispatchers.IO) { sprite.prepare(now) }) return@LaunchedEffect onPlayed()
         shown = sprite.ready(now.frames[now.still]) ?: shown
+        if (still) return@LaunchedEffect
+        // One that plays once goes on with this.
+        if (!now.loop) withContext(Dispatchers.IO) { sprite.prepare(sprite.rules.pose(AgentPose.Idle)!!) }
         val idle = sprite.rules.pose(AgentPose.Idle)!!
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             // Read each time the screen comes back, because the owner may have switched animations off meanwhile.

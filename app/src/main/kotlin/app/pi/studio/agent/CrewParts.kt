@@ -1,0 +1,221 @@
+package app.pi.studio.agent
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.pi.i18n.tr
+import app.pi.studio.attention.AttentionKind
+import app.pi.ui.components.PiHaptic
+import app.pi.ui.components.PiIcons
+import app.pi.ui.components.PiType
+import app.pi.ui.components.piClickable
+import app.pi.ui.render.PiMarkdownText
+import app.pi.ui.screens.AttentionPill
+import app.pi.ui.theme.PiShapes
+import app.pi.ui.theme.PiSpacing
+import app.pi.ui.theme.PiTheme
+
+// Work that he handed to a specialist, as his chat shows it (openspec assistant-crew D8).
+
+/** What a specialist does while its work stands like this. */
+internal fun crewPose(state: String): AgentPose = when (state) {
+    "running" -> AgentPose.Work
+    "needs_owner" -> AgentPose.Ask
+    "failed" -> AgentPose.Sad
+    else -> AgentPose.Idle
+}
+/** How it stands, in words, or null where a mark says it. */
+internal fun crewWords(state: String, activity: String?): String = when (state) {
+    "running" -> AgentRules.activity(activity)
+    "needs_owner" -> tr("需要你", "Needs you")
+    "failed" -> tr("没有完成", "Didn’t finish")
+    "stopped" -> tr("已停止", "Stopped")
+    else -> tr("已完成", "Finished")
+}
+
+private val FIGURE = 44.dp
+/** The ground behind it, as behind him in his header. Its feet stand below it. */
+private val GROUND = 38.dp
+
+@Composable
+private fun Figure(who: String, state: String, moves: Boolean) = Box(Modifier.size(GROUND, FIGURE + 2.dp), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.align(Alignment.TopCenter).size(GROUND).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest))
+    AgentCharacter(crewPose(state), scale = 0.4f, disc = false, stand = FIGURE, who = who, still = !moves)
+}
+
+/** From his message down to whoever has the work. */
+@Composable
+private fun AgentElbow(modifier: Modifier = Modifier) {
+    val line = MaterialTheme.colorScheme.outline
+    Canvas(modifier) {
+        val width = 1.5.dp.toPx(); val x = width / 2; val y = size.height; val bend = minOf(size.width - x, y)
+        val path = Path().apply { moveTo(x, 0f); lineTo(x, y - bend); quadraticTo(x, y - x, x + bend, y - x) }
+        drawPath(path, line, style = Stroke(width, cap = StrokeCap.Round))
+    }
+}
+
+/**
+ * Under his message: who has the work, what it is and how it stands. Above a result that came back: from whom it is.
+ * The state comes from the newest list, because a row may be older than what has happened since.
+ */
+@Composable
+internal fun CrewRow(block: AgentBlock, onOpen: (String) -> Unit) {
+    val crew = AgentStore.crew
+    val thread = crew.thread(block.id)
+    val state = thread?.state ?: block.state
+    val who = crew.member(block.who)
+    val name = who?.name ?: tr("专员", "Specialist")
+    val palette = PiTheme.palette; val scheme = MaterialTheme.colorScheme
+    val said = if (block.report) tr("$name 的回报：${block.label}", "From $name: ${block.label}")
+        else "$name: ${block.label}, " + crewWords(state, thread?.activity)
+    if (block.quiet) return Row(
+        Modifier.clip(PiShapes.cardInner).piClickable(role = Role.Button, haptic = PiHaptic.Click, onClickLabel = tr("打开对话", "Open the conversation")) { onOpen(block.id) }
+            .heightIn(min = 48.dp).padding(horizontal = 14.dp).testTag("crew-row:" + block.id).clearAndSetSemantics { contentDescription = said },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(tr("$name 已回报：${block.label}", "$name reported back: ${block.label}"), Modifier.weight(1f, fill = false), style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(PiIcons.ChevronRight, null, Modifier.size(14.dp), tint = palette.muted)
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(start = if (block.report) 0.dp else 14.dp), verticalAlignment = Alignment.Top,
+    ) {
+        if (!block.report) AgentElbow(Modifier.size(12.dp, 26.dp))
+        Row(
+            Modifier.weight(1f, fill = false).clip(PiShapes.cardInner)
+                .piClickable(role = Role.Button, haptic = PiHaptic.Click, onClickLabel = tr("打开对话", "Open the conversation")) { onOpen(block.id) }
+                .heightIn(min = 48.dp).padding(start = 4.dp, end = 10.dp, top = 3.dp, bottom = 3.dp)
+                .testTag("crew-row:" + block.id).clearAndSetSemantics { contentDescription = said },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Figure(block.who, if (block.report) "finished" else state, moves = !block.report && state == "running")
+            if (block.report) {
+                Text(name, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), color = scheme.onSurface, maxLines = 1, softWrap = false)
+                Text(block.label, Modifier.weight(1f, fill = false), style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else Column(Modifier.weight(1f, fill = false)) {
+                    Text(block.label, style = PiType.rowTitle, color = scheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (state == "running") name + " · " + crewWords(state, thread?.activity) else name, Modifier.testTag("crew-state"), style = PiType.caption,
+                        color = if (state == "running") palette.accent else palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (!block.report) CrewMark(state)
+        }
+    }
+}
+
+/** How it stands, as a mark at the end of a row. While it works its character says so. */
+@Composable
+private fun CrewMark(state: String) = when (state) {
+    "needs_owner" -> AttentionPill(AttentionKind.Answer)
+    "failed" -> AttentionPill(AttentionKind.Failed)
+    "finished" -> Icon(PiIcons.Check, null, Modifier.size(18.dp), tint = PiTheme.palette.success)
+    "stopped" -> Text(crewWords(state, null), style = PiType.caption, color = PiTheme.palette.muted)
+    else -> Unit
+}
+
+/** What he wrote to the specialist. Folded, because the owner has said most of it himself. */
+@Composable
+internal fun BriefCard(text: String) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val lines = remember(text) { text.lines().dropWhile { it.isBlank() } }
+    // The first line is for the specialist: "Work from ...".
+    val body = remember(lines) { lines.drop(1).joinToString("\n").trim() }
+    // The first thing after the title is what is wanted.
+    val short = remember(body) { body.split("\n\n").filter { it.isNotBlank() && !it.startsWith("# ") }.firstOrNull().orEmpty().replace('\n', ' ') }
+    val captain = AgentStore.summary?.name ?: AgentStore.view?.name.orEmpty()
+    Box(Modifier.fillMaxWidth(0.88f)) {
+        Column(
+            Modifier.fillMaxWidth().bubble().piClickable(role = Role.Button, haptic = PiHaptic.Tick, onClickLabel = if (open) tr("收起", "Fold") else tr("展开", "Unfold")) { open = !open }
+                .padding(horizontal = 14.dp, vertical = 10.dp).testTag("crew-brief"),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(tr("$captain 交代的事", "What $captain asked for"), Modifier.weight(1f), style = PiType.caption, color = PiTheme.palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(if (open) PiIcons.ChevronUp else PiIcons.ChevronDown, null, Modifier.size(16.dp), tint = PiTheme.palette.muted)
+            }
+            if (open) PiMarkdownText(body) else Text(short, style = PiType.body, color = MaterialTheme.colorScheme.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** On his page: the newest side conversations, and everybody (openspec assistant-crew). */
+@Composable
+internal fun CrewOnPage(onOpen: (String) -> Unit) {
+    val crew = AgentStore.crew
+    var all by rememberSaveable { mutableStateOf(false) }
+    val now = crew.threads.filter { it.state == "running" || it.state == "needs_owner" }
+    Column(Modifier.testTag("crew-page")) {
+        for (thread in (now + (crew.threads - now.toSet())).take(maxOf(3, now.size))) CrewThreadRow(thread) { onOpen(thread.id) }
+        Row(
+            Modifier.fillMaxWidth().clip(PiShapes.cardInner).piClickable(role = Role.Button, haptic = PiHaptic.Click) { all = true }
+                .heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 4.dp).testTag("crew-all"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Icon(PiIcons.Users, null, Modifier.size(21.dp), tint = PiTheme.palette.muted)
+            Text(tr("他的团队", "His crew"), Modifier.weight(1f), style = PiType.prose, color = MaterialTheme.colorScheme.onSurface)
+            Text(crew.members.size.toString(), style = PiType.body, color = PiTheme.palette.muted)
+        }
+    }
+    if (all) DetailSheet(tr("他的团队", "His crew"), listOf(0), "", { all = false }) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (m in crew.members) Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("crew-member:" + m.id), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Figure(m.id, "finished", moves = false)
+                Column(Modifier.weight(1f)) {
+                    Text(m.name, style = PiType.rowTitle, color = MaterialTheme.colorScheme.onSurface)
+                    Text(m.role, style = PiType.caption, color = PiTheme.palette.muted)
+                }
+            }
+            if (crew.threads.isNotEmpty()) Text(tr("对话", "Conversations"), Modifier.padding(top = PiSpacing.inner), style = PiType.sectionTitle, color = MaterialTheme.colorScheme.onSurface)
+            for (thread in crew.threads) CrewThreadRow(thread) { all = false; onOpen(thread.id) }
+        }
+    }
+}
+
+@Composable
+private fun CrewThreadRow(thread: CrewThread, onClick: () -> Unit) {
+    val name = AgentStore.crew.member(thread.who)?.name ?: tr("专员", "Specialist")
+    val words = if (thread.state == "running") crewWords(thread.state, thread.activity) else agentTime(thread.at)
+    Row(
+        Modifier.fillMaxWidth().clip(PiShapes.cardInner).piClickable(role = Role.Button, haptic = PiHaptic.Click, onClick = onClick)
+            .heightIn(min = 52.dp).padding(horizontal = 0.dp, vertical = 4.dp).testTag("crew-thread:" + thread.id)
+            .semantics(mergeDescendants = true) { },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Figure(thread.who, thread.state, moves = thread.state == "running")
+        Column(Modifier.weight(1f)) {
+            Text(thread.title, style = PiType.prose, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$name · $words", style = PiType.caption, color = PiTheme.palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        CrewMark(thread.state)
+    }
+}

@@ -53,6 +53,12 @@ internal data class AgentBlock(
     val note: String = "",
     /** Addresses in [text] that a card may load without a tap. */
     val links: List<String> = emptyList(),
+    /** A side conversation (openspec assistant-crew): its id, whose it is, and whether what follows came from there. */
+    val id: String = "",
+    val who: String = "",
+    val report: Boolean = false,
+    /** He goes on with it himself, so only that it came back is said. */
+    val quiet: Boolean = false,
     /** The owner's answer to a card, for a receipt. */
     val card: JsonObject? = null,
 ) {
@@ -87,6 +93,17 @@ internal data class AgentMessage(
     val always: AgentModelChoice? get() = if (cloudOnly) usual ?: now else now.takeIf { !once }
 }
 
+/** One of his specialists (openspec assistant-crew). [artwork]: the version of its own character, if it has one. */
+@Serializable internal data class CrewMember(val id: String = "", val name: String = "", val role: String = "", val artwork: String? = null)
+/** A side conversation as a row shows it. [state]: running, needs_owner, finished, failed or stopped. */
+@Serializable internal data class CrewThread(val id: String = "", val who: String = "", val title: String = "", val state: String = "", val activity: String? = null, val at: Long = 0)
+@Serializable internal data class AgentCrew(val members: List<CrewMember> = emptyList(), val threads: List<CrewThread> = emptyList()) {
+    fun member(id: String) = members.firstOrNull { it.id == id }
+    fun thread(id: String) = threads.firstOrNull { it.id == id }
+}
+/** Set on the view of a side conversation. */
+@Serializable internal data class CrewAbout(val id: String = "", val who: String = "", val title: String = "", val state: String = "", val role: String = "", val captain: String = "")
+
 /** What Sessions shows of the agent. It travels with the attention list. */
 @Serializable
 internal data class AgentSummary(
@@ -113,6 +130,9 @@ internal data class AgentView(
     /** Messages by their names that have ended without being in the conversation, so that nobody waits for them. */
     val over: List<String> = emptyList(),
     val engine: String = "",
+    /** Null from a Mac without them. */
+    val crew: AgentCrew? = null,
+    val thread: CrewAbout? = null,
 ) {
     /** He is a Pi session on the Mac: nothing of him is in Rakazo. */
     val onPi: Boolean get() = engine == "pi"

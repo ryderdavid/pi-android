@@ -23,6 +23,8 @@ const recordShape=z.object({id:z.string(),who:z.string(),title:z.string(),goal:z
   due:z.boolean().default(true),
   /** What is to be told to the assistant, whole. */
   report:z.string().default(''),news:z.boolean().default(false),
+  /** It is back, and the assistant waits for others before he goes on. */
+  held:z.boolean().default(false),
   /** Work that was cut off is taken up once. */
   resumed:z.boolean().default(false),
   /** Names of the owner's messages that were taken, so that one sent again is not said twice. */
@@ -104,7 +106,7 @@ export class Crew {
         case 'crew.start': return await this.start(startArgs.parse(args))
         case 'crew.reply': { const {id,text:t}=z.object({id:idArg,text:text(8000)}).strict().parse(args); return await this.reply(id,t) }
         case 'crew.status': return this.status(z.object({id:idArg.optional()}).strict().parse(args).id)
-        case 'crew.stop': { const {id}=z.object({id:idArg}).strict().parse(args); this.find(id); await this.stop(id); return {text:`Stopped ${id}.`} }
+        case 'crew.stop': { const {id}=z.object({id:idArg}).strict().parse(args); this.find(id); await this.stop(id,false); return {text:`Stopped ${id}.`} }
         case 'crew.open': return {open:this.records().filter(r=>r.state==='running'||r.state==='needs_owner'||(r.state==='finished'&&Date.now()-r.changed<3*3600_000)).slice(-8).map(r=>({id:r.id,who:this.member(r.who)?.name??r.who,title:r.title}))}
       }
       return {error:'The Mac does not know this.'}
@@ -128,7 +130,7 @@ export class Crew {
     this.starting++
     try {
       const id='cr-'+randomBytes(3).toString('hex'), owner=await this.host.owner(), now=Date.now()
-      const record:CrewRecord={id,who:m.id,title:s.title,goal:s.goal.slice(0,1000),then:s.then??'',sessionId:'',at:now,changed:now,state:'running',due:true,report:'',news:false,resumed:false,names:[]}
+      const record:CrewRecord={id,who:m.id,title:s.title,goal:s.goal.slice(0,1000),then:s.then??'',sessionId:'',at:now,changed:now,state:'running',due:true,report:'',news:false,held:false,resumed:false,names:[]}
       locked(this.file,()=>save(this.file,[...this.records(),record].slice(-KEEP)))
       this.host.changed()
       const brief=[`Work from ${this.own.name}.`,`# ${s.title}`,s.goal,s.context&&`What is known:\n${s.context}`,s.answer&&`Bring back: ${s.answer}`,this.quoted(owner)].filter(Boolean).join('\n\n')
@@ -305,7 +307,8 @@ export class Crew {
         // A question is the owner's to answer. For results, only the last one that he waits for calls him.
         const go=!!mine.then&&mine.state!=='needs_owner'&&!this.records().some(o=>o.id!==mine.id&&o.then&&o.due&&o.state==='running')
         const done=await this.host.post(mine,this.member(mine.who),mine.report,go).catch(e=>{ console.warn('crew report:',(e as Error).message.slice(0,200)); return false })
-        this.change(r.id,now=>done?(now.report===mine.report?{report:''}:null):now.changed===r.changed?{news:true}:null)
+        if(done&&go)for(const o of this.records())if(o.held)this.change(o.id,()=>({held:false}))
+        this.change(r.id,now=>done?{held:!!mine.then&&!go&&mine.state!=='needs_owner',...(now.report===mine.report?{report:''}:{})}:now.changed===r.changed?{news:true}:null)
       }
     } catch(e){ console.warn('crew:',(e as Error).message.slice(0,200)) } finally { this.posting=false }
   }
@@ -343,12 +346,14 @@ export class Crew {
     this.rest(id)
     return {seq}
   }
-  async stop(id:string){
+  /** [owner]: he stopped it himself. If the assistant waited for this one to go on with others, he hears of it. */
+  async stop(id:string,owner=true){
     const r=this.get(id)
     if(!r)throw new RakazoError(404,'gone')
     const session=this.sessions.get(id)
     if(!session&&await this.away(r))throw later()
-    this.change(id,now=>now.state==='finished'?null:{state:'stopped',changed:Date.now(),due:false,news:false,report:''})
+    this.change(id,now=>now.state==='finished'?null:{state:'stopped',changed:Date.now(),due:false,...(owner&&now.due&&now.then&&this.records().some(o=>o.held)?{news:true,report:'The owner stopped this one. Go on with what you have.'}:{news:false,report:''})})
+    void this.tell()
     if(!session||session.closed)return
     for(const {id:ask,frame} of session.attention.open())if(frame.t==='req'){ session.request('ui.respond',{id:ask,cancelled:true}).catch(()=>{}); session.attention.client({cmd:'ui.respond',args:{id:ask}}) }
     // One that does not listen is ended. Its conversation is in its file.

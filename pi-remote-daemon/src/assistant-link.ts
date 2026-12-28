@@ -82,7 +82,7 @@ export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>nul
       if(e.customType===REPORT){
         const row=crew(String(e.details?.crew??'')), text=codingText(contentText(e.content))
         // What he goes on with himself is not told twice.
-        out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[...(row?[{...row,report:true as const}]:[]),...(e.details?.go&&row?[]:[{kind:'text' as const,text:mendCards(text)}])]})
+        out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[...(row?[{...row,report:true as const,...(e.details?.quiet?{quiet:true as const}:{})}]:[]),...(e.details?.quiet&&row?[]:[{kind:'text' as const,text:mendCards(text)}])]})
       }
       if(e.customType===GAVE_UP)out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[{kind:'text',text:contentText(e.content)}]})
       return

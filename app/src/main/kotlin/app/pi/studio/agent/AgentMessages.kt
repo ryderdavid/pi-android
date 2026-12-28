@@ -66,7 +66,7 @@ private fun controlFill() = if (PiTheme.isDark) MaterialTheme.colorScheme.surfac
 
 /** The same bubble the main chat draws for the owner, turned to the speaker. */
 @Composable
-private fun Modifier.bubble(owner: Boolean = false): Modifier = piSurface(
+internal fun Modifier.bubble(owner: Boolean = false): Modifier = piSurface(
     depth = PiDepth.Flat,
     shape = if (owner) PiShapes.bubbleOwner else PiShapes.bubbleAgent,
     containerColor = if (owner) PiTheme.palette.userMessageBg else MaterialTheme.colorScheme.surfaceContainerLow,
@@ -77,7 +77,7 @@ private fun Modifier.bubble(owner: Boolean = false): Modifier = piSurface(
 /** One message of the agent or the owner, drawn part by part. */
 @Composable
 internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (AgentBlock, String, (AgentStore.AnswerResult) -> Unit) -> Unit, onOpenRakazo: () -> Unit,
-    onOpenComputer: (() -> Unit)? = null, onPi: Boolean = false) {
+    onOpenComputer: (() -> Unit)? = null, onPi: Boolean = false, onOpenCrew: (String) -> Unit = {}) {
     Column(
         Modifier.fillMaxWidth().testTag("agent-message:" + message.id),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -92,6 +92,8 @@ internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (A
             "approval" -> ApprovalCard(block, busy, onAnswer)
             "note" -> NoteLine(block)
             "session" -> SessionRow(message, block)
+            "crew" -> CrewRow(block, onOpenCrew)
+            "brief" -> BriefCard(block.text)
             else -> if (block.type == "computer" && onOpenComputer != null) ComputerCard(block, onOpenComputer) else UnsupportedRow(block, onOpenRakazo.takeIf { !onPi })
         } }
     }
@@ -116,7 +118,7 @@ internal fun AgentText(text: String, streaming: Boolean = false, /** Set when it
 @Composable
 private fun Copyable(text: String, mine: Boolean = false, listen: MessageAction? = null, content: @Composable () -> Unit) {
     val role = if (mine) MessageRole.User else MessageRole.Assistant
-    val name = AgentStore.summary?.name
+    val name = LocalAgentTalk.current.name
     MessageActionTarget(null, role, text, title = if (mine || name == null) role.title else tr("${name}的消息", "Message from $name"), extra = listen, content = content)
 }
 

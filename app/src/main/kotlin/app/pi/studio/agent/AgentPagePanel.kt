@@ -58,7 +58,7 @@ private enum class Detail { CheckIns, Work, Notes }
 
 /** The agent's page: what needs a yes, what is next, what he knows (openspec add-agent-chat, agent-page). */
 @Composable
-internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCard: (AgentMessage) -> Unit, onOpenRakazo: (String) -> Unit, onCleared: () -> Unit, modifier: Modifier = Modifier, onOpenComputer: (() -> Unit)? = null) {
+internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCard: (AgentMessage) -> Unit, onOpenRakazo: (String) -> Unit, onCleared: () -> Unit, modifier: Modifier = Modifier, onOpenComputer: (() -> Unit)? = null, onOpenCrew: (String) -> Unit = {}) {
     val view = AgentStore.view
     // Read again whenever something happened in the conversation, but not for every word of it.
     LaunchedEffect(view?.messages?.lastOrNull()?.id, view?.mood, view?.link, AgentStore.heard) {
@@ -76,6 +76,7 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
     var choosing by rememberSaveable(whom) { mutableStateOf(false) }
     Column(modifier.verticalScroll(rememberScrollState()).testTag("agent-page"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (message in waiting) NeedRow(message) { onOpenCard(message) }
+        if (AgentStore.crew.members.isNotEmpty()) { CrewOnPage(onOpenCrew); PiDivider() }
         Column {
             val next = page?.checkIns?.firstOrNull { it.nextAt != null }?.nextAt
             PageRow(PiIcons.Schedule, tr("下次主动查看", "Next check-in"), when {
@@ -217,7 +218,7 @@ private fun PageRow(icon: ImageVector, title: String, value: String, tag: String
 }
 
 @Composable
-private fun <T> DetailSheet(title: String, rows: List<T>?, empty: String, onDismiss: () -> Unit, row: @Composable (T) -> Unit) {
+internal fun <T> DetailSheet(title: String, rows: List<T>?, empty: String, onDismiss: () -> Unit, row: @Composable (T) -> Unit) {
     PiSheet(onDismiss = onDismiss) {
         Text(title, Modifier.padding(horizontal = 18.dp, vertical = 10.dp).semantics { heading() }, style = PiType.sectionTitle, color = MaterialTheme.colorScheme.onSurface)
         if (rows.isNullOrEmpty()) Text(if (rows == null) tr("暂时读不到。", "This can’t be read right now.") else empty,

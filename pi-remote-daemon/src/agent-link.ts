@@ -55,6 +55,7 @@ export const words=(m:AgentMessage)=>{
     if(b.kind==='approval')return b.title
     if(b.kind==='unsupported'&&b.label)return b.label
   }
+  for(const b of m.blocks)if(b.kind==='crew')return b.label
   return ''
 }
 export const waits=(m:AgentMessage)=>m.blocks.some(b=>((b.kind==='question'||b.kind==='approval')&&b.state==='pending')||(b.kind==='unsupported'&&b.waiting))

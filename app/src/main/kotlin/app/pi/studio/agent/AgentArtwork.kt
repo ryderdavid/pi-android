@@ -7,6 +7,7 @@ import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
 import android.util.Log
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
@@ -40,6 +41,9 @@ internal class AgentSprite(val rules: ArtworkRules, private val sheet: File) {
 
     /** The rows his body fills in the idle frame, measured once. The rest of a cell is empty margin. */
     var body: IntRange = 0 until rules.cell.height; private set
+    private var measured = false
+    /** Only the still picture of [pose], for one who does not move. */
+    fun still(pose: AgentPose) = rules.pose(pose)!!.let { ArtworkPose(listOf(it.frames[it.still])) }
 
     fun ready(frame: List<Int>): ImageBitmap? = synchronized(frames) { frames[key(frame[0], frame[1])] }
 
@@ -56,7 +60,7 @@ internal class AgentSprite(val rules: ArtworkRules, private val sheet: File) {
                 val cut = decoder.decodeRegion(area, BitmapFactory.Options().apply { inScaled = false }) ?: return false
                 synchronized(frames) { frames[key(column, row)] = cut.asImageBitmap() }
             }
-            if (pose === rules.poses[AgentPose.Idle.wire]) ready(pose.frames[pose.still])?.let { body = bodyOf(it.asAndroidBitmap()) }
+            if (!measured) rules.pose(AgentPose.Idle)!!.let { ready(it.frames[it.still]) }?.let { body = bodyOf(it.asAndroidBitmap()); measured = true }
             return true
         } finally { decoder.recycle() }
     }
@@ -82,30 +86,34 @@ internal class AgentSprite(val rules: ArtworkRules, private val sheet: File) {
 internal object AgentArtwork {
     private val loading = Mutex()
     var sprite by mutableStateOf<AgentSprite?>(null); private set
+    /** His specialists (openspec assistant-crew), by name. */
+    private val others = mutableStateMapOf<String, AgentSprite>()
+    fun of(who: String?): AgentSprite? = if (who == null) sprite else others[who]
 
     /** Shows [version], from the cache or the Mac. Null, or anything that goes wrong, leaves the neutral icon. */
-    suspend fun load(context: Context, api: StudioApi?, version: String?) {
-        if (version == null) { sprite = null; return }
-        if (sprite?.rules?.version == version) return
+    suspend fun load(context: Context, api: StudioApi?, version: String?, who: String? = null) {
+        if (version == null) { if (who == null) sprite = null else others.remove(who); return }
+        if (who != null && !who.matches(Regex("[a-z][a-z0-9-]{0,30}"))) return
+        if (of(who)?.rules?.version == version) return
         val next = loading.withLock {
-            if (sprite?.rules?.version == version) return
-            withContext(Dispatchers.IO) { runCatching { fetch(File(context.cacheDir, "agent"), api, version) } }
+            if (of(who)?.rules?.version == version) return
+            withContext(Dispatchers.IO) { runCatching { fetch(File(context.cacheDir, if (who == null) "agent" else "agent-crew/$who"), api, version, who) } }
                 .onFailure { if (it is CancellationException) throw it; Log.i("PiStudio", "agent artwork: " + it.javaClass.simpleName) }.getOrNull()
         }
         // An older character is better than none while the new one cannot be had.
-        if (next != null) sprite = next
+        if (next != null) { if (who == null) sprite = next else others[who] = next }
     }
 
-    private fun fetch(dir: File, api: StudioApi?, version: String): AgentSprite? {
+    private fun fetch(dir: File, api: StudioApi?, version: String, who: String?): AgentSprite? {
         dir.mkdirs()
         if (!version.matches(Regex("[a-z0-9]{1,60}"))) return null
         val rules = File(dir, "$version.json"); val sheet = File(dir, "$version.sheet")
         read(rules, sheet)?.let { return it }
-        val wanted = api?.agentArtwork() ?: return null
+        val wanted = api?.agentArtwork(who) ?: return null
         val parsed = AgentJson.decodeFromJsonElement(ArtworkRules.serializer(), wanted)
         if (!parsed.usable || parsed.version != version) return null
         val part = File(dir, "$version.part")
-        part.writeBytes(api.agentSheet())
+        part.writeBytes(api.agentSheet(who))
         if (!part.renameTo(sheet)) throw IOException("Cache")
         // Written last: its presence says that the sheet is whole.
         rules.writeText(AgentJson.encodeToString(ArtworkRules.serializer(), parsed))
@@ -116,11 +124,11 @@ internal object AgentArtwork {
     private fun read(rules: File, sheet: File): AgentSprite? {
         if (!rules.isFile || !sheet.isFile) return null
         val parsed = runCatching { AgentJson.decodeFromString(ArtworkRules.serializer(), rules.readText()) }.getOrNull()?.takeIf { it.usable }
-        val made = parsed?.let { AgentSprite(it, sheet) }?.takeIf { it.prepare(it.rules.pose(AgentPose.Idle)!!) }
+        val made = parsed?.let { AgentSprite(it, sheet) }?.takeIf { it.prepare(it.still(AgentPose.Idle)) }
         if (made == null) { rules.delete(); sheet.delete() }
         return made
     }
 
     /** Memory is short. The sheet stays on disk, and frames are cut out again when the character is next drawn. */
-    fun trim() { sprite?.trim(); sprite = null }
+    fun trim() { sprite?.trim(); sprite = null; others.values.forEach { it.trim() }; others.clear() }
 }

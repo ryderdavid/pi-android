@@ -84,7 +84,8 @@ internal fun AgentCard(text: String, content: @Composable () -> Unit) {
     val card = remember(text) { CardReport.card(text) }
     var menu by remember { mutableStateOf(false) }
     var reporting by rememberSaveable { mutableStateOf(false) }
-    val store = AgentStore.surfaces
+    val talk = LocalAgentTalk.current
+    val store = talk.surfaces
     val editor = card.surfaceId?.let { store.editors[it] }
     Column(Modifier.fillMaxWidth()) {
         content()
@@ -101,7 +102,7 @@ internal fun AgentCard(text: String, content: @Composable () -> Unit) {
         val view = store.view.value
         val error = card.surfaceId?.let { id -> view.fold.failed[id] ?: view.fold.problems.values.flatten().firstOrNull { it.surfaceId == id } }?.describe()
         val data = card.surfaceId?.let { id -> store.renderer.state.surfaces[id]?.dataModel }?.toString()
-        AgentStore.say(CardReport.message(words, text, error, data))
+        talk.say(CardReport.message(words, text, error, data))
     }
 }
 

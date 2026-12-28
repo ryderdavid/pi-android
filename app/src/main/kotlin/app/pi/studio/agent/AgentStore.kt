@@ -76,6 +76,8 @@ internal object AgentStore {
     /** The Mac did not carry out the last change of his model. */
     var modelFailed by mutableStateOf(false); private set
     var page by mutableStateOf<AgentPage?>(null); private set
+    /** His specialists and what they have (openspec assistant-crew). It is newer than the rows in the conversation. */
+    var crew by mutableStateOf(AgentCrew()); private set
     var pageFailed by mutableStateOf(false); private set
     /** The card being answered right now, by message. */
     var answering by mutableStateOf<Set<String>>(emptySet()); private set
@@ -88,7 +90,7 @@ internal object AgentStore {
         api = next
         if (next == null || other) {
             closeWatch()
-            computer?.close(); computer = null
+            computer?.close(); computer = null; crew = AgentCrew()
             summary = null; view = null; history = AgentHistory(); writing = ""; page = null; heard = next != null; cloud = null; modelFailed = false; missed = null
             if (next != null) restore()
         }
@@ -134,9 +136,11 @@ internal object AgentStore {
                 history = AgentRules.merge(history, next)
                 writing = next.writing
                 view = next
+                crew = next.crew ?: AgentCrew()
                 keep(AgentRules.unsent(outbox, history.messages, next.over))
                 flush()
             }
+            "crew" -> runCatching { AgentJson.decodeFromJsonElement<AgentCrew>(frame) }.getOrNull()?.let { crew = it }
             "live" -> {
                 writing = (frame["writing"] as? JsonPrimitive)?.contentOrNull.orEmpty()
                 view = view?.copy(activity = (frame["activity"] as? JsonPrimitive)?.contentOrNull)
@@ -388,7 +392,7 @@ internal object AgentStore {
         }
         // Nothing of the one before may be looked at, answered or cleared as if it were his.
         computer?.close(); computer = null; loadingOlder?.cancel()
-        view = null; history = AgentHistory(); writing = ""; page = null; pageFailed = false; answering = emptySet()
+        view = null; crew = AgentCrew(); history = AgentHistory(); writing = ""; page = null; pageFailed = false; answering = emptySet()
         if (summary?.id != id) summary = null
         whom = id
         cloud = null; missed = null; modelFailed = false; unsure = null
@@ -448,6 +452,6 @@ internal object AgentStore {
     internal fun resetForTest(context: Context?) {
         computer?.close(); computer = null
         closeWatch(); api = null; app = context; viewers = 0; chats = 0; whom = ""
-        summary = null; view = null; history = AgentHistory(); outbox = emptyList(); draft = ""; draftFor = null; page = null; writing = ""; heard = true; answering = emptySet(); cloud = null; modelFailed = false; missed = null
+        summary = null; view = null; crew = AgentCrew(); history = AgentHistory(); outbox = emptyList(); draft = ""; draftFor = null; page = null; writing = ""; heard = true; answering = emptySet(); cloud = null; modelFailed = false; missed = null
     }
 }

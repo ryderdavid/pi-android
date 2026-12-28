@@ -7,17 +7,17 @@
 
 ## 2. Private half (`pi-studio-extensions`)
 
-- [ ] 2.1 `pi-assistant`: the rule for `crew` and the owner's words in a brief, with tests
-- [ ] 2.2 Roster and instructions of five specialists, and what the assistant is told
-- [ ] 2.3 Artwork: sheets from the owner's animations, with the mended work cycle
-- [ ] 2.4 One command that puts roster and artwork in place, and takes them back
+- [x] 2.1 `pi-assistant`: the rule for `crew` and the owner's words in a brief, with tests
+- [x] 2.2 Roster and instructions of five specialists, and what the assistant is told
+- [x] 2.3 Artwork: sheets from the owner's animations, with the mended work cycle
+- [x] 2.4 One command that puts roster and artwork in place, and takes them back
 
 ## 3. App
 
-- [ ] 3.1 Characters by name, with memory given back
-- [ ] 3.2 Row and report in his chat (D8)
-- [ ] 3.3 The side conversation
-- [ ] 3.4 The crew on his page
+- [x] 3.1 Characters by name, with memory given back
+- [x] 3.2 Row and report in his chat (D8)
+- [x] 3.3 The side conversation
+- [x] 3.4 The crew on his page
 
 ## 4. Together
 

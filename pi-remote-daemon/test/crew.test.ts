@@ -29,7 +29,12 @@ async function lab(t:any,{crewTimes={},members=MEMBERS as any}={}){
   // He was started before there was a crew.
   process.kill(await until(()=>l.assistantPid(),'pid'),'SIGKILL')
   const his:any[]=[], theirs:any[]=[]
-  l.scripts((r:any)=>(r.messages.some((m:any)=>wordsOf(m).includes('Work from Assistant'))?theirs:his).shift()??{text:'done'})
+  // Two processes start in any order, so an answer can say whose it is.
+  l.scripts((r:any)=>{
+    if(!r.messages.some((m:any)=>wordsOf(m).includes('Work from Assistant')))return his.shift()??{text:'done'}
+    const i=theirs.findIndex(x=>!x.of||wordsOf(r.messages[0]).includes(`You are ${x.of},`))
+    return i<0?{text:'done'}:theirs.splice(i,1)[0]
+  })
   const view=async()=>(await l.api('agent/view')).json
   await delay(300); await until(async()=>{ const v=await view(); return v?.link==='live'&&v.crew?.members.length===members.length&&v },'live')
   const says=async(text:string)=>{ const r=await l.api('agent/send',{id:randomUUID(),text}); assert.equal(r.status,200,JSON.stringify(r.json)) }
@@ -59,7 +64,7 @@ test('work goes to a specialist, he goes on at once, and the result comes back u
   assert.equal((await s.threads())[0].state,'finished')
   await delay(500); assert.equal(s.texts(await s.view()).filter((x:string)=>x.includes('January')).length,1)
   const [work]=asksOf(s.l,'Work from Assistant'), system=JSON.stringify(work.messages[0])
-  assert.match(system,/You are Maple, Gardens/); assert.match(system,/You love Gardens/); assert.match(system,/Reed \(Boats\)/)
+  assert.match(system,/You are Maple, one of the specialists of Assistant[^.]*\. Your field: Gardens/); assert.match(system,/You love Gardens/); assert.match(system,/Reed \(Boats\)/)
   const brief=wordsOf(work.messages.find((m:any)=>m.role!=='system'&&m.role!=='developer'&&wordsOf(m).includes('Work from Assistant')))
   assert.match(brief,/When should the roses be cut back\?[\s\S]*facing north[\s\S]*Bring back: A month[\s\S]*himself wrote:\n> When do I cut the roses\?/)
   assert.doesNotMatch(system,/available_skills/)
@@ -119,13 +124,23 @@ test('a question of a specialist reaches the owner, and his answer there ends in
 test('two results that he waits for call him once, when both are there',async t=>{
   const s=await lab(t)
   s.his.push(s.start({then:'compare'}),s.start({who:'reed',title:'Boat or none',goal:'Is a small boat worth it on this lake?',then:'compare'}),{text:'Both asked.'})
-  s.theirs.push({text:'First.',slowMs:300},{text:'Second.',slowMs:2500})
+  s.theirs.push({of:'Maple',text:'First.',slowMs:300},{of:'Reed',text:'Second.',slowMs:2500})
   await s.says('Roses or a boat?'); await s.shown('Both asked.')
   s.his.push({text:'Roses.'})
   await s.shown('Roses.')
-  const calls=s.l.requests.filter((r:any)=>wordsOf(r.messages.at(-1)).includes('You wanted to do this'))
+  const calls=s.l.requests.filter((r:any)=>wordsOf(r.messages.at(-1)).includes('Do it now'))
   assert.equal(calls.length,1)
   assert.match(calls[0].messages.map(wordsOf).join('\n'),/First\.[\s\S]*Second\./)
+  // What he goes on with is not told twice: only that it came back.
+  assert.deepEqual(s.texts(await s.view()).slice(-3),['<from maple: Roses in winter>','<from reed: Boat or none>','Roses.'])
+  // The owner stops the one that he still waits for: he goes on with the other.
+  s.his.push(s.start({title:'Tulips',goal:'Which tulips come up twice in warm places?',then:'compare'}),s.start({who:'reed',title:'Oars',goal:'What length of oars suits a small dinghy?',then:'compare'}),{text:'Asked again.'},{text:'Tulips, then.'})
+  s.theirs.push({of:'Maple',text:'Third.',slowMs:200},{of:'Reed',text:'Never.',slowMs:15_000})
+  await s.says('Tulips or oars?'); await s.shown('Asked again.')
+  await until(async()=>(await s.threads()).some((x:any)=>x.title==='Tulips'&&x.state==='finished'),'one is back')
+  await until(async()=>s.texts(await s.view()).includes('<from maple: Tulips>'),'told')
+  await s.post((await s.threads()).find((x:any)=>x.title==='Oars').id,'stop')
+  await s.shown('Tulips, then.')
 })
 
 test('a dialog in a side conversation is a card there, a stop ends the work without a report, and doubles are refused',async t=>{

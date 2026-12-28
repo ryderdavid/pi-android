@@ -51,7 +51,9 @@ export type AgentBlock=
   /** A coding session he opened (openspec assistant-fixes-himself D7). */
   |{kind:'session',label:string,workspaceId:string,sessionFile:string}
   /** Work that a specialist has (openspec assistant-crew). [report]: what follows came from there. */
-  |{kind:'crew',id:string,who:string,label:string,state:string,report?:true}
+  |{kind:'crew',id:string,who:string,label:string,state:string,report?:true,
+     /** It came back to him, and he goes on with it himself: what it says is in the side conversation. */
+     quiet?:true}
   /** What the assistant wrote to a specialist, in that conversation. */
   |{kind:'brief',text:string}
   |{kind:'approval',runId:string,effectId:string,title:string,facts:{label:string,value:string}[],body?:string,code?:boolean,
