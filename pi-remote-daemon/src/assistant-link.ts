@@ -10,6 +10,7 @@ import { DRIVE_LINGER_MS, LONG_WORK_MS, clip, waits, words, type AgentAttention,
 import { answerText, errorText, mendCards, readAnswer, type CardAnswer, type CardCall, type CardResult } from './agent-cards.ts'
 import { modelKey, short, splitKey, type AgentModel, type ModelChoice } from './agent-model.ts'
 import { readPrivate } from './agent-config.ts'
+import { readFiles } from './attachments.ts'
 import { clearAttention, readAttention } from './attention.ts'
 import { ASSISTANT, GAVE_UP, contentText, isCommand, within, load, save, type Resident } from './assistant.ts'
 import type { AssistantScreen } from './assistant-screen.ts'
@@ -50,6 +51,12 @@ type CrewBlock=Extract<AgentBlock,{kind:'crew'}>
 export type CrewRow=(id:string)=>CrewBlock|null
 /** The owner's words of a report about a card. The rest is for the assistant (openspec assistant-fixes-himself D11). */
 const withoutReport=(text:string)=>text.replace(/\n\n<file name="card-report\.json">\n[^<]*\n<\/file>$/,'')
+/** A message of the owner: his words, then what he attached. */
+function ownBlocks(raw:string):AgentBlock[]{
+  const {text,files}=readFiles(raw), words=withoutReport(text)
+  return [...(words.trim()?[{kind:'text' as const,text:words}]:[]),
+    ...files.map(f=>({kind:'file' as const,type:f.image?'image' as const:'file' as const,label:f.name,file:f.id,detail:f.size}))]
+}
 const codingText=(text:string)=>text.slice(text.indexOf('\n')+1).trim()
 
 type Entry={type:string,id:string,timestamp?:string,message?:any,customType?:string,content?:unknown,details?:any}
@@ -105,8 +112,8 @@ export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>nul
       run=e.id
       const answer=readAnswer(text)
       if(answer){ if('receipt' in answer)blocks.push({kind:'receipt',card:answer.receipt}) }
-      else if(text.trim())blocks.push({kind:'text',text:withoutReport(text)})
-      if(Array.isArray(m.content)&&m.content.some((c:any)=>c?.type==='image'))blocks.push({kind:'unsupported',type:'image',label:''})
+      else blocks.push(...ownBlocks(text))
+      if(!blocks.some(b=>b.kind==='file')&&Array.isArray(m.content)&&m.content.some((c:any)=>c?.type==='image'))blocks.push({kind:'unsupported',type:'image',label:''})
     } else {
       const works=Array.isArray(m.content)&&m.content.some((c:any)=>c?.type==='toolCall')
       const links=pictures.size&&text.includes('```')?[...new Set(urlsIn(text))].filter(url=>pictures.has(url)).slice(0,40):[]
@@ -214,11 +221,16 @@ export class AssistantLink {
   wake(){ this.resident.wake() }
   /** A message that he was given again after a restart was not taken. */
   lost(message:string,why:string){
-    this.tell(`Not taken: "${clip(message,160)}" (${why})`,true)
+    const {text,files}=readFiles(message)
+    this.tell(`Not taken: "${clip([text,...files.map(f=>f.name)].filter(Boolean).join(', '),160)}" (${why})`,true)
     void this.alone(()=>this.settle()).catch(()=>{})
   }
   close(){ for(const {decide} of [...this.asked.values()])decide(null); clearTimeout(this.driveTimer); clearTimeout(this.liveTimer) }
   get screen(){ return this.o.screen }
+  /** His packages can show him files (openspec assistant-attachments D4). */
+  get takesFiles(){ if(this.resident.state==='ready')this.files=this.resident.has('files'); return this.files }
+  /** While he starts, what he could do before. */
+  private files=false
 
   // -------------------------------------------------------------- reading
 
@@ -666,7 +678,7 @@ export class AssistantLink {
       extra.push(...this.resident.sent().waiting.filter(w=>!this.shown.has(w.frame)).map((w,i)=>{
         const text=String(w.args.message), answer=readAnswer(text)
         return {id:'wait:'+w.frame,seq:p.last+1+i*0.001,role:'user' as const,at:w.at,
-          blocks:answer?('receipt' in answer?[{kind:'receipt' as const,card:answer.receipt}]:[]):[{kind:'text' as const,text:withoutReport(text)}]}
+          blocks:answer?('receipt' in answer?[{kind:'receipt' as const,card:answer.receipt}]:[]):ownBlocks(text)}
       }).filter(m=>m.blocks.length))
       if(this.resident.problem)extra.push({id:'problem',seq:p.last+1.9,role:'agent',at:Date.now(),blocks:[{kind:'note',note:'failed',text:this.resident.problem}]})
     }
@@ -681,7 +693,7 @@ export class AssistantLink {
   }
   summary():AgentSummary{
     const last=this.page_?.messages.at(-1)
-    return {engine:'pi',id:ASSISTANT,name:this.resident.settings.name,link:this.link(),mood:this.mood(),preview:this.resident.problem??clip(last?words(last):this.resident.last?.text??'',160),
+    return {engine:'pi',...(this.takesFiles?{files:true as const}:{}),id:ASSISTANT,name:this.resident.settings.name,link:this.link(),mood:this.mood(),preview:this.resident.problem??clip(last?words(last):this.resident.last?.text??'',160),
       at:last?.at??this.resident.last?.at??0,seq:last?.seq??0,unread:!!this.item(),artwork:this.o.artwork(),attention:this.attention()}
   }
   /** Null until the conversation was read once: an empty one would wipe what the phone still shows. */
@@ -692,7 +704,7 @@ export class AssistantLink {
     return {kind:'agent',engine:'pi',now:Date.now(),id:ASSISTANT,name:this.resident.settings.name,link:this.link(),mood:this.mood(),version:null,openUrl:'',
       activity:this.activity,writing:this.writing,unread,unprompted:unread&&this.unprompted(),finishedLongAt:this.finishedLongAt,stopping:this.stopping,
       messages:this.withExtras(page,true),waiting:this.open().map(this.message),olderCursor:page.more?page.first:null,over:this.resident.unsaid.map(n=>n.replace(/^pi-studio-/,'')),artwork:this.o.artwork(),canClear:true,
-      ...(this.o.screen?{screen:true as const}:{}),driving:this.driving(),model:this.model(),...(this.o.crewed?{crew:this.o.crewed()}:{})}
+      ...(this.o.screen?{screen:true as const}:{}),...(this.takesFiles?{files:true as const}:{}),driving:this.driving(),model:this.model(),...(this.o.crewed?{crew:this.o.crewed()}:{})}
   }
   publish(){
     const view=this.view()
