@@ -538,6 +538,12 @@ Released 2026-12-28: build 121 (0.4.3-studio.99, tag `studio-121`) is on the Fol
 
 `tools/fetch-runtime.mjs` needs `dpkg-deb`, which this Mac lacks. A new worktree takes the ignored files under `app/src/main/assets/runtime*` and `app/src/main/jniLibs` from the worktree of the last release (pia-xeq.3).
 
+Released 2026-12-28: build 122 (0.4.3-studio.100, tag `studio-122`) is on the Fold8 over build 121 with its data kept, and `com.pi.remote-daemon.roll96` on 4246 runs `releases/3c8c502ec5d5` (backup `config.before96.json`). Both are exactly `main` at 3c8c502e. It has the gallery Made for you (openspec `made-things-gallery`). To go back: build 121, and that config backup with roll95.
+
+## Made for you
+
+The round button at the top right of the assistant's chat opens everything he and his specialists made (openspec `made-things-gallery`). The daemon reads it from `~/.pi/assistant/agent/spaces` and his chat files (`pi-remote-daemon/src/made.ts`) and writes only `assistant/made.json`: names, pins and archived marks of the owner. The phone takes the previews itself and keeps them in its cache. For the lab: `LAB_MADE` in `idea-lab.ts`.
+
 ## The feed
 
 Sessions has a view **Feed** when the Mac has an assistant of its own (openspec `add-feed`). `pi-feed` in the assistant's process keeps and fills it, and shows the ideas of coding chats too; the app asks with `feedLoad`, `feedSet`, `feedPrefs` and `feedFill` over `/api/v1/agent/card/call`. Nothing is fetched before the owner has confirmed his interests. Then it looks at 7, 10, 13, 16 and 19 o'clock. The files are in `~/.pi/assistant/agent/feed`; `settings.json` there has the last error.
