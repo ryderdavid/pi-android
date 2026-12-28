@@ -1,112 +1,141 @@
 ## Context
 
-Drawn on `design/boards/assistant-elements`. Read before planning: the A2UI adapter and fold, the pinned renderer `a2ui-compose` 0.3.0, `pi-spaces`, the assistant's card instructions and link in the daemon, and the card menu.
+Drawn on `design/boards/assistant-elements`. The first screen of each direction is a real picture: parts of today, drawn by today's app code on an emulator.
 
-What the code already gives:
+The owner's goal: elements are set up as an extension of the assistant and need no rebuilds. So everything that can happen on the Mac happens there.
 
-- The renderer draws a flat list of parts with children, repeats a part over a list, binds values, formats dates, numbers and amounts on the phone, writes local state into the card's data, and limits steps, depth and instances.
-- Its functions are a closed set. It has no comparison, filter or relative time, and a part inside a repeat cannot read its parent's item.
-- `pi-spaces` puts a card into a message when it ends and takes it out before the next request to the model (`message_end`, `context`).
-- The daemon can ask the phone for something only the phone knows (`ask`), used for its location.
+### What the installed app can draw (measured, 27 December 2026)
+
+A week agenda was written with nothing but the parts of today and drawn with `A2uiGalleryScreenshotTest`, light and dark, at normal and 1.3 times text size, on the narrow width. The pictures show how it is drawn; tabs and sheets were not tapped in this test (1.6 does that).
+
+| Wanted | With the parts of today |
+|---|---|
+| Next event, seven days, notes, cancelled, unconfirmed, days not read | works |
+| A tap on a day | works: `Tabs` shows only that day, or a sheet opens |
+| Details of an event | works, in a sheet (`Modal`), not in place |
+| Moon phase | works as a character |
+| Hours drawn as a track, struck-out text, colours for a state, larger type, time left that moves on | not possible |
+
+Limits that the extension has to respect:
+
+- More than 200 parts in a card, and the whole card fails. Written plainly, 22 events needed 329 (Strip) and 375 (Lines) parts. Written densely, 131 and 177.
+- The library's own repeat is no way out: with lists in lists it splits its budget and leaves out content ("3 more not shown").
+- The same part can be used in two tabs, which saved almost half.
+- Eight tabs no longer fit at large text, so names are cut. Lines has no tabs and does not have this problem.
+- 20 surfaces in the loaded part of a chat. The next card fails. Only a build can raise this.
 
 ## Decisions
 
-### D1. An element is an ordinary surface made of more parts
-No second renderer and no template language. A definition is a list of A2UI parts with a root `Element {name, version, title}`. The new blocks join the catalog as parts. So streaming, local state, receipts, "Could not draw this" and the memory rules apply as they are.
+### D1. The extension works out, the app draws
+A definition is a list of parts with conditions, repeats and formats. `pi-elements` works these out with the data when the card is shown and writes plain A2UI parts. Lists are written out, not left to the app's repeat. So conditions, filters, sorting, dates and amounts can grow in the extension without a build.
 
-Rejected: an interpreter of its own (two of everything), and HTML drawn natively (no end to what it would have to support).
+Rejected: an interpreter in the app (each change to the language needs a build), and HTML drawn natively.
 
-### D2. The card carries its definition; nothing is synced
-When a message ends, the package replaces `[[element:<card>]]` with the surface: the definition at its version, and the data. Before the next request it puts the short name back, so the model pays for neither. An old message therefore draws the same after a change, an undo or an archive, also offline and on another phone. A collection on the phone would need a sync and a rule for versions that are gone.
+### D2. Blocks have a stand-in
+A definition may use every block of D4. For each one the extension has a stand-in made of the parts of today:
 
-### D3. The blocks
+| Block | Stand-in |
+|---|---|
+| `Words` | `Text` as heading, body or caption; struck out becomes "(cancelled)" or the like, from the definition |
+| `Moment` | the time as text, worked out when shown; never "in 3 h", which would soon be wrong |
+| `Box`, `Badge` | `Card`, caption text |
+| `Grid` | rows of equal weights |
+| `Press` with `Show` | `Tabs`, if it chooses one of several parts |
+| `Fold` | a button and a sheet |
+| `Meter`, `TimeTrack`, `Draw` | the text that the definition must give for the screen reader |
+
+So one definition works before and after the build. If a card is over a limit, it is written densely, then without details and with a line that says so, and at last as plain rows of its data.
+
+### D3. The app says what it can draw
+After connecting, the app calls the agent function `elementClient` with its blocks and their versions and limits, over the existing `a2ui.call`. No daemon change is needed for it. The extension keeps the last answer. An app that never called is taken for one with the parts of today. `show` uses a block only if it was named, else its stand-in, and `propose` says which blocks are standing in. A block that nobody knows is refused by name.
+
+A card is finished when it is shown, so an older phone that opens a newer card shows its text rows (D6), and a card made before the build keeps its simpler look.
+
+### D4. The one build: eleven blocks
+Only what must happen on the phone needs a block.
+
 | Block | What it does |
 |---|---|
-| `Words` | a role of `PiType`, a tone, a line limit, struck out |
-| `Moment` | clock, weekday, date, span or time until, in the data's time zone, and it moves with the clock |
-| `Box` | a surface with a tone and a shape |
-| `Grid` | equal columns, which wrap instead of getting narrower than their least width |
-| `Repeat` | a part for each item of a list or of lists within a list; `where`, `sort`, `most`, `empty` |
-| `If` | a part, or another, by a condition |
-| `Press` | a tap that sets or toggles a value of the card; `selected` by a condition |
+| `Words` | every text role and tone, struck out, a line limit |
+| `Moment` | clock, date, span or time until, moving with the clock |
+| `Box` | a surface with a tone, a shape and padding |
+| `Grid` | equal columns that wrap instead of getting too narrow |
+| `Press` | a tap that sets or toggles a value of the card, with a look for "chosen" |
+| `Show` | one part or another by a value of the card or the time |
 | `Fold` | a head and a part that opens in place |
 | `Badge`, `Meter` | a state in words; a share as bar or ring |
-| `TimeTrack` | hours with blocks from data, open-ended or unconfirmed, now, or unknown |
-| `Draw` | line, arc, circle, ellipse and path in a fixed box; numbers bound to data through a piecewise scale |
+| `TimeTrack` | hours with blocks: open-ended, unconfirmed, now, unknown |
+| `Draw` | line, arc, circle, ellipse and path in a fixed box, by role colours |
 
-A condition is data: `{value, is, to}` with `eq, not, in, empty, more, less, before, after`, joined by `all` and `any`. `now` is a value. That covers "the next one": all events, not cancelled, end after now, sorted, first one. A moon is a circle, an arc and an ellipse whose width follows the lit share.
+Lists with checkmarks, comparisons, trackers, timetables, dials, gauges, small graphs, seat or floor plans and calendars can be made of these.
 
-Text, Icon, Image, Row, Column, Divider, Tabs, Button, the inputs and Chart are allowed as they are. Heights never depend on a measurement of children (no `SubcomposeLayout`).
+What would still need a build later: new gestures (drag, swipe, pinch, long press), animation, sound and video, live camera or maps inside an element, a new kind of input, reading something from the phone, and elements outside the chat such as a home screen widget. `Draw` covers a new kind of picture, but not a new kind of touch.
 
-### D4. What is refused, and where
-Two gates with the same rules: the package before anything is stored, and the app before anything is drawn. The app does not trust the package. Both run the same file of cases, `protocol/src/test/resources/elements/cases.json`; the package keeps a copy and its hash.
+### D5. The card carries everything; nothing is synced
+When a message ends, the package replaces `[[element:<card>]]` with the finished surface, and before the next request to the model puts the short name back, as `pi-spaces` does. An old message draws the same after a change, an undo or an archive.
 
-- Only the blocks and parts of D3 inside `Element`. So no `Confirm`, `HandOver`, `SignOff`, `PlanReview`, `Space`, `Canvas`, `MailReview`, no field for secrets, no agent function.
-- A name is new: not a catalog name, whatever its case or spacing.
-- An action is called `element.<name>.<act>`. It arrives as a message like any other and is never an approval.
-- The words of a button are part of the definition, not of the data. Words of consent, payment, sending and signing in are refused there, in English and Chinese. A list of words cannot catch every imitation. What really protects is that approvals are made by the daemon or the tool, outside the conversation, and that no card counts as one.
-- No address in a definition. `Image` follows the rule for all surfaces: only addresses a tool returned, or a tap. No `openUrl`.
-- At most 24 KB and 120 parts, 12 deep, 60 items for each repeat, 400 drawn parts, 40 shapes, 24 blocks on a track; 64 KB of data.
-- Text of a definition that stands word for word (five words or more) in a tool result of this chat is refused: it belongs in the data. This is a safeguard, not a proof. The tool also keeps definition and data in separate arguments.
+### D6. What is refused, and where
+In the extension, before anything is stored and again before a card is written:
 
-A card over a limit, or with a part this app does not know, shows its title and its data as plain rows, and says why.
+- Only the parts and blocks of this design. No approval, hand-over, sign-off, space, canvas or mail card, no field for secrets, no agent function, no `openUrl`.
+- A name is new, whatever its case or spacing. An action is called `element.<name>.<act>`, arrives as a message, and is never an approval.
+- The words of a button belong to the definition. Words of consent, payment, sending and signing in are refused there, in English and Chinese. A list cannot catch every imitation. What protects is that approvals are made by the daemon or the tool, outside the conversation, and that no card counts as one.
+- No address in a definition. A picture's address belongs in the data; the app loads it only if a tool returned it.
+- 24 KB and 120 parts for a definition, 12 deep, 60 items for each repeat, 64 KB of data, and the app's own limits for the finished card.
+- Text of five words or more that stands word for word in a tool result of this chat is refused in a definition: it belongs in the data. A safeguard, not a proof.
 
-### D5. Limits on the whole chat
-`A2uiSessionFold` allows 20 surfaces in a session. The assistant's chat never ends, so elements would use them up. Elements get a budget of their own (100); past it the oldest are drawn as their plain rows.
+A definition cannot run code, because there is nothing that runs one: the extension knows a closed list of operations, each with a limit.
 
-### D6. The tool `element`
+With the build the app has a gate of its own for surfaces whose root is `Element`, checked against the same file of cases, and draws a refused or broken one as title and plain rows. Until then the app's present rules apply: unknown parts and more than 200 are refused, no address is loaded that no tool returned, and a broken card shows "Could not draw this".
+
+### D7. The tool `element`
 `guide`, `list`, `read`, `propose`, `check`, `show`, `revise`, `undo`, `archive`, `restore`, and `style` (`read`, `add`, `change`, `remove`, `undo`).
 
-- `propose` needs name, purpose, inputs, parts and sample data. It answers with every mistake and where it is.
-- `show` takes a name and data, checks the data against the inputs, and gives the short name for the reply. The data is a tool argument and not text of the reply, because long JSON in a reply is often closed wrongly.
-- `revise` takes edits and the owner's words. It makes a version; `undo` makes the one before current again. Nothing is deleted.
-- A name or purpose close to an existing one is answered with that one, and a new element then needs a reason.
-- An unknown block is answered with its name and what comes closest. The assistant can then propose a coding session, which asks the owner as always, and use a space until then.
+- `propose` needs name, purpose, inputs, parts and sample data, and answers with every mistake and its place.
+- `show` checks the data and gives the short name for the reply. The data is an argument, because long JSON in a reply is often closed wrongly.
+- `revise` takes edits and the owner's words and makes a version. `undo` makes the one before current. Nothing is deleted.
+- A name or purpose close to an existing one is answered with that one.
+- A missing block is named, with what comes closest. The assistant can propose a coding session for it, which asks the owner as always, and use a space until then.
 
-### D7. A real picture
-`propose`, `check` and `revise` ask the phone to draw the element off screen with its sample data: narrow and wide, light and dark, large text. The answer is the picture and a list of measured faults (clipped words, targets under 48 dp, missing labels, contrast). It is drawn by the code that will show it.
+### D8. No restart
+Definitions, versions and style are files, read at each use. The list in the prompt is made for each turn. Only a new version of the package itself needs a restart, as with the other packages.
 
-It works while the assistant's chat is open on the phone, as with the location, and goes over a route of its own because `a2ui.call` takes 4 KB. Otherwise the tool says that there is no picture, and does not claim that the look was checked. Only sample data is drawn.
+### D9. A real picture (with the build)
+`propose`, `check` and `revise` ask the phone to draw the element off screen with its sample data, narrow and wide, light and dark, large text, and get the picture and measured faults. It works while the assistant's chat is open on the phone and uses the daemon's way of asking for the location, so it needs a daemon release.
 
-Rejected: an HTML twin on the Mac, which would drift from the real thing; an emulator or Robolectric beside the daemon, which is heavy to keep running.
+Before the build there is no picture. The tool then gives an outline of the card in text, with counts and the limits it is close to, and says that nobody has looked at it.
 
-### D8. What he likes
-`style.json`: at most 20 lines of at most 120 characters, each with the owner's words it comes from. `style add` is refused unless those words stand in a message he wrote in this chat, so taps alone never teach anything. The lines are part of what `guide` says, and `propose` is refused until `guide` was read in this chat.
+### D10. What he likes
+`style.json`: at most 20 lines of 120 characters, each with the owner's words it comes from. `style add` is refused unless those words stand in a message he wrote in this chat, so taps alone teach nothing. `propose` is refused until `guide`, which holds these lines, was read in this chat. A remark about one element makes a version; only a remark meant generally makes a line. The assistant says which of the two it did.
 
-A remark about one element makes a version. Only a remark that is meant generally makes a line. The assistant says in the reply which of the two it did.
+Before the build he reads, corrects and undoes both in words, and the assistant shows them as a list. With the build, a version line with Undo stands under a changed card, and the card menu gets "About this element".
 
-### D9. Where he sees it
-Under a card that is newer than the last one of its kind stands "Week agenda, version 2" with Undo. The card menu gets "About this element": the versions with "Use this", and the lines with edit, remove and undo. The sheet uses agent functions, so nothing starts a turn. A change made there is told to the assistant with the next message.
-
-### D10. In the prompt
-One line for each element, name and purpose, at most 30 and 2 KB; the rest through `list`. Blocks and their properties are only in `guide`.
-
-### D11. Files
-`<agentDir>/elements/<name>/`: `element.json` (current version, purpose, archived), `v<n>.json`, `log.jsonl`; beside them `style.json` with its log, and `cards/<id>.json` for what was shown. Written under a lock and replaced as a whole, as in `pi-spaces`.
+### D11. In the prompt and on disk
+One line for each element, at most 30 and 2 KB; the rest through `list` and `guide`.
+`<agentDir>/elements/<name>/`: `element.json`, `v<n>.json`, `log.jsonl`; beside them `style.json` with its log, `client.json`, and `cards/<id>.json`. Written under a lock and replaced as a whole.
 
 ### D12. The split
-| pi-android (this branch) | pi-studio-extensions (a session of its own) |
-|---|---|
-| Blocks, frame, guard, fallback, preview, sheet | Tool, checks, storage, versions, style, prompt |
-| `cases.json` and the definition of WeekAgenda as test data | Copies of both, compared by hash |
+| Step | Repository | Needs from the owner |
+|---|---|---|
+| 1. Package, WeekAgenda, style, stand-ins | pi-studio-extensions, in a session of its own | a yes to load it |
+| 2. Blocks, `elementClient`, gate, fallback, picture, sheet | pi-android, this branch | a yes to one app build and one daemon release |
 
-The plan stays here. Contract first, then the app side, which can be tested without the package, then the package, then both together.
+The plan stays here. The contract (blocks, properties, cases) is `protocol/src/test/resources/elements/`; the package has a copy and compares its hash. Step 1 does not wait for step 2.
 
-## Component inventory
+## Component inventory (step 2)
 
 | Element | Existing part |
 |---|---|
 | Card | `GenBlockCard` |
 | Words, badge, tap | `PiType`, `StateChip`, `piClickable` |
 | Fold | the head of `FamilyWeek`'s rows, moved to `ui/components` |
-| Sheet, rows, menu | `PiSheet`, `PiCardGroup`, `PiMenu`, `PiTextAction` |
-| Edit a line | `PiTextField` |
+| Sheet, rows, menu, edit | `PiSheet`, `PiCardGroup`, `PiMenu`, `PiTextAction`, `PiTextField` |
 | Time track | none fits: `PiDayStrip` is upright and for one event. New `PiTimeTrack` in `PiFigures.kt` |
 | Meter, drawing, grid | new `PiShare`, `PiDrawing`, `PiEvenGrid` in `ui/components` |
 
 ## Risks
 
-- **The blocks are too poor.** WeekAgenda is written as a definition before the package exists. What it cannot say changes the blocks first.
-- **Recomposition of many conditions.** Each is read as derived state; `now` ticks once a minute and only on cards that use it. Measured with six agendas in a chat.
-- **Two checkers drift.** One file of cases, compared by hash in both test suites.
-- **Size of the assistant's chat.** Each card carries up to 24 KB of definition. The first page of messages is limited by its characters, so it may hold fewer messages. Measured before the release.
+- **Tabs are lower than 48 dp in today's app.** Lines uses buttons of 48 dp instead. Step 2 does not change the shared control without the owner.
+- **The first version is plainer than the board.** Its picture is on the board, so that the owner decides knowing it.
+- **The extension's idea of the limits drifts from the app's.** The app names its limits in `elementClient`; the ones of today are in the contract.
+- **Size of the assistant's chat.** A finished week took 7 to 15 KB. A page of messages is limited by its characters. Measured in step 1.

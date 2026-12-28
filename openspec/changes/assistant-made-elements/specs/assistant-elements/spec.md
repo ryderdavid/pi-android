@@ -3,6 +3,10 @@
 ### Requirement: Elements without a release
 The assistant SHALL be able to define a native card from the building blocks of the installed app, show it in the same chat, and use it again later, without a new version of the app.
 
+#### Scenario: No build and no restart
+- **WHEN** an element is made, changed or undone while the assistant runs
+- **THEN** the next card uses it, with the same app and without a restart
+
 #### Scenario: First use
 - **WHEN** the assistant defines an element that passes the checks and shows it with data
 - **THEN** the card is drawn natively in the chat and the element is in the collection
@@ -11,16 +15,24 @@ The assistant SHALL be able to define a native card from the building blocks of 
 - **WHEN** the assistant shows WeekAgenda with seven days of which two were not read
 - **THEN** the next event stands on top, a tap on a day shows only that day, a tap on an event opens it, and the two days are marked as not read and never as free
 
+#### Scenario: An app without a block
+- **WHEN** an element uses a known block that the installed app has not named
+- **THEN** the card is made with that block's stand-in, and the assistant is told so
+
+#### Scenario: A busy week
+- **WHEN** a finished card would be larger than the installed app can draw
+- **THEN** it is written more densely, and content that is left out is said to be left out
+
 #### Scenario: A missing block
-- **WHEN** a definition uses a block that the app does not have
+- **WHEN** a definition uses a block that nobody knows
 - **THEN** nothing is stored and the answer names the missing block
 
 ### Requirement: A definition is data within limits
-A definition MUST NOT run code, reach the network or read anything but the data of its card. Its size, depth and repetition MUST be limited. The package and the app MUST each enforce this.
+A definition MUST NOT run code, reach the network or read anything but the data of its card. Its size, depth and repetition MUST be limited. The extension MUST enforce this, and so MUST an app that has the element blocks.
 
 #### Scenario: Refused definitions
 - **WHEN** a definition contains a script, an address, an agent function, a built-in name, a field for a secret, a built-in approval card or more parts than allowed
-- **THEN** the package does not store it, and the app does not draw it if it arrives anyway
+- **THEN** the extension does not store it, and an app with the element blocks does not draw it if it arrives anyway
 
 #### Scenario: Words from outside
 - **WHEN** a text in a definition stands word for word in a result of a mail or web tool
@@ -37,7 +49,7 @@ An action of an element SHALL reach the assistant as a message and MUST NOT coun
 A card that cannot be drawn SHALL show its title and its data as plain rows and MUST NOT leave a gap or stop the chat.
 
 #### Scenario: Broken element
-- **WHEN** a card has a broken definition or one that is too large
+- **WHEN** the extension cannot finish a card, or an app with the element blocks gets a broken one
 - **THEN** its data is readable in its place and the rest of the chat works
 
 ### Requirement: Versions
@@ -63,10 +75,10 @@ What the owner says about cards in general SHALL be kept as short lines with his
 - **THEN** the assistant was given that line before it could define the element
 
 ### Requirement: The assistant can look first
-The assistant SHALL be able to get a picture of an element with its sample data, drawn by the owner's app, before showing it.
+With an app that has the element blocks, the assistant SHALL be able to get a picture of an element with its sample data, drawn by that app, before showing it. Without a picture the tool MUST NOT say that the look was checked.
 
 #### Scenario: No phone
-- **WHEN** the assistant's chat is not open on the phone
+- **WHEN** the assistant's chat is not open on the phone, or the app cannot send a picture
 - **THEN** the tool says that there is no picture and gives only the checks that need none
 
 ### Requirement: Usable by everyone, on every screen

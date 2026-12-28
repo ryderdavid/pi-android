@@ -25,8 +25,13 @@
   ],
   "screens": [
     {
+      "id": "installed",
+      "title": "Without a build: drawn by the app you have",
+      "device": "fold-cover"
+    },
+    {
       "id": "week",
-      "title": "The week in the chat",
+      "title": "With the one build: the week in the chat",
       "device": "fold-cover"
     },
     {

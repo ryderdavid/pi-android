@@ -93,6 +93,7 @@ const learned = dir => `<main class="scr">${top}<div class="feed">${K(card[dir].
 for (const dir of ['strip', 'lines']) {
   const w = (n, h) => writeFileSync(`${dir}/${n}.html`, h + '\n'), c = card[dir]
   writeFileSync(`${dir}/theme.css`, base + css)
+  w('installed', chat(`<div class="me">What does my week look like?</div><p class="prose">Two things today. The weekend is still missing.</p><img data-id="photo" alt="The card drawn by the code of today’s app" src="../assets/installed-${dir}.png" style="width:100%;flex:none">${more}`))
   w('week', chat(`<div class="me">What does my week look like?</div><p class="prose">Two things today. The weekend is still missing.</p>${K(c.week, 'as-' + dir)}${more}`))
   w('day', chat(`<p class="prose">Two things today. The weekend is still missing.</p>${K(c.day, 'as-' + dir)}${more}`, 'dark'))
   w('feedback', chat(`<div class="me">Make the days smaller</div><p class="prose">Smaller now. The card further up stays as it was.</p>${K(c.small, 'small as-' + dir)}<div class="ch" data-id="changed"><span>Week agenda, version 2</span><button class="tb" data-id="undo">Undo</button><button aria-label="Card options" style="width:48px;height:48px;display:grid;place-items:center">${dots}</button></div>`))
