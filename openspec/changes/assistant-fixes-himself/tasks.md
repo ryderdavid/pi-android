@@ -24,6 +24,6 @@
 
 ## 5. Together
 
-- [x] 5.1 All five results of the request on the emulator, with the real packages and a scripted model (`AgentCardsLiveTest`, `AssistantSessionLiveTest`). Not tried: the new rule of the second check against a real model
-- [ ] 5.2 His instructions name the new tools
-- [ ] 5.3 Release with the owner's yes: daemon, app, packages; sign-off
+- [x] 5.1 All five results of the request on the emulator, with the real packages and a scripted model (`AgentCardsLiveTest`, `AssistantSessionLiveTest`). The new rule of the second check held three times out of three against the real model
+- [x] 5.2 His instructions name the new tools
+- [ ] 5.3 Release with the owner's yes: daemon, app, packages; sign-off. Released on 27 December 2026 as build 105 and roll83; the sign-off is open
