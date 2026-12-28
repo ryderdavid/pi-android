@@ -224,7 +224,8 @@ class SpaceInChatTest {
         val after = at("document.getElementById('new')")
         assertTrue("the field stays in sight while the list grows: $after", after.bottom < screen * 0.62 && after.top > 0)
         assertEquals("one load, and no page was replaced", 1, main { app.version })
-        assertTrue("no turn is started", calls.all { it.first.startsWith("space") })
+        assertTrue("no turn is started", calls.all { it.first.startsWith("space") || it.first == "elementClient" })
+        assertTrue("the Mac is told which blocks are drawn", calls.first { it.first == "elementClient" }.second["blocks"]!!.jsonObject.containsKey("TimeTrack"))
     }
 
     @Test fun thereAndBackWithAHalfWord() {

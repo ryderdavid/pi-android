@@ -122,7 +122,7 @@ private fun minute(): Instant = (LocalMinute.current ?: remember { mutableStateO
 
 private fun A2uiComponentScope.flag(name: String) = (property(name) as? JsonPrimitive)?.contentOrNull == "true"
 private fun A2uiComponentScope.whole(name: String) = (property(name) as? JsonPrimitive)?.intOrNull
-private fun A2uiComponentScope.number(value: JsonElement?): Double? = value?.let { dynamicString(it) }?.toDoubleOrNull()?.takeIf { it.isFinite() }
+private fun A2uiComponentScope.number(value: JsonElement?): Double? = (value as? JsonPrimitive ?: value?.let { JsonPrimitive(dynamicString(it)) })?.contentOrNull?.toDoubleOrNull()?.takeIf { it.isFinite() }
 
 @Composable
 private fun tone(name: String?, rest: Color): Color {
@@ -270,13 +270,13 @@ private fun Fold(scope: A2uiComponentScope, modifier: Modifier) {
     Column(modifier.fillMaxWidth().clip(PiShapes.cardInner).then(if (fill == null) Modifier else Modifier.background(fill))) {
         On(fill) {
             Row(
-                Modifier.fillMaxWidth().piClickable(role = Role.Button, onClickLabel = label, haptic = PiHaptic.Tick) { open = !open }.semantics { stateDescription = state }.heightIn(min = 48.dp),
+                Modifier.fillMaxWidth().piClickable(role = Role.Button, onClickLabel = label, haptic = PiHaptic.Tick) { open = !open }.semantics { stateDescription = state }.heightIn(min = 48.dp).padding(vertical = PiSpacing.small),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
             ) {
                 scope.RenderChild(head, Modifier.weight(1f))
                 Icon(if (open) PiIcons.ExpandLess else PiIcons.ExpandMore, null, Modifier.padding(end = PiSpacing.tiny).size(18.dp), tint = PiTheme.palette.muted)
             }
-            if (open && body != null) Box(Modifier.fillMaxWidth().padding(start = PiSpacing.cardPadding, end = PiSpacing.cardPadding, top = PiSpacing.tiny, bottom = PiSpacing.cardPadding)) { scope.RenderChild(body, Modifier.fillMaxWidth()) }
+            if (open && body != null) Box(Modifier.fillMaxWidth().padding(start = PiSpacing.cardPadding, end = PiSpacing.cardPadding, top = PiSpacing.inline, bottom = PiSpacing.cardPadding)) { scope.RenderChild(body, Modifier.fillMaxWidth()) }
         }
     }
 }
@@ -321,7 +321,7 @@ private fun Drawing(scope: A2uiComponentScope, modifier: Modifier) {
     val p = PiTheme.palette
     val line = MaterialTheme.colorScheme.outlineVariant; val track = piTrackColor()
     fun ink(name: String?): Color? = when (name) { "text" -> p.text; "muted" -> p.muted; "accent" -> p.accent; "success" -> p.success; "warning" -> p.warning; "error" -> p.error; "line" -> line; "track" -> track; else -> null }
-    Canvas(modifier.width(wide.dp).height(tall.dp).semantics { contentDescription = label }) {
+    Canvas(modifier.width(wide.dp).height(tall.dp).then(if (label.isBlank()) Modifier else Modifier.semantics { contentDescription = label })) {
         val fit = minOf(size.width / wide.dp.toPx(), size.height / tall.dp.toPx())
         // One unit of a shape is one dp, or less where there is no room.
         scale(density * fit, Offset.Zero) {

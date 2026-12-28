@@ -117,17 +117,17 @@ object PiChatCatalog {
         // The assistant's own cards and their blocks (openspec assistant-made-elements). Written by pi-elements; drawn only
         // inside an Element that A2uiElements accepts. The app names them with elementClient.
         Spec("Element", 160, children = mapOf("child" to ChildKind.Single), functions = listOf("elementClient"), phase = 8),
-        Spec("Words", 20, phase = 8),
-        Spec("Moment", 20, phase = 8),
+        Spec("Words", 40, phase = 8),
+        Spec("Moment", 40, phase = 8),
         Spec("Box", 48, children = mapOf("child" to ChildKind.Single), phase = 8),
         Spec("Grid", 48, children = mapOf("children" to ChildKind.List), phase = 8),
         Spec("Press", 48, children = mapOf("child" to ChildKind.Single), phase = 8),
-        Spec("Show", 20, children = mapOf("then" to ChildKind.Single, "else" to ChildKind.Single), phase = 8),
+        Spec("Show", 40, children = mapOf("then" to ChildKind.Single, "else" to ChildKind.Single), phase = 8),
         Spec("Fold", 48, children = mapOf("head" to ChildKind.Single, "body" to ChildKind.Single), phase = 8),
-        Spec("Badge", 24, phase = 8),
-        Spec("Meter", 12, phase = 8),
-        Spec("TimeTrack", 28, phase = 8),
-        Spec("Draw", 20, phase = 8),
+        Spec("Badge", 40, phase = 8),
+        Spec("Meter", 40, phase = 8),
+        Spec("TimeTrack", 40, phase = 8),
+        Spec("Draw", 40, phase = 8),
     )
 
     private val byName: Map<String, Spec> = CUSTOM.associateBy { it.name }

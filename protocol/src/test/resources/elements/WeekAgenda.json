@@ -1,0 +1,759 @@
+{
+ "name": "WeekAgenda",
+ "purpose": "A week from the calendar at a glance: the next event on top, then one line for each of seven days. Open shows a day.",
+ "title": "Your week",
+ "icon": "calendar",
+ "inputs": {
+  "zone": "zone only if it is not the time zone of his Mac, which is used without it",
+  "from": "*date the first of the seven days",
+  "read": [
+   "*date a day whose calendars were all read. A day that is not here is shown as not read, never as free"
+  ],
+  "events": [
+   {
+    "title": "*text",
+    "start": "*time with its offset; a date alone is an event of the whole day",
+    "end": "time when it is over; for an event of the whole day its last day",
+    "state": "one:unconfirmed|cancelled",
+    "place": "text",
+    "note": "text"
+   }
+  ],
+  "notes": [
+   {
+    "icon": "text one of the icons, such as home",
+    "text": "*text what holds for several days, such as a visit"
+   }
+  ]
+ },
+ "work": [
+  {
+   "name": "next",
+   "first": "events",
+   "as": "event",
+   "sort": "event.start",
+   "where": {
+    "all": [
+     {
+      "path": "event.state",
+      "not": "cancelled"
+     },
+     {
+      "after": [
+       "event.start",
+       "now"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "days",
+   "days": 7,
+   "from": "from",
+   "as": "day",
+   "add": [
+    {
+     "name": "events",
+     "list": "events",
+     "as": "event",
+     "sort": "event.start",
+     "where": {
+      "on": [
+       "event",
+       "day.date"
+      ]
+     },
+     "add": [
+      {
+       "name": "mark",
+       "pick": [
+        {
+         "if": {
+          "path": "event.state",
+          "is": "cancelled"
+         },
+         "text": " (cancelled)"
+        },
+        {
+         "if": {
+          "path": "event.state",
+          "is": "unconfirmed"
+         },
+         "text": "?"
+        },
+        {
+         "text": ""
+        }
+       ]
+      },
+      {
+       "name": "sure",
+       "pick": [
+        {
+         "if": {
+          "path": "event.state",
+          "is": "unconfirmed"
+         },
+         "text": " (not confirmed)"
+        },
+        {
+         "text": ""
+        }
+       ]
+      },
+      {
+       "name": "gap",
+       "pick": [
+        {
+         "if": {
+          "all": [
+           {
+            "has": "event.place"
+           },
+           {
+            "has": "event.note"
+           }
+          ]
+         },
+         "text": " \u00b7 "
+        },
+        {
+         "text": ""
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "on",
+     "list": "day.events",
+     "as": "event",
+     "where": {
+      "path": "event.state",
+      "not": "cancelled"
+     }
+    },
+    {
+     "name": "off",
+     "list": "day.events",
+     "as": "event",
+     "where": {
+      "path": "event.state",
+      "is": "cancelled"
+     }
+    },
+    {
+     "name": "line",
+     "join": "day.on",
+     "as": "event",
+     "text": "{{event.title}}{{event.mark}}",
+     "by": " \u00b7 ",
+     "most": 3
+    },
+    {
+     "name": "unread",
+     "pick": [
+      {
+       "if": {
+        "path": "day.date",
+        "in": "read"
+       },
+       "text": ""
+      },
+      {
+       "text": "yes"
+      }
+     ]
+    },
+    {
+     "name": "nothing",
+     "pick": [
+      {
+       "if": {
+        "has": "day.unread"
+       },
+       "text": "Not read yet"
+      },
+      {
+       "text": "Nothing planned"
+      }
+     ]
+    },
+    {
+     "name": "rest",
+     "pick": [
+      {
+       "if": {
+        "has": "day.unread"
+       },
+       "text": " \u00b7 not all read yet"
+      },
+      {
+       "text": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "gaps",
+   "count": "days",
+   "as": "day",
+   "where": {
+    "all": [
+     {
+      "has": "day.unread"
+     },
+     {
+      "no": {
+       "before": [
+        "day.date",
+        "now"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "gapsBefore",
+   "count": "days",
+   "as": "day",
+   "where": {
+    "all": [
+     {
+      "has": "day.unread"
+     },
+     {
+      "no": {
+       "before": [
+        "day.date",
+        "now"
+       ]
+      }
+     },
+     {
+      "no": {
+       "after": [
+        "day.date",
+        "next.start"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "label",
+   "pick": [
+    {
+     "if": {
+      "path": "gapsBefore",
+      "not": 0
+     },
+     "text": "Next that is known"
+    },
+    {
+     "text": "Next"
+    }
+   ]
+  },
+  {
+   "name": "unsure",
+   "pick": [
+    {
+     "if": {
+      "path": "next.state",
+      "is": "unconfirmed"
+     },
+     "text": ", not confirmed"
+    },
+    {
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "none",
+   "pick": [
+    {
+     "if": {
+      "path": "gaps",
+      "not": 0
+     },
+     "text": "Nothing else is known, but {{gaps | count day days}} of this week not read yet"
+    },
+    {
+     "text": "Nothing else is planned this week"
+    }
+   ]
+  }
+ ],
+ "parts": {
+  "component": "Column",
+  "children": [
+   {
+    "component": "Row",
+    "if": {
+     "has": "next"
+    },
+    "children": [
+     {
+      "component": "Words",
+      "text": "{{label}}",
+      "role": "caption",
+      "tone": "accent"
+     },
+     {
+      "component": "Moment",
+      "at": "{{next.start}}",
+      "show": "until",
+      "role": "caption",
+      "tone": "accent",
+      "instead": ""
+     }
+    ]
+   },
+   {
+    "component": "Words",
+    "text": "{{next.title}}",
+    "role": "title",
+    "if": {
+     "has": "next"
+    }
+   },
+   {
+    "component": "Words",
+    "text": "{{next.start | near}}, {{next | span}}{{unsure}}",
+    "role": "caption",
+    "if": {
+     "has": "next"
+    }
+   },
+   {
+    "component": "Words",
+    "text": "{{none}}",
+    "role": "caption",
+    "if": {
+     "none": "next"
+    }
+   },
+   {
+    "component": "Row",
+    "each": "notes",
+    "as": "note",
+    "children": [
+     {
+      "component": "Icon",
+      "name": "{{note.icon | or info}}"
+     },
+     {
+      "component": "Words",
+      "text": "{{note.text}}",
+      "role": "caption",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "component": "Column",
+    "each": "days",
+    "as": "day",
+    "children": [
+     {
+      "component": "Divider"
+     },
+     {
+      "component": "Row",
+      "if": {
+       "none": "day.events"
+      },
+      "children": [
+       {
+        "component": "Column",
+        "id": "freeDay",
+        "align": "center",
+        "weight": 0.16,
+        "children": [
+         {
+          "component": "Words",
+          "text": "{{day.date | weekday}}",
+          "role": "caption"
+         },
+         {
+          "component": "Words",
+          "text": "{{day.date | day}}",
+          "role": "heading"
+         }
+        ]
+       },
+       {
+        "component": "Column",
+        "weight": 1,
+        "children": [
+         {
+          "component": "TimeTrack",
+          "id": "freeTrack",
+          "from": 6,
+          "to": 22,
+          "day": "{{day.date}}",
+          "now": true,
+          "label": "Times on {{day.date | date long}}",
+          "instead": "",
+          "blocks": [
+           {
+            "each": "day.on",
+            "as": "event",
+            "if": {
+             "all": [
+              {
+               "has": "event.end"
+              },
+              {
+               "path": "event.state",
+               "not": "unconfirmed"
+              }
+             ]
+            },
+            "start": "{{event.start}}",
+            "label": "{{event.title}}",
+            "state": "sure",
+            "end": "{{event.end}}"
+           },
+           {
+            "each": "day.on",
+            "as": "event",
+            "if": {
+             "all": [
+              {
+               "has": "event.end"
+              },
+              {
+               "path": "event.state",
+               "is": "unconfirmed"
+              }
+             ]
+            },
+            "start": "{{event.start}}",
+            "label": "{{event.title}}",
+            "state": "unsure",
+            "end": "{{event.end}}"
+           },
+           {
+            "each": "day.on",
+            "as": "event",
+            "if": {
+             "all": [
+              {
+               "none": "event.end"
+              },
+              {
+               "path": "event.state",
+               "not": "unconfirmed"
+              }
+             ]
+            },
+            "start": "{{event.start}}",
+            "label": "{{event.title}}",
+            "state": "sure"
+           },
+           {
+            "each": "day.on",
+            "as": "event",
+            "if": {
+             "all": [
+              {
+               "none": "event.end"
+              },
+              {
+               "path": "event.state",
+               "is": "unconfirmed"
+              }
+             ]
+            },
+            "start": "{{event.start}}",
+            "label": "{{event.title}}",
+            "state": "unsure"
+           }
+          ],
+          "if": {
+           "none": "day.unread"
+          }
+         },
+         {
+          "component": "TimeTrack",
+          "id": "unreadTrack",
+          "from": 6,
+          "to": 22,
+          "day": "{{day.date}}",
+          "now": true,
+          "label": "Times on {{day.date | date long}}",
+          "instead": "",
+          "blocks": [],
+          "unknown": true,
+          "if": {
+           "has": "day.unread"
+          }
+         },
+         {
+          "component": "Words",
+          "text": "{{day.nothing}}",
+          "role": "caption"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "component": "Fold",
+      "if": {
+       "has": "day.events"
+      },
+      "label": "{{day.date | date long}}",
+      "head": {
+       "component": "Row",
+       "children": [
+        {
+         "component": "Column",
+         "id": "busyDay",
+         "align": "center",
+         "weight": 0.16,
+         "children": [
+          {
+           "component": "Words",
+           "text": "{{day.date | weekday}}",
+           "role": "caption"
+          },
+          {
+           "component": "Words",
+           "text": "{{day.date | day}}",
+           "role": "heading"
+          }
+         ]
+        },
+        {
+         "component": "Column",
+         "weight": 1,
+         "children": [
+          {
+           "component": "TimeTrack",
+           "id": "track",
+           "from": 6,
+           "to": 22,
+           "day": "{{day.date}}",
+           "now": true,
+           "label": "Times on {{day.date | date long}}",
+           "instead": "",
+           "blocks": [
+            {
+             "each": "day.on",
+             "as": "event",
+             "if": {
+              "all": [
+               {
+                "has": "event.end"
+               },
+               {
+                "path": "event.state",
+                "not": "unconfirmed"
+               }
+              ]
+             },
+             "start": "{{event.start}}",
+             "label": "{{event.title}}",
+             "state": "sure",
+             "end": "{{event.end}}"
+            },
+            {
+             "each": "day.on",
+             "as": "event",
+             "if": {
+              "all": [
+               {
+                "has": "event.end"
+               },
+               {
+                "path": "event.state",
+                "is": "unconfirmed"
+               }
+              ]
+             },
+             "start": "{{event.start}}",
+             "label": "{{event.title}}",
+             "state": "unsure",
+             "end": "{{event.end}}"
+            },
+            {
+             "each": "day.on",
+             "as": "event",
+             "if": {
+              "all": [
+               {
+                "none": "event.end"
+               },
+               {
+                "path": "event.state",
+                "not": "unconfirmed"
+               }
+              ]
+             },
+             "start": "{{event.start}}",
+             "label": "{{event.title}}",
+             "state": "sure"
+            },
+            {
+             "each": "day.on",
+             "as": "event",
+             "if": {
+              "all": [
+               {
+                "none": "event.end"
+               },
+               {
+                "path": "event.state",
+                "is": "unconfirmed"
+               }
+              ]
+             },
+             "start": "{{event.start}}",
+             "label": "{{event.title}}",
+             "state": "unsure"
+            }
+           ]
+          },
+          {
+           "component": "Words",
+           "text": "{{day.line}}{{day.rest}}",
+           "if": {
+            "has": "day.on"
+           }
+          },
+          {
+           "component": "Words",
+           "text": "{{event.title}}",
+           "each": "day.off",
+           "as": "event",
+           "strike": true,
+           "instead": "{{event.title}} (cancelled)"
+          }
+         ]
+        }
+       ]
+      },
+      "body": {
+       "component": "Column",
+       "children": [
+        {
+         "component": "Row",
+         "align": "start",
+         "each": "day.events",
+         "as": "event",
+         "children": [
+          {
+           "component": "Words",
+           "text": "{{event | span day.date | capital}}",
+           "role": "heading",
+           "weight": 0.42
+          },
+          {
+           "component": "Column",
+           "weight": 0.58,
+           "children": [
+            {
+             "component": "Words",
+             "text": "{{event.title}}",
+             "strike": {
+              "path": "event.state",
+              "is": "cancelled"
+             },
+             "instead": "{{event.title}}{{event.mark}}"
+            },
+            {
+             "component": "Badge",
+             "tone": "warning",
+             "text": "Not confirmed",
+             "if": {
+              "path": "event.state",
+              "is": "unconfirmed"
+             }
+            },
+            {
+             "component": "Words",
+             "text": "{{event.place}}{{event.gap}}{{event.note}}",
+             "role": "caption",
+             "spare": 1
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "component": "Words",
+         "text": "Not all calendars of this day were read yet, so there may be more.",
+         "role": "caption",
+         "if": {
+          "has": "day.unread"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "sample": {
+  "zone": "America/Denver",
+  "from": "2027-01-04",
+  "read": [
+   "2027-01-04",
+   "2027-01-05",
+   "2027-01-06",
+   "2027-01-07",
+   "2027-01-08"
+  ],
+  "events": [
+   {
+    "title": "Plumber",
+    "start": "2027-01-04T09:00-07:00",
+    "end": "2027-01-04T10:00-07:00"
+   },
+   {
+    "title": "Dentist",
+    "start": "2027-01-05T14:30-07:00",
+    "end": "2027-01-05T15:15-07:00",
+    "place": "Second floor",
+    "note": "Bring the insurance card"
+   },
+   {
+    "title": "Parent evening",
+    "start": "2027-01-05T18:30-07:00",
+    "state": "unconfirmed",
+    "place": "School library"
+   },
+   {
+    "title": "Lunch with Priya",
+    "start": "2027-01-07T12:30-07:00",
+    "end": "2027-01-07T13:30-07:00"
+   },
+   {
+    "title": "Piano lesson",
+    "start": "2027-01-07T16:00-07:00",
+    "end": "2027-01-07T17:00-07:00",
+    "state": "cancelled"
+   },
+   {
+    "title": "Pick up the repaired bike and the spare key from the shop",
+    "start": "2027-01-08T17:00-07:00",
+    "note": "They close at 5:30 PM"
+   }
+  ],
+  "notes": [
+   {
+    "icon": "home",
+    "text": "Grandma visits, until Friday"
+   }
+  ]
+ }
+}
