@@ -1,11 +1,9 @@
 package app.pi.ui.a2ui
 
 import android.os.SystemClock
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +39,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -63,15 +60,15 @@ import app.pi.ui.components.ConfigurePiDialogWindow
 import app.pi.ui.components.OverlayOpened
 import app.pi.ui.components.PiComposerField
 import app.pi.ui.components.PiComposerSendButton
-import app.pi.ui.components.PiComposerShell
+import app.pi.ui.components.PiFoldingComposer
 import app.pi.ui.components.PiGlassBody
 import app.pi.ui.components.PiGlassButton
 import app.pi.ui.components.PiGlassGround
 import app.pi.ui.components.PiGlassPace
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcon
-import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiIconSize
+import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiSpinner
 import app.pi.ui.components.PiTextAction
 import app.pi.ui.components.PiType
@@ -217,27 +214,22 @@ private fun SpaceScreen(app: A2uiSpaceApp, apps: A2uiSpaceApps, open: A2uiSpaceA
             }
             val note = asked?.let { SpaceNote.of(it, began, busy, talk.last) }
             if (note != null) NoteOverPage(note, talk.name, glass, onChat = close) { asked = null }
-            AnimatedContent(
-                compact, Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomEnd, label = "space-box",
-                transitionSpec = { fadeIn(PiMotion.tweenQuick()) togetherWith fadeOut(PiMotion.tweenQuick()) },
-            ) { mini ->
-                val hint = tr("让${talk.name}改这个", "Ask ${talk.name} to change this")
-                if (mini) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                    PiGlassButton(glass, Lucide.MessageCircle, hint, { small = false; writing = true }, Modifier.testTag("space-ask"), size = 56.dp)
-                } else {
-                    // Opened from the button: he wants to write.
-                    LaunchedEffect(Unit) { if (writing) field.requestFocus() }
-                    PiComposerShell(focused = writing, busy = false, Modifier.onSizeChanged { if (apps.draft.isEmpty()) boxHeight = it.height }, glass = glass) {
-                        PiComposerField(apps.draft, { apps.draft = it }, hint, Modifier.focusRequester(field).testTag("space-box").semantics { contentDescription = hint }, maxLines = 5, onFocus = { writing = it }) {
-                            if (writing || apps.draft.isNotBlank()) PiComposerSendButton(ready = apps.draft.isNotBlank() && talk.ready, label = tr("发送", "Send"), onSend = {
-                                asked = talk.last?.key.orEmpty()
-                                began = false
-                                talk.say(spaceMessage(apps.draft, open.title, open.space))
-                                apps.draft = ""
-                                focus.clearFocus()
-                            }, modifier = Modifier.testTag("space-send"))
-                        }
-                    }
+            val hint = tr("让${talk.name}改这个", "Ask ${talk.name} to change this")
+            // Opened from the button: he wants to write.
+            var wanted by remember { mutableIntStateOf(0) }
+            LaunchedEffect(wanted) { if (wanted > 0) field.requestFocus() }
+            PiFoldingComposer(
+                compact, writing, glass, Lucide.MessageCircle, hint, { small = false; writing = true; wanted++ }, Modifier.testTag(if (compact) "space-ask" else "space-shell"),
+                onHeight = { if (apps.draft.isEmpty() && boxHeight != it) boxHeight = it },
+            ) {
+                PiComposerField(apps.draft, { apps.draft = it }, hint, Modifier.focusRequester(field).testTag("space-box").semantics { contentDescription = hint }, maxLines = 5, enabled = !compact, onFocus = { writing = it }) {
+                    if (writing || apps.draft.isNotBlank()) PiComposerSendButton(ready = apps.draft.isNotBlank() && talk.ready, label = tr("发送", "Send"), onSend = {
+                        asked = talk.last?.key.orEmpty()
+                        began = false
+                        talk.say(spaceMessage(apps.draft, open.title, open.space))
+                        apps.draft = ""
+                        focus.clearFocus()
+                    }, modifier = Modifier.testTag("space-send"))
                 }
             }
         }

@@ -15,6 +15,14 @@ On its own screen a space SHALL fill the whole display, with no bar above or bel
 - **WHEN** the page is dark and the app is light
 - **THEN** the controls and the status bar are readable on the page
 
+#### Scenario: Between box and button
+- **WHEN** the message box becomes the button or the button becomes the box
+- **THEN** one surface changes its size on a short way between both, and a change of direction halfway continues from there
+
+#### Scenario: Tapping the button
+- **WHEN** the owner taps the small button
+- **THEN** the box opens with the keyboard, ready to write
+
 ### Requirement: The agent can be asked from the page
 The screen SHALL send a message to the space's own chat without leaving the page, and SHALL name the space in it. The page MUST show what the agent changed.
 

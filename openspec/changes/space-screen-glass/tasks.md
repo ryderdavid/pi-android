@@ -5,4 +5,5 @@
 - [x] 1.5 The glass gives up its blur by itself when frames are slow (D7).
 - [ ] 1.3 Frame times with and without blur on a real phone. Open: the test phone was locked.
 - [x] 1.4 Compare with the board and with the assistant's message box, light and dark, large text. Run `node tools/check-ui-consistency.mjs`, the static guards and all unit tests.
+- [x] 1.6 The box changes shape into the button and back (D8). Verify with an instrumented test of both ways, of a turn halfway and of the keyboard, and with pictures of the way.
 - [ ] 2.1 Rollout after the owner's yes.

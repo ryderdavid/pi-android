@@ -3,14 +3,9 @@ package app.pi.ui.a2ui
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.SystemClock
-import androidx.test.ext.junit.rules.ActivityScenarioRule
-import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.runtime.Composable
-import androidx.activity.compose.setContent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,17 +20,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.pi.protocol.AssistantText
@@ -46,6 +46,7 @@ import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -326,6 +327,44 @@ class SpaceInChatTest {
         press("Hide this"); until("hidden") { seen { "Added milk" in (it.text ?: "") }.isEmpty() }
         assertTrue("still on the page", full)
         connected.value = false; tap("document.getElementById('i2')"); until("it says that it waits") { seen { "One change waits" in (it.text ?: "") }.isNotEmpty() }; painted("waiting"); shot("glass-waits")
+    }
+
+    /** openspec space-screen-glass D8. Android's own setting makes the way ten times as long, so that it can be looked at. */
+    @Test fun theBoxFoldsIntoTheButtonAndBack() {
+        show("t0", fence(1), *texts(4)); ready()
+        shell("settings put global animator_duration_scale 10")
+        try {
+            openFull(); Thread.sleep(2500)
+            fun bounds() = seen { "Ask Alex" in (it.contentDescription ?: "") }.firstOrNull()?.let { n -> Rect().also(n::getBoundsInScreen) } ?: Rect()
+            fun width() = bounds().width()
+            // The app has a scale of its own, so the size is not compared in dp.
+            fun isRound() = bounds().let { it.width() > 0 && abs(it.width() - it.height()) <= 3 }
+            val dir = File(instrumentation.targetContext.filesDir, "spaces").apply { mkdirs() }
+            val line = bounds().centerY()
+            /** How wide the glass is on the picture: below the end of the page there is nothing else on this line. */
+            fun drawn(name: String): Int {
+                val p = instrumentation.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+                File(dir, "$name.png").outputStream().use { p.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                val bare = p.getPixel(4, line)
+                fun off(x: Int) = p.getPixel(x, line).let { c -> listOf(16, 8, 0).sumOf { abs((c shr it and 255) - (bare shr it and 255)) } > 18 }
+                val left = (4 until p.width).firstOrNull(::off) ?: return 0
+                return p.width - 4 - left
+            }
+            val wide = width()
+            // At once, so that only the glass moves on the pictures.
+            main { app.web!!.scrollPage(100_000) }; Thread.sleep(150)
+            val down = (1..7).map { drawn("fold-$it") }
+            until("it is round") { isRound() }; val round = width(); val end = drawn("fold-end")
+            assertTrue("it was in between: $down, then $end", down.any { it in end + 30 until wide - 30 })
+            assertEquals("only smaller: $down", down.sortedDescending(), down)
+            // Up, and down again before it has arrived: no jump.
+            main { app.web!!.scrollPage(-300) }; val up = (1..2).map { drawn("fold-up-$it") }
+            main { app.web!!.scrollPage(100_000) }; val again = (1..4).map { drawn("fold-again-$it") }
+            until("round again") { isRound() && abs(width() - round) <= 3 }
+            android.util.Log.i("SpaceInChat", "fold: from $wide by $down to $end, up $up, again $again")
+        } finally { shell("settings put global animator_duration_scale 1") }
+        press("Ask Alex"); until("the keyboard") { keyboard() }; Thread.sleep(700); shell("input text Lemons"); Thread.sleep(500)
+        shot("fold-typing"); press("Send"); until("sent") { talk.heard.size == 1 }; assertTrue(talk.heard.single().startsWith("Lemons"))
     }
 
     @Test fun aDarkPageWithFixedParts() {

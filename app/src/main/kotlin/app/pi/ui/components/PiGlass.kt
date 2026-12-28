@@ -5,12 +5,15 @@ import android.os.Handler
 import android.os.Looper
 import android.view.FrameMetrics
 import android.view.Window
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,20 +29,26 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
+import kotlin.math.roundToInt
 
 // See-through ceramic for controls that float over a page the app did not draw (openspec space-screen-glass D1).
 // Not for the chat: there, blur would cost frames while text scrolls (see PiEdgeScrim).
@@ -111,7 +120,12 @@ enum class PiGlassBody(internal val blurred: Float, internal val clear: Float) {
 
 /** A surface of glass over [ground], with the shadow, sheen and rim of the app's floating capsules. */
 @Composable
-fun Modifier.piGlass(ground: PiGlassGround, shape: Shape, body: PiGlassBody = PiGlassBody.Button, drawBorder: Boolean = true): Modifier {
+fun Modifier.piGlass(ground: PiGlassGround, shape: Shape, body: PiGlassBody = PiGlassBody.Button, drawBorder: Boolean = true): Modifier =
+    piGlass(ground, shape, if (ground.blurs) body.blurred else body.clear, drawBorder)
+
+/** The same with a body of its own, such as one between two of [PiGlassBody]. */
+@Composable
+internal fun Modifier.piGlass(ground: PiGlassGround, shape: Shape, solid: Float, drawBorder: Boolean = true): Modifier {
     val isDark = PiTheme.isDark
     var at by remember { mutableStateOf(Offset.Zero) }
     return this
@@ -121,7 +135,7 @@ fun Modifier.piGlass(ground: PiGlassGround, shape: Shape, body: PiGlassBody = Pi
                 translate(ground.origin.x - at.x, ground.origin.y - at.y) { drawLayer(ground.soft) }
             },
         )
-        .piCeramicSurface(shape, drawBorder = drawBorder, topHighlightAlpha = if (isDark) 0.24f else 0.98f, surfaceAlpha = if (ground.blurs) body.blurred else body.clear)
+        .piCeramicSurface(shape, drawBorder = drawBorder, topHighlightAlpha = if (isDark) 0.24f else 0.98f, surfaceAlpha = solid)
 }
 private val BLUR = 9.dp
 
@@ -135,3 +149,51 @@ fun PiGlassButton(ground: PiGlassGround, icon: ImageVector, label: String, onCli
         Box(Modifier.size(size).piGlass(ground, CircleShape), contentAlignment = Alignment.Center) { PiIcon(icon, size = PiIconSize.Tile, tint = PiTheme.palette.text) }
     }
 }
+
+/**
+ * A message box of glass that folds into a round button at its right end and back (openspec space-screen-glass D8).
+ * [field] is always there at full width; while [folded] it can't be seen, touched or read out. [onHeight]: the height of the open box.
+ */
+@Composable
+internal fun PiFoldingComposer(
+    folded: Boolean, focused: Boolean, ground: PiGlassGround, icon: ImageVector, label: String, onUnfold: () -> Unit, modifier: Modifier = Modifier,
+    onHeight: (Int) -> Unit = {}, field: @Composable () -> Unit,
+) {
+    val way = animateFloatAsState(if (folded) 1f else 0f, PiMotion.tweenStandard(), label = "composerFold")
+    // The glass of a button is clearer than that of a box with words.
+    val solid by remember(ground) {
+        val (words, button) = if (ground.blurs) PiGlassBody.Text.blurred to PiGlassBody.Button.blurred else PiGlassBody.Text.clear to PiGlassBody.Button.clear
+        // In steps, so that the surface is not made anew for every frame.
+        derivedStateOf { lerp(words, button, (way.value * 6).roundToInt() / 6f) }
+    }
+    val full = remember { intArrayOf(0) }
+    val press = if (!folded) Modifier else Modifier.piClickable(role = Role.Button, haptic = PiHaptic.Tick, indication = null, pressedScale = PiMotion.pressScale, onClick = onUnfold)
+        .semantics { contentDescription = label }
+    PiComposerShell(
+        focused = focused, busy = false, glass = ground, glassBody = solid,
+        // First, so that what names or presses the surface has its present size.
+        modifier = Modifier.layout { box, room ->
+            full[0] = room.maxWidth
+            val width = lerp(room.maxWidth, FOLDED.roundToPx(), way.value)
+            val placed = box.measure(room.copy(minWidth = width, maxWidth = width))
+            layout(room.maxWidth, placed.height) { placed.place(room.maxWidth - width, 0) }
+        }.then(modifier).then(press),
+    ) {
+        Box(
+            Modifier.then(if (folded) Modifier.clearAndSetSemantics { } else Modifier).layout { words, _ ->
+                val placed = words.measure(Constraints.fixedWidth(full[0]))
+                onHeight(placed.height)
+                val small = FOLDED.roundToPx()
+                val height = lerp(placed.height, small, way.value)
+                layout(lerp(full[0], small, way.value), height) { placed.placeWithLayer(0, (height - placed.height) / 2) { alpha = (1f - way.value * 2f).coerceIn(0f, 1f) } }
+            },
+        ) { field() }
+        Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
+            Box(Modifier.requiredSize(FOLDED).graphicsLayer { alpha = (way.value * 2f - 1f).coerceIn(0f, 1f) }, contentAlignment = Alignment.Center) {
+                PiIcon(icon, size = PiIconSize.Tile, tint = PiTheme.palette.text)
+            }
+        }
+    }
+}
+/** Twice the corner of the box: a circle. */
+private val FOLDED = COMPOSER_RADIUS * 2

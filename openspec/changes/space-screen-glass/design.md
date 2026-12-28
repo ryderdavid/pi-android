@@ -25,12 +25,16 @@ While the page moves, the time of each frame is watched. When most of 48 frames 
 
 The blurred copy is as large as the page and shared by all glass. A copy of only the part under the glass was tried first: a web view paints only what its last drawing showed, and the rest of the page stayed blank after scrolling. `SpaceInChatTest` therefore looks at the pixels of the page, not only at its text.
 
+### D8. The box changes shape
+Box and button are one surface. Its left edge moves to the right end and back in 240 ms with the app's `emphasized` curve; the words go in the first half of the way and the sign comes in the second. The button is 52 dp, so the box's own corners make it round. The words keep their full width while the surface moves, so nothing is set anew in between. A turn halfway goes on from where it is. Size and fading are read in layout and drawing only. With animations off in Android it switches at once.
+
 ## Component inventory
 
 | Element | Existing part |
 |---|---|
 | Glass | none fits: every surface is opaque. New shared `PiGlass.kt`, on `piCeramicSurface` and `piFloatingCapsuleShadow` |
-| Back, the small button | the round button of the assistant's chat, as `PiGlassButton` |
+| Back | the round button of the assistant's chat, as `PiGlassButton` |
+| Box and small button in one | new shared `PiFoldingComposer` in `PiGlass.kt`, on `PiComposerShell` |
 | Message box | `PiComposerShell`, `PiComposerField`, `PiComposerSendButton`; the shell can stand on glass |
 | Note, saved label | glass with `PiType`, `PiSpinner`, `PiTextAction` |
 
@@ -44,3 +48,4 @@ The blurred copy is as large as the page and shared by all glass. A copy of only
 - With the real packages, asked from the page in the assistant's chat and in an ordinary one.
 - A live test failed three times because the card arrived after its 45 seconds. Measured since: the card took 8 to 45 seconds, as the package looks up its pictures first; its page ran 1.1 to 1.9 seconds after the card in 14 of 14 runs.
 - **Not known:** how smooth the blur is on a phone. On the emulator the machine's load decided the numbers (36 to 53 ms with or without).
+- The box folding into the button (`theBoxFoldsIntoTheButtonAndBack`): measured on pictures at a tenth of the speed, always smaller on the way, turned halfway without starting over, and the keyboard opens when the button is tapped. Its smoothness on a phone is not measured.
