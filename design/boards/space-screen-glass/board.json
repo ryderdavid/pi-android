@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "title": "A space on its own screen, with glass controls",
+  "brief": "For the owner, one-handed on a foldable phone. A small app he made with his assistant fills the whole screen. A round Back button and the assistant's message box float over it as see-through ceramic, so he can use the page and tell the assistant what to change without leaving it. The page must stay readable and every item reachable; the controls must stay legible over any page colour.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/a2ui/A2uiSpace.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt",
+    "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt",
+    "design/boards/assistant-in-app/a/theme.css"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Clear ceramic",
+      "idea": "The page fills the screen, and only the round Back button, a small status and the message box float over it."
+    }
+  ],
+  "screens": [
+    {
+      "id": "rest",
+      "title": "Just opened",
+      "device": "phone"
+    },
+    {
+      "id": "scrolled",
+      "title": "Scrolling: the box shrinks to one button",
+      "device": "phone"
+    },
+    {
+      "id": "typing",
+      "title": "Telling the assistant",
+      "device": "phone"
+    },
+    {
+      "id": "answered",
+      "title": "He did it, and says so",
+      "device": "phone"
+    },
+    {
+      "id": "dark",
+      "title": "A dark page",
+      "device": "phone"
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "clear",
+      "label": "How solid the glass is",
+      "var": "--solid",
+      "min": 20,
+      "max": 98,
+      "step": 2,
+      "unit": "%"
+    },
+    {
+      "id": "blur",
+      "label": "Blur behind the glass",
+      "var": "--blur",
+      "min": 0,
+      "max": 30,
+      "step": 1,
+      "unit": "px"
+    }
+  ]
+}
