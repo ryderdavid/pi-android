@@ -27,7 +27,7 @@
 - Refuse an outdated release: build-line.test runs build-studio-release.sh; Gradle never starts and the missing build is named
 - Interrupted builds: build-line.test kills the script; also a failed one, and another process with the same number
 
-Not run: a real signed release and a chat still held by an earlier daemon. Both come with the rollout (pia-k63.3).
+With build 116 the real signed release was recorded from start to end, and two other chats joined the line by themselves. Not tried: asking a chat that an earlier daemon still holds.
 
 ## Execution tracking
 
