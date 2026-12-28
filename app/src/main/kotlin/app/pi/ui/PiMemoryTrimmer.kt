@@ -66,6 +66,7 @@ internal object PiMemoryTrimmer {
             RecentRows.clear()
             app.pi.studio.board.BoardImages.clear()
             app.pi.studio.agent.AgentArtwork.trim()
+            app.pi.studio.made.MadePreviews.clear()
             app.pi.ui.a2ui.A2uiImageCache.clear()
             app.pi.ui.a2ui.A2uiSpaceParked.clear()
             app.pi.ui.map.PiMapPictures.clear()

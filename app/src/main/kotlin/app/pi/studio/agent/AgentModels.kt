@@ -127,6 +127,8 @@ internal data class AgentView(
     val screen: Boolean = false,
     /** Whether he takes files with a message (openspec assistant-attachments D4). */
     val files: Boolean = false,
+    /** Whether the Mac lists what he made (openspec made-things-gallery D4). */
+    val made: Boolean = false,
     /** The run that is using his screen, or was just now (openspec live-view-in-chat). */
     val driving: String? = null,
     /** Null when there is nothing to choose: an older Mac, or an account that does not think on the Mac. */

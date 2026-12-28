@@ -44,6 +44,8 @@ fun PiChip(
     selected: Boolean = false,
     glyph: String? = null,
     leadingIcon: ImageVector? = null,
+    /** Such as an arrow for a chip that opens a choice. */
+    trailingIcon: ImageVector? = null,
     enabled: Boolean = true,
     accentColor: Color? = null,
 ) {
@@ -117,5 +119,6 @@ fun PiChip(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        if (trailingIcon != null) PiIcon(trailingIcon, size = PiIconSize.Inline, tint = fg, contentDescription = null)
     }
 }

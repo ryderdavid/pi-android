@@ -31,6 +31,7 @@ import { AssistantLink } from './assistant-link.ts'
 import { AgentRelay } from './agent-relay.ts'
 import { FROM_DAEMON } from './previous-sessions.ts'
 import { registerAgent } from './agent-routes.ts'
+import { Made } from './made.ts'
 import { agentDir, artworkDir, readArtwork } from './agent-config.ts'
 import { registerVoice } from './voice.ts'
 import { CodingSessions } from './coding-sessions.ts'
@@ -373,7 +374,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   let crew:Crew|null=null
   let codings:CodingSessions|null=null, himself:SelfUpdate|null=null
   let assistantLink!:AssistantLink, relay:AgentRelay|null=null
-  const ownAgent=registerAgent(app,config,()=>void tell(),ownAssistant&&{screen,link:()=>assistantLink,crew:()=>crew,get relay(){ return relay }})
+  const made=new Made({dir:()=>resident!.settings.agentDir,name:()=>resident!.settings.name,file:()=>resident!.session?.sessionFile,members:()=>crew?.members()??[],threads:()=>crew?.records()??[]})
+  const ownAgent=registerAgent(app,config,()=>void tell(),ownAssistant&&{screen,link:()=>assistantLink,crew:()=>crew,made,get relay(){ return relay }})
   // Another daemon writes the same record, and only the previous daemon knows its own questions.
   let stamp='', ticks=0
   const attentionTimer=setInterval(()=>{

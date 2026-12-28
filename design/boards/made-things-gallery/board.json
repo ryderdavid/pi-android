@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "title": "Everything he made: a gallery in the assistant's chat",
+  "brief": "For the owner on a folding phone, one-handed. A round button at the top right of the assistant's chat opens a gallery of everything the assistant and his crew made: spaces, cards, reports, pictures. Rounded square previews show the thing itself, each with a name of one to three words. He recognises a thing by its look in a second, narrows by type, person or time with one tap, and opens it full screen. All content is invented.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/a2ui/A2uiSpaceScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiChip.kt",
+    "design/boards/assistant-voice-key/a/theme.css",
+    "design/boards/space-screen-glass/a/theme.css"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Wall of previews",
+      "idea": "The things themselves fill the screen, newest first, and one row of buttons narrows them."
+    }
+  ],
+  "screens": [
+    {
+      "id": "chat",
+      "title": "1. The button, top right",
+      "device": "fold-cover"
+    },
+    {
+      "id": "gallery",
+      "title": "2. The gallery",
+      "device": "fold-cover"
+    },
+    {
+      "id": "spaces",
+      "title": "3. Only spaces",
+      "device": "fold-cover"
+    },
+    {
+      "id": "sort",
+      "title": "4. Sorting and grouping",
+      "device": "fold-cover"
+    },
+    {
+      "id": "hold",
+      "title": "5. Press and hold",
+      "device": "fold-cover"
+    },
+    {
+      "id": "search",
+      "title": "6. Searching",
+      "device": "fold-cover"
+    },
+    {
+      "id": "light",
+      "title": "2. The gallery, light",
+      "device": "fold-cover"
+    },
+    {
+      "id": "open",
+      "title": "7. Unfolded, beside the chat",
+      "device": "fold"
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "round",
+      "label": "Corners of the previews",
+      "var": "--r",
+      "min": 8,
+      "max": 36,
+      "step": 2,
+      "unit": "px"
+    },
+    {
+      "id": "gap",
+      "label": "Space between them",
+      "var": "--g",
+      "min": 6,
+      "max": 20,
+      "step": 2,
+      "unit": "px"
+    },
+    {
+      "id": "name",
+      "label": "Size of the names",
+      "var": "--n",
+      "min": 12,
+      "max": 16,
+      "step": 0.5,
+      "unit": "px"
+    }
+  ]
+}

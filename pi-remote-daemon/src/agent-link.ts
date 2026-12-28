@@ -26,6 +26,8 @@ export type AgentView={kind:'agent',engine?:'pi',over?:string[],now:number,id:st
   screen?:true,
   /** He takes files with a message (openspec assistant-attachments D4). */
   files?:true,
+  /** This daemon lists what he made (openspec made-things-gallery D4). */
+  made?:true,
   /** The run that is using his screen, or was just now (openspec live-view-in-chat). */
   driving:string|null,
   /** What he thinks with, or null when there is nothing to choose (openspec agent-mail-and-model). */
