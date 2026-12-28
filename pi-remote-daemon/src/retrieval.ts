@@ -1,5 +1,5 @@
 import { fastmailConnection } from './fastmail-connection.ts'
-import { fastmailItems } from './fastmail.ts'
+import { CALENDAR_MOST, fastmailItems } from './fastmail.ts'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
@@ -13,8 +13,34 @@ import { fetchKey, keyPlace, NoKey, origin } from './one-password.ts'
 const home = homedir()
 export const querySchema = z.object({
   source:z.enum(['notes','mail','calendar','web','exa','perplexity','contacts']),
-  query:z.string().trim().min(1).max(256)
+  query:z.string().trim().min(1).max(256),
+  /** calendar: the first and the last day. */
+  from:z.iso.date().optional(),to:z.iso.date().optional()
 }).strict()
+const DAY=86_400_000, MOST_DAYS=62
+const dayOf=(d:Date)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+const later=(day:string,n:number)=>new Date(Date.parse(day+'T00:00:00Z')+n*DAY).toISOString().slice(0,10)
+/** The days a calendar lookup covers, both included. */
+export function period({from,to}:{from?:string,to?:string},now=new Date()){
+  const first=from??(to&&to<dayOf(now)?to:dayOf(now)), last=to??later(first,from?0:6)
+  if(last<first)throw new SearchSays('to is before from.')
+  if(Date.parse(last)-Date.parse(first)>=MOST_DAYS*DAY)throw new SearchSays(`At most ${MOST_DAYS} days at once. Ask for a shorter time.`)
+  return {from:first,to:last}
+}
+/** Every entry of the period: the service gives at most 50, and no way to go on but a later start (design D1). */
+export async function everyEvent(page:(after:string)=>Promise<any[]>,after:string,size:number){
+  const all:any[]=[], known=new Set<string>()
+  for(let from=after;;){
+    const got=await page(from), fresh=got.filter(e=>!known.has(e?.id+' '+e?.start))
+    for(const e of fresh)known.add(e?.id+' '+e?.start)
+    all.push(...fresh)
+    // An entry that began before the period would lead back.
+    const last=got.map(e=>String(e?.start??'')).sort().at(-1)??''
+    if(got.length<size)return {all,more:false}
+    if(all.length>=CALENDAR_MOST||!fresh.length||last<=from)return {all,more:true}
+    from=last
+  }
+}
 type Request = z.infer<typeof querySchema>
 
 async function profile(source:Request['source']) {
@@ -98,7 +124,11 @@ export const retrieve=(input:Request,signal?:AbortSignal)=>{
   return input.source==='perplexity'?insteadOf(()=>ask('perplexity'),()=>ask('exa'),signal):ask(input.source)
 }
 async function once(input:Request, signal?:AbortSignal) {
-  const {source,query}=querySchema.parse(input)
+  const parsed=querySchema.safeParse(input)
+  if(!parsed.success)throw parsed.error.issues.some(i=>['from','to'].includes(String(i.path[0])))?new SearchSays('from and to are days, such as 2027-01-18.'):parsed.error
+  const {source,query,...days}=parsed.data
+  if(source!=='calendar'&&(days.from||days.to))throw new SearchSays('from and to are for the calendar only.')
+  const covers=period(source==='calendar'?days:{})
   if(source==='perplexity')return perplexity(query,signal)
   const params=await profile(source)
   const client=new Client({name:'pi-studio-reader',version:'1.0.0'})
@@ -111,15 +141,25 @@ async function once(input:Request, signal?:AbortSignal) {
     const tools=await client.listTools(undefined,options)
     const name={notes:'search_notes',mail:hosted?'search_email':'search_emails',calendar:hosted?'search_events':'list_calendar_events',web:'web_search',exa:'web_search_exa',contacts:'search_contacts'}[source]
     if(!tools.tools.some(tool=>tool.name===name)) throw Error('Source unavailable')
-    const now=new Date()
-    const args=source==='contacts'?{query,limit:8}:hosted ? (source==='calendar'?{after:'now',before:'7 days from now',limit:12}:{query:query+' -in:drafts',limit:5}) : source==='calendar'
-      ? {startDate:now.toISOString(),endDate:new Date(+now+7*86400000).toISOString(),limit:12}
+    const args=source==='contacts'?{query,limit:8}:hosted ? {query:query+' -in:drafts',limit:5} : source==='calendar'
+      ? {startDate:new Date(covers.from+'T00:00:00').toISOString(),endDate:new Date(later(covers.to,1)+'T00:00:00').toISOString(),limit:CALENDAR_MOST}
       : source==='exa'?{query,numResults:5}: source==='mail'?{query,limit:5,excludeDrafts:true}:{query,limit:5}
+    if(hosted&&source==='calendar'){
+      const size=50, {all,more}=await everyEvent(async after=>{
+        const r=await client.callTool({name,arguments:{after,before:later(covers.to,1)+'T00:00:00',limit:size}},undefined,options)
+        const items=r.isError?null:z.record(z.string(),z.unknown()).parse(r.structuredContent).items
+        if(!Array.isArray(items))throw Error('Malformed Fastmail response')
+        return items
+      },covers.from+'T00:00:00',size)
+      // The service reckons all-day entries in another zone, so the next day's come along.
+      const mine=all.filter(e=>String(e?.start??'').slice(0,10)<=covers.to).sort((a,b)=>String(a?.start).localeCompare(String(b?.start)))
+      return {source,covers,items:fastmailItems(source,JSON.stringify(mine)),...(more?{incomplete:'There are more entries than fit. Ask for fewer days.'}:{})}
+    }
     const result=await client.callTool({name,arguments:args},undefined,options)
     if(source==='exa'&&result.isError&&/rate limit/i.test(JSON.stringify(result.content)))throw new SearchLimit()
     if(result.isError || !Array.isArray(result.content))throw Error('Source request failed')
-    if(hosted&&(source==='mail'||source==='calendar')){
-      const content=z.record(z.string(),z.unknown()).parse(result.structuredContent)[source==='mail'?'results':'items']
+    if(hosted&&source==='mail'){
+      const content=z.record(z.string(),z.unknown()).parse(result.structuredContent).results
       if(!Array.isArray(content))throw Error('Malformed Fastmail response')
       return {source,items:fastmailItems(source,JSON.stringify(content))}
     }
@@ -136,7 +176,7 @@ async function once(input:Request, signal?:AbortSignal) {
       }))
       return {source,items}
     }
-    if(source==='mail'||source==='calendar')return {source,items:fastmailItems(source,body)}
+    if(source==='mail'||source==='calendar')return {source,...(source==='calendar'?{covers}:{}),items:fastmailItems(source,body)}
     if(source==='exa'){
       const items=[]
       for(const entry of body.split(/^Title: /m).slice(1,6)){

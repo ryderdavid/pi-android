@@ -124,6 +124,25 @@ class CrewLiveTest {
         shot("8-crew")
     }
 
+    /** `-e reports peso,finances` with LAB_REPORTS: each is drawn whole, with every card in it. For looking at real ones. */
+    @Test fun keptReportsAreDrawn() {
+        val ids = arguments.getString("reports")?.split(',').orEmpty()
+        assumeTrue(ids.isNotEmpty())
+        val screen = instrumentation.targetContext.resources.displayMetrics
+        for (id in ids) {
+            mac.agentClear("assistant"); until("empty") { AgentStore.history.messages.isEmpty() }
+            say("show $id")
+            until("the report of $id") { AgentStore.history.messages.any { m -> m.blocks.any { it.kind == "crew" && it.report } } }
+            Thread.sleep(3500)
+            for (page in 1..12) {
+                shot("report-$id-$page")
+                assertTrue("$id: a card is broken", see("couldn’t") == null && see("can't be shown") == null)
+                if (see("show $id") != null) break
+                ui.executeShellCommand("input swipe ${screen.widthPixels / 12} ${screen.heightPixels * 3 / 10} ${screen.widthPixels / 12} ${screen.heightPixels * 7 / 10} 500").close(); Thread.sleep(1500)
+            }
+        }
+    }
+
     @Test fun twoWorkAtOnceAndHeGoesOn() {
         say("Look into both please")
         until("two at work") { AgentStore.crew.threads.count { it.state == "running" } == 2 }

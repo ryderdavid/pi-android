@@ -2,6 +2,7 @@
 // processes, a scripted model and a crew that is made up. For CrewLiveTest and for looking at it on a phone.
 //
 //   node scripts/crew-lab.ts [port]        LAB_CREW=<folder with crew.json, <id>.md and artwork/> shows that crew instead
+//   LAB_REPORTS=<folder with <id>.md>   "show <id>" brings back that text as the report of that specialist
 //
 // In his chat: "night" → one specialist works for a while and reports with a card · "both" → two at once, and he goes on with
 // the results · "ask" → a specialist needs an answer · "allow" → one asks for permission · "fail" → one cannot work
@@ -35,6 +36,8 @@ l.scripts((r:any)=>{
   if(brief){
     const all=said(brief), newest=said(users.at(-1))
     if(newest!==all)return calls===0&&/slow/i.test(newest)?{tool:{name:'notes',args:{}}}:{text:/north/i.test(newest)?'Then it is the north gate, and the plan holds.\n\nIt opens at 5 PM.':'The narrow filter: the moon is out of the way, but the town is not.',slowMs:700}
+    const kept=/SHOW ([a-z0-9-]+)/.exec(all)?.[1]
+    if(kept)return {text:readFileSync(join(process.env.LAB_REPORTS!,kept+'.md'),'utf8')}
     if(all.includes('ASK'))return {text:'Do you mean the north gate or the south gate?'}
     if(all.includes('ALLOW'))return calls?{text:'The plan is ready.'}:{tool:{name:'mail_read',args:{}}}
     if(calls===0)return {tool:{name:'notes',args:{}}}
@@ -42,6 +45,8 @@ l.scripts((r:any)=>{
   }
   const what=said(users.at(-1)??{})
   if(what.includes('Do it now.'))return {text:'Both are in: go on Saturday, and take the small one with you. Shall I put it on your calendar?'}
+  const shown=/^show ([a-z0-9-]+)/.exec(what)?.[1]
+  if(shown&&last.role!=='tool')return start(roster.findIndex(m=>m.id===shown),'A kept report','SHOW '+shown)
   if(last.role==='tool'&&!(/both/i.test(what)&&calls<2))return {text:/both/i.test(what)?'Two of the crew are on it.':`${roster[/ask|allow/i.test(what)?1%roster.length:0].name} is looking at that.`}
   if(/both/i.test(what))return calls===0?start(0,'Saturday at the club site','Is Saturday worth the drive?',{then:'compare'}):start(2,'Which power bank','Which power bank lasts the night? SECOND',{then:'compare'})
   if(/night/i.test(what))return start(0,'Saturday at the club site','Is Saturday worth the drive, and what should he photograph?')

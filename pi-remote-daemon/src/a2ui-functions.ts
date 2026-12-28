@@ -20,8 +20,10 @@ const ARGS = {
 /** Busy intervals from the calendar source's items (first text line: "start · end · tz · location"). */
 export function busyFrom(items: { title: string, text: string }[]) {
   return items.map(item => {
-    const [start, end] = (item.text.split('\n')[0] ?? '').split(' · ')
-    return { start: start?.trim(), end: end?.trim(), title: item.title }
+    const [start, end, ...rest] = (item.text.split('\n')[0] ?? '').split(' · ')
+    // A day with a holiday or a moon phase is not taken. Without an end the second part is a time zone.
+    if ([end, ...rest].includes('all day')) return { start: '', title: '' }
+    return { start: start?.trim(), ...(end && !Number.isNaN(Date.parse(end)) ? { end: end.trim() } : {}), title: item.title }
   }).filter(b => b.start && !Number.isNaN(Date.parse(b.start)))
 }
 

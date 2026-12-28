@@ -767,3 +767,13 @@ test('a card the Mac\'s model closed in the wrong order, without its last line o
   for (const same of [sound, 'plain', `${f}pi-ui\n{"type":"choice"}}\n${f}`, `${f}a2ui\n{"version":"1.0","createSurface":{"components":[{"id" "root"}]}}\n${f}`, `${f}a2ui\n{"a":"cut off in a word`]) assert.equal(mendCards(same), same)
   for (const { fence } of JSON.parse(readFileSync(new URL('../../protocol/src/test/resources/a2ui-golden/gallery.json', import.meta.url), 'utf8'))) { const text = `${f}a2ui\n${fence}\n${f}`; assert.equal(mendCards(text), text) }
 })
+
+test('a table with more rows than the app draws becomes several, and nothing is lost',()=>{
+  const table=(n:number,more={})=>'Before.\n\n```pi-ui\n'+JSON.stringify({type:'comparison',title:'Bills',columns:['Amount'],rows:Array.from({length:n},(_,i)=>['r'+i,'$1']),...more})+'\n```\n\nAfter.'
+  assert.equal(mendCards(table(40)),table(40))
+  const out=mendCards(table(53,{note:'All of January'})), cards=[...out.matchAll(/```pi-ui\n(.*)\n```/g)].map(m=>JSON.parse(m[1]))
+  assert.deepEqual(cards.map(c=>[c.title,c.rows.length,c.note]),[['Bills (1 of 2)',27,undefined],['Bills (2 of 2)',26,'All of January']])
+  assert.deepEqual(cards.flatMap(c=>c.rows.map((r:string[])=>r[0])),Array.from({length:53},(_,i)=>'r'+i))
+  assert.match(out,/^Before\.\n\n```[\s\S]*```\n\nAfter\.$/)
+  for(const odd of ['```pi-ui\n{broken\n```','```pi-ui\n{"type":"steps","items":[]}\n```'])assert.equal(mendCards(odd),odd)
+})

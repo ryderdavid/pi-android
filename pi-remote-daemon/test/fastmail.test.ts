@@ -1,7 +1,8 @@
 import test from 'node:test'
 import { Heartbeat } from '../src/heartbeat.ts'
 import assert from 'node:assert/strict'
-import { fastmailItems,sourceProblem } from '../src/fastmail.ts'
+import { endOf,fastmailItems,sourceProblem } from '../src/fastmail.ts'
+import { busyFrom,overlaps } from '../src/a2ui-functions.ts'
 import { schema } from '../src/config.ts'
 import { buildServer } from '../src/server.ts'
 import { randomBytes } from 'node:crypto'
@@ -91,4 +92,28 @@ test('live Fastmail watchers complete without exposing private results',
       assert.ok(seed?.includes('Fastmail'))
     }
     t.diagnostic(cards.some(c=>c.category==='calendar')?'Calendar seed verified':'Calendar returned an empty range')
+})
+
+test('a hosted event has its end and its place, and a slot in the middle of it is not free',()=>{
+  const event={id:'e1',title:'Swim class',start:'2027-01-04T16:00:00',duration:'PT2H',isAllDay:false,timeZone:'America/Phoenix',locations:['Pool, 5th Avenue'],participants:[{email:'private@example.com'}]}
+  const items=fastmailItems('calendar',JSON.stringify([event]))
+  assert.equal(items[0].text,'2027-01-04T16:00:00 · 2027-01-04T18:00:00 · America/Phoenix · Pool, 5th Avenue')
+  assert.equal(overlaps(busyFrom(items),'2027-01-04T17:00:00','2027-01-04T17:30:00'),true)
+  assert.equal(overlaps(busyFrom(items),'2027-01-04T18:00:00','2027-01-04T18:30:00'),false)
+  // No duration: half an hour, and the time zone is no end.
+  const open=busyFrom(fastmailItems('calendar',JSON.stringify([{...event,duration:'',locations:[]}])))
+  assert.deepEqual(open,[{start:'2027-01-04T16:00:00',title:'Swim class'}])
+  assert.equal(overlaps(open,'2027-01-04T16:15:00','2027-01-04T16:45:00'),true)
+})
+
+test('an all-day event is named as one, with its last day, and does not take the day',()=>{
+  const day=(duration:string)=>fastmailItems('calendar',JSON.stringify([{id:'d',title:'Break',start:'2026-12-21T00:00:00',duration,isAllDay:true,timeZone:'',locations:[]}]))
+  assert.equal(day('P12D')[0].text,'2026-12-21 · 2027-01-01 · all day'); assert.equal(day('P1D')[0].text,'2026-12-21 · all day')
+  assert.deepEqual([...busyFrom(day('P12D')),...busyFrom(day('P1D'))],[])
+})
+
+test('ends are reckoned on the clock of the event',()=>{
+  assert.equal(endOf('2027-03-14T01:30:00','PT1H30M'),'2027-03-14T03:00:00')
+  assert.equal(endOf('2026-12-31T23:30:00','PT45M'),'2027-01-01T00:15:00')
+  for(const [start,duration] of [['x','PT1H'],['2027-01-01','P'],['2027-01-01',''],[null,'PT1H']] as const)assert.equal(endOf(start,duration),null)
 })

@@ -4,7 +4,32 @@ import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { insteadOf, patiently, perplexity, SearchLimit } from '../src/retrieval.ts'
+import { everyEvent, insteadOf, patiently, period, perplexity, retrieve, SearchLimit } from '../src/retrieval.ts'
+
+test('the days of a calendar lookup: a week by default, one day, a period, and no more than two months',async()=>{
+  const now=new Date(2026,11,28,23,30)
+  assert.deepEqual(period({},now),{from:'2026-12-28',to:'2027-01-03'})
+  assert.deepEqual(period({from:'2027-01-18'},now),{from:'2027-01-18',to:'2027-01-18'})
+  assert.deepEqual(period({to:'2027-01-10'},now),{from:'2026-12-28',to:'2027-01-10'})
+  assert.throws(()=>period({from:'2027-01-02',to:'2027-01-01'},now),/before/)
+  assert.throws(()=>period({from:'2027-01-01',to:'2027-06-01'},now),/At most 62 days/)
+  // Refused aloud, before anything is asked, so that the model can put it right.
+  await assert.rejects(retrieve({source:'calendar',query:'x',from:'next Monday'}),/days, such as/)
+  await assert.rejects(retrieve({source:'mail',query:'x',from:'2027-01-01'}),/calendar only/)
+})
+
+test('every entry of a full period is read once, page by page, and it is said when there are more',async()=>{
+  const make=(n:number,at=(i:number)=>`2027-01-${String(1+Math.floor(i/4)).padStart(2,'0')}T${String(8+i%4).padStart(2,'0')}:00:00`)=>Array.from({length:n},(_,i)=>({id:'e'+i,start:at(i)}))
+  const service=(events:any[],asked:string[]=[])=>async(after:string)=>{ asked.push(after); return events.filter(e=>e.start>=after).slice(0,10) }
+  const asked:string[]=[], events=make(34), r=await everyEvent(service(events,asked),'2027-01-01T00:00:00',10)
+  assert.deepEqual(r.all.map(e=>e.id),events.map(e=>e.id)); assert.equal(r.more,false); assert.equal(asked.length,4)
+  assert.equal((await everyEvent(service(make(5)),'2027-01-01T00:00:00',10)).all.length,5)
+  // Repeating entries have one id and different starts.
+  assert.equal((await everyEvent(service(make(25).map(e=>({...e,id:'same'}))),'2027-01-01T00:00:00',10)).all.length,25)
+  // More at one moment than a page holds: it ends, and says that something is missing.
+  const stuck=await everyEvent(service(make(30,()=>'2027-01-01T09:00:00')),'2027-01-01T00:00:00',10)
+  assert.deepEqual([stuck.all.length,stuck.more],[10,true])
+})
 
 test('a search that met the limit is tried again, and says so when it stays',async()=>{
   let calls=0

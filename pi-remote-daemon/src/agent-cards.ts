@@ -3,7 +3,7 @@
 import { loadCatalog, linesFor } from './a2ui-catalog.ts'
 
 /** Raise it whenever the text changes: a daemon replaces only an older version. */
-export const CARDS_VERSION=8
+export const CARDS_VERSION=9
 /** What Rakazo 0.41.0 accepts for all of the instructions. */
 const ROOM=20_000
 const FIRST=(v:number)=>`# Cards in Pi Studio (v${v}, kept by Pi Studio; edits below are replaced)`
@@ -28,7 +28,7 @@ ${fence}pi-ui
 ${fence}
 - choice: options [{label,detail}], multi (boolean). His pick comes back as his message.
 - Yes or no: when your final reply asks him something that yes or no answers, even in one sentence, end it with a choice whose title is the whole question and whose options are exactly [{"label":"Yes"},{"label":"No"}]. He taps once. Do not repeat the question in prose. "A or B?" names both options instead. Ask only when you need the answer to continue. His Yes is an answer, never permission: for what Rakazo must approve, call the tool instead of asking.
-- comparison: columns [names], rows [[label, one cell per column]], recommended (zero-based index). "yes"/"no" and "2/3" are drawn as marks.
+- comparison: columns [names], rows [[label, one cell per column]], recommended (zero-based index). "yes"/"no" and "2/3" are drawn as marks. At most 12 columns and 40 rows, better 15: split a longer list by what it is about, and never cut it without saying so.
 - steps: items [{label,state: done|active|todo,detail}]
 - chart: kind bar|line|scatter, points [{label,value,x (scatter only)}], unit
 - flow: nodes [{id,label}], edges [{from,to,label}]
@@ -110,7 +110,20 @@ const parsed=(s:string|null)=>{ try { return s===null?null:JSON.parse(s) } catch
 /** What the card cannot do without. Without them it would be drawn with nothing to tap. */
 const WIRED:Record<string,Record<string,string>>={MailReview:{act:'mail.act'}}
 /** His reply with its cards made drawable, if only their brackets, their last line or known actions are missing. */
-export function mendCards(text:string):string{
+export function mendCards(text:string):string{ return mendSurfaces(splitTables(text)) }
+/** The app draws this many rows of a table and leaves out the rest without a word (GenUiParser.kt). */
+const ROWS=40
+function splitTables(text:string):string{
+  if(!text.includes('```pi-ui'))return text
+  return text.replace(/```pi-ui[ \t]*\n([\s\S]*?)\n[ \t]*```(?=\s|$)/g,(whole,body:string)=>{
+    const card=parsed(body)
+    if(card?.type!=='comparison'||!Array.isArray(card.rows)||card.rows.length<=ROWS)return whole
+    const {rows,title,recommended,note,...rest}=card, n=Math.ceil(rows.length/ROWS), size=Math.ceil(rows.length/n)
+    return Array.from({length:n},(_,i)=>'```pi-ui\n'+JSON.stringify({...rest,title:`${title??'Table'} (${i+1} of ${n})`,rows:rows.slice(i*size,(i+1)*size),
+      ...(recommended!==undefined?{recommended}:{}),...(note!==undefined&&i===n-1?{note}:{})})+'\n```').join('\n\n')
+  })
+}
+function mendSurfaces(text:string):string{
   if(!text.includes('```a2ui'))return text
   return text.replace(/```a2ui[ \t]*\n([\s\S]*?)(\n[ \t]*```(?=\s|$)|```[ \t]*(?=\n|$)|$)/g,(whole,body:string,end:string)=>{
     const sound=parsed(body), card=sound??parsed(rebalance(body.trim()))

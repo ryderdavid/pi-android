@@ -138,7 +138,8 @@ export class Heartbeat {
     for(const [index,{source,query}] of queries.entries())await observe(source+' · '+(index+1),()=>this.digest(source,query))
   }
   private async digest(source:'notes'|'web'|'mail'|'calendar',query:string){
-    const {items}=await retrieve({source,query})
+    // One card: the first entries of the week are enough.
+    const items=(await retrieve({source,query})).items.slice(0,12)
     if(!items.length)return
     const category=source==='calendar'?'calendar':source==='mail'?'digest':'research'
     const title=({notes:'Notes',web:'Research',mail:'Mail',calendar:'Calendar'})[source]+' · '+query

@@ -768,7 +768,8 @@ private fun AnnotatedString.Builder.appendInlineNode(
             val labelNode = child.children.firstOrNull { it.type == MarkdownElementTypes.LINK_LABEL }
             val textNode = child.children.firstOrNull { it.type == MarkdownElementTypes.LINK_TEXT } ?: labelNode
             val dest = resolveReferenceDestination(ctx.content, labelNode, textNode, ctx.referenceLinks)
-            appendLinkNode(dest, textNode, ctx)
+            // Without a definition it is no link but text, brackets included, such as the number of a source.
+            if (dest.isNullOrBlank()) appendInlineChildren(child, ctx) else appendLinkNode(dest, textNode, ctx)
         }
 
         MarkdownElementTypes.IMAGE -> {
