@@ -377,4 +377,12 @@ class SessionGroupsTest {
             SessionGroupCollapse.projectSort = ProjectGroupSort.Recent
         }
     }
+
+    /** openspec fold-needs-attention: chats without a line, also the replies the section leaves out. */
+    @Test fun `the folded attention section counts what it does not name`() {
+        assertEquals(0, attentionSummaryMore(listed = 2, total = 2))
+        assertEquals(0, attentionSummaryMore(listed = 3, total = 3))
+        assertEquals(4, attentionSummaryMore(listed = 7, total = 7))
+        assertEquals(9, attentionSummaryMore(listed = 5, total = 12))
+    }
 }

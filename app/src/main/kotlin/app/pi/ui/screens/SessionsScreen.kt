@@ -770,6 +770,11 @@ fun SessionsScreen(
                                                 total = attentionShown.count { !it.agent },
                                                 showPath = list.showPath,
                                                 pinnedKeys = pinnedKeySet,
+                                                collapsed = SessionGroupCollapse.attentionCollapsed,
+                                                onToggle = {
+                                                    PiTactile.tick(hostView)
+                                                    SessionGroupCollapse.attentionCollapsed = !SessionGroupCollapse.attentionCollapsed
+                                                },
                                                 onClear = {
                                                     PiTactile.tick(hostView)
                                                     StudioAttention.seen(attentionShown)
@@ -1313,7 +1318,7 @@ fun SessionsScreen(
     }
 }
 
-private fun sessionTitleOf(summary: SessionSummary): String =
+internal fun sessionTitleOf(summary: SessionSummary): String =
     displayText(summary.name, summary.firstMessage).ifEmpty { tr("（空会话）", "(Empty session)") }
 
 private fun sessionCountText(

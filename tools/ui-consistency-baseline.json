@@ -219,7 +219,6 @@
   "corner": 4
  },
  "app/src/main/kotlin/app/pi/ui/screens/SessionsAttentionUi.kt": {
-  "text-size": 1,
   "corner": 2
  },
  "app/src/main/kotlin/app/pi/ui/screens/SessionsScreen.kt": {

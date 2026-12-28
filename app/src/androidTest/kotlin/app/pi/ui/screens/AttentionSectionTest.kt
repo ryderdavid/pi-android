@@ -12,6 +12,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.pi.studio.attention.AttentionKind
 import app.pi.studio.attention.ChatAttention
@@ -36,7 +44,7 @@ class AttentionSectionTest {
                 Column {
                     AttentionCount(chats)
                     AttentionSection(chats.map { AttentionRow(it, it.row(), null) }, total = chats.size, showPath = false,
-                        pinnedKeys = emptySet(), onClear = cleared, onOpen = { opened += it.chat.id }, onActions = {})
+                        pinnedKeys = emptySet(), collapsed = false, onToggle = {}, onClear = cleared, onOpen = { opened += it.chat.id }, onActions = {})
                 }
             }
         }
@@ -68,7 +76,7 @@ class AttentionSectionTest {
         rule.setContent {
             PiTheme(dark = false) {
                 Column(androidx.compose.ui.Modifier.background(androidx.compose.material3.MaterialTheme.colorScheme.background).testTag("page")) {
-                    AttentionSection(listOf(AttentionRow(held, held.row(), null)), total = 1, showPath = false, pinnedKeys = emptySet(), onClear = {}, onOpen = {}, onActions = {})
+                    AttentionSection(listOf(AttentionRow(held, held.row(), null)), total = 1, showPath = false, pinnedKeys = emptySet(), collapsed = false, onToggle = {}, onClear = {}, onOpen = {}, onActions = {})
                 }
             }
         }
@@ -76,5 +84,60 @@ class AttentionSectionTest {
         rule.onNodeWithText("Mark all read").assertDoesNotExist()
         val dir = java.io.File(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "sign-off").apply { mkdirs() }
         java.io.File(dir, "list.png").outputStream().use { rule.onNodeWithTag("page").captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** openspec fold-needs-attention. Pictures go to files/attention. */
+    @Test fun foldsIntoThreeLinesAndACount() = folding(dark = false, names = "light")
+    @Test fun foldsInTheDark() = folding(dark = true, names = "dark")
+
+    private fun folding(dark: Boolean, names: String) {
+        fun chat(id: String, kind: AttentionKind, name: String, text: String, left: Int? = null) =
+            ChatAttention(id, kind, 1L, name, text, "repo:pi-android", "/s/2026_$id.jsonl", held = left != null, left = left)
+        val chats = listOf(
+            chat("a", AttentionKind.Question, "Move backups", "Should the old archive stay on FileStore?"),
+            chat("b", AttentionKind.Answer, "Voicebar theme and comma key", "Round mic button, Comma key", left = 4),
+            chat("c", AttentionKind.Failed, "Add a connection page to the launcher and plan its settings", "The provider refused the request"),
+            chat("d", AttentionKind.Done, "Star chart", "Saturn is up at nine."),
+            chat("e", AttentionKind.Done, "Rename the lab", "Done."),
+        )
+        var folded by mutableStateOf(true)
+        var shown by mutableStateOf(chats)
+        var total by mutableStateOf(9)
+        val opened = mutableListOf<String>()
+        rule.setContent {
+            PiTheme(dark = dark) {
+                Column(Modifier.width(400.dp).background(MaterialTheme.colorScheme.background).padding(vertical = 12.dp).testTag("page")) {
+                    AttentionSection(shown.map { AttentionRow(it, it.row(), null) }, total = total, showPath = false, pinnedKeys = emptySet(),
+                        collapsed = folded, onToggle = { folded = !folded }, onClear = {}, onOpen = { opened += it.chat.id }, onActions = {})
+                }
+            }
+        }
+        val lines = rule.onAllNodesWithTag(AttentionTags.LINE, useUnmergedTree = true)
+        val rows = rule.onAllNodesWithTag(SlimRowTags.ROW, useUnmergedTree = true)
+        lines.assertCountEquals(3); rows.assertCountEquals(0)
+        rule.onNodeWithText("9", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("+6 more").assertIsDisplayed()
+        rule.onNodeWithText("Mark all read").assertDoesNotExist()
+        lines[1].performClick()
+        rule.runOnIdle { assertEquals(listOf("b"), opened) }
+        picture("$names-folded")
+
+        rule.onNodeWithText("+6 more").performClick()
+        rule.waitForIdle()
+        lines.assertCountEquals(0); rows.assertCountEquals(5)
+        rule.onNodeWithText("Mark all read").assertIsDisplayed()
+        picture("$names-open")
+
+        rule.runOnIdle { shown = chats.take(3); total = 3 }
+        rule.onNodeWithTag(AttentionTags.HEADER, useUnmergedTree = true).performClick()
+        rule.waitForIdle()
+        lines.assertCountEquals(3); rows.assertCountEquals(0)
+        rule.onNodeWithTag(AttentionTags.MORE).assertDoesNotExist()
+        picture("$names-three")
+    }
+
+    private fun picture(name: String) {
+        val dir = java.io.File(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "attention").apply { mkdirs() }
+        java.io.File(dir, "$name.png").outputStream().use { rule.onNodeWithTag("page").captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
