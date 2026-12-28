@@ -1,0 +1,245 @@
+name: apk
+
+# The whole APK takes about ten minutes, so it is not built for each push (openspec faster-releases).
+on:
+  schedule:
+    # 03:17 in Arizona, all year.
+    - cron: '17 10 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '**/*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'app/proguard-rules.pro'
+      - 'app/src/main/AndroidManifest.xml'
+      - 'runtime.lock.json'
+      - 'tools/fetch-runtime.mjs'
+      - 'tools/pi-engine.lock.json'
+      - 'tools/build-tawcroot.sh'
+      - '.github/workflows/apk.yml'
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  needed:
+    name: Is there anything to build?
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.decide.outputs.build }}
+    steps:
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          build=yes
+          if [ "$EVENT" = schedule ]; then
+            # A run that found nothing to build succeeds too, so the APK itself is looked for.
+            built="$(gh api "repos/$REPO/actions/artifacts?name=pi-android-modern36&per_page=1" --jq '.artifacts[0].workflow_run.head_sha // ""')"
+            [ "$built" != "$GITHUB_SHA" ] || build=no
+          elif [ "$EVENT" = push ]; then
+            # The version number alone is no change of the build setup.
+            files="$(gh api "repos/$REPO/compare/$BEFORE...$GITHUB_SHA" --jq '.files[] | select(.filename | test("\\.gradle\\.kts$|^gradle|^app/(proguard-rules\\.pro|src/main/AndroidManifest\\.xml)$|^runtime\\.lock\\.json$|^tools/(fetch-runtime\\.mjs|pi-engine\\.lock\\.json|build-tawcroot\\.sh)$|workflows/apk\\.yml$")) | select((.patch // "+") | split("\n") | any(test("^[+-]") and (test("^[+-]\\s*version(Code|Name) = ") | not))) | .filename' || echo unknown)"
+            [ -n "$files" ] || build=no
+            echo "Changed: ${files:-only the version number}"
+          fi
+          echo "build=$build" | tee -a "$GITHUB_OUTPUT"
+
+  tawcroot:
+    needs: needed
+    if: needs.needed.outputs.build == 'yes'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        continue-on-error: true
+      - name: Ensure an NDK is available
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK" ]; then
+            echo "::error::no Android SDK at $SDK"
+            exit 1
+          fi
+          if ! ls -d "$SDK"/ndk/* >/dev/null 2>&1; then
+            sdkm="$(command -v sdkmanager || find "$SDK/cmdline-tools" -maxdepth 3 -name sdkmanager -type f 2>/dev/null | sort -V | tail -1)"
+            [ -n "$sdkm" ] || { echo "::error::no sdkmanager under $SDK"; exit 1; }
+            yes 2>/dev/null | "$sdkm" --licenses >/dev/null 2>&1 || true
+            yes 2>/dev/null | "$sdkm" --install "ndk;27.2.12479018" >/dev/null 2>&1 || true
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          ls -d "$SDK"/ndk/* || { echo "::error::still no NDK under $SDK/ndk"; exit 1; }
+      - name: Build libtawcroot.so from the pinned tag
+        run: bash tools/build-tawcroot.sh "$RUNNER_TEMP/tawcroot-out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libtawcroot
+          path: ${{ runner.temp }}/tawcroot-out/libtawcroot.so
+
+  apk:
+    name: APK (${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    needs: tawcroot
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: modern36
+            targetSdk: 36
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: libtawcroot
+          path: app/src/main/jniLibs/arm64-v8a
+      - name: Assert the runtime binary is in the APK inputs
+        run: |
+          ls -l app/src/main/jniLibs/arm64-v8a/libtawcroot.so
+          file app/src/main/jniLibs/arm64-v8a/libtawcroot.so
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: android-actions/setup-android@v3
+        continue-on-error: true
+      - name: Ensure an Android SDK is on the environment
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK" ]; then
+            echo "::error::no Android SDK found at $SDK on this runner"
+            exit 1
+          fi
+          {
+            echo "ANDROID_HOME=$SDK"
+            echo "ANDROID_SDK_ROOT=$SDK"
+            echo "PATH=$SDK/cmdline-tools/latest/bin:$SDK/platform-tools:$PATH"
+          } >> "$GITHUB_ENV"
+          yes 2>/dev/null | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Cache upstream artifacts
+        uses: actions/cache@v4
+        with:
+          path: build/downloads
+          key: pi-runtime-downloads-${{ hashFiles('runtime.lock.json') }}
+          restore-keys: pi-runtime-downloads-
+      - name: Assemble runtime (proot, Ubuntu, Node, rg/fd, pi)
+        run: |
+          sudo apt-get install -y -qq dpkg-dev xz-utils
+          node tools/fetch-runtime.mjs
+      - name: Assemble arm64 release APK
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleRelease \
+            -Ppi.targetSdk=${{ matrix.targetSdk }} \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.parallel=true \
+            -Dorg.gradle.workers.max=4 \
+            -Pkotlin.daemon.jvmargs=-Xmx2g \
+            -Pkotlin.incremental=true \
+            --console=plain 2>&1 | tee /tmp/assemble.log
+      - name: Report Kotlin errors as annotations
+        if: failure()
+        run: |
+          grep -E "^e: file://|error: " /tmp/assemble.log | head -30 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
+      - name: Report APK size
+        run: |
+          ls -lh app/build/outputs/apk/release/
+          find app/build/outputs/apk -name '*.apk' -printf '%f %s bytes\n'
+      - name: Verify the release APK is signed with the sideload key
+        run: |
+          set -uo pipefail
+          sdk="${ANDROID_HOME:-${SDK:-}}"
+          apksigner="$(find "$sdk/build-tools" -maxdepth 2 -name apksigner -type f 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$apksigner" ] || [ ! -x "$apksigner" ]; then
+            echo "::error::no apksigner under ${sdk:-<unset SDK>}/build-tools"
+            exit 1
+          fi
+          mapfile -t all < <(ls app/build/outputs/apk/release/*.apk 2>/dev/null || true)
+          if [ "${#all[@]}" -eq 0 ]; then
+            echo "::error::no APK under app/build/outputs/apk/release"
+            exit 1
+          fi
+          for f in "${all[@]}"; do
+            case "$f" in
+              *unsigned*)
+                echo "::error::assembleRelease produced $f; signingConfig did not apply"
+                exit 1
+                ;;
+            esac
+          done
+          apk="${all[0]}"
+          "$apksigner" verify --verbose --print-certs "$apk" | tee /tmp/apksigner.txt
+          unzip -tq "$apk"
+          aapt2="$(find "$sdk/build-tools" -maxdepth 2 -name aapt2 -type f 2>/dev/null | sort -V | tail -1)"
+          if [ -n "$aapt2" ] && [ -x "$aapt2" ]; then
+            "$aapt2" dump badging "$apk" | head -n 5
+          fi
+          if [ -z "${PI_KEYSTORE:-}" ]; then
+            expected=b12b3607b5978386c13a55a47020fd95750fa6f9db048cdf6148661c05a09c7c
+            if ! grep -qi "$expected" /tmp/apksigner.txt; then
+              echo "::error::$apk is not signed with keystore/pi-sideload.jks"
+              exit 1
+            fi
+          fi
+      - name: Verify runtime payloads are stored uncompressed
+        run: |
+          set -euo pipefail
+          apk="$(ls app/build/outputs/apk/release/*.apk | head -1)"
+          apk_bytes="$(stat -c %s "$apk")"
+          if ! unzip -l "$apk" | grep -qE 'lib/arm64-v8a/libtawcroot\.so'; then
+            echo "::error::$apk has no lib/arm64-v8a/libtawcroot.so"
+            exit 1
+          fi
+          staged=app/src/main/assets/runtime
+          unzip -lv "$apk" | awk '$8 ~ /^assets\/runtime\// { print $1, $2, $8 }' | sort -k3 > /tmp/apk-payloads.txt
+          for f in "$staged"/*; do
+            printf '%s %s %s\n' "$(stat -c %s "$f")" Stored "assets/runtime/$(basename "$f")"
+          done | sort -k3 > /tmp/staged-payloads.txt
+          fail=0
+          if [ "$(wc -l < /tmp/apk-payloads.txt)" -lt 5 ]; then
+            echo "::error::expected at least five runtime payloads in the APK"
+            fail=1
+          fi
+          if ! diff -u /tmp/staged-payloads.txt /tmp/apk-payloads.txt; then
+            echo "::error::the APK's runtime payloads differ from staged files"
+            fail=1
+          fi
+          if [ "$apk_bytes" -gt $((200 * 1024 * 1024)) ]; then
+            echo "::error::APK is $((apk_bytes / 1024 / 1024)) MiB, over the 200 MiB ceiling"
+            fail=1
+          fi
+          rev="$(unzip -p "$apk" assets/runtime-revision.txt 2>/dev/null | tr -d '[:space:]' || true)"
+          if [ "${#rev}" -ne 16 ]; then
+            echo "::error::assets/runtime-revision.txt missing or invalid: '${rev}'"
+            fail=1
+          fi
+          exit "$fail"
+      - name: Upload APK artifact (clean single APK, stored without re-deflation)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pi-android-${{ matrix.variant }}
+          path: app/build/outputs/apk/release/*.apk
+          compression-level: 0
+          if-no-files-found: error
+      - name: Upload R8 mapping artifact (separate from APK)
+        uses: actions/upload-artifact@v4
+        with:
+          name: r8-mapping-${{ matrix.variant }}
+          path: app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: ignore

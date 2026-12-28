@@ -104,10 +104,11 @@ Node 宿主 sdk-host（app/src/main/assets/guest/sdk-host/host.bundle.mjs）  �
 | 宿主契约与运行态套件（326 项 + `import-audit`） | `node tools/sdk-host/contract.mjs && node tools/sdk-host/test.mjs` |
 | `:protocol` 核心模型单测 | `./gradlew :protocol:test` |
 | Kotlin / Android API / 双语 / 冷启动 12 项守卫 | `python3 tools/check-nested-comments.py && bash tools/check-android-apis.sh && node tools/check-i18n.mjs && node tools/check-startup-perf.mjs && node tools/check-ui-consistency.mjs` |
-| 完整编译、JVM 单测、TAWCROOT 与签名 APK | GitHub Actions CI 全 5 项（`tawcroot`、`SDK Host`、`Static safety guards`、`JVM unit tests`、`APK modern36`） |
+| JVM 单测、SDK Host、静态守卫 | 每次推送由 `ci.yml` 在后台运行；不等待，用 `bash tools/ci-status.sh` 查看最近结果 |
+| 完整 APK 与 TAWCROOT（`apk.yml`） | 每晚一次、构建配置变更时、或手动 `gh workflow run apk.yml`；发布到手机用 `tools/build-studio-release.sh` |
 
 - 直接推送 `main` 分支，推送前先同步 `origin/main`；禁止提交 `session-*.jsonl` 或任何密钥/Token。
-- 完成任务汇报时，如实列出实际执行的本地校验与 GitHub Actions 5 项 CI 状态。
+- 完成任务汇报时，如实列出实际执行的本地校验；CI 只在失败时说明。
 
 ---
 
@@ -118,7 +119,9 @@ Node 宿主 sdk-host（app/src/main/assets/guest/sdk-host/host.bundle.mjs）  �
 - **No pull requests.** This is a solo project. Work on a branch if useful, rebase it onto `origin/main`, merge it into `main` and push `main` with a plain `git push` (never force). Never open a pull request or wait for a review. If one is ever needed, approve and merge it yourself.
 - **Always use OpenSpec + Beads before implementing.** For every new feature or bug fix in this repo, create an OpenSpec change under `openspec/changes/<name>/` (`proposal.md`, `design.md`, delta `specs/`, `tasks.md`) and matching Beads issues in `.beads/` before modifying project code, unless the owner explicitly asks to skip planning.
 - **Build new UI from what exists.** Before drawing anything, find the component the app already uses for it in `ui/components` and `ui/theme`, and list it in the change's `design.md` under "Component inventory". Only add a shared part when nothing fits, and use it from there. A simpler version of an existing element (such as a smaller composer) shares that element's parts instead of copying its look. Compare the result with the existing element on the same theme, typeface and text size before calling it done. `tools/check-ui-consistency.mjs` enforces the drawing part in CI; never raise its record to get past it.
-- **Waiting for CI.** Run `tools/watch-ci.sh [commit]` as a tool call of its own, after the push has returned. It prints each job as it finishes. Never write a silent polling loop or append the wait to a longer command: on the phone that looks like a hang. Say in prose that you are waiting and for about how long.
+- **From a fix to the phone** (the owner, 2026-12-27: a new version should not take 20 minutes). Run the tests of what changed on the Mac, once more on the final code after the last rebase. On the emulator, one run on the final code, only the test classes that the change touches; none if nothing on screen changed. Push the code. Then build, sign and install, if he asked for a release. Start what does not depend on each other at the same time, such as the signed build and the daemon rollout.
+- **Never wait for CI**, neither before a release nor after it, and don't offer to. It runs in the background. `tools/ci-status.sh` shows the last finished runs without waiting: look when you begin work and before a release (the signed build prints it). Tell the owner only if something failed, and fix it or put the version before back. `tools/watch-ci.sh [commit]` waits; use it only when CI itself is what you changed, as a tool call of its own, and say so.
+- **`[skip ci]`** counts for the whole push, by its newest commit. Push code first; only then a commit without code, such as the version number or a note, may say it.
 - **Beads board.** This repository's issues live on its own board in `.beads/` (prefix `pia`). Commit `.beads/` changes with the work they describe, then run `bd dolt push`. The board syncs to `refs/dolt/data` on `origin`.
 - **npm in Studio sessions.** Sessions started by the 2026-12-18 release (roll31 and later) no longer inherit the daemon's `NODE_ENV=production`. Sessions still running on older daemon processes do, and there npm removes dev packages, so run npm in `pi-remote-daemon` with `--include=dev` when in doubt.
 - **The emulator is the phone.** The owner decided on 2026-12-27: what passed on an emulator is tested. Do not repeat it on the A35 and do not hold work back for that. Use the A35 only for what an emulator cannot show, and never turn its screen off: it has a PIN, so it is then locked until the owner comes.

@@ -1,0 +1,3 @@
+- [ ] 1.1 `apk.yml` with its deciding job, and the two jobs out of `ci.yml`. Verify on GitHub: an ordinary push, a run by hand, and that the schedule is active in this fork
+- [ ] 1.2 `ci-status.sh`, and the signed build shows it. Verify with a passed and a failed run
+- [ ] 1.3 Working rules and guides
