@@ -520,12 +520,10 @@ To go back to Rakazo behind that screen: rename `assistant.json` to `assistant.o
 
 Build 111 (0.4.3-studio.89, tag `studio-111`) is on the Fold8 over build 110 with its data kept, and `com.pi.remote-daemon.roll85` on 4235 runs `releases/06ebe150f3e6` (backup `config.before85.json`): a worker chat of a handoff has a name from the start, and both chats lead to each other (openspec `link-handoff-chats`). The links are in `~/.pi/agent/studio-handoffs.json`. New chats load `pi-session-naming` from `~/Code/pi-studio-extensions` at 72e732a, which names a chat from its first message. To go back: build 110, and that config backup with roll84.
 
-<<<<<<< HEAD
 Released 2026-12-28: `com.pi.remote-daemon.roll90` on 4240 runs `releases/44db2579e1dc` (backup `config.before90.json`), and build 115 (0.4.3-studio.93, target 36) is on the Fold8 over build 114 with its data kept. Both are built from the branch `release/fold-text`: build 114 plus openspec `fold-text-under-cards`. What reached `main` between build 114 and this one (files for the assistant, the feed, the canvas) is not in it and waits for its own release.
-=======
+
 ## Builds in line
 
 While something is being built or waits for the owner's yes, Sessions has a **Builds** card on top (openspec `show-builds-in-line`). A chat joins with `node tools/build-line.mjs join`; `tools/build-studio-release.sh` records its own start and end and refuses a commit that lacks a build ahead of it or the last one that went out. `list`, `leave [id]` and `forget` are the other commands. The record is `build-line.json` in Pi's agent directory; Git ancestry decides what contains what, and a build whose process is gone is not shown.
 
 To see it on an emulator without the Mac's accounts, run `node pi-remote-daemon/scripts/builds-lab.ts 4199`, `adb reverse` 4199 and 4200, pair a debug build with workspace `repo:other` through `StudioPairingTest`, and run `BuildsLiveTest` with `-e buildsLab yes`.
->>>>>>> 3b0f5492 (Builds card on top of Sessions: what is building, what waits, and who lacks what (pia-k63.2.3))
