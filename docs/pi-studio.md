@@ -517,3 +517,5 @@ Build 107 (0.4.3-studio.85, tag `studio-107`) is on the Fold8 over build 106, an
 Build 108 (0.4.3-studio.86, tag `studio-108`, app only) is on the Fold8 over build 107 with its data kept: Needs attention in Sessions folds into one row that names the latest chat (openspec `fold-needs-attention`). To go back: build 107.
 
 To go back to Rakazo behind that screen: rename `assistant.json` to `assistant.off.json` and restart roll81 when no chat is working. Neither the app nor the daemon has to change. Do not restart an older daemon release next to a newer one: all read their port from the same `config.json`.
+
+Build 111 (0.4.3-studio.89, tag `studio-111`) is on the Fold8 over build 110 with its data kept, and `com.pi.remote-daemon.roll85` on 4235 runs `releases/06ebe150f3e6` (backup `config.before85.json`): a worker chat of a handoff has a name from the start, and both chats lead to each other (openspec `link-handoff-chats`). The links are in `~/.pi/agent/studio-handoffs.json`. New chats load `pi-session-naming` from `~/Code/pi-studio-extensions` at 72e732a, which names a chat from its first message. To go back: build 110, and that config backup with roll84.

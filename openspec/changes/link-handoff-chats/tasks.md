@@ -6,4 +6,4 @@
 
 ## 2. Rollout, each step only after the owner's yes
 
-- [ ] 2.1 Merge, Mac service, app.
+- [x] 2.1 Merge, Mac service, app.
