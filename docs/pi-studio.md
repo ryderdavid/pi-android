@@ -541,3 +541,7 @@ Released 2026-12-28: build 117 (0.4.3-studio.95, tag `studio-117`) is on the Fol
 ## Glass over the canvas
 
 Released 2026-12-28: build 118 (0.4.3-studio.96, tag `studio-118`) is on the Fold8 over build 117 with its data kept. It is built from `release/canvas-glass`: build 117 plus openspec `canvas-glass-and-picker`, app only, so the daemon stays at roll92. To go back: build 117.
+
+## Build 119
+
+Released 2026-12-28: build 119 (0.4.3-studio.97, tag `studio-119`) is on the Fold8 over build 118 with its data kept, `com.pi.remote-daemon.roll93` on 4243 runs `releases/e07dd318b71a` (backup `config.before93.json`), and the assistant uses packages `e689e870a8f4` (before: `f93d19d5bf75`). Holding a message opens its blocks and quotes look like quotes in the message box (openspec `block-select-and-composer-quotes`), files can be attached for the assistant (openspec `assistant-attachments`), and cards of the crew keep their buttons (pia-byz). App and daemon are built from `release/attachments-and-quotes`: builds 117 and 118 plus only these. To go back: build 118, that config backup with roll92, and `node tools/assistant.ts use f93d19d5bf75` in `pi-studio-extensions`.
