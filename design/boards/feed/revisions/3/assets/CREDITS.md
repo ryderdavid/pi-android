@@ -1,0 +1,2 @@
+- meteors.jpg: Geminids, Asim Patel, CC BY-SA 3.0, Wikimedia Commons
+- fold8.jpg: ScribblingGeek, CC BY-SA 4.0, Wikimedia Commons

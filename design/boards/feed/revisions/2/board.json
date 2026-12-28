@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "title": "Feed",
+  "brief": "A feed inside Pi Studio for its owner, read on a Fold8 with one thumb: things his assistant found that he can act on, and news chosen from what he follows. An earlier 'For you' list was removed because it repeated the same project card and pushed his chats down, so the feed has its own place, says why each item is there, and never repeats. Muse's feed is the reference for the idea, not the look. A bottom tab bar comes later.",
+  "fidelity": "concept",
+  "basis": [
+    "design/boards/assistant-in-app/a/theme.css",
+    "design/boards/agent-pill-morph/a/theme.css",
+    "app/src/main/kotlin/app/pi/ui/screens/SessionsScreen.kt",
+    "app/src/main/kotlin/app/pi/studio/agent/AgentPill.kt",
+    "app/src/main/kotlin/app/pi/ui/navigation/PiRoutes.kt"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Daily brief",
+      "idea": "Waiting for you first, then a few stories, then an end. Filled each morning; you can finish it."
+    },
+    {
+      "id": "b",
+      "name": "Stream",
+      "idea": "Newest first, everything mixed, with filters on top. Closest to Muse; it never ends."
+    }
+  ],
+  "screens": [
+    {
+      "id": "home",
+      "title": "1. The feed",
+      "device": "fold-cover",
+      "full": true
+    },
+    {
+      "id": "later",
+      "title": "2. After a few taps, with the later tab bar",
+      "device": "fold-cover"
+    },
+    {
+      "id": "follows",
+      "title": "3. What it follows, and why",
+      "device": "fold-cover",
+      "full": true
+    },
+    {
+      "id": "first",
+      "title": "4. The first day",
+      "device": "fold-cover"
+    },
+    {
+      "id": "entry",
+      "title": "5. The way in, before there are tabs",
+      "device": "fold-cover"
+    },
+    {
+      "id": "open",
+      "title": "6. Unfolded",
+      "device": "fold"
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "gap",
+      "label": "Space between items",
+      "var": "--gap",
+      "min": 8,
+      "max": 28,
+      "step": 2,
+      "unit": "px"
+    },
+    {
+      "id": "radius",
+      "label": "Card corners",
+      "var": "--rad",
+      "min": 8,
+      "max": 28,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "photo",
+      "label": "Picture height",
+      "var": "--photo",
+      "min": 100,
+      "max": 220,
+      "step": 10,
+      "unit": "px"
+    }
+  ]
+}
