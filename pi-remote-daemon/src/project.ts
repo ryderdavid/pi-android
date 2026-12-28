@@ -30,7 +30,7 @@ async function specs(cwd:string){
   return rows
 }
 
-type Prepared={epic:string,local:boolean,repo:string}
+type Prepared={epic?:string,local:boolean,repo:string}
 export async function issues(config:Config,cwd:string,prepared?:Prepared){
   if(prepared)cwd=prepared.repo
   const board=join(cwd,'.beads')

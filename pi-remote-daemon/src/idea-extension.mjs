@@ -21,6 +21,9 @@ import { a2uiInstructions } from './a2ui-catalog.ts'
 import { registerA2uiFunctions } from './a2ui-functions.ts'
 import { confirmGate, parseConfirmList } from './confirm-gate.ts'
 import { registerArchiveChat } from './archive-chat.ts'
+import { registerCodingSessions } from './coding-tools.ts'
+import { registerGuard } from './coding-guard.ts'
+import { studioCall } from './studio-call.ts'
 
 // Set by the daemon from its private config; never from a client.
 const scratch = () => process.env.PI_STUDIO_SCRATCH === '1'
@@ -112,6 +115,9 @@ export default function idea(pi) {
   })
   registerLocationTool(pi)
   if (archive) registerArchiveChat(pi)
+  // openspec assistant-fixes-himself: what he may ask of the daemon, and the rules of the sessions he opened.
+  if (assistant()) registerCodingSessions(pi, studioCall(pi))
+  registerGuard(pi, studioCall(pi))
 
   const namespace = { name: 'knowledge', description: "The owner's notes, mail, calendar and web search" }
   const setup = Promise.resolve().then(() => {

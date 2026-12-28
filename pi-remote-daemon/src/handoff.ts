@@ -75,7 +75,7 @@ async function readiness(config:Config,cwd:string,name:string):Promise<Readiness
   } catch { return blocked('OpenSpec gave no usable answer, so the change could not be checked.') }
 }
 
-async function exactDir(path:string) {
+export async function exactDir(path:string) {
   if(!(await lstat(path)).isDirectory()||await realpath(path)!==path)throw fail(403)
   return path
 }
@@ -86,15 +86,17 @@ async function missing(path:string,status=409){
 /** A new-change request whose change, branch or worktree already exists. The client offers to continue it. */
 export const COLLISION=412
 
-async function git(repo:string,...args:string[]){
+export async function git(repo:string,...args:string[]){
   const {stdout}=await run('/usr/bin/git',['-c','core.hooksPath=/dev/null',
     '-c','core.fsmonitor=false','-C',repo,...args],{timeout:30000,env:{...process.env,GIT_TERMINAL_PROMPT:'0'}})
   return stdout.trim()
 }
 
-const record=z.object({id:z.string(),epic:z.string().regex(/^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$/),
-  local:z.boolean(),checkout:z.string()})
-function registry(config:Config,id:string){
+const record=z.object({id:z.string(),/** None for a session that the owner's assistant opened. */ epic:z.string().regex(/^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$/).optional(),
+  local:z.boolean(),checkout:z.string(),
+  /** The rules of such a session (coding-guard.ts). They stay with the worktree. */
+  coding:z.object({session:z.string(),branch:z.string(),public:z.boolean(),text:z.string()}).optional()})
+export function registry(config:Config,id:string){
   return join(config.agentDir,'studio-projects',createHash('sha256').update(id).digest('hex')+'.json')
 }
 async function checkoutId(cwd:string){
@@ -102,6 +104,13 @@ async function checkoutId(cwd:string){
   const info=await lstat(path)
   if(!info.isFile()||info.size>4096)throw fail(403)
   return createHash('sha256').update(await readFile(path)).update(String(info.ino)).digest('hex')
+}
+/** Makes a worktree known as a project of its own. */
+export async function keepRecord(config:Config,{cwd,...item}:{id:string,epic?:string,local:boolean,cwd:string,coding?:{session:string,branch:string,public:boolean,text:string}}){
+  const dir=join(config.agentDir,'studio-projects'), temp=join(dir,randomUUID())
+  await mkdir(dir,{recursive:true,mode:0o700})
+  await writeFile(temp,JSON.stringify({...item,cwd,checkout:await checkoutId(cwd)}),{mode:0o600,flag:'wx'})
+  await rename(temp,registry(config,item.id))
 }
 export async function projectRecord(config:Config,id:string){
   const [,repo,name]=z.tuple([z.literal('worktree'),repoName,slug]).parse(id.split(':'))
@@ -238,12 +247,7 @@ async function prepare(config:Config,plan:Plan) {
       await save(file,body+tracking)
     }
     await save('handoff.json',JSON.stringify({parentId,review,implementation,board:'bd',base,branch})+'\n')
-    const item={id:workspaceId,epic:parentId,local:true,checkout:await checkoutId(cwd)}
-    const dir=join(config.agentDir,'studio-projects')
-    await mkdir(dir,{recursive:true,mode:0o700})
-    const temp=join(dir,randomUUID())
-    await writeFile(temp,JSON.stringify(item),{mode:0o600,flag:'wx'})
-    await rename(temp,registry(config,workspaceId))
+    await keepRecord(config,{id:workspaceId,epic:parentId,local:true,cwd})
     return {workspaceId,cwd,branch,epic:parentId,review,implementation}
   }catch(error){
     // Compensate only our writes. Preserve any concurrent user changes and the Beads audit trail.

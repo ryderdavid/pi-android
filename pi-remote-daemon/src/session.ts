@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { LiveTests } from './live-tests.ts'
 import { randomUUID, createHash } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import { open, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import * as pty from 'node-pty'
@@ -10,6 +11,7 @@ import type { Config } from './config.ts'
 import { AttentionTracker, type FinishedKind } from './attention.ts'
 import type { IdeaMetricsTracker } from './idea-metrics.ts'
 import { ASSISTANT } from './assistant.ts'
+import { registry } from './handoff.ts'
 
 /** The Scratch workspace (the former Chat). Its id stays `knowledge`, so older clients and session files keep working. */
 export const SCRATCH='knowledge'
@@ -90,6 +92,13 @@ export function sessionEnv(env:NodeJS.ProcessEnv=process.env):NodeJS.ProcessEnv 
   return copy
 }
 
+/** The file with the rules of a session that the assistant opened, or nothing. It belongs to the worktree, so it holds each time. */
+function codingRules(config:Config,workspace:string){
+  const file=workspace.startsWith('worktree:')?registry(config,workspace):''
+  if(!file||!existsSync(file))return ''
+  try { return JSON.parse(readFileSync(file,'utf8')).coding?file:'' } catch { return file }
+}
+
 export class Session {
   id = 'sess_' + randomUUID()
   /** This process. A moved session keeps its ID but counts its frames from 1 again. */
@@ -128,6 +137,9 @@ export class Session {
   /** Told about this chat's attention. Set by the server. */
   /** The assistant's chat is watched by its keeper: every frame, and what the phone may do (assistant.ts). */
   keeper: {client(frame:any):object|null,hostFrame(frame:any):void}|undefined
+  /** Answers what the daemon's own extension asks of the daemon (studio-call.ts). Null: it is not for this session. */
+  onStudio: ((name:string,args:unknown,signal:AbortSignal)=>Promise<object>)|undefined
+  private readonly studio=new Map<string,AbortController>()
   onAttention: {changed():void,started():void,finished(kind:FinishedKind,text:string):void,held():void}|undefined
   constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void, metrics?:IdeaMetricsTracker,
     /** Other folders whose chats the phone's list shows. */ listed=extraSessionDirsFor(config)) {
@@ -151,7 +163,7 @@ export class Session {
       '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:config.piDir,
         PI_CHAT_WEB:config.chatWebSearch,PI_STUDIO_IDEA_CLASSIFIER:assistant?'off':config.ideaClassifier,PI_CHAT_CONFIRM:JSON.stringify(config.chatConfirmTools),
         PI_STUDIO_SCRATCH:workspace===SCRATCH?'1':'',PI_STUDIO_ASSISTANT:assistant?'1':'',PI_STUDIO_CODE_ROOT:config.codeRoot,
-        PI_LIVE_TESTS:this.tests.file}})
+        PI_LIVE_TESTS:this.tests.file,PI_STUDIO_CODING:codingRules(config,workspace)}})
     child.stderr.resume() // SDK diagnostics can contain private prompts and configuration.
     child.stdin.on('error',()=>this.stop())
     child.on('error',()=>this.stop())
@@ -167,6 +179,8 @@ export class Session {
         let frame
         try { frame = JSON.parse(line) } catch { return this.stop() }
         this.lastActivity = Date.now()
+        if (frame.t === 'req' && frame.method === 'studio.call') { this.answerStudio(frame); continue }
+        if (frame.t === 'evt' && frame.name === 'ui.cancel' && this.studio.has(frame.data?.id)) { this.studio.get(frame.data.id)!.abort(); continue }
         if (frame.t === 'evt' || (frame.t === 'res' && frame.ok)) this.track(frame)
         this.attention.host(frame,line)
         this.keeper?.hostFrame(frame)
@@ -181,6 +195,13 @@ export class Session {
         this.emit('pi_frame',line)
       }
     })
+  }
+  private answerStudio({id,params}:{id:string,params?:any}) {
+    const ending=new AbortController()
+    this.studio.set(id,ending)
+    void (this.onStudio?.(String(params?.name),params?.args,ending.signal)??Promise.resolve({error:'Not available in this chat.'}))
+      .catch(e=>({error:String(e?.message??e).slice(0,300)}))
+      .then(value=>{ this.studio.delete(id); if(!this.closed&&!ending.signal.aborted)return this.request('ui.respond',{id,value}) }).catch(()=>{})
   }
   emit(kind:string, payload:string, tab?:string) {
     const line = this.replay.push({sessionId:this.id,kind,payload,tab})
@@ -244,6 +265,16 @@ export class Session {
       await this.request('session.export',{outputPath,format,...(themeName?{themeName}:{})},120000)
       return await open(outputPath,'r')
     } finally { await rm(outputPath,{force:true}) }
+  }
+  /** Begins a conversation in this host, for the daemon itself. */
+  async openNew(timeoutMs=30000) {
+    const deadline = Date.now()+timeoutMs
+    while (!this.ready) {
+      if (this.closed || Date.now()>deadline) throw new Error('Host did not start')
+      await new Promise(r=>setTimeout(r,50))
+    }
+    this.opening = Date.now()
+    await this.request('session.open',{session:{}},Math.max(1000,deadline-Date.now()))
   }
   /** Opens [file] in this host, as the client's own `session.open` would. Waits for `host.ready` first. */
   async openFile(file:string, timeoutMs=30000) {
@@ -324,6 +355,7 @@ export class Session {
   stop() {
     if (this.closed) return
     this.closed=true
+    for(const ending of this.studio.values())ending.abort()
     this.attention.dispose()
     this.onAttention?.changed()
     // The assistant comes back under the same ID; any other chat is over.

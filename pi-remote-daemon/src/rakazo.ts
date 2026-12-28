@@ -40,12 +40,16 @@ type Block=z.infer<typeof block>
 export type CardState='pending'|'answered'|'approved'|'denied'|'expired'|'inactive'
 /** What "always allow" would cover: this tool, the tools of this card, or reading one site. */
 export type Standing={scope:'tool'|'tools'}|{scope:'site',site:string}
+  /** Coding sessions in one project (openspec assistant-fixes-himself D2). Only the daemon's own card has it. */
+  |{scope:'project',site:string}
 export type AgentBlock=
   /** [links]: addresses in it that may be loaded without a tap. */
   |{kind:'text',text:string,links?:string[]}
   |{kind:'steps',notes:string[]}
   |{kind:'receipt',card:CardAnswer}
   |{kind:'question',runId:string,text:string,detail?:string,options:{id:string,label:string}[],state:CardState,answer?:string}
+  /** A coding session he opened (openspec assistant-fixes-himself D7). */
+  |{kind:'session',label:string,workspaceId:string,sessionFile:string}
   |{kind:'approval',runId:string,effectId:string,title:string,facts:{label:string,value:string}[],body?:string,code?:boolean,
      approveLabel:string,denyLabel:string,state:CardState,standing?:Standing,
      /** The owner allowed it for good, as Rakazo recorded it. */

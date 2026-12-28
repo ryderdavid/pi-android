@@ -92,5 +92,12 @@ export function register(reg, { controller, hub, surfaces, ui, themeHandle }) {
         .then((value) => bus.emit("device:location:result", { requestId: req.requestId, value }))
         .catch(() => bus.emit("device:location:result", { requestId: req.requestId, value: null }));
     });
+    // A request of the Mac daemon's own extension to the daemon (openspec assistant-fixes-himself D1). It decides.
+    bus.on("studio:call", (req) => {
+      if (!req || typeof req !== "object" || typeof req.requestId !== "string" || !process.argv.includes("--studio-workspace")) return;
+      req.claimed = true;
+      const answer = (value) => bus.emit("studio:result", { requestId: req.requestId, value });
+      hub.ask("studio.call", { name: String(req.name), args: req.args ?? {} }, null, { signal: req.signal, timeout: Number(req.timeoutMs) || 60_000 }).then(answer, () => answer(null));
+    });
   };
 }

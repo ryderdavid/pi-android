@@ -38,13 +38,20 @@ const urlsIn=(text:string)=>[...text.matchAll(/https:\/\/[^\s"'<>`\\]+/g)].map(m
  */
 const pictured=(m:any)=>m?.role==='toolResult'&&m.toolName==='space'?urlsIn(contentText(m.content)):[]
 
+/** The message about a coding session, as the daemon writes it. The first line is for him, the rest for the owner. */
+export const CODING='coding.result'
+type SessionRow=Extract<AgentBlock,{kind:'session'}>
+/** The row that opens the session a text names, if the daemon knows it. */
+export type CodingRow=(text:string)=>SessionRow|null
+const codingText=(text:string)=>text.slice(text.indexOf('\n')+1).trim()
+
 type Entry={type:string,id:string,timestamp?:string,message?:any,customType?:string,content?:unknown}
 export type Page={messages:AgentMessage[],first:number,last:number,more:boolean}
 /**
  * The entries of one conversation as messages. [from] is the place of the first one; it is the message's number,
  * which stays the same because a conversation only grows.
  */
-export function readEntries(entries:Entry[],from:number):AgentMessage[]{
+export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>null):AgentMessage[]{
   const out:AgentMessage[]=[]
   let run=''
   // A page can begin within a run.
@@ -57,11 +64,18 @@ export function readEntries(entries:Entry[],from:number):AgentMessage[]{
       over(); routine=startsRoutine(e)?{from:out.length,run:new QuietRun()}:null
       // What wakes him is a prompt for him, not a message to the owner.
       run='auto:'+e.id
+      // What became of a coding session: told by the daemon, without a turn.
+      if(e.customType===CODING){ const row=coding(contentText(e.content)); out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[{kind:'text',text:codingText(contentText(e.content))},...(row?[row]:[])]}) }
       if(e.customType===GAVE_UP)out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[{kind:'text',text:contentText(e.content)}]})
       return
     }
     if(m?.role==='user'){ over(); routine=null } else if(m)routine?.run.take(m)
     for(const url of pictured(m))pictures.add(url)
+    if(m?.role==='toolResult'&&m.toolName==='coding_session'){
+      const said=contentText(m.content), row=said.startsWith('Opened [session ')?coding(said):null
+      if(row)out.push({id:e.id,seq,role:'agent',at:Number(m.timestamp)||0,...(run?{runId:run}:{}),blocks:[row]})
+      return
+    }
     if(!m||(m.role!=='user'&&m.role!=='assistant'))return
     const at=Number(m.timestamp)||Date.parse(e.timestamp??'')||0, text=contentText(m.content), blocks:AgentBlock[]=[]
     if(m.role==='user'){
@@ -123,7 +137,7 @@ const pick=(m:any):ModelChoice=>({id:modelKey(m),name:short(String(m.name??m.id)
 
 export class AssistantLink {
   private readonly resident:Resident
-  private readonly o:{attentionDir:string,files:string,screen:AssistantScreen|null,artwork():string|null,
+  private readonly o:{attentionDir:string,files:string,screen:AssistantScreen|null,artwork():string|null,coding?:CodingRow,
     out:{view(f:AgentView):void,live(f:AgentLive):void,ask(f:object):boolean,summary():void},lingerMs?:number}
   private page_:Page|null=null
   private file:string|undefined
@@ -134,6 +148,8 @@ export class AssistantLink {
   /** Questions for the phone that wait. */
   private readonly places=new Set<string>()
   private cards:Card[]=[]
+  /** Questions of the daemon itself, not of his process (openspec assistant-fixes-himself D2). */
+  private readonly asked=new Map<string,{card:Card,decide(answer:'allow'|'always'|'deny'|null):void}>()
   private recalled=-1
   /** What his packages told the owner. Kept until the daemon ends. */
   private said:{id:string,after:number,at:number,text:string,failed:boolean}[]=[]
@@ -175,7 +191,7 @@ export class AssistantLink {
     this.tell(`Not taken: "${clip(message,160)}" (${why})`,true)
     void this.alone(()=>this.settle()).catch(()=>{})
   }
-  close(){ clearTimeout(this.driveTimer); clearTimeout(this.liveTimer) }
+  close(){ for(const {decide} of [...this.asked.values()])decide(null); clearTimeout(this.driveTimer); clearTimeout(this.liveTimer) }
   get screen(){ return this.o.screen }
 
   // -------------------------------------------------------------- reading
@@ -202,7 +218,7 @@ export class AssistantLink {
       if(!read)last=base+end-1
       read=true
       if(r.entries.length)this.remember(start,r.entries[0].id)
-      messages=[...readEntries(r.entries,first),...messages]
+      messages=[...readEntries(r.entries,first,this.o.coding),...messages]
       more=!!r.hasMore&&start>0; until=start
     }
     return {messages,first,last,more}
@@ -353,6 +369,7 @@ export class AssistantLink {
       if(!card){ card={id:a.id,after:this.page_?.last??this.base-1,at:a.at,n:(this.cards.at(-1)?.n??0)+1,block}; this.cards.push(card); changed=true }
       return [card]
     })
+    now.push(...[...this.asked.values()].map(a=>a.card))
     for(const c of this.cards)if(!now.includes(c)&&pending(c.block)){ c.block=ended(c.block); changed=true }
     if(changed)this.keep()
     return now
@@ -362,10 +379,10 @@ export class AssistantLink {
     this.cards=this.cards.slice(-200)
     save(this.state('cards.json'),this.cards.map(c=>c.block.kind==='question'&&!c.block.options.length?{...c,block:{...c.block,answer:undefined}}:c))
   }
-  private decide(id:string,state:'approved'|'denied'|'answered',answer?:string){
+  private decide(id:string,state:'approved'|'denied'|'answered',answer?:string,always=false){
     const card=this.cards.find(c=>c.id===id)
     if(!card)return
-    card.block=card.block.kind==='unsupported'?ended(card.block):{...card.block,state,...(answer&&card.block.kind==='question'?{answer}:{})} as AgentBlock
+    card.block=card.block.kind==='unsupported'?ended(card.block):{...card.block,state,...(always?{always:true}:{}),...(answer&&card.block.kind==='question'?{answer}:{})} as AgentBlock
     this.keep()
   }
   /** Gives one dialog its answer. False when it no longer waited: then nothing was decided. */
@@ -376,11 +393,40 @@ export class AssistantLink {
     session.attention.client({cmd:'ui.respond',args:{id}})
     return matched===true
   }
+  /** Asks the owner on his screen for the daemon. Null when nobody answers in time, or when the work is stopped. */
+  ask(block:Extract<AgentBlock,{kind:'approval'}>,signal:AbortSignal,patienceMs=30*60_000):Promise<'allow'|'always'|'deny'|null>{
+    if(signal.aborted)return Promise.resolve(null)
+    this.open()
+    const id='studio-'+randomUUID()
+    const card:Card={id,after:this.page_?.last??this.base-1,at:Date.now(),n:(this.cards.at(-1)?.n??0)+1,block:{...block,runId:id,effectId:id}}
+    return new Promise(done=>{
+      const decide=(answer:'allow'|'always'|'deny'|null)=>{
+        if(!this.asked.delete(id))return
+        clearTimeout(timer); signal.removeEventListener('abort',stop)
+        if(answer)this.decide(id,answer==='deny'?'denied':'approved',undefined,answer==='always')
+        this.publish(); done(answer)
+      }
+      const stop=()=>decide(null), timer=setTimeout(stop,patienceMs)
+      signal.addEventListener('abort',stop,{once:true})
+      this.cards.push(card); this.asked.set(id,{card,decide}); this.keep(); this.publish()
+    })
+  }
+  /** Puts a line into his conversation without starting a turn. False when he is at work or away. */
+  async note(type:string,content:string){
+    const {session,state}=this.resident
+    if(state!=='ready'||!this.resident.holds||!session||session.closed||session.frozen||session.running||this.resident.flying||this.halting)return false
+    await session.request('sdk.call',{target:'session',method:'sendCustomMessage',params:[{customType:type,content,display:true},{triggerTurn:false}]})
+    this.refresh()
+    return true
+  }
   private message=(c:Card):AgentMessage=>({id:'ask:'+c.id,seq:c.after+0.3+c.n%200*0.0005,role:'agent',at:c.at,runId:c.id,blocks:[c.block]})
   async answer(card:{messageId:string,runId:string,effectId?:string,answer:string}){
     const found=this.open().find(c=>'ask:'+c.id===card.messageId&&c.id===card.runId)
     let accepted=false
-    if(found?.block.kind==='approval'&&card.effectId===found.id&&(card.answer==='allow'||card.answer==='deny'))
+    const own=found&&this.asked.get(found.id)
+    if(own&&found.block.kind==='approval'){
+      if(card.effectId===found.id&&(card.answer==='allow'||card.answer==='deny'||(card.answer==='always'&&found.block.standing))){ own.decide(card.answer); accepted=true }
+    } else if(found?.block.kind==='approval'&&card.effectId===found.id&&(card.answer==='allow'||card.answer==='deny'))
       accepted=await this.respond(found.id,card.answer==='allow',card.answer==='allow'?'approved':'denied')
     else if(found?.block.kind==='question'&&!card.effectId&&(!found.block.options.length||found.block.options.some(o=>o.id===card.answer)))
       accepted=await this.respond(found.id,card.answer,'answered',card.answer)
@@ -491,6 +537,7 @@ export class AssistantLink {
   }
   /** A question that waits holds up what asked it, and not all of them end with the work. */
   private dismiss(session:Session){
+    for(const {decide} of [...this.asked.values()])decide(null)
     for(const {id,frame} of session.attention.open()){
       if(frame.t!=='req')continue
       session.request('ui.respond',{id,cancelled:true}).catch(()=>{})
