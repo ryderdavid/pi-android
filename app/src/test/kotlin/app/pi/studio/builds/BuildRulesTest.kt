@@ -34,15 +34,19 @@ class BuildRulesTest {
             {"id":"r-1","project":"app","branch":"x","commit":"cccccccccccc","title":"Files","commits":2,"chat":{"id":"c","sessionFile":"/s/x_c.jsonl","workspaceId":"repo:app"}},
             {"id":"r-2","project":"app","branch":"y","commit":"d","commits":0,"chat":null},{"id":"r-3"}]}"""
         assertTrue(parse(json).single().merging)
-        assertEquals(listOf(ReadyWork("r-1", "app", "Files", 2, BuildChat("c", "/s/x_c.jsonl", "repo:app"))), BuildRules.parseReady(Json.parseToJsonElement(json).jsonObject))
+        assertEquals(listOf(ReadyWork("r-1", "app", "Files", 2, BuildChat("c", "/s/x_c.jsonl", "repo:app")), ReadyWork("r-2", "app", "y", 0, null)), BuildRules.parseReady(Json.parseToJsonElement(json).jsonObject))
     }
 
-    @Test fun `reads unfinished work and the last build`() {
-        val o = Json.parseToJsonElement("""{"making":[{"id":"r-1","project":"app","branch":"x","commit":"c","title":"Files","commits":2,"left":3,"chat":null},{"id":"r-2","project":"app","branch":"y","commit":"d","title":null,"commits":1,"left":null,"chat":null},{"id":"r-3"}],
-            "last":[{"project":"app","commit":"eeeeeeeeeeee","title":null,"number":121,"at":9000}]}""").jsonObject
-        assertEquals(listOf(MakingWork("r-1", "app", "Files", 2, 3, null), MakingWork("r-2", "app", "y", 1, null, null)), BuildRules.parseMaking(o))
-        assertEquals(LastBuild("app", 121, "eeeeeeee", 8000), BuildRules.parseLast(o, 1000))
-        assertNull(BuildRules.parseLast(Json.parseToJsonElement("{}").jsonObject, 0))
+    @Test fun `reads the last build and what is unfinished`() {
+        fun read(json: String) = BuildRules.parseProjects(Json.parseToJsonElement(json).jsonObject, 1000)
+        assertEquals(
+            listOf(BuildProject("app", "121", 4000, listOf(
+                UnfinishedWork("Live card", 1, 0, BuildChat("c", "/s/x_c.jsonl", "worktree:app:x")), UnfinishedWork("feat/y", 0, 4, null)))),
+            read("""{"projects":[{"project":"app","last":{"label":"121","at":5000},"unfinished":[
+                {"branch":"x","commit":"a","title":"Live card","commits":1,"files":0,"chat":{"id":"c","sessionFile":"/s/x_c.jsonl","workspaceId":"worktree:app:x"}},
+                {"branch":"feat/y","commit":"b","title":null,"commits":0,"files":4,"chat":null}]},{"project":"old","last":null}]}"""),
+        )
+        assertEquals(emptyList<BuildProject>(), read("""{"builds":[],"ready":[]}"""))
     }
 
     @Test fun `a chat whose folder is gone cannot be asked`() {

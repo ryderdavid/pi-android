@@ -112,6 +112,26 @@ test('a build is exactly the latest main; what waits on main takes the rest alon
   assert.throws(() => needMain(b.cwd, tip(b.cwd)), /could not be fetched/)
 })
 
+test('the last build stays known, with the work that is not on main (openspec keep-builds-card)', async t => {
+  const l = lab(t), a = l.chat('a'), b = l.chat('b'), c = l.chat('c'), d = l.chat('d')
+  const watch = new BuildWatch(l.agentDir, { title: async x => 'Chat ' + x.id, chatIn: async cwd => cwd === b.cwd ? { id: 'b', file: '/s/b.jsonl' } : null,
+    place: async x => ({ sessionFile: x.file, workspaceId: 'repo:app' }), busy: async () => new Set(), send: async () => {} })
+  await watch.refresh(); assert.equal(watch.projects.length, 0, 'nothing was built yet')
+  git(l.main, 'merge', '-q', '--no-edit', 'a')
+  finish(l.agentDir, start(l.agentDir, a.at(), process.pid).id, true, 50, '121')
+  // A copy of a commit on main is on main, and a board is not work.
+  l.commit(l.main, 'other'); git(l.main, 'cherry-pick', 'c')
+  mkdirSync(join(a.cwd, '.beads')); writeFileSync(join(a.cwd, '.beads/log'), 'x')
+  writeFileSync(join(b.cwd, 'open'), 'x')
+  await watch.look([l.main]); assert.equal(await watch.refresh(), true)
+  const seen = () => watch.projects.map(p => [p.project, p.last, p.unfinished.map(u => [u.branch, u.title, u.commits, u.files, u.chat?.workspaceId ?? null]).sort()])
+  assert.deepEqual(seen(), [['app', { label: '121', at: 50 }, [['b', 'Chat b', 1, 1, 'repo:app'], ['d', null, 1, 0, null]]]])
+  assert.equal(await watch.refresh(), false, 'nothing new is not sent again')
+  // What is ready is listed there already.
+  markReady(l.agentDir, d.at()); await watch.refresh()
+  assert.deepEqual(watch.projects[0].unfinished.map(u => u.branch), ['b'])
+})
+
 test('failed and killed builds leave the line; a slow earlier one does not count as the last', async t => {
   const l = lab(t), a = l.chat('a'), b = l.chat('b', 'a')
   finish(l.agentDir, start(l.agentDir, a.at(), process.pid).id, false)
@@ -124,7 +144,7 @@ test('failed and killed builds leave the line; a slow earlier one does not count
   assert.equal(forget(l.agentDir, l.main)?.branch, 'b')
 
   start(l.agentDir, a.at(), sleeper.pid!)
-  const watch = new BuildWatch(l.agentDir, { title: async () => null, place: async c => ({ sessionFile: c.file, workspaceId: null }), busy: async () => new Set(), send: async () => {} })
+  const watch = new BuildWatch(l.agentDir, { title: async () => null, chatIn: async () => null, place: async c => ({ sessionFile: c.file, workspaceId: null }), busy: async () => new Set(), send: async () => {} })
   assert.equal(await watch.refresh(), true); assert.equal(watch.items[0].state, 'building')
   const gone = new Promise(done => sleeper.once('exit', done)); sleeper.kill('SIGKILL'); await gone
   assert.equal(await watch.refresh(), true); assert.deepEqual(watch.items, [])
@@ -187,7 +207,7 @@ test('a sent build is merging while its chat works; one that cannot be delivered
   const l = lab(t), a = l.chat('a'), b = l.chat('b'), c = l.chat('c')
   const busy = new Set<string>(), sent: string[] = []
   let broken = true
-  const watch = new BuildWatch(l.agentDir, { title: async x => 'Chat ' + x.id.slice(5), place: async x => ({ sessionFile: x.file, workspaceId: 'repo:app' }), busy: async () => busy,
+  const watch = new BuildWatch(l.agentDir, { title: async x => 'Chat ' + x.id.slice(5), chatIn: async () => null, place: async x => ({ sessionFile: x.file, workspaceId: 'repo:app' }), busy: async () => busy,
     send: async (chat, text) => { if (broken) throw Error('gone'); sent.push(chat.id + ' ' + text) } })
   git(l.main, 'merge', '-q', '--no-edit', 'b')
   start(l.agentDir, c.at(), process.pid)
@@ -229,7 +249,7 @@ touch $d/assets/runtime/{pi-engine,ubuntu-base,node}.tgz $d/lib/arm64-v8a/libstu
 `)
   put(join(l.main, 'app/src/main/assets/runtime-revision.txt'), 'x')
   put(join(sdk, 'build-tools/37.0.0/apksigner'), `#!/bin/bash\necho "Signer #1 certificate SHA-256 digest: $(openssl x509 -in "$HOME/.config/pi-studio-signing/cert.pem" -outform DER | shasum -a 256 | cut -d' ' -f1)"\n`)
-  put(join(sdk, 'build-tools/37.0.0/aapt'), `#!/bin/bash\necho "package: name='pi.mac'"; echo "targetSdkVersion:'36'"\n`)
+  put(join(sdk, 'build-tools/37.0.0/aapt'), `#!/bin/bash\necho "package: name='pi.mac' versionCode='121' versionName='x'"; echo "targetSdkVersion:'36'"\n`)
   const signing = join(home, '.config/pi-studio-signing')
   mkdirSync(signing, { recursive: true, mode: 0o700 }); chmodSync(signing, 0o700)
   execFileSync('openssl', ['req', '-newkey', 'rsa:2048', '-nodes', '-x509', '-sha256', '-days', '2', '-subj', '/CN=T', '-keyout', join(signing, 'key.pem'), '-out', join(signing, 'cert.pem')], { stdio: 'ignore' })
@@ -274,6 +294,7 @@ touch $d/assets/runtime/{pi-engine,ubuntu-base,node}.tgz $d/lib/arm64-v8a/libstu
   const good = release(a)
   assert.equal(good.status, 0, good.stderr)
   assert.equal(readLine(l.agentDir).shipped[l.main].branch, 'a'); assert.deepEqual(readLine(l.agentDir).builds, [])
+  assert.equal(readLine(l.agentDir).shipped[l.main].label, '121')
   // Checking an APK is not a release.
   assert.equal(spawnSync('bash', ['tools/build-studio-release.sh', '--verify'], { cwd: a.cwd, env, encoding: 'utf8' }).status, 0)
   assert.deepEqual(readLine(l.agentDir).builds, [])
@@ -346,7 +367,7 @@ test('the phone is sent the line, and a tap reaches the chat', { timeout: 120000
   // Ready work, sent from the phone (openspec send-ready-builds).
   const mine = markReady(agentDir, whereabouts(b.cwd, envOf(first.id)))
   await until(() => ready.length === 1)
-  assert.deepEqual([ready[0].title, ready[0].project, ready[0].chat.workspaceId], ['Following another copy', 'demo', 'repo:demo']); assert.ok(ready[0].commits > 0)
+  assert.deepEqual([ready[0].title, ready[0].project, ready[0].chat?.workspaceId], ['Following another copy', 'demo', 'repo:demo']); assert.ok(ready[0].commits > 0)
   assert.equal((await s.api('builds/send', { ready: ['r-00000000'] })).status, 409)
   assert.equal((await s.api('builds/send', { ready: [mine.id] })).status, 200)
   await until(x => x.length === 1 && x[0].chat?.id === mine.chat.id && !ready.length)

@@ -113,13 +113,8 @@ class BuildsLiveTest {
 
             // Nobody said anything: the Mac finds it (openspec find-finished-work).
             lab("out")
-            until("found work") { StudioBuilds.making.size == 5 && there(BuildTags.CARD) }
-            compose.onNodeWithTag(BuildTags.HEADER).performClick()
-            until("it is listed") { says("Still being worked on") }
+            until("found work", 60_000) { StudioBuilds.ready.any { it.name == "files" } && there(BuildTags.CARD) }
             shot("found")
-            lab("nothing")
-            until("nothing to build") { says("Nothing to build") }
-            shot("nothing")
         }
     }
 }

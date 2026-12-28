@@ -7,8 +7,8 @@ Work was listed under Ready to build only if its chat ran a command. Two nearly 
 ## What Changes
 
 - The Mac finds work that is in no build from Git and the plans, with no command needed
-- Work that is not finished is listed too, as still being worked on, without a tick
-- The Builds card stays when there is nothing to build, and says what went out last
+
+Keeping the card and listing what is not on main are keep-builds-card, which landed while this was made; its version is used.
 
 ## Capabilities
 
@@ -18,7 +18,7 @@ None.
 
 ### Modified Capabilities
 
-- `build-line`: adds Found work, Unfinished work and Nothing to build. Builds on show-builds-in-line and send-ready-builds. The card no longer disappears.
+- `build-line`: adds Found work. Builds on show-builds-in-line, send-ready-builds and keep-builds-card.
 
 ## Out of Scope
 

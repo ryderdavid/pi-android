@@ -795,20 +795,21 @@ fun SessionsScreen(
                                         )
                                     }
                                 } else {
-                                    if (StudioBuilds.last != null || StudioBuilds.line.isNotEmpty() || StudioBuilds.ready.isNotEmpty()) {
+                                    val idleBuilds = StudioBuilds.line.isEmpty() && StudioBuilds.ready.isEmpty()
+                                    if (!idleBuilds || StudioBuilds.projects.isNotEmpty()) {
                                         item(key = "builds-section", contentType = "builds_section") {
                                             BuildsCard(
                                                 builds = StudioBuilds.line,
                                                 ready = StudioBuilds.ready,
-                                                making = StudioBuilds.making,
-                                                last = StudioBuilds.last,
+                                                known = StudioBuilds.projects,
                                                 ticked = StudioBuilds.ticked,
                                                 sending = StudioBuilds.sending,
                                                 asking = StudioBuilds.asking,
-                                                collapsed = SessionGroupCollapse.buildsCollapsed,
+                                                collapsed = if (idleBuilds) !SessionGroupCollapse.idleBuildsExpanded else SessionGroupCollapse.buildsCollapsed,
                                                 onToggle = {
                                                     PiTactile.tick(hostView)
-                                                    SessionGroupCollapse.buildsCollapsed = !SessionGroupCollapse.buildsCollapsed
+                                                    if (idleBuilds) SessionGroupCollapse.idleBuildsExpanded = !SessionGroupCollapse.idleBuildsExpanded
+                                                    else SessionGroupCollapse.buildsCollapsed = !SessionGroupCollapse.buildsCollapsed
                                                 },
                                                 onOpen = { name, chat ->
                                                     val file = session.sessionLibrary.hostFileOf(chat.sessionFile) ?: File(chat.sessionFile)

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { changeLine, enter, finish, markReady, readLine, start, whereabouts } from '../src/build-line.ts'
+import { enter, finish, markReady, readLine, start, whereabouts } from '../src/build-line.ts'
 import { BuildWatch } from '../src/build-watch.ts'
 import { findWork, openSteps } from '../src/build-work.ts'
 import { chatsOfWork } from '../src/spec-chats.ts'
@@ -81,43 +81,38 @@ test('whose work it is: the chat that did most of it, and for a branch one in it
   assert.deepEqual([...own].map(([k, v]) => [k, v.name]), [['a', 'Chat bbbbbbbb'], ['i', 'Chat bbbbbbbb'], ['b', 'Chat cccccccc']])
 })
 
-test('found work is listed, sent and gone once it is out; an empty line says what went out last', async t => {
-  const l = lab(t), b = l.tree('feat/b'), sent: string[] = []
-  let broken = true, now = Date.now()
+test('found work is listed, sent and gone once it is out', async t => {
+  const l = lab(t), b = l.tree('feat/b'), c = l.tree('feat/c'), sent: string[] = []
+  let broken = true
   const at = (cwd: string, id: string) => whereabouts(cwd, { PI_SESSION_ID: id, PI_SESSION_FILE: `/s/x_${id}.jsonl` })
-  const watch = new BuildWatch(l.agentDir, { title: async c => 'Chat ' + c.id, place: async c => ({ sessionFile: c.file, workspaceId: 'repo:app' }), busy: async () => new Set(),
-    owners: async groups => new Map(groups.filter(g => g.key !== 'issue abc-non').map(g => [g.key, { file: `/s/x_${g.key.includes('branch') ? 'chat-bbb' : 'chat-aaa'}.jsonl`, name: null }])),
+  const watch = new BuildWatch(l.agentDir, { title: async c => 'Chat ' + c.id, place: async c => ({ sessionFile: c.file, workspaceId: 'repo:app' }), busy: async () => new Set(), chatIn: async () => null,
+    owners: async groups => new Map(groups.filter(g => g.key !== 'issue abc-non').map(g => [g.key, { file: `/s/x_${g.key.includes('branch') ? 'chat-ccc' : 'chat-aaa'}.jsonl`, name: null }])),
     send: async (chat, text) => { if (broken) throw Error('gone'); sent.push(chat.id + text) } })
-  const look = async () => { now += 20_000; await watch.look(now); await watch.refresh() }
-  await look(); assert.deepEqual([watch.ready, watch.last], [[], []], 'a project without builds is not looked at')
-  l.commit(l.main, 'Build 41: before', { 'v.gradle': '41' })
+  const look = async () => { await watch.look([l.main]); await watch.refresh() }
   finish(l.agentDir, start(l.agentDir, at(l.main, 'chat-old'), process.pid).id, true)
-  await look()
-  assert.deepEqual([watch.items, watch.ready, watch.making], [[], [], []])
-  assert.deepEqual(watch.last.map(x => [x.project, x.number, x.title]), [['app', 41, 'Chat chat-old']])
+  await look(); assert.deepEqual([watch.items, watch.ready], [[], []])
 
   l.commit(l.main, 'A (abc-aaa)', { 'a2.kt': '1', ...plan('do-a', DONE, 'Do A') }); l.commit(l.main, 'Nobody (abc-non)', { 'n.kt': '1' })
-  l.commit(b, 'B', { 'b.kt': '1', ...plan('do-b', '- [ ] 1.2 y\n') })
+  l.commit(b, 'B', { 'b.kt': '1', ...plan('do-b', '- [ ] 1.2 y\n') }); l.commit(c, 'C', { 'c.kt': '1', ...plan('do-c', DONE, 'Do C') })
   await look()
-  assert.deepEqual(watch.ready.map(r => [r.title, r.chat.id, r.commits]), [['Do A', 'chat-aaa', 0]])
-  assert.deepEqual(watch.making.map(r => [r.title, r.chat?.id, r.left]), [['Nobody', undefined, 0], ['B', 'chat-bbb', 1]])
+  assert.deepEqual(watch.ready.map(r => [r.title, r.chat?.id, r.commits]), [['Nobody', undefined, 0], ['Do A', 'chat-aaa', 0], ['Do C', 'chat-ccc', 1]])
+  assert.deepEqual(watch.projects[0].unfinished.map(u => u.branch), ['feat/b'], 'what is ready is not unfinished as well')
   assert.equal(readLine(l.agentDir).ready, undefined, 'finding writes nothing')
 
-  const [{ id }] = watch.ready
+  const id = watch.ready[1].id
+  await assert.rejects(watch.send([watch.ready[0].id]), /gone/i)
   await assert.rejects(watch.send([id]), /gone/); assert.deepEqual(readLine(l.agentDir).ready, []); assert.deepEqual(readLine(l.agentDir).builds, [])
-  await look(); assert.equal(watch.ready.length, 1)
+  await look(); assert.equal(watch.ready.length, 3)
   broken = false; await watch.send([id]); await watch.refresh()
-  assert.match(sent[0], /^chat-aaa[\s\S]*"Do A"/)
-  assert.deepEqual([watch.ready.length, watch.items.length, watch.items[0].title], [0, 1, 'Do A'])
+  assert.match(sent[0], /^chat-aaa[\s\S]*"Do A"/); assert.equal(watch.items[0].title, 'Do A')
   // Everything on main goes along, so nothing of it is in no build.
-  await look(); assert.deepEqual(watch.making.map(m => m.title), ['B'])
+  await look(); assert.deepEqual(watch.ready.map(r => r.title), ['Do C'])
   finish(l.agentDir, start(l.agentDir, at(l.main, 'chat-aaa'), process.pid).id, true)
-  await look(); assert.deepEqual([watch.items, watch.ready, readLine(l.agentDir).ready], [[], [], []])
+  await look(); assert.deepEqual([watch.items.length, watch.ready.map(r => r.title), readLine(l.agentDir).ready], [0, ['Do C'], []])
 
   // What a chat says itself takes the place of what was found.
   l.commit(l.main, 'A again (abc-aaa)', { 'a2.kt': '2', ...plan('do-a', DONE + '\n') })
   markReady(l.agentDir, at(l.main, 'chat-aaa')); await look()
-  assert.deepEqual(watch.ready.map(r => r.title), ['Chat chat-aaa'])
-  enter(l.agentDir, at(l.main, 'chat-aaa')); await look(); assert.deepEqual(watch.ready, [])
-  changeLine(l.agentDir, line => { line.builds = [] }); await look(); assert.equal(await watch.look(now + 1), false, 'not at every tick')
+  assert.deepEqual(watch.ready.map(r => r.title), ['Chat chat-aaa', 'Do C'])
+  enter(l.agentDir, at(l.main, 'chat-aaa')); await look(); assert.deepEqual(watch.ready.map(r => r.title), ['Do C'])
 })

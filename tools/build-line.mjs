@@ -10,7 +10,7 @@
  *   node tools/build-line.mjs list          who is in line, and who lacks what
  *   node tools/build-line.mjs forget        the last release was rebased, so nothing can contain it
  *
- * For the release script: start <pid> (prints the id, exit 3 when refused) and finish <id> ok|failed.
+ * For the release script: start <pid> (prints the id, exit 3 when refused) and finish <id> ok|failed [number].
  */
 import { basename } from "node:path";
 import { Refused, agentDirOf, describe, enter, finish, forget, leave, markReady, nameOf, needClean, needLanded, needMain, start, whereabouts } from "../pi-remote-daemon/src/build-line.ts";
@@ -54,7 +54,7 @@ try {
       break;
     }
     case "start": console.log(start(dir, latest(), Number(args[0])).id); break;
-    case "finish": finish(dir, args[0], args[1] === "ok"); break;
+    case "finish": finish(dir, args[0], args[1] === "ok", Date.now(), args[2]); break;
     default: console.error("Use ready, join, leave [id], list or forget."); process.exit(2);
   }
 } catch (error) {

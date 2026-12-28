@@ -16,15 +16,19 @@ export type BuildItem={id:string,project:string,branch:string|null,commit:string
   startedAt:number|null,lacks:Lacked[],/** Its chat was asked for exactly this. */ asked:boolean,
   /** The owner sent it and its chat is taking in what it lacks (openspec send-ready-builds D7). A field of its own: older apps skip a state they don't know. */ merging:boolean}
 /** Finished work in no build yet. [commits]: how many of its commits main lacks; 0 when it is on main. */
-export type ReadyItem={id:string,project:string,branch:string|null,commit:string,title:string|null,commits:number,chat:NonNullable<BuildItem['chat']>}
-/** Work that has more to do than its release. [left]: its open steps, null without a plan. */
-export type MakingItem=Omit<ReadyItem,'chat'>&{chat:BuildItem['chat'],left:number|null}
-/** The last build of a project that went out. [number]: from the commit's subject, if it says one. */
-export type LastItem={project:string,commit:string,title:string|null,number:number|null,at:number}
-type View={builds:BuildItem[],ready:ReadyItem[],making:MakingItem[],last:LastItem[]}
+export type ReadyItem={id:string,project:string,branch:string|null,commit:string,title:string|null,commits:number,
+  /** Null: the Mac found it and nobody could be told to build it. It goes along with the next build. */ chat:BuildItem['chat']}
+/** Finished work that no chat announced (openspec find-finished-work). */
 type Found=FoundWork&{project:string,chat:BuildChat|null,name:string}
-/** How often Git is asked whether anything moved, and how long an unchanged answer counts: a worktree's files leave no trace there. */
-const LOOK_MS=10_000, STALE_MS=60_000
+/** Work in a worktree that is not on main (openspec keep-builds-card D2). [files]: how many are not committed. */
+export type Unfinished={branch:string|null,commit:string,title:string|null,commits:number,files:number,at:number,chat:BuildItem['chat']}
+export type ProjectItem={project:string,last:{label:string,at:number},unfinished:Unfinished[]}
+type View={builds:BuildItem[],ready:ReadyItem[],projects:ProjectItem[]}
+const NOTHING:View={builds:[],ready:[],projects:[]}
+/** Looking through the worktrees costs two Git calls each. */
+const LOOK_MS=30_000
+/** How often Git is asked whether main or a branch moved: finished work should show soon. */
+const STAMP_MS=8_000
 /** A chat that was just told needs a moment to begin. */
 const BEGIN_MS=60_000
 
@@ -32,10 +36,12 @@ export type BuildHost={
   title(chat:BuildChat):Promise<string|null>
   /** Where the chat's file is now, and the workspace it belongs to. */
   place(chat:BuildChat):Promise<{sessionFile:string,workspaceId:string|null}>
+  /** The chat that did most of each group, by key. */
+  owners?(groups:WorkGroup[],project:string):Promise<Map<string,{file:string,name:string|null}>>
+  /** The newest conversation held in a folder. */
+  chatIn(cwd:string):Promise<BuildChat|null>
   /** Chats with a turn going on. */
   busy():Promise<Set<string>>
-  /** The chat that last worked on each group, by key. */
-  owners?(groups:WorkGroup[],project:string):Promise<Map<string,{file:string,name:string|null}>>
   /** Puts a message into the chat, wherever it is. Throws when that is not possible now. */
   send(chat:{id:string,sessionFile:string,workspaceId:string},text:string):Promise<void>
 }
@@ -74,58 +80,24 @@ export class BuildWatch {
   /** What contains what never changes, so each pair is asked once. */
   private readonly known=new Map<string,boolean>()
   private readonly asking=new Set<string>()
-  private shown=JSON.stringify({builds:[],ready:[],making:[],last:[]})
+  private shown=JSON.stringify(NOTHING)
+  private readonly unfinished=new Map<string,Unfinished[]>()
+  private found:Found[]=[]
+  private looked=0
+  /** The record and the branches when finished work was last looked for. */
+  private stamp=''
+  private stamped=0
+  private looking:Promise<void>|undefined
   private reading:Promise<View>|undefined
   items:BuildItem[]=[]
   ready:ReadyItem[]=[]
-  making:MakingItem[]=[]
-  last:LastItem[]=[]
-  private found:Found[]=[]
-  private looking:Promise<void>|undefined
-  private looked={at:0,stamp:'',full:0}
+  projects:ProjectItem[]=[]
   constructor(agentDir:string,host:BuildHost){ this.agentDir=agentDir; this.host=host }
-
-  /** Looks for work that is in no build (openspec find-finished-work D8). True when it was looked for afresh. */
-  async look(now=Date.now()):Promise<boolean>{
-    if(this.looking){ await this.looking; return false }
-    if(!lineStamp(this.agentDir))return false
-    const line=readLine(this.agentDir), moved=lineStamp(this.agentDir)
-    if(now-this.looked.at<LOOK_MS&&this.looked.stamp.startsWith(moved+'\n'))return false
-    let done!:()=>void
-    this.looking=new Promise(r=>{done=r})
-    try {
-      const projects=Object.keys(line.shipped), refs=await Promise.all(projects.map(p=>run('/usr/bin/git',['-C',p,'for-each-ref','--format=%(objectname) %(refname)','refs/heads','refs/remotes/origin/main','refs/remotes/origin/master'],{timeout:10000}).then(r=>r.stdout,()=>'')))
-      const stamp=moved+'\n'+refs.join('\n')
-      if(stamp===this.looked.stamp&&now-this.looked.full<STALE_MS){ this.looked.at=now; return false }
-      const found:Found[]=[]
-      for(const project of projects)found.push(...await this.lookIn(project,line).catch(()=>this.found.filter(f=>f.project===project)))
-      this.found=found
-      this.looked={at:now,stamp,full:now}
-      return true
-    } finally { this.looking=undefined; done() }
-  }
-  private async lookIn(project:string,line:Line):Promise<Found[]>{
-    let main:string|undefined
-    for(const ref of MAIN_REFS)if(await this.commitOf(project,ref)){ main=ref; break }
-    if(!main)return []
-    const built=[line.shipped[project].commit,...await Promise.all(line.builds.filter(b=>b.project===project).map(async b=>(await this.tips(b)).has))]
-    const work=await findWork(project,main,built), owners=await this.host.owners?.(work,project)??new Map<string,{file:string,name:string|null}>()
-    return work.map(w=>{
-      const own=owners.get(w.key), id=own&&/_([A-Za-z0-9-]{8,128})\.jsonl$/.exec(own.file)?.[1]
-      return {...w,project,chat:id?{id,file:own!.file}:null,name:w.title??own?.name??w.subject}
-    })
-  }
-  /** Found work that no chat has announced and no build has. */
-  private unsaid(line:Line,alive:Build[]){
-    const said=line.ready??[]
-    return this.found.filter(f=>!said.some(r=>r.id===f.id||r.project===f.project&&(f.chat?.id===r.chat.id||!!f.branch&&f.branch===r.branch))
-      &&!alive.some(b=>b.project===f.project&&(!!f.chat&&b.chat?.id===f.chat.id||b.parts?.includes(f.id)||!!f.branch&&b.branch===f.branch)))
-  }
 
   /** Reads the line again. True when the phone has to hear of it. */
   async refresh():Promise<boolean>{
     const view=await(this.reading??=this.read().finally(()=>{this.reading=undefined}))
-    this.items=view.builds; this.ready=view.ready; this.making=view.making; this.last=view.last
+    this.items=view.builds; this.ready=view.ready; this.projects=view.projects
     const now=JSON.stringify(view)
     if(now===this.shown)return false
     this.shown=now
@@ -159,8 +131,11 @@ export class BuildWatch {
     return {has:tip,wants:tip}
   }
   private async read():Promise<View>{
-    if(!lineStamp(this.agentDir))return {builds:[],ready:[],making:[],last:[]}
+    if(!lineStamp(this.agentDir))return NOTHING
     const line=readLine(this.agentDir)
+    const known=Object.keys(line.shipped)
+    // In the background: what was found last counts until then.
+    if(known.length&&(Date.now()-this.looked>LOOK_MS||Date.now()-this.stamped>STAMP_MS&&await this.moved(known)))void this.look(known).catch(()=>{})
     const alive=(await Promise.all(line.builds.map(async b=>b.state==='waiting'
       ||await run('/bin/ps',psArgs(b.pid!),{timeout:10000,env:PS_ENV}).then(r=>r.stdout.trim()===b.pidStart,()=>false)?b:null))).filter(b=>b!==null)
     const busy=alive.some(b=>b.state==='waiting'&&b.chat)?await this.host.busy():new Set<string>()
@@ -187,31 +162,73 @@ export class BuildWatch {
       if(out&&await this.contains(r.project,out.commit,commit))continue
       ready.push({id:r.id,project:basename(r.project),branch:r.branch,commit,title:r.title??await this.host.title(r.chat),commits:await this.unmerged(r.project,commit),chat:{id:r.chat.id,...await this.host.place(r.chat)}})
     }
-    const making:MakingItem[]=[]
-    for(const f of this.unsaid(line,alive)){
-      const chat=f.chat&&{id:f.chat.id,...await this.host.place(f.chat)}
-      const item={id:f.id,project:basename(f.project),branch:f.branch,commit:f.commit,title:f.name,commits:f.commits}
-      // Without a chat nobody could be told to build it. It still shows, and goes along with any build once it is on main.
-      if(f.finished&&chat)ready.push({...item,chat})
-      else making.push({...item,chat,left:f.left})
+    const found=this.unsaid(line,alive)
+    for(const f of found)ready.push({id:f.id,project:basename(f.project),branch:f.branch,commit:f.commit,title:f.name,commits:f.commits,chat:f.chat&&{id:f.chat.id,...await this.host.place(f.chat)}})
+    const projects=known.map(path=>{
+      const project=basename(path), {label,commit,at}=line.shipped[path]
+      const taken=new Set([...alive.filter(b=>b.project===path),...(line.ready??[]).filter(r=>r.project===path),...found.filter(f=>f.project===path)].map(x=>x.branch))
+      return {project,last:{label:label??commit.slice(0,8),at},unfinished:(this.unfinished.get(path)??[]).filter(u=>!u.branch||!taken.has(u.branch))}
+    }).sort((a,b)=>b.last.at-a.last.at)
+    return {builds:items,ready,projects}
+  }
+  /** Reads what the worktrees of [projects] have that main lacks. One look at a time. */
+  look(projects:string[]):Promise<void>{
+    return this.looking??=(async()=>{
+      const line=readLine(this.agentDir), found:Found[]=[]
+      // Finished work first: the owner waits for that.
+      for(const path of projects)if(line.shipped[path])found.push(...await this.findIn(path,line).catch(()=>this.found.filter(f=>f.project===path)))
+      this.found=found
+      for(const path of projects)this.unfinished.set(path,await this.leftIn(path).catch(()=>[]))
+      this.looked=Date.now()
+    })().finally(()=>{this.looking=undefined})
+  }
+  private async moved(projects:string[]){
+    this.stamped=Date.now()
+    const refs=await Promise.all(projects.map(p=>run('/usr/bin/git',['-C',p,'for-each-ref','--format=%(objectname) %(refname)','refs/heads',...MAIN_REFS],{timeout:10000}).then(r=>r.stdout,()=>'')))
+    const stamp=[lineStamp(this.agentDir),...refs].join('\n'), news=stamp!==this.stamp
+    this.stamp=stamp
+    return news
+  }
+  private async findIn(project:string,line:Line):Promise<Found[]>{
+    const main=await this.main(project)
+    if(!main)return []
+    const built=[line.shipped[project].commit,...await Promise.all(line.builds.filter(b=>b.project===project).map(async b=>(await this.tips(b)).has))]
+    const work=(await findWork(project,main,built)).filter(w=>w.finished), owners=await this.host.owners?.(work,project)??new Map<string,{file:string,name:string|null}>()
+    return work.map(w=>{
+      const own=owners.get(w.key), id=own&&/_([A-Za-z0-9-]{8,128})\.jsonl$/.exec(own.file)?.[1]
+      return {...w,project,chat:id?{id,file:own!.file}:null,name:w.title??own?.name??w.subject}
+    })
+  }
+  /** Found work that no chat has announced and no build has. */
+  private unsaid(line:Line,alive:Build[]){
+    return this.found.filter(f=>!(line.ready??[]).some(r=>r.id===f.id||r.project===f.project&&(f.chat?.id===r.chat.id||!!f.branch&&f.branch===r.branch))
+      &&!alive.some(b=>b.project===f.project&&(!!f.chat&&b.chat?.id===f.chat.id||b.parts?.includes(f.id)||!!f.branch&&b.branch===f.branch)))
+  }
+  private async leftIn(project:string):Promise<Unfinished[]>{
+    const git=async(cwd:string,...args:string[])=>(await run('/usr/bin/git',['--no-optional-locks','-C',cwd,...args],{timeout:20000,maxBuffer:16*1024*1024})).stdout
+    const main=await this.main(project), found:Unfinished[]=[]
+    if(!main)return []
+    // The first one is the main checkout.
+    for(const entry of (await git(project,'worktree','list','--porcelain')).split('\n\n').slice(1)){
+      const of=(key:string)=>entry.split('\n').find(l=>l.startsWith(key+' '))?.slice(key.length+1)
+      const cwd=of('worktree'), commit=of('HEAD'), branch=of('branch')?.replace('refs/heads/','')??null
+      if(!cwd||!commit)continue
+      try {
+        // A copied commit is on main too, and a merge brings nothing of its own.
+        const commits=Number(await git(cwd,'rev-list','--count','--cherry-pick','--right-only','--no-merges',`${main}...HEAD`))
+        const files=(await git(cwd,'status','--porcelain','--',':(top)',':(top,exclude).beads',':(top,exclude).claude')).split('\n').filter(Boolean).length
+        if(!commits&&!files)continue
+        const chat=await this.host.chatIn(cwd), at=Number(await git(cwd,'log','-1','--format=%ct'))*1000
+        found.push({branch,commit,title:chat&&await this.host.title(chat),commits,files,at,chat:chat&&{id:chat.id,...await this.host.place(chat)}})
+      } catch { /* A worktree that is gone or broken does not hide the others. */ }
     }
-    const last=await Promise.all(Object.entries(line.shipped).sort((a,b)=>b[1].at-a[1].at).map(async([project,s])=>({project:basename(project),commit:s.commit,at:s.at,
-      title:s.chat&&await this.host.title(s.chat),number:await this.numberOf(project,s.commit)})))
-    return {builds:items,ready,making,last}
+    return found.sort((a,b)=>b.at-a.at)
   }
   /** A sent build is called after everything in it. */
   private async titleOf(b:Build,ready:Ready[]){
     const parts=(b.parts??[]).map(id=>ready.find(r=>r.id===id)).filter(r=>r!==undefined)
     if(parts.length>1)return (await Promise.all(parts.map(async r=>r.title??await this.host.title(r.chat)??r.branch))).filter(Boolean).join(', ')
     return parts[0]?.title??(b.chat&&this.host.title(b.chat))
-  }
-  private readonly numbers=new Map<string,number|null>()
-  private async numberOf(repo:string,commit:string){
-    if(!this.numbers.has(commit)){
-      const subject=await run('/usr/bin/git',['-C',repo,'log','-1','--format=%s',commit,'--'],{timeout:10000}).then(r=>r.stdout,()=>'')
-      this.numbers.set(commit,Number(/\bbuild (\d+)\b/i.exec(subject)?.[1])||null)
-    }
-    return this.numbers.get(commit)!
   }
   /** How many commits up to [commit] main lacks. What was pushed counts: the main checkout is often behind. */
   private async unmerged(repo:string,commit:string){
@@ -226,7 +243,7 @@ export class BuildWatch {
   async send(ids:string[]){
     const known=(await this.read()).ready, parts=ids.map(id=>known.find(r=>r.id===id)), [lead]=parts
     if(!lead||parts.some(p=>!p))throw new Refused('Not all of it is ready any more.')
-    if(!lead.chat.workspaceId)throw new Refused('The folder of its chat is gone.')
+    if(!lead.chat?.workspaceId)throw new Refused('The folder of its chat is gone.')
     // Its place is taken first, so that a second tap finds nothing to send.
     const found=this.found.filter(f=>ids.includes(f.id)&&f.chat).map(f=>({id:f.id,project:f.project,branch:f.branch,commit:f.commit,chat:f.chat!,at:Date.now(),title:f.name}))
     const said=new Set((readLine(this.agentDir).ready??[]).map(r=>r.id))

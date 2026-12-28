@@ -32,7 +32,7 @@ export type Build = {
 }
 /** Finished work that is in no build yet. Not a build: an older script would take it for one that waits (D1). */
 export type Ready = { id: string, project: string, branch: string | null, commit: string, chat: BuildChat, at: number, /** Of work that the Mac found (openspec find-finished-work). */ title?: string }
-export type Shipped = { commit: string, branch: string | null, chat: BuildChat | null, at: number }
+export type Shipped = { commit: string, branch: string | null, chat: BuildChat | null, at: number, /** Its build number, when the script gave one. */ label?: string }
 export type Line = { v: 1, builds: Build[], shipped: Record<string, Shipped>, ready?: Ready[] }
 export type Missing = { id: string | null, branch: string | null, commit: string, chat: BuildChat | null, shipped: boolean }
 
@@ -214,7 +214,7 @@ export function start(agentDir: string, w: Where, pid: number, now = Date.now())
 }
 
 /** The release [id] ended. [ok]: it is signed and verified, so it counts as out (D6). */
-export function finish(agentDir: string, id: string, ok: boolean, now = Date.now()) {
+export function finish(agentDir: string, id: string, ok: boolean, now = Date.now(), label?: string) {
   changeLine(agentDir, line => {
     const build = line.builds.find(b => b.id === id)
     if (!build) return
@@ -222,7 +222,7 @@ export function finish(agentDir: string, id: string, ok: boolean, now = Date.now
     if (!ok) return
     const { project, commit, branch, chat } = build, out = line.shipped[project]
     // One that began earlier and took longer does not take the place of a later one that contains it.
-    if (!out || !contains(project, out.commit, commit)) line.shipped[project] = { commit, branch, chat, at: now }
+    if (!out || !contains(project, out.commit, commit)) line.shipped[project] = { commit, branch, chat, at: now, ...(label ? { label } : {}) }
     const along = line.builds.filter(b => b.project === project && b.state === 'waiting' && contains(project, commit, wantOf(b)) === true)
     drop(line, b => along.includes(b))
     // Release branches are often cherry-picked, so what the build was sent with counts as well as what it contains (D6).

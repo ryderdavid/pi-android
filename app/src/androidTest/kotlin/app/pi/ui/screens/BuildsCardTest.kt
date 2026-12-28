@@ -31,11 +31,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.pi.studio.builds.Build
 import app.pi.studio.builds.BuildChat
+import app.pi.studio.builds.BuildProject
 import app.pi.studio.builds.BuildState
-import app.pi.studio.builds.LastBuild
-import app.pi.studio.builds.MakingWork
 import app.pi.studio.builds.MissingBuild
 import app.pi.studio.builds.ReadyWork
+import app.pi.studio.builds.UnfinishedWork
 import app.pi.ui.theme.PiTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -145,35 +145,66 @@ class BuildsCardTest {
         picture("ready-narrow")
     }
 
-    /** openspec find-finished-work. */
-    @Test fun unfinishedWorkHasNoTickAndNothingToBuildSaysWhatWentOut() {
-        val chat = BuildChat("c-m", "/s/2026_c-m.jsonl", "repo:pi-android")
-        var ready by mutableStateOf(listOf(files))
-        var making by mutableStateOf(listOf(MakingWork("m", "pi-android", "A single card for coding work", 3, 2, chat), MakingWork("n", "pi-android", "Crash on rotation", 0, 0, null), MakingWork("o", "pi-android", "Try another font", 1, null, null)))
-        val last = LastBuild("pi-android", 121, "Build from main", System.currentTimeMillis() - 5 * 3600_000L - 1000)
+    /** openspec keep-builds-card. */
+    private fun showIdle(dark: Boolean, width: Int = 412, fontScale: Float = 1f) {
+        folded = true
+        val left = listOf(UnfinishedWork("One short, live card for coding session notices", 1, 2, BuildChat("c-l", "/s/2026_c-l.jsonl", "worktree:pi-android:live")), UnfinishedWork("feat/add-agent-chat", 0, 4, null))
+        val known = listOf(BuildProject("pi-android", "121", System.currentTimeMillis() - 72 * 60_000L, left))
         rule.setContent {
-            PiTheme(dark = false) {
-                Column(Modifier.width(412.dp).background(MaterialTheme.colorScheme.background).padding(vertical = 12.dp).testTag("page")) {
-                    BuildsCard(emptyList(), emptySet(), folded, { folded = !folded }, { _, c -> opened += c.id }, {}, ready, making = making, last = last)
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                PiTheme(dark = dark) {
+                    Column(Modifier.width(width.dp).background(MaterialTheme.colorScheme.background).padding(vertical = 12.dp).testTag("page")) {
+                        BuildsCard(builds, emptySet(), folded, { folded = !folded }, { _, chat -> opened += chat.id }, {}, known = known)
+                    }
                 }
             }
         }
-        rule.onAllNodesWithTag(BuildTags.TICK).assertCountEquals(1)
-        text("2, in no build yet").assertIsDisplayed()
-        text("2 steps left").assertIsDisplayed(); text("On main, goes out with the next build").assertIsDisplayed(); text("No plan · 1 commit").assertIsDisplayed()
-        text("Crash on rotation").performClick(); text("A single card for coding work").performClick()
-        rule.runOnIdle { assertEquals(listOf("c-m"), opened) }
-        picture("making")
-        rule.runOnIdle { ready = emptyList() }
-        text("Still being worked on").assertIsDisplayed()
-        rule.runOnIdle { making = emptyList() }
-        text("Nothing to build").assertIsDisplayed(); text("Last out: pi-android build 121 · 5h").assertIsDisplayed()
-        picture("nothing")
+    }
+
+    @Test fun withNothingInLineItSaysWhatWasBuiltAndWhatIsUnfinished() {
+        showIdle(dark = false)
+        text("Last build 121 · 1h ago").assertIsDisplayed(); text("2 unfinished").assertIsDisplayed()
+        picture("idle-folded")
         rule.onNodeWithTag(BuildTags.HEADER).performClick()
         rule.waitForIdle()
-        rule.onNodeWithTag(BuildTags.NOTHING, useUnmergedTree = true).assertDoesNotExist()
-        text("Nothing to build").assertIsDisplayed()
-        picture("nothing-folded")
+        text("Last build 121 · 1h ago, nothing waiting").assertIsDisplayed()
+        text("Not on main yet").assertIsDisplayed()
+        text("1 commit · 2 files not committed").assertIsDisplayed(); text("4 files not committed").assertIsDisplayed()
+        val left = rule.onAllNodesWithTag(BuildTags.LEFT, useUnmergedTree = true)
+        left[1].assertHasNoClickAction()
+        left[0].performClick()
+        rule.runOnIdle { assertEquals(listOf("c-l"), opened) }
+        picture("idle-open")
+        // Something is building: it comes first, and what is unfinished stays below it.
+        rule.runOnIdle { builds = listOf(follow) }
+        text("Last build 121 · 1h ago, nothing waiting").assertDoesNotExist()
+        assertTrue(text("Following another copy").getBoundsInRoot().top < text("Not on main yet").getBoundsInRoot().top)
+        picture("idle-then-building")
+    }
+
+    @Test fun idleOnANarrowScreenWithLargeText() {
+        showIdle(dark = true, width = 340, fontScale = 1.3f)
+        text("2 unfinished").assertIsDisplayed()
+        val page = rule.onNodeWithTag("page").getBoundsInRoot()
+        assertTrue(rule.onNodeWithTag(BuildTags.UNFINISHED, useUnmergedTree = true).getBoundsInRoot().right < page.right)
+        picture("idle-narrow")
+    }
+
+    /** openspec find-finished-work: nobody could be told to build it, so it has no tick and can't be opened. */
+    @Test fun readyWorkWithoutAChatGoesAlong() {
+        rule.setContent {
+            PiTheme(dark = false) {
+                Column(Modifier.width(412.dp).background(MaterialTheme.colorScheme.background).padding(vertical = 12.dp).testTag("page")) {
+                    BuildsCard(emptyList(), emptySet(), false, {}, { _, c -> opened += c.id }, {}, listOf(files, ReadyWork("n", "pi-android", "Crash on rotation", 0, null)))
+                }
+            }
+        }
+        text("2, in no build yet").assertIsDisplayed()
+        rule.onAllNodesWithTag(BuildTags.TICK).assertCountEquals(1)
+        text("On main, goes out with the next build").assertIsDisplayed()
+        text("Crash on rotation").performClick()
+        rule.runOnIdle { assertEquals(emptyList<String>(), opened) }
+        picture("ready-no-chat")
     }
 
     private fun rows() = rule.onAllNodesWithTag(BuildTags.ROW, useUnmergedTree = true)
