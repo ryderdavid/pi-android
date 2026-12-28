@@ -1,4 +1,5 @@
 import {changeLibrary,LibraryDamaged,libraryOp,libraryView,readLibrary} from './library-state.ts'
+import { BuildWatch } from './build-watch.ts'
 import { attentionStamp, chatId, clearAttention, firstMessage, holdAttention, judgeReply, putAttention, readAttention, savedName, withHold, type AttentionItem } from './attention.ts'
 import type { PreviousSessions, LiveSession } from './previous-sessions.ts'
 import {checkedFolder, codeChange, codeFolders} from './code-folder.ts'
@@ -284,6 +285,57 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     // The agent speaks for himself (`ownAgent.summary`): none of this is a coding chat to open.
     return [...questions,...kept].filter(i=>i.workspaceId!==ASSISTANT&&!i.workspaceId.startsWith(CREW)).sort((a,b)=>b.at-a.at)
   }
+  // Builds in line (openspec show-builds-in-line). They travel with the attention list, whose `builds` older apps ignore.
+  const buildLine=new BuildWatch(config.agentDir,{
+    title:async chat=>{
+      const file=await locateChat(config.agentDir,chat.file), open=[...sessions.values()].find(s=>!s.closed&&chatId(s.sessionFile)===chat.id)
+      return label(file,open?.sessionName??await savedName(file))
+    },
+    place:async chat=>{
+      const sessionFile=await locateChat(config.agentDir,chat.file)
+      return {sessionFile,workspaceId:await workspaceOf((await readHeader(sessionFile))?.header.cwd)}
+    },
+    busy:async()=>new Set([...[...sessions.values()].filter(s=>!s.closed&&s.running).map(s=>s.sessionFile),
+      ...((previous?await previous.list():null)??[]).filter(s=>s.running).map(s=>s.sessionFile)].map(f=>chatId(f)).filter(id=>id!==undefined)),
+    send:async(chat,message)=>{
+      const has=(s:{sessionFile?:string|null})=>chatId(s.sessionFile)===chat.id
+      let session=[...sessions.values()].find(s=>!s.closed&&has(s))
+      if(!session){
+        const older=((previous?await previous.list():null)??[]).find(has)
+        if(older){ await previous!.call('/api/v1/sessions/'+encodeURIComponent(older.sessionId)+'/tell','POST',{message}); return }
+        const cwd=await workspace(config,chat.workspaceId), file=await sessionFileFor(chat.workspaceId,cwd,chat.sessionFile)
+        session=start(chat.workspaceId,cwd)
+        sessions.set(session.id,session)
+        try { await session.openFile(file) } catch(e){ session.stop(); sessions.delete(session.id); throw e }
+      }
+      await tellChat(session,message)
+    },
+  })
+  /** A message from the daemon into a chat. One that is moving to the next daemon cannot take it now. */
+  const tellChat=async(session:Session,message:string)=>{
+    if(session.frozen)throw fail(409)
+    await session.request('chat.send',{message,...(session.running?{behavior:'followUp'}:{})},20_000)
+  }
+  /** The workspace a chat's folder belongs to now. */
+  const workspaceOf=async(cwd:unknown)=>{
+    if(typeof cwd!=='string')return null
+    if(await inScratch(cwd))return SCRATCH
+    const own=(await repositories()).find(r=>r.path===cwd||code.aliases(r.path).includes(cwd))
+    return own?'repo:'+own.name:(await preparedProjects(config)).find(p=>p.path===cwd)?.id??null
+  }
+  // For the next daemon, while this one still has the chat.
+  app.post('/api/v1/sessions/:id/tell',async req=>{
+    const {id}=idSchema.parse(req.params), {message}=z.object({message:z.string().min(1).max(8000)}).strict().parse(req.body)
+    if(!req.headers[FROM_DAEMON])throw fail(404)
+    await tellChat(requireSession(id),message)
+    return {}
+  })
+  app.post('/api/v1/builds/:id/ask',async req=>{
+    const {id}=z.object({id:z.string().regex(/^b-[0-9a-f]{8}$/)}).parse(req.params)
+    if(!await buildLine.ask(id))throw fail(404)
+    if(await buildLine.refresh())void tell()
+    return {}
+  })
   let sent='', telling=false, again=false
   /** Sends the list to every watcher if it changed. Runs one at a time, so an older list never overtakes a newer one. */
   const tell=async()=>{
@@ -294,10 +346,10 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
         again=false
         if(!watchers.size)return
         // The agent has its own field: an app from before it would take an item for a Pi chat and try to open it.
-        const items=await attentionItems(), agent=ownAgent.summary(), body=JSON.stringify([items,agent])
+        const items=await attentionItems(), agent=ownAgent.summary(), builds=buildLine.items, body=JSON.stringify([items,agent,builds])
         if(body===sent)continue
         sent=body
-        const line=JSON.stringify({kind:'attention',now:Date.now(),items,agent})
+        const line=JSON.stringify({kind:'attention',now:Date.now(),items,agent,builds})
         for(const socket of watchers)if(socket.readyState===socket.OPEN)socket.send(line)
       } while(again)
     } catch { sent='' } finally { telling=false }
@@ -313,6 +365,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   let stamp='', ticks=0
   const attentionTimer=setInterval(()=>{
     if(!watchers.size)return
+    void buildLine.refresh().then(news=>{ if(news)void tell() }).catch(e=>console.warn('builds:',(e as Error).message.slice(0,200)))
     const now=attentionStamp(config.agentDir)
     if(now!==stamp||(previous&&++ticks%5===0)){stamp=now;void tell()}
   },2000)
@@ -374,8 +427,9 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     socket.on('error',()=>socket.terminate())
     socket.on('close',()=>watchers.delete(socket))
     const items=await attentionItems()
+    await buildLine.refresh().catch(()=>{})
     if(socket.readyState!==socket.OPEN)return
-    socket.send(JSON.stringify({kind:'attention',now:Date.now(),items,agent:ownAgent.summary()}))
+    socket.send(JSON.stringify({kind:'attention',now:Date.now(),items,agent:ownAgent.summary(),builds:buildLine.items}))
     // What this one has may differ from what the others were last sent, so compare afresh.
     watchers.add(socket); sent=''; void tell()
   })
