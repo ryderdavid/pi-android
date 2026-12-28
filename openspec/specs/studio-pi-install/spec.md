@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change follow-native-pi-install. Update Purpose after archive.
+Which installation and which versions of Pi the Mac service uses, so that updating Pi on the Mac applies to new chats without a rollout.
 
 ## Requirements
 
