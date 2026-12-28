@@ -1,7 +1,7 @@
 // Coding sessions that the owner's assistant opens (openspec assistant-fixes-himself D2 to D7). The daemon checks the
 // request, asks the owner, makes the worktree and says what came of it. His process only passes the request on.
 import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdir, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -192,6 +192,12 @@ export class CodingSessions {
     const id='cs-'+randomBytes(3).toString('hex'), slug=slugOf(s.title)+'-'+id.slice(3), branch='assistant/'+slug
     const parent=join(repo,'.worktrees'), cwd=join(parent,slug), workspaceId=`worktree:${s.project}:${slug}`
     await mkdir(parent,{recursive:true,mode:0o700}); await exactDir(parent)
+    // The project's own checkout must not look changed because of it.
+    if(!await git(repo,'check-ignore','-q','.worktrees/x').then(()=>true,()=>false)){
+      const file=join(repo,'.git','info','exclude'), known=existsSync(file)?readFileSync(file,'utf8'):''
+      await mkdir(join(repo,'.git','info'),{recursive:true})
+      writeFileSync(file,known.replace(/\n*$/,known.trim()?'\n':'')+'.worktrees/\n')
+    }
     const base=await git(repo,'rev-parse','--verify',await mainOf(repo)+'^{commit}')
     await git(repo,'worktree','add','-b',branch,cwd,base)
     let session:Session|undefined

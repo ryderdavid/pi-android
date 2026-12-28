@@ -26,7 +26,7 @@ const refuse=(why:string)=>new RakazoError(422,why), later=()=>new RakazoError(0
 
 /** What he is doing, in the owner's words. A tool nobody named here is just work. */
 const DOING:[RegExp,string][]=[[/^browser_/,'Using the browser'],[/^computer_/,'Using his computer'],[/^ask_for_help$/,'Waiting for you'],[/^mail_/,'Looking at mail'],
-  [/^outbox$/,'Preparing a message'],[/^(fill_login|read_secret)$/,'Signing in'],[/^wallet/,'Preparing a payment'],[/^bash$/,'Working on his computer'],
+  [/^outbox$/,'Preparing a message'],[/^(fill_login|read_secret)$/,'Signing in'],[/^wallet/,'Preparing a payment'],[/^coding_session$/,'Working with a coding session'],[/^self_update$/,'Looking at his own settings'],[/^knowledge_/,'Looking at your notes'],[/^bash$/,'Working on his computer'],
   [/^(read|write|edit|grep|find|ls)$/,'Working with files'],[/^(notes?_|remember|recall)/,'Looking at his notes']]
 export const doing=(tool:string)=>DOING.find(([is])=>is.test(tool))?.[1]??null
 const drives=(tool:string)=>/^(browser_|computer_|ask_for_help$)/.test(tool)

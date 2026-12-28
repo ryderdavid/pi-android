@@ -63,7 +63,7 @@ test('a reported bug becomes a session after one yes, and its result comes back 
   assert.equal(rows.length,2); assert.deepEqual([rows[0].label,rows[0].workspaceId],['Pause does nothing',r.workspaceId])
   const [open]=await s.live(); assert.equal(open.sessionId,r.sessionId)
   const again=await s.l.api('sessions',{workspaceId:rows[0].workspaceId,sessionFile:rows[0].sessionFile}); assert.equal(again.json.sessionId,r.sessionId,JSON.stringify(again))
-  assert.equal(await readFile(join(s.repo,'a.txt'),'utf8'),'one\n','the main checkout is untouched')
+  assert.equal(await readFile(join(s.repo,'a.txt'),'utf8'),'one\n','the main checkout is untouched'); assert.equal(s.git('status','--porcelain'),'')
   assert.equal((await s.l.api('agent')).json.agent.unread,true)
   await delay(1500); assert.equal(s.texts(await s.view()).filter((m:string)=>m.includes('has finished')).length,1)
   s.his.push({tool:{name:'coding_session',args:{action:'status',id:r.id}}})
