@@ -5,4 +5,4 @@
 
 ## 2. Verification
 - [x] 2.1 Unit test for the most recent chat, device tests on the emulator, a look at the pictures
-- [ ] 2.2 Static guards, push and CI
+- [x] 2.2 Static guards, unit tests on the merged code, push
