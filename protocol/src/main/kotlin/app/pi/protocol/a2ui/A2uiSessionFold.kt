@@ -247,6 +247,11 @@ class A2uiSessionFold(private val limits: A2uiLimits = A2uiLimits()) {
         val exists = state.surface(id) != null
         val replacing = exists && id in failed
         if (exists && !replacing) {
+            // A space holds only its name, so showing it again is no conflict (openspec spaces-in-the-timeline D9).
+            if (roots[id] == SPACE && message.components.orEmpty().firstOrNull { it.id == ROOT }?.component == SPACE) {
+                drawn.getOrPut(key) { ArrayList() }.let { if (id !in it) it += id }
+                return
+            }
             problem(key, A2uiProblem(A2uiProblem.Kind.SurfaceExists, id, id), fresh); return
         }
         val live = state.surfaces.size - (if (replacing) 1 else 0)
@@ -326,6 +331,7 @@ class A2uiSessionFold(private val limits: A2uiLimits = A2uiLimits()) {
 
     companion object {
         const val ROOT = "root"
+        const val SPACE = "Space"
 
         fun utf8Length(s: String): Int {
             var n = 0

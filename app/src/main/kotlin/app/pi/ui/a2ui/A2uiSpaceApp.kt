@@ -1,0 +1,292 @@
+package app.pi.ui.a2ui
+
+import android.content.MutableContextWrapper
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.JavascriptInterface
+import android.widget.FrameLayout
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.pi.i18n.tr
+import app.pi.ui.render.rich.svg.PiWebViewBootstrap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+
+/** The spaces of one chat (openspec spaces-in-the-timeline). Main thread only. */
+@Stable
+internal class A2uiSpaceApps(
+    private val scope: CoroutineScope, private val saves: A2uiSpaceSaves,
+    private val picture: suspend (space: String, file: String) -> ByteArray? = { _, _ -> null },
+    private val now: () -> Long = { SystemClock.elapsedRealtime() },
+    private val call: suspend (name: String, args: JsonObject) -> A2uiSessionStore.CallOutcome,
+) {
+    class Open(val space: String, val title: String)
+
+    /** The space on the full screen. */
+    var open by mutableStateOf<Open?>(null)
+
+    private val all = HashMap<String, A2uiSpaceApp>()
+    fun of(space: String): A2uiSpaceApp = all.getOrPut(space) { A2uiSpaceApp(space, scope, saves, picture, now, call) }
+}
+
+/** Somewhere a space can be shown: a card, or the full screen. */
+internal class A2uiSpacePlace { internal var y = 0f }
+
+/**
+ * One space: its page, its present data, and the one view it runs in, which moves between the places that show it (D1).
+ * So a card and the full screen can't disagree, and what is half typed goes along.
+ */
+@Stable
+internal class A2uiSpaceApp(
+    val space: String, private val scope: CoroutineScope, private val saves: A2uiSpaceSaves,
+    private val picture: suspend (String, String) -> ByteArray?, private val now: () -> Long,
+    private val call: suspend (String, JsonObject) -> A2uiSessionStore.CallOutcome,
+) {
+    val saving = saves.of(space)
+
+    // ------------------------------------------------------------------ page and data (D7)
+
+    var html by mutableStateOf<String?>(null); private set
+    var data: JsonElement = JsonNull; private set
+    /** Grows when the page has to be loaded again. */
+    var version by mutableIntStateOf(0); private set
+    var problem by mutableStateOf<String?>(null); private set
+    private var rev = 0
+    private var askedAt = 0L
+    private var job: Job? = null
+
+    /** The owner changed something in the page of [from]. */
+    fun changed(ops: JsonElement, from: Int = version) {
+        data = A2uiSpaceOps.apply(data, ops) ?: data
+        saves.save(space, ops)
+        // The page was replaced while the change was on its way here, so what is shown lacks it.
+        if (from != version) version++
+    }
+
+    /** Nothing waits any more, and [answer] has the present data. */
+    fun settled(answer: JsonElement?) {
+        if (html == null) return refresh(force = true)
+        val o = answer as? JsonObject ?: return
+        note(o)
+        o["data"]?.let { show(html!!, it) }
+    }
+
+    /** Asks the Mac for the present state, unless it was asked a moment ago. */
+    fun refresh(force: Boolean = false) {
+        if (job?.isActive == true || (!force && html != null && now() - askedAt < FRESH_MS)) return
+        askedAt = now()
+        job = scope.launch { load() }
+    }
+
+    /** A card says that the space has reached [cardRev]. */
+    fun expect(cardRev: Int) { if (html != null && cardRev > rev) refresh(force = true) }
+
+    /** The page again as the Mac has it, after a change that was refused. */
+    fun reload() { saving.refused = null; refresh(force = true) }
+
+    /** After a problem: ask again, and run the page again. */
+    fun retry() { if (broken) { broken = false; loaded = null; version++ }; refresh(force = true) }
+
+    private suspend fun load() {
+        problem = null
+        repeat(3) {
+            // Changes from before go first, so that the page never shows older data than the owner made.
+            if (saving.waiting > 0 && !saves.settle(space, 4000)) {
+                if (html == null) problem = tr("连不上你的 Mac。你的改动还在这里，连上后会保存。", "No connection to your Mac. Your changes are still here and are saved when it is back.")
+                return
+            }
+            val edits = saving.edits
+            when (val out = call("spaceLoad", JsonObject(mapOf("id" to JsonPrimitive(space))))) {
+                is A2uiSessionStore.CallOutcome.Value -> {
+                    // Overtaken by a change of the owner's: ask again.
+                    if (saving.edits != edits) return@repeat
+                    val o = out.value as? JsonObject
+                    val page = o.str("html")
+                    if (o == null || page == null) problem = tr("这个小应用打不开。", "This app can't be opened.").takeIf { html == null }
+                    else { note(o); show(page, o["data"] ?: JsonNull) }
+                    return
+                }
+                is A2uiSessionStore.CallOutcome.Failed -> {
+                    if (html == null) problem = when {
+                        out.reason == "not_found" -> tr("这个会话里没有 pi-spaces，打不开小应用。", "pi-spaces isn't running in this chat, so the app can't be opened.")
+                        out.unreachable -> tr("连不上你的 Mac。", "No connection to your Mac.")
+                        else -> out.message ?: tr("这个小应用打不开。", "This app can't be opened.")
+                    }
+                    return
+                }
+            }
+        }
+    }
+
+    private fun note(o: JsonObject) { (o["rev"] as? JsonPrimitive)?.intOrNull?.let { rev = maxOf(rev, it) } }
+
+    private fun show(page: String, present: JsonElement) {
+        if (page == html && present == data) return
+        html = page
+        data = present
+        version++
+    }
+
+    // ------------------------------------------------------------------ who shows it (D1)
+
+    private val places = ArrayList<A2uiSpacePlace>()
+    /** The one place that has the page now. */
+    var host by mutableStateOf<A2uiSpacePlace?>(null); private set
+
+    /** [place] can be seen. Of several, the lowest on the screen gets the page. */
+    fun enter(place: A2uiSpacePlace, y: Float) {
+        if (place in places) return
+        place.y = y
+        places.add(places.indexOfFirst { it.y > y }.takeIf { it >= 0 } ?: places.size, place)
+        host = places.last()
+    }
+
+    /** The owner wants it here. */
+    fun take(place: A2uiSpacePlace) {
+        if (!places.remove(place)) return
+        place.y = maxOf(place.y, places.lastOrNull()?.y ?: place.y)
+        places.add(place)
+        host = place
+    }
+
+    fun leave(place: A2uiSpacePlace) {
+        places.remove(place)
+        host = places.lastOrNull()
+    }
+
+    // ------------------------------------------------------------------ the running page
+
+    /** What the page draws is there. */
+    var ready by mutableStateOf(false); private set
+    var broken by mutableStateOf(false); private set
+    /** The height of its content in CSS px, once known. A page that measures itself by the window has none (D3). */
+    var height by mutableStateOf<Int?>(null); private set
+    /** Where the field with the keyboard is, from the top of the page's window, in CSS px. */
+    var field by mutableStateOf<ClosedFloatingPointRange<Float>?>(null); private set
+
+    internal var web: LockedWebView? = null; private set
+    private var inChat = false
+    private var loaded: Pair<Int, CanvasColors>? = null
+    private var loadedAt = 0L
+    val running: Boolean get() = web != null
+
+    /** Puts the page into [frame], and makes or loads it when needed. */
+    fun attach(frame: FrameLayout, colors: CanvasColors, inChat: Boolean) {
+        val page = html ?: return
+        val shown = version
+        if (broken && loaded == shown to colors) return
+        A2uiSpaceParked.use(this)
+        this.inChat = inChat
+        val view = web ?: make(frame).also { web = it }
+        (view.context as? MutableContextWrapper)?.baseContext = frame.context
+        if (view.parent !== frame) {
+            (view.parent as? ViewGroup)?.removeView(view)
+            frame.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            view.onResume()
+        }
+        if (loaded != shown to colors) {
+            loaded = shown to colors
+            loadedAt = now()
+            ready = false; broken = false; field = null
+            if (VIEWPORT.containsMatchIn(page)) height = Int.MAX_VALUE else if (height == Int.MAX_VALUE) height = null
+            view.visibility = View.INVISIBLE
+            view.setBackgroundColor(android.graphics.Color.parseColor(colors.background))
+            view.loadDataWithBaseURL(A2uiSpace.ORIGIN, A2uiSpace.document(space, page, data, colors, shown), "text/html", "utf-8", null)
+        }
+    }
+
+    /** [frame] goes away. The page is kept for a while, paused, unless another place already took it. */
+    fun detach(frame: FrameLayout) {
+        val view = web ?: return
+        if (view.parent !== frame) return
+        frame.removeView(view)
+        view.onPause()
+        (view.context as? MutableContextWrapper)?.let { it.baseContext = it.applicationContext }
+        A2uiSpaceParked.park(this)
+    }
+
+    /** Ends the page. Its data stays, so it can be made again. */
+    fun drop() {
+        val view = web ?: return
+        web = null; loaded = null; ready = false; field = null
+        (view.parent as? ViewGroup)?.removeView(view)
+        view.destroy()
+    }
+
+    /** Moves the page in its card, see [LockedWebView.scrollPage]. */
+    fun scroll(dy: Int): Int = web?.scrollPage(dy) ?: 0
+
+    private fun appeared() {
+        if (ready || web == null) return
+        ready = true
+        web?.visibility = View.VISIBLE
+    }
+
+    private fun failed() {
+        // One that ran for a while was only cleared away by Android, and is made again.
+        val again = ready && now() - loadedAt > CRASH_MS
+        val before = loaded
+        drop()
+        if (again) version++ else { broken = true; loaded = before }
+    }
+
+    private fun make(frame: FrameLayout): LockedWebView {
+        PiWebViewBootstrap.ensureWholeDocumentDraw()
+        val main = Handler(Looper.getMainLooper())
+        return lockedDownWebView(
+            MutableContextWrapper(frame.context),
+            onSubmit = { raw ->
+                val o = runCatching { Json.parseToJsonElement(raw) }.getOrNull() as? JsonObject
+                o?.get("ops")?.let { changed(it, (o["page"] as? JsonPrimitive)?.intOrNull ?: version) }
+            },
+            onLoaded = ::appeared,
+            onFailed = { main.post(::failed) },
+            pictures = { file -> runBlocking { withTimeoutOrNull(20_000) { picture(space, file) } } },
+            keepsTouch = { !inChat },
+        ).also { view ->
+            // Numbers for the layout only (D10). What a page says about itself is bounded where it is used.
+            view.addJavascriptInterface(object {
+                @JavascriptInterface fun height(css: Int) { main.post { if (web === view) { if (height != Int.MAX_VALUE) height = if (css < MIN_CONTENT) Int.MAX_VALUE else css; appeared() } } }
+                @JavascriptInterface fun field(top: Float, bottom: Float) { main.post { if (web === view) field = if (bottom > top && top.isFinite() && bottom.isFinite()) top..bottom else null } }
+                @JavascriptInterface fun hold(all: Boolean) { main.post { view.hold(all) } }
+            }, "PiSpaceBridge")
+        }
+    }
+
+    internal companion object {
+        const val FRESH_MS = 3000L
+        const val CRASH_MS = 10_000L
+        /** A body lower than this has its content outside of itself, so its height says nothing. */
+        const val MIN_CONTENT = 40
+        val VIEWPORT = Regex("""\d[dsl]?vh\b""")
+    }
+}
+
+/** Pages that left the screen a moment ago, paused, so that scrolling back shows them at once. Cleared by `PiMemoryTrimmer`. */
+internal object A2uiSpaceParked {
+    private const val MAX = 2
+    private val parked = ArrayDeque<A2uiSpaceApp>()
+
+    fun use(app: A2uiSpaceApp) { parked.remove(app) }
+    fun park(app: A2uiSpaceApp) {
+        parked.remove(app)
+        parked.addLast(app)
+        while (parked.size > MAX) parked.removeFirst().drop()
+    }
+    fun clear() { while (parked.isNotEmpty()) parked.removeFirst().drop() }
+}

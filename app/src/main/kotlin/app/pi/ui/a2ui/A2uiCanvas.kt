@@ -17,6 +17,7 @@ import app.pi.ui.components.PiSpinner
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -300,6 +301,46 @@ private fun A2uiCanvasConfirm(payload: JsonElement, onApprove: () -> Unit, onDen
 }
 
 /**
+ * The page view of a canvas and a space. It keeps every touch, or, in a list, only what the page asked for
+ * (openspec spaces-in-the-timeline D4): the list moves it with [scrollPage] then.
+ */
+@SuppressLint("ViewConstructor")
+internal class LockedWebView(context: android.content.Context, private val keepsTouch: () -> Boolean) : WebView(context) {
+    private var touching = false
+    private var sideways = false
+    private var fromX = 0f
+    private var fromY = 0f
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { touching = true; sideways = false; fromX = event.x; fromY = event.y; if (keepsTouch()) keep(true) }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = kotlin.math.abs(event.x - fromX)
+                if (keepsTouch() || (sideways && dx > 2f && dx > kotlin.math.abs(event.y - fromY))) keep(true)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { touching = false; keep(false) }
+        }
+        return super.onTouchEvent(event)
+    }
+
+    /** What is under the finger needs this gesture: all of it, or only a drag to the side. */
+    fun hold(all: Boolean) {
+        if (!touching) return
+        if (all) keep(true) else sideways = true
+    }
+
+    private fun keep(on: Boolean) { parent?.requestDisallowInterceptTouchEvent(on) }
+
+    /** Moves the page by at most [dy] px and says how far it went. */
+    fun scrollPage(dy: Int): Int {
+        val to = (scrollY + dy).coerceIn(0, (computeVerticalScrollRange() - height).coerceAtLeast(0))
+        val by = to - scrollY
+        if (by != 0) scrollTo(scrollX, to)
+        return by
+    }
+}
+
+/**
  * D8's lockdown: JavaScript on; every request refused (network, file, content, data URLs
  * the CSP would not admit anyway); no file or content access; no navigation away; no
  * storage. Exposed for its unit of truth: [refuses].
@@ -312,17 +353,11 @@ internal fun lockedDownWebView(
     onFailed: () -> Unit = {},
     /** A space's own pictures, by file name; called off the main thread. Null: no picture is served (a canvas). */
     pictures: ((String) -> ByteArray?)? = null,
-): WebView {
+    /** False while the page is part of a list that scrolls. */
+    keepsTouch: () -> Boolean = { true },
+): LockedWebView {
     val main = Handler(Looper.getMainLooper())
-    return object : WebView(context) {
-        override fun onTouchEvent(event: MotionEvent): Boolean {
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> parent?.requestDisallowInterceptTouchEvent(true)
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> parent?.requestDisallowInterceptTouchEvent(false)
-            }
-            return super.onTouchEvent(event)
-        }
-    }.apply {
+    return LockedWebView(context, keepsTouch).apply {
         // Compose's AndroidView gives a view with unset layoutParams WRAP_CONTENT, so
         // Chromium measures the page at 0 px and 100vh / flex canvases collapse. MATCH_PARENT
         // lets the AndroidView's fillMaxSize constraints pass through as EXACTLY.
@@ -367,6 +402,9 @@ internal fun lockedDownWebView(
             }
 
             override fun onPageFinished(view: WebView?, url: String?) = onLoaded()
+
+            // Android ends the whole app when this is not answered; the page alone is lost.
+            override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean { onFailed(); return true }
         }
         addJavascriptInterface(
             object {

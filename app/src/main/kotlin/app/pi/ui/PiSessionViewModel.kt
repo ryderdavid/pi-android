@@ -1469,9 +1469,11 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
      * created the first time a row draws a surface or a receipt, so a session without any
      * never starts it and cold start is untouched.
      */
-    private val a2uiLazy = lazy { A2uiSessionStore.forSession(this) }
+    private val a2uiMade = androidx.compose.runtime.mutableStateOf(false)
+    private val a2uiLazy = lazy { A2uiSessionStore.forSession(this).also { a2uiMade.value = true } }
     internal val a2ui: A2uiSessionStore get() = a2uiLazy.value
-    internal val a2uiStarted: Boolean get() = a2uiLazy.isInitialized()
+    /** Observed: what the store shows over the chat is drawn at the chat's root. */
+    internal val a2uiStarted: Boolean get() = a2uiMade.value
 
     /** The live cards beside this chat (openspec add-live-bench). Created by the chat screen, never at start-up. */
     internal val liveBench by lazy { LiveBenchStore(this) }

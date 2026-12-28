@@ -89,6 +89,8 @@ class A2uiSessionStore internal constructor(
     private val link: () -> A2uiLink?,
     /** False: a card that cannot be drawn is never reported by itself, and "Try again" is offered at once. */
     private val repairs: Boolean = true,
+    /** Changes to spaces that wait for the connection, across restarts. */
+    waiting: A2uiSpaceWaiting? = A2uiSpaceWaiting(java.io.File(app.pi.PiApplication.context.noBackupFilesDir, "spaces-waiting")),
 ) {
     /** Surface id → the receipt id being changed (Change reopened it; D6). UI state only. */
     val changing = androidx.compose.runtime.mutableStateMapOf<String, String>()
@@ -261,8 +263,11 @@ class A2uiSessionStore internal constructor(
         }
     }
 
-    /** Changes to spaces on their way to the Mac. They outlive the sheet they were made in. */
-    internal val spaces = A2uiSpaceSaves(scope, this.connected) { args -> call("space", java.util.UUID.randomUUID().toString(), "spaceSave", args) }
+    /** Changes to spaces on their way to the Mac. They outlive the page they were made in. */
+    internal val spaces: A2uiSpaceSaves = A2uiSpaceSaves(scope, this.connected, kept = waiting, onSettled = { space, answer -> spaceApps.of(space).settled(answer) }) { args -> call("space", java.util.UUID.randomUUID().toString(), "spaceSave", args) }
+
+    /** The spaces shown in this chat, each running at most once (openspec spaces-in-the-timeline D1). */
+    internal val spaceApps: A2uiSpaceApps by lazy { A2uiSpaceApps(scope, spaces, { space, file -> A2uiSpacePictures.load(this, "space", space, file) }) { name, args -> call("space", java.util.UUID.randomUUID().toString(), name, args) } }
 
     suspend fun call(surfaceId: String, callId: String, name: String, args: JsonObject): CallOutcome {
         val host = link() ?: return CallOutcome.Failed("disconnected")

@@ -16,6 +16,7 @@ import app.pi.protocol.a2ui.A2uiActions
 import app.pi.studio.chat.StudioExpandedSheet
 import app.pi.studio.chat.webUrl
 import app.pi.ui.a2ui.A2uiLinkConfirm
+import app.pi.ui.a2ui.A2uiSpaceScreen
 import app.pi.ui.a2ui.LocalA2uiStore
 import app.pi.ui.genui.GenBlock
 import app.pi.ui.genui.GenSource
@@ -67,6 +68,6 @@ internal fun AgentCards(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalGenUiHost provides host, LocalA2uiStore provides { AgentStore.surfaces }) {
         content()
         large?.let { StudioExpandedSheet(it, onDismiss = { large = null }) }
-        if (AgentStore.surfacesStarted) A2uiLinkConfirm(AgentStore.surfaces)
+        if (AgentStore.surfacesStarted) { A2uiLinkConfirm(AgentStore.surfaces); A2uiSpaceScreen(AgentStore.surfaces) }
     }
 }

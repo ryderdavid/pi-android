@@ -289,7 +289,7 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
         }
         val moving by StudioMoveRequests.open.collectAsStateWithLifecycle()
         if (moving) StudioMoveSheet(session, moveTargets.value) { StudioMoveRequests.open.value = false }
-        if (session.a2uiStarted) app.pi.ui.a2ui.A2uiLinkConfirm(session.a2ui)
+        if (session.a2uiStarted) { app.pi.ui.a2ui.A2uiLinkConfirm(session.a2ui); app.pi.ui.a2ui.A2uiSpaceScreen(session.a2ui) }
     }
 }
 

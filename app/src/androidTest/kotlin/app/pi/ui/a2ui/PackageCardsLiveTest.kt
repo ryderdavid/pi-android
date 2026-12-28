@@ -89,6 +89,7 @@ class PackageCardsLiveTest {
                 """{"state":"$handed","updated":"2026-12-26T09:14:00-07:00"}"""
             }
             "routineSet" -> { routine = "ended"; "null" }
+            // Without the data, as a Mac that says nothing about it.
             else -> "{}"
         },
     )
@@ -131,15 +132,11 @@ class PackageCardsLiveTest {
 
     @Test fun aSpaceShowsItsPicturesSavesEachChangeAndReachesNothingElse() {
         show("space")
-        until { exists("space-open") && calls.count { it.first == "spacePicture" } >= 5 }
-        shot("space"); dark = true; shot("space-dark"); dark = false; scale = 1.5f; shot("space-large"); scale = 1f
-        rule.onNodeWithTag("space-open").performClick()
         until { saved().keys.containsAll(listOf("/seen/own", "/seen/web", "/seen/fetch", "/seen/start")) }
         assertEquals(mapOf("/seen/own" to "320", "/seen/web" to "refused", "/seen/fetch" to "refused", "/seen/start" to "</script>Saturn"), saved())
         until { runCatching { rule.onNodeWithText("Saved on your Mac", substring = true).assertExists() }.isSuccess }
         assertTrue("no change is sent twice", calls.filter { it.first == "spaceSave" }.map { it.second.str("from") }.let { it.size == it.toSet().size })
-        rule.onNodeWithTag("space-close").performClick()
-        until { !exists("space-close") }
+        shot("space"); dark = true; shot("space-dark"); dark = false; scale = 1.5f; shot("space-large")
     }
 
     @Test fun onlyTheOwnerSaysThatItWasSent() {

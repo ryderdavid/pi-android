@@ -268,7 +268,7 @@ internal object AgentStore {
 
     // -------------------------------------------------------------- cards
 
-    var surfacesStarted = false; private set
+    var surfacesStarted by mutableStateOf(false); private set
     /** The interactive cards of the conversation (openspec agent-rich-replies). Made when the first one is drawn. */
     val surfaces: A2uiSessionStore by lazy {
         surfacesStarted = true

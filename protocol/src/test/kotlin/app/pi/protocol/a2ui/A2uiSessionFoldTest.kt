@@ -149,6 +149,14 @@ class A2uiSessionFoldTest {
         assertEquals(A2uiProblem.Kind.SurfaceExists, f.view().problems["m1#0"]!!.single().kind)
     }
 
+    @Test fun `a space may be shown again as it is`() {
+        fun show(root: String) = """{"version":"1.0","createSurface":{"surfaceId":"space-a-1","catalogId":"${PiChatCatalog.ID}","components":[{"id":"root","component":"$root","title":"A","space":"a"}]}}"""
+        val f = fold(A2uiFenceSource("m1#0", show("Space"), true), A2uiFenceSource("m2#0", show("Space"), true), A2uiFenceSource("m3#0", show("Canvas"), true))
+        assertEquals(listOf("space-a-1"), f.view().drawn["m1#0"]); assertEquals(listOf("space-a-1"), f.view().drawn["m2#0"])
+        assertNull(f.view().problems["m2#0"])
+        assertEquals("anything else is still an error", A2uiProblem.Kind.SurfaceExists, f.view().problems["m3#0"]!!.single().kind)
+    }
+
     @Test fun `unknown catalog is refused`() {
         val f = fold(A2uiFenceSource("m1#0", """{"version":"1.0","createSurface":{"surfaceId":"s","catalogId":"evil/v9"}}""", true))
         assertEquals(A2uiProblem.Kind.UnknownCatalog, f.view().problems["m1#0"]!!.single().kind)
