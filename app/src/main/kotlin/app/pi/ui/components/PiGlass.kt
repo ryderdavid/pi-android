@@ -115,8 +115,11 @@ fun Modifier.piGlassGround(ground: PiGlassGround): Modifier = if (!ground.blurs)
         drawLayer(ground.layer)
     }
 
-/** How much of the ceramic's own colour is in the glass. Text on it needs more, whatever the page is like below. */
-enum class PiGlassBody(internal val blurred: Float, internal val clear: Float) { Button(0.40f, 0.80f), Text(0.66f, 0.90f) }
+/**
+ * How much of the ceramic's own colour is in the glass. Text on it needs more, whatever the page is like below, and stands
+ * in `palette.text`: a muted one is lost over a bright page in a dark theme. [Panel] is for fields and quieter text.
+ */
+enum class PiGlassBody(internal val blurred: Float, internal val clear: Float) { Button(0.40f, 0.80f), Text(0.66f, 0.90f), Panel(0.90f, 0.96f) }
 
 /** A surface of glass over [ground], with the shadow, sheen and rim of the app's floating capsules. */
 @Composable

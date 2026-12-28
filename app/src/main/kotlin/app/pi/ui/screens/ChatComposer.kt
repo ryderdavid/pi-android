@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
@@ -111,6 +112,7 @@ import app.pi.ui.components.PiSendArrowGlyph
 import app.pi.ui.components.PiStopSquareGlyph
 import app.pi.ui.components.composerHintColor
 import app.pi.ui.components.composerTextStyleOf
+import app.pi.ui.components.piDraftQuotes
 import app.pi.ui.components.piComposerCrown
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiShapes
@@ -241,7 +243,7 @@ internal fun Composer(
         ) { isFolded ->
             if (isFolded) {
                 val foldedInteraction = remember { MutableInteractionSource() }
-                val foldedPreview = remember(draft) { draft.replace('\n', ' ').trim() }
+                val foldedPreview = remember(draft) { (if (isBash) draft else app.pi.ui.components.withoutQuoteMarkers(draft)).replace('\n', ' ').trim() }
                 val placeholder = if (ideaMode == true && transcriptEmpty) {
                     tr("提问、探索、画草图…", "Ask, explore, sketch…")
                 } else {
@@ -506,6 +508,10 @@ internal fun Composer(
         val latestOnDraftChange by rememberUpdatedState(onDraftChange)
         val latestOnSelectionChange by rememberUpdatedState(onSelectionChange)
         val inputTapInteraction = remember { MutableInteractionSource() }
+        // Quotes are drawn as quotes; the draft keeps its `> ` (openspec block-select-and-composer-quotes).
+        val quoteLook = app.pi.ui.components.rememberQuoteTransformation(enabled = !isBash)
+        var inputLayout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+        val inputScroll = rememberScrollState()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -521,8 +527,9 @@ internal fun Composer(
         ) {
             BasicTextField(
                 value = activeValue,
-                onValueChange = { updated ->
+                onValueChange = { typed ->
                     val prev = activeValue
+                    val updated = if (isBash) typed else app.pi.ui.components.leaveQuoteOnBackspace(prev, typed)
                     val textChanged = updated.text != prev.text
                     val selectionChanged = updated.selection != prev.selection
                     fieldState = updated
@@ -615,9 +622,12 @@ internal fun Composer(
                             }
                         }
                         false
-                    },
+                    }
+                    // Outside the field, so that the quote bars scroll with the text (D5).
+                    .verticalScroll(inputScroll),
+                visualTransformation = quoteLook,
+                onTextLayout = { inputLayout = it },
                 textStyle = composerTextStyle.copy(color = MaterialTheme.colorScheme.onSurface),
-                maxLines = COMPOSER_MAX_LINES,
                 cursorBrush = SolidColor(if (isBash) palette.bashMode else palette.accent),
                 decorationBox = { inner ->
                     Box(
@@ -640,7 +650,7 @@ internal fun Composer(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        inner()
+                        Box(Modifier.fillMaxWidth().piDraftQuotes { inputLayout }) { inner() }
                     }
                 },
             )

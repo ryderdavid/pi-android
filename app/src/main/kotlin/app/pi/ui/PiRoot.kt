@@ -399,6 +399,8 @@ fun PiSeg(
     modifier: Modifier = Modifier,
     disabledIndices: Set<Int> = emptySet(),
     fillWidth: Boolean = false,
+    /** Views with something new: a dot beside the name, which is also said aloud. */
+    dotIndices: Set<Int> = emptySet(),
 ) {
     val view = LocalView.current
     val isDark = PiTheme.isDark
@@ -518,6 +520,13 @@ fun PiSeg(
                         .padding(horizontal = SEG_ITEM_PADDING),
                     contentAlignment = Alignment.Center,
                 ) {
+                    if (index in dotIndices) {
+                        val said = tr("有新内容", "New")
+                        Box(
+                            Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = 7.dp).size(6.dp).clip(CircleShape)
+                                .background(PiTheme.palette.accent).semantics { contentDescription = said },
+                        )
+                    }
                     Text(
                         text = label,
                         style = PiType.chipLabel.copy(

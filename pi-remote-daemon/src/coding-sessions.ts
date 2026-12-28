@@ -73,6 +73,8 @@ How to work here:
 }
 
 export type CodingHost={
+  /** This daemon has the assistant. Several can run, and only one may judge what became of a session, or tell it. */
+  holds():boolean
   /** Null: nobody answered in time, or the work was stopped. */
   ask(block:Extract<AgentBlock,{kind:'approval'}>,signal:AbortSignal):Promise<'allow'|'always'|'deny'|null>
   /** A session process for [workspaceId], with its conversation [file] if it has one. */
@@ -290,18 +292,29 @@ export class CodingSessions {
     const others=await this.host.elsewhere()
     if(others)for(const r of stale)if(!others.includes(r.sessionId)&&!this.host.live(r.sessionId))this.change(r.id,now=>now.state==='running'&&now.changed===r.changed?cutOff(this.now()):null)
   }
+  private beaten=0
+  /** Says that work here goes on. A daemon that does not know of it, such as an older one, would take it for cut off. */
+  private beat(){
+    const now=this.now()
+    if(now-this.beaten<GRACE_MS/3)return
+    this.beaten=now
+    const works=(r:CodingRecord)=>r.state==='running'&&!!this.host.live(r.sessionId)?.running
+    if(this.records().some(works))locked(this.file,()=>save(this.file,this.records().map(r=>works(r)?{...r,changed:now}:r)))
+  }
   private swept=0
   /** Tells what is new. Called by the daemon that has the assistant, every few seconds. */
   async tell(){
-    if(this.posting)return
+    this.beat()
+    if(this.posting||!this.host.holds())return
     this.posting=true
     try {
       if(this.now()-this.swept>GRACE_MS){ this.swept=this.now(); await this.tidy() }
       for(const r of this.records().filter(r=>r.news)){
         const files=r.state==='needs_owner'?[]:await this.changes(r).catch(()=>[])
         // Marked first: a message that is lost is better than one that comes twice.
-        const mine=this.change(r.id,now=>now.news&&now.changed===r.changed?{news:false}:null)
-        if(!mine||mine.news||mine.changed!==r.changed)continue
+        let took=false
+        const mine=this.change(r.id,now=>now.news&&now.changed===r.changed?(took=true,{news:false}):null)
+        if(!mine||!took)continue
         if(!await this.host.post(mine,news(mine,files.length)))this.change(r.id,now=>now.changed===r.changed?{news:true}:null)
       }
     } finally { this.posting=false }

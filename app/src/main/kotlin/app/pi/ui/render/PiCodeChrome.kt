@@ -28,15 +28,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import app.pi.ui.components.PiIcons
 import app.pi.ui.theme.PiContrast
@@ -50,6 +45,7 @@ import app.pi.ui.components.PiMenu
 import app.pi.ui.components.PiMenuItem
 import app.pi.ui.components.PiMenuPlacement
 import app.pi.ui.components.PiDepth
+import app.pi.ui.components.piScrollEdgeFade
 import app.pi.ui.components.piSurface
 import app.pi.ui.theme.PiShapes
 import androidx.compose.material3.MaterialTheme
@@ -254,35 +250,7 @@ internal fun PiRichCodeBlock(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                                .drawWithContent {
-                                    drawContent()
-                                    val fadePx = 18.dp.toPx().coerceAtMost(size.width * 0.25f)
-                                    if (fadePx > 1f && codeScrollState.value > 0) {
-                                        drawRect(
-                                            brush = Brush.horizontalGradient(
-                                                colors = listOf(Color.Transparent, Color.Black),
-                                                startX = 0f,
-                                                endX = fadePx,
-                                            ),
-                                            topLeft = Offset.Zero,
-                                            size = Size(fadePx, size.height),
-                                            blendMode = BlendMode.DstIn,
-                                        )
-                                    }
-                                    if (fadePx > 1f && codeScrollState.value < codeScrollState.maxValue) {
-                                        drawRect(
-                                            brush = Brush.horizontalGradient(
-                                                colors = listOf(Color.Black, Color.Transparent),
-                                                startX = size.width - fadePx,
-                                                endX = size.width,
-                                            ),
-                                            topLeft = Offset(size.width - fadePx, 0f),
-                                            size = Size(fadePx, size.height),
-                                            blendMode = BlendMode.DstIn,
-                                        )
-                                    }
-                                },
+                                .piScrollEdgeFade(codeScrollState),
                         ) {
                             Text(
                                 text = displayText,

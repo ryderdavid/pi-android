@@ -4,9 +4,11 @@ import android.graphics.Bitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -22,8 +24,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
+import app.pi.ui.components.PiGlassPace
 import app.pi.ui.genui.GenBlock
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.runtime.getValue
@@ -32,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.pi.protocol.transport.WorkspaceFileProvider
+import app.pi.ui.theme.PiPalette
 import app.pi.ui.theme.PiTheme
 import java.io.File
 import java.io.FileNotFoundException
@@ -57,6 +62,8 @@ class BoardViewerTest {
     private var online by mutableStateOf(true)
     private lateinit var state: BoardViewerState
 
+    private var manifest: (String) -> String = { it }
+
     private val provider = object : WorkspaceFileProvider {
         override suspend fun listFiles(path: String) = error("unused")
         override suspend fun changes() = error("unused")
@@ -64,6 +71,7 @@ class BoardViewerTest {
             val bytes = try {
                 instrumentation.context.assets.open("design-board/" + path.substringAfter(".renders/")).use { it.readBytes() }
             } catch (e: FileNotFoundException) { throw BoardException(BoardProblem.NotRendered) }
+                .let { if (path.endsWith("manifest.json")) manifest(it.decodeToString()).encodeToByteArray() else it }
             return bytes.copyOfRange(offset.toInt().coerceAtMost(bytes.size), (offset.toInt() + length).coerceAtMost(bytes.size))
         }
     }
@@ -73,10 +81,10 @@ class BoardViewerTest {
         BoardImages.clear()
     }
 
-    private fun open(dark: Boolean = false) {
+    private fun open(dark: Boolean = false, direction: String = "", palette: PiPalette = if (dark) PiPalette.Dark else PiPalette.Light) {
         val files = BoardFiles(provider, "repo:test", path)
-        state = BoardViewerState(files, BoardDrafts(instrumentation.targetContext, files.key))
-        rule.setContent { PiTheme(dark = dark) { BoardViewerDialog(state, files, online, { sent = it }, { closed = true }) } }
+        state = BoardViewerState(files, BoardDrafts(instrumentation.targetContext, files.key)).also { it.direction = direction }
+        rule.setContent { PiTheme(dark = dark, palette = palette) { BoardViewerDialog(state, files, online, { sent = it }, { closed = true }) } }
         rule.waitUntil(10_000) { state.board != null }
         settle()
     }
@@ -187,6 +195,43 @@ class BoardViewerTest {
 
     private fun rect(key: String) = state.frames.getValue(key)
     private fun part2(r: androidx.compose.ui.geometry.Rect) = r.center * state.camera.scale + state.camera.offset
+
+    /** The board of 28 December 2026: the second name ended exactly at the edge, and the third was the current one. */
+    @Test fun directionsOutOfSightAreAnnounced() {
+        manifest = { it.replace("\"Almanac\"", "\"Down the line, first out on top\"").replace("\"Harbour wall\"", "\"Down the line, first out at the bottom\"")
+            .replace("\"directions\": [", "\"directions\": [{\"id\": \"right\", \"name\": \"First out on the right\", \"idea\": \"\"},") }
+        open(direction = "harbour", palette = PiPalette.Light.copy(pageBg = Color(0xFFFDF6E3), cardBg = Color(0xFFF5EED8), borderMuted = Color(0xFFDCD3B5), text = Color(0xFF073642), muted = Color(0xFF657B83)))
+        shot("9-directions-last")
+        val room = rule.onNodeWithTag(BOARD_TAG).fetchSemanticsNode().size.width
+        val last = rule.onNodeWithText("Down the line, first out at the bottom")
+        last.assertIsSelected()
+        last.fetchSemanticsNode().boundsInWindow.let { assertTrue("the current one is whole: $it of $room", it.left > 0 && it.right < room && it.width >= last.fetchSemanticsNode().size.width - 1f) }
+        rule.onNodeWithContentDescription("More after").assertDoesNotExist()
+        repeat(3) { if (rule.onAllNodesWithContentDescription("More before").fetchSemanticsNodes().isNotEmpty()) { rule.onNodeWithContentDescription("More before").performClick(); settle() } }
+        rule.onNodeWithContentDescription("More before").assertDoesNotExist()
+        rule.onNodeWithText("First out on the right").assertIsDisplayed()
+        rule.onNodeWithContentDescription("More after").assertIsDisplayed()
+        shot("10-directions-first")
+        rule.runOnIdle { assertEquals("looking along the row chooses nothing", "harbour", state.direction) }
+    }
+
+    @Test fun noArrowWhenAllDirectionsFit() {
+        open()
+        rule.onNodeWithContentDescription("More after").assertDoesNotExist()
+        rule.onNodeWithContentDescription("More before").assertDoesNotExist()
+    }
+
+    /** What lies under the controls shows through, in both themes. For the eye: pictures 11 and 12. */
+    private fun screensUnderTheGlass(dark: Boolean, name: String) {
+        PiGlassPace.watched = false
+        try {
+            open(dark)
+            rule.onNodeWithTag(BOARD_TAG).performTouchInput { pinch(center + Offset(-60f, 0f), center + Offset(-300f, 0f), center + Offset(60f, 0f), center + Offset(300f, 0f), 300) }
+            shot(name)
+        } finally { PiGlassPace.watched = true }
+    }
+    @Test fun glassInTheLight() = screensUnderTheGlass(false, "11-glass-light")
+    @Test fun glassInTheDark() = screensUnderTheGlass(true, "12-glass-dark")
 
     @Test fun livePageAndSliders() {
         open()

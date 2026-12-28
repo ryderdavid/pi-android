@@ -3,6 +3,7 @@
 //
 //   ASSISTANT_DIR=<folder made by pi-studio-extensions/tools/assistant.ts> node scripts/assistant-lab.ts [port]
 //
+// ASSISTANT_WEB=perplexity lets him search the web, ASSISTANT_COMPUTER=off leaves out his computer.
 // It keeps everything between runs, so it can be killed and started again in the middle of the work.
 // The token is in <ASSISTANT_DIR>/lab/token. The phone reaches it with `adb reverse tcp:<port> tcp:<port>`.
 import { execFileSync } from 'node:child_process'
@@ -21,9 +22,9 @@ if(!existsSync(join(lab,'code/reader/.git')))execFileSync('/usr/bin/git',['init'
 const token=join(lab,'token')
 if(!existsSync(token))writeFileSync(token,randomBytes(32).toString('hex'),{mode:0o600})
 writeFileSync(join(files,'assistant.json'),JSON.stringify({agentDir:join(root,'agent'),desk:join(root,'desk'),name:process.env.ASSISTANT_NAME??'Assistant',
-  screen:join(root,'current/packages/pi-computer/bin/screen.ts'),needs:['computer','approvals']}),{mode:0o600})
+  screen:join(root,'current/packages/pi-computer/bin/screen.ts'),needs:process.env.ASSISTANT_COMPUTER==='off'?['approvals']:['computer','approvals']}),{mode:0o600})
 const app=await buildServer(schema.parse({port,codeRoot:join(lab,'code'),knowledgeRoot:join(lab,'knowledge'),agentDir:join(lab,'agent'),
-  bearerToken:readFileSync(token,'utf8').trim(),agentFiles:files,adoptSessions:false}))
+  bearerToken:readFileSync(token,'utf8').trim(),agentFiles:files,adoptSessions:false,chatWebSearch:process.env.ASSISTANT_WEB??'off'}))
 await app.listen({host:'127.0.0.1',port})
 console.log(`listening on ${port}, process ${process.pid}`)
 for(const signal of ['SIGINT','SIGTERM'] as const)process.once(signal,()=>void app.close().finally(()=>process.exit(0)))
