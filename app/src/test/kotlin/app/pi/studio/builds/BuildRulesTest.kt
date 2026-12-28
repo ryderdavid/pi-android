@@ -29,6 +29,14 @@ class BuildRulesTest {
 
     @Test fun `a Mac from before the line sends none`() = assertEquals(emptyList<Build>(), parse("""{"items":[]}"""))
 
+    @Test fun `reads ready work, and a sent build that is merging`() {
+        val json = """{"builds":[{"id":"b-1","project":"app","branch":"a","commit":"a","state":"working","chat":null,"lacks":[],"merging":true}],"ready":[
+            {"id":"r-1","project":"app","branch":"x","commit":"cccccccccccc","title":"Files","commits":2,"chat":{"id":"c","sessionFile":"/s/x_c.jsonl","workspaceId":"repo:app"}},
+            {"id":"r-2","project":"app","branch":"y","commit":"d","commits":0,"chat":null},{"id":"r-3"}]}"""
+        assertTrue(parse(json).single().merging)
+        assertEquals(listOf(ReadyWork("r-1", "app", "Files", 2, BuildChat("c", "/s/x_c.jsonl", "repo:app"))), BuildRules.parseReady(Json.parseToJsonElement(json).jsonObject))
+    }
+
     @Test fun `a chat whose folder is gone cannot be asked`() {
         val line = parse("""{"builds":[{"id":"b-1","project":"app","branch":"a","commit":"a","state":"ready","chat":{"id":"c","sessionFile":"/s/x_c.jsonl","workspaceId":null},"lacks":[{"branch":"b","commit":"b","shipped":false}]}]}""")
         assertFalse(line.single().askable)

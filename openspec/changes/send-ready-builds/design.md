@@ -11,6 +11,7 @@ show-builds-in-line keeps one record of what is building and waiting. Chats join
 - **D5 What the tap allows:** merging, building and signing. The message says that installing and a daemon rollout need one more yes. The owner has not decided that a tap covers installing.
 - **D6 When it leaves the list.** While a build with it, or of its chat, is in line it is not listed. If that build fails or leaves, it is listed again. It goes for good when that build went out, or when what went out contains its commit. Release branches are often cherry-picked, so ancestry alone is not enough.
 - **D7 Merging in line.** A sent build that lacks what is ahead while its chat is working is not a warning: it says "Merging the builds ahead", with a dashed circle. If the chat stops and it still lacks something, the warning is back.
+- **D7a The label.** A build in line has the owner's yes, so an idle one says "Waiting to build", no longer "Ready, needs your yes" as on the board.
 - **D8 Ticks** live in the app until sent. The tick is its own 48 dp target; the rest of the row opens the chat, as for the builds above.
 - **D9 To the phone** as `ready` beside `builds`. Build 116 ignores it.
 

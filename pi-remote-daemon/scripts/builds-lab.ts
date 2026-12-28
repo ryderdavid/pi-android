@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
-import { changeLine, enter, start, whereabouts } from '../src/build-line.ts'
+import { changeLine, enter, markReady, start, whereabouts } from '../src/build-line.ts'
 import { studio } from '../test/studio-harness.ts'
 
 const ends: (() => unknown)[] = [], port = Number(process.argv[2] ?? 4199)
@@ -30,11 +30,13 @@ const first = worktree('follow-other-copy'), second = worktree('assistant-crew')
 start(s.agentDir, whereabouts(first, await chat('Following another copy')), process.pid, Date.now() - 4 * 60_000)
 enter(s.agentDir, whereabouts(second, await chat('Standing portraits')))
 enter(s.agentDir, whereabouts(third, {}))
+// Finished work of two more chats, in no build yet (openspec send-ready-builds).
+for (const [branch, name] of [['files', 'Files for the assistant'], ['quotes', 'Quotes in the box']]) markReady(s.agentDir, whereabouts(worktree(branch), await chat(name)))
 await s.api('library', { ops: [{ op: 'lab', kind: 'archive', id: ids['Standing portraits'] }] })
 
 createServer((req, res) => {
   if (req.url === '/merge') git(second, 'merge', '-q', '--no-edit', 'follow-other-copy')
-  if (req.url === '/empty') changeLine(s.agentDir, line => { line.builds = [] })
+  if (req.url === '/empty') changeLine(s.agentDir, line => { line.builds = []; line.ready = [] })
   res.end(JSON.stringify(ids))
 }).listen(port + 1, '127.0.0.1')
 console.log(JSON.stringify({ endpoint: s.base, token: s.config.bearerToken }))

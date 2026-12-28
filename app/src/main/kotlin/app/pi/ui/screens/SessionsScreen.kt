@@ -8,6 +8,7 @@ import app.pi.studio.agent.AgentStore
 import app.pi.studio.attention.AttentionRules
 import app.pi.studio.attention.StudioAttention
 import app.pi.studio.builds.StudioBuilds
+import app.pi.studio.builds.row
 import app.pi.studio.chat.openSessionRow
 import app.pi.studio.chat.openFreshStudioSession
 import app.pi.studio.library.ARCHIVE_UNDO_MS
@@ -794,20 +795,29 @@ fun SessionsScreen(
                                         )
                                     }
                                 } else {
-                                    if (StudioBuilds.line.isNotEmpty()) {
+                                    if (StudioBuilds.line.isNotEmpty() || StudioBuilds.ready.isNotEmpty()) {
                                         item(key = "builds-section", contentType = "builds_section") {
                                             BuildsCard(
                                                 builds = StudioBuilds.line,
+                                                ready = StudioBuilds.ready,
+                                                ticked = StudioBuilds.ticked,
+                                                sending = StudioBuilds.sending,
                                                 asking = StudioBuilds.asking,
                                                 collapsed = SessionGroupCollapse.buildsCollapsed,
                                                 onToggle = {
                                                     PiTactile.tick(hostView)
                                                     SessionGroupCollapse.buildsCollapsed = !SessionGroupCollapse.buildsCollapsed
                                                 },
-                                                onOpen = { build, chat ->
+                                                onOpen = { name, chat ->
                                                     val file = session.sessionLibrary.hostFileOf(chat.sessionFile) ?: File(chat.sessionFile)
                                                     val current = activeFile != null && file.name == activeFile
-                                                    session.openSessionRow(build.row(chat, file), chat.workspaceId, current, onOpenChat)
+                                                    session.openSessionRow(chat.row(name, file), chat.workspaceId, current, onOpenChat)
+                                                },
+                                                onTick = StudioBuilds::tick,
+                                                onSend = { ids ->
+                                                    StudioBuilds.send(ids) {
+                                                        session.pushNotice(tr("未能送去构建，请稍后再试。", "Couldn't send that to a build. It is still ready."), app.pi.protocol.Notice.Tone.Warning)
+                                                    }
                                                 },
                                                 onAsk = { build ->
                                                     StudioBuilds.ask(build.id) {
