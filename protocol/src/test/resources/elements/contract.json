@@ -1,0 +1,51 @@
+{
+	"version": 1,
+	"blocks": {
+		"Element": {"name":"*words","version":"*int:1..100000","title":"*text","icon":"words","meta":"text","child":"*part"},
+		"Words": {"text":"*text","role":"one:figure|display|title|heading|body|caption|label","tone":"one:text|muted|accent|success|warning|error","strike":"flag","lines":"int:1..8","align":"one:start|center|end"},
+		"Moment": {"at":"*time","to":"time","zone":"zone","show":"*one:clock|weekday|date|span|until","role":"one:figure|display|title|heading|body|caption|label","tone":"one:text|muted|accent|success|warning|error"},
+		"Box": {"child":"*part","tone":"one:plain|inset|accent|success|warning|error","shape":"one:card|inner|pill","pad":"one:none|small|normal"},
+		"Grid": {"children":"*parts","columns":"*int:1..7","least":"int:40..240"},
+		"Press": {"child":"*part","set":"*state","to":"*value","toggle":"flag","selected":"when","label":"*text"},
+		"Show": {"when":"*when","then":"*part","else":"part"},
+		"Fold": {"head":"*part","body":"*part","open":"flag","label":"*text"},
+		"Badge": {"text":"*text","tone":"one:text|muted|accent|success|warning|error"},
+		"Meter": {"value":"*number:0..1000000000","of":"number:0..1000000000","style":"one:bar|ring","tone":"one:text|muted|accent|success|warning|error","label":"*text"},
+		"TimeTrack": {"from":"*int:0..23","to":"*int:1..24","blocks":"*blocks","day":"time","zone":"zone","now":"flag","unknown":"flag","hours":"flag","label":"*text"},
+		"Draw": {"width":"*int:8..360","height":"*int:8..360","shapes":"*shapes","label":"*text"}
+	},
+	"parts": {
+		"Text": {"text":"*text","variant":"one:caption|body"},
+		"Icon": {"name":"*text"},
+		"Image": {"url":"*text","description":"*text","variant":"one:icon|avatar|smallFeature|mediumFeature|largeFeature|header"},
+		"Row": {"children":"*parts","justify":"one:start|center|end|spaceBetween|spaceAround|spaceEvenly|stretch","align":"one:start|center|end|stretch"},
+		"Column": {"children":"*parts","justify":"one:start|center|end|spaceBetween|spaceAround|spaceEvenly|stretch","align":"one:start|center|end|stretch"},
+		"List": {"children":"*parts","direction":"one:vertical|horizontal"},
+		"Card": {"child":"*part"},
+		"Tabs": {"tabs":"*tabs"},
+		"Modal": {"trigger":"*part","content":"*part"},
+		"Divider": {"axis":"one:horizontal|vertical"},
+		"Button": {"child":"*part","action":"action","variant":"one:default|primary|borderless","checks":"any"},
+		"TextField": {"label":"*text","value":"*value","placeholder":"text","variant":"one:shortText|longText|number","checks":"any"},
+		"CheckBox": {"label":"*text","value":"*value","checks":"any"},
+		"ChoicePicker": {"label":"*text","options":"*any","value":"*any","variant":"one:mutuallyExclusive|multipleSelection","displayStyle":"one:checkbox|chips","checks":"any"},
+		"Slider": {"label":"*text","value":"*value","min":"number:-1000000000..1000000000","max":"*number:-1000000000..1000000000","steps":"int:0..100","checks":"any"},
+		"DateTimeInput": {"label":"*text","value":"*value","enableDate":"flag","enableTime":"flag","min":"text","max":"text","checks":"any"},
+		"Chart": {"title":"text","kind":"*one:bar|line|scatter","points":"*any","unit":"text","xLabel":"text","yLabel":"text","note":"text"}
+	},
+	"functions": ["formatNumber","formatCurrency","formatDate","pluralize","required","regex","length","numeric","email","and","or","not"],
+	"limits": {"parts":200,"drawn":800,"depth":16,"children":60,"tabs":8,"blocks":24,"shapes":40,"words":2000,"path":1000,"partBytes":65536,"dataBytes":65536},
+	"consent": ["approve","approved","authorize","authorise","allow","permit","grant","consent","agree","pay","payment","buy","purchase","order now","place order","checkout","check out","send","transfer","sign in","signin","log in","login","password","passcode","verification code","批准","同意","授权","允许","付款","支付","购买","下单","发送","转账","登录","登入","密码","验证码"],
+	"track": {"start":"*time","end":"time","state":"one:sure|unsure","label":"text"},
+	"shapes": {
+		"line": {"x":"*number:-360..720","y":"*number:-360..720","x2":"*number:-360..720","y2":"*number:-360..720"},
+		"circle": {"x":"*number:-360..720","y":"*number:-360..720","r":"*number:0..360"},
+		"ellipse": {"x":"*number:-360..720","y":"*number:-360..720","rx":"*number:0..360","ry":"*number:0..360"},
+		"arc": {"x":"*number:-360..720","y":"*number:-360..720","r":"*number:0..360","start":"*number:-360..360","sweep":"*number:-360..360","wedge":"flag"},
+		"path": {"d":"*words"}
+	},
+	"paint": {"kind":"*words","fill":"one:none|text|muted|accent|success|warning|error|line|track","stroke":"one:none|text|muted|accent|success|warning|error|line|track","thick":"number:0.5..24"},
+	"taken": ["Text","Image","Icon","Row","Column","List","Card","Tabs","Modal","Divider","Button","TextField","CheckBox","ChoicePicker","Slider","DateTimeInput","Comparison","Steps","Choice","Chart","Flow","Sketch","Brief","Sources","PlanReview","TextDiff","Confirm","Drafts","Stepper","RangeSlider","Rating","Rank","Quadrant","Allocate","Shortlist","Recurrence","DateRange","DecisionMatrix","Votes","Timeline","Entity","Verdict","Task","Triage","Slots","Reminder","Timer","Light","Scenes","Briefing","PeoplePick","Canvas","Places","DayOut","Trip","Waiting","Watch","Deadline","BuyCheck","Offers","FamilyWeek","Proof","MailReview","SignOff","Space","HandOver","Watching","Approval","Approve","Wallet","Payment","Login","SignIn","Password","Outbox","Permission"],
+	"patterns": {"name":"[A-Z][A-Za-z0-9]{2,39}","state":"/ui/[a-z][A-Za-z0-9]{0,30}","act":"[a-z][A-Za-z0-9]{0,30}","time":"\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,3})?)?(Z|[+-]\\d{2}:\\d{2})?)?","zone":"UTC|[A-Z][A-Za-z_]+(/[A-Za-z0-9_+-]+){1,2}","path":"[MmLlHhVvCcSsQqTtAaZz0-9 .,+-]*"},
+	"says": "What an element may be made of. The same as A2uiElements.kt in pi-android; test/contract.test.ts compares them. The types are explained there."
+}
