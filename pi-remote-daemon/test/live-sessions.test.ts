@@ -163,6 +163,28 @@ test('confirmed code moves survive restart and open the original conversation in
   assert.ok((await readFile(file,'utf8')).startsWith(original),'SDK may append events but never rewrite history')
 })
 
+test('a selected subfolder reopens its own conversation after restart, never the parent', {timeout:30000}, async t=>{
+  const {root,config,conversation,headers,cleanup}=await setup(t)
+  const path='reader/packages/web',cwd=join(root,path)
+  await mkdir(cwd,{recursive:true})
+  const file=await conversation(cwd)
+  const app=await buildServer(config)
+  const picked=await app.inject({method:'POST',url:'/api/v1/control/project-folders',headers,payload:{action:'use',expected:root,path}})
+  assert.equal(picked.statusCode,200)
+  await app.close()
+  const fresh=await buildServer(config)
+  cleanup.push(()=>fresh.close())
+  const rows=(await fresh.inject({url:'/api/v1/workspaces',headers})).json().workspaces
+  const {id}=rows.find((item:any)=>item.path===cwd)
+  assert.equal(id,'repo:'+path)
+  const open=(workspaceId:string)=>fresh.inject({method:'POST',url:'/api/v1/sessions',headers,payload:{workspaceId,sessionFile:file}})
+  assert.equal((await open('repo:reader')).statusCode,409)
+  const opened=await open(id)
+  assert.equal(opened.statusCode,200)
+  const history=await fresh.inject({url:'/api/v1/sessions/'+opened.json().sessionId+'/history',headers})
+  assert.equal(history.json().state.cwd,cwd)
+})
+
 test('opening a conversation file starts one process for it, and the listing reports it', {timeout:60000}, async t=>{
   const {root,config,conversation,headers,cleanup}=await setup(t)
   const app=await buildServer(config); cleanup.push(()=>app.close())

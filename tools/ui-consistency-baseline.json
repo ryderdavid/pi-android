@@ -512,8 +512,7 @@
  },
  "app/src/main/kotlin/app/pi/ui/screens/WorkspaceExternalPicker.kt": {
   "text-size": 2,
-  "text-field": 1,
-  "spacing": 3
+  "text-field": 1
  },
  "app/src/main/kotlin/app/pi/ui/screens/WorkspaceViewer.kt": {
   "colour": 2,

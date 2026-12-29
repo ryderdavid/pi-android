@@ -246,12 +246,12 @@ internal fun StartBar(
     }
 
     if (folders && mac != null) {
-        MacProjectPicker(mac::projectFolders, mac::createProjectFolder, onDismiss = {
+        MacProjectPicker(mac::folderLevel, mac::useFolder, onDismiss = {
             folders = false
             if (away) resume()
         }) { folder, entries ->
             app.pi.studio.StudioProjects.update(mac.host, entries)
-            onProject(SessionGroup(folder.path, folder.name, emptyList(), current = false, workspaceId = folder.id))
+            onProject(SessionGroup(folder.path, folder.name.substringAfterLast('/'), emptyList(), current = false, workspaceId = folder.id))
             folders = false
             resume()
         }

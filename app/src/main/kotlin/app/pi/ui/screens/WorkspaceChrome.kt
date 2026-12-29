@@ -2,6 +2,7 @@ package app.pi.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -578,6 +579,8 @@ internal fun WsSheet(
     trailing: (@Composable () -> Unit)? = null,
     footer: String? = null,
     maxBodyHeight: Dp = PiSettingsMetrics.sheetBodyMax,
+    navigation: (@Composable () -> Unit)? = null,
+    scrollKey: Any? = Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = PiTheme.palette
@@ -636,9 +639,16 @@ internal fun WsSheet(
                     }
                 }
                 if (subtitle != null) {
+                    val pathModifier = if (navigation != null && subtitleMono) {
+                        val scroll = rememberScrollState()
+                        androidx.compose.runtime.LaunchedEffect(subtitle, scroll.maxValue) {
+                            scroll.scrollTo(scroll.maxValue)
+                        }
+                        Modifier.horizontalScroll(scroll)
+                    } else Modifier
                     Text(
                         text = subtitle,
-                        modifier = Modifier.padding(top = WsSheetSubtitleGap),
+                        modifier = Modifier.padding(top = WsSheetSubtitleGap).then(pathModifier),
                         style = if (subtitleMono) PiTheme.text.monoSmall else PiTheme.text.meta,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -647,12 +657,14 @@ internal fun WsSheet(
                 }
             }
 
+            navigation?.invoke()
+            val bodyScroll = androidx.compose.runtime.key(scrollKey) { rememberScrollState() }
             CompositionLocalProvider(LocalInsideWsSheet provides true) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = maxBodyHeight)
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(bodyScroll),
                 ) {
                     Column(
                         modifier = Modifier

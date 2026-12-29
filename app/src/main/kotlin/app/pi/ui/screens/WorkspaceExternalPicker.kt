@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.runtime.WorkspaceChoice
@@ -197,8 +199,8 @@ private fun WorkspaceExternalIntro(onClose: () -> Unit, onAsk: () -> Unit) {
 }
 
 /** 一行要显示的目录。 */
-private class ExternalChild(
-    val file: File,
+internal class FolderChild(
+    val name: String,
     /** 里面有几个条目；null = 读不到。 */
     val count: Int?,
 )
@@ -206,7 +208,7 @@ private class ExternalChild(
 /** 浏览状态：当前目录 + 它的子目录读数。 */
 private class ExternalLevel(
     val dir: File,
-    val children: List<ExternalChild>,
+    val children: List<FolderChild>,
     /** 被截断时说明为什么 —— 一个静默变短的列表看起来就像「这个目录是空的」。 */
     val truncated: Boolean,
     /** 这个目录读得到吗；读不到时列表是空的，但**不**代表目录空。 */
@@ -287,12 +289,7 @@ private fun WorkspaceExternalBrowser(
         subtitle = here,
         subtitleMono = true,
         trailing = {
-            app.pi.ui.components.PiPrimaryButton(
-                label = tr("设为项目", "Use Folder"),
-                compact = true,
-                enabled = refusal == null,
-                onClick = { onPick(here) },
-            )
+            UseFolderButton(refusal == null) { onPick(here) }
         },
         footer = tr(
             "直接将所选目录设为 Pi 项目目录（cwd），不复制或移动任何文件。",
@@ -308,7 +305,7 @@ private fun WorkspaceExternalBrowser(
                     .horizontalScroll(rememberScrollState())
                     .padding(
                         horizontal = PiSettingsMetrics.pageHorizontal,
-                        vertical = 6.dp,
+                        vertical = PiSpacing.gutter,
                     ),
                 horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
             ) {
@@ -328,47 +325,13 @@ private fun WorkspaceExternalBrowser(
         // Breadcrumbs + "+ 新建文件夹" button
         if (volumeRoot != null) {
             val rootLabel = if (volumes.indexOf(volumeRoot) <= 0) tr("内部存储", "Internal") else volumeRoot.substringAfterLast('/')
-            val segments = here.removePrefix(volumeRoot).trim('/').split('/').filter { it.isNotEmpty() }
-            val scroll = rememberScrollState()
-            LaunchedEffect(here) { scroll.animateScrollTo(scroll.maxValue) }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = PiSettingsMetrics.pageHorizontal),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(scroll),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PickerCrumb(rootLabel, current = segments.isEmpty()) { current = volumeRoot }
-                    var acc = volumeRoot.trimEnd('/')
-                    segments.forEachIndexed { index, segment ->
-                        acc = "$acc/$segment"
-                        val target = acc
-                        Text(
-                            "›",
-                            modifier = Modifier.padding(horizontal = PiSpacing.tiny),
-                            style = PiTheme.text.monoSmall,
-                            color = PiTheme.palette.muted,
-                        )
-                        PickerCrumb(segment, current = index == segments.lastIndex) { current = target }
-                    }
-                }
-                if (levelHere?.writable == true) {
-                    WsChip(
-                        text = tr("新建文件夹", "New Folder"),
-                        glyphIcon = PiIcons.CreateNewFolder,
-                        onClick = {
-                            createError = null
-                            createFolderOpen = true
-                        },
-                    )
-                }
-            }
+            FolderLocationBar(rootLabel, volumeRoot, here, onEnter = {
+                createError = null
+                current = it
+            }, onNewFolder = if (levelHere?.writable == true) ({
+                createError = null
+                createFolderOpen = true
+            }) else null)
         }
 
         if (createError != null) {
@@ -386,53 +349,9 @@ private fun WorkspaceExternalBrowser(
         }
 
         val children = levelHere?.children
-        if (children != null && children.isEmpty()) {
-            WsNotice(
-                text = tr("此目录下暂无子文件夹，可直接点击右上角「设为项目」或新建文件夹。", "No subfolders here. Tap \"Use Folder\" above or create a new folder."),
-                tone = StateTone.Muted,
-                glyph = "·",
-            )
-        }
-        if (children != null && children.isNotEmpty()) {
-            WsSectionHeader(label = tr("子文件夹", "Subfolders"), count = "${children.size}")
-            WsCard {
-                children.forEachIndexed { index, child ->
-                    if (index > 0) WsHairline(startInset = WsIconHairlineStart)
-                    WsRow(
-                        title = child.file.name,
-                        mono = false,
-                        lead = { PickerFolderGlyph() },
-                        badge = if (child.count == null) {
-                            { WsBadge(text = tr("读不到", "Unreadable"), tone = StateTone.Warning) }
-                        } else {
-                            null
-                        },
-                        meta = when {
-                            child.count == null -> tr("没有权限或存储不可用", "Permission denied or unavailable")
-                            child.count == 0 -> tr("空目录", "Empty")
-                            else -> tr("${child.count} 项", if (child.count == 1) "1 item" else "${child.count} items")
-                        },
-                        trail = if (child.count == null) {
-                            null
-                        } else {
-                            {
-                                PiIcon(
-                                    PiIcons.ChevronRight,
-                                    size = PiIconSize.Control,
-                                    tint = PiTheme.palette.muted,
-                                    contentDescription = null,
-                                )
-                            }
-                        },
-                        onClick = if (child.count == null) null else {
-                            {
-                                createError = null
-                                current = child.file.absolutePath
-                            }
-                        },
-                    )
-                }
-            }
+        if (children != null) FolderChildren(children) { name ->
+            createError = null
+            current = File(here, name).absolutePath
         }
         if (children != null && levelHere?.truncated == true) {
             WsNotice(
@@ -444,7 +363,7 @@ private fun WorkspaceExternalBrowser(
     }
 
     if (createFolderOpen) {
-        ExternalNewFolderDialog(
+        NewFolderDialog(
             parentPath = here,
             onDismiss = { createFolderOpen = false },
             onCreate = { folderName ->
@@ -474,15 +393,132 @@ private fun WorkspaceExternalBrowser(
     }
 }
 
+/** Shared by the device picker and the Mac. These composables do not touch either filesystem. */
 @Composable
-private fun ExternalNewFolderDialog(
+internal fun UseFolderButton(enabled: Boolean, onClick: () -> Unit) {
+    app.pi.ui.components.PiPrimaryButton(
+        label = tr("设为项目", "Use Folder"),
+        compact = true,
+        enabled = enabled,
+        modifier = Modifier.testTag("folder-use"),
+        onClick = onClick,
+    )
+}
+
+@Composable
+internal fun FolderLocationBar(
+    rootLabel: String,
+    volumeRoot: String,
+    here: String,
+    onEnter: (String) -> Unit,
+    onNewFolder: (() -> Unit)?,
+) {
+    val segments = here.removePrefix(volumeRoot).trim('/').split('/').filter { it.isNotEmpty() }
+    val scroll = rememberScrollState()
+    LaunchedEffect(here, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PiSettingsMetrics.pageHorizontal)
+            .height(PiSpacing.tapTarget),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(scroll),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PickerCrumb(rootLabel, current = segments.isEmpty()) { onEnter(volumeRoot) }
+            var acc = volumeRoot.trimEnd('/')
+            segments.forEachIndexed { index, segment ->
+                acc = "$acc/$segment"
+                val target = acc
+                Text(
+                    "›",
+                    modifier = Modifier.padding(horizontal = PiSpacing.tiny),
+                    style = PiTheme.text.monoSmall,
+                    color = PiTheme.palette.muted,
+                )
+                PickerCrumb(segment, current = index == segments.lastIndex) { onEnter(target) }
+            }
+        }
+        if (onNewFolder != null) {
+            WsChip(
+                text = tr("新建文件夹", "New Folder"),
+                glyphIcon = PiIcons.CreateNewFolder,
+                modifier = Modifier.testTag("folder-new"),
+                onClick = onNewFolder,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun FolderChildren(
+    children: List<FolderChild>,
+    countsFolders: Boolean = false,
+    onEnter: (String) -> Unit,
+) {
+    if (children.isEmpty()) {
+        WsNotice(
+            text = tr("没有子文件夹。可使用此目录或新建文件夹。", "No subfolders. Use this folder or create one here."),
+            tone = StateTone.Muted,
+            glyph = "·",
+        )
+    }
+    if (children.isNotEmpty()) {
+        WsSectionHeader(label = tr("子文件夹", "Subfolders"), count = "${children.size}")
+        WsCard {
+            children.forEachIndexed { index, child ->
+                if (index > 0) WsHairline(startInset = WsIconHairlineStart)
+                WsRow(
+                    title = child.name,
+                    modifier = Modifier.testTag("folder-row:" + child.name),
+                    mono = false,
+                    lead = { PickerFolderGlyph() },
+                    badge = if (child.count == null) {
+                        { WsBadge(text = tr("读不到", "Unreadable"), tone = StateTone.Warning) }
+                    } else {
+                        null
+                    },
+                    meta = when {
+                        child.count == null -> tr("没有权限或存储不可用", "Permission denied or unavailable")
+                        countsFolders && child.count == 0 -> tr("无子文件夹", "No subfolders")
+                        countsFolders -> tr("${child.count} 个子文件夹", if (child.count == 1) "1 subfolder" else "${child.count} subfolders")
+                        child.count == 0 -> tr("空目录", "Empty")
+                        else -> tr("${child.count} 项", if (child.count == 1) "1 item" else "${child.count} items")
+                    },
+                    trail = if (child.count == null) {
+                        null
+                    } else {
+                        {
+                            PiIcon(
+                                PiIcons.ChevronRight,
+                                size = PiIconSize.Control,
+                                tint = PiTheme.palette.muted,
+                                contentDescription = null,
+                            )
+                        }
+                    },
+                    onClick = if (child.count == null) null else ({ onEnter(child.name) }),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun NewFolderDialog(
     parentPath: String,
     onDismiss: () -> Unit,
     onCreate: (String) -> Unit,
+    nameProblem: (String) -> String? = WorkspaceChoice::nameProblem,
 ) {
     var name by remember { mutableStateOf("") }
     val trimmed = name.trim()
-    val problem = if (name.isEmpty()) null else WorkspaceChoice.nameProblem(trimmed)
+    val problem = if (name.isEmpty()) null else nameProblem(trimmed)
     val canSubmit = trimmed.isNotEmpty() && problem == null
     val focus = remember { FocusRequester() }
     PiAutoFocus(focus)
@@ -519,7 +555,7 @@ private fun ExternalNewFolderDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 14.dp),
+                            .padding(horizontal = PiSpacing.pageHorizontal),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         if (name.isEmpty()) {
@@ -547,6 +583,7 @@ private fun ExternalNewFolderDialog(
             PiDialogAction(label = tr("取消", "Cancel"), primary = false, onClick = onDismiss)
             PiDialogAction(
                 label = tr("创建并进入", "Create & Open"),
+                modifier = Modifier.testTag("folder-create"),
                 primary = true,
                 enabled = canSubmit,
                 onClick = { onCreate(trimmed) },
@@ -561,6 +598,7 @@ private fun PickerCrumb(text: String, current: Boolean, onClick: () -> Unit) {
     Text(
         text,
         modifier = Modifier
+            .testTag("folder-crumb:$text")
             .then(
                 if (current) {
                     Modifier
@@ -569,7 +607,7 @@ private fun PickerCrumb(text: String, current: Boolean, onClick: () -> Unit) {
                         pressedScale = PiMotion.pressScaleSubtle,
                         haptic = PiHaptic.Click,
                         onClick = onClick,
-                    )
+                    ).widthIn(min = PiSpacing.tapTarget - PiSpacing.inline)
                 },
             )
             .padding(vertical = PiSpacing.inline),
@@ -594,7 +632,7 @@ private fun readLevel(dir: File): ExternalLevel {
     val shown = if (truncated) dirs.take(EXTERNAL_MAX_CHILDREN) else dirs
     val children = shown.map { child ->
         val count = runCatching { child.list()?.size }.getOrNull()
-        ExternalChild(child, count)
+        FolderChild(child.name, count)
     }
     return ExternalLevel(
         dir, children, truncated,
@@ -638,7 +676,7 @@ private fun volumeRoots(context: Context): List<String> {
 }
 
 /** 这一屏的正文上限：比默认的 420 高，因为一屏要放下「就选这个目录」+ 一条路径列表。 */
-private val EXTERNAL_SHEET_BODY_MAX = 480.dp
+internal val EXTERNAL_SHEET_BODY_MAX = 480.dp
 
 /** 一层最多列这么多子目录；再多就印一句说明而不是把列表悄悄截短。 */
 private const val EXTERNAL_MAX_CHILDREN = 200

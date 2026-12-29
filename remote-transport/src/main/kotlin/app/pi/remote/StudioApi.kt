@@ -234,18 +234,34 @@ class StudioApi internal constructor(
     /** `{run}`: the newest Gradle test task the session started, or null. */
     fun tests(session: String): JsonObject = execute(request("api","v1","sessions",session,"tests"))
     fun branch(workspace: String) = execute(request("api","v1","workspaces",workspace,"branch")).text("branch")
-    data class ProjectFolders(val root: String?, val entries: List<Workspace>)
-    fun projectFolders(): ProjectFolders {
-        val reply = execute(request("api","v1","workspaces"))
-        return ProjectFolders(reply["codeRoot"]?.jsonPrimitive?.content, reply.workspaceRows())
+    data class MacFolder(val name: String, val subfolders: Int?)
+    data class FolderLevel(val root: String, val path: String, val writable: Boolean, val folders: List<MacFolder>)
+    data class FolderSelection(val folder: Workspace, val entries: List<Workspace>)
+
+    /** The Mac lists one level. A new child opens there but is not yet a project. */
+    fun folderLevel(root: String?, path: String, newName: String? = null): FolderLevel {
+        val reply = control("project-folders", buildJsonObject {
+            put("action", if (newName == null) "list" else "create")
+            root?.let { put("expected", it) }
+            put("path", path)
+            newName?.let { put("name", it) }
+        })
+        return FolderLevel(reply.text("root"), reply.text("path"), reply.getValue("writable").jsonPrimitive.boolean,
+            reply.getValue("folders").jsonArray.map {
+                val row = it.jsonObject
+                MacFolder(row.text("name"), row.getValue("count").jsonPrimitive.intOrNull)
+            }.sortedBy { it.name.lowercase() })
     }
-    fun createProjectFolder(root: String, name: String): Workspace {
-        val body = buildJsonObject { put("expected", root); put("name", name) }
-            .toString().toRequestBody("application/json".toMediaType())
-        val row = execute(request("api","v1","workspaces").post(body))
-        return Workspace(row.text("id"), row.text("name"), row.text("path"))
+
+    fun useFolder(root: String, path: String): FolderSelection {
+        val reply = control("project-folders", buildJsonObject {
+            put("action", "use"); put("expected", root); put("path", path)
+        })
+        val entries = reply.workspaceRows()
+        return FolderSelection(entries.single { it.id == reply.text("id") }, entries)
     }
-    fun workspaces() = projectFolders().entries
+
+    fun workspaces() = execute(request("api","v1","workspaces")).workspaceRows()
     private fun JsonObject.workspaceRows() = getValue("workspaces").jsonArray.map {
         val row = it.jsonObject
         Workspace(row.text("id"),row.text("name"),row.text("path"),
