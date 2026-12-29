@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.protocol.ThinkingBlock
+import app.pi.ui.components.PiBeacon
 import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiTactile
@@ -69,7 +70,7 @@ internal val LocalInActivitySpine = staticCompositionLocalOf { false }
 
 /**
  * 思考卡片 / 思考块：
- * - 独立呈现时是一张完整统一的高级陶瓷卡（12dp 圆角、语义轻描边、状态信标 + 等级徽章 + 平滑旋转箭头）；
+ * - 独立呈现且折叠时是页面上的一行字，没有底色与描边；展开后才是卡片（openspec bare-working-line）；
  * - 流式思考且折叠态时，固定单行实时预览最新一行思路（高度恒定，不引起滚动跳动）；
  * - 展开正文收纳在同一张卡片的细分割线下方，带思考等级色左侧细轨，视觉整体不散架；
  * - 嵌入「专注折叠」时间轴内时自动切换为无外框紧凑步骤行，与时间轴节点自然对齐。
@@ -141,46 +142,46 @@ fun ThinkingBlockBlock(
         return
     }
 
-    val cardBg = remember(palette, item.streaming, expanded, pen) {
+    val cardBg = remember(palette, item.streaming, pen) {
         when {
             item.streaming -> lerp(palette.cardBg, pen, 0.08f)
-            expanded -> palette.cardBg
-            else -> lerp(palette.pageBg, palette.cardBg, 0.72f)
+            else -> palette.cardBg
         }
     }
-    val borderColor = remember(palette, item.streaming, expanded, pen) {
+    val borderColor = remember(palette, item.streaming, pen) {
         when {
             item.streaming -> pen.copy(alpha = 0.44f)
-            expanded -> lerp(palette.borderMuted, pen, 0.20f).copy(alpha = 0.56f)
-            else -> palette.borderMuted.copy(alpha = 0.50f)
+            else -> lerp(palette.borderMuted, pen, 0.20f).copy(alpha = 0.56f)
         }
     }
     val dividerColor = remember(palette, pen) {
         lerp(palette.borderMuted, pen, 0.16f).copy(alpha = 0.34f)
     }
 
-    val compactPill = !expanded && livePeek.isEmpty()
     BlockColumn(modifier) {
         Column(
-            modifier = (if (compactPill) Modifier else Modifier.fillMaxWidth())
-                .piSurface(
-                    depth = PiDepth.Flat,
-                    shape = if (compactPill) PiShapes.chip else PiShapes.card,
-                    containerColor = cardBg,
-                    borderColor = borderColor,
-                    borderWidth = if (item.streaming) 0.85.dp else PiSpacing.hairlineThin,
-                ),
+            modifier = if (expanded) {
+                Modifier
+                    .fillMaxWidth()
+                    .piSurface(
+                        depth = PiDepth.Flat,
+                        shape = PiShapes.card,
+                        containerColor = cardBg,
+                        borderColor = borderColor,
+                        borderWidth = if (item.streaming) 0.85.dp else PiSpacing.hairlineThin,
+                    )
+            } else {
+                // Rounds the press, nothing else.
+                Modifier.clip(PiShapes.card)
+            },
         ) {
-            ToggleContent(expanded = expanded, onToggle = onToggle) {
-                Column(modifier = if (compactPill) Modifier else Modifier.fillMaxWidth()) {
+            Column(modifier = (if (expanded) Modifier.fillMaxWidth() else Modifier).toggleContent(expanded, onToggle)) {
+                Column {
+                    // The inset, mark and gap of ActivityGroupBlock, so the marks stand under each other.
                     Row(
-                        modifier = (if (compactPill) Modifier else Modifier.fillMaxWidth())
-                            .padding(
-                                horizontal = if (compactPill) 10.dp else 12.dp,
-                                vertical = if (compactPill) 6.dp else 9.dp,
-                            ),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = if (expanded) 9.dp else 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
                     ) {
                         ThinkingBeacon(
                             streaming = item.streaming,
@@ -210,8 +211,7 @@ fun ThinkingBlockBlock(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 37.dp, end = 12.dp, bottom = 9.dp),
+                                .padding(start = 41.dp, end = 12.dp, bottom = 5.dp),
                         )
                     }
 
@@ -327,38 +327,11 @@ private fun ThinkingBeacon(
     pulse: State<Float>?,
 ) {
     if (streaming) {
-        Box(
-            modifier = Modifier.size(18.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(16.dp)
-                    .graphicsLayer {
-                        val phase = pulse?.value ?: 0.5f
-                        val s = 0.72f + phase * 0.38f
-                        scaleX = s
-                        scaleY = s
-                        alpha = 0.34f - phase * 0.22f
-                    }
-                    .clip(CircleShape)
-                    .background(pen),
-            )
-            Box(
-                modifier = Modifier
-                    .size(6.5.dp)
-                    .graphicsLayer {
-                        val phase = pulse?.value ?: 0.7f
-                        alpha = 0.72f + phase * 0.28f
-                    }
-                    .clip(CircleShape)
-                    .background(pen),
-            )
-        }
+        PiBeacon(tone = pen, pulse = pulse)
     } else {
         Box(
             modifier = Modifier
-                .size(18.dp)
+                .size(20.dp)
                 .clip(CircleShape)
                 .background(pen.copy(alpha = 0.13f)),
             contentAlignment = Alignment.Center,
