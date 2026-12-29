@@ -2033,7 +2033,7 @@ internal fun ChatBody(
 
             // 顶部零模糊 120Hz 丝滑渐变遮罩：与底部镜像呼应，状态栏与悬浮胶囊背后平滑过渡。
             val statusTopDp = with(density) { statusTopPx.toDp() }
-            val topFeather = 22.dp
+            val topFeather = PiSpacing.composerGradientFade
             val topScrimHeight = (topChromeHeightDp + topFeather).coerceAtLeast(statusTopDp + 44.dp)
             PiEdgeScrim(
                 isTop = true,

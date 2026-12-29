@@ -3,7 +3,7 @@
  * Screens are built from shared parts (openspec share-composer-parts).
  *
  * Code outside `ui/components` and `ui/theme` may not draw its own shadows, gradients, colours, text sizes,
- * corner radii, text fields or stock Material controls. What was there when this guard was added is recorded
+ * corner radii, text fields, stock Material controls, scrims or spacing that has a name in PiSpacing. What was there when this guard was added is recorded
  * per file in ui-consistency-baseline.json; a new file starts at zero, and a record can only go down.
  *
  *   node tools/check-ui-consistency.mjs            check
@@ -24,6 +24,9 @@ export const RULES = {
   "text-size": { find: /\bfontSize\s*=\s*[\d.]+\.sp\b/g, use: "a PiType role" },
   corner: { find: /\b(?:RoundedCornerShape|CutCornerShape)\s*\([^()]*\d\s*\.dp/g, use: "PiShapes" },
   "text-field": { find: /\b(?:BasicTextField|BasicSecureTextField|OutlinedTextField|TextField)\s*\(/g, use: "PiTextField, PiSearchField or PiComposerField" },
+  // openspec floating-pages: one page for everything that passes behind floating parts, and the names that spacing already has.
+  scrim: { find: /\bPi(?:Edge|Dock)Scrim\s*\(/g, use: "PiFloatingPage, which places the fades" },
+  spacing: { find: /\b(?:padding|spacedBy)\s*\((?:[^()]|\([^()]*\))*?(?<![\w.])(?:2|4|6|8|10|12|14|18)\.dp\b/g, use: "PiSpacing (tiny 2, small 4, gutter 6, inline 8, inner 10, cardPadding 12, pageHorizontal 14, unit 18)" },
   material: {
     find: /^import androidx\.compose\.material3\.(?:Button|TextButton|OutlinedButton|FilledTonalButton|ElevatedButton|IconButton|Card|OutlinedCard|ElevatedCard|AlertDialog|BasicAlertDialog|ModalBottomSheet|Switch|Slider|Checkbox|FloatingActionButton|TopAppBar|AssistChip|FilterChip|SuggestionChip|CircularProgressIndicator|LinearProgressIndicator)$/gm,
     use: "the Pi control of the same kind in ui/components (PiPrimaryButton, PiCard, PiDialog, PiSheet, PiSwitch, PiChip, PiSpinner)",

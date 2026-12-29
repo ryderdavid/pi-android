@@ -1,5 +1,6 @@
 package app.pi.ui.screens
 
+import app.pi.ui.components.PiFilterRow
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,10 +39,7 @@ internal object SessionsDraft { var text by mutableStateOf("") }
 
 /** Above the list: everything, or one project (openspec app-tabs D6). */
 @Composable
-internal fun ProjectFilters(projects: List<SessionGroup>, chosen: String?, onChoose: (String?) -> Unit) = Row(
-    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = PiSettingsMetrics.pageHorizontal).padding(top = 8.dp, bottom = 2.dp).testTag("project-filters"),
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
-) {
+internal fun ProjectFilters(projects: List<SessionGroup>, chosen: String?, onChoose: (String?) -> Unit) = PiFilterRow(Modifier.testTag("project-filters")) {
     PiChip(tr("全部", "All"), { onChoose(null) }, Modifier.semantics { selected = chosen == null }.testTag("project-filter:all"), selected = chosen == null)
     for (p in projects) {
         val key = projectKeyOf(p)

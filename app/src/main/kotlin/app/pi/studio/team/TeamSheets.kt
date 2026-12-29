@@ -1,5 +1,6 @@
 package app.pi.studio.team
 
+import app.pi.studio.agent.FigureSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,7 +73,7 @@ import app.pi.ui.theme.PiTheme
 /** One sheet of the team: what it is, a line about it, why something did not work, and what it is for. */
 @Composable
 private fun TeamSheet(title: String, line: String?, onDismiss: () -> Unit, full: Boolean = false, tag: String = "team-sheet", content: @Composable ColumnScope.() -> Unit) = PiSheet(onDismiss, fullHeight = full) {
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = PiSpacing.unit).padding(bottom = PiSpacing.unit).testTag(tag), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = PiSpacing.unit).padding(bottom = PiSpacing.unit).testTag(tag), verticalArrangement = Arrangement.spacedBy(PiSpacing.inner)) {
         Text(title, Modifier.semantics { heading() }, style = PiType.sectionTitle, color = MaterialTheme.colorScheme.onSurface)
         if (line != null) Text(line, style = PiType.caption, color = PiTheme.palette.muted)
         TeamProblem()
@@ -126,7 +127,7 @@ internal fun NotesSheet(m: TeamMember, name: String, onDismiss: () -> Unit) = Te
         m.notes.forEachIndexed { i, note ->
             if (i > 0) PiDivider()
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Column(Modifier.weight(1f).padding(vertical = PiSpacing.inline)) {
                     Text(note.fact, style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
                     FeedRules.millis(note.at).takeIf { it > 0 }?.let { Text(agentTime(it), style = PiType.caption, color = PiTheme.palette.muted) }
                 }
@@ -158,7 +159,7 @@ internal fun RemoveDialog(name: String, onDismiss: () -> Unit, onRemove: () -> U
 internal fun ChangeSheet(p: TeamProposal, m: TeamMember, name: String) = TeamSheet(tr("更改${name}的工作方式", "Change how $name works"), null, TeamStore::dropProposal, tag = "team-change") {
     var busy by remember { mutableStateOf(false) }
     Text(tr("「${p.words}」", "“${p.words}”"), style = PiType.body, color = PiTheme.palette.muted)
-    Column(Modifier.fillMaxWidth().clip(PiShapes.cardInner).background(MaterialTheme.colorScheme.background).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().clip(PiShapes.cardInner).background(MaterialTheme.colorScheme.background).padding(PiSpacing.pageHorizontal), verticalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
         for (c in p.written.changes) {
             val where = when (c.where) { "role" -> tr("角色", "Role"); "when" -> tr("什么交给$name", "What goes to $name"); else -> tr("${name}怎么工作", "How $name works") }
             if (p.written.changes.size > 1 || c.where != "text") Text(where, style = PiType.caption.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
@@ -167,7 +168,7 @@ internal fun ChangeSheet(p: TeamProposal, m: TeamMember, name: String) = TeamShe
         }
     }
     Text(tr("从下一件工作起生效，之后也可以撤销。", "Counts from the next job. You can undo it later."), style = PiType.caption, color = PiTheme.palette.muted)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
         PiPrimaryButton(if (busy) tr("正在保存…", "Saving…") else tr("就用这个", "Use this"), {
             // Made from the words that the owner saw. If they changed meanwhile the Mac refuses it.
             busy = true; val w = p.written
@@ -178,7 +179,7 @@ internal fun ChangeSheet(p: TeamProposal, m: TeamMember, name: String) = TeamShe
 }
 @Composable
 private fun Lines(title: String, lines: List<String>, tone: Color, struck: Boolean) {
-    if (lines.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    if (lines.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.small)) {
         Text(title, style = PiType.caption, color = PiTheme.palette.muted)
         for (l in lines) Text(l, style = if (struck) PiType.body.copy(textDecoration = TextDecoration.LineThrough) else PiType.body, color = tone)
     }
@@ -201,16 +202,16 @@ internal fun NewMember(onClose: () -> Unit, onAdded: (String) -> Unit) = Column(
         // From what was written back to what was asked for.
         if (written != null) TeamStore.dropProposal() else onClose()
     })
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)).padding(horizontal = PiSpacing.pageHorizontal).padding(bottom = PiSpacing.unit), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)).padding(horizontal = PiSpacing.pageHorizontal).padding(bottom = PiSpacing.unit), verticalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
         val w = written
         if (looks.isNotEmpty() && w == null) Row(Modifier.fillMaxWidth().selectableGroup()) {
             for (l in looks.take(4)) Column(
                 Modifier.weight(1f).clip(PiShapes.card).background(if (l.id == look) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
                     .piClickable(role = Role.RadioButton, haptic = PiHaptic.Click) { if (name.isBlank() || name == called(look)) name = called(l.id); look = l.id }
-                    .semantics(mergeDescendants = true) { selected = l.id == look }.padding(vertical = 10.dp).testTag("team-look:" + l.id),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+                    .semantics(mergeDescendants = true) { selected = l.id == look }.padding(vertical = PiSpacing.inner).testTag("team-look:" + l.id),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PiSpacing.gutter),
             ) {
-                Figure(l.id, "finished", moves = false, tall = 84.dp)
+                Figure(l.id, "finished", moves = false, tall = FigureSize.Choice)
                 Text(called(l.id), style = PiType.label.copy(fontWeight = if (l.id == look) FontWeight.SemiBold else FontWeight.Medium), color = if (l.id == look) MaterialTheme.colorScheme.onSurface else PiTheme.palette.muted, maxLines = 1)
             }
         }
@@ -221,8 +222,8 @@ internal fun NewMember(onClose: () -> Unit, onAdded: (String) -> Unit) = Column(
             TeamProblem()
             PiPrimaryButton(if (TeamStore.writing) tr("$him 正在写…", "$him is writing…") else tr("写出来", "Write it"), { focus.clearFocus(); TeamStore.create(look, name, job) }, Modifier.fillMaxWidth().testTag("team-write"), enabled = name.isNotBlank() && job.isNotBlank() && !TeamStore.writing)
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Figure(look, "finished", moves = false, tall = 58.dp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
+                Figure(look, "finished", moves = false, tall = FigureSize.Team)
                 Column { Text(w.name, style = PiType.rowTitle, color = MaterialTheme.colorScheme.onSurface); Text(w.role, style = PiType.caption, color = PiTheme.palette.muted) }
             }
             PiTextField(w.`when`, { written = w.copy(`when` = it.take(1_000)) }, Modifier.testTag("team-new-when"), label = tr("什么交给新成员", "What goes here"), singleLine = false)

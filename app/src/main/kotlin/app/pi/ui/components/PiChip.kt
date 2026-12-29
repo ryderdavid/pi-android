@@ -1,5 +1,6 @@
 package app.pi.ui.components
 
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
@@ -56,7 +57,8 @@ fun PiChip(
 
     val bg by animateColorAsState(
         targetValue = if (selected) {
-            tone.copy(alpha = if (PiTheme.isDark) 0.18f else 0.13f)
+            // Opaque: a list may pass behind it.
+            tone.copy(alpha = if (PiTheme.isDark) 0.18f else 0.13f).compositeOver(MaterialTheme.colorScheme.surfaceContainerLow)
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },

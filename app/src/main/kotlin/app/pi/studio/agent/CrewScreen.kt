@@ -92,15 +92,15 @@ private fun CrewConversation(chat: CrewChat, covered: Boolean, onClose: () -> Un
         }
         Box {
             PiEdgeScrim(isTop = true, color = MaterialTheme.colorScheme.background, modifier = Modifier.matchParentSize())
-            Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = if (typing) 20.dp else 30.dp), verticalAlignment = Alignment.Top) {
+            Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = PiSpacing.pageHorizontal, end = PiSpacing.pageHorizontal, top = PiSpacing.tiny, bottom = if (typing) 20.dp else 30.dp), verticalAlignment = Alignment.Top) {
                 RoundButton(PiIcons.ArrowBack, tr("返回对话", "Back to chat"), onClick = onClose)
-                Box(Modifier.weight(1f).padding(horizontal = 4.dp), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.weight(1f).padding(horizontal = PiSpacing.small), contentAlignment = Alignment.TopCenter) {
                     val trouble = plate.tone == AgentPlate.Tone.Trouble
                     if (typing) AgentPill(plate, pose, trouble, who = about.who)
                     // While it works the plate says what it does, and so its name goes to the second line.
                     else StandingOnPlate(plate, pose, trouble, who = about.who, about = (if (plate.tone == AgentPlate.Tone.Name) about.title else "$name · ${about.title}").ifBlank { null })
                 }
-                Spacer(Modifier.size(48.dp))
+                Spacer(Modifier.size(PiSpacing.tapTarget))
             }
         }
     }

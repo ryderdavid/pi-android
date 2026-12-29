@@ -12,11 +12,14 @@ test("what a screen draws by itself is found, with its line", () => {
   assert.deepEqual(rules("RoundedCornerShape(\n  topStart = 20.dp,\n)"), ["corner:1"]);
   assert.deepEqual(rules("BasicTextField(value, {})"), ["text-field:1"]);
   assert.deepEqual(rules("import androidx.compose.material3.Button"), ["material:1"]);
+  assert.deepEqual(rules("PiEdgeScrim(isTop = true, color = c)\nPiDockScrim(fade = 1.dp, solid = 2.dp, color = c)"), ["scrim:1", "scrim:2"]);
+  assert.deepEqual(rules("Modifier.padding(horizontal = 14.dp)\nArrangement.spacedBy(8.dp, Alignment.End)"), ["spacing:1", "spacing:2"]);
 });
 
 test("shared parts, comments and text are not", () => {
   for (const fine of ["PiTextField(value, {})", "Modifier.piSurface(shape = PiShapes.card)", "// .shadow(6.dp)", "/* Color(0xFF) */", 'tr("Color(0xFF)", "x")', "RoundedCornerShape(percent = 50)",
-    "import androidx.compose.material3.Text", "fontSize = PiType.body.fontSize"]) assert.deepEqual(rules(fine), [], fine);
+    "import androidx.compose.material3.Text", "fontSize = PiType.body.fontSize",
+    "Modifier.padding(horizontal = PiSpacing.pageHorizontal)", "Modifier.padding(top = 64.dp)", "Modifier.size(8.dp)", "PiFloatingPage(top = { }) { }"]) assert.deepEqual(rules(fine), [], fine);
 });
 
 test("an exception needs a reason", () => {

@@ -200,13 +200,13 @@ private val OVERLAY_SNACKBAR_INSET = 32.dp
 // the chrome cannot drift screen by screen.
 
 /** 所有屏共用的统一顶栏规格：56dp 高，44dp 圆形热区 / 22dp 字形，与 ChatTopBar 完全一致。 */
-private val TOP_BAR_HEIGHT = 56.dp
-private val TOP_BAR_INSET_START_PLAIN = 14.dp
+private val TOP_BAR_HEIGHT = PiSpacing.topBarHeight
+private val TOP_BAR_INSET_START_PLAIN = PiSpacing.pageHorizontal
 private val TOP_BAR_INSET_START_NAV = 6.dp
 private val TOP_BAR_INSET_END = 8.dp
 private val TOP_BAR_GAP = 6.dp
 private val TOP_BAR_ACTION_GAP = 2.dp
-private val TOP_BAR_ICON_BOX = 44.dp
+private val TOP_BAR_ICON_BOX = PiSpacing.chatTopBarAction
 private val TOP_BAR_ICON_SHAPE = CircleShape
 
 /**
@@ -254,6 +254,8 @@ fun PiTopBar(
     navigationIcon: ImageVector = PiIcons.ArrowBack,
     navigationContentDescription: String? = null,
     scrolled: Boolean = false,
+    /** At the top of a [app.pi.ui.components.PiFloatingPage], which fades out what passes behind: no ground and no line of its own. */
+    floating: Boolean = false,
     titleContent: (@Composable RowScope.() -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
@@ -266,9 +268,9 @@ fun PiTopBar(
     Column(
         modifier
             .fillMaxWidth()
-            .background(palette.pageBg)
+            .then(if (floating) Modifier else Modifier.background(palette.pageBg))
             .drawBehind {
-                val a = hairlineAlpha.value
+                val a = if (floating) 0f else hairlineAlpha.value
                 if (a > 0.005f) {
                     val strokePx = PiSpacing.hairlineThin.toPx()
                     drawLine(
@@ -927,21 +929,25 @@ fun PiRoot() {
                     entryProvider = entryProvider {
                     entry<PiRoute.Chat> {
                         val chatVm: ChatRouteViewModel = viewModel()
+                        val listWidth = app.pi.ui.theme.piListPaneWidth()
                         Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                         if (beside) {
-                            Box(Modifier.width(CHAT_LIST_WIDTH).fillMaxHeight()) {
-                                CompositionLocalProvider(LocalChatListPlace provides ChatListPlace.Beside) {
+                            Box(Modifier.width(listWidth).fillMaxHeight()) {
+                                // A page in this place has this much room, not the whole screen.
+                                val window = LocalConfiguration.current
+                                val narrow = remember(window, listWidth) { android.content.res.Configuration(window).apply { screenWidthDp = listWidth.value.toInt() } }
+                                CompositionLocalProvider(LocalConfiguration provides narrow, LocalChatListPlace provides ChatListPlace.Beside) {
                                     SessionsScreen(
                                         contentPadding = padding, session = session, onOpenChat = openChatFromOverlay, onBack = { toTab(AppTab.Agents) },
                                         initialView = if (raised?.view == OverlayView.Tree) SessionsView.Tree else SessionsView.List,
                                     )
                                 }
                             }
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+                            app.pi.ui.theme.PiPaneDivider()
                         }
                         // Its pictures and diagrams are measured by the width of the screen, so it is told its own.
                         val window = LocalConfiguration.current
-                        val own = remember(window, beside) { if (!beside) window else android.content.res.Configuration(window).apply { screenWidthDp = window.screenWidthDp - CHAT_LIST_WIDTH.value.toInt() - 1 } }
+                        val own = remember(window, beside, listWidth) { if (!beside) window else android.content.res.Configuration(window).apply { screenWidthDp = window.screenWidthDp - listWidth.value.toInt() - 1 } }
                         CompositionLocalProvider(LocalConfiguration provides own, LocalChatListPlace provides if (beside) ChatListPlace.Beside else if (tabbed) ChatListPlace.Page else ChatListPlace.Panel) {
                         ChatScreen(
                             contentPadding = padding,
@@ -1203,9 +1209,6 @@ fun PiRoot() {
         }
     }
 }
-
-/** The list of chats beside an open one. */
-private val CHAT_LIST_WIDTH = 348.dp
 
 /** The Sessions drawer at whatever position [drawer] has, over a scrim that follows it. */
 @Composable

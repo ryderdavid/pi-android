@@ -78,6 +78,15 @@ object PiPanes {
     val detailMin: Dp = 320.dp
 }
 
+/** The width of the list beside its detail, for this window. */
+@Composable
+@ReadOnlyComposable
+fun piListPaneWidth(): Dp = if (piWidthClass() == PiWidthClass.Expanded) PiPanes.listExpanded else PiPanes.listMedium
+
+/** The line between two panes. */
+@Composable
+fun PiPaneDivider() = Box(Modifier.width(PiSpacing.hairlineThin).fillMaxHeight().background(PiTheme.palette.borderMuted.copy(alpha = 0.55f)))
+
 /**
  * The list/detail scaffold.
  *
@@ -104,22 +113,9 @@ fun PiTwoPane(
         }
         return
     }
-    val listWidth = when (width) {
-        PiWidthClass.Expanded -> PiPanes.listExpanded
-        else -> PiPanes.listMedium
-    }
     Row(modifier.fillMaxSize()) {
-        list(
-            Modifier
-                .width(listWidth)
-                .fillMaxHeight(),
-        )
-        Box(
-            Modifier
-                .width(PiSpacing.hairlineThin)
-                .fillMaxHeight()
-                .background(PiTheme.palette.borderMuted.copy(alpha = 0.55f)),
-        )
+        list(Modifier.width(piListPaneWidth()).fillMaxHeight())
+        PiPaneDivider()
         Box(
             Modifier
                 .weight(1f)
