@@ -1,0 +1,61 @@
+# feed Specification
+
+## Purpose
+
+TBD - created by archiving change add-feed. Update Purpose after archive.
+
+## Requirements
+
+### Requirement: The feed has its own view
+With a Mac connected that has an assistant, Sessions SHALL offer the view Feed beside Sessions and Tree. The list of sessions SHALL NOT contain feed items.
+
+#### Scenario: Something new
+- **WHEN** items arrived since the owner last opened the feed
+- **THEN** the view's name carries a dot until he opens it
+
+#### Scenario: No assistant
+- **WHEN** no Mac with an assistant is connected
+- **THEN** the view Feed is not offered
+
+### Requirement: A stream of ideas, updates and news
+The feed SHALL show open and saved items newest first, with the filters All, For you, News and Saved. Each item SHALL say where it comes from and, when known, why it is there.
+
+#### Scenario: Filter
+- **WHEN** the owner chooses News
+- **THEN** only reading is shown
+
+### Requirement: Items can be acted on
+An idea SHALL be startable, news SHALL be openable and discussable, and every item SHALL be dismissable with an undo.
+
+#### Scenario: Start an idea
+- **WHEN** the owner taps Start on an idea
+- **THEN** the assistant gets one message about it, and the item shows that it is being worked on
+
+#### Scenario: Dismissed
+- **WHEN** the owner dismisses an item
+- **THEN** it leaves the stream, and the same thing is not added again
+
+### Requirement: Filled from his interests
+The feed SHALL be filled during the day from the interests that are on, with at most three new items each time and twelve a day. It SHALL NOT be filled before the owner has confirmed his interests.
+
+#### Scenario: The address
+- **WHEN** the model chooses an item
+- **THEN** its link is the one of the search result it chose
+
+#### Scenario: Failure
+- **WHEN** a fill fails
+- **THEN** what was there stays, and the page says that the last fill did not work
+
+### Requirement: He decides what it follows
+The owner SHALL be able to switch each interest and each source on or off, add an interest, edit the brief, and turn the feed off.
+
+#### Scenario: Interest off
+- **WHEN** he switches an interest off
+- **THEN** it is not searched for at the next fill
+
+### Requirement: Updates do not repeat
+An update from another package SHALL be one item for as long as it is open.
+
+#### Scenario: Release checklist
+- **WHEN** a release checklist is opened and later settled
+- **THEN** one item appears and then leaves the feed

@@ -17,4 +17,4 @@
 ## 4. Check
 - [x] 4.1 A real fill with his interests, read by eye
 - [x] 4.2 Static guards, unit tests and one emulator run, compared with the board
-- [ ] 4.3 Release, with the owner's yes
+- [x] 4.3 Release, with the owner's yes
