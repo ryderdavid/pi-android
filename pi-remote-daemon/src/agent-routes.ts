@@ -34,7 +34,7 @@ const answerShape=z.object({messageId:key,runId:key,effectId:key.optional(),answ
 const MAX_BUFFERED=8*1024*1024
 
 /** The assistant that is a Pi session (openspec run-assistant-on-pi D12). Where there is one, it answers these calls instead of Rakazo. */
-export type OwnAssistant={link():AssistantLink,screen:AssistantScreen|null,relay:AgentRelay|null,crew():Crew|null,team:Team,made:Made,/** Where a coding session has something. Null: nowhere any more. */ place(id:string,kind:PlaceKind):Promise<Place|null>}
+export type OwnAssistant={link():AssistantLink,screen:AssistantScreen|null,relay:AgentRelay|null,crew():Crew|null,team:Team,made:Made,/** Where a coding session has something. Null: nowhere any more. */ place(id:string,kind:PlaceKind):Promise<Place|null>,/** Lets him and a coding session talk, or not. */ connect(id:string,link:'on'|'paused'|'off'):boolean}
 /** [changed] is called when the attention list may have a new answer. */
 export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void,own:OwnAssistant|null=null){
   const dir=agentDir(config)
@@ -100,6 +100,11 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   app.get('/api/v1/agent/place',guarded(async req=>{
     const q=z.object({session:z.string().max(20),kind:z.string().max(20)}).parse(req.query), kind=PLACES.find(k=>k===q.kind)
     return {place:kind&&own?await own.place(q.session,kind):null}
+  }))
+  app.post('/api/v1/agent/coding',guarded(async req=>{
+    const {session,link}=z.object({session:z.string().max(20),link:z.enum(['on','paused','off'])}).strict().parse(req.body)
+    if(!own?.connect(session,link))throw new RakazoError(404,'session')
+    return {done:true}
   }))
   app.get('/api/v1/agent/page',guarded(async()=>agent().page()))
   app.post('/api/v1/agent/send',guarded(async req=>{

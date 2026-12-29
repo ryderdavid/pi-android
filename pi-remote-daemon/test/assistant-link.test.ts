@@ -601,11 +601,15 @@ test('a command that asks for a long time is over when it ends, by its name, als
   assert.equal((await s.view()).waiting.length,0)
 })
 
-test('what earlier daemons told of coding sessions is read as it was: the marked ones hidden, the others drawn',()=>{
+test('what earlier daemons told of coding sessions is read as it was: none of it is drawn any more, and what they say to each other is not either',()=>{
   const note=(id:string,details?:object)=>({type:'custom_message',customType:'coding.result',id,timestamp:'2026-12-20T10:00:00Z',content:`[session cs-1a2b3c] For him.\n"Pause" in demo has finished.`,...(details?{details}:{})})
   const opened={type:'message',id:'t',message:{role:'toolResult',toolName:'coding_session',timestamp:1,content:[{type:'text',text:'Opened [session cs-1a2b3c] in demo'}]}}
-  const row={kind:'session' as const,label:'Pause',workspaceId:'worktree:demo:x',sessionFile:'/x_00000001.jsonl'}
+  const row={kind:'session' as const,id:'cs-1a2b3c',label:'Pause',workspaceId:'worktree:demo:x',sessionFile:'/x_00000001.jsonl'}
   const read=(known:boolean)=>readEntries([opened,note('a'),note('b',{card:true})] as any,0,()=>known?row:null)
-  assert.deepEqual(read(true).map(m=>[m.id,...m.blocks.map(b=>b.kind)]),[['t','session'],['a','text','session']])
-  assert.deepEqual(read(false).map(m=>[m.id,...m.blocks.map(b=>b.kind)]),[['a','text']],'its record is gone')
+  assert.deepEqual(read(true).map(m=>[m.id,...m.blocks.map(b=>b.kind)]),[['t','session']])
+  assert.deepEqual(read(false).map(m=>[m.id,...m.blocks.map(b=>b.kind)]),[],'its record is gone')
+  const say=(id:string,role:string,text:string)=>({type:'message',id,message:{role,timestamp:1,content:[{type:'text',text}]}}), talk={type:'custom_message',customType:'coding.message',id:'q',content:'asks you'}
+  const seen=(all:any[])=>readEntries(all as any,0,()=>row).map(m=>m.id)
+  assert.deepEqual(seen([say('u','user','Hi'),say('b','assistant','Hello'),talk,say('c','assistant','Answered.'),say('v','user','And?'),say('d','assistant','Yes')]),['u','b','v','d'])
+  assert.deepEqual(seen([say('u','user','Hi'),opened,say('b','assistant','Handed over.'),talk,say('c','assistant','Answered.')]),['u','b'],'the line stands under his words')
 })

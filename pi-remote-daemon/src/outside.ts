@@ -1,5 +1,6 @@
 // Text that others wrote, recognized by its words (openspec assistant-fixes-himself D4). What a tool returned is from
 // outside, whoever passes it on: the assistant may copy a sentence of a mail without saying where it is from.
+import { TALK } from './quiet-run.ts'
 
 /** So many words in a row are no accident. */
 const RUN=8
@@ -21,6 +22,7 @@ export function* outsideTexts(branch:any[]){
   for(const e of branch){
     const m=e?.type==='message'?e.message:null
     if(m?.role==='toolResult'&&!OWN.has(m.toolName))yield textOf(m.content)
-    else if(e?.type==='custom_message')yield textOf(e.content)
+    // What a coding session of his says was made here, unless its task came from outside.
+    else if(e?.type==='custom_message'&&!(e.customType===TALK&&!e.details?.outside))yield textOf(e.content)
   }
 }

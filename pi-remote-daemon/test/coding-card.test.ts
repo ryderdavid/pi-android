@@ -11,8 +11,8 @@ const MIN=60_000
 function lab(t:any){
   const dir=mkdtempSync(join(tmpdir(),'coding-card-')); t.after(()=>rmSync(dir,{recursive:true,force:true}))
   let at=Date.UTC(2026,11,28,12)
-  const now=()=>at, live=new Map<string,any>(), calls:{id:string,at:number,text:string}[]=[], o={holds:true,elsewhere:[] as string[]|null}
-  const make=()=>new CodingSessions({} as any,dir,dir,{holds:()=>o.holds,ask:async()=>null,open:async()=>{ throw Error() },live:id=>live.get(id),bring:async()=>{},elsewhere:async()=>o.elsewhere,call:(r,at)=>{ calls.push({id:r.id,at,text:entryOf(r).text}) }},now)
+  const now=()=>at, live=new Map<string,any>(), calls:{id:string,at:number,text:string}[]=[], o={holds:true,elsewhere:[] as string[]|null,hears:true}, heard:string[]=[]
+  const make=()=>new CodingSessions({} as any,dir,dir,{holds:()=>o.holds,ask:async()=>null,open:async()=>{ throw Error() },live:id=>live.get(id),bring:async()=>{},hear:async(r,text,answer)=>{ if(o.hears)heard.push(`${r.id} ${answer?'?':'.'} ${text}`); return o.hears },elsewhere:async()=>o.elsewhere,call:(r,at)=>{ calls.push({id:r.id,at,text:entryOf(r).text}) }},now)
   const older=join(dir,'coding-sessions.json'), file=join(dir,'coding-work.json')
   const write=(path:string,all:object[])=>writeFileSync(path,JSON.stringify(all))
   const chat=(n:string)=>join(dir,`2026_0000000${n}.jsonl`)
@@ -21,7 +21,7 @@ function lab(t:any){
   const session=(n:string,more:object={}):any=>{ const s={id:'sess-'+n,workspace:'worktree:demo:'+n,sessionFile:chat(n),running:true,closed:false,socket:undefined,attention:{hold:null,open:()=>[] as any[]},...more}; live.set(s.id,s); return s }
   const read=():CodingRecord[]=>JSON.parse(readFileSync(file,'utf8'))
   const none=()=>false, rows=(gone:(chat:string)=>boolean=none)=>codingRows(make().records(),gone,at)
-  return {dir,o,make,write,older,file,rec,session,read,live,calls,chat,rows,now,pass:(ms:number)=>{ at+=ms }}
+  return {dir,o,heard,make,write,older,file,rec,session,read,live,calls,chat,rows,now,pass:(ms:number)=>{ at+=ms }}
 }
 const report=(owner?:object)=>({state:'needs_owner',summary:'Long words for the assistant.',tests:'9 passed',...(owner?{owner}:{})})
 const TRY={name:'Quiet header',text:'The header is quieter now. It is on your phone.',needs:'try',try:'Open any chat and scroll.'}
@@ -158,4 +158,35 @@ test('a reply that cannot be delivered waits on the disk, and goes on after a re
   l.o.holds=false; await s.tend(); assert.deepEqual(sent,[],'only the daemon with the assistant delivers')
   l.o.holds=true; await s.tend(); assert.deepEqual(sent,['one','two']); assert.equal(s.records()[0].mail?.length??0,0)
   await s.tend(); assert.equal(sent.length,2,'once')
+})
+
+test('a session asks the assistant: it counts as working while it waits, the answer goes to it, and without one it goes on alone',async t=>{
+  const l=lab(t), s=l.make(), got:string[]=[], a=l.session('1',{request:async(_:string,x:any)=>{ got.push(x.message); a.running=true }})
+  l.write(l.file,[l.rec('1')])
+  const ask=(text:string,needs_answer=true):any=>s.tell(a,{text,needs_answer}), end=()=>{ a.running=false; return s.settled(a,'answer','What did he see?')! }
+  assert.match(ask('What did he see?').text,/end your turn/); l.o.hears=false; await s.tend(); assert.deepEqual(l.heard,[],'he is at work')
+  l.o.hears=true; await s.tend(); await s.tend(); assert.deepEqual(l.heard,['cs-1 ? What did he see?'],'once')
+  const r=end(); assert.equal(statusOf(r),'working'); assert.equal(entryOf(r).quiet,true)
+  l.pass(5*MIN); await s.tend(); assert.equal(statusOf(s.records()[0]),'working','still waiting')
+  await s.call('coding.reply',{id:'cs-1',text:'A blank page'},new AbortController().signal)
+  assert.match(got[0],/^The owner's assistant adds:\n\nA blank page$/); assert.equal(s.records()[0].awaits,undefined); assert.equal(l.rows()[0].said,2)
+  a.running=false; assert.equal(statusOf(s.settled(a,'done','x')!),'done')
+  ask('And then?'); await s.tend(); end(); l.pass(11*MIN); await s.tend(); assert.match(got[1],/^No answer came/); await s.tend(); assert.equal(got.length,2,'told once')
+  ask('It is mended',false); await s.tend(); assert.equal(l.heard.at(-1),'cs-1 . It is mended'); assert.equal(s.records()[0].awaits,undefined)
+})
+
+test('the owner pauses, goes on and ends the connection, and twenty messages without him are enough',async t=>{
+  const l=lab(t), s=l.make(), got:string[]=[], a=l.session('1',{request:async(_:string,x:any)=>{ got.push(x.message) }})
+  l.write(l.file,[l.rec('1')])
+  const reply=(text:string):any=>s.call('coding.reply',{id:'cs-1',text},new AbortController().signal), ask=(text:string):any=>s.tell(a,{text,needs_answer:true}), link=()=>l.rows()[0].link
+  assert.equal(link(),'on'); ask('One?'); assert.equal(s.connect('cs-1','paused'),true); assert.equal(link(),'paused')
+  await s.tend(); assert.deepEqual(l.heard,[]); assert.match(got[0],/^No answer came/,'it does not wait for nothing')
+  assert.match(ask('Two?').error,/paused/); assert.match((await reply('Kept')).text,/paused/); await s.tend(); assert.equal(got.length,1)
+  s.connect('cs-1','on'); await s.tend(); assert.match(got[1],/Kept$/)
+  s.connect('cs-1','off'); assert.match(ask('Three?').error,/ended/); assert.match((await reply('x')).error,/ended/); assert.equal(link(),'off')
+  s.connect('cs-1','on')
+  for(let i=0;i<20;i++)assert.ok((await reply('n'+i)).text,String(i))
+  assert.equal(link(),'limit'); assert.match((await reply('more')).error,/without a word/); assert.match(ask('more').error,/without a word/)
+  s.spoke(a); assert.equal(link(),'on'); assert.ok((await reply('again')).text)
+  assert.equal(s.connect('cs-9','on'),false)
 })
