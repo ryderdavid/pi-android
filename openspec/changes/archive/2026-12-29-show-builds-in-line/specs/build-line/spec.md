@@ -4,26 +4,19 @@ A foldable Builds card at the top of the Sessions drawer shows what is building,
 
 ## ADDED Requirements
 
-### Requirement: Card only when needed
-The system SHALL show the Builds card at the top of the Sessions drawer only while a build is running or waiting
-
-#### Scenario: Card only when needed
-- **WHEN** the last build finishes and none is waiting
-- **THEN** the card disappears
-
 ### Requirement: Order of builds
-The system SHALL list builds by project with the first one out on top, each with its state and branch
+The system SHALL list builds by project with the first one out on top, each with its place and state
 
 #### Scenario: Order of builds
 - **WHEN** one build is running and two are waiting
-- **THEN** the running build is on top and the others are numbered 2 and 3 below it
+- **THEN** the running build comes first and the others follow as #2 and #3
 
 ### Requirement: Missing work is visible
 The system SHALL warn when a waiting build lacks the commits of a build ahead of it, or of the last build that went out
 
 #### Scenario: Missing work is visible
 - **WHEN** the second build lacks the first
-- **THEN** a dashed amber line and the name of the missing build appear, and the folded header shows a warning
+- **THEN** its row names the missing build as a warning
 
 #### Scenario: The build ahead has gone out
 - **WHEN** the first build went out and the next one still lacks it
@@ -33,19 +26,19 @@ The system SHALL warn when a waiting build lacks the commits of a build ahead of
 - **WHEN** a build goes out that contains a waiting one
 - **THEN** the waiting one leaves the line
 
-### Requirement: Open the originating chat
-The system SHALL open the chat that a build came from when its row is tapped
+### Requirement: The way to the originating chat
+The system SHALL lead from a build in Changes to the chat it came from
 
-#### Scenario: Open the originating chat
-- **WHEN** the owner taps a build whose chat is known, archived or not
-- **THEN** that chat opens and the drawer closes
+#### Scenario: Open it
+- **WHEN** the owner opens the change of a build whose chat is known, archived or not
+- **THEN** its detail lists that chat and a tap opens it
 
 ### Requirement: Build without a chat
-The system SHALL say that a build was started outside a chat and leave its row inactive
+The system SHALL say that a build was started outside a chat
 
 #### Scenario: Build without a chat
 - **WHEN** a build is started from Terminal
-- **THEN** its row reads Started outside a chat and does not respond to a tap
+- **THEN** its row reads Started outside a chat and offers no request to a chat
 
 ### Requirement: Ask for the missing work
 The system SHALL send a request to the originating chat to add the missing build

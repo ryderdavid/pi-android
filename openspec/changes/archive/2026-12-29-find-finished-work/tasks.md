@@ -6,7 +6,7 @@
 ## 2. Verification
 
 - [x] 2.1 Check every scenario and record the evidence, also against this repository
-- [ ] 2.2 Release after the owner's yes and sign-off
+- [x] 2.2 Release after the owner's yes and sign-off
 
 ### Evidence (2026-12-28)
 
@@ -14,3 +14,4 @@
 - Found work is sent: build-work.test (also when the chat cannot be told)
 - Nobody to tell: build-work.test, BuildsCardTest
 - Whole app: BuildsLiveTest shows found work from a real daemon
+- Signed off by the owner, 2026-12-29

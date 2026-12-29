@@ -8,7 +8,7 @@
 ## 2. Verification
 
 - [x] 2.1 Check every scenario and record the evidence
-- [ ] 2.2 Release after the owner's yes and sign-off
+- [x] 2.2 Release after the owner's yes and sign-off
 
 ### Evidence (2026-12-28)
 
@@ -21,3 +21,4 @@
 - An answer that the chat has dealt with leaves Changes after about 10 s
 - Not tried: a chat of several MB over a phone connection
 - Build 126 refused the answer for a chat still on roll100 (the owner, 2026-12-28); change-tracking.test now runs an older daemon that takes messages only
+- Signed off by the owner, 2026-12-29
