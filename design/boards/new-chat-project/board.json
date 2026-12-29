@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "title": "New chat · Keep the project, start fresh",
+  "brief": "Recreate the supplied dark Android composer at the screenshot’s proportions. New chat opens a blank, focused draft, never the previous conversation or a mandatory picker. The current project is preselected. Tap its name for known projects and Add folder, or × for a project-free chat. Preserve the message while changing folders. Local mock interactions only.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/FreshChat.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatTopBar.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiSheetChrome.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ProjectSheets.kt",
+    "design/boards/short-model-names/a/theme.css"
+  ],
+  "directions": [
+    {
+      "id": "draft",
+      "name": "Project on the draft",
+      "idea": "Tap the folder name to switch. Tap × to clear it without losing your place."
+    }
+  ],
+  "screens": [
+    {
+      "id": "new",
+      "title": "New chat · Ready to type",
+      "device": {
+        "width": 444,
+        "height": 702
+      }
+    },
+    {
+      "id": "projects",
+      "title": "Tap the project · Known folders",
+      "device": {
+        "width": 444,
+        "height": 702
+      }
+    },
+    {
+      "id": "cleared",
+      "title": "Tap × · No project",
+      "device": {
+        "width": 444,
+        "height": 702
+      }
+    },
+    {
+      "id": "switch",
+      "title": "Switch projects · Keep the draft",
+      "device": {
+        "width": 444,
+        "height": 702
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "chip",
+      "label": "Project text",
+      "var": "--chip-type",
+      "min": 13,
+      "max": 16,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "spacing",
+      "label": "Space above message",
+      "var": "--gap",
+      "min": 4,
+      "max": 22,
+      "step": 2,
+      "unit": "px"
+    },
+    {
+      "id": "row",
+      "label": "Project row height",
+      "var": "--row",
+      "min": 48,
+      "max": 66,
+      "step": 2,
+      "unit": "px"
+    }
+  ]
+}
