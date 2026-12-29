@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
@@ -53,9 +52,13 @@ class FeedLiveTest {
             until("attached") { vm.state.value.engineLive() }
             until("he is there") { AgentStore.summary?.onPi == true }
             instrumentation.runOnMainSync { vm.raiseOverlay(OverlaySlot.SessionList, OverlayView.List) }
-            until("the feed is known") { FeedStore.state != null }
+            until("he is in Sessions") { rule.onAllNodesWithTag("agent-session").fetchSemanticsNodes().isNotEmpty() }
             shot("drawer")
-            rule.onNodeWithText("Feed").performClick()
+            // It is a tab beside his chat (openspec assistant-team).
+            rule.onNodeWithTag("agent-session").performClick()
+            until("the tabs") { rule.onAllNodesWithTag("tab:feed").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("tab:feed").performClick()
+            until("the feed is known") { FeedStore.state != null }
             if (FeedStore.state?.confirmed != true) {
                 until("interests", 180) { FeedStore.state!!.interests.isNotEmpty() && FeedStore.state!!.working == null }
                 shot("first")
