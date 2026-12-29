@@ -234,6 +234,26 @@ test('a newer daemon moves idle sessions onto itself and clients follow the same
   assert.deepEqual(listing.sessions.map((s:any)=>s.sessionId).sort(),[idle.sessionId,busy.sessionId].sort())
 })
 
+test('a full daemon ends its longest idle chat for one that it takes over, but none that is open on a phone', {timeout:90000}, async t=>{
+  const {root,config,conversation,headers,cleanup}=await setup(t)
+  const listen=async(app:any)=>{cleanup.push(()=>app.close());return await app.listen({host:'127.0.0.1',port:0}) as string}
+  const old=await listen(await buildServer(config))
+  const open=async(host:string)=>(await (await fetch(host+'/api/v1/sessions',{method:'POST',headers,
+    body:JSON.stringify({workspaceId:'repo:reader',sessionFile:await conversation(join(root,'reader'))})})).json() as any).sessionId as string
+  const ids=async(host:string)=>((await (await fetch(host+'/api/v1/sessions',{headers})).json()) as any).sessions.map((s:any)=>s.sessionId) as string[]
+  const phone=async(host:string,id:string)=>{ const ws=new WebSocket(host.replace('http:','ws:')+'/ws/v1/sessions/'+id+'?afterSeq=0',{headers}); cleanup.push(()=>ws.terminate()); await new Promise(r=>ws.once('open',r)); return ws }
+  const previous=new PreviousSessions(config,process.pid,Number(new URL(old).port))
+  const next=await listen(await buildServer({...config,adoptSessions:true,maxConcurrentSessions:2},previous))
+  const first=await open(next), second=await open(next), a=await phone(next,first); await phone(next,second)
+  const left=await open(old)
+  const at=async(host:string)=>(await (await fetch(host+'/api/v1/health',{headers})).json() as any).sessions
+  await new Promise(r=>setTimeout(r,1500))
+  assert.equal(await at(old),1,'both chats are open on a phone, so it stays'); const now=await ids(next); assert.ok(now.includes(first)&&now.includes(second))
+  a.close()
+  for(let i=0;i<200&&await at(old)>0;i++)await new Promise(r=>setTimeout(r,100))
+  assert.equal(await at(old),0); assert.deepEqual((await ids(next)).sort(),[second,left].sort())
+})
+
 test('frames sent while a session is frozen wait, and are delivered once', {timeout:60000}, async t=>{
   const {root,config,conversation,headers,cleanup}=await setup(t)
   const app=await buildServer(config); cleanup.push(()=>app.close())

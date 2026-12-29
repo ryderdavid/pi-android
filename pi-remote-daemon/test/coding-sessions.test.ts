@@ -166,6 +166,24 @@ test('two at once and no more, and a reply reaches a session',async t=>{
   await until(()=>s.l.requests.some((q:any)=>JSON.stringify(q.messages).includes('It also happens in dark mode')&&JSON.stringify(q.messages).includes('opened this session')),'reply')
 })
 
+test('a reply to a session that works on an older daemon is kept, and arrives once it can be taken over',async t=>{
+  const s=await lab(t,{projects:[{name:'demo'}],always:['demo']})
+  s.coding.push({text:'working',slowMs:9000}); s.his.push(s.start()); await s.says('Fix it'); await until(async()=>(await s.records())[0]?.sessionFile,'open'); await s.idle()
+  const next=await s.l.secondDaemon(true,{maxConcurrentSessions:1})
+  await until(async()=>(await next.api('agent/view')).json?.link==='live'&&(await next.sessions()).some((x:any)=>x.workspaceId==='assistant'),'he is on the newer one')
+  const [r]=await s.records(), got=()=>s.l.requests.filter((q:any)=>q.messages.at(-1).role==='user'&&/dark mode/.test(JSON.stringify(q.messages.at(-1).content))&&JSON.stringify(q.messages).includes('opened this session')).length
+  for(const text of ['It also happens in dark mode','And in dark mode at night'])s.his.push({tool:{name:'coding_session',args:{action:'reply',id:r.id,text}}})
+  s.his.push({text:'Told.'})
+  // While he moves, a message may be turned away. The app repeats it under the same name.
+  const id=randomUUID(); await until(async()=>(await next.api('agent/send',{id,text:'Tell it'})).status===200,'sent')
+  await until(async()=>(await s.records())[0].mail?.length===2,'kept'); assert.match(await s.heard(),/Kept for[\s\S]*by itself/); assert.equal(got(),0)
+  await until(()=>s.l.requests.some((q:any)=>/at night/.test(JSON.stringify(q.messages))&&JSON.stringify(q.messages).includes('opened this session')),'delivered',40_000)
+  await until(async()=>!(await s.records())[0].mail?.length,'taken out')
+  const said=JSON.stringify(s.l.requests.filter((q:any)=>JSON.stringify(q.messages).includes('opened this session')).at(-1).messages)
+  assert.ok(said.indexOf('It also happens')<said.indexOf('And in dark')); assert.equal(said.split('It also happens in dark mode').length,2,'once')
+  await s.state('finished')
+})
+
 test('without a list of projects there is nothing, and a stop ends the question',async t=>{
   const s=await lab(t,null)
   s.his.push(s.start()); await s.says('Fix it'); await until(async()=>/No project is allowed/.test(await s.heard()),'none'); await s.idle()

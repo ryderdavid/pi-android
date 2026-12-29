@@ -12,7 +12,7 @@ function lab(t:any){
   const dir=mkdtempSync(join(tmpdir(),'coding-card-')); t.after(()=>rmSync(dir,{recursive:true,force:true}))
   let at=Date.UTC(2026,11,28,12)
   const now=()=>at, live=new Map<string,any>(), calls:{id:string,at:number,text:string}[]=[], o={holds:true,elsewhere:[] as string[]|null}
-  const make=()=>new CodingSessions({} as any,dir,dir,{holds:()=>o.holds,ask:async()=>null,open:async()=>{ throw Error() },live:id=>live.get(id),elsewhere:async()=>o.elsewhere,call:(r,at)=>{ calls.push({id:r.id,at,text:entryOf(r).text}) }},now)
+  const make=()=>new CodingSessions({} as any,dir,dir,{holds:()=>o.holds,ask:async()=>null,open:async()=>{ throw Error() },live:id=>live.get(id),bring:async()=>{},elsewhere:async()=>o.elsewhere,call:(r,at)=>{ calls.push({id:r.id,at,text:entryOf(r).text}) }},now)
   const older=join(dir,'coding-sessions.json'), file=join(dir,'coding-work.json')
   const write=(path:string,all:object[])=>writeFileSync(path,JSON.stringify(all))
   const chat=(n:string)=>join(dir,`2026_0000000${n}.jsonl`)
@@ -146,4 +146,16 @@ test('an older daemon that confuses two chats of one folder does not give the se
   l.write(l.older,[l.rec('1',{state:'finished',summary:'Its own',sessionFile:moved,changed:l.now()})]); await s.tend(); assert.deepEqual([s.records()[0].state,s.records()[0].sessionFile],['finished',moved])
   l.write(l.file,[l.rec('3',{sessionFile:undefined})]); l.pass(5000); l.write(l.older,[l.rec('3',{state:'finished',summary:'x',changed:l.now()})]); await s.tend()
   assert.equal(s.records().find(x=>x.id==='cs-3')!.sessionFile,l.chat('3'))
+})
+
+test('a reply that cannot be delivered waits on the disk, and goes on after a restart',async t=>{
+  const l=await lab(t), sent:string[]=[]
+  l.write(l.file,[l.rec('1',{state:'needs_owner'})]); l.o.elsewhere=['sess-1']
+  const reply=(s:any,text:string)=>s.call('coding.reply',{id:'cs-1',text},new AbortController().signal)
+  assert.match((await reply(l.make(),'one')).text,/^Kept for/); assert.match((await reply(l.make(),'two')).text,/^Kept for/)
+  const s=l.make(); await s.tend(); assert.equal(s.records()[0].mail?.length,2,'still there')
+  l.live.set('sess-1',{id:'sess-1',running:false,request:async(_:string,a:any)=>{ if(sent.length===1&&!l.o.holds)throw Error('gone'); sent.push(a.message.split('\n').at(-1)) }})
+  l.o.holds=false; await s.tend(); assert.deepEqual(sent,[],'only the daemon with the assistant delivers')
+  l.o.holds=true; await s.tend(); assert.deepEqual(sent,['one','two']); assert.equal(s.records()[0].mail?.length??0,0)
+  await s.tend(); assert.equal(sent.length,2,'once')
 })

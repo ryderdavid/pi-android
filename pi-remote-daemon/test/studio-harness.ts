@@ -201,9 +201,9 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
   /** The processes this one has started. In a test of the assistant those are its chat's. */
   const assistantPids = () => { try { return execFileSync('/usr/bin/pgrep', ['-P', String(process.pid), '-f', 'sdk-host'], { encoding: 'utf8' }).trim().split('\n').map(Number) } catch { return [] } }
   /** With [linked] it is the newer one of an update, and takes over what is idle in the first. */
-  async function secondDaemon(linked = false) {
+  async function secondDaemon(linked = false, more: object = {}) {
     const first = assistantPids()
-    const second = await buildServer({ ...config, ...(linked ? { adoptSessions: true, adoptIntervalMs: 100 } : {}) },
+    const second = await buildServer({ ...config, ...(linked ? { adoptSessions: true, adoptIntervalMs: 100 } : {}), ...more },
       linked ? new PreviousSessions(config, process.pid, Number(new URL(base).port)) : undefined)
     const at = await second.listen({ host: '127.0.0.1', port: 0 })
     t.after(() => second.close())

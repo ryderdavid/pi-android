@@ -499,10 +499,12 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   /** Every chat but the assistant's, which has its own rules: it is never ended to make room or to change a folder. */
   const others=()=>[...sessions.values()].filter(s=>s.workspace!==ASSISTANT)
   /** Starts a session process, making room by ending the longest-idle unattached one when at the cap. */
+  const full=()=>others().length>=config.maxConcurrentSessions
+  /** The chat that is ended when there is no room: idle for longest, and nobody has it open. */
+  const spareChat=()=>others().filter(s=>!s.socket&&!s.running&&!s.side&&!s.terminals.size&&!s.frozen).sort((a,b)=>a.lastActivity-b.lastActivity)[0]
   const start=(workspaceId:string,cwd:string)=>{
-    if(others().length>=config.maxConcurrentSessions){
-      const spare=others().filter(s=>!s.socket&&!s.running&&!s.side&&!s.terminals.size&&!s.frozen)
-        .sort((a,b)=>a.lastActivity-b.lastActivity)[0]
+    if(full()){
+      const spare=spareChat()
       if(!spare)throw fail(429)
       spare.stop(); sessions.delete(spare.id)
     }
@@ -559,12 +561,14 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     stumbled:problem=>himself?.stumbled(problem),
     failed:(text,file)=>record(()=>putAttention(config.agentDir,{id:chatId(file)??ASSISTANT,kind:'failed',at:Date.now(),name:null,text,workspaceId:ASSISTANT,sessionFile:file??''})),
   },config.assistantTimes)
+  let bring:(sessionId:string)=>Promise<void>=async()=>{}
   if(resident){
     codings=new CodingSessions(config,agentDir(config),join(ownAssistant!.agentDir,'assistant'),{
       holds:()=>resident.holds,
       ask:(block,signal)=>assistantLink.ask(block,signal),
       live:id=>{ const s=sessions.get(id); return s&&!s.closed&&!s.frozen?s:undefined },
       elsewhere:async()=>previous?(await previous.list())?.map(s=>s.sessionId)??null:[],
+      bring:id=>bring(id),
       open:async(workspaceId,file)=>{
         const session=start(workspaceId,await workspace(config,workspaceId))
         sessions.set(session.id,session)
@@ -768,14 +772,15 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     session.moved()
     return {queued}
   })
-  /** Moves idle sessions from the previous daemons onto this one, one at a time (D1). */
-  const adopt=async()=>{
+  /** Moves idle sessions from the previous daemons onto this one, one at a time (D1). [only]: just this one. */
+  const adopt=async(only?:string)=>{
     const older=previous?await previous.list():null
     if(!older)return false
     for(const item of older){
+      if(only!==undefined&&item.sessionId!==only)continue
       if(item.workspaceId.startsWith(CREW)||sessions.has(item.sessionId)||item.running||item.terminals||!item.sessionFile||item.idleMs<handoverQuietMs)continue
       const assistant=item.workspaceId===ASSISTANT
-      if(assistant?!resident?.mayMove:others().length>=config.maxConcurrentSessions)continue
+      if(assistant?!resident?.mayMove:full()&&!spareChat())continue
       const path='/api/v1/sessions/'+encodeURIComponent(item.sessionId)+'/handover/'
       let begun:{sessionFile:string,workspaceId:string}
       try { begun=await previous!.call(path+'begin','POST',{}) } catch { continue }
@@ -802,13 +807,15 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     }
     return true
   }
+  let round:Promise<unknown>|undefined
+  /** One round at a time. */
+  const move=(only?:string)=>{
+    const now:Promise<unknown>=(round??Promise.resolve()).then(()=>adopt(only)).catch(()=>false).finally(()=>{ if(round===now)round=undefined })
+    return round=now
+  }
+  bring=async id=>{ if(config.adoptSessions)await move(id) }
   if(previous&&config.adoptSessions){
-    let busy=false
-    const tick=async()=>{
-      if(busy)return
-      busy=true
-      try { await adopt() } catch {} finally { busy=false }
-    }
+    const tick=async()=>{ if(!round)await move() }
     const timer=setInterval(()=>void tick(),config.adoptIntervalMs)
     app.addHook('onClose',async()=>clearInterval(timer))
   }
