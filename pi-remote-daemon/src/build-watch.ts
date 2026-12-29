@@ -3,6 +3,7 @@
 import { execFile } from 'node:child_process'
 import { basename } from 'node:path'
 import { promisify } from 'node:util'
+import { holdsIn, newestWork, whyOf, type Hold, type Why } from './branch-hold.ts'
 import { findWork, type FoundWork, type WorkGroup } from './build-work.ts'
 import { MAIN_REFS, PS_ENV, Refused, changeLine, inOrder, leave, lineStamp, psArgs, readLine, readyRef, send, unsent, type Build, type BuildChat, type Line, type Ready } from './build-line.ts'
 
@@ -21,7 +22,8 @@ export type ReadyItem={id:string,project:string,branch:string|null,commit:string
 /** Finished work that no chat announced (openspec find-finished-work). */
 type Found=FoundWork&{project:string,chat:BuildChat|null,name:string}
 /** Work in a worktree that is not on main (openspec keep-builds-card D2). [files]: how many are not committed. */
-export type Unfinished={branch:string|null,commit:string,title:string|null,commits:number,files:number,at:number,chat:BuildItem['chat']}
+export type Unfinished={branch:string|null,commit:string,title:string|null,commits:number,files:number,at:number,chat:BuildItem['chat'],
+  /** Why it is not on main (openspec settle-finished-branches D8). Missing: there is nothing to give a reason for. */ why?:Why}
 export type ProjectItem={project:string,last:{label:string,at:number},unfinished:Unfinished[]}
 type View={builds:BuildItem[],ready:ReadyItem[],projects:ProjectItem[]}
 const NOTHING:View={builds:[],ready:[],projects:[]}
@@ -40,6 +42,8 @@ export type BuildHost={
   owners?(groups:WorkGroup[],project:string):Promise<Map<string,{file:string,name:string|null}>>
   /** The newest conversation held in a folder. */
   chatIn(cwd:string):Promise<BuildChat|null>
+  /** What the branch waited for is done. */
+  free?(repo:string,branch:string,hold:Hold):boolean
   /** Chats with a turn going on. */
   busy():Promise<Set<string>>
   /** Puts a message into the chat, wherever it is. Throws when that is not possible now. */
@@ -193,7 +197,13 @@ export class BuildWatch {
     const main=await this.main(project)
     if(!main)return []
     const built=[line.shipped[project].commit,...await Promise.all(line.builds.filter(b=>b.project===project).map(async b=>(await this.tips(b)).has))]
-    const work=(await findWork(project,main,built)).filter(w=>w.finished), owners=await this.host.owners?.(work,project)??new Map<string,{file:string,name:string|null}>()
+    const holds=await holdsIn(project), work:FoundWork[]=[]
+    // Its chat knows better than its plan whether a branch can go out.
+    for(const w of await findWork(project,main,built)){
+      const hold=w.branch?holds.get(w.branch):undefined
+      if(w.finished&&!(hold&&hold.commit===await newestWork(project,main,'refs/heads/'+w.branch)))work.push(w)
+    }
+    const owners=await this.host.owners?.(work,project)??new Map<string,{file:string,name:string|null}>()
     return work.map(w=>{
       const own=owners.get(w.key), id=own&&/_([A-Za-z0-9-]{8,128})\.jsonl$/.exec(own.file)?.[1]
       return {...w,project,chat:id?{id,file:own!.file}:null,name:w.title??own?.name??w.subject}
@@ -208,6 +218,7 @@ export class BuildWatch {
     const git=async(cwd:string,...args:string[])=>(await run('/usr/bin/git',['--no-optional-locks','-C',cwd,...args],{timeout:20000,maxBuffer:16*1024*1024})).stdout
     const main=await this.main(project), found:Unfinished[]=[]
     if(!main)return []
+    const holds=await holdsIn(project)
     // The first one is the main checkout.
     for(const entry of (await git(project,'worktree','list','--porcelain')).split('\n\n').slice(1)){
       const of=(key:string)=>entry.split('\n').find(l=>l.startsWith(key+' '))?.slice(key.length+1)
@@ -219,10 +230,13 @@ export class BuildWatch {
         const files=(await git(cwd,'status','--porcelain','--',':(top)',':(top,exclude).beads',':(top,exclude).claude')).split('\n').filter(Boolean).length
         if(!commits&&!files)continue
         const chat=await this.host.chatIn(cwd), at=Number(await git(cwd,'log','-1','--format=%ct'))*1000
-        found.push({branch,commit,title:chat&&await this.host.title(chat),commits,files,at,chat:chat&&{id:chat.id,...await this.host.place(chat)}})
+        const hold=branch?holds.get(branch):undefined, why=commits&&branch?whyOf(hold,await newestWork(project,main,commit),!!hold&&!!this.host.free?.(project,branch,hold)):null
+        found.push({branch,commit,title:chat&&await this.host.title(chat),commits,files,at,chat:chat&&{id:chat.id,...await this.host.place(chat)},...(why?{why}:{})})
       } catch { /* A worktree that is gone or broken does not hide the others. */ }
     }
-    return found.sort((a,b)=>b.at-a.at)
+    // What can go on, and what nobody explained, comes first.
+    const first=(u:Unfinished)=>u.why?.kind==='free'?2:u.why?.kind==='none'?1:0
+    return found.sort((a,b)=>first(b)-first(a)||b.at-a.at)
   }
   /** A sent build is called after everything in it. */
   private async titleOf(b:Build,ready:Ready[]){

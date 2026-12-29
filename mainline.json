@@ -1,0 +1,19 @@
+{
+  "checks": [
+    {"when": ["**/*.kt"], "run": "python3 tools/check-nested-comments.py", "minutes": 1, "guard": true},
+    {"when": ["app/src/main/**"], "run": "node tools/check-i18n.mjs", "minutes": 1, "guard": true},
+    {"when": ["app/src/main/**", "tools/check-ui-consistency*", "tools/ui-consistency-baseline.json"], "run": "node tools/check-ui-consistency.mjs", "minutes": 1, "guard": true},
+    {"when": ["app/**", "benchmark/**", "tools/check-startup-perf.mjs"], "run": "node tools/check-startup-perf.mjs", "minutes": 1, "guard": true},
+    {"when": ["app/src/main/**", "tools/check-android-apis.sh"], "run": "bash tools/check-android-apis.sh", "minutes": 1, "guard": true},
+    {"when": ["pi-remote-daemon/src/build-*.ts", "pi-remote-daemon/src/branch-hold.ts", "pi-remote-daemon/test/build-*.test.ts", "pi-remote-daemon/test/branch-hold.test.ts"], "run": "cd pi-remote-daemon && node --test test/build-line.test.ts test/build-work.test.ts test/branch-hold.test.ts", "minutes": 5},
+    {"when": ["pi-remote-daemon/src/change*.ts", "pi-remote-daemon/test/change*.test.ts"], "run": "cd pi-remote-daemon && node --test test/change-tracking.test.ts test/changes.test.ts", "minutes": 5},
+    {"when": ["pi-remote-daemon/src/assistant-link.ts", "pi-remote-daemon/src/element-draw.ts", "pi-remote-daemon/src/quiet-run.ts", "pi-remote-daemon/test/assistant-link.test.ts"], "run": "cd pi-remote-daemon && node --test test/assistant-link.test.ts", "minutes": 5},
+    {"when": ["pi-remote-daemon/src/a2ui*.ts", "pi-remote-daemon/test/a2ui.test.ts"], "run": "cd pi-remote-daemon && node --test test/a2ui.test.ts", "minutes": 5},
+    {"when": ["pi-remote-daemon/src/coding-*.ts", "pi-remote-daemon/test/coding-*.test.ts"], "run": "cd pi-remote-daemon && node --test test/coding-sessions.test.ts test/coding-guard.test.ts test/coding-card.test.ts", "minutes": 5},
+    {"when": ["pi-remote-daemon/src/crew*.ts", "pi-remote-daemon/test/crew*.test.ts"], "run": "cd pi-remote-daemon && node --test test/crew.test.ts test/crew-team.test.ts", "minutes": 5},
+    {"when": ["pi-remote-daemon/src/plan-progress.ts", "pi-remote-daemon/test/plan-progress.test.ts"], "run": "cd pi-remote-daemon && node --test test/plan-progress.test.ts", "minutes": 5},
+    {"when": ["protocol/**"], "run": "JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home ./gradlew -q :protocol:test", "minutes": 5},
+    {"when": ["remote-transport/**"], "run": "JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home ./gradlew -q :remote-transport:test", "minutes": 5},
+    {"when": ["design/**", "docs/**", "brand/**", "mainline.json"]}
+  ]
+}

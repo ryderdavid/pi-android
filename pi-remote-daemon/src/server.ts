@@ -1,6 +1,7 @@
 import {changeLibrary,LibraryDamaged,libraryOp,libraryView,readLibrary} from './library-state.ts'
 import { activeCopy, registerChanges } from './change-tracking.ts'
-import { BuildWatch } from './build-watch.ts'
+import { BuildWatch, type BuildHost } from './build-watch.ts'
+import { BranchWaits } from './branch-hold.ts'
 import { Refused as NotInLine } from './build-line.ts'
 import { attentionStamp, chatId, clearAttention, firstMessage, holdAttention, judgeReply, putAttention, readAttention, savedName, withHold, type AttentionItem } from './attention.ts'
 import type { PreviousSessions, LiveSession } from './previous-sessions.ts'
@@ -328,7 +329,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     return [...questions,...kept].filter(i=>i.workspaceId!==ASSISTANT&&!i.workspaceId.startsWith(CREW)).sort((a,b)=>b.at-a.at)
   }
   // Builds in line (openspec show-builds-in-line). They travel with the attention list, whose `builds` older apps ignore.
-  const buildLine=new BuildWatch(config.agentDir,{
+  const buildHost:BuildHost={
+    free:(repo,branch,hold)=>waits.isFree(repo,branch,hold),
     title:async chat=>{
       const file=await locateChat(config.agentDir,chat.file), open=[...sessions.values()].find(s=>!s.closed&&chatId(s.sessionFile)===chat.id)
       return label(file,open?.sessionName??await savedName(file))
@@ -351,7 +353,13 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     busy:async()=>new Set([...[...sessions.values()].filter(s=>!s.closed&&s.running).map(s=>s.sessionFile),
       ...((previous?await previous.list():null)??[]).filter(s=>s.running).map(s=>s.sessionFile)].map(f=>chatId(f)).filter(id=>id!==undefined)),
     send:(chat,message)=>intoChat(chat,{message}),
-  })
+  }
+  const buildLine=new BuildWatch(config.agentDir,buildHost)
+  // Also while no phone is connected: a branch goes on when what it waited for is done (openspec settle-finished-branches D7).
+  const waits=new BranchWaits(config.agentDir,{...buildHost,repos:async()=>(await repositories()).map(r=>r.path)})
+  const waitTimer=setInterval(()=>void waits.look().catch(e=>console.warn('waiting branches:',(e as Error).message.slice(0,200))),60_000)
+  waitTimer.unref()
+  app.addHook('onClose',async()=>clearInterval(waitTimer))
   /** What the daemon puts into a chat: a message, or the owner's answer to one of its cards. */
   type Into={message:string,action?:object}
   /** Into a chat that an earlier daemon still has. */
