@@ -31,4 +31,4 @@ Above the search is a row with the chosen project, or the words that none is cho
 
 - `BoardViewerTest` (9 tests) at phone size, three of them unfolded; `HandoffChosenRepositoryTest` (3); `PiScrollRowTest` (6).
 - On the owner's kind of paper the controls were darker than the page and are now slightly lighter (254, 250, 235 on 253, 246, 227).
-- **Not known:** how smooth the blur is on a phone while the board is moved.
+- Build 118 on the Fold8: the owner confirmed all three changes, and that moving the board is smooth.
