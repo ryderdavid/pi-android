@@ -24,4 +24,4 @@
 
 - [x] 4.1 The whole way on the emulator, light and dark, large text, folded and open
 - [x] 4.2 Guards and all tests
-- [ ] 4.3 Release after the owner's yes, and sign-off
+- [x] 4.3 Release after the owner's yes, and sign-off
