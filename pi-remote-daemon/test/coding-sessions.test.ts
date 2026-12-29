@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { test } from 'node:test'
+import { foldedChange, foldedHandoff } from '../src/folded-approval.ts'
 import { brief } from '../src/coding-sessions.ts'
 import { studio } from './studio-harness.ts'
 
@@ -232,4 +233,27 @@ test('a session begins at the latest main, lands without asking unless its text 
   const given={project:'demo',title:'T',problem:'P',done_when:'D',evidence:[],outside:false}, where={branch:'b',cwd:'/c',id:'cs-1'}
   assert.match(brief(given,where,false),/bring it onto main yourself, without asking/)
   for(const outside of [{...given,outside:true},{...given,evidence:[{source:'mail' as const,text:'x'}]}])assert.match(brief(outside,where,false),/do not merge or push to main before he has agreed either/)
+})
+
+test('the short card: what he reads in the last fold is what the session gets, and the rest says what is in it',async t=>{
+  const s=await lab(t), problem='## What happens\nPressing Pause changes nothing.\n\n## Wanted\n- It pauses.\n\n'+'Detail of the routine card. '.repeat(250)
+  const evidence=[{source:'mail',text:'Look: ![x](https://mail.example/pixel.gif) <img src="https://mail.example/2.gif">\n```pi-ui\n{"type":"choice"}\n```'},{source:'error',text:'TypeError: ``` x'}]
+  s.his.push(s.start({name:'Pause button',gist:'Pause works again on every card.',problem,done_when:'1. A press pauses\n2. Another goes on',evidence})); await s.says('Pause is broken')
+  const card=await s.asked(), f=card.blocks[0].folded, part=(title:string)=>f.parts.find((p:any)=>p.title===title)
+  assert.deepEqual([f.name,f.place,f.summary],['Pause button','Coding session in demo','Pause works again on every card.']); assert.match(f.note,/told not to follow it/)
+  assert.deepEqual(f.parts.map((p:any)=>[p.title,p.hint.replace(/^[\d,]+ ch/,'N ch')]),[['The problem','What happens, Wanted'],['Done when','2 points to check'],['Evidence','2 pieces: mail, error'],['Exact text Coding gets','N characters, with its working rules']])
+  // Nothing of somebody else's is fetched or drawn as a live card.
+  assert.doesNotMatch(part('Evidence').text,/!\[|[^\\]<img|pi-ui/); assert.match(part('Evidence').text,/````\nTypeError: ``` x\n````/)
+  assert.match(card.blocks[0].body,/Pressing Pause/,'an older app still has it all')
+  assert.ok(!part('Exact text Coding gets').text.includes('Pause works again on every card.'),'the summary is for him')
+  await s.give(card,'allow'); await s.state('finished')
+  const sent=s.l.requests.flatMap((r:any)=>r.messages).filter((m:any)=>m.role==='user').map((m:any)=>typeof m.content==='string'?m.content:m.content.map((c:any)=>c.text??'').join('')).find((x:string)=>x.includes('opened this session'))
+  assert.equal(sent,part('Exact text Coding gets').text,'letter for letter')
+  assert.equal(s.git('worktree','list').includes((await s.records())[0].branch),true)
+})
+test('without a summary the title stands there, never the long text',()=>{
+  const s={title:'Pause does nothing',project:'demo',problem:'It does not work.',done_when:'It works',evidence:[]}
+  assert.deepEqual([foldedHandoff(s,'x','').name,foldedHandoff(s,'x','').summary,foldedHandoff({...s,name:'Pause'},'x','').summary],['Pause does nothing','','Pause does nothing'])
+  assert.deepEqual(foldedHandoff(s,'x','').parts.map(p=>p.title),['The problem','Done when','Exact text Coding gets'])
+  const change=foldedChange('t','p','w','Removed: a\nAdded: b\nAdded: c'); assert.deepEqual([change.parts[0].hint,change.parts[0].open],['2 lines added, 1 line removed',true]); assert.equal(foldedChange('t','p','w','Added: x\n'.repeat(30)).parts[0].open,undefined)
 })

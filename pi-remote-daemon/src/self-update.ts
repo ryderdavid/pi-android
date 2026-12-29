@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { load, save } from './assistant.ts'
 import { assistantCards } from './agent-cards.ts'
+import { foldedChange } from './folded-approval.ts'
 import type { AgentBlock } from './rakazo.ts'
 
 const TARGETS=['instructions','cards','settings'] as const
@@ -201,9 +202,10 @@ export class SelfUpdate {
     const diff=target==='settings'?Object.entries(kept.keys??{}).map(([k,x])=>`${k}: ${shownValue(x.before)} → ${shownValue(x.after)}`).join('\n'):difference(before??'',after??'')
     if(!diff||before===after)throw new NotAllowed('That changes nothing.')
     if(!undoes&&UNSEEN.test(diff.replaceAll('\n','')))throw new NotAllowed('The text contains invisible characters, which the owner could not see. Write it without them.')
-    const answer=await this.host.ask({kind:'approval',runId:'',effectId:'',title:undoes?'Undo this change of himself?':'Let him change this about himself?',
-      facts:[{label:'What',value:NAMES[target]},{label:'Why',value:why},...(ABOUT_ASKING.test(diff)&&target!=='settings'?[{label:'Note',value:'This is about when he asks you. The built-in questions before he pays, sends or signs in stay, whatever is written here.'}]:[])],
-      body:diff,code:true,approveLabel:'',denyLabel:'',state:'pending'},signal)
+    const title=undoes?'Undo this change of himself?':'Let him change this about himself?'
+    const note=ABOUT_ASKING.test(diff)&&target!=='settings'?'This is about when he asks you. The built-in questions before he pays, sends or signs in stay, whatever is written here.':''
+    const answer=await this.host.ask({kind:'approval',runId:'',effectId:'',title,facts:[{label:'What',value:NAMES[target]},{label:'Why',value:why},...(note?[{label:'Note',value:note}]:[])],
+      body:diff,code:true,folded:foldedChange(title,NAMES[target],why,diff,note),approveLabel:'',denyLabel:'',state:'pending'},signal)
     if(signal.aborted)throw new NotAllowed('Stopped. Nothing was changed.')
     if(answer===null)throw new NotAllowed('Nobody answered in time, so nothing was changed. Ask again only when the owner writes.')
     if(answer==='deny')throw new NotAllowed('The owner said no. Nothing was changed. Do not try it another way.')
