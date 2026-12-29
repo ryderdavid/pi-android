@@ -7,6 +7,9 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
@@ -247,6 +250,17 @@ class AppTabsLiveTest {
         instrumentation.runOnMainSync { AgentStore.resetForTest(null); AgentStore.prepare(instrumentation.targetContext) }
         assertEquals("and a draft", AgentStore.draft); assertEquals(listOf("Written on the road"), AgentStore.outbox.map { it.text }.takeLast(1))
         instrumentation.runOnMainSync { AgentStore.edit(""); AgentStore.outbox.forEach { AgentStore.discard(it.id) } }
+    }
+
+    /** Sessions and Changes are two sides of one toggle: there is a way back only from what is open. */
+    @Test fun changesHasNoWayBackUntilSomethingIsOpen() = app { _ ->
+        fun arrow() = rule.onAllNodesWithContentDescription("Back").fetchSemanticsNodes().isNotEmpty()
+        tap("coding"); until("the list") { list() }; assertFalse(arrow())
+        rule.onNodeWithText("Changes").performClick(); until("the changes") { there("changes-search") }; repeat(6) { frames(100) }
+        assertFalse("nothing is open", arrow()); shot("26-changes")
+        rule.onNodeWithTag("changes-search").performClick(); until("a way out of the search") { arrow() }; shot("27-changes-search")
+        rule.onNodeWithContentDescription("Back").performClick(); until("closed") { !arrow() && there("changes-search") }
+        rule.onNodeWithText("Sessions").performClick(); until("the list again") { list() }
     }
 
     @Test fun theSettingsStayWhereTheyWere() = app { _ ->

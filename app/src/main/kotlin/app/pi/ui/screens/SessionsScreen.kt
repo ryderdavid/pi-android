@@ -570,8 +570,13 @@ fun SessionsScreen(
             )
         } else PiTopBar(
             floating = true,
-            // As a page it can only go back from what is open in it.
-            onBack = if (page && view == SessionsView.List) null else ({ if (view == SessionsView.Tree && page) viewIndex = SessionsView.List.ordinal else if (view != SessionsView.Changes || !changes.back()) { if (page) viewIndex = SessionsView.List.ordinal else onBack() } }),
+            // As a page it can only go back from what is open in it: Sessions and Changes are two sides of one toggle.
+            onBack = when {
+                view == SessionsView.Changes && (changes.selected != null || changes.search) -> ({ changes.back(); Unit })
+                !page -> onBack
+                view == SessionsView.Tree -> ({ viewIndex = SessionsView.List.ordinal })
+                else -> null
+            },
             scrolled = when (view) { SessionsView.Changes -> changes.scroll.canScrollBackward; SessionsView.List -> listScrolled; SessionsView.Tree -> treeScrolled },
             titleContent = {
                 PiSeg(
@@ -589,10 +594,9 @@ fun SessionsScreen(
                 )
             },
             actions = {
-                if (view == SessionsView.Changes) PiTopBarIcon(
-                    onClick = { changes.selected = null; changes.document = null; changes.search = !changes.search; if (!changes.search) changes.choose(changes.filter.copy(query = "")) },
-                    contentDescription = tr("搜索变更", "Search changes"), icon = PiIcons.Search, highlighted = changes.search,
-                ) else if (view == SessionsView.Tree) Box {
+                if (view == SessionsView.Changes) RoundButton(PiIcons.Search, tr("搜索变更", "Search changes"), tag = "changes-search", lit = changes.search) {
+                    changes.selected = null; changes.document = null; changes.search = !changes.search; if (!changes.search) changes.choose(changes.filter.copy(query = ""))
+                } else if (view == SessionsView.Tree) Box {
                     PiTopBarIcon(
                         onClick = { menuOpen = true },
                         contentDescription = tr("更多", "More"),
