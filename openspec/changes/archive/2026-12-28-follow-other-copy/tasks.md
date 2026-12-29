@@ -7,4 +7,4 @@
 
 ## 2. Release
 
-- [ ] 2.1 After the owner's yes: merge the package, roll out the daemon, sign-off.
+- [x] 2.1 After the owner's yes: merge the package, roll out the daemon, sign-off.
