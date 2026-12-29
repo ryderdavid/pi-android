@@ -19,10 +19,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
+import app.pi.studio.builds.BranchWhy
 import app.pi.studio.builds.Build
 import app.pi.studio.builds.BuildChat
 import app.pi.studio.builds.BuildProject
@@ -71,6 +76,7 @@ internal fun BuildsCard(
     val projects = (builds.map { it.project } + ready.map { it.project } + known.map { it.project }).distinct().map { p -> p to builds.filter { it.project == p } }
     val idle = builds.isEmpty() && ready.isEmpty()
     val unfinished = known.sumOf { it.unfinished.size }
+    val settle = known.sumOf { p -> p.unfinished.count { it.why?.open == true } }
     val lacking = builds.count { it.lacks.isNotEmpty() && !it.merging }
     DrawerFoldCard(
         icon = PiIcons.Layers,
@@ -97,6 +103,8 @@ internal fun BuildsCard(
                 SlimChip(SlimRowChip.Warning(tr("$lacking 个缺少构建", if (lacking == 1) "1 lacks a build" else "$lacking lack a build")), Modifier.testTag(BuildTags.WARNING))
             } else if (collapsed && ready.isNotEmpty()) {
                 SlimChip(SlimRowChip.Note(tr("${ready.size} 项就绪", "${ready.size} ready")), Modifier.testTag(BuildTags.READY))
+            } else if (collapsed && idle && settle > 0) {
+                SlimChip(SlimRowChip.Warning(tr("$settle 项待处理", "$settle to settle")), Modifier.testTag(BuildTags.SETTLE))
             } else if (collapsed && idle && unfinished > 0) {
                 SlimChip(SlimRowChip.Note(tr("$unfinished 项未完成", "$unfinished unfinished")), Modifier.testTag(BuildTags.UNFINISHED))
             }
@@ -154,19 +162,34 @@ private fun UnfinishedSection(work: List<UnfinishedWork>, onOpen: (String, Build
                 .then(if (chat == null) Modifier else Modifier.piClickable(onClickLabel = tr("打开会话", "Open chat"), pressedScale = 1f, haptic = PiHaptic.None) { onOpen(item.name, chat) })
                 .testTag(BuildTags.LEFT)
                 .heightIn(min = 48.dp)
-                .padding(start = 12.dp, end = 13.dp),
+                .padding(start = 12.dp, end = 13.dp, top = 4.dp, bottom = 4.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             Text(item.name, style = PiType.body.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                listOfNotNull(
-                    item.commits.takeIf { it > 0 }?.let { tr("$it 个提交", if (it == 1) "1 commit" else "$it commits") },
-                    item.files.takeIf { it > 0 }?.let { tr("$it 个文件未提交", if (it == 1) "1 file not committed" else "$it files not committed") },
-                ).joinToString(" · "),
-                style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            // A question to him is there to be read.
+            Text(whyLine(item), style = PiType.caption, color = palette.muted, maxLines = if (item.why?.kind == BranchWhy.Kind.Owner) 6 else 2, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+/** Why it is not on main, its first words standing out. Without that, how much there is. */
+@Composable
+private fun whyLine(item: UnfinishedWork): AnnotatedString {
+    val much = listOfNotNull(
+        item.commits.takeIf { it > 0 }?.let { tr("$it 个提交", if (it == 1) "1 commit" else "$it commits") },
+        item.files.takeIf { it > 0 }?.let { tr("$it 个文件未提交", if (it == 1) "1 file not committed" else "$it files not committed") },
+    ).joinToString(" · ")
+    val why = item.why ?: return AnnotatedString(much)
+    val issues = why.issues.joinToString(", ")
+    val (first, rest) = when (why.kind) {
+        BranchWhy.Kind.Free -> tr("现在可以合并", "Can land now") to tr(" · $issues 已完成", " · $issues " + if (why.issues.size == 1) "is done" else "are done")
+        BranchWhy.Kind.None -> tr("未说明原因", "No reason given") to " · $much"
+        BranchWhy.Kind.Owner -> tr("等你决定：", "Waits for you:") to " ${why.text}"
+        BranchWhy.Kind.Waits -> tr("等待 $issues", "Waits for $issues") to if (why.text.isEmpty()) "" else " · ${why.text}"
+        BranchWhy.Kind.Unfinished -> tr("未完成：", "Unfinished:") to " ${why.text}"
+    }
+    val color = when (why.kind) { BranchWhy.Kind.Free -> PiTheme.palette.accent; BranchWhy.Kind.None -> PiTheme.palette.warning; else -> MaterialTheme.colorScheme.onSurface }
+    return buildAnnotatedString { withStyle(SpanStyle(color = color, fontWeight = FontWeight.SemiBold)) { append(first) }; append(rest) }
 }
 
 @Composable
@@ -341,6 +364,7 @@ internal object BuildTags {
     const val READY = "builds-ready"
     const val WORK = "builds-work"
     const val UNFINISHED = "builds-unfinished"
+    const val SETTLE = "builds-settle"
     const val LEFT = "builds-left"
     const val TICK = "builds-tick"
     const val SEND = "builds-send"
