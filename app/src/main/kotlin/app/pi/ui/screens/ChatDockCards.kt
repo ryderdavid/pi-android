@@ -213,6 +213,24 @@ internal fun ChatDockStatusAndWidgets(
             }
         }
 
+        ComposerAttachments(attachments, onAttachments, stagedFiles, onRemoveStagedFile, onRetryStagedFile, processingAttachmentsCount, showNonVisionWarning, onPreviewAttachment, onClearAllAttachments)
+    }
+}
+
+/** What goes with the next message, above a message box: the chat's and the start bar's. */
+@Composable
+internal fun ComposerAttachments(
+    attachments: List<PiImage>,
+    onAttachments: (List<PiImage>) -> Unit,
+    stagedFiles: List<app.pi.ui.StagedFile>,
+    onRemoveStagedFile: (Int) -> Unit,
+    onRetryStagedFile: (app.pi.ui.StagedFile) -> Unit,
+    processingAttachmentsCount: Int,
+    showNonVisionWarning: Boolean,
+    onPreviewAttachment: (Int) -> Unit,
+    onClearAllAttachments: (() -> Unit)?,
+) {
+    Column {
         androidx.compose.animation.AnimatedVisibility(
             visible = processingAttachmentsCount > 0,
             enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(140)) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(120)),

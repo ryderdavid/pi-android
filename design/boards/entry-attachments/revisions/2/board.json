@@ -1,0 +1,48 @@
+{
+ "version": 1,
+ "title": "Attachments in the start field",
+ "brief": "The owner starts a coding chat from the field at the bottom of the Coding tab. While he is writing in it he must be able to attach a photo or a file. At rest the field stays as it is. His feedback: once opened it is the normal composer, aside from the project picker.",
+ "fidelity": "recreation",
+ "basis": [
+  "app/src/main/kotlin/app/pi/ui/screens/SessionsEntry.kt",
+  "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt",
+  "app/src/main/kotlin/app/pi/studio/agent/AgentAttachments.kt",
+  "app/src/main/kotlin/app/pi/ui/screens/ChatAttachments.kt",
+  "design/boards/tabs-built/assets/crew-tabs-9-entry.png",
+  "app/src/main/kotlin/app/pi/ui/screens/ChatComposer.kt"
+ ],
+ "directions": [
+  {
+   "id": "a",
+   "name": "The normal composer",
+   "idea": "Tapping the start field opens the same composer as in a chat, with the project picker at the top right."
+  }
+ ],
+ "screens": [
+  {
+   "id": "rest",
+   "title": "1. At rest, as today",
+   "device": {
+    "width": 445,
+    "height": 1038
+   }
+  },
+  {
+   "id": "active",
+   "title": "2. Opened",
+   "device": {
+    "width": 445,
+    "height": 1038
+   }
+  },
+  {
+   "id": "staged",
+   "title": "3. With a photo and a file",
+   "device": {
+    "width": 445,
+    "height": 1038
+   }
+  }
+ ],
+ "tweaks": []
+}

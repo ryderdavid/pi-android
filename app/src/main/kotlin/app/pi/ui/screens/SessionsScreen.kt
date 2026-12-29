@@ -1006,11 +1006,11 @@ fun SessionsScreen(
                             val places = remember(allGroups) { (projects + allGroups).distinctBy(::projectKeyOf) }.filter { newSessionAction(it) != null }
                             // Without the Mac nobody knows its projects. What is written stays in the field.
                             val target = if (waiting) null else places.firstOrNull { projectKeyOf(it) == (startIn ?: chosenProject) } ?: places.firstOrNull { it.current } ?: places.firstOrNull()
-                            SessionsEntry(
-                                project = target, projects = places, onProject = { startIn = projectKeyOf(it) },
-                                onSend = { words ->
+                            StartBar(
+                                session = session, project = target, projects = places, onProject = { startIn = projectKeyOf(it) },
+                                onSend = { words, pictures, choice ->
                                     val go = target?.let(::newSessionAction)
-                                    (go != null && session.startChatWith(words, target.workspaceId, go)).also { if (it) startIn = null }
+                                    (go != null && session.startChatWith(words, pictures, choice, target.workspaceId, go)).also { if (it) startIn = null }
                                 },
                                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset).onSizeChanged { entryHeight = with(density) { it.height.toDp() } },
                             )

@@ -48,6 +48,8 @@ class SessionDrawerMotion(open: Boolean, private val scope: CoroutineScope) {
         private set
     var dragging by mutableStateOf(false)
         private set
+    /** It goes by fading where it stands, as when a chat begins in it (openspec start-bar). */
+    var fades by mutableStateOf(false)
     private var target by mutableFloatStateOf(position)
 
     /** Whether the drawer needs composing. Changes twice per opening, not per frame. */
@@ -69,6 +71,7 @@ class SessionDrawerMotion(open: Boolean, private val scope: CoroutineScope) {
         this.widthPx = widthPx.coerceAtLeast(1).toFloat()
         this.opening = opening
         startPosition = position
+        fades = false
         dragging = true
     }
 
@@ -101,6 +104,7 @@ class SessionDrawerMotion(open: Boolean, private val scope: CoroutineScope) {
     fun settleTo(open: Boolean, velocityPx: Float = 0f) {
         dragging = false
         val end = if (open) 1f else 0f
+        if (open) fades = false
         // The overlay changing right after a release must not restart the animation without its speed.
         if (settling?.isActive == true && target == end) return
         settling?.cancel()

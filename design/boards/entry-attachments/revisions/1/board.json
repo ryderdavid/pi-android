@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "title": "Attachments in the start field",
+  "brief": "The owner starts a coding chat from the field at the bottom of the Coding tab. While he is writing in it he must be able to attach a photo or a file. At rest the field stays as it is.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/screens/SessionsEntry.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt",
+    "app/src/main/kotlin/app/pi/studio/agent/AgentAttachments.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatAttachments.kt",
+    "design/boards/tabs-built/assets/crew-tabs-9-entry.png"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "One row",
+      "idea": "The paperclip appears at the left, as in the assistant's chat. The bar keeps its height."
+    },
+    {
+      "id": "b",
+      "name": "Two rows",
+      "idea": "The bar opens up while you write: text gets the full width, the paperclip and project sit below it."
+    }
+  ],
+  "screens": [
+    {
+      "id": "active",
+      "title": "1. Tapped, writing",
+      "device": {
+        "width": 445,
+        "height": 1038
+      }
+    },
+    {
+      "id": "staged",
+      "title": "2. With a photo and a file",
+      "device": {
+        "width": 445,
+        "height": 1038
+      }
+    }
+  ],
+  "tweaks": []
+}

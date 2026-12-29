@@ -811,6 +811,7 @@ fun PiRoot() {
         }
     }
     LaunchedEffect(overlayState?.slot) {
+        if (overlayState?.slot != OverlaySlot.SessionList) sessionDrawer.fades = app.pi.ui.screens.StartHandover.running
         if (!sessionDrawer.dragging) sessionDrawer.settleTo(overlayState?.slot == OverlaySlot.SessionList)
     }
     var pendingTerminalCwd by remember { mutableStateOf<String?>(null) }
@@ -1105,6 +1106,8 @@ fun PiRoot() {
                 )
             } }
 
+            app.pi.ui.screens.StartHandoverLayer()
+
             // 终端覆盖层：离场时继续播放退场动效，同时 closeOverlay() 保持立即终结。
             val ovSlideSpec = PiMotion.standard<IntOffset>()
             val ovFadeSpec = PiMotion.quick<Float>()
@@ -1231,13 +1234,13 @@ private fun SessionDrawerHost(
             .fillMaxSize()
             // Only while open: a drawer on its way out must not block the chat beneath it.
             .then(if (overlay != null) Modifier.sessionDrawerSwipe(drawer, opening = false) else Modifier)
-            .drawBehind { drawRect(Color.Black, alpha = 0.24f * drawer.position * (1f - back.progress)) },
+            .drawBehind { if (!drawer.fades) drawRect(Color.Black, alpha = 0.24f * drawer.position * (1f - back.progress)) },
     ) {
         Surface(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("session-drawer")
-                .graphicsLayer { translationX = (drawer.position - 1f) * size.width }
+                .graphicsLayer { if (drawer.fades) alpha = drawer.position else translationX = (drawer.position - 1f) * size.width }
                 .piPredictiveBackTransform(state = back),
             color = MaterialTheme.colorScheme.background,
         ) {

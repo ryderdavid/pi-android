@@ -1,0 +1,25 @@
+<main class="scr still " data-id="screen">
+<div class="list"></div>
+<div class="chat"><i></i><button class="ttl" data-id="chat-title" aria-label="Back to the list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Which bird is that<small><span class="pn">garden-planner</span> · Computer</small></button></div>
+<div class="tabs"></div><div class="keys"></div>
+<div class="bar" data-id="bar">
+<button class="start" data-id="start">Start something new in</button>
+<button class="type" data-id="text"><i class="car"></i><span>Message pi</span></button>
+<button class="cap" data-id="model"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM4 14h16a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1ZM7 6.500h.01M7 17.500h.01"/></svg>S<i></i><u></u><span>med</span></button>
+<button class="cap bulb" data-id="rich-chat" aria-label="Rich chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.700 1.500-2.500A5 5 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .2 2.200 1.500 3.500.7.700 1.300 1.500 1.500 2.500M9 18h6M10 22h4"/></svg></button>
+<span class="ctx" data-id="context">0%</span>
+<div class="more" data-id="chat-tools"><b>/ Commands</b><span>@</span><span>!</span></div>
+<button class="clip" data-id="attach" aria-label="Attach image or file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/></svg></button>
+<i class="pic" data-id="photo" aria-label="Attached photo"></i>
+<span class="msg" data-id="message">Which bird is that</span>
+<button class="proj" data-id="project"><span class="pn">garden-planner</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+<button class="send" data-id="send" aria-label="Start a new chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg><i class="stop"></i></button>
+<div class="menu" data-id="project-menu"><button data-p="garden-planner">garden-planner <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button><button data-p="demo">demo</button><button data-p="other">other</button></div>
+</div></main>
+<script>
+const m=document.querySelector('.scr'),go=c=>{m.classList.remove('still','open','typed','mid','sent','menuing');if(c)m.classList.add(c)},on=(q,f)=>m.querySelector(q).addEventListener('click',e=>{e.stopPropagation();f(e)}),is=c=>m.classList.contains(c);
+on('.start',()=>go('open'));on('.type',()=>is('open')&&go('typed'));on('.clip',()=>is('open')&&go('typed'));
+on('.proj',()=>{m.classList.remove('still');m.classList.toggle('menuing')});
+on('.send',()=>{if(is('typed')||is('mid'))go('sent')});on('.ttl',()=>go(''));
+m.querySelectorAll('.menu button').forEach(b=>b.addEventListener('click',()=>{m.querySelectorAll('.pn').forEach(p=>p.textContent=b.dataset.p);m.classList.remove('menuing');b.append(m.querySelector('.menu svg'))}));
+</script>

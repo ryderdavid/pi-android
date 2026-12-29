@@ -3,7 +3,9 @@ package app.pi.ui
 import app.pi.host.ExtStatus
 import app.pi.host.ExtUiState
 import app.pi.host.IDEA_STATUS_KEY
+import app.pi.i18n.tr
 import app.pi.protocol.PiImage
+import app.pi.protocol.PiResponses
 import app.pi.protocol.TranscriptItem
 import app.pi.protocol.UserMessage
 import app.pi.studio.SCRATCH_WORKSPACE
@@ -24,6 +26,8 @@ data class FreshChat(
     val sent: List<UserMessage> = emptyList(),
     /** Set when this is an existing conversation being opened, not a new chat (openspec fast-session-switch). */
     val existing: Existing? = null,
+    /** What was chosen in the start bar, shown until the session has it. */
+    val chosen: StartChoice? = null,
 ) {
     /** [rows] are the last ones the phone showed for it, empty when it has none. */
     data class Existing(val title: String?, val file: String?, val rows: List<TranscriptItem> = emptyList())
@@ -50,6 +54,7 @@ internal fun UiState.withFreshChat(): UiState {
         queueSteeringTexts = emptyList(),
         queueFollowUpTexts = emptyList(),
         meta = base.copy(
+            model = chat.chosen?.model ?: base.model, thinkingLevel = chat.chosen?.effort ?: base.thinkingLevel,
             sessionName = chat.existing?.title, sessionId = null, sessionFile = chat.existing?.file, messageCount = 0,
             compacting = false, retrying = false, retryAttempt = 0, bashRunning = false,
         ),
@@ -192,16 +197,38 @@ internal fun PiSessionViewModel.holdMessageForFreshChat(text: String, images: Li
     return true
 }
 
+/** What the owner chose for a new chat before it exists. Null is Pi's own default. */
+data class StartChoice(
+    val model: PiResponses.ModelInfo? = null,
+    val keepModel: Boolean = false,
+    val effort: String? = null,
+    val keepEffort: Boolean = false,
+    val idea: Boolean? = null,
+)
+
 /**
- * Begins a new chat by [open] and gives it [text] as its first message (openspec app-tabs D7). False when the chat on screen is not
- * a new one in [workspaceId]: then nothing was sent, and nothing went to another chat.
+ * Begins a new chat by [open] and gives it [text] and [images] as its first message, after [choice] is set in it (openspec
+ * app-tabs D7, start-bar D2). False when the chat on screen is not a new one in [workspaceId]: then nothing was sent, and
+ * nothing went to another chat.
  */
-internal fun PiSessionViewModel.startChatWith(text: String, workspaceId: String?, open: () -> Unit): Boolean {
-    if (text.isBlank()) return false
+internal fun PiSessionViewModel.startChatWith(text: String, images: List<PiImage>, choice: StartChoice, workspaceId: String?, open: () -> Unit): Boolean {
+    if (text.isBlank() && images.isEmpty()) return false
     open()
     val chat = _state.value.fresh?.takeIf { it.existing == null && (workspaceId == null || it.workspaceId == workspaceId) } ?: return false
-    if (!holdMessageForFreshChat(text, emptyList()) { send(text) }) return false
+    if (!holdMessageForFreshChat(text, images) { sendAfter(choice, text, images) }) return false
     // It has its message, so nobody has to type.
-    _state.update { if (it.fresh?.id == chat.id) it.copy(focusDraft = false) else it }
+    _state.update { s -> if (s.fresh?.id == chat.id) s.copy(focusDraft = false, fresh = s.fresh.copy(chosen = choice, idea = choice.idea ?: s.fresh.idea)) else s }
     return true
+}
+
+private fun PiSessionViewModel.sendAfter(choice: StartChoice, text: String, images: List<PiImage>) {
+    choice.idea?.let { if (it != state.value.ext.ideaMode) setIdeaMode(it) }
+    val provider = choice.model?.provider
+    if (provider == null && choice.effort == null) return send(text, images)
+    // The message goes out also when this fails; the failure is said.
+    call(tr("设置新对话", "Set up the new chat"), onSettled = { send(text, images) }) { api ->
+        if (provider != null) api.setModel(provider, choice.model.id, persist = choice.keepModel)
+        if (choice.effort != null) api.setThinkingLevel(choice.effort, choice.keepEffort)
+        applyLatestHostState()
+    }
 }
