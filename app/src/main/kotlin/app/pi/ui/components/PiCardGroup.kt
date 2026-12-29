@@ -178,6 +178,7 @@ fun PiCardGroup(
  * When [onClick] is provided and [lightweight] is false, the tile responds to press with tactile
  * micro-scale and subtle inner-corner morphing (`5dp -> 12dp`) powered by [PiMotion.press].
  * When [lightweight] is true, zero animation states are allocated for 120Hz scrolling.
+ * Content is centred vertically when [modifier] makes the tile taller than it.
  */
 @Composable
 fun PiCardGroupRow(
@@ -244,6 +245,7 @@ fun PiCardGroupRow(
                     onClick()
                 }
                 .padding(contentPadding),
+            verticalArrangement = Arrangement.Center,
             content = content,
         )
     } else {
@@ -263,6 +265,7 @@ fun PiCardGroupRow(
                     borderWidth = borderWidth,
                 )
                 .padding(contentPadding),
+            verticalArrangement = Arrangement.Center,
             content = content,
         )
     }
