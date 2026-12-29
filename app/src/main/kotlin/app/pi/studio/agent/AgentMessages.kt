@@ -56,8 +56,13 @@ import app.pi.ui.components.piClickable
 import app.pi.ui.components.piInteractiveSurface
 import app.pi.ui.components.piSurface
 import app.pi.ui.render.FoldedText
+import app.pi.ui.render.LocalFlowHandOver
 import app.pi.ui.render.PiFoldedText
 import app.pi.ui.render.PiMarkdownText
+import app.pi.ui.render.STREAMING_CURSOR
+import app.pi.ui.render.TextReveal
+import app.pi.ui.render.flowingMarkdown
+import app.pi.ui.render.rememberFlowingText
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
@@ -95,7 +100,7 @@ internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (A
             "question" -> QuestionCard(message, block, busy, onAnswer)
             "approval" -> ApprovalCard(block, busy, onAnswer)
             "note" -> NoteLine(block)
-            "session" -> SessionRow(message, block)
+            "session" -> CodingLine(message, block)
             "crew" -> CrewRow(block, onOpenCrew)
             "brief" -> BriefCard(block.text)
             else -> if (block.type == "computer" && onOpenComputer != null) ComputerCard(block, onOpenComputer) else UnsupportedRow(block, onOpenRakazo.takeIf { !onPi })
@@ -106,9 +111,13 @@ internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (A
 /** His words in bubbles, and each card between them at full width, as the main chat draws it. */
 @Composable
 internal fun AgentText(text: String, streaming: Boolean = false, /** Set when it can be read aloud. */ key: String? = null) {
-    val parts = remember(text, streaming) { AgentRules.parts(text, streaming) }
+    // It flows in as in the main chat, and the finished message goes on where the one being written was (openspec calm-streaming-text).
+    val flowing = rememberFlowingText(if (streaming) "writing" else text, text, streaming, LocalFlowHandOver.current)
+    val shown = flowing.text; val writing = flowing.writing
+    val parts = remember(shown, writing) { AgentRules.parts(shown, writing) }
+    if (parts.isEmpty() && writing) AgentBubble { PiMarkdownText(STREAMING_CURSOR, streaming = true) }
     parts.forEachIndexed { i, part ->
-        val growing = streaming && i == parts.lastIndex
+        val growing = writing && i == parts.lastIndex
         if (part.card) {
             val drawn = @Composable { Box(Modifier.fillMaxWidth().testTag("agent-card")) { PiMarkdownText(part.text, streaming = growing) } }
             // [key]: a finished message of his Pi session.
@@ -117,7 +126,12 @@ internal fun AgentText(text: String, streaming: Boolean = false, /** Set when it
         else {
             val words = @Composable {
                 Copyable(part.all, listen = key?.let { listenAction(if (i == 0) it else "$it:$i", part.all) }) {
-                    PiFoldedText(FoldedText.Part(part.text, part.full)) { words, full -> PiMarkdownText(words, streaming = growing && full == (part.full != null)) }
+                    PiFoldedText(FoldedText.Part(part.text, part.full)) { words, full ->
+                        val last = growing && full == (part.full != null)
+                        val flow = flowing.flow?.takeIf { last }
+                        PiMarkdownText(if (flow != null) flowingMarkdown(words, flow) else words, streaming = last,
+                            reveal = flow?.let { TextReveal(it, shown.trimEnd('\n').length - words.length) })
+                    }
                 }
             }
             // Under a card his words stand by themselves: a bubble there would be one frame too many.
@@ -195,6 +209,11 @@ private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock
     // Kept with the effect, so a notice never carries over to a card that changed.
     var notice by remember(block.effectId, block.state) { mutableStateOf<String?>(null) }
     val palette = PiTheme.palette
+    // Work handed over: the line below says the rest (openspec quiet-coding-handoffs).
+    if (block.state == "approved" && block.standing?.scope == "project") return Text(
+        if (block.always) tr("已在 ${block.standing.site} 中始终允许。发送“/coding ask ${block.standing.site}”即可再次询问。", "Always allowed in ${block.standing.site}. Send “/coding ask ${block.standing.site}” to be asked again.") else tr("你已同意交给编程。", "You let him hand this to Coding."),
+        Modifier.padding(horizontal = PiSpacing.pageHorizontal).testTag("agent-approval-state"), style = PiType.caption, color = palette.muted,
+    )
     Column(
         Modifier.fillMaxWidth().bubble().padding(horizontal = 14.dp, vertical = 14.dp).testTag("agent-approval:" + block.effectId),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -204,18 +223,19 @@ private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock
             val lasting = block.standing?.takeIf { it.known }?.let { standing -> when (standing.scope) {
                 "site" -> tr("始终允许此网站", "Always allow this site")
                 "tools" -> tr("始终允许这些工具", "Always allow these tools")
-                "project" -> tr("在 ${standing.site} 中始终允许", "Always allow for ${standing.site}")
+                "project" -> tr("在 ${standing.site} 中始终允许", "Always in ${standing.site}")
                 else -> tr("始终允许此工具", "Always allow this tool")
             } }
             fun give(answer: String) = onAnswer(block, answer) { notice = noticeOf(it) }
-            PiApprovalButtons(block.approveLabel.ifBlank { tr("批准", "Approve") }, block.denyLabel.ifBlank { tr("拒绝", "Refuse") }, !busy, { give("allow") }, { give("deny") }, lasting, { give("always") })
+            // For good comes first here: he is asked once for a project, and then not again.
+            if (lasting != null && block.standing?.scope == "project") PiApprovalButtons(lasting, block.denyLabel.ifBlank { tr("拒绝", "Refuse") }, !busy, { give("always") }, { give("deny") }, block.approveLabel.ifBlank { tr("仅这一次", "This time") }, { give("allow") })
+            else PiApprovalButtons(block.approveLabel.ifBlank { tr("批准", "Approve") }, block.denyLabel.ifBlank { tr("拒绝", "Refuse") }, !busy, { give("allow") }, { give("deny") }, lasting, { give("always") })
             notice?.let { Text(it, style = PiType.caption, color = palette.warning) }
         } else Text(
             when (block.state) {
                 "approved" -> if (block.always) when (block.standing?.scope) {
                     "site" -> tr("已批准，以后始终允许 ${block.standing.site}。", "Approved. ${block.standing.site} is always allowed now.")
                     "tools" -> tr("已批准，以后始终允许这些工具。", "Approved. These tools are always allowed now.")
-                    "project" -> tr("已批准，以后在 ${block.standing.site} 中始终允许。", "Approved. Sessions in ${block.standing.site} are always allowed now.")
                     else -> tr("已批准，以后始终允许此工具。", "Approved. This tool is always allowed now.")
                 } else tr("已批准", "Approved")
                 "denied" -> tr("已拒绝，未执行。", "Refused. Nothing was done.")
@@ -225,18 +245,9 @@ private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock
             Modifier.testTag("agent-approval-state"), style = PiType.chipLabel,
             color = if (block.state == "approved") palette.success else palette.muted,
         )
-        if (block.always) Text(if (block.standing?.scope == "project") tr("发送“/coding ask ${block.standing.site}”即可撤销。", "Send “/coding ask ${block.standing.site}” to be asked again.")
-            else tr("可在 Rakazo 的“设置 › Approvals”中撤销。", "Undo it in Rakazo, under Settings, Approvals."), style = PiType.caption, color = palette.muted)
+        if (block.always) Text(tr("可在 Rakazo 的“设置 › Approvals”中撤销。", "Undo it in Rakazo, under Settings, Approvals."), style = PiType.caption, color = palette.muted)
     }
 }
-
-/** A coding session he opened: a press opens it like one in Sessions (openspec assistant-fixes-himself D7). */
-@Composable
-private fun SessionRow(message: AgentMessage, block: AgentBlock) = PiSecondaryButton(
-    tr("打开会话：${block.label}", "Open session: ${block.label}"),
-    { StudioAttention.opening = ChatAttention(sessionRecordKey(block.sessionFile), AttentionKind.Done, message.at, block.label, "", block.workspaceId, block.sessionFile) },
-    Modifier.fillMaxWidth(0.88f).heightIn(min = 48.dp).testTag("agent-session"), enabled = block.sessionFile.isNotBlank(),
-)
 
 /** What he needs the owner to do on his screen, and the way there (openspec agent-live-view). */
 @Composable

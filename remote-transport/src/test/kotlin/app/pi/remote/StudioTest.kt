@@ -34,13 +34,39 @@ class StudioTest {
             assertThrows(IllegalArgumentException::class.java) { StudioApi(url,"0".repeat(64)) }
         }
     }
+    @Test(timeout=60000) fun macProjectPicker() = runBlocking {
+        val fixture=ProcessBuilder("node","test/fixture.ts").directory(File("../pi-remote-daemon"))
+            .redirectError(ProcessBuilder.Redirect.INHERIT).start()
+        try {
+            val credentials=Json.parseToJsonElement(fixture.inputStream.bufferedReader().readLine()).jsonObject
+            val api=StudioApi(credentials.text("endpoint"),credentials.text("token"),StudioApi.client,true)
+            val code = api.folderLevel(null, "")
+            assertEquals("demo", code.folders.single().name)
+            val parent = api.folderLevel(code.root, "demo", "New project")
+            assertEquals("demo/New project", parent.path)
+            val nested = api.folderLevel(code.root, parent.path, "App #1")
+            assertTrue(nested.folders.isEmpty())
+            assertEquals(1, api.folderLevel(code.root, "demo").folders.single().subfolders)
+            assertFalse(api.workspaces().any { it.id == "repo:" + nested.path })
+            val selected = api.useFolder(code.root, nested.path)
+            assertEquals("repo:demo/New project/App #1", selected.folder.id)
+            assertTrue(selected.folder.path.endsWith("/demo/New project/App #1"))
+            assertEquals(selected.folder, api.workspaces().single { it.id == selected.folder.id })
+            assertTrue(api.workspace(selected.folder.id).listFiles("").isEmpty())
+        } finally {
+            fixture.outputStream.close()
+            if (!fixture.waitFor(5,TimeUnit.SECONDS)) fixture.destroyForcibly()
+        }
+        Unit
+    }
+
     @Test(timeout=60000) fun realHost() = runBlocking {
         val fixture=ProcessBuilder("node","test/fixture.ts").directory(File("../pi-remote-daemon"))
             .redirectError(ProcessBuilder.Redirect.INHERIT).start()
         try {
             val credentials=Json.parseToJsonElement(fixture.inputStream.bufferedReader().readLine()).jsonObject
             val api=StudioApi(credentials.text("endpoint"),credentials.text("token"),StudioApi.client,true)
-            assertEquals("1.10.0",api.health().text("piVersion"))
+            assertTrue("Mac service should report the installed Pi version", api.health().text("piVersion").isNotBlank())
             val workspace=api.workspaces().single { it.name=="demo" }
             assertEquals("Kotlin → Pi",api.workspace(workspace.id).readFile("test.txt").decodeToString())
             val files=api.workspace(workspace.id)

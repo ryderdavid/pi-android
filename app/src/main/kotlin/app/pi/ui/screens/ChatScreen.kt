@@ -101,6 +101,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
@@ -134,6 +135,7 @@ import app.pi.ui.chat.argumentContextOf
 import app.pi.ui.chat.PiFileMentions
 import app.pi.ui.chat.PiSlashCommand
 import app.pi.ui.chat.TailFollow
+import app.pi.ui.chat.TailGlide
 import app.pi.ui.chat.activity.ActivityDisplayMode
 import app.pi.ui.chat.activity.ActivityGroupBlock
 import app.pi.ui.chat.activity.ActivityGroupProjector
@@ -831,6 +833,9 @@ internal fun ChatBody(
     // 触底跟随核心信号：通过长生命周期 snapshotFlow + conflate() 连续观测真实布局与流式更新。
     val latestRevision by rememberUpdatedState(state.revision)
     val latestDisplayCount by rememberUpdatedState(displayRows.size)
+    val glide = remember(listState) { TailGlide() }
+    val glideMaxPx = with(LocalDensity.current) { TailGlide.MAX_DP.dp.toPx() }
+    LaunchedEffect(glide) { glide.run() }
     LaunchedEffect(listState, sessionKey) {
         snapshotFlow {
             val info = listState.layoutInfo
@@ -882,6 +887,14 @@ internal fun ChatBody(
             if (wasFollowing && !decision.following) markSeenTail()
             val pin = decision.pin
             if (pin != null && !listState.isScrollInProgress) {
+                // By a new line the list glides; its true place is set at once (openspec calm-streaming-text).
+                glide.onPin(
+                    movedPx = if (pin.index == listState.firstVisibleItemIndex) pin.offsetPx - listState.firstVisibleItemScrollOffset else 0,
+                    maxPx = maxOf(glideMaxPx, topChromeHeightPx.toFloat()),
+                    viewportEndPx = info.viewportEndOffset,
+                    bottomPaddingPx = info.afterContentPadding,
+                    totalItems = info.totalItemsCount,
+                )
                 listState.requestScrollToItem(pin.index, pin.offsetPx)
                 // 在触发滚动请求之后让出一帧，确保 Compose 完成真实测量与输入事件派发，
                 // 既保持触底零滞后，又从结构上彻底杜绝同帧自激死循环与 ANR。
@@ -893,6 +906,7 @@ internal fun ChatBody(
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }.collect { inProgress ->
             scrolling = inProgress
+            if (inProgress) glide.stop()
             if (inProgress && following) markSeenTail()
         }
     }
@@ -1588,7 +1602,8 @@ internal fun ChatBody(
                     .onSizeChanged { listViewportHeightPx = it.height }
                     .onGloballyPositioned { coords ->
                         listTopInWindowRef[0] = coords.positionInWindow().y
-                    },
+                    }
+                    .graphicsLayer { translationY = glide.offsetPx },
                 contentPadding = PaddingValues(
                     start = 0.dp,
                     end = 0.dp,
@@ -1941,6 +1956,9 @@ internal fun ChatBody(
                     studio = with(app.pi.studio.chat.StudioContinueEntry) { session.paired() },
                     sessionKeys = stableSessionKeys,
                 )
+                // The assistant's connection to this chat (openspec quiet-coding-handoffs D5).
+                if (!searchOpen) app.pi.studio.agent.AssistantLinkLine(state.meta.sessionFile?.let { app.pi.studio.library.sessionRecordKey(it) }.takeIf { state.fresh == null },
+                    Modifier.padding(horizontal = PiSpacing.pageHorizontal, vertical = PiSpacing.small))
 
                 androidx.compose.animation.AnimatedVisibility(
                     visible = searchOpen,

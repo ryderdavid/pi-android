@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "title": "New project · Browse Mac subfolders",
+  "brief": "Start something new in → New project… on the Fold cover. Recreate the existing Device Folder sheet with Mac paths, in the owner's Solarized theme. A row always opens the child; a breadcrumb goes back. Only Use Folder selects the current directory. New Folder creates and opens a child here. A local sample tree illustrates multiple levels and a preserved draft without touching the Mac.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/screens/WorkspaceExternalPicker.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/WorkspaceChrome.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/MacProjectPicker.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/StartBar.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/SessionsScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/settings/PiSettingsStyle.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiSheetChrome.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiSheet.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiControls.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiDialog.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiIcons.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiType.kt",
+    "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt",
+    "design/boards/changes-tab/b/theme.css",
+    "design/boards/new-chat-project/draft/theme.css"
+  ],
+  "directions": [
+    {
+      "id": "workspace",
+      "name": "Device Folder, on the Mac",
+      "idea": "Keep the same sheet, folder rows, path and New Folder dialog. Tap to explore, then use the folder you’re in."
+    }
+  ],
+  "screens": [
+    {
+      "id": "nested",
+      "title": "Three levels in · app/src",
+      "device": "fold-cover"
+    },
+    {
+      "id": "code",
+      "title": "Start in the Mac’s Code folder",
+      "device": "fold-cover"
+    },
+    {
+      "id": "create",
+      "title": "New Folder inside app/src",
+      "device": "fold-cover"
+    },
+    {
+      "id": "empty",
+      "title": "Inside the new folder · demo",
+      "device": "fold-cover"
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "padding",
+      "label": "Row padding",
+      "var": "--row-y",
+      "min": 8,
+      "max": 14,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "title",
+      "label": "Folder name size",
+      "var": "--folder-size",
+      "min": 14,
+      "max": 18,
+      "step": 1,
+      "unit": "px"
+    }
+  ]
+}

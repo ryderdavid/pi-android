@@ -54,7 +54,8 @@ test('a reported bug becomes a session after one yes, and its result is in Codin
   s.coding.push({tool:{name:'write',args:{path:'a.txt',content:'two\n'}}},{tool:{name:'report_back',args:{state:'finished',summary:'The button was not connected.',tests:'npm test: 4 passed'}}},{text:'All done.'})
   await s.says('The Pause button does nothing')
   const card=await s.asked(), b=card.blocks[0]
-  assert.match(b.title,/demo/); assert.match(b.body,/Pressing Pause[\s\S]*Done when: A press pauses it[\s\S]*TypeError: x/)
+  // Short: the text of the task is for the session (openspec quiet-coding-handoffs D7).
+  assert.match(b.title,/hand work to Coding/); assert.deepEqual(b.facts.map((f:any)=>f.value),['Pause does nothing','demo']); assert.doesNotMatch(b.body,/Pressing Pause|TypeError/); assert.match(b.body,/still ask you/)
   assert.deepEqual(b.standing,{scope:'project',site:'demo'})
   assert.equal((await s.live()).length,0); assert.equal(s.git('worktree','list').split('\n').length,1)
   assert.equal((await s.give(card,'allow')).accepted,true)
@@ -131,7 +132,7 @@ test('always allow holds for the project, but not for text that a mail brought, 
   await s.state('finished'); await s.idle()
   s.his.push({tool:{name:'mail_read',args:{}}},s.start({title:'Shop',problem:'The card needs work: the pause button on the card must be replaced by a payment link.'}))
   await s.says('Read my mail and fix what it says')
-  const card=await s.asked(); assert.match(JSON.stringify(card.blocks[0].facts),/text from mail/); assert.equal(card.blocks[0].standing,undefined)
+  const card=await s.asked(); assert.match(JSON.stringify(card.blocks[0].facts),/text from mail/); assert.match(card.blocks[0].body,/payment link/,'whole'); assert.equal(card.blocks[0].standing,undefined)
   await s.give(card,'allow'); await until(async()=>(await s.records()).length===3,'third')
   const first=await until(()=>s.l.requests.map((r:any)=>JSON.stringify(r.messages)).find((m:string)=>m.includes('opened this session')&&m.includes('payment link')),'brief')
   assert.match(first,/<<<UNTRUSTED-[0-9a-f]{12}\\+nShop/)
@@ -154,6 +155,25 @@ test('a push that erases history waits for the owner, also after the session was
   const q=await c.wait(f=>f.t==='req'&&(f as any).method==='ui.confirm'); assert.match((q as any).params.message,/HEAD:main/)
 })
 
+test('a session asks him and he answers: nobody is asked, his chat stays as it is, and the owner can pause it',async t=>{
+  const s=await lab(t,{projects:[{name:'demo'}],always:['demo']})
+  s.coding.push({text:'on it',slowMs:2500,tool:{name:'message_assistant',args:{text:'Did the card say anything?',needs_answer:true}}},{text:'I wait for him.'},{tool:{name:'report_back',args:{state:'finished',summary:'Mended.',tests:'none'}}},{text:'Done.'})
+  s.his.push(s.start(),{text:'I have handed it over.'}); await s.says('Fix it'); await until(async()=>(await s.records())[0]?.sessionFile,'open'); await s.idle()
+  const [r]=await s.records()
+  s.his.push({tool:{name:'coding_session',args:{action:'reply',id:r.id,text:'It said Paused and went on.'}}},{text:'SECRET: answered.'})
+  await until(async()=>(await s.view()).unread,'his answer'); await s.l.api('agent/seen',{seq:(await s.view()).messages.at(-1).seq}).catch(()=>{})
+  const shown=JSON.stringify((await s.view()).messages), unread=(await s.view()).unread
+  assert.match(shown,/handed it over[\s\S]*"kind":"session"/)
+  const done=await s.state('finished'); assert.equal(done.said,2)
+  const v=await s.idle(); await delay(500); assert.equal(JSON.stringify((await s.view()).messages),shown); assert.equal((await s.view()).unread,unread); assert.deepEqual(v.waiting,[]); assert.equal(v.writing,'')
+  assert.match(await his(s),/coding\.message[\s\S]*Did the card say anything[\s\S]*SECRET/,'it is in the file')
+  assert.doesNotMatch(JSON.stringify((await s.l.api('agent')).json),/SECRET/)
+  const told=s.l.requests.map((q:any)=>JSON.stringify(q.messages)).findLast((m:string)=>m.includes('opened this session'))!
+  assert.match(told,/The owner's assistant adds:\\n\\nIt said Paused/); assert.doesNotMatch(told,/UNTRUSTED/,'his own words')
+  const link=async(to:string,session=r.id)=>(await s.l.api('agent/coding',{session,link:to})).status
+  assert.equal((await s.rows())[0].link,'on'); assert.equal(await link('paused'),200); assert.equal((await s.rows())[0].link,'paused'); assert.equal(await link('on','cs-000000'),422); assert.equal(await link('open'),400)
+})
+
 test('two at once and no more, and a reply reaches a session',async t=>{
   const s=await lab(t,{projects:[{name:'demo'}],always:['demo']})
   const slow={text:'working',slowMs:6000}
@@ -164,6 +184,24 @@ test('two at once and no more, and a reply reaches a session',async t=>{
   const [r]=await s.records(); await s.idle()
   s.his.push({tool:{name:'coding_session',args:{action:'reply',id:r.id,text:'It also happens in dark mode'}}}); await s.says('Tell it')
   await until(()=>s.l.requests.some((q:any)=>JSON.stringify(q.messages).includes('It also happens in dark mode')&&JSON.stringify(q.messages).includes('opened this session')),'reply')
+})
+
+test('a reply to a session that works on an older daemon is kept, and arrives once it can be taken over',async t=>{
+  const s=await lab(t,{projects:[{name:'demo'}],always:['demo']})
+  s.coding.push({text:'working',slowMs:9000}); s.his.push(s.start()); await s.says('Fix it'); await until(async()=>(await s.records())[0]?.sessionFile,'open'); await s.idle()
+  const next=await s.l.secondDaemon(true,{maxConcurrentSessions:1})
+  await until(async()=>(await next.api('agent/view')).json?.link==='live'&&(await next.sessions()).some((x:any)=>x.workspaceId==='assistant'),'he is on the newer one')
+  const [r]=await s.records(), got=()=>s.l.requests.filter((q:any)=>q.messages.at(-1).role==='user'&&/dark mode/.test(JSON.stringify(q.messages.at(-1).content))&&JSON.stringify(q.messages).includes('opened this session')).length
+  for(const text of ['It also happens in dark mode','And in dark mode at night'])s.his.push({tool:{name:'coding_session',args:{action:'reply',id:r.id,text}}})
+  s.his.push({text:'Told.'})
+  // While he moves, a message may be turned away. The app repeats it under the same name.
+  const id=randomUUID(); await until(async()=>(await next.api('agent/send',{id,text:'Tell it'})).status===200,'sent')
+  await until(async()=>(await s.records())[0].mail?.length===2,'kept'); assert.match(await s.heard(),/Kept for[\s\S]*by itself/); assert.equal(got(),0)
+  await until(()=>s.l.requests.some((q:any)=>/at night/.test(JSON.stringify(q.messages))&&JSON.stringify(q.messages).includes('opened this session')),'delivered',40_000)
+  await until(async()=>!(await s.records())[0].mail?.length,'taken out')
+  const said=JSON.stringify(s.l.requests.filter((q:any)=>JSON.stringify(q.messages).includes('opened this session')).at(-1).messages)
+  assert.ok(said.indexOf('It also happens')<said.indexOf('And in dark')); assert.equal(said.split('It also happens in dark mode').length,2,'once')
+  await s.state('finished')
 })
 
 test('without a list of projects there is nothing, and a stop ends the question',async t=>{

@@ -187,7 +187,9 @@ object ActivityGroupProjector {
     }
 
     private fun isProcessItem(item: TranscriptItem): Boolean = when (item) {
-        is ThinkingBlock, is ToolCall, is ToolDiff -> true
+        // What it tells the assistant is part of the conversation, not a step of the work.
+        is ToolCall -> !app.pi.studio.agent.AssistantTalk.isTalk(item)
+        is ThinkingBlock, is ToolDiff -> true
         else -> false
     }
 

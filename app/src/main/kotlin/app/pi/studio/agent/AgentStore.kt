@@ -155,7 +155,7 @@ internal object AgentStore {
                 writing = next.writing
                 view = next
                 crew = next.crew ?: AgentCrew()
-                keep(AgentRules.unsent(outbox, history.messages, next.over))
+                keep(AgentRules.unsent(AgentRules.placed(outbox, history.messages), history.messages, next.over))
                 flush()
             }
             "crew" -> runCatching { AgentJson.decodeFromJsonElement<AgentCrew>(frame) }.getOrNull()?.let { crew = it }
@@ -231,6 +231,12 @@ internal object AgentStore {
                 (found["place"] as? JsonObject)?.let { AgentJson.decodeFromJsonElement<StudioPlace>(it) }
             })
         }
+    }
+
+    /** The owner's hold on what he and a coding session say to each other. The list in Coding brings how it stands then. */
+    fun connectCoding(session: String, to: String, onResult: (Boolean) -> Unit) {
+        val link = api; val him = whom
+        scope.launch { onResult(runCatching { withContext(Dispatchers.IO) { (link ?: throw java.io.IOException("no Mac")).agentCoding(session, to, him) } }.isSuccess) }
     }
 
     /** The owner has seen everything the Mac knows of. Cards that wait keep waiting. */

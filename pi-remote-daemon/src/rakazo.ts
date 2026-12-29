@@ -49,7 +49,7 @@ export type AgentBlock=
   |{kind:'receipt',card:CardAnswer}
   |{kind:'question',runId:string,text:string,detail?:string,options:{id:string,label:string}[],state:CardState,answer?:string}
   /** A coding session he opened (openspec assistant-fixes-himself D7). */
-  |{kind:'session',label:string,workspaceId:string,sessionFile:string}
+  |{kind:'session',/** How it stands comes with the attention list, by this. */ id:string,label:string,workspaceId:string,sessionFile:string}
   /** Work that a specialist has (openspec assistant-crew). [report]: what follows came from there. */
   |{kind:'crew',id:string,who:string,label:string,state:string,report?:true,
      /** It came back to him, and he goes on with it himself: what it says is in the side conversation. */

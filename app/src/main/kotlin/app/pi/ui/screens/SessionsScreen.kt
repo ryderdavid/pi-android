@@ -405,7 +405,7 @@ fun SessionsScreen(
     val viewMode = ArchivedSessionsStore.drawerViewMode
     val recentRows = remember(activeVisibleGroups) { flattenRecentSessions(activeVisibleGroups) }
     // Another project than the filter's, chosen in the entry field for the next chat.
-    var startIn by remember { mutableStateOf<String?>(null) }
+    var startIn by remember(studio?.api?.host) { mutableStateOf<SessionGroup?>(null) }
     LaunchedEffect(chosenProject) { startIn = null }
     // Chats that need the owner (openspec chat-attention), with the drawer's own row where it has one.
     // A pinned chat shows what it needs in the Pinned card instead (openspec sessions-drawer-pinned-card D3).
@@ -570,8 +570,13 @@ fun SessionsScreen(
             )
         } else PiTopBar(
             floating = true,
-            // As a page it can only go back from what is open in it.
-            onBack = if (page && view == SessionsView.List) null else ({ if (view == SessionsView.Tree && page) viewIndex = SessionsView.List.ordinal else if (view != SessionsView.Changes || !changes.back()) { if (page) viewIndex = SessionsView.List.ordinal else onBack() } }),
+            // As a page it can only go back from what is open in it: Sessions and Changes are two sides of one toggle.
+            onBack = when {
+                view == SessionsView.Changes && (changes.selected != null || changes.search) -> ({ changes.back(); Unit })
+                !page -> onBack
+                view == SessionsView.Tree -> ({ viewIndex = SessionsView.List.ordinal })
+                else -> null
+            },
             scrolled = when (view) { SessionsView.Changes -> changes.scroll.canScrollBackward; SessionsView.List -> listScrolled; SessionsView.Tree -> treeScrolled },
             titleContent = {
                 PiSeg(
@@ -589,10 +594,9 @@ fun SessionsScreen(
                 )
             },
             actions = {
-                if (view == SessionsView.Changes) PiTopBarIcon(
-                    onClick = { changes.selected = null; changes.document = null; changes.search = !changes.search; if (!changes.search) changes.choose(changes.filter.copy(query = "")) },
-                    contentDescription = tr("搜索变更", "Search changes"), icon = PiIcons.Search, highlighted = changes.search,
-                ) else if (view == SessionsView.Tree) Box {
+                if (view == SessionsView.Changes) RoundButton(PiIcons.Search, tr("搜索变更", "Search changes"), tag = "changes-search", lit = changes.search) {
+                    changes.selected = null; changes.document = null; changes.search = !changes.search; if (!changes.search) changes.choose(changes.filter.copy(query = ""))
+                } else if (view == SessionsView.Tree) Box {
                     PiTopBarIcon(
                         onClick = { menuOpen = true },
                         contentDescription = tr("更多", "More"),
@@ -653,11 +657,12 @@ fun SessionsScreen(
         if (view == SessionsView.Changes && studio != null && changes.selected == null) ChangesFilters(changes)
     }, dock = if (!entry) null else ({
             // Also where there is no chat yet, such as in Scratch.
-            val places = remember(allGroups) { (projects + allGroups).distinctBy(::projectKeyOf) }.filter { newSessionAction(it) != null }
+            val places = remember(allGroups, startIn, studioIndex) { startPlaces(projects, allGroups, startIn, studioIndex) }.filter { newSessionAction(it) != null }
             // Without the Mac nobody knows its projects. What is written stays in the field.
-            val target = if (waiting) null else places.firstOrNull { projectKeyOf(it) == (startIn ?: chosenProject) } ?: places.firstOrNull { it.current } ?: places.firstOrNull()
+            val target = if (waiting) null else startPlace(places, startIn, chosenProject)
             StartBar(
-                session = session, project = target, projects = places, onProject = { startIn = projectKeyOf(it) },
+                session = session, project = target, projects = places, mac = studio?.api,
+                onProject = { startIn = it.copy(rows = emptyList()) },
                 onSend = { words, pictures, choice ->
                     val go = target?.let(::newSessionAction)
                     (go != null && session.startChatWith(words, pictures, choice, target.workspaceId, go)).also { if (it) startIn = null }

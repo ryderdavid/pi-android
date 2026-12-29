@@ -34,6 +34,8 @@ internal val AgentJson = Json { ignoreUnknownKeys = true; coerceInputValues = tr
     val title: String = "", val project: String = "", val branch: String = "",
     /** Its chat, by its record key. */
     val chat: String = "",
+    /** Its connection to the assistant: on, paused, off or limit; empty with an older Mac. [said]: how many messages went over it (openspec quiet-coding-handoffs D5). */
+    val link: String = "", val said: Int = 0,
 )
 
 /** One part of a message. Which fields are set depends on [kind]. */
@@ -199,6 +201,8 @@ internal data class AgentOutgoing(
     val answers: String? = null,
     /** What goes with it. It is on the Mac already. */
     val files: List<AgentFile> = emptyList(),
+    /** Where the conversation showed it before the Mac has answered for it (openspec show-sent-message-once). It may still be turned down. */
+    val place: Long? = null,
 )
 
 /** One attached file. [id] is the Mac's name for it. */

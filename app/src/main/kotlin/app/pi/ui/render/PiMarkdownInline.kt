@@ -451,6 +451,18 @@ internal fun PiInlineMarkdownText(
             map
         }
 
+    // The end of a reply that is being written: its letters come in one after the other.
+    val reveal = LocalTextReveal.current
+    val places = remember(annotated, reveal) {
+        if (reveal == null || reveal.from + node.endOffset < reveal.flow.pace.lit) null
+        else placesInSource(annotated, rawSlice).also { p -> for (i in p.indices) p[i] += reveal.from + node.startOffset }
+    }
+    var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val shownModifier = if (places == null || reveal == null) modifier else {
+        val caretHeight = with(LocalDensity.current) { (bodyFontSizeSp * 0.87f).sp.toPx() }
+        modifier.revealed(reveal.flow, places, palette.accent, caretHeight) { textLayout }
+    }
+
     if (codePillRanges.isEmpty() && linkUnderlineRanges.isEmpty()) {
         BasicText(
             text = annotated,
@@ -458,10 +470,10 @@ internal fun PiInlineMarkdownText(
             inlineContent = inlineContent,
             maxLines = maxLines,
             overflow = overflow,
-            modifier = modifier,
+            onTextLayout = if (places == null) null else { { textLayout = it } },
+            modifier = shownModifier,
         )
     } else {
-        var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
         val pillBg = colors.inlineCodeBackground
         val codeBorder = palette.borderMuted.copy(alpha = if (colors.darkTheme) 0.34f else 0.45f)
         val kbdBorder = palette.borderMuted.copy(alpha = if (colors.darkTheme) 0.72f else 0.78f)
@@ -475,7 +487,7 @@ internal fun PiInlineMarkdownText(
             maxLines = maxLines,
             overflow = overflow,
             onTextLayout = { textLayout = it },
-            modifier = modifier.drawBehind {
+            modifier = shownModifier.drawBehind {
                 val layout = textLayout ?: return@drawBehind
                 val textLen = layout.layoutInput.text.length
 

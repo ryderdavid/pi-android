@@ -216,6 +216,9 @@ const WORK: Record<string, { title: string, problem: string, answer: string, rep
     report: { state: 'needs_owner', owner: { name: 'Shelf covers', text: 'Two ways to show books without a cover. Pick the one you like.', needs: 'drawings', board: 'design/boards/shelf' } } },
   release: { title: 'Night mode for reading', problem: 'White pages are too bright in a dark room.', answer: 'It is ready.\n\n```pi-ui\n{"type":"choice","title":"Install it on your phone?","options":[{"label":"Yes"},{"label":"No"}]}\n```',
     report: { state: 'needs_owner', owner: { name: 'Night reading', text: 'Install build 12 on your phone? The app restarts once.', needs: 'approval', untested: 'Reading for more than an hour', left: 'The checklist of build 11' } } },
+  // It asks him first (openspec quiet-coding-handoffs).
+  puzzle: { title: 'Reading stops in the dark', problem: 'Reading aloud stops when the screen goes dark.', answer: 'Reading goes on when the screen is dark.',
+    report: { state: 'finished', owner: { name: 'Reading in the dark', text: 'Reading goes on when the screen is dark.' } } },
   trial: { title: 'Read pages aloud', problem: 'There is no way to listen to a page.', answer: signOff() + '\n\n' + Array.from({ length: 30 }, (_, i) => `Note ${i + 1} about reading aloud, which stands below the checklist.`).join('\n\n'),
     report: { state: 'finished', owner: { name: 'Reading aloud', text: 'Books can be read aloud now.', needs: 'try', try: 'Open any book and hold the page. It starts to read from there.' } } },
 }
@@ -231,11 +234,14 @@ function himself(messages: any[]): { call?: { name: string, arguments: string },
   const task = messages.map(m => m.role === 'user' ? text(m) : '').find(t => t.includes("owner's assistant opened this session"))
   if (task) {
     const kind = Object.keys(WORK).find(k => task.includes(WORK[k].title)) ?? 'mend', { report, answer } = WORK[kind], board = 'design/boards/shelf'
+    if (kind === 'puzzle' && !said.includes("assistant adds:")) return !tools.length ? { answer: '', call: call('write', { path: 'src/Reader.kt', content: '// Reads\n' }) }
+      : tools.length === 1 ? { answer: '', call: call('message_assistant', { text: 'Did it stop at once, or after the sentence ended?', needs_answer: true }) } : { answer: "The reader stops at the end of a sentence. I'm asking your assistant what you saw." }
     return [
       kind === 'drawings' && process.env.LAB_BOARD ? { answer: '', call: call('bash', { command: `mkdir -p design/boards && cp -R '${process.env.LAB_BOARD}' ${board}` }) } : { answer: '', call: call('write', { path: 'src/Bookmarks.kt', content: '// Sorted by place\n' }) },
       { answer: '', call: call('report_back', { summary: 'Bookmarks were sorted by date after a sync. They keep their order now.', tests: '12 unit tests passed', ...report }) }][tools.length] ?? { answer }
   }
   const place = [...messages.filter(m => m.role === 'tool').map(text).join('\n').matchAll(/\[session (cs-[0-9a-f]+)\]/g)].at(-1)?.[1]
+  if (said.includes('] "') && said.includes('asks you')) return tools.length ? { answer: 'HIDDEN: answered.' } : { answer: '', call: call('coding_session', { action: 'reply', id: /cs-[0-9a-f]+/.exec(said)![0], text: 'After the sentence. He said it happens each time the screen goes dark.' }) }
   if (said.includes('button')) return { answer: `It waits for you.\n\n${lead(place ?? 'cs-000000')}` }
   const wanted = Object.keys(WORK).findLast(k => said.includes(k))
   if (wanted) return tools.length ? { answer: text(tools[0]).startsWith('Opened') ? 'I handed it over.' : text(tools[0]) }

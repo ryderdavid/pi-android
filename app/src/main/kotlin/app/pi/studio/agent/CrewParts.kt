@@ -1,6 +1,7 @@
 package app.pi.studio.agent
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -133,6 +135,46 @@ internal fun CrewRow(block: AgentBlock, onOpen: (String) -> Unit) {
                         color = if (state == "running") palette.accent else palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (!block.report) CrewMark(state)
+        }
+    }
+}
+
+/**
+ * A coding session he opened, under his message: a delegation like any other (openspec quiet-coding-handoffs D1). How it
+ * stands comes from the list in Coding, so an old line is never wrong. One that is not listed any more has no mark.
+ */
+@Composable
+internal fun CodingLine(message: AgentMessage, block: AgentBlock) {
+    val row = StudioCoding.rows.firstOrNull { it.id == block.id && block.id.isNotEmpty() }
+    val title = row?.name?.ifBlank { null } ?: block.label
+    val coding = tr("编程", "Coding")
+    val working = row?.status == "working"
+    val words = when {
+        row == null -> coding
+        working -> "$coding · " + tr("进行中", "Working")
+        else -> coding
+    }
+    val state = when { row == null || working -> "running"; row.status == "stopped" -> if (row.waits) "failed" else "stopped"; row.waits -> "needs_owner"; else -> "finished" }
+    val palette = PiTheme.palette
+    Row(Modifier.fillMaxWidth().padding(start = PiSpacing.pageHorizontal), verticalAlignment = Alignment.Top) {
+        AgentElbow(Modifier.size(12.dp, 28.dp))
+        Row(
+            Modifier.weight(1f, fill = false).clip(PiShapes.cardInner)
+                .piClickable(enabled = block.sessionFile.isNotBlank(), role = Role.Button, haptic = PiHaptic.Click, onClickLabel = tr("打开会话", "Open the session")) {
+                    StudioPlaces.show(StudioPlace(StudioPlaces.SESSION, title, block.workspaceId, block.sessionFile))
+                }
+                .heightIn(min = PiSpacing.tapTarget).padding(start = PiSpacing.small, end = PiSpacing.inner, top = 3.dp, bottom = 3.dp)
+                .testTag("agent-session").clearAndSetSemantics { contentDescription = "$title, $words" + if (row != null && !working) ", " + crewWords(state, null) else "" },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
+        ) {
+            Box(Modifier.size(PLACE_WIDTH).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                Icon(PiIcons.Pi, null, Modifier.size(22.dp), tint = palette.accent)
+            }
+            Column(Modifier.weight(1f, fill = false)) {
+                Text(title, style = PiType.rowTitle, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(words, Modifier.testTag("coding-line-state"), style = PiType.caption, color = if (working) palette.accent else palette.muted, maxLines = 1)
+            }
+            if (row != null && !working) CrewMark(state)
         }
     }
 }

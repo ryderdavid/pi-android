@@ -2,7 +2,7 @@
 //
 // A question belongs to a live process and stays in memory. What a finished turn left behind goes to one
 // JSON file in the agent directory, which an older daemon still draining sessions may write as well.
-import { QuietRun, startsRoutine } from './quiet-run.ts'
+import { type QuietRun, quietRun } from './quiet-run.ts'
 import { randomUUID } from 'node:crypto'
 import { createReadStream, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -134,8 +134,7 @@ export class AttentionTracker {
     }
     if(this.quietly&&data?.type==='message_end'&&data.message){
       const m=data.message
-      if(startsRoutine(m))this.routine=new QuietRun()
-      else if(m.role==='user'||m.role==='custom')this.routine=null
+      if(m.role==='user'||m.role==='custom')this.routine=quietRun(m)
       else this.routine?.take(m)
       this.begun?.(!!this.routine)
     }

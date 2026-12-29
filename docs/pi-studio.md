@@ -585,3 +585,19 @@ Released 2026-12-28: build 126 (0.4.3-studio.104, tag `studio-126`) is on the Fo
 Released 2026-12-28, Mac only: `com.pi.remote-daemon.roll102` on 4252 runs `releases/5b1295666f44` (backup `config.before102.json`). An answer from Changes now also reaches a chat on an older daemon. The phone stays on build 126. To go back: that config backup with roll101.
 
 Released 2026-12-28, Mac only: `com.pi.remote-daemon.roll103` on 4253 runs `releases/cc5a67caa159` (backup `config.before103.json`), main at that commit. A signed-off chat archives itself (openspec `archive-after-sign-off`); checked with the released code and the real packages in a sandbox. roll100 and roll101 are retired. To go back: that config backup with roll102.
+
+## Coding sessions of the assistant
+
+They stand in a card on top of the list in Coding, and nothing about them goes into the assistant's chat (openspec `coding-updates-in-coding`). The rows come as `coding` with the attention list. A session that waits notifies as its own chat; finished ones are quiet. The assistant reads the latest full report with `coding_session status`. To try it, run `LAB_ASSISTANT=1 LAB_PACKAGES=<pi-studio-extensions>/packages LAB_BOARD=<a rendered board> node pi-remote-daemon/scripts/idea-lab.ts 4199`, `adb reverse` 4199, pair with `repo:reader` through `StudioPairingTest`, and run `AssistantSessionLiveTest` with `-e wholeApp yes`.
+
+Released 2026-12-29: build 132 (0.4.3-studio.110, tag `studio-132`) is on the Fold8 over build 131 with its data kept, and `com.pi.remote-daemon.roll106` on 4256 runs `releases/b54df10f88eb` (backup `config.before106.json`). Both are main at that commit. roll104 is retired. To go back: build 131, and that config backup with roll105.
+
+Released 2026-12-29, Mac only: `com.pi.remote-daemon.roll107` on 4257 runs `releases/f5e6de21a3e1` (backup `config.before107.json`), main at that commit, and the assistant uses packages `b110130c7e71` (before: `ab25865e6b35`). A full daemon makes room for the chats of the older one, and replies of the assistant wait until a session can take them (openspec `reach-chats-on-older-daemons`). The phone stays on build 132. To go back: that config backup with roll106, and `node tools/assistant.ts use ab25865e6b35` in `pi-studio-extensions`.
+
+Released 2026-12-29: build 133 (0.4.3-studio.111, tag `studio-133`) is on the Fold8 over build 132 with its data kept, and `com.pi.remote-daemon.roll108` on 4258 runs `releases/61211f9596f5` (backup `config.before108.json`). Both are main at that commit. A coding session is one line in the assistant's chat, the two talk by themselves, and the coding chat shows it with Pause (openspec `quiet-coding-handoffs`). The guard no longer asks about the Galaxy A35. roll105 and roll106 are retired. To try it, run the lab as above, say "puzzle", and run `AssistantTalkLiveTest` with `-e wholeApp yes`. To go back: build 132, and that config backup with roll107.
+
+Released 2026-12-29, app only: build 136 (0.4.3-studio.114, tag `studio-136`) is on the Fold8 over build 135 with its data kept. Names are centred in the folder picker (openspec `centre-card-group-rows`), and a sent message shows once in the assistant's chat (openspec `show-sent-message-once`). To go back: build 135.
+
+Released 2026-12-29, app only: build 137 (0.4.3-studio.115, tag `studio-137`) is on the Fold8 over build 136 with its data kept. A reply in the main chat flows in letter by letter at a calm pace (openspec `calm-streaming-text`). To go back: build 136.
+
+Released 2026-12-29, app only: build 138 (0.4.3-studio.116, tag `studio-138`) is on the Fold8 over build 137 with its data kept. The calm streaming text now also covers the assistant’s chat, his team’s and the side chat. To go back: build 137.

@@ -15,6 +15,7 @@ import app.pi.i18n.tr
 import app.pi.remote.Workspace
 import app.pi.ui.theme.PiTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,5 +53,20 @@ class DraftProjectTest {
         rule.onNodeWithText("pi-studio-extensions").assertIsDisplayed()
         rule.onNodeWithText(add).assertDoesNotExist()
         rule.runOnIdle { assertEquals(1, loads) }
+    }
+
+    @Test fun namesAreInTheMiddleOfTheirRows() {
+        rule.setContent {
+            PiTheme {
+                DraftProjectSheet("repo:pi-android", listOf("repo:pi-android", "repo:reader", "repo:notes"),
+                    load = { emptyList() }, onSelect = {}, onDismiss = {})
+            }
+        }
+        for (name in listOf("pi-android", "reader", "notes", tr("添加文件夹", "Add folder"))) {
+            val row = rule.onNodeWithText(name).fetchSemanticsNode().boundsInRoot
+            val text = rule.onNodeWithText(name, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertTrue("$name: the row is the merged node", row.height > text.height)
+            assertEquals(name, row.center.y, text.center.y, 1.5f)
+        }
     }
 }

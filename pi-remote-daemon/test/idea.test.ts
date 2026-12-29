@@ -151,7 +151,7 @@ test('project names and pi-chat detection', async t => {
   const s = await studio(t)
   assert.deepEqual(projectNames(s.code, s.scratch), ['demo', 'Notes', 'other'])
   assert.deepEqual(projectNames(s.code, join(s.code, 'demo')), ['Notes', 'other'])
-  assert.deepEqual(projectNames(undefined), [])
+  assert.deepEqual(projectNames(''), [])
   assert.deepEqual(installedPiChat(s.agentDir), [])
   await writeFile(join(s.agentDir, 'settings.json'), JSON.stringify({ packages: ['npm:pi-chat@0.1.0', 'npm:other'] }))
   assert.deepEqual(installedPiChat(s.agentDir), ['npm:pi-chat@0.1.0'])

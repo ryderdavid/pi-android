@@ -57,6 +57,23 @@ class AgentRulesTest {
         assertEquals(listOf(waiting), AgentRules.unsent(listOf(waiting, sent), (20..24).map(::said)))
     }
 
+    @Test fun `a message that the Mac shows before it has answered is drawn once`() {
+        val before = (5..8).map(::said); val hi = AgentOutgoing("a1b2", "hi", 1); val next = AgentOutgoing("c3d4", "hi", 2)
+        val wait = AgentMessage("wait:daemon:pi-studio-a1b2", 9.0, "user")
+        assertEquals(listOf(hi, next), AgentRules.drawn(AgentRules.placed(listOf(hi, next), before), before))
+        // The same words again are another message, and still on their way.
+        val out = AgentRules.placed(listOf(hi, next), before + wait)
+        assertEquals(listOf(next), AgentRules.drawn(out, before + wait))
+        // It is kept until the Mac has answered, also when its line has become an entry of the conversation.
+        val entry = before + said(9, mine = true)
+        assertEquals(listOf("a1b2", "c3d4"), AgentRules.unsent(AgentRules.placed(out, entry), entry).map { it.id })
+        assertEquals(listOf(next), AgentRules.drawn(AgentRules.placed(out, entry), entry))
+        assertEquals(listOf(next), AgentRules.unsent(out.map { if (it.id == "a1b2") it.copy(seq = 9) else it }, entry))
+        // Turned down after all: the owner sees it again, as not sent.
+        val refused = out.map { if (it.id == "a1b2") it.copy(refused = true) else it }
+        assertEquals(refused, AgentRules.drawn(refused, before + said(9)))
+    }
+
     @Test fun `an old card that waits is still offered`() {
         val old = said(1, false, AgentBlock(kind = "approval", state = "pending")); val v = view((5..8).map(::said)).copy(waiting = listOf(old))
         assertEquals(listOf(old), AgentRules.stray(v, v.messages))

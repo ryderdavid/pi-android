@@ -15,7 +15,7 @@ import { clearAttention, readAttention } from './attention.ts'
 import { ASSISTANT, GAVE_UP, contentText, isCommand, within, load, save, type Resident } from './assistant.ts'
 import type { AssistantScreen } from './assistant-screen.ts'
 import type { Session } from './session.ts'
-import { QuietRun, startsRoutine } from './quiet-run.ts'
+import { QuietRun, quietRun } from './quiet-run.ts'
 import { AWAY, DRAW_MS, readSurface, type Drawn } from './element-draw.ts'
 import { BRIEF, HINT, REPORT } from './crew-roster.ts'
 import type { CrewMember, CrewThread } from './crew.ts'
@@ -42,8 +42,6 @@ const urlsIn=(text:string)=>[...text.matchAll(/https:\/\/[^\s"'<>`\\]+/g)].map(m
  */
 const pictured=(m:any)=>m?.role==='toolResult'&&m.toolName==='space'?urlsIn(contentText(m.content)):[]
 
-/** The message about a coding session, as earlier daemons wrote it. The first line is for him, the rest for the owner. */
-export const CODING='coding.result'
 type SessionRow=Extract<AgentBlock,{kind:'session'}>
 /** The row that opens the session a text names, if the daemon knows it. */
 export type CodingRow=(text:string)=>SessionRow|null
@@ -79,15 +77,12 @@ export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>nul
   entries.forEach((e,i)=>{
     const seq=from+i, m=e.type==='message'?e.message:null
     if(e.type==='custom_message'&&e.customType===HINT)return
-    // A report from when he still got them (openspec coding-updates-in-coding D3). Nobody ever drew these.
-    if(e.type==='custom_message'&&e.customType===CODING&&e.details?.card)return
     if(e.type==='custom_message'){
       place()
-      over(); routine=startsRoutine(e)?{from:out.length,run:new QuietRun()}:null
+      over(); const quiet=quietRun(e); routine=quiet&&{from:out.length,run:quiet}
       // What wakes him is a prompt for him, not a message to the owner.
       run='auto:'+e.id
-      // An older one, which the owner did see.
-      if(e.customType===CODING){ const row=coding(contentText(e.content)); out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[{kind:'text',text:codingText(contentText(e.content))},...(row?[row]:[])]}) }
+      // Reports of coding sessions, from when he still got them, are for nobody any more (openspec quiet-coding-handoffs).
       if(e.customType===BRIEF)out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[{kind:'brief',text:contentText(e.content)}]})
       if(e.customType===REPORT){
         const row=crew(String(e.details?.crew??'')), text=codingText(contentText(e.content))
@@ -101,7 +96,7 @@ export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>nul
     for(const url of pictured(m))pictures.add(url)
     if(m?.role==='toolResult'&&m.toolName==='coding_session'){
       const said=contentText(m.content), row=said.startsWith('Opened [session ')?coding(said):null
-      if(row)out.push({id:e.id,seq,role:'agent',at:Number(m.timestamp)||0,...(run?{runId:run}:{}),blocks:[row]})
+      if(row)handed.push({id:e.id,seq,role:'agent',at:Number(m.timestamp)||0,...(run?{runId:run}:{}),blocks:[row]})
       return
     }
     if(m?.role==='toolResult'&&m.toolName==='crew'){
@@ -337,8 +332,7 @@ export class AssistantLink {
     if(data?.type==='message_end'&&data.message){
       const m=data.message
       if(m.role==='user')this.byOwner=true; else if(m.role==='custom'&&m.customType!==HINT)this.byOwner=false
-      if(startsRoutine(m))this.routine=new QuietRun()
-      else if(m.role==='user'||m.role==='custom')this.routine=null
+      if(m.role==='user'||m.role==='custom')this.routine=quietRun(m)
       else this.routine?.take(m)
     }
     switch(data?.type){
@@ -452,8 +446,10 @@ export class AssistantLink {
     return matched===true
   }
   /** Asks the owner on his screen for the daemon. Null when nobody answers in time, or when the work is stopped. */
-  ask(block:Extract<AgentBlock,{kind:'approval'}>,signal:AbortSignal,patienceMs=30*60_000):Promise<'allow'|'always'|'deny'|null>{
-    if(signal.aborted)return Promise.resolve(null)
+  async ask(block:Extract<AgentBlock,{kind:'approval'}>,signal:AbortSignal,patienceMs=30*60_000):Promise<'allow'|'always'|'deny'|null>{
+    // It stands after the message that led to it, so that has to be read first.
+    await this.read().catch(()=>{})
+    if(signal.aborted)return null
     this.open()
     const id='studio-'+randomUUID()
     const card:Card={id,after:this.page_?.last??this.base-1,at:Date.now(),n:(this.cards.at(-1)?.n??0)+1,block:{...block,runId:id,effectId:id}}

@@ -109,6 +109,7 @@ internal fun StartBar(
     session: PiSessionViewModel,
     project: SessionGroup?,
     projects: List<SessionGroup>,
+    mac: app.pi.remote.StudioApi?,
     onProject: (SessionGroup) -> Unit,
     onSend: (String, List<PiImage>, StartChoice) -> Boolean,
     modifier: Modifier = Modifier,
@@ -140,6 +141,7 @@ internal fun StartBar(
     var sheet by remember { mutableStateOf<StartSheet?>(null) }
     var picking by remember { mutableStateOf(false) }
     var taking by remember { mutableIntStateOf(0) }
+    var folders by remember(mac) { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
     var viewed by remember { mutableStateOf<Int?>(null) }
     val empty = text.isBlank() && pictures.isEmpty() && files.isEmpty() && taking == 0
@@ -155,7 +157,7 @@ internal fun StartBar(
     var resumed by remember { mutableIntStateOf(0) }
     fun resume() { resumed++ }
     LaunchedEffect(resumed) {
-        if (resumed == 0) return@LaunchedEffect
+        if (resumed == 0 || folders) return@LaunchedEffect
         snapshotFlow { window.isWindowFocused }.first { it }
         if (picking) return@LaunchedEffect
         runCatching { field.requestFocus() }; keyboard?.show()
@@ -215,8 +217,11 @@ internal fun StartBar(
                 project = {
                     if (project != null) Box {
                         val tells = tr("在 ${project.label} 中开始，点按更改", "Starts in ${project.label}. Tap to change")
-                        PiQuietPill(project.label, Modifier.semantics { contentDescription = tells }.testTag("sessions-entry-project"), enabled = projects.size > 1) { away = open; choosing = true }
-                        PiMenu(choosing, { choosing = false; if (away) resume() }, projects.map { p ->
+                        PiQuietPill(project.label, Modifier.semantics { contentDescription = tells }.testTag("sessions-entry-project"), enabled = mac != null || projects.size > 1) { away = open; choosing = true }
+                        val add = if (mac == null) emptyList() else listOf(
+                            PiMenuItem(tr("新建项目…", "New project…"), symbol = "+") { folders = true }
+                        )
+                        PiMenu(choosing, { choosing = false; if (away) resume() }, add + projects.map { p ->
                             PiMenuItem(p.label, symbol = if (projectKeyOf(p) == projectKeyOf(project)) "✓" else "") { choosing = false; onProject(p); if (away) resume() }
                         }, PiMenuPlacement.Above, alignEnd = true)
                     }
@@ -240,6 +245,17 @@ internal fun StartBar(
         }
     }
 
+    if (folders && mac != null) {
+        MacProjectPicker(mac::folderLevel, mac::useFolder, onDismiss = {
+            folders = false
+            if (away) resume()
+        }) { folder, entries ->
+            app.pi.studio.StudioProjects.update(mac.host, entries)
+            onProject(SessionGroup(folder.path, folder.name.substringAfterLast('/'), emptyList(), current = false, workspaceId = folder.id))
+            folders = false
+            resume()
+        }
+    }
     when (sheet) {
         StartSheet.Model -> ModelPickerSheet(
             models = facts.models, current = model, busy = facts.busy,

@@ -153,6 +153,8 @@ class StudioApi internal constructor(
         else agentPost("team/$call", body, whom, if (call == "write") http.newBuilder().readTimeout(70, TimeUnit.SECONDS).build() else http)
     /** `{place}`: where a coding session has [kind], or null. 404 from a daemon without the route. */
     fun agentPlace(session: String, kind: String): JsonObject = execute(request("api","v1","agent","place",query=mapOf("session" to session,"kind" to kind)))
+    /** Lets him and a coding session talk: on, paused or off (openspec quiet-coding-handoffs D5). */
+    fun agentCoding(session: String, link: String, whom: String? = null) { agentPost("coding", buildJsonObject { put("session", session); put("link", link) }, whom) }
     fun agentPage(): JsonObject = execute(request("api","v1","agent","page"))
     /** The message's position, and whether it joined a reply that was being written, so that its own model was not used. */
     data class AgentSent(val seq: Long, val joined: Boolean)
@@ -234,7 +236,35 @@ class StudioApi internal constructor(
     /** `{run}`: the newest Gradle test task the session started, or null. */
     fun tests(session: String): JsonObject = execute(request("api","v1","sessions",session,"tests"))
     fun branch(workspace: String) = execute(request("api","v1","workspaces",workspace,"branch")).text("branch")
-    fun workspaces() = execute(request("api","v1","workspaces")).getValue("workspaces").jsonArray.map {
+    data class MacFolder(val name: String, val subfolders: Int?)
+    data class FolderLevel(val root: String, val path: String, val writable: Boolean, val folders: List<MacFolder>)
+    data class FolderSelection(val folder: Workspace, val entries: List<Workspace>)
+
+    /** The Mac lists one level. A new child opens there but is not yet a project. */
+    fun folderLevel(root: String?, path: String, newName: String? = null): FolderLevel {
+        val reply = control("project-folders", buildJsonObject {
+            put("action", if (newName == null) "list" else "create")
+            root?.let { put("expected", it) }
+            put("path", path)
+            newName?.let { put("name", it) }
+        })
+        return FolderLevel(reply.text("root"), reply.text("path"), reply.getValue("writable").jsonPrimitive.boolean,
+            reply.getValue("folders").jsonArray.map {
+                val row = it.jsonObject
+                MacFolder(row.text("name"), row.getValue("count").jsonPrimitive.intOrNull)
+            }.sortedBy { it.name.lowercase() })
+    }
+
+    fun useFolder(root: String, path: String): FolderSelection {
+        val reply = control("project-folders", buildJsonObject {
+            put("action", "use"); put("expected", root); put("path", path)
+        })
+        val entries = reply.workspaceRows()
+        return FolderSelection(entries.single { it.id == reply.text("id") }, entries)
+    }
+
+    fun workspaces() = execute(request("api","v1","workspaces")).workspaceRows()
+    private fun JsonObject.workspaceRows() = getValue("workspaces").jsonArray.map {
         val row = it.jsonObject
         Workspace(row.text("id"),row.text("name"),row.text("path"),
             row["aliases"]?.jsonArray?.map { alias -> alias.jsonPrimitive.content }.orEmpty())
