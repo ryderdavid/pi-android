@@ -1,0 +1,2 @@
+- [x] 1.1 Give the two cards their own list items (pia-fug)
+- [x] 1.2 Compile and run the static UI checks (pia-fug)

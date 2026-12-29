@@ -105,6 +105,8 @@ internal fun ChangeDetailPane(api: StudioApi, id: String, state: ChangesState, i
         item {
             DetailLink(PiIcons.FileText, tr("变更文档", "Change document"), if (c.docs.isEmpty()) tr("未关联文档", "No linked document") else tr("提案、设计与任务", "Proposal, design and tasks"), c.docs.isNotEmpty()) { documents = !documents }
             if (documents) c.docs.sorted().forEach { file -> PiTextAction(file, { doc = file }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) }
+        }
+        item {
             val issueSummary = when {
                 "unknown" in c.left -> tr("数据不完整", "Incomplete records")
                 c.issues.isEmpty() -> tr("无关联问题", "No linked issues")

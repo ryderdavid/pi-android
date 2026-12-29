@@ -15,4 +15,4 @@
 
 - [x] 3.1 On the emulator: folded, unfolded, light, dark, large text, typing
 - [x] 3.2 Guards and all tests
-- [ ] 3.3 Release after the owner's yes, and sign-off
+- [x] 3.3 Release after the owner's yes, and sign-off

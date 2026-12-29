@@ -113,3 +113,10 @@ Changes SHALL expose and accept outstanding release checks only with verified de
 #### Scenario: Rollback
 - **WHEN** a target moves back before the change
 - **THEN** waiting checks stop being actionable without marking them answered
+
+### Requirement: Even spacing in change details
+The cards in a change's details SHALL be separated by the same gap.
+
+#### Scenario: Document and issues cards
+- **WHEN** the owner opens a change's details
+- **THEN** the gap between "Change document" and "Beads issues" equals the gap between the other cards
