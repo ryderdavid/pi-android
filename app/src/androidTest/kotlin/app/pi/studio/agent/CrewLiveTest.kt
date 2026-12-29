@@ -49,7 +49,7 @@ class CrewLiveTest {
         assumeTrue(token != null)
         mac = StudioApi.debugLoopback("http://127.0.0.1:4297", token!!)
         instrumentation.runOnMainSync {
-            AgentStore.resetForTest(instrumentation.targetContext); AgentStore.connect(instrumentation.targetContext, mac); AgentStore.enter(chat = true)
+            AgentStore.resetForTest(instrumentation.targetContext); AgentStore.connect(instrumentation.targetContext, mac); AgentStore.enter(chat = true); AgentTabs.tab = AgentTab.Chat
         }
         until("he is there, with his crew") { AgentStore.view?.link == "live" && AgentStore.crew.members.isNotEmpty() }
         // What an earlier run left open would count as the same work.
@@ -131,7 +131,8 @@ class CrewLiveTest {
         if (wide) press("His crew") else press(AgentStore.view!!.name, whole = true); Thread.sleep(700)
         if (!wide) shot("7-page")
         if (!wide) press("His crew")
-        until("everybody") { AgentStore.crew.members.all { m -> see(m.role) != null } }
+        // It is his team's tab (openspec assistant-team).
+        until("everybody") { AgentTabs.shown == AgentTab.Team && AgentStore.crew.members.all { m -> see(m.name.substringAfterLast(' ')) != null } }
         shot("8-crew")
     }
 
