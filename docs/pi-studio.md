@@ -577,3 +577,5 @@ Released 2026-12-28: build 124 (0.4.3-studio.102, tag `studio-124`) is on the Fo
 ## Answering a checklist in Changes
 
 A change that waits for the owner has a **Sign off** button that unfolds its checklist (openspec `answer-checks-in-changes`). `POST /api/v1/changes/:id/answer` reads the checklist again and puts the answer into the chat that asked, as its card would. To try it, run `node pi-remote-daemon/scripts/checks-lab.ts 4199`, `adb reverse` 4199 and 4200, pair with `repo:other` through `StudioPairingTest`, and run `ChecksLiveTest` with `-e checksLab yes`.
+
+Released 2026-12-28: build 126 (0.4.3-studio.104, tag `studio-126`) is on the Fold8 over build 125 with its data kept, and `com.pi.remote-daemon.roll101` on 4251 runs `releases/98b81bad98bd` (backup `config.before101.json`). Both are main at that commit. To go back: build 125, and that config backup with roll100.
