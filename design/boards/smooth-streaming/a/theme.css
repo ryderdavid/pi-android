@@ -1,6 +1,6 @@
 /* Cream theme, type and chat chrome from design/boards/folded-answers/headline/theme.css. */
 @font-face{font-family:Rob;src:url("../assets/roboto.woff2");font-weight:100 900}
-:root{--lag:240ms;--fade:160ms;
+:root{--lag:240ms;--fade:220ms;--calm:200;
 --page:#FDF6E3;--card:#F5EED8;--box:#FFFCF1;--line:rgba(214,204,172,.75);--text:#1E3238;--muted:#50666D;--accent:#356C86;--onacc:#fff;--user:#E8E2CB;--sh:0 5px 14px rgba(70,60,30,.12);
 --prose:16px;--prose-line:25px;--small:13px;--gut:18px;--gap:12px}
 *{box-sizing:border-box;margin:0}

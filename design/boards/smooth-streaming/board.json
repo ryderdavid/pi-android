@@ -18,6 +18,11 @@
   ],
   "screens": [
     {
+      "id": "calm",
+      "title": "Even and calm, same stream",
+      "device": "fold-cover"
+    },
+    {
       "id": "words",
       "title": "Letters and words, same stream",
       "device": "fold-cover"
@@ -51,6 +56,14 @@
       "max": 400,
       "step": 20,
       "unit": "ms"
+    },
+    {
+      "id": "calm",
+      "label": "Calm top speed (letters a second)",
+      "var": "--calm",
+      "min": 100,
+      "max": 400,
+      "step": 20
     }
   ]
 }
