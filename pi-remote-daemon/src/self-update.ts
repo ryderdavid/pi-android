@@ -1,12 +1,14 @@
 // What the owner's assistant may change about himself (openspec assistant-fixes-himself D8, D9): his instructions, his
 // additions to the card guidance and harmless settings. The daemon shows the owner the difference, keeps what was there
-// before, and puts it back when he does not start with the change.
+// before, and puts it back when he does not start with the change. The same for what his crew is told (openspec
+// amend-crew-instructions): a specialist cannot do any of this, and nothing else of one can be reached here.
 import { randomBytes, randomUUID } from 'node:crypto'
 import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { load, save } from './assistant.ts'
 import { assistantCards } from './agent-cards.ts'
+import { crewPath } from './crew-roster.ts'
 import type { AgentBlock } from './rakazo.ts'
 
 const TARGETS=['instructions','cards','settings'] as const
@@ -16,6 +18,9 @@ const NAMES:Record<Target,string>={instructions:'His instructions',cards:'His ca
 /** pi-assistant goes by this one when it has it. */
 const MODEL_FILE='assistant/model.json'
 const MOST:Record<Target,number>={instructions:40_000,cards:8000,settings:20_000}
+/** What is told to the crew: to [who], or to everybody. */
+type CrewTarget={target:string,who:string|null,cards:boolean,path:string,label:string,most:number}
+const CREW_TARGET=/^(cards\/)?crew(?:\/([a-z][a-z0-9-]{0,30}))?$/
 const LEVEL=z.enum(['off','minimal','low','medium','high','xhigh','max'])
 const count=(most:number)=>z.number().int().min(0).max(most), flag=z.boolean(), wait=z.union([count(3_600_000),z.literal('disabled')])
 /**
@@ -40,6 +45,9 @@ type Kept={files:Changed[],edits?:Edit[],keys?:Record<string,{before:unknown,aft
 const versionShape=z.object({id:z.string(),target:z.enum(TARGETS),why:z.string(),at:z.number(),state:z.enum(['waiting','live','taken_back']),undoes:z.string().optional()})
 const stateShape=z.object({versions:z.array(versionShape),/** Not yet proven: he has not started with them. */ trial:z.object({ids:z.array(z.string()),falls:z.number()}).nullable()})
 type State=z.infer<typeof stateShape>
+/** Apart from his own: a daemon from before this one reads only targets that it knows. [trial] is not proven yet. */
+const crewShape=z.object({versions:z.array(versionShape.extend({target:z.string()})),trial:z.string().nullable()})
+type CrewVersion=z.infer<typeof crewShape>['versions'][number]
 /** He may fail once for another reason, such as his computer being slow. */
 const FALLS=2, KEEP=200
 
@@ -81,6 +89,17 @@ export type SelfHost={
   /** Ends his process so that it starts afresh. False while he is at work. */
   restart():boolean
   tell(text:string):void
+  /** Without it there is no crew. */
+  crew?:{
+    members():{id:string,name:string}[]
+    /** Why this cannot be what [id] is told, or null. */
+    unfit(id:string,text:string):string|null
+    /** Changes the words of [id] and keeps a version for the phone. [back]: takes that away again. */
+    amend(id:string,from:string|null,to:string|null,back?:boolean):void
+    /** Starts these, or everybody, once. Null when all are there, else who is not and why. */
+    prove(ids:string[]|null):Promise<string|null>
+    holds():boolean
+  }
 }
 
 export class SelfUpdate {
@@ -90,6 +109,8 @@ export class SelfUpdate {
   constructor(dir:string,host:SelfHost){ this.dir=dir; this.host=host }
   private get stateFile(){ return join(this.dir,'assistant','versions','index.json') }
   private state():State{ return load(this.stateFile,stateShape,{versions:[],trial:null}) }
+  private get crewFile(){ return join(this.dir,'assistant','versions','crew.json') }
+  private crewState(){ return load(this.crewFile,crewShape,{versions:[],trial:null} as z.infer<typeof crewShape>) }
   private read(path:string):string|null{ try { return readFileSync(join(this.dir,path),'utf8') } catch(e:any){ if(e.code==='ENOENT')return null; throw e } }
   private write(path:string,text:string|null){
     const file=join(this.dir,path)
@@ -116,9 +137,17 @@ export class SelfUpdate {
       return {error:'It did not work on the Mac, and nothing was changed.'}
     }
   }
+  private crewTarget(name:unknown):CrewTarget|null{
+    const found=typeof name==='string'&&this.host.crew?CREW_TARGET.exec(name):null
+    if(!found)return null
+    const who=found[2]??null, cards=!!found[1], members=this.host.crew!.members(), m=members.find(m=>m.id===who)
+    if(who&&!m||!members.length)throw new NotAllowed(`There is no specialist ${who??''}. There are: ${members.map(m=>m.id).join(', ')||'none'}.`)
+    const whose=m?m.name:'the whole crew'
+    return {target:String(name),who,cards,path:crewPath(who,cards),label:cards?`Card rules of ${whose}`:`Instructions of ${whose}`,most:cards?4000:8000}
+  }
   private target(name:unknown):Target{
     if((TARGETS as readonly unknown[]).includes(name))return name as Target
-    throw new NotAllowed(`"${String(name).slice(0,60)}" is out of reach of self_update. It changes ${TARGETS.join(', ')} and nothing else: not the approval rules, wallet, logins, outbox, firewall, allowed projects, packages or its own rules. Those change only in a coding session that the owner reviews: use coding_session if he wants it.`)
+    throw new NotAllowed(`"${String(name).slice(0,60)}" is out of reach of self_update. It changes ${TARGETS.join(', ')}${this.host.crew?', what the crew is told (crew, crew/<id>, cards/crew, cards/crew/<id>)':''} and nothing else: not the tools of a specialist, the approval rules, wallet, logins, outbox, firewall, allowed projects, packages or its own rules. Those change only in a coding session that the owner reviews: use coding_session if he wants it.`)
   }
   private settings(){ return JSON.parse(this.read(FILES.settings)??'{}') }
   private setting(o:any,key:string){ return key==='model'?(o.defaultProvider&&o.defaultModel?o.defaultProvider+'/'+o.defaultModel:undefined):at(o,key) }
@@ -127,10 +156,13 @@ export class SelfUpdate {
     const part=(t:Target)=>t==='instructions'?`# Your instructions (target instructions)\n\n${this.read(FILES.instructions)??''}`
       :t==='cards'?`# Your own card guidance (target cards). It comes after the built-in one and counts where they differ\n\n${this.read(FILES.cards)?.trim()||'(empty)'}\n\n# The built-in card guidance. Only a coding session changes it\n\n${assistantCards()}`
       :`# Settings you can change (target settings)\n\n${Object.keys(SETTINGS).map(k=>`${k}: ${JSON.stringify(this.setting(this.settings(),k))??'not set'}`).join('\n')}`
-    return name===undefined?TARGETS.map(part).join('\n\n'):part(this.target(name))
+    const crew=this.crewTarget(name)
+    if(crew)return `# ${crew.label} (target ${crew.target})${crew.who?'':'. It counts for every specialist, and what one is told itself counts where they differ'}\n\n${this.read(crew.path)?.trim()||'(empty)'}`
+    const members=this.host.crew?.members()??[]
+    return name===undefined?TARGETS.map(part).join('\n\n')+(members.length?`\n\n# Your crew\nRead what they are told with target crew (everybody), ${members.map(m=>`crew/${m.id}`).join(', ')}, and their card rules with cards/ before it, such as cards/crew.`:''):part(this.target(name))
   }
   private history(){
-    return this.state().versions.slice(-20).reverse().map(v=>`${v.id} ${new Date(v.at).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'})}, ${v.target}: ${v.why} (${{waiting:'takes effect at the next start',live:'in use',taken_back:'taken back by itself, he did not start with it'}[v.state]}${v.undoes?`, undoes ${v.undoes}`:''})`).join('\n')||'Nothing has been changed yet.'
+    return [...this.state().versions as CrewVersion[],...this.crewState().versions].sort((a,b)=>a.at-b.at).slice(-20).reverse().map(v=>`${v.id} ${new Date(v.at).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'})}, ${v.target}: ${v.why} (${{waiting:v.target.includes('crew')?'being tried':'takes effect at the next start',live:'in use',taken_back:v.target.includes('crew')?'taken back by itself, a specialist did not start with it':'taken back by itself, he did not start with it'}[v.state]}${v.undoes?`, undoes ${v.undoes}`:''})`).join('\n')||'Nothing has been changed yet.'
   }
 
   // ---- changes
@@ -162,6 +194,12 @@ export class SelfUpdate {
     return {keys,files:[{path:FILES.settings,before,after:JSON.stringify(now,null,1)+'\n'},...files]}
   }
   private async propose(p:z.infer<typeof proposal>,signal:AbortSignal){
+    const crew=this.crewTarget(p.target)
+    if(crew){
+      if(!p.edits||p.set)throw new NotAllowed(`For ${crew.target} give edits: old is the exact text now, new what stands there instead. An empty old adds new at the end.`)
+      const before=this.read(crew.path)
+      return this.decideCrew(crew,p.why,{edits:p.edits,files:[{path:crew.path,before,after:this.edited(before??'',p.edits)}]},signal)
+    }
     const target=this.target(p.target)
     let kept:Kept
     if(target==='settings'){
@@ -175,9 +213,12 @@ export class SelfUpdate {
     return this.decide(target,p.why,kept,signal)
   }
   private async undo(id:string,signal:AbortSignal){
-    const v=this.state().versions.find(x=>x.id===id)
+    const ofCrew=this.crewState().versions.find(x=>x.id===id), v=ofCrew??this.state().versions.find(x=>x.id===id)
     if(!v)throw new NotAllowed(`There is no change ${id.slice(0,20)}. history lists them.`)
     if(v.state==='taken_back')throw new NotAllowed('That one was taken back already.')
+    const crew=ofCrew?this.crewTarget(v.target):null
+    if(ofCrew&&!crew)throw new NotAllowed('There is no crew any more.')
+    const path=crew?.path??FILES[v.target as Target]
     const old=this.kept(id)
     let kept:Kept
     if(old.files.every(f=>this.read(f.path)===f.after))
@@ -187,11 +228,65 @@ export class SelfUpdate {
       if(other)throw new NotAllowed(`${other} was changed again since. Set it to what it should be.`)
       kept=await this.withKeys(Object.fromEntries(Object.entries(old.keys).map(([k,x])=>[k,x.before])))
     } else {
-      const before=this.read(FILES[v.target])??'', edits=back(old.edits??[])
+      const before=this.read(path)??'', edits=back(old.edits??[])
       if(!edits.length||edits.some(e=>!e.old||times(before,e.old)!==1))throw new NotAllowed('That place was changed again since, so it cannot be undone by itself. Read the target and propose the text as it should be.')
-      kept={edits,files:[{path:FILES[v.target],before,after:this.edited(before,edits)}]}
+      kept={edits,files:[{path,before,after:this.edited(before,edits)}]}
     }
-    return this.decide(v.target,`Undo: ${v.why}`.slice(0,400),kept,signal,id)
+    const why=`Undo: ${v.why}`.slice(0,400)
+    return crew?this.decideCrew(crew,why,kept,signal,id):this.decide(v.target as Target,why,kept,signal,id)
+  }
+
+  private async asked(diff:string,undoes:string|undefined,title:string,what:string,why:string,note:string,signal:AbortSignal){
+    if(!undoes&&UNSEEN.test(diff.replaceAll('\n','')))throw new NotAllowed('The text contains invisible characters, which the owner could not see. Write it without them.')
+    const answer=await this.host.ask({kind:'approval',runId:'',effectId:'',title,facts:[{label:'What',value:what},{label:'Why',value:why},...(note?[{label:'Note',value:note}]:[])],
+      body:diff,code:true,approveLabel:'',denyLabel:'',state:'pending'},signal)
+    if(signal.aborted)throw new NotAllowed('Stopped. Nothing was changed.')
+    if(answer===null)throw new NotAllowed('Nobody answered in time, so nothing was changed. Ask again only when the owner writes.')
+    if(answer==='deny')throw new NotAllowed('The owner said no. Nothing was changed. Do not try it another way.')
+  }
+  private async decideCrew(t:CrewTarget,why:string,kept:Kept,signal:AbortSignal,undoes?:string){
+    const [file]=kept.files, {before,after}=file, text=after??''
+    if(text.length>t.most)throw new NotAllowed(`That is too long: at most ${t.most} characters.`)
+    const unfit=t.who&&!t.cards?this.host.crew!.unfit(t.who,text):null
+    if(unfit)throw new NotAllowed(unfit)
+    const diff=difference(before??'',text)
+    if(!diff||before===after)throw new NotAllowed('That changes nothing.')
+    const whom=t.who?this.host.crew!.members().find(m=>m.id===t.who)!.name:'the whole crew'
+    await this.asked(diff,undoes,undoes?`Undo this change for ${whom}?`:`Change what ${whom} is told?`,t.label,why,
+      ABOUT_ASKING.test(diff)?'This is about when you are asked. A specialist can never pay, send or sign in, whatever is written here.':'',signal)
+    if(this.read(t.path)!==before)throw new NotAllowed('The file was changed meanwhile, so nothing was done. Read it again and propose it anew.')
+    const id='v-'+randomBytes(3).toString('hex'), now=this.crewState()
+    // What was there before is on the disk first.
+    save(join(this.dir,'assistant','versions',id+'.json'),kept)
+    save(this.crewFile,{versions:[...now.versions,{id,target:t.target,why,at:Date.now(),state:'waiting' as const,...(undoes?{undoes}:{})}].slice(-KEEP),trial:id})
+    try { this.putCrew(t,file) } catch(e){ this.judge(id,'taken_back'); throw new NotAllowed(`Nothing was changed: ${(e as Error).message}`) }
+    const failed=await this.proven(id,t)
+    if(failed)throw new NotAllowed(`Not everybody started with this change, so it was taken back. ${failed}`)
+    return {id,text:`Changed, as ${id}, and tried: ${t.who?whom+' starts':'they all start'} with it. It counts in new conversations now and in existing ones from their next turn; work that is running ends as it began. undo ${id} puts back what was there.`}
+  }
+  private putCrew(t:CrewTarget,{before,after}:Changed,back=false){
+    if(t.who&&!t.cards)this.host.crew!.amend(t.who,before,after,back); else this.write(t.path,after)
+  }
+  private judge(id:string,state:'live'|'taken_back'){ const now=this.crewState(); save(this.crewFile,{versions:now.versions.map(v=>v.id===id?{...v,state}:v),trial:now.trial===id?null:now.trial}) }
+  /** Why the change [id] was taken back, or null when everybody whom it concerns starts with it. */
+  private async proven(id:string,t:CrewTarget):Promise<string|null>{
+    const failed=await this.host.crew!.prove(t.who?[t.who]:null).catch(e=>(e as Error).message)
+    if(!failed){ this.judge(id,'live'); return null }
+    const [{path,before,after}]=this.kept(id).files
+    // What the owner changed there meanwhile is his.
+    if(this.read(path)===after)this.putCrew(t,{path,before:after,after:before},true)
+    this.judge(id,'taken_back')
+    return failed
+  }
+  /** One whose trial was cut off, such as by a restart of the Mac. */
+  private async finish(){
+    const {trial,versions}=this.crewState(), v=versions.find(v=>v.id===trial)
+    if(!v||this.busy||!this.host.crew?.holds())return
+    this.busy=true
+    try {
+      const t=this.crewTarget(v.target), failed=t&&await this.proven(v.id,t)
+      if(failed)this.host.tell(`A specialist did not start with the last change, so it was taken back: ${v.why}. ${failed}`)
+    } catch(e){ this.judge(v.id,'taken_back'); console.warn('self-update:',(e as Error).message.slice(0,200)) } finally { this.busy=false }
   }
 
   private async decide(target:Target,why:string,kept:Kept,signal:AbortSignal,undoes?:string){
@@ -200,13 +295,8 @@ export class SelfUpdate {
     if(target==='instructions'&&!(after??'').trim())throw new NotAllowed('He cannot be without instructions.')
     const diff=target==='settings'?Object.entries(kept.keys??{}).map(([k,x])=>`${k}: ${shownValue(x.before)} → ${shownValue(x.after)}`).join('\n'):difference(before??'',after??'')
     if(!diff||before===after)throw new NotAllowed('That changes nothing.')
-    if(!undoes&&UNSEEN.test(diff.replaceAll('\n','')))throw new NotAllowed('The text contains invisible characters, which the owner could not see. Write it without them.')
-    const answer=await this.host.ask({kind:'approval',runId:'',effectId:'',title:undoes?'Undo this change of himself?':'Let him change this about himself?',
-      facts:[{label:'What',value:NAMES[target]},{label:'Why',value:why},...(ABOUT_ASKING.test(diff)&&target!=='settings'?[{label:'Note',value:'This is about when he asks you. The built-in questions before he pays, sends or signs in stay, whatever is written here.'}]:[])],
-      body:diff,code:true,approveLabel:'',denyLabel:'',state:'pending'},signal)
-    if(signal.aborted)throw new NotAllowed('Stopped. Nothing was changed.')
-    if(answer===null)throw new NotAllowed('Nobody answered in time, so nothing was changed. Ask again only when the owner writes.')
-    if(answer==='deny')throw new NotAllowed('The owner said no. Nothing was changed. Do not try it another way.')
+    await this.asked(diff,undoes,undoes?'Undo this change of himself?':'Let him change this about himself?',NAMES[target],why,
+      ABOUT_ASKING.test(diff)&&target!=='settings'?'This is about when he asks you. The built-in questions before he pays, sends or signs in stay, whatever is written here.':'',signal)
     if(kept.files.some(f=>this.read(f.path)!==f.before))throw new NotAllowed('The file was changed meanwhile, so nothing was done. Read it again and propose it anew.')
     const id='v-'+randomBytes(3).toString('hex'), now=this.state(), live=target==='cards'
     // What was there before is on the disk first.
@@ -219,7 +309,7 @@ export class SelfUpdate {
 
   // ---- does he start with it?
   /** Called every few seconds by the daemon that has him. */
-  tick(){ if(this.state().trial)this.host.restart() }
+  tick(){ if(this.state().trial)this.host.restart(); void this.finish() }
   /** He is there, with what is in the files now. */
   started(){
     const s=this.state()
