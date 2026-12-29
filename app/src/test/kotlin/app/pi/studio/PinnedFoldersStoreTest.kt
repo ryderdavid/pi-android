@@ -45,16 +45,24 @@ class PinnedFoldersStoreTest {
         assertEquals(listOf("VoiceBar", "pi-android"), resolved.map { it.name })
     }
 
-    @Test fun welcomeQuickFoldersPutsStudioPinnedFirstAndExcludesCurrent() {
-        val quick = welcomeQuickFolders(
-            current = "repo:pi-android",
-            pinnedKeys = listOf("local:ignored", "repo:VoiceBar", "repo:pi-android", "repo:reader"),
-            recents = listOf("repo:pi-android", "repo:other", "repo:VoiceBar"),
-            limit = 4,
+    @Test fun knownProjectsIncludeCurrentOnceThenPinsAndRecentProjectsButNotScratch() {
+        val known = knownDraftProjects(
+            "repo:pi-android",
+            listOf("local:ignored", "repo:VoiceBar", "repo:pi-android", "worktree:reader:main"),
+            listOf("repo:pi-android", SCRATCH_WORKSPACE, "repo:other", "repo:VoiceBar"),
         )
-        assertEquals(
-            listOf("repo:VoiceBar", "repo:reader", SCRATCH_WORKSPACE, "repo:other"),
-            quick,
-        )
+        assertEquals(listOf("repo:pi-android", "repo:VoiceBar", "worktree:reader:main", "repo:other"), known)
+        assertEquals(emptyList<String>(), knownDraftProjects(SCRATCH_WORKSPACE, emptyList(), emptyList()))
+    }
+
+    @Test fun addFolderOffersOnlyOtherPermittedProjectsAndFiltersByDisplayName() {
+        val available = listOf("repo:current", "repo:Reader", SCRATCH_WORKSPACE, "repo:android", "repo:Reader",
+            "worktree:Reader:feature", "local:hidden").map { app.pi.remote.Workspace(it, it, "/test") }
+        val known = listOf("repo:current")
+        assertEquals(listOf("repo:android", "repo:Reader", "worktree:Reader:feature"),
+            additionalDraftFolders(available, known, ""))
+        assertEquals(listOf("repo:Reader", "worktree:Reader:feature"),
+            additionalDraftFolders(available, known, " reader "))
+        assertTrue(additionalDraftFolders(available, known, "missing").isEmpty())
     }
 }

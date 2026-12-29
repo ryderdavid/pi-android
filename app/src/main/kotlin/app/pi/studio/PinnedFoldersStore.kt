@@ -139,22 +139,9 @@ internal fun <T> resolvePinnedFolders(
     return pinnedKeys.mapNotNull { byKey[it] }
 }
 
-/**
- * Builds the quick-switch chips shown under the empty-chat greeting: pinned Studio folders first
- * (most recently pinned first), followed by Scratch and recent code workspaces, excluding [current].
- */
-internal fun welcomeQuickFolders(
-    current: String?,
-    pinnedKeys: List<String>,
-    recents: List<String>,
-    limit: Int = 4,
-): List<String> {
-    val studioPinned = pinnedKeys.filter { isStudioFolderKey(it) }
-    return (studioPinned + listOf(SCRATCH_WORKSPACE) + recents)
-        .filter { it != current }
-        .distinct()
-        .take(limit.coerceAtLeast(0))
-}
+/** Current first, then pinned and recently used projects. Scratch is the clear action. */
+internal fun knownDraftProjects(current: String?, pinned: List<String>, recent: List<String>): List<String> =
+    (listOfNotNull(current) + pinned.filter(::isStudioFolderKey) + recent).filter(::isCodeWorkspace).distinct()
 
 /** Compact one-tap pin toggle button shared across folder pickers. */
 @Composable

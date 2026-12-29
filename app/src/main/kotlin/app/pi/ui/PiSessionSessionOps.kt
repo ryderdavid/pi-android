@@ -52,36 +52,29 @@ import kotlinx.coroutines.flow.update
  * pi answers `cancelled` when an extension vetoes it.
  */
 internal fun PiSessionViewModel.newSessionImpl(quiet: Boolean = false) {
-    // Already on an empty chat whose session is opening: a second tap must not queue another one.
-    if (!quiet && _state.value.fresh?.let { it.existing == null } == true) return requestNav(NavRequest.Chat)
-    // **引擎还没 attach 时，这一次点击排到 attach 之后重放，而不是交给 `call` 的未就绪分支。**
-    //
-    // 用户原话：「我新建对话，点第一下新建不了，再点第二下。」根因就是这个窗口：`Boot.Idle`
-    // 那一两秒（D31：对话页在这一段是**可用**的，接管页只画 `Boot.Working`）里 `api == null`，
-    // 而 `call` 在 `api == null` 时只推一条通知就 `return` —— 第一次点击**没有执行**，第二次
-    // （引擎已 attach）才成。`send` / `sendFollowUp` / `runPromptCommand` 三条走的是
-    // [parkUntilAttached]（D31 为同一个窗口加的），这里沿用同一套机制，不新造：
-    // 闭包重入本函数，所以重放跑的是**同一条**路径，而不是它的副本。
-    //
-    // 2026-09-23 补：当时 [parkUntilAttached] 判的是 `session` 而 `call` 判的是 `api`，
-    // 两个字段在引擎死亡那条路上是**反序**置空的，所以窗口只是变窄、没有关掉（用户的新读数
-    // 是「点 1 次、2 次、3 次」）。现在两者判同一个字段，见 [parkUntilAttached] 的 KDoc。
-    if (parkUntilAttached { newSession(quiet) }) {
-        // **排队也要看得见。** 会话列表那枚「＋ 新建会话」点完就关掉覆盖层（`onOpenChat`），
-        // 用户落在对话页上；没有这句话，他看到的还是「点了没反应」—— 那正是这次要消灭的形状。
-        // `quiet`: the Chat | Code switch asks for a fresh session itself; the user did not tap "new".
-        if (!quiet) pushNotice(tr("引擎还在启动：新建会话已经排队，启动完成后会立刻执行。", "Engine is starting: new session queued and will open once ready."), Notice.Tone.Info)
-        requestNav(NavRequest.Chat)
+    if (quiet) {
+        if (!parkUntilAttached { newSession(quiet = true) }) replaceWithNewSession {}
         return
     }
-    val transport = studioTransport()
-    if (transport != null && (isTurnRunning() || turnRunning())) {
-        openFreshStudioSession(transport.workspace)
-        return
+    val pending = _state.value.fresh
+    if (pending != null && pending.existing == null) return requestNav(NavRequest.Chat)
+    val target = pending?.workspaceId ?: studioTransport()?.workspace
+    val shown = beginFreshChat(target) ?: return
+
+    fun start() {
+        if (_state.value.fresh?.id != shown) return
+        val transport = studioTransport()
+        val workspace = target ?: transport?.workspace
+        // A switch in progress can still be serving the session we're leaving. Do not
+        // replace that session or the one currently running a turn.
+        if (workspace != null && (pending != null || transport?.workspace != workspace ||
+                bootInFlight || engineTransition || isTurnRunning() || turnRunning())) {
+            openFreshStudioSession(workspace, shown = shown)
+        } else {
+            replaceWithNewSession { opened -> endFreshChat(shown, opened) }
+        }
     }
-    // The empty chat is on screen from here on; the session opens behind it ([FreshChat]).
-    val fresh = if (quiet) null else (beginFreshChat(transport?.workspace) ?: return)
-    replaceWithNewSession { opened -> endFreshChat(fresh, opened) }
+    if (!parkUntilAttached { start() }) start()
 }
 
 /** A lost connection in plain words; anything pi itself says is kept. */

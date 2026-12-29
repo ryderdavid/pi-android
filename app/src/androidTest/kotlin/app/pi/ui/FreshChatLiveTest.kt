@@ -13,6 +13,7 @@ import app.pi.protocol.ToolCall
 import app.pi.protocol.ToolStatus
 import app.pi.protocol.UserMessage
 import app.pi.studio.chat.engineLive
+import app.pi.studio.chat.chooseDraftProject
 import app.pi.studio.chat.openFreshStudioSession
 import app.pi.studio.chat.openStudioConversation
 import app.pi.studio.chat.openSessionRow
@@ -75,6 +76,37 @@ class FreshChatLiveTest {
         until("answered: $text") { s -> !s.streaming && s.transcript.any { it is AssistantText } }
         assertEquals("delivered once, to the new session only", listOf(text), vm.state.value.said())
         assertNotEquals(before, vm.state.value.meta.sessionId)
+    }
+
+    @Test fun changingTheDraftProjectNeverResumesItsPreviousChat() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("ideaLab") == "yes")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { vm = ViewModelProvider(it)[PiSessionViewModel::class.java] }
+            until("attached") { it.engineLive() && it.meta.sessionId != null }
+            startAndSend("old reader conversation") { vm.openFreshStudioSession("repo:reader") }
+            idle()
+            val old = main { vm.studioTransport()!!.sessionId }
+            main {
+                vm.composerDraft.text.value = "unsent"
+                vm.chooseDraftProject(app.pi.studio.SCRATCH_WORKSPACE)
+                assertTrue(vm.state.value.withFreshChat().transcript.isEmpty())
+            }
+            until("no project") { it.fresh == null && it.engineLive() }
+            assertEquals(app.pi.studio.SCRATCH_WORKSPACE, main { vm.studioTransport()!!.workspace })
+            assertEquals("unsent", main { vm.composerDraft.text.value })
+            main { vm.composerDraft.clear() }
+            startAndSend("new reader conversation") { vm.chooseDraftProject("repo:reader") }
+            assertNotEquals(old, main { vm.studioTransport()!!.sessionId })
+            main {
+                vm.newSession()
+                vm.chooseDraftProject("repo:pi-android")
+                vm.chooseDraftProject(app.pi.studio.SCRATCH_WORKSPACE)
+                vm.send("last choice")
+            }
+            until("last choice") { it.fresh == null && it.transcript.any { row -> row is AssistantText } }
+            assertEquals(app.pi.studio.SCRATCH_WORKSPACE, main { vm.studioTransport()!!.workspace })
+            assertEquals(listOf("last choice"), vm.state.value.said())
+        }
     }
 
     @Test fun newChatShowsAtOnceAndEarlyMessagesReachOnlyTheNewSession() {

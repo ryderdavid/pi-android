@@ -321,6 +321,14 @@ internal fun ChatBody(
     LaunchedEffect(composerFocusRev) { if (composerTakesKeys) { delay(1_000); composerTakesKeys = false } }
     var promptHistoryOpen by remember { mutableStateOf(false) }
     var composerFolded by remember { mutableStateOf(false) }
+    LaunchedEffect(state.focusDraft) {
+        if (state.focusDraft) {
+            composerFolded = false
+            composerTakesKeys = true
+            composerFocusRev += 1
+            session.draftFocusTaken()
+        }
+    }
 
     fun setDraftWithCursor(text: String, cursor: Int = text.length) {
         val clamped = cursor.coerceIn(0, text.length)
@@ -2086,7 +2094,9 @@ internal fun ChatBody(
                         state.meta.sessionName,
                         if (state.meta.sessionName.isNullOrBlank()) state.transcript.firstNotNullOfOrNull { (it as? UserMessage)?.text } else null,
                     ),
-                    workspaceName = state.fresh?.workspaceId?.let { app.pi.studio.computerSubtitle(it) }
+                    workspaceName = if (emptyTranscript &&
+                        (state.fresh?.workspaceId ?: app.pi.studio.activeStudio()?.workspace) == app.pi.studio.SCRATCH_WORKSPACE
+                    ) tr("电脑", "Computer") else state.fresh?.workspaceId?.let { app.pi.studio.computerSubtitle(it) }
                         ?: app.pi.studio.targetSubtitle(state.workspace.displayName.takeIf { it.isNotBlank() }),
                     extensionTitle = state.ext.title,
                     searchOpen = searchOpen,

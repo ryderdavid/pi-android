@@ -713,6 +713,8 @@ internal fun PiSessionViewModel.bootImpl(
                 attach(boot.session)
             }
             is PiEngineHost.Boot.Failed -> {
+                // A new chat queued before attachment cannot consume its input on a later retry.
+                endFreshChat(_state.value.fresh?.takeIf { it.existing == null }?.id, opened = false)
                 val fallback = if (useStudio) null else withContext(Dispatchers.IO) { computeFallbackOption(boot.system) }
                 _state.update { s -> s.copy(
                     boot = Boot.Failed(
