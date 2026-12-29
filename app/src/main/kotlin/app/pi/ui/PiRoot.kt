@@ -679,6 +679,8 @@ fun PiRoot() {
     // the local engine.
     val session: PiSessionViewModel = viewModel()
     LaunchedEffect(Unit) { session.boot() }
+    // The assistant is gone for good: there is only Coding.
+    LaunchedEffect(tabbed, current) { if (!tabbed && current == PiRoute.Agent) { session.closeOverlay(); backStack.popToRoot(PiRoute.Chat) } }
     // Coding begins with the list.
     LaunchedEffect(Unit) { if (freshStart && AppTabs.assistant && backStack.lastOrNull() == PiRoute.Agent) session.raiseOverlay(OverlaySlot.SessionList, OverlayView.List) }
 

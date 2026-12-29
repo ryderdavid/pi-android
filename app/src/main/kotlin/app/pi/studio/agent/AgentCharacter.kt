@@ -55,7 +55,7 @@ internal fun AgentCharacter(pose: AgentPose, modifier: Modifier = Modifier, scal
     val context = LocalContext.current
     val own = who?.let { AgentStore.crew.member(it)?.artwork ?: app.pi.studio.team.TeamStore.look(it) }
     val name = who.takeIf { own != null }
-    val version = own ?: AgentStore.view?.artwork ?: AgentStore.summary?.artwork
+    val version = own ?: AgentStore.view?.artwork ?: AgentStore.summary?.artwork ?: app.pi.ui.navigation.AppTabs.artwork.takeIf { AgentStore.view == null && AgentStore.summary == null }
     val sprite = AgentArtwork.of(name)
     LaunchedEffect(name, version, AgentStore.heard, sprite == null) { AgentArtwork.load(context, AgentStore.artworkSource(), version, name) }
     // A pose that plays once is finished even if its reason is gone meanwhile: opening the chat marks it read

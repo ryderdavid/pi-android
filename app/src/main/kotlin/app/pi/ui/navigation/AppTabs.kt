@@ -37,7 +37,10 @@ import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiTab
 import app.pi.ui.components.PiTabBar
 import app.pi.ui.components.piTabBarHeight
+import app.pi.studio.StudioSettings
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** The places of the app (openspec app-tabs). */
 internal enum class AppTab { Agents, Artifacts, Feed, Coding }
@@ -73,7 +76,20 @@ internal object AppTabs {
     val filled: Boolean get() = fills.any { it() }
     internal fun fill(by: () -> Boolean): () -> Unit { fills += by; return { fills -= by } }
 
-    fun start(context: Context) { had = prefs(context).getBoolean("assistant", false) }
+    /** How he was the last time, for as long as the Mac has not said how he is. */
+    var name by mutableStateOf(""); private set
+    var artwork by mutableStateOf<String?>(null); private set
+
+    fun start(context: Context) {
+        val p = prefs(context)
+        had = p.getBoolean("assistant", false); name = p.getString("name", "").orEmpty(); artwork = p.getString("artwork", null)
+        if (had) AgentStore.prepare(context)
+    }
+    fun looks(context: Context, name: String, artwork: String?) {
+        if (name.isBlank() || name == this.name && artwork == this.artwork) return
+        this.name = name; this.artwork = artwork
+        prefs(context).edit { putString("name", name); putString("artwork", artwork) }
+    }
     fun know(context: Context, there: Boolean) { if (had != there) { had = there; prefs(context).edit { putBoolean("assistant", there) } } }
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }
@@ -85,9 +101,13 @@ internal fun AppTabsFollow(context: Context, tab: AppTab) {
     val heard = AgentStore.heard; val connected = AgentStore.artworkSource() != null
     LaunchedEffect(there, heard, connected) {
         if (there) AppTabs.know(context, true)
-        // The Mac says that there is none, or the app works without a Mac now. Both can look like this for a moment.
-        else if (!connected || heard) { delay(if (connected) 4_000 else 20_000); AppTabs.know(context, false) }
+        // The Mac says that there is none, which can look like this for a moment. Out of reach it says nothing: then he is still there.
+        else if (connected && heard) { delay(4_000); AppTabs.know(context, false) }
+        // The app works without a Mac.
+        else if (!connected && !withContext(Dispatchers.IO) { StudioSettings(context).remote }) AppTabs.know(context, false)
     }
+    val name = AgentStore.view?.name ?: AgentStore.summary?.name; val artwork = AgentStore.view?.artwork ?: AgentStore.summary?.artwork
+    LaunchedEffect(name, artwork) { if (name != null) AppTabs.looks(context, name, artwork) }
     LaunchedEffect(FeedStore.offered, tab) { if (FeedStore.offered) FeedStore.load(context) }
 }
 

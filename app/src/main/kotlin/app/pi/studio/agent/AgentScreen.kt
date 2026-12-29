@@ -204,8 +204,13 @@ private fun FeedTab(open: (String) -> (() -> Unit)?) {
 private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onTeam: (() -> Unit)?) {
     DisposableEffect(Unit) { AgentStore.enter(chat = true); onDispose { AgentStore.leave(chat = true) } }
     val summary = AgentStore.summary; val view = AgentStore.view; val history = AgentStore.history
-    val name = view?.name?.ifBlank { null } ?: summary?.name.orEmpty()
-    val reachable = AgentStore.heard && (view?.link ?: "live") != "unreachable" && view?.link != "signed_out"
+    val name = view?.name?.ifBlank { null } ?: summary?.name ?: AppTabs.name
+    // At the start of the app the Mac is still being connected, which is worth a word only if it takes long.
+    val connected = AgentStore.artworkSource() != null
+    var late by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(connected) { if (connected) late = false else if (!late) { kotlinx.coroutines.delay(5_000); late = true } }
+    val heard = AgentStore.heard && !late
+    val reachable = heard && (view?.link ?: "live") != "unreachable" && view?.link != "signed_out"
     val onPi = view?.onPi ?: (summary?.onPi == true)
     val wide = piWidthClass().isTwoPane
     val voice = remember { VoiceNotice() }
@@ -321,7 +326,7 @@ private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onTeam: (()
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(top = headerHeight() + 6.dp).padding(horizontal = 14.dp))
             }
-            if (!aside) Header(name, view, small = !showPage && (typing || picker.open), showPage, canOpenPage = !wide, onPage = { pageOpen = !pageOpen }, onRakazo = if (onPi) null else ({ openRakazo("chat") }), onTeam = openTeam)
+            if (!aside) Header(name, view, heard, small = !showPage && (typing || picker.open), showPage, canOpenPage = !wide, onPage = { pageOpen = !pageOpen }, onRakazo = if (onPi) null else ({ openRakazo("chat") }), onTeam = openTeam)
             // What it showed stays while it leaves.
             var last by remember { mutableStateOf(crewOpen) }
             SideEffect { if (crewOpen != null) last = crewOpen }
@@ -407,9 +412,9 @@ internal fun Feed(items: List<AgentItem>, state: LazyListState, modifier: Modifi
 }
 
 @Composable
-private fun Header(name: String, view: AgentView?, small: Boolean, page: Boolean, canOpenPage: Boolean, onPage: () -> Unit, onRakazo: (() -> Unit)?, onTeam: (() -> Unit)?) {
-    val plate = AgentRules.plate(name, view, AgentStore.heard)
-    val pose = AgentRules.pose(view, AgentStore.heard, AgentStore.summary?.attention)
+private fun Header(name: String, view: AgentView?, heard: Boolean, small: Boolean, page: Boolean, canOpenPage: Boolean, onPage: () -> Unit, onRakazo: (() -> Unit)?, onTeam: (() -> Unit)?) {
+    val plate = AgentRules.plate(name, view, heard)
+    val pose = AgentRules.pose(view, heard, AgentStore.summary?.attention)
     Box {
         // The conversation passes beneath him; his page starts below him.
         if (!page) PiEdgeScrim(isTop = true, color = MaterialTheme.colorScheme.background, modifier = Modifier.matchParentSize())

@@ -35,3 +35,7 @@ Coding SHALL open on the list of chats after the app starts, and a chat SHALL ha
 #### Scenario: From a notice
 - **WHEN** the owner taps a notice of a coding chat
 - **THEN** that chat is open, in Coding
+
+#### Scenario: Out of reach
+- **WHEN** the app starts while the Mac cannot be reached, and the owner writes to the assistant
+- **THEN** the bar is there, the page says that the Mac cannot be reached, and the message is sent once it can

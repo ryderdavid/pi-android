@@ -51,7 +51,9 @@ internal object AgentStore {
     private const val PI = "assistant"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var app: Context? = null
-    private var api: StudioApi? = null
+    private var api by mutableStateOf<StudioApi?>(null)
+    /** The Mac of the last time: what is written before it is there again is kept for it. */
+    private var lastHost: String? = null
     private var watch: StudioWatch? = null
     private var sending: Job? = null
     private var retry: Job? = null
@@ -91,10 +93,19 @@ internal object AgentStore {
 
     // -------------------------------------------------------------- the Mac
 
+    /** At the start of the app, which begins with his chat (openspec app-tabs): the draft and what is not sent, before the Mac is there. */
+    fun prepare(context: Context) {
+        if (api != null || lastHost != null) return
+        app = context.applicationContext
+        lastHost = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("host", null) ?: return
+        restore()
+    }
+
     fun connect(context: Context, next: StudioApi?) {
         app = context.applicationContext
-        val other = next?.host != api?.host
+        val other = next?.host != (api?.host ?: lastHost)
         api = next
+        if (next != null && next.host != lastHost) { lastHost = next.host; context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("host", next.host) } }
         if (next == null || other) {
             closeWatch(); unstage()
             computer?.close(); computer = null; crew = AgentCrew()
@@ -425,7 +436,7 @@ internal object AgentStore {
     }
     fun discard(id: String) = keep(outbox.filterNot { it.id == id })
 
-    private fun prefs() = app?.let { c -> api?.host?.let { c.getSharedPreferences(PREFS + "." + it.replace(':', '_'), Context.MODE_PRIVATE) } }
+    private fun prefs() = app?.let { c -> (api?.host ?: lastHost)?.let { c.getSharedPreferences(PREFS + "." + it.replace(':', '_'), Context.MODE_PRIVATE) } }
     private fun restore() {
         val p = prefs() ?: return
         whom = p.getString("whom", "").orEmpty()
@@ -505,7 +516,7 @@ internal object AgentStore {
 
     internal fun resetForTest(context: Context?) {
         computer?.close(); computer = null; stagedFiles.value = emptyList()
-        closeWatch(); api = null; app = context; viewers = 0; chats = 0; whom = ""
+        closeWatch(); api = null; lastHost = null; app = context; viewers = 0; chats = 0; whom = ""
         summary = null; view = null; crew = AgentCrew(); history = AgentHistory(); outbox = emptyList(); draft = ""; draftFor = null; page = null; writing = ""; heard = true; answering = emptySet(); cloud = null; modelFailed = false; missed = null
     }
 }

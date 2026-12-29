@@ -174,6 +174,31 @@ class AppTabsLiveTest {
         }
     }
 
+    /** The Mac cannot be reached from the start: `-e offline yes`, paired before, with the lab ended. */
+    @Test fun outOfReachTheBarStays() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("offline") == "yes")
+        AppTabs.start(instrumentation.targetContext); AppTabs.know(instrumentation.targetContext, true)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            this.scenario = scenario
+            scenario.onActivity { vm = ViewModelProvider(it)[PiSessionViewModel::class.java] }
+            until("the bar is there at once", 10) { there("pi-tab-bar") && on("agents") }
+            repeat(30) { frames(1_000) }
+            assertTrue("and stays", there("pi-tab-bar") && there("agent-screen")); shot("40-offline")
+            tap("coding"); shot("41-offline-coding"); tap("agents")
+            assertTrue("he is called by his name", AppTabs.name.isNotBlank())
+            // What is written now is on disk, and there again when the app starts anew.
+            instrumentation.runOnMainSync { AgentStore.say("Written on the road"); AgentStore.edit("and a draft") }
+            until("it waits") { AgentStore.outbox.any { it.text == "Written on the road" } }; shot("42-offline-written")
+            // Gone for good: the owner is not left on a page of his.
+            instrumentation.runOnMainSync { AppTabs.know(instrumentation.targetContext, false) }
+            until("no page of his, and no bar") { !there("pi-tab-bar") && !there("agent-screen") }; shot("43-gone")
+            instrumentation.runOnMainSync { AppTabs.know(instrumentation.targetContext, true) }
+        }
+        instrumentation.runOnMainSync { AgentStore.resetForTest(null); AgentStore.prepare(instrumentation.targetContext) }
+        assertEquals("and a draft", AgentStore.draft); assertEquals(listOf("Written on the road"), AgentStore.outbox.map { it.text }.takeLast(1))
+        instrumentation.runOnMainSync { AgentStore.edit(""); AgentStore.outbox.forEach { AgentStore.discard(it.id) } }
+    }
+
     @Test fun theSettingsStayWhereTheyWere() = app { _ ->
         tap("coding")
         instrumentation.runOnMainSync { vm.requestNav(NavRequest.Settings) }

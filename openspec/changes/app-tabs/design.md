@@ -8,7 +8,7 @@ The app has one root destination, the coding chat, with Sessions as a panel over
 `PiRoot` owns it, below everything it draws. What is above keeps clear of whichever is higher, the bar or the keyboard, by consuming the inset (as the assistant's part did before). The bar is gone while something fills the screen by itself: the terminal, a side conversation, his computer, the model picker, somebody new, and while the app is being set up. `LocalTabBar` says that it stands, for code that reads insets directly.
 
 ### D2. Without an assistant
-A phone without a Mac, or whose Mac has no assistant, has one tab, so there is no bar and Sessions stays the panel that it was. Whether there was an assistant the last time is remembered, so the bar is there at once after a start.
+A phone without a Mac, or whose Mac has no assistant, has one tab, so there is no bar and Sessions stays the panel that it was. Whether there was an assistant the last time is remembered, so the bar is there at once after a start, also while the Mac is out of reach. His name and look are remembered as well, and what is written to him before the Mac is there is kept for it: the app begins with his chat.
 
 ### D3. Coding is the chat with its list over it
 The panel stays what it is, at position 1 when Coding opens. With the bar it is a page: no way to close it, and in the chat the button at the top left leads back to it. Swiping right in the chat still pulls it in. Rejected: a new destination for the list. The chat below would be thrown away and built again at each change.

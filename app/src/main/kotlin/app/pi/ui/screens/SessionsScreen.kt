@@ -233,6 +233,8 @@ fun SessionsScreen(
     var archivedSheetOpen by remember { mutableStateOf(false) }
     var archiveUndo by remember { mutableStateOf<ArchiveUndo?>(null) }
     val studio = app.pi.studio.activeStudio()
+    // The app belongs to a Mac that is not there yet, or out of reach.
+    val waiting = studio == null && remember(studio) { app.pi.studio.StudioSettings(context).remote }
     val changeReturn = remember { ChangeNavigation.returning?.takeIf { it.host == studio?.api?.host } }
     val changes = remember(studio?.api?.host) {
         ChangesState(studio?.api?.host.orEmpty(), changeReturn?.takeIf { ChangeNavigation.returning === it })
@@ -726,7 +728,7 @@ fun SessionsScreen(
                             )
                             uniqueRows.isEmpty() && noQuery -> SessionsEmpty(
                                 illustration = PiIllustrationScene.Sessions,
-                                title = tr("还没有会话", "No sessions yet"),
+                                title = if (waiting) tr("正在连接电脑", "Connecting to your computer") else tr("还没有会话", "No sessions yet"),
                                 body = "",
                             )
                             searching && rows.isEmpty() -> SessionsEmpty(
@@ -1002,7 +1004,8 @@ fun SessionsScreen(
                             PiDockScrim(fade = 14.dp, solid = bottomInset + entryHeight, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
                             // Also where there is no chat yet, such as in Scratch.
                             val places = remember(allGroups) { (projects + allGroups).distinctBy(::projectKeyOf) }.filter { newSessionAction(it) != null }
-                            val target = places.firstOrNull { projectKeyOf(it) == (startIn ?: chosenProject) } ?: places.firstOrNull { it.current } ?: places.firstOrNull()
+                            // Without the Mac nobody knows its projects. What is written stays in the field.
+                            val target = if (waiting) null else places.firstOrNull { projectKeyOf(it) == (startIn ?: chosenProject) } ?: places.firstOrNull { it.current } ?: places.firstOrNull()
                             SessionsEntry(
                                 project = target, projects = places, onProject = { startIn = projectKeyOf(it) },
                                 onSend = { words ->
