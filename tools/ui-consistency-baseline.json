@@ -216,7 +216,7 @@
  },
  "app/src/main/kotlin/app/pi/ui/screens/SessionSlimRow.kt": {
   "text-size": 1,
-  "corner": 4
+  "corner": 3
  },
  "app/src/main/kotlin/app/pi/ui/screens/SessionsAttentionUi.kt": {
   "corner": 2
