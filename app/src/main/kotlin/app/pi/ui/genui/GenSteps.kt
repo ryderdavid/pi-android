@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -94,7 +95,7 @@ internal fun GenStepsBlock(block: GenBlock.Steps, modifier: Modifier) {
  * `C-Visuals`' choice. A tap selects; "Send" sends the chosen label(s), joined with
  * ", ", as an ordinary user message through [GenUiHost.reply], so the transcript stays
  * the record. Read-only when the host cannot reply; once sent, the options lock and
- * the chosen ones stay marked.
+ * the chosen ones stay marked: the conversation tells it ([GenUiHost.answers]), also in a new row or after a restart.
  */
 @Composable
 internal fun GenChoiceBlock(block: GenBlock.Choice, modifier: Modifier) {
@@ -104,8 +105,11 @@ internal fun GenChoiceBlock(block: GenBlock.Choice, modifier: Modifier) {
     val view = LocalView.current
     // Saved as "0,2": a plain string survives the row leaving and re-entering the list.
     var selectedKey by rememberSaveable(block) { mutableStateOf("") }
-    var sent by rememberSaveable(block) { mutableStateOf(false) }
-    val selected: Set<Int> = selectedKey.split(',').mapNotNull { it.toIntOrNull() }.toSet()
+    var pressed by rememberSaveable(block) { mutableStateOf(false) }
+    val said = host.answers?.get(block)
+    val told = remember(block, said) { said?.let(block::pickedIn).orEmpty() }
+    val sent = pressed || told.isNotEmpty()
+    val selected: Set<Int> = told.ifEmpty { selectedKey.split(',').mapNotNull { it.toIntOrNull() }.toSet() }
     val interactive = host.canReply && !sent
     val pictures = block.options.any { it.image != null }
 
@@ -137,7 +141,7 @@ internal fun GenChoiceBlock(block: GenBlock.Choice, modifier: Modifier) {
                 onClick = {
                     val labels = block.options.filterIndexed { i, _ -> i in selected }.map { it.label }
                     if (labels.isNotEmpty() && host.canReply) {
-                        sent = true
+                        pressed = true
                         host.reply(labels.joinToString(", "))
                     }
                 },

@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "title": "Pinned models as tiles in the model picker",
+  "brief": "The owner switches between a few pinned models on a Fold8 cover. Opening the picker shows search, the pinned models as three columns of rounded tiles, and the full list. Each tile shows the lab's icon large, the friendly name, and, for a router or local app, that service as a small overlapping icon at the bottom right that never clashes with the main one.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/chat/ChatSheets.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiProviderIcons.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiSheetChrome.kt",
+    "app/src/main/kotlin/app/pi/ui/models/ModelNames.kt",
+    "design/boards/short-model-names/a/theme.css"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Search, then pinned",
+      "idea": "Search stays at the top and never moves; the pinned tiles sit right below it."
+    },
+    {
+      "id": "b",
+      "name": "Pinned, then search",
+      "idea": "The pinned tiles open the sheet; search sits below them, directly on top of the list it filters."
+    }
+  ],
+  "screens": [
+    {
+      "id": "open",
+      "title": "1. Opening the picker",
+      "device": {
+        "width": 447,
+        "height": 707
+      }
+    },
+    {
+      "id": "typing",
+      "title": "2. Searching",
+      "device": {
+        "width": 447,
+        "height": 707
+      }
+    },
+    {
+      "id": "narrow",
+      "title": "3. Nine pinned, narrow, light",
+      "device": {
+        "width": 360,
+        "height": 707
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "icon",
+      "label": "Main icon size",
+      "var": "--hi",
+      "min": 24,
+      "max": 40,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "badge",
+      "label": "Small icon size",
+      "var": "--hb",
+      "min": 14,
+      "max": 22,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "radius",
+      "label": "Tile corners",
+      "var": "--hr",
+      "min": 10,
+      "max": 26,
+      "step": 1,
+      "unit": "px"
+    }
+  ]
+}

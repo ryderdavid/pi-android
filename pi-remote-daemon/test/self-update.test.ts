@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { test } from 'node:test'
 import { SelfUpdate, difference } from '../src/self-update.ts'
+import { Team } from '../src/crew-team.ts'
 import { openNote } from '../src/self-tools.ts'
 import { studio, systemOf } from './studio-harness.ts'
 
@@ -34,6 +35,52 @@ test('a no, no answer, and a file that changed meanwhile change nothing',async t
   for(const answer of ['deny',null] as const){ const s=await self(t,answer); assert.ok((await s.brief()).error); assert.equal(s.file(),RULES); assert.equal(existsSync(join(s.dir,'assistant')),false) }
   const s=await self(t); s.say.meanwhile=()=>writeFileSync(join(s.dir,'AGENTS.md'),RULES+'- More.\n')
   assert.match((await s.brief()).error,/changed meanwhile/); assert.equal(s.file(),RULES+'- More.\n')
+})
+/** With a crew of two, and what was tried. [broken]: nobody starts with these words. */
+async function withCrew(t:any,answer:'allow'|'deny'|null='allow'){
+  const s=await self(t,answer); await mkdir(join(s.dir,'crew'),{mode:0o700})
+  const team=new Team({agentDir:s.dir,name:'He'} as any,s.dir,()=>{}), tried:any[]=[], words=(n:string)=>`You are fond of ${n} and answer with care.\n`
+  await writeFile(join(s.dir,'crew','crew.json'),JSON.stringify({members:[{id:'maple',name:'Maple',role:'Gardens',when:'Plants.'},{id:'reed',name:'Reed',role:'Boats',when:'Rivers.'}]}),{mode:0o600})
+  for(const id of ['maple','reed'])await writeFile(join(s.dir,'crew',id+'.md'),words(id),{mode:0o600})
+  const all=()=>['maple.md','reed.md','_shared.md'].map(f=>{ try { return s.file('crew/'+f) } catch { return '' } }).join('')
+  const crew={members:()=>[{id:'maple',name:'Maple'},{id:'reed',name:'Reed'}],unfit:(i:string,x:string)=>team.unfit(i,x),amend:(i:string,a:any,b:any,back?:boolean)=>team.amend(i,a,b,back),
+    prove:async(ids:string[]|null)=>{ tried.push(ids); return all().includes('BROKEN')?'Maple: its process ended':null },holds:()=>true}
+  const it=new SelfUpdate(s.dir,{ask:async b=>{ s.asked.push(b); return s.say.answer },models:async()=>[],restart:()=>{ throw Error('he himself goes on') },tell:x=>s.told.push(x),crew})
+  const call=(name:string,args:object={})=>it.call('self.'+name,args,new AbortController().signal) as Promise<any>
+  return {...s,it,team,tried,words,call,add:(target:string,text:string)=>call('propose',{target,why:'He wants it',edits:[{old:'',new:text}]})}
+}
+test('a rule for everybody and one for a specialist: added after a yes, read back, undone byte for byte',async t=>{
+  const s=await withCrew(t)
+  const a=await s.add('crew','- Show products as cards.'); assert.match(a.text,/they all start with it/)
+  assert.deepEqual([s.asked[0].title,s.asked[0].facts[0].value,s.asked[0].body],['Change what the whole crew is told?','Instructions of the whole crew','Added: - Show products as cards.'])
+  assert.deepEqual([s.asked[0].folded.place,s.asked[0].folded.summary,s.asked[0].folded.parts[0].text],['Instructions of the whole crew','He wants it','Added: - Show products as cards.'])
+  const b=await s.add('crew/reed','- Name the river.'), c=await s.add('cards/crew/reed','- No charts.'); assert.ok(b.id&&c.id)
+  assert.deepEqual(s.tried,[null,['reed'],['reed']])
+  assert.match((await s.call('read',{target:'crew'})).text,/Show products as cards/); assert.match((await s.call('read',{target:'crew/reed'})).text,/Instructions of Reed[\s\S]*Name the river/); assert.match((await s.call('read',{target:'cards/crew/reed'})).text,/No charts/)
+  assert.match((await s.call('read')).text,/crew\/maple, crew\/reed/); assert.match((await s.call('history')).text,/cards\/crew\/reed: He wants it \(in use\)[\s\S]*crew\/reed[\s\S]* crew: /)
+  // The Team page on the phone has it too.
+  assert.equal(s.team.view().members[1].undo,true)
+  for(const {id} of [c,b,a])assert.ok((await s.call('undo',{id})).id)
+  assert.equal(s.file('crew/reed.md'),s.words('reed')); assert.equal(s.file('crew/maple.md'),s.words('maple')); assert.equal(existsSync(join(s.dir,'crew','_shared.md')),false); assert.equal(s.file(),RULES)
+  assert.equal(existsSync(join(s.dir,'assistant','versions','index.json')),false,'an older daemon finds nothing that it does not know')
+})
+test('a rule that a specialist does not start with is taken back, also after the trial was cut off',async t=>{
+  const s=await withCrew(t)
+  for(const target of ['crew','crew/maple']){ assert.match((await s.add(target,'BROKEN')).error,/taken back\. Maple: its process ended/); assert.match((await s.call('history')).text,/did not start with it/) }
+  assert.equal(s.file('crew/maple.md'),s.words('maple')); assert.equal(existsSync(join(s.dir,'crew','_shared.md')),false); assert.equal(s.team.view().members[0].undo,false)
+  const r=await s.add('crew','- Fine.'), file=join(s.dir,'assistant','versions','crew.json'), now=JSON.parse(readFileSync(file,'utf8'))
+  writeFileSync(join(s.dir,'crew','_shared.md'),'BROKEN\n'); writeFileSync(join(s.dir,'assistant','versions',r.id+'.json'),JSON.stringify({files:[{path:'crew/_shared.md',before:null,after:'BROKEN\n'}]}))
+  writeFileSync(file,JSON.stringify({...now,trial:r.id})); s.it.tick(); await delay(100)
+  assert.equal(existsSync(join(s.dir,'crew','_shared.md')),false); assert.match(s.told.at(-1)!,/did not start with the last change/)
+})
+test('of a specialist nothing but words is in reach, and a no changes nothing',async t=>{
+  const s=await withCrew(t), before=s.file('crew/crew.json')
+  for(const target of ['crew/nobody','crew/_shared','crew/crew.json','crew/maple/tools','crew/maple.md','crew/../AGENTS','crew/maple/agent/settings.json','tools/crew/maple','settings/crew','crew/','maple','cards/maple','crew/constructor'])assert.match((await s.add(target,'- x')).error,/out of reach|no specialist/,target)
+  assert.match((await s.call('propose',{target:'crew/maple',why:'x',set:{model:'a/b'}})).error,/give edits/); assert.match((await s.add('crew','- ok\u202e')).error,/invisible/); assert.match((await s.add('crew/maple','x'.repeat(8001))).error,/too long/)
+  assert.match((await s.call('propose',{target:'crew/maple',why:'x',edits:[{old:s.words('maple').trim(),new:''}]})).error,/cannot be used/)
+  assert.equal(s.asked.length,0); assert.equal(s.file('crew/crew.json'),before)
+  s.say.answer='deny'; assert.match((await s.add('crew','- x')).error,/said no/); assert.equal(s.tried.length,0); assert.equal(existsSync(join(s.dir,'crew','_shared.md')),false)
+  const alone=await self(t); assert.match((await alone.call('propose',{target:'crew',why:'x',edits:[{old:'',new:'x'}]})).error,/out of reach/)
 })
 test('approval gates and everything else are refused without a question',async t=>{
   const s=await self(t), before=s.file('settings.json')

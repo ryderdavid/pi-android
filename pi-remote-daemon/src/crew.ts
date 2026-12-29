@@ -1,11 +1,11 @@
 // Side conversations of the assistant's specialists (openspec assistant-crew): handing over, keeping their processes,
 // and bringing back what they found. Each is a Pi chat of its own; only what is written down here knows whose it is.
 import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { contentText, save, type AssistantSettings } from './assistant.ts'
-import { BRIEF, CREW, TOOLS, prepareMember, readRoster, readTeam, type Member } from './crew-roster.ts'
+import { BRIEF, CREW, TOOLS, prepareMember, printOf, trialDir, readRoster, readTeam, type Member } from './crew-roster.ts'
 import { CrewView } from './crew-view.ts'
 import { AGENT_COMPONENTS } from './a2ui-catalog.ts'
 import { judgeReply } from './attention.ts'
@@ -39,6 +39,21 @@ export type CrewMember={id:string,name:string,role:string,artwork:string|null,/*
 const KEEP=200, SHOWN=60, REPORT_CHARS=12_000
 export const CREW_TIMES={readyMs:45_000,ackMs:20_000,restMs:120_000,graceMs:60_000}
 export type CrewTimes=typeof CREW_TIMES
+/**
+ * What of a report is passed on: as many words as there is room for, and every card whole. A cut card cannot be drawn
+ * (openspec amend-crew-instructions D8).
+ */
+export function clipReport(said:string,room=REPORT_CHARS,cards=300_000){
+  if(said.length<=room)return said
+  let cut=false
+  const out=said.split(/(^```(?:a2ui|pi-ui)[ \t]*\n[\s\S]*?\n[ \t]*```[ \t]*$)/m).map((part,i)=>{
+    if(i%2){ if(part.length>cards){ cut=true; return '' } cards-=part.length; return part }
+    const kept=part.slice(0,room); room-=kept.length
+    if(kept.length<part.length)cut=true
+    return kept
+  }).join('')
+  return cut?out.trimEnd()+'\n\n(The rest is in the conversation.)':out
+}
 const later=()=>new RakazoError(0,'offline'), refuse=(why:string)=>new RakazoError(422,why)
 const STATE:Record<CrewRecord['state'],string>={running:'working',needs_owner:'needs the owner',finished:'finished',failed:'did not finish',stopped:'stopped'}
 
@@ -82,6 +97,8 @@ export class Crew {
   private readonly host:CrewHost
   readonly times:CrewTimes
   private readonly sessions=new Map<string,Session>()
+  /** The words that each process was started with. */
+  private readonly prints=new Map<Session,string>()
   private readonly opening=new Map<string,Promise<Session>>()
   private readonly views=new Map<string,CrewView>()
   private readonly resting=new Map<string,NodeJS.Timeout>()
@@ -201,37 +218,72 @@ export class Crew {
   /** The live session of [id], started if needed. Only when its packages are there: without them its tools would work on the Mac. */
   private async session(id:string):Promise<Session>{
     const there=this.sessions.get(id)
-    if(there&&!there.closed&&!this.opening.has(id))return there
+    if(there&&!there.closed&&!this.opening.has(id)){
+      if(there.running||there.attention.open().length||!this.outdated(id,there))return there
+      // It was told something else since. It goes on from its file.
+      there.stop(); if(this.sessions.get(id)===there)this.sessions.delete(id)
+    }
     const known=this.opening.get(id)
     if(known)return known
     const work=this.open(id).finally(()=>this.opening.delete(id))
     this.opening.set(id,work)
     return work
   }
+  private outdated(id:string,session:Session){
+    const m=this.member(this.get(id)?.who??''), print=this.prints.get(session)
+    return !!m&&!!print&&print!==printOf(this.own,m,this.working())
+  }
+  /** Starts each of [ids], or everybody, once and without a turn. Null when all did, else who did not and why. */
+  prove(ids:string[]|null):Promise<string|null>{
+    const work=this.tryAll(ids), over=()=>{ if(this.proving===work)this.proving=null }
+    this.proving=work; work.then(over,over)
+    return work
+  }
+  /** Until it is over nobody else starts: the words may not be the ones that stay. */
+  private proving:Promise<unknown>|null=null
+  private async tryAll(ids:string[]|null):Promise<string|null>{
+    this.memo=undefined
+    const all=await Promise.all((ids?this.members().filter(m=>ids.includes(m.id)):this.working()).map(async m=>{
+      for(let n=0;;n++)try { await this.trial(m); return null } catch(e){ if(n)return `${m.name}: ${(e as Error).message.split('\n')[0].slice(0,200)}` }
+    }))
+    return all.filter(Boolean).join('; ')||null
+  }
+  private async trial(m:Member){
+    if(this.closed)throw Error('the daemon ends')
+    const {agentDir,desk}=prepareMember(this.own,m,this.working(),true)
+    let over=()=>{}
+    const ended=new Promise<void>(go=>{ over=go }), session=this.host.create(CREW+'trial',agentDir,desk,()=>over())
+    try { await this.boot(session,undefined,()=>{}) } finally { session.stop(); await Promise.race([ended,new Promise(go=>setTimeout(go,3000).unref())]); rmSync(trialDir(this.own,m),{recursive:true,force:true}) }
+  }
+  /** Resolves when it is there with its packages: without them its tools would work on the Mac. */
+  private async boot(session:Session,file:string|undefined,frame:(f:any)=>void){
+    const statuses=new Set<string>(), end=Date.now()+this.times.readyMs
+    let refused=''
+    session.keeper={client:()=>null,hostFrame:f=>{
+      if(f.t==='evt'&&f.name==='ui.status'&&f.data?.text){ if(f.data.key==='refused')refused=String(f.data.text); else statuses.add(String(f.data.key)) }
+      frame(f)
+    }}
+    const until=async(done:()=>boolean,what:string)=>{ while(!done()){ if(session.closed)throw Error(refused||'its process ended'); if(refused)throw Error(refused); if(Date.now()>end)throw Error(what); await new Promise(go=>setTimeout(go,25)) } }
+    await until(()=>!!session.ready,'its process did not start')
+    await session.request('session.open',{session:file?{file}:{},trust:true,noTools:'builtin',tools:TOOLS,resources:{noSkills:true}},Math.max(1000,end-Date.now()))
+    await until(()=>this.own.needs.every(n=>statuses.has(n)),'a package it cannot be without did not load: '+this.own.needs.join(', '))
+  }
   private async open(id:string):Promise<Session>{
+    await this.proving?.catch(()=>{})
     if(this.closed)throw later()
     const r=this.get(id), members=this.members(), m=members.find(x=>x.id===r?.who)
     if(!r)throw refuse('gone')
     if(!m)throw Error('this specialist is no longer in the crew')
     if(await this.away(r))throw later()
-    const {agentDir,desk}=prepareMember(this.own,m,this.working())
-    const statuses=new Set<string>()
-    let refused=''
+    const {agentDir,desk,print}=prepareMember(this.own,m,this.working())
     const session=this.host.create(CREW+id,agentDir,desk,()=>this.ended(id,session))
-    session.keeper={client:()=>null,hostFrame:f=>{
-      if(f.t==='evt'&&f.name==='ui.status'&&f.data?.text){ if(f.data.key==='refused')refused=String(f.data.text); else statuses.add(String(f.data.key)) }
-      this.frame(id,session,f)
-    }}
+    this.prints.set(session,print)
     session.onAttention={changed:()=>this.asks(id,session),started:()=>this.began(id),finished:kind=>this.settled(id,session,kind),held:()=>{}}
     session.onStudio=async(name,args)=>name==='crew.report'?this.reported(id,args):{error:'Not available here.'}
     this.sessions.set(id,session)
     try {
-      const end=Date.now()+this.times.readyMs
-      const until=async(done:()=>boolean,what:string)=>{ while(!done()){ if(session.closed)throw Error(refused||'its process ended'); if(refused)throw Error(refused); if(Date.now()>end)throw Error(what); await new Promise(go=>setTimeout(go,25)) } }
-      await until(()=>!!session.ready,'its process did not start')
       const file=r.file&&existsSync(r.file)?r.file:undefined
-      await session.request('session.open',{session:file?{file}:{},trust:true,noTools:'builtin',tools:TOOLS,resources:{noSkills:true}},Math.max(1000,end-Date.now()))
-      await until(()=>this.own.needs.every(n=>statuses.has(n)),'a package it cannot be without did not load: '+this.own.needs.join(', '))
+      await this.boot(session,file,f=>this.frame(id,session,f))
       if(!file)await session.request('session.name',{name:r.title}).catch(()=>{})
       this.change(id,()=>({sessionId:session.id,...(session.sessionFile?{file:session.sessionFile}:{})}))
       this.rest(id)
@@ -265,6 +317,9 @@ export class Crew {
     },this.times.restMs).unref())
   }
   private ended(id:string,session:Session){
+    this.prints.delete(session)
+    // Another one has taken its place by now.
+    if(this.sessions.has(id)&&this.sessions.get(id)!==session||this.opening.has(id)&&!session.running)return
     clearTimeout(this.resting.get(id)); this.resting.delete(id)
     if(this.sessions.get(id)===session)this.sessions.delete(id)
     this.views.get(id)?.ended()
@@ -302,7 +357,7 @@ export class Crew {
     const state=kind==='failed'?'failed' as const:kind==='answer'&&asksOwner(said)?'needs_owner' as const:'finished' as const
     this.resumes.delete(id)
     this.change(id,r=>r.state==='stopped'?null:{state:r.due||kind==='failed'?state:'finished',changed:Date.now(),
-      ...(r.due?{report:said.slice(0,REPORT_CHARS),news:true,due:state==='needs_owner'}:r.report?{news:true}:{})})
+      ...(r.due?{report:clipReport(said),news:true,due:state==='needs_owner'}:r.report?{news:true}:{})})
     void this.tell()
   }
   private reported(id:string,args:unknown):object{

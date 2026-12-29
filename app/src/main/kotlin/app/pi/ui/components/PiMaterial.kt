@@ -8,6 +8,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
@@ -514,6 +515,8 @@ fun Modifier.piInteractiveSurface(
     pressedScale: Float = PiMotion.pressScaleSubtle,
     haptic: PiHaptic = PiHaptic.Click,
     indication: androidx.compose.foundation.Indication? = LocalIndication.current,
+    onLongClickLabel: String? = null,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ): Modifier {
     val interaction = remember { MutableInteractionSource() }
@@ -532,16 +535,37 @@ fun Modifier.piInteractiveSurface(
             rimTopAlpha = rimTopAlpha,
             surfaceAlpha = surfaceAlpha,
         )
-        .clickable(
-            interactionSource = interaction,
-            indication = indication,
-            enabled = enabled,
-            onClickLabel = onClickLabel,
-            role = role,
-        ) {
-            dispatchPiHaptic(view, haptic)
-            onClick()
-        }
+        .then(
+            if (onLongClick != null) {
+                Modifier.combinedClickable(
+                    interactionSource = interaction,
+                    indication = indication,
+                    enabled = enabled,
+                    onClickLabel = onClickLabel,
+                    role = role,
+                    onLongClickLabel = onLongClickLabel,
+                    onLongClick = {
+                        PiTactile.longPress(view)
+                        onLongClick()
+                    },
+                    hapticFeedbackEnabled = false,
+                ) {
+                    dispatchPiHaptic(view, haptic)
+                    onClick()
+                }
+            } else {
+                Modifier.clickable(
+                    interactionSource = interaction,
+                    indication = indication,
+                    enabled = enabled,
+                    onClickLabel = onClickLabel,
+                    role = role,
+                ) {
+                    dispatchPiHaptic(view, haptic)
+                    onClick()
+                }
+            },
+        )
 }
 
 /**

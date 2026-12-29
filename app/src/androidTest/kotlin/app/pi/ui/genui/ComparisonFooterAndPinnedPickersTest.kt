@@ -12,6 +12,13 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -72,7 +79,7 @@ class ComparisonFooterAndPinnedPickersTest {
             noteWidth > 240.dp)
     }
 
-    @Test fun modelPickerPinToggleShowsAndRemovesPinnedSectionWithoutSelecting() {
+    @Test fun pinnedModelsAreTilesAboveSearchAndHoldingOneUnpinsIt() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         PinnedModelsStore.ensureLoaded(ctx)
         for (key in PinnedModelsStore.keys.toList()) {
@@ -100,19 +107,33 @@ class ComparisonFooterAndPinnedPickersTest {
             }
         }
 
-        rule.onAllNodesWithText("Pinned").assertCountEquals(0)
+        val tiles = { rule.onAllNodesWithTag("pinned-tile") }
+        tiles().assertCountEquals(0)
         rule.onAllNodesWithContentDescription("Pin")[1].performClick()
         rule.waitForIdle()
-
         assertEquals("Pinning a model must not select it", 0, picks)
-        rule.onNodeWithText("Pinned").assertIsDisplayed()
-        rule.onAllNodesWithText("GPT-5").assertCountEquals(2)
+        tiles().assertCountEquals(1)[0].assertIsDisplayed()
+        val search = rule.onNode(hasSetTextAction())
+        assertTrue("The tiles stand above search", tiles()[0].getUnclippedBoundsInRoot().bottom <= search.getUnclippedBoundsInRoot().top)
 
-        rule.onAllNodesWithContentDescription("Unpin")[0].performClick()
+        // The tiles fold away while searching; the field keeps the keyboard, also when nothing matches.
+        search.performClick()
+        search.performTextInput("zzz")
         rule.waitForIdle()
+        tiles().assertCountEquals(0)
+        rule.onNode(hasSetTextAction()).assertIsFocused()
+        rule.onNode(hasSetTextAction()).performTextClearance()
+        rule.waitForIdle()
+        tiles().assertCountEquals(1)[0].assertIsDisplayed()
 
-        rule.onAllNodesWithText("Pinned").assertCountEquals(0)
+        tiles()[0].performTouchInput { longClick() }
+        rule.waitForIdle()
+        assertEquals("Holding a tile must not select it", 0, picks)
+        rule.onNodeWithText("Unpin").performClick()
+        rule.waitForIdle()
+        tiles().assertCountEquals(0)
         rule.onAllNodesWithText("GPT-5").assertCountEquals(1)
+        assertEquals(0, picks)
     }
 
     @Test fun folderPickerPinToggleShowsAndRemovesPinnedSectionWithoutSwitching() {

@@ -41,6 +41,14 @@ const urlsIn=(text:string)=>[...text.matchAll(/https:\/\/[^\s"'<>`\\]+/g)].map(m
  * mail would tell its sender that it was read.
  */
 const pictured=(m:any)=>m?.role==='toolResult'&&m.toolName==='space'?urlsIn(contentText(m.content)):[]
+/** Those of them that stand in [text], for a report of a specialist whose conversation is in [file]. */
+export function pictureLinks(file:string|undefined,text:string):string[]{
+  if(!file||!text.includes('```'))return []
+  let lines:string[]=[]
+  try { lines=readFileSync(file,'utf8').split('\n') } catch { return [] }
+  const found=new Set(lines.flatMap(l=>{ try { return l.includes('"space"')?pictured(JSON.parse(l).message):[] } catch { return [] } }))
+  return [...new Set(urlsIn(text))].filter(url=>found.has(url)).slice(0,40)
+}
 
 type SessionRow=Extract<AgentBlock,{kind:'session'}>
 /** The row that opens the session a text names, if the daemon knows it. */
@@ -87,7 +95,7 @@ export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>nul
       if(e.customType===REPORT){
         const row=crew(String(e.details?.crew??'')), text=codingText(contentText(e.content))
         // What he goes on with himself is not told twice.
-        out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[...(row?[{...row,report:true as const,...(e.details?.quiet?{quiet:true as const}:{})}]:[]),...(e.details?.quiet&&row?[]:[{kind:'text' as const,text:mendCards(text)}])]})
+        out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[...(row?[{...row,report:true as const,...(e.details?.quiet?{quiet:true as const}:{})}]:[]),...(e.details?.quiet&&row?[]:[{kind:'text' as const,text:mendCards(text),...(Array.isArray(e.details?.links)&&e.details.links.length?{links:e.details.links}:{})}])]})
       }
       if(e.customType===GAVE_UP)out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[{kind:'text',text:contentText(e.content)}]})
       return

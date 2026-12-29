@@ -9,9 +9,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ICONS = ["anthropic", "antgroup", "azure", "baseten", "bedrock", "cerebras", "cloudflare", "deepseek", "fireworks", "gemini",
-  "githubcopilot", "groq", "huggingface", "kimi", "lmstudio", "meta", "minimax", "mistral", "moonshot", "nvidia", "ollama", "openai",
-  "opencode", "openrouter", "qwen", "together", "typesafeai", "vercel", "vertexai", "xai", "xiaomimimo", "zai"];
+const ICONS = ["anthropic", "antgroup", "azure", "baseten", "bedrock", "bytedance", "cerebras", "cloudflare", "cohere", "deepseek", "fireworks",
+  "gemini", "githubcopilot", "groq", "huggingface", "ibm", "kimi", "liquid", "lmstudio", "meta", "microsoft", "minimax", "mistral", "moonshot",
+  "nousresearch", "nova", "nvidia", "ollama", "omlx", "openai", "opencode", "openrouter", "perplexity", "poolside", "qwen", "reka", "stepfun",
+  "tencent", "together", "typesafeai", "upstage", "vercel", "vertexai", "xai", "xiaomimimo", "zai"];
 const from = process.argv[2];
 if (!from) throw new Error("give the folder with the SVG files");
 const to = join(resolve(fileURLToPath(import.meta.url), "../.."), "app/src/main/res/drawable");
@@ -35,7 +36,9 @@ function plain(d) {
 }
 
 for (const name of ICONS) {
-  const svg = readFileSync(join(from, `${name}.svg`), "utf8").replace(/<title>.*?<\/title>/, "");
+  const svg = readFileSync(join(from, `${name}.svg`), "utf8").replace(/<title>.*?<\/title>/, "")
+    // Poolside: one shape behind a mask that only fades its edge, and a clip to the whole canvas. These icons have one colour.
+    .replace(/<mask\b.*?<\/mask>|<defs>.*?<\/defs>|<g (?:mask|clip-path)="[^"]*">|<\/g>/gs, "");
   const box = /viewBox="0 0 (\S+) (\S+)"/.exec(svg);
   const odd = /<(?!\/?(?:svg|path)\b)[^>]*>/.exec(svg);
   if (!box || odd || /transform=/.test(svg)) throw new Error(`${name}: unsupported ${odd?.[0] ?? "svg"}`);
