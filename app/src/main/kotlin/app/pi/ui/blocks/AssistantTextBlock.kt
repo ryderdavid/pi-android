@@ -15,6 +15,9 @@ import app.pi.ui.chat.MessageRole
 import app.pi.ui.render.FoldedText
 import app.pi.ui.render.PiFoldedText
 import app.pi.ui.render.PiMarkdownText
+import app.pi.ui.render.TextReveal
+import app.pi.ui.render.flowingMarkdown
+import app.pi.ui.render.rememberFlowingText
 import app.pi.ui.render.withStreamingCursor
 
 /**
@@ -42,7 +45,9 @@ import app.pi.ui.render.withStreamingCursor
  * margins). There is **no ⋮ button**: it would cost 32 dp of width on every paragraph, and
  * the chrome long press reaches the same menu (see [BlockActionMenu]).
  *
- * **Do not throttle the text this block hands to [PiMarkdownText].** A 140 ms
+ * **The text flows in, it is not throttled** (openspec calm-streaming-text): [rememberFlowingText] lets it grow by
+ * a word or two at a steady rate, also between publications, and following is driven by the measured layout.
+ * Do not go back to showing it in bursts. A 140 ms
  * "settled text" window was tried here to cut the renderer's per-update cost
  * (`design/ui-refactor/08-hang-diagnosis.md` §9.5/§10) and it broke 触底跟随: the
  * transcript's follow effect is keyed on the *publication* (`ChatScreen.kt`'s
@@ -78,8 +83,10 @@ fun AssistantTextBlock(
             // 时离字很远），并且流式结束它消失的那一帧正文变宽、已断好的行会重排。
             // 扩展的 markdown transformer（`registerMarkdownTransformer`）：只对已完成的消息套用。
             val transform = app.pi.ui.extension.LocalMarkdownTransform.current
-            val shown = if (item.streaming) {
-                item.text
+            // It flows in at a calm pace, and goes on for a moment after the model has finished.
+            val flowing = rememberFlowingText(item.key, item.text, item.streaming)
+            val shown = if (flowing.writing) {
+                flowing.text
             } else if (transform == null) {
                 item.text
             } else {
@@ -89,17 +96,19 @@ fun AssistantTextBlock(
                 transformed
             }
             // The full text under a card is folded (openspec fold-text-under-cards). Without a mark there is one stretch.
-            val parts = remember(shown, item.streaming) { FoldedText.parts(shown, writing = item.streaming) }
+            val parts = remember(shown, flowing.writing) { FoldedText.parts(shown, writing = flowing.writing) }
             // One below the other: what is around it puts its contents on top of each other.
-            if (shown.isNotEmpty() || item.streaming) Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.inner)) {
+            if (shown.isNotEmpty() || flowing.writing) Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.inner)) {
                 parts.forEachIndexed { i, part ->
                     PiFoldedText(part) { text, full ->
-                        val growing = item.streaming && i == parts.lastIndex && full == (part.full != null)
+                        val growing = flowing.writing && i == parts.lastIndex && full == (part.full != null)
+                        val flow = flowing.flow?.takeIf { growing }
                         PiMarkdownText(
-                            markdown = if (growing) withStreamingCursor(text) else text,
+                            markdown = if (flow != null) flowingMarkdown(text, flow) else if (growing) withStreamingCursor(text) else text,
                             modifier = Modifier.fillMaxWidth(),
                             onImageClick = onImageClick,
                             streaming = growing,
+                            reveal = flow?.let { TextReveal(it, shown.length - text.length) },
                         )
                     }
                 }

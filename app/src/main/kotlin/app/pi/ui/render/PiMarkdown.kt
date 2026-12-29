@@ -9,6 +9,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -63,6 +64,10 @@ internal val PiSharedMarkdownParser: MarkdownParser = MarkdownParser(
 internal const val PI_MARKDOWN_SYNC_SETTLED_LIMIT = 2048
 private const val SYNC_PARSE_STREAMING_LIMIT = 800
 private const val STREAMING_ASYNC_PARSE_PACE_MS = 50L
+/** A reply that flows in is parsed again after this many times what the last parse took (openspec calm-streaming-text, D5). */
+private const val FLOWING_PARSE_REST = 4L
+/** And a long reply is laid out a little less often. Its letters appear just as smoothly: that is only drawing. */
+private const val FLOWING_LETTERS_PER_MS = 400
 
 /**
  * Bounded cross-scroll LRU cache of settled (`!streaming`) GFM AST + math/footnote parses.
@@ -143,7 +148,10 @@ internal fun PiMarkdownText(
     immediate: Boolean = LocalPiMarkdownImmediate.current,
     onImageClick: ((PiImage) -> Unit)? = null,
     streaming: Boolean = false,
+    /** Its letters come in one after the other. */
+    reveal: TextReveal? = null,
 ) {
+    val flow by rememberUpdatedState(reveal?.flow)
 
     // Synchronous fast path for immediate rows or short content; conflated async worker for
     // large/long streams so BOTH math/footnote preprocessing (PiInlineMath/PiLatex/PiFootnoteMarkdown)
@@ -204,9 +212,11 @@ internal fun PiMarkdownText(
                 if (current != null && current.rawMarkdown == req.markdown && current.streaming == req.streaming) {
                     continue
                 }
+                val began = System.nanoTime()
                 val parsed = withContext(Dispatchers.Default) {
                     prepareAndParseDocument(req.markdown, req.streaming)
                 }
+                val rest = (System.nanoTime() - began) / 1_000_000 * FLOWING_PARSE_REST
                 if (parsed != null) {
                     retainedDoc = parsed
                     parseFailed = false
@@ -215,7 +225,11 @@ internal fun PiMarkdownText(
                 }
                 // Pace rapid streaming AST refreshes (~20 Hz) so conflated tokens coalesce on
                 // Dispatchers.Default instead of saturating the main thread during long replies.
-                if (req.streaming) {
+                // A reply that flows in comes at its own pace, which is told here what a parse costs.
+                val flowing = flow
+                if (flowing != null) {
+                    flowing.pace.layoutEveryMs = (rest.coerceAtLeast(CalmPace.MIN_LAYOUT_MS) + req.markdown.length / FLOWING_LETTERS_PER_MS).coerceAtMost(300L)
+                } else if (req.streaming) {
                     delay(STREAMING_ASYNC_PARSE_PACE_MS)
                 }
             }
@@ -259,6 +273,8 @@ internal fun PiMarkdownText(
         LocalPiImageClick provides onImageClick,
         LocalPiMarkdownStreaming provides streaming,
         LocalPiInlineMathTable provides activeInlineMath,
+        // Formulas written as text change the length of what was parsed.
+        LocalTextReveal provides reveal?.copy(from = reveal.from + ((activeDoc?.let { it.rawMarkdown.length - it.content.length }) ?: 0)),
     ) {
         when {
             activeDoc != null -> {

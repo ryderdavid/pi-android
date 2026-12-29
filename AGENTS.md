@@ -63,7 +63,7 @@ Node 宿主 sdk-host（app/src/main/assets/guest/sdk-host/host.bundle.mjs）  �
 
 ## 四、流式输出零抖动与滚动性能硬门禁（严禁回退）
 
-1. **绝不对流式文本做时间节流（Throttle）**：`AssistantTextBlock` 传给 `PiMarkdownText` 的流式文本必须直通，不可加 50ms/100ms 节流——`TailFollow` 依赖每次内容发布的同步锚定来锁定底部，节流会制造高度跳变与跟底抖动。
+1. **流式文本匀速流出，绝不成批节流**（openspec `calm-streaming-text`）：`AssistantTextBlock` 经 `rememberFlowingText` / `CalmPace` 以每次一两个词的稳定节奏增长，字母显现只在绘制阶段完成（`Modifier.revealed`，每帧零解析、零布局）；约 200 字/秒封顶，落后约 1 秒内平缓追上。不可改回 50ms/140ms 之类的成批刷新——成批增长会制造高度跳变与跟底抖动。列表滑动感由 `TailGlide` 仅在绘制层完成，`TailFollow` 与真实滚动位置不得依赖它。
 2. **禁止在 `LazyColumn` 聊天行内使用 `BoxWithConstraints` 或 `SubcomposeLayout`**：子组合布局会导致行高在测量期反复变动引发滚动回弹/闪跳。富组件（如 `PiMermaidView`）一律使用 `LocalConfiguration.current.screenWidthDp` 推导确定性布局尺寸。
 3. **保留双路径零闪烁 Markdown 解析与跨滚动缓存**：
    - 短内容与命中 `PiMarkdownDocCache` 的已定稿消息走帧 0 同步路径（计入 `piMarkdownParseBudget`）；长流式回复走 `Channel.CONFLATED` 后台解析并在 `sync -> async` 切换期间通过 `retainedDoc` 保底，绝不闪回原始 `**markdown**` 或塌陷为 0 高度。
