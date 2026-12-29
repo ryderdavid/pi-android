@@ -76,6 +76,10 @@ class FoldedAnswerTest {
         text = answer(30); show(agent); rule.waitForIdle()
         rule.onNodeWithText("The last words.", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithText("The return is", substring = true).assertIsDisplayed()
+        // One below the other: the summary, More, and what may never be folded.
+        fun box(node: androidx.compose.ui.test.SemanticsNodeInteraction) = node.fetchSemanticsNode().boundsInRoot
+        val summary = box(rule.onNodeWithText("Take the 10:15.", substring = true, useUnmergedTree = true)); val more = box(rule.onNodeWithTag("more-text")); val after = box(rule.onNodeWithText("The return is", substring = true, useUnmergedTree = true))
+        assertTrue("in order: $summary $more $after", summary.bottom <= more.top + 1 && more.bottom <= after.top + 1)
         keep(if (agent) "his-folded" else "main-folded")
         val link = rule.onNodeWithTag("more-text").fetchSemanticsNode()
         assertTrue("${link.touchBoundsInRoot}", with(rule.density) { link.touchBoundsInRoot.height >= 47.dp.toPx() && link.touchBoundsInRoot.width >= 47.dp.toPx() })
@@ -104,6 +108,14 @@ class FoldedAnswerTest {
         assertTrue("the summary was still on the screen", !seen)
     }
 
+    /** As the owner saw it on build 129: a card, a summary, More, a word that may not be folded, and a question. */
+    @Test fun aQuestionStandsBelowEverythingElse() {
+        text = answer(3) + "\n\n```pi-ui\n{\"type\":\"choice\",\"title\":\"Book the 10:15?\",\"options\":[{\"label\":\"Yes, both of us\"},{\"label\":\"Not yet\"}]}\n```"
+        show(agent = false); rule.waitForIdle()
+        val tops = listOf("Trains to the lake", "Take the 10:15.", "The return is", "Book the 10:15?", "Not yet").map { t -> rule.onNodeWithText(t, substring = true, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot }
+        assertTrue("$tops", tops.zipWithNext().all { (a, b) -> a.bottom <= b.top + 1 })
+        keep("main-question")
+    }
     @Test fun inTheMainChat() = thereAndBack(false)
     @Test fun inHisChat() = thereAndBack(true)
 

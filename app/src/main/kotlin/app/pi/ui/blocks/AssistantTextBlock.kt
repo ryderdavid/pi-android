@@ -1,5 +1,8 @@
 package app.pi.ui.blocks
 
+import app.pi.ui.theme.PiSpacing
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -87,15 +90,18 @@ fun AssistantTextBlock(
             }
             // The full text under a card is folded (openspec fold-text-under-cards). Without a mark there is one stretch.
             val parts = remember(shown, item.streaming) { FoldedText.parts(shown, writing = item.streaming) }
-            if (shown.isNotEmpty() || item.streaming) parts.forEachIndexed { i, part ->
-                PiFoldedText(part) { text, full ->
-                    val growing = item.streaming && i == parts.lastIndex && full == (part.full != null)
-                    PiMarkdownText(
-                        markdown = if (growing) withStreamingCursor(text) else text,
-                        modifier = Modifier.fillMaxWidth(),
-                        onImageClick = onImageClick,
-                        streaming = growing,
-                    )
+            // One below the other: what is around it puts its contents on top of each other.
+            if (shown.isNotEmpty() || item.streaming) Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.inner)) {
+                parts.forEachIndexed { i, part ->
+                    PiFoldedText(part) { text, full ->
+                        val growing = item.streaming && i == parts.lastIndex && full == (part.full != null)
+                        PiMarkdownText(
+                            markdown = if (growing) withStreamingCursor(text) else text,
+                            modifier = Modifier.fillMaxWidth(),
+                            onImageClick = onImageClick,
+                            streaming = growing,
+                        )
+                    }
                 }
             }
         }

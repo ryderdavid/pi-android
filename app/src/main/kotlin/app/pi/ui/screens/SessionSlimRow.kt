@@ -492,7 +492,7 @@ internal fun SlimChip(chip: SlimRowChip, modifier: Modifier = Modifier) {
         ) {
             Box(Modifier.size(5.5.dp).clip(CircleShape).background(palette.success))
             Text(
-                text = tr("回复中", "Replying"),
+                text = tr("工作中", "Working"),
                 style = PiType.label.copy(fontWeight = FontWeight.SemiBold),
                 color = palette.success,
                 maxLines = 1,
