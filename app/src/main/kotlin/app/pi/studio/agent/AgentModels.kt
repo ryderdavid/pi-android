@@ -201,6 +201,8 @@ internal data class AgentOutgoing(
     val answers: String? = null,
     /** What goes with it. It is on the Mac already. */
     val files: List<AgentFile> = emptyList(),
+    /** Where the conversation showed it before the Mac has answered for it (openspec show-sent-message-once). It may still be turned down. */
+    val place: Long? = null,
 )
 
 /** One attached file. [id] is the Mac's name for it. */

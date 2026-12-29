@@ -51,6 +51,22 @@ internal object AgentRules {
         return outbox.filter { it.seq == null || (it.id !in over && it.seq !in places && it.seq > newest) }
     }
 
+    /**
+     * Notes which of the written messages the Mac already shows. It does so before it answers for them, as
+     * `wait:<frame>`, and the frame ends with the name that the phone gave the message.
+     */
+    fun placed(outbox: List<AgentOutgoing>, messages: List<AgentMessage>): List<AgentOutgoing> {
+        if (outbox.none { it.seq == null && it.place == null }) return outbox
+        val waits = messages.filter { it.mine && it.id.startsWith("wait:") }
+        return outbox.map { o -> if (o.seq != null || o.place != null) o else waits.firstOrNull { it.id.endsWith(o.id) }?.let { o.copy(place = it.seq.toLong()) } ?: o }
+    }
+
+    /** The written messages to draw below the conversation: not those that stand in it already, unless they were turned down. */
+    fun drawn(outbox: List<AgentOutgoing>, messages: List<AgentMessage>): List<AgentOutgoing> {
+        val newest = messages.lastOrNull()?.seq ?: -1.0
+        return unsent(outbox, messages).filter { it.refused || it.seq != null || it.place == null || it.place > newest }
+    }
+
     /** The one field that waits for words, which is answered in the message box. His Pi session only: Rakazo has forms for it. */
     fun field(view: AgentView?): String? =
         view?.takeIf { it.onPi }?.waiting.orEmpty().filter { m -> m.blocks.any { it.kind == "question" && it.pending && it.options.isEmpty() } }.singleOrNull()?.id

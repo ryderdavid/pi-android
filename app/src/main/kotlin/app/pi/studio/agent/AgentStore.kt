@@ -155,7 +155,7 @@ internal object AgentStore {
                 writing = next.writing
                 view = next
                 crew = next.crew ?: AgentCrew()
-                keep(AgentRules.unsent(outbox, history.messages, next.over))
+                keep(AgentRules.unsent(AgentRules.placed(outbox, history.messages), history.messages, next.over))
                 flush()
             }
             "crew" -> runCatching { AgentJson.decodeFromJsonElement<AgentCrew>(frame) }.getOrNull()?.let { crew = it }
