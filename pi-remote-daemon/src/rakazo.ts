@@ -1,7 +1,6 @@
 // Everything this daemon knows about Rakazo (openspec add-agent-chat). It speaks the connection Rakazo's
 // own apps use, which is not a public API and may change with any release: keep every call, field name and
 // quirk in this file. The calls are recorded in openspec/changes/add-agent-chat/rakazo-0.41.0.md.
-import type { CodingRow } from './coding-card.ts'
 import { z } from 'zod'
 import { mendCards, readAnswer, withoutCards, type CardAnswer } from './agent-cards.ts'
 
@@ -45,8 +44,7 @@ export type Standing={scope:'tool'|'tools'}|{scope:'site',site:string}
   |{scope:'project',site:string}
 export type AgentBlock=
   /** [links]: addresses in it that may be loaded without a tap. */
-  |{kind:'text',text:string,links?:string[],
-     /** The coding sessions, as a card (openspec coding-sessions-card D5). [text] is for an app without it. */ sessions?:CodingRow[]}
+  |{kind:'text',text:string,links?:string[]}
   |{kind:'steps',notes:string[]}
   |{kind:'receipt',card:CardAnswer}
   |{kind:'question',runId:string,text:string,detail?:string,options:{id:string,label:string}[],state:CardState,answer?:string}

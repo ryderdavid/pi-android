@@ -15,7 +15,7 @@ export type Asking={title:string,at:number}
 /** Something a Pi package waits for, such as a release the owner has to check (openspec add-sign-off-card D3). */
 export type Hold={count:number|null,text:string}
 export type AttentionItem={id:string,kind:'question'|FinishedKind,at:number,name:string|null,text:string,workspaceId:string,sessionFile:string,hold?:Hold,
-  /** Somebody else tells the owner about it, so it is listed and no more (openspec coding-sessions-card D7). */ quiet?:true}
+  /** There is nothing for him to do, so it is listed and no more (openspec coding-updates-in-coding D5). */ quiet?:true}
 
 /** A goal run or a follow-up starts the next turn at once, so a turn is only finished after this long. */
 export const SETTLE_MS=2000
@@ -208,7 +208,7 @@ export function clearAttention(agentDir:string,id:string,until=Infinity){
   })
 }
 const isHeld=(i:Stored)=>i.kind==='answer'&&i.text===i.hold?.text
-const held=(i:Stored,hold:Hold):Stored=>({...i,kind:'answer',text:hold.text,hold})
+const held=({quiet:_,...i}:Stored,hold:Hold):Stored=>({...i,kind:'answer',text:hold.text,hold})
 /** What a finished turn leaves behind while a package waits: a failure is shown first, anything else is the wait itself. */
 export const withHold=(item:Stored,hold:Hold|null):Stored=>!hold?item:item.kind==='failed'?{...item,hold}:held(item,hold)
 /** Sets, changes or ends the wait of a chat outside a turn. [fresh] is the entry of a chat that had none. */

@@ -83,7 +83,7 @@ export function withCards(instructions:string):{text:string}|{text:null,noRoom:b
   return {text:null,noRoom:true}
 }
 /** Only his Pi chat has coding sessions with an ID (openspec coding-sessions-card D8). */
-const PLACES_TEXT=`A Button can lead the owner to a coding session. Its action is then {"functionCall":{"call":"openUrl","args":{"url":"https://studio.invalid/session/cs-1a2b3c/checklist"}}}: the ID that coding_session gives, then session, drawings, checklist or approval. Offer one whenever you tell him that a session waits. It opens the place, sends you nothing and never approves. Name what it opens: "Open the checklist".`
+const PLACES_TEXT=`A Button can lead the owner to a coding session. Its action is then {"functionCall":{"call":"openUrl","args":{"url":"https://studio.invalid/session/cs-1a2b3c/checklist"}}}: the ID that coding_session gives, then session, drawings, checklist or approval. Offer one when he asks about a session, and look with status first where it stands. It opens the place, sends you nothing and never approves. Name what it opens: "Open the checklist".`
 /** The same for the assistant that is a Pi chat (openspec run-assistant-on-pi): there it is part of the prompt. */
 export const assistantCards=()=>['# Cards',BASICS.replace(/^- Put a card only in your final reply.*$/m,'- Put a card only in your final reply, never between tool calls.')
   .replace('let Rakazo ask him','he is asked by itself').replace('for what Rakazo must approve','for what needs his approval')

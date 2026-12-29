@@ -227,7 +227,7 @@ private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onTeam: (()
 
     val stray = remember(view, history) { view?.let { AgentRules.stray(it, history.messages) }.orEmpty() }
     val unsent = remember(AgentStore.outbox, history) { AgentRules.unsent(AgentStore.outbox, history.messages) }
-    val items = remember(history, view?.card, stray, AgentStore.writing, unsent) { itemsOf(AgentRules.withCard(history, view?.card), stray, AgentStore.writing, unsent).asReversed() }
+    val items = remember(history, stray, AgentStore.writing, unsent) { itemsOf(history.messages, stray, AgentStore.writing, unsent).asReversed() }
     val waiting = remember(history, stray) { (history.messages + stray).filter { it.waits }.reversed() }
     // Back from a place that he opened here: where he was (openspec coding-sessions-card D9).
     val left = remember { StudioPlaces.takeReturn() }

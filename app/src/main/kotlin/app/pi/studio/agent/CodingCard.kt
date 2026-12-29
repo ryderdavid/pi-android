@@ -1,5 +1,7 @@
 package app.pi.studio.agent
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -35,29 +38,33 @@ import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiPrimaryButton
 import app.pi.ui.components.PiSecondaryButton
+import app.pi.ui.components.PiTactile
 import app.pi.ui.components.PiTextAction
 import app.pi.ui.components.PiType
 import app.pi.ui.components.piClickable
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 
-/** All coding sessions of the assistant on one card (openspec coding-sessions-card D5). A line opens what it is about; nothing is approved here. */
+/** All coding sessions of the assistant on one card, on top of the list in Coding (openspec coding-updates-in-coding D1). A line opens what it is about; nothing is approved here. */
 @Composable
-internal fun CodingCard(sessions: List<CodingRow>, onOpen: (CodingRow, String) -> Unit = { row, kind -> StudioPlaces.open(row.id, kind) }) {
+internal fun CodingCard(
+    sessions: List<CodingRow>, modifier: Modifier = Modifier,
+    /** What can be done with its chat, on press and hold. */ onActions: ((CodingRow) -> Unit)? = null,
+    onOpen: (CodingRow, String) -> Unit = { row, kind -> StudioPlaces.open(row.id, kind, comesBack = false) },
+) {
     val palette = PiTheme.palette
     val waiting = sessions.filter { it.waits }
     val done = sessions.filter { it.status == "done" }
     val others = sessions.filterNot { it.waits || it.status == "done" }
-    var unfolded by rememberSaveable { mutableStateOf(false) }
-    var doneOpen by rememberSaveable { mutableStateOf(false) }
+    val unfolded = StudioCoding.unfolded
     // What is open in which row: "id/try" or "id/more".
     var open by rememberSaveable { mutableStateOf(listOf<String>()) }
     val toggle = { key: String -> open = if (key in open) open - key else open + key }
     val quiet = waiting.isEmpty()
-    PiCard(Modifier.fillMaxWidth().testTag("coding-card")) {
+    PiCard(modifier.fillMaxWidth().testTag("coding-card")) {
         Row(
             Modifier.fillMaxWidth()
-                .then(if (quiet) Modifier.piClickable(role = Role.Button, haptic = PiHaptic.Tick, pressedScale = 1f, onClickLabel = if (unfolded) tr("收起", "Fold") else tr("展开", "Unfold")) { unfolded = !unfolded } else Modifier)
+                .then(if (quiet) Modifier.piClickable(role = Role.Button, haptic = PiHaptic.Tick, pressedScale = 1f, onClickLabel = if (unfolded) tr("收起", "Fold") else tr("展开", "Unfold")) { StudioCoding.unfolded = !unfolded } else Modifier)
                 .heightIn(min = 48.dp).padding(horizontal = PiSpacing.cardPadding, vertical = 10.dp).testTag("coding-head"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
         ) {
@@ -74,15 +81,15 @@ internal fun CodingCard(sessions: List<CodingRow>, onOpen: (CodingRow, String) -
             )
             if (quiet) PiIcon(if (unfolded) PiIcons.ExpandLess else PiIcons.ExpandMore, size = PiIconSize.Inline, tint = palette.muted, contentDescription = null)
         }
-        for (row in waiting) { PiDivider(); WaitingRow(row, open, toggle, onOpen) }
+        for (row in waiting) { PiDivider(); WaitingRow(row, open, toggle, onActions, onOpen) }
         if (quiet && !unfolded) return@PiCard
-        for (row in others) { PiDivider(); QuietRow(row, open, toggle, onOpen) }
+        for (row in others) { PiDivider(); QuietRow(row, open, toggle, onActions, onOpen) }
         if (done.isEmpty()) return@PiCard
         PiDivider()
-        if (doneOpen) for (row in done) QuietRow(row, open, toggle, onOpen)
+        if (StudioCoding.doneShown) for (row in done) QuietRow(row, open, toggle, onActions, onOpen)
         else Text(
             tr("已完成：", "Done: ") + done.joinToString(tr("、", ", ")) { it.name },
-            Modifier.fillMaxWidth().piClickable(role = Role.Button, haptic = PiHaptic.Tick, pressedScale = 1f, onClickLabel = tr("展开", "Unfold")) { doneOpen = true }
+            Modifier.fillMaxWidth().piClickable(role = Role.Button, haptic = PiHaptic.Tick, pressedScale = 1f, onClickLabel = tr("展开", "Unfold")) { StudioCoding.doneShown = true }
                 .heightIn(min = 48.dp).padding(horizontal = PiSpacing.cardPadding, vertical = 14.dp).testTag("coding-done"),
             style = PiType.body, color = palette.muted,
         )
@@ -92,11 +99,11 @@ internal fun CodingCard(sessions: List<CodingRow>, onOpen: (CodingRow, String) -
 /** A session that waits for him: what it is about, the way there, and the rest after a tap. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WaitingRow(row: CodingRow, open: List<String>, toggle: (String) -> Unit, onOpen: (CodingRow, String) -> Unit) {
+private fun WaitingRow(row: CodingRow, open: List<String>, toggle: (String) -> Unit, onActions: ((CodingRow) -> Unit)?, onOpen: (CodingRow, String) -> Unit) {
     val palette = PiTheme.palette
     val trying = row.id + "/try"; val more = row.id + "/more"
     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).testTag("coding-row:" + row.id)) {
-        RowHead(row) { toggle(more) }
+        RowHead(row, onActions) { toggle(more) }
         Column(Modifier.padding(horizontal = PiSpacing.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val text = row.text.ifBlank { if (row.status == "stopped") tr("它在完成之前停下了。打开它即可继续。", "It stopped before it was done. Open it to go on.") else "" }
             if (text.isNotBlank()) Text(text, style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
@@ -114,18 +121,22 @@ private fun WaitingRow(row: CodingRow, open: List<String>, toggle: (String) -> U
 
 /** One line; its details after a tap. */
 @Composable
-private fun QuietRow(row: CodingRow, open: List<String>, toggle: (String) -> Unit, onOpen: (CodingRow, String) -> Unit) = Column(Modifier.fillMaxWidth().testTag("coding-row:" + row.id)) {
+private fun QuietRow(row: CodingRow, open: List<String>, toggle: (String) -> Unit, onActions: ((CodingRow) -> Unit)?, onOpen: (CodingRow, String) -> Unit) = Column(Modifier.fillMaxWidth().testTag("coding-row:" + row.id)) {
     val more = row.id + "/more"
-    RowHead(row) { toggle(more) }
-    if (more in open) Column(Modifier.padding(horizontal = PiSpacing.cardPadding).padding(bottom = 6.dp)) { Details(row, onOpen, link = true) }
+    RowHead(row, onActions) { toggle(more) }
+    if (more in open) Column(Modifier.padding(horizontal = PiSpacing.cardPadding).padding(bottom = 6.dp)) { Details(row, onOpen, link = true, result = true) }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-private fun RowHead(row: CodingRow, onDetails: () -> Unit) {
+private fun RowHead(row: CodingRow, onActions: ((CodingRow) -> Unit)?, onDetails: () -> Unit) {
     val look = lookOf(row)
+    val view = LocalView.current
     Row(
-        Modifier.fillMaxWidth().piClickable(role = Role.Button, haptic = PiHaptic.Tick, pressedScale = 1f, onClickLabel = tr("详情", "Details"), onClick = onDetails)
+        Modifier.fillMaxWidth().combinedClickable(
+            role = Role.Button, onClickLabel = tr("详情", "Details"), onLongClickLabel = tr("会话操作", "Session actions"),
+            onLongClick = onActions?.let { act -> { PiTactile.longPress(view); act(row) } },
+        ) { PiTactile.tick(view); onDetails() }
             .heightIn(min = 48.dp).padding(horizontal = PiSpacing.cardPadding, vertical = 8.dp).testTag("coding-name"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
     ) {
@@ -139,13 +150,14 @@ private fun RowHead(row: CodingRow, onDetails: () -> Unit) {
 }
 
 @Composable
-private fun Details(row: CodingRow, onOpen: (CodingRow, String) -> Unit, link: Boolean) = Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).testTag("coding-details"), verticalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+private fun Details(row: CodingRow, onOpen: (CodingRow, String) -> Unit, link: Boolean, /** Nothing above says it. */ result: Boolean = false) = Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).testTag("coding-details"), verticalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
     @Composable fun part(label: String, text: String) {
         if (text.isNotBlank()) Column {
             Text(label, style = PiType.caption, color = PiTheme.palette.muted)
             Text(text, style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
         }
     }
+    if (result) part(tr("结果", "Result"), row.text)
     part(tr("已检查", "Checked"), row.tests)
     part(tr("尚未检查", "Not checked yet"), row.untested)
     part(tr("其他未完成", "Also open"), row.left)

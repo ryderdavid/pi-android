@@ -10,6 +10,7 @@ import app.pi.remote.RemoteTailscaleTransport
 import app.pi.remote.StudioApi
 import app.pi.remote.StudioWatch
 import app.pi.studio.agent.AgentStore
+import app.pi.studio.agent.StudioCoding
 import app.pi.studio.builds.StudioBuilds
 import app.pi.studio.library.SessionLibrarySync
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +53,7 @@ internal object StudioAttention {
         val next = transport?.api
         AgentStore.connect(context, next)
         StudioBuilds.connect(next)
+        StudioCoding.connect(next)
         if (next == null) {
             watch?.close(); watch = null; api = null; items = emptyList(); received = true
             return publish()
@@ -72,6 +74,7 @@ internal object StudioAttention {
         (list["now"] as? JsonPrimitive)?.longOrNull?.let { macAhead = it - System.currentTimeMillis() }
         AgentStore.take(list)
         StudioBuilds.take(list, macAhead)
+        StudioCoding.take(list)
         items = AttentionRules.parse(list) + listOfNotNull(AttentionRules.ofAgent(AgentStore.summary))
         received = true
         publish()
@@ -99,8 +102,8 @@ internal object StudioAttention {
         AttentionNotifier.withdraw(context, next.mapTo(HashSet()) { it.id })
         AttentionRules.toNotify(next, raised, foreground, System.currentTimeMillis() + macAhead)
             .forEach { AttentionNotifier.raise(context, it) }
-        // Everything listed now is dealt with: raised, on screen, or seen in the app.
-        val keys = items.mapTo(HashSet()) { it.key }
+        // Everything listed now is dealt with: raised, on screen, or seen in the app. A quiet one may still get something to say.
+        val keys = items.filterNot { it.quiet }.mapTo(HashSet()) { it.key }
         // While the Mac is still reconnecting to the agent it reports nothing for it. That is not "dealt with".
         if (AgentStore.summary?.link != "live") raised.filterTo(keys) { it.startsWith(AttentionRules.agentKey("")) }
         if (keys != raised) prefs.edit().putStringSet("raised", keys).apply()

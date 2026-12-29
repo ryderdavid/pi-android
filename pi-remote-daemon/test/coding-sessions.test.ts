@@ -41,13 +41,14 @@ async function lab(t:any,projects:object|null={projects:[{name:'demo'}]}){
   const records=async()=>JSON.parse(await readFile(join(l.assistantDir,'assistant','coding-work.json'),'utf8').catch(()=>'[]'))
   const state=(want:string,i=-1)=>until(async()=>{ const r=(await records()).at(i); return r?.state===want&&r },want)
   const texts=(v:any)=>v.messages.flatMap((m:any)=>m.blocks.map((b:any)=>b.text??b.kind))
-  return {l,git,repo,file,his,coding,view,says,asked,give,heard,idle,start,live,records,state,texts}
+  const rows=async():Promise<any[]>=>(await l.api('attention')).json.coding
+  return {l,git,repo,file,his,coding,view,says,asked,give,heard,idle,start,live,records,state,texts,rows}
 }
 
-/** What he was told, from his conversation file. */
-const told=async(s:any)=>{ const file=JSON.parse(await readFile(join(s.l.assistantDir,'assistant','chat.json'),'utf8')).file; return (await readFile(file,'utf8')).split('\n').filter(x=>x.includes('coding.result')).map(x=>{ const c=JSON.parse(x).content; return typeof c==='string'?c:c.map((y:any)=>y.text).join('') }) }
+/** His conversation file, as it is. */
+const his=async(s:any)=>readFile(JSON.parse(await readFile(join(s.l.assistantDir,'assistant','chat.json'),'utf8')).file,'utf8')
 
-test('a reported bug becomes a session after one yes, and its result comes back once',async t=>{
+test('a reported bug becomes a session after one yes, and its result is in Coding',async t=>{
   const s=await lab(t)
   s.his.push(s.start({evidence:[{source:'error',text:'TypeError: x'}]}))
   s.coding.push({tool:{name:'write',args:{path:'a.txt',content:'two\n'}}},{tool:{name:'report_back',args:{state:'finished',summary:'The button was not connected.',tests:'npm test: 4 passed'}}},{text:'All done.'})
@@ -59,26 +60,56 @@ test('a reported bug becomes a session after one yes, and its result comes back 
   assert.equal((await s.give(card,'allow')).accepted,true)
   const r=await s.state('finished')
   assert.deepEqual([r.summary,r.tests],['The button was not connected.','npm test: 4 passed'])
-  // He has the report, and nobody draws it. The owner has the card.
-  await until(async()=>(await told(s)).length===1,'told'); assert.match((await told(s))[0],/1 file changed, not on main yet[\s\S]*npm test: 4 passed/); assert.match((await told(s))[0],/not the owner's words/)
-  const v=await until(async()=>{ const x=await s.view(); return x.card?.blocks[0].sessions[0].status==='done'&&x },'card')
-  assert.ok(!s.texts(v).some((m:string)=>m.includes('not on main')||m.includes('npm test')))
-  assert.equal(v.messages.filter((m:any)=>m.blocks[0].sessions).length,1)
+  const v=await until(async()=>{ const x=await s.view(); return (await s.rows())[0]?.status==='done'&&x.mood==='idle'&&x },'row')
+  assert.equal(v.card,undefined); assert.ok(!s.texts(v).some((m:string)=>m.includes('npm test')||m.includes('Coding sessions')))
   const rows=v.messages.flatMap((m:any)=>m.blocks.filter((x:any)=>x.kind==='session'))
   assert.equal(rows.length,1); assert.deepEqual([rows[0].label,rows[0].workspaceId],['Pause does nothing',r.workspaceId])
   const [open]=await s.live(); assert.equal(open.sessionId,r.sessionId)
   const again=await s.l.api('sessions',{workspaceId:rows[0].workspaceId,sessionFile:rows[0].sessionFile}); assert.equal(again.json.sessionId,r.sessionId,JSON.stringify(again))
   assert.equal(await readFile(join(s.repo,'a.txt'),'utf8'),'one\n','the main checkout is untouched'); assert.equal(s.git('status','--porcelain'),'')
   assert.doesNotMatch((await s.l.api('agent')).json.agent.attention?.text??'',/Pause does nothing/,'nothing waits for him')
-  await delay(1500); assert.equal((await told(s)).length,1)
+  assert.doesNotMatch(await his(s),/coding\.result|not connected/)
   const place=async(kind:string,id=r.id)=>(await s.l.api(`agent/place?session=${id}&kind=${kind}`)).json.place
   assert.equal((await place('session')).sessionFile,rows[0].sessionFile); assert.equal(await place('approval'),null); assert.equal(await place('session','cs-000000'),null); assert.equal(await place('elsewhere'),null)
   s.his.push({tool:{name:'coding_session',args:{action:'status',id:r.id}}})
-  await s.says('How is it?'); await until(async()=>/a\.txt/.test(await s.heard()),'status')
+  await s.says('How is it?'); await until(async()=>/a\.txt/.test(await s.heard()),'status'); assert.match(await s.heard(),/Done[\s\S]*latest report[\s\S]*not connected[\s\S]*npm test: 4 passed/)
   // Once it is told, the same problem in other words does not get a second session while the first is not merged.
   await s.idle(); s.his.push(s.start({title:'Routine card: Pause',problem:'The Pause button on the routine card: pressing it changes nothing.'}))
   await s.says('Pause again'); await until(async()=>new RegExp(r.id).test(await s.heard())&&/already/.test(await s.heard()),'same')
   assert.equal((await s.records()).length,1)
+})
+
+test('a session goes through every state, and the chat of the assistant stays as it is, also after a restart',async t=>{
+  const s=await lab(t,{projects:[{name:'demo'}],always:['demo']})
+  const report=(state:string,owner:object)=>[{tool:{name:'report_back',args:{state,summary:`Report: ${state}.`,tests:'3 passed',owner}}},{text:'So far.'}]
+  s.coding.push({text:'on it',slowMs:6000,tool:{name:'bash',args:{command:'git push --force origin HEAD:main'}}},...report('needs_owner',{name:'Pause',text:'It pauses now.',needs:'try',try:'Press Pause.'}))
+  s.his.push(s.start()); await s.says('Fix it'); await until(async()=>(await s.records())[0]?.sessionFile,'open'); await s.idle()
+  const row=async(status:string)=>until(async()=>(await s.rows()).find((x:any)=>x.status===status),status)
+  const entry=async()=>(await s.l.api('attention')).json.items.find((i:any)=>i.workspaceId.startsWith('worktree:'))
+  const mine=()=>s.l.requests.filter((r:any)=>!JSON.stringify(r.messages).includes("owner's assistant opened this session")).length
+  await row('working')
+  // His own answer to the owner is unread. From here on nothing may be added to that.
+  const wish=async()=>JSON.stringify((await s.l.api('agent')).json.agent.attention)
+  await until(async()=>(await s.view()).unread,'his answer')
+  const said=await his(s), shown=JSON.stringify((await s.view()).messages), asked=mine(), wished=await wish()
+  const same=async(when:string)=>{ await delay(400); assert.equal(await his(s),said,when); const v=await s.view(); assert.equal(JSON.stringify(v.messages),shown,when); assert.deepEqual([v.card,v.waiting,mine(),await wish()],[undefined,[],asked,wished],when) }
+  await same('working')
+  await row('ok'); await same('needs approval'); assert.equal((await entry()).kind,'question')
+  const [r]=await s.records(), c=await s.l.open(r.workspaceId,r.sessionFile), q:any=await c.wait(f=>f.t==='req'&&(f as any).method==='ui.confirm')
+  c.send('ui.respond',{id:q.id,value:false})
+  const ready=await row('try'); assert.equal(ready.try,'Press Pause.'); await same('ready to try')
+  let e=await until(async()=>{ const x=await entry(); return x?.kind==='answer'&&x },'his turn'); assert.deepEqual([e.name,e.text,e.quiet],['Pause','Ready to try. It pauses now.',undefined])
+  // Looked at and left: the reminder goes and the row stays.
+  await s.l.api('attention/seen',{id:e.id,at:e.at}); assert.equal(await entry(),undefined); await row('try')
+  s.coding.push(...report('failed',{name:'Pause',text:'It broke again.'})); c.send('chat.send',{message:'go on'}); await row('stopped'); await same('failed')
+  e=await until(async()=>{ const x=await entry(); return x?.kind==='failed'&&x },'failed'); assert.equal(e.quiet,undefined)
+  s.coding.push(...report('finished',{name:'Pause',text:'It pauses, and stays so.'})); c.send('chat.send',{message:'go on'}); const done=await row('done'); assert.equal(done.text,'It pauses, and stays so.'); await same('finished')
+  e=await until(async()=>{ const x=await entry(); return x?.kind==='done'&&x },'done'); assert.equal(e.quiet,true)
+  // The daemon starts again.
+  await s.l.closeFirst(); const next=await s.l.secondDaemon()
+  const v=await until(async()=>{ const x=(await next.api('agent/view')).json; return x?.link==='live'&&x.messages.length&&x },'again')
+  assert.equal(JSON.stringify(v.messages),shown); assert.equal(await his(s),said)
+  assert.deepEqual((await next.api('attention')).json.coding.map((x:any)=>[x.id,x.status]),[[r.id,'done']])
 })
 
 test('no, and a project that is not in the list, open nothing',async t=>{
@@ -112,10 +143,10 @@ test('a push that erases history waits for the owner, also after the session was
   s.his.push(s.start()); s.coding.push(push)
   await s.says('Fix it'); await s.give(await s.asked(),'allow')
   const r=await s.state('needs_owner')
-  const row=await until(async()=>(await s.view()).card?.blocks[0].sessions.find((x:any)=>x.status==='ok'),'told')
+  const row=await until(async()=>(await s.rows()).find((x:any)=>x.status==='ok'),'told')
   assert.equal(row.place,'approval'); assert.match(row.command,/git push --force/)
-  await until(async()=>(await s.l.api('agent')).json.agent.attention?.text.includes('Needs your OK'),'notified')
-  assert.equal((await s.l.api('attention')).json.items.find((i:any)=>i.workspaceId===r.workspaceId).quiet,true)
+  assert.equal((await s.l.api('agent')).json.agent.attention,null)
+  assert.equal((await s.l.api('attention')).json.items.find((i:any)=>i.workspaceId===r.workspaceId).quiet,undefined,'it calls him itself')
   assert.match((await s.live())[0].asking.title,/^Allow this\? It cannot be undone/)
   await s.l.api('sessions/'+r.sessionId,undefined,'DELETE'); await until(async()=>(await s.live()).length===0,'ended')
   const c=await s.l.open(r.workspaceId,(await s.records())[0].sessionFile)
@@ -157,8 +188,8 @@ test('a session begins at the latest main, lands without asking unless its text 
   await s.says('Pause does nothing')
   await s.state('finished')
   assert.equal(at(origin,'show','main:a.txt'),'two','it worked on the latest main and landed there')
-  await until(async()=>(await told(s)).some(m=>m.includes('has finished')),'result')
-  assert.match((await told(s)).find(m=>m.includes('has finished'))!,/Nothing is waiting outside main/)
+  await s.idle(); s.his.push({tool:{name:'coding_session',args:{action:'status',id:(await s.records())[0].id}}}); await s.says('And?')
+  await until(async()=>/Nothing is waiting outside main/.test(await s.heard()),'result')
 
   const given={project:'demo',title:'T',problem:'P',done_when:'D',evidence:[],outside:false}, where={branch:'b',cwd:'/c',id:'cs-1'}
   assert.match(brief(given,where,false),/bring it onto main yourself, without asking/)

@@ -41,15 +41,8 @@ internal object AgentRules {
         return AgentHistory(page.filter { it.id !in known && !coding(it) } + loaded.messages, olderCursor)
     }
 
-    /** The card of the coding sessions moves about, so it is no part of what was said. The view has the present one. */
+    /** The live card of the coding sessions, which an older Mac still sends. It is in Coding now, and was never part of what was said. */
     private fun coding(m: AgentMessage) = m.blocks.any { it.sessions.isNotEmpty() }
-    /** The conversation with that card at its place, or without it while its place is not loaded. */
-    fun withCard(history: AgentHistory, card: AgentMessage?): List<AgentMessage> {
-        val all = history.messages
-        if (card == null || !coding(card)) return all
-        val at = all.indexOfFirst { it.seq > card.seq }.let { if (it < 0) all.size else it }
-        return if (at == 0 && all.isNotEmpty() && history.olderCursor != null) all else all.subList(0, at) + card + all.subList(at, all.size)
-    }
 
     /** Written messages the conversation does not contain yet. */
     fun unsent(outbox: List<AgentOutgoing>, messages: List<AgentMessage>, over: List<String> = emptyList()): List<AgentOutgoing> {

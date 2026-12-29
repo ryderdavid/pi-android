@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import app.pi.i18n.tr
 import app.pi.studio.agent.AgentStore
+import app.pi.studio.agent.StudioCoding
 import app.pi.studio.attention.AttentionRules
 import app.pi.studio.attention.StudioAttention
 import app.pi.studio.feed.FeedStore
@@ -147,7 +148,7 @@ internal fun AppTabFrame(tab: AppTab, onTab: (AppTab) -> Unit, hidden: Boolean =
             val agent = AgentStore.summary
             val asks = agent != null && (agent.unread || agent.attention != null)
             // His own wishes are at Agents.
-            val waits = StudioAttention.shown.any { it.id != agent?.id?.let(AttentionRules::agentKey) }
+            val waits = StudioAttention.shown.any { it.id != agent?.id?.let(AttentionRules::agentKey) } || StudioCoding.rows.any { it.waits }
             PiTabBar(offered.map { t ->
                 when (t) {
                     AppTab.Agents -> PiTab("agents", tr("助手", "Agents"), PiIcons.Octopus, dot = tab != t && asks)

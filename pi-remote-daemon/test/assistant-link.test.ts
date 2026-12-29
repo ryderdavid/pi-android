@@ -600,3 +600,12 @@ test('a command that asks for a long time is over when it ends, by its name, als
   await until(async()=>(await s.view())?.over?.includes(next),'over with him'); await s.live()
   assert.equal((await s.view()).waiting.length,0)
 })
+
+test('what earlier daemons told of coding sessions is read as it was: the marked ones hidden, the others drawn',()=>{
+  const note=(id:string,details?:object)=>({type:'custom_message',customType:'coding.result',id,timestamp:'2026-12-20T10:00:00Z',content:`[session cs-1a2b3c] For him.\n"Pause" in demo has finished.`,...(details?{details}:{})})
+  const opened={type:'message',id:'t',message:{role:'toolResult',toolName:'coding_session',timestamp:1,content:[{type:'text',text:'Opened [session cs-1a2b3c] in demo'}]}}
+  const row={kind:'session' as const,label:'Pause',workspaceId:'worktree:demo:x',sessionFile:'/x_00000001.jsonl'}
+  const read=(known:boolean)=>readEntries([opened,note('a'),note('b',{card:true})] as any,0,()=>known?row:null)
+  assert.deepEqual(read(true).map(m=>[m.id,...m.blocks.map(b=>b.kind)]),[['t','session'],['a','text','session']])
+  assert.deepEqual(read(false).map(m=>[m.id,...m.blocks.map(b=>b.kind)]),[['a','text']],'its record is gone')
+})

@@ -24,7 +24,9 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -33,11 +35,12 @@ import app.pi.ui.theme.PiTheme
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The card of the coding sessions (openspec coding-sessions-card). Run it at both widths of the phone. */
+/** The card of the coding sessions (openspec coding-updates-in-coding). Run it at both widths of the phone. */
 @RunWith(AndroidJUnit4::class)
 class CodingCardTest {
     @get:Rule val rule = createComposeRule()
@@ -50,12 +53,13 @@ class CodingCardTest {
     private val bare = CodingRow("cs-5", "A title that nobody has made short and that goes on for a while", "answer", true, title = "x", project = "reader")
     private val stuck = CodingRow("cs-6", "Import", "stopped", true, title = "Import", project = "reader")
     private val working = CodingRow("cs-7", "Search", "working", title = "Find words in all books", project = "reader")
-    private val done = CodingRow("cs-8", "Bookmarks", "done", tests = "12 passed", title = "Bookmarks lose their order", project = "reader")
+    private val done = CodingRow("cs-8", "Bookmarks", "done", text = "They keep their order now.", tests = "12 passed", title = "Bookmarks lose their order", project = "reader")
     private var rows by mutableStateOf(listOf<CodingRow>())
 
+    @Before fun folded() { StudioCoding.unfolded = false; StudioCoding.doneShown = false }
     private fun show(dark: Boolean = false, scale: Float = 1f) = rule.setContent {
         PiTheme(dark = dark) { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
-            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).testTag("page").verticalScroll(rememberScrollState()).padding(14.dp)) { CodingCard(rows) { row, kind -> opened += row.id + "/" + kind } }
+            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).testTag("page").verticalScroll(rememberScrollState()).padding(14.dp)) { CodingCard(rows, onActions = { opened += it.id + "/actions" }) { row, kind -> opened += row.id + "/" + kind } }
         } }
     }
     private fun keep(name: String) {
@@ -87,8 +91,9 @@ class CodingCardTest {
         rows = listOf(working, working.copy(id = "cs-9", name = "Voice"), done); show(); keep("quiet"); targets()
         rule.onNodeWithText("2 working").assertIsDisplayed(); rule.onNodeWithText("Voice").assertDoesNotExist()
         rule.onNodeWithTag("coding-head").performClick(); rule.onNodeWithText("Voice").assertIsDisplayed(); keep("quiet-open"); targets()
-        rule.onNodeWithTag("coding-done").performClick(); rule.onNodeWithText("Bookmarks").performClick(); rule.onNodeWithText("12 passed").assertIsDisplayed()
+        rule.onNodeWithTag("coding-done").performClick(); rule.onNodeWithText("Bookmarks").performClick(); rule.onNodeWithText("12 passed").assertIsDisplayed(); rule.onNodeWithText("They keep their order now.").assertIsDisplayed()
         rule.onNodeWithText("Open session").performClick(); assertEquals("cs-8/session", opened.last())
+        rule.onNodeWithText("Voice").performTouchInput { longClick() }; assertEquals("cs-9/actions", opened.last())
     }
 
     @Test fun withoutWordsForHimThereIsAStatusOnly() {

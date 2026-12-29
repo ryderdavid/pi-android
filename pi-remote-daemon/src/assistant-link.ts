@@ -41,7 +41,7 @@ const urlsIn=(text:string)=>[...text.matchAll(/https:\/\/[^\s"'<>`\\]+/g)].map(m
  */
 const pictured=(m:any)=>m?.role==='toolResult'&&m.toolName==='space'?urlsIn(contentText(m.content)):[]
 
-/** The message about a coding session, as the daemon writes it. The first line is for him, the rest for the owner. */
+/** The message about a coding session, as earlier daemons wrote it. The first line is for him, the rest for the owner. */
 export const CODING='coding.result'
 type SessionRow=Extract<AgentBlock,{kind:'session'}>
 /** The row that opens the session a text names, if the daemon knows it. */
@@ -78,14 +78,14 @@ export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>nul
   entries.forEach((e,i)=>{
     const seq=from+i, m=e.type==='message'?e.message:null
     if(e.type==='custom_message'&&e.customType===HINT)return
-    // The owner has the card for it (openspec coding-sessions-card D6).
+    // A report from when he still got them (openspec coding-updates-in-coding D3). Nobody ever drew these.
     if(e.type==='custom_message'&&e.customType===CODING&&e.details?.card)return
     if(e.type==='custom_message'){
       place()
       over(); routine=startsRoutine(e)?{from:out.length,run:new QuietRun()}:null
       // What wakes him is a prompt for him, not a message to the owner.
       run='auto:'+e.id
-      // What became of a coding session: told by the daemon, without a turn.
+      // An older one, which the owner did see.
       if(e.customType===CODING){ const row=coding(contentText(e.content)); out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[{kind:'text',text:codingText(contentText(e.content))},...(row?[row]:[])]}) }
       if(e.customType===BRIEF)out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[{kind:'brief',text:contentText(e.content)}]})
       if(e.customType===REPORT){
@@ -170,7 +170,7 @@ const pick=(m:any):ModelChoice=>({id:modelKey(m),name:short(String(m.name??m.id)
 
 export class AssistantLink {
   private readonly resident:Resident
-  private readonly o:{attentionDir:string,files:string,screen:AssistantScreen|null,artwork():string|null,coding?:CodingRow,/** The card of the coding sessions, for a conversation that begins at this number. */ sessions?(first:number):AgentMessage|null,crew?:CrewRow,crewed?():{members:CrewMember[],threads:CrewThread[]},
+  private readonly o:{attentionDir:string,files:string,screen:AssistantScreen|null,artwork():string|null,coding?:CodingRow,crew?:CrewRow,crewed?():{members:CrewMember[],threads:CrewThread[]},
     out:{view(f:AgentView):void,live(f:AgentLive):void,ask(f:object):boolean,summary():void},lingerMs?:number}
   private page_:Page|null=null
   private file:string|undefined
@@ -678,8 +678,6 @@ export class AssistantLink {
     // Each belongs to the entry before it, so to one page only. Those from before the first entry are on its page.
     const here=(after:number)=>after>=this.base-1&&(after>=p.first||!p.more)&&(newest||after<=p.last)
     const extra:AgentMessage[]=this.cards.filter(c=>here(c.after)).map(this.message)
-    const sessions=this.o.sessions?.(this.base)
-    if(sessions&&here(Math.floor(sessions.seq)))extra.push(sessions)
     extra.push(...this.said.filter(s=>here(s.after)).map((s,i)=>({id:s.id,seq:s.after+0.5+i*0.001,role:'agent' as const,at:s.at,
       blocks:[s.failed?{kind:'note' as const,note:'failed' as const,text:s.text}:{kind:'text' as const,text:s.text}]})))
     if(newest){
@@ -712,7 +710,7 @@ export class AssistantLink {
     return {kind:'agent',engine:'pi',now:Date.now(),id:ASSISTANT,name:this.resident.settings.name,link:this.link(),mood:this.mood(),version:null,openUrl:'',
       activity:this.activity,writing:this.writing,unread,unprompted:unread&&this.unprompted(),finishedLongAt:this.finishedLongAt,stopping:this.stopping,
       messages:this.withExtras(page,true),waiting:this.open().map(this.message),olderCursor:page.more?page.first:null,over:this.resident.unsaid.map(n=>n.replace(/^pi-studio-/,'')),artwork:this.o.artwork(),canClear:true,made:true,
-      ...(this.o.screen?{screen:true as const}:{}),...(this.takesFiles?{files:true as const}:{}),driving:this.driving(),model:this.model(),...(this.o.crewed?{crew:this.o.crewed()}:{}),...(this.o.sessions?{card:this.o.sessions(this.base)}:{})}
+      ...(this.o.screen?{screen:true as const}:{}),...(this.takesFiles?{files:true as const}:{}),driving:this.driving(),model:this.model(),...(this.o.crewed?{crew:this.o.crewed()}:{})}
   }
   publish(){
     const view=this.view()

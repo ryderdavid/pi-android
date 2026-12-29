@@ -235,19 +235,26 @@ class AgentRulesTest {
         for (command in listOf("/wallet", " !ls")) { assertFalse(AgentRules.takesFiles(command, false)); assertTrue(AgentRules.ready(command, false, listOf(coming))) }
     }
 
-    @Test fun `the card of the sessions stands where the Mac says, once, however it moved`() {
-        fun card(seq: Double, older: Boolean = false) = AgentMessage("sessions:$seq", seq, "agent", blocks = listOf(AgentBlock(kind = "text", text = "Coding sessions", sessions = listOf(CodingRow("cs-1", if (older) "Old" else "New")))))
+    @Test fun `the live card that an older Mac still sends is not drawn, and the rest of the chat stays`() {
+        fun card(seq: Double) = AgentMessage("sessions:$seq", seq, "agent", blocks = listOf(AgentBlock(kind = "text", text = "Coding sessions", sessions = listOf(CodingRow("cs-1", "Pause")))))
         val said = (0..3).map { AgentMessage("m$it", it.toDouble(), "agent") }
-        val first = AgentRules.merge(AgentHistory(), view(said.take(3) + card(2.2, older = true)).copy(card = card(2.2, older = true)))
-        assertEquals("it is no part of the conversation", listOf("m0", "m1", "m2"), first.messages.map { it.id })
-        assertEquals(listOf("m0", "m1", "m2", "sessions:2.2"), AgentRules.withCard(first, card(2.2)).map { it.id })
-        val later = AgentRules.merge(first, view(said.drop(2) + card(3.2)))
-        assertEquals(listOf("m0", "m1", "m2", "m3", "sessions:3.2"), AgentRules.withCard(later, card(3.2)).map { it.id })
-        assertEquals(listOf("m0", "sessions:0.2", "m1", "m2", "m3"), AgentRules.withCard(later, card(0.2)).map { it.id })
-        // Its place is further back than what is loaded.
-        assertEquals(said.drop(2), AgentRules.withCard(AgentHistory(said.drop(2), olderCursor = 2), card(0.2)))
-        assertEquals(1, AgentRules.withCard(AgentHistory(), card(-0.8)).size); assertEquals(later.messages, AgentRules.withCard(later, null))
-        assertEquals(listOf("m0"), AgentRules.prepend(AgentHistory(said.drop(1), 1), 1, listOf(said[0], card(0.2)), null).messages.take(1).map { it.id })
+        val first = AgentRules.merge(AgentHistory(), view(said.take(3) + card(2.2)))
+        assertEquals(listOf("m0", "m1", "m2"), first.messages.map { it.id })
+        assertEquals(listOf("m0", "m1", "m2", "m3"), AgentRules.merge(first, view(said.drop(2) + card(3.2))).messages.map { it.id })
+        assertEquals(listOf("m0", "m1"), AgentRules.prepend(AgentHistory(said.drop(1), 1), 1, listOf(said[0], card(0.2)), null).messages.take(2).map { it.id })
+        // An older notice is a message like any other, with its button.
+        val notice = AgentMessage("n", 4.0, "agent", blocks = listOf(AgentBlock(kind = "text", text = "\"Pause\" has finished."), AgentBlock(kind = "session", label = "Pause")))
+        assertEquals("n", AgentRules.merge(first, view(said.drop(2) + notice)).messages.last().id)
+    }
+
+    @Test fun `the rows for Coding come with the list, and what is in sight is not named twice`() {
+        val list = AgentJson.parseToJsonElement("""{"coding":[{"id":"cs-1","chat":"a","name":"Pause","status":"ok","waits":true,"project":"demo","later":1},{"id":"cs-2","chat":"b","status":"working","project":"other"},{"id":"cs-3","chat":"c","status":"done","project":"demo"},7]}""") as JsonObject
+        val rows = StudioCoding.parse(list)
+        assertEquals(listOf("cs-1", "cs-2", "cs-3"), rows.map { it.id }); assertEquals(emptyList<CodingRow>(), StudioCoding.parse(JsonObject(emptyMap())))
+        assertEquals(setOf("a", "b"), StudioCoding.inSight(rows, false, false)); assertEquals(setOf("a", "b", "c"), StudioCoding.inSight(rows, false, true))
+        // Nothing waits: folded, the card names nobody.
+        assertEquals(emptySet<String>(), StudioCoding.inSight(rows.drop(1), false, true)); assertEquals(setOf("b"), StudioCoding.inSight(rows.drop(1), true, false))
+        assertEquals(listOf("cs-1", "cs-3"), StudioCoding.of(rows, "/code/demo").map { it.id }); assertEquals(3, StudioCoding.of(rows, null).size); assertEquals(0, StudioCoding.of(rows, "scratch").size)
     }
 
     @Test fun `only an address of a session and a known kind is a place`() {

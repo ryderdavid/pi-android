@@ -27,7 +27,8 @@ import kotlinx.serialization.Serializable
     /** A checklist's card; null: the latest one in the chat. */ val surface: String? = null)
 
 /**
- * Ways from the assistant's chat to a place in a coding session, and back (openspec coding-sessions-card D8, D9). Opening
+ * Ways from the assistant's chat to a place in a coding session, and back (openspec coding-sessions-card D8, D9). The list
+ * in Coding has the same ways; from there Back is that of any chat (openspec coding-updates-in-coding D6). Opening
  * one shows something and does nothing else. State is touched on the main thread only.
  */
 internal object StudioPlaces {
@@ -66,7 +67,8 @@ internal object StudioPlaces {
         return true
     }
 
-    fun open(session: String, kind: String) {
+    /** [comesBack]: Back leads to where the assistant's chat stands now. */
+    fun open(session: String, kind: String, comesBack: Boolean = true) {
         val name = "$session/$kind"
         if (asking == name) return
         asking = name
@@ -74,17 +76,17 @@ internal object StudioPlaces {
             // He has tapped another one meanwhile.
             if (asking != name) return@place
             asking = null
-            result.onSuccess { if (it == null) notice = gone(kind) else show(it) }.onFailure {
+            result.onSuccess { if (it == null) notice = gone(kind) else show(it, comesBack) }.onFailure {
                 notice = if ((it as? StudioHttpException)?.status == 404) tr("你的 Mac 需要更新，才能打开这里。", "Your Mac needs an update before this can be opened.")
                 else tr("无法连接电脑。", "Couldn't reach your computer.")
             }
         }
     }
 
-    internal fun show(place: StudioPlace) {
+    internal fun show(place: StudioPlace, comesBack: Boolean = true) {
         val chat = sessionRecordKey(place.sessionFile)
-        stood = standing?.invoke()
-        from = chat; returning = false
+        forget()
+        if (comesBack) { stood = standing?.invoke(); from = chat }
         arriving = place.takeIf { it.kind == DRAWINGS || it.kind == CHECKLIST }
         StudioAttention.opening = ChatAttention(chat, AttentionKind.Done, System.currentTimeMillis(), place.label, "", place.workspaceId, place.sessionFile)
     }

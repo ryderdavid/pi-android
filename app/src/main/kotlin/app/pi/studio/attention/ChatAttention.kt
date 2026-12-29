@@ -44,7 +44,7 @@ internal data class ChatAttention(
     val held: Boolean = false,
     /** How many things are left, when it said so. */
     val left: Int? = null,
-    /** The card in the assistant's chat speaks for it, so it is listed and not notified (openspec coding-sessions-card D7). */
+    /** The owner has nothing to do there, so it is listed and not notified (openspec coding-updates-in-coding D5). */
     val quiet: Boolean = false,
 ) {
     val key: String get() = "$id:$at:${kind.wire}"

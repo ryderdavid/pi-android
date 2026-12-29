@@ -11,6 +11,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import app.pi.studio.agent.CodingCard
+import app.pi.studio.agent.StudioCoding
 import app.pi.studio.attention.AttentionKind
 import app.pi.ui.components.PiDockScrim
 import app.pi.ui.navigation.ChatListPlace
@@ -404,9 +406,13 @@ fun SessionsScreen(
     // Chats that need the owner (openspec chat-attention), with the drawer's own row where it has one.
     // A pinned chat shows what it needs in the Pinned card instead (openspec sessions-drawer-pinned-card D3).
     val attentionAll = StudioAttention.shown
-    val attentionShown = remember(attentionAll, pinnedEntries) {
-        val inPinned = pinnedEntries.mapTo(HashSet()) { sessionRecordKey(it.summary.file.absolutePath) }
-        attentionAll.filterNot { it.id in inPinned }
+    // The assistant's sessions have their own card on top (openspec coding-updates-in-coding D2).
+    val codingAll = StudioCoding.rows
+    val codingRows = remember(codingAll, chosenProject) { StudioCoding.of(codingAll, chosenProject) }
+    val codingInSight = remember(codingRows, StudioCoding.unfolded, StudioCoding.doneShown) { StudioCoding.inSight(codingRows, StudioCoding.unfolded, StudioCoding.doneShown) }
+    val attentionShown = remember(attentionAll, pinnedEntries, codingAll) {
+        val elsewhere = pinnedEntries.mapTo(HashSet()) { sessionRecordKey(it.summary.file.absolutePath) } + codingAll.map { it.chat }
+        attentionAll.filterNot { it.id in elsewhere }
     }
     val attentionRows = remember(attentionShown, allGroups, chosenProject) {
         val known = HashMap<String, Pair<SessionSummary, SessionGroup>>()
@@ -418,9 +424,9 @@ fun SessionsScreen(
     }
     // The open session replying locally or on Studio; other replying Studio sessions come from runningSessionKeys.
     val activeRunning = sessionSlice.streaming || session.isTurnRunning()
-    val parts = remember(recentRows, attentionRows, SessionGroupCollapse.attentionCollapsed, runningSessionKeys, activeRunning, activeFile, chosenProject) {
+    val parts = remember(recentRows, codingInSight, attentionRows, SessionGroupCollapse.attentionCollapsed, runningSessionKeys, activeRunning, activeFile, chosenProject) {
         sessionsNow(
-            recentRows, elsewhere = if (SessionGroupCollapse.attentionCollapsed) emptySet() else attentionRows.mapTo(HashSet()) { it.summary.file.absolutePath },
+            recentRows.filterNot { sessionRecordKey(it.summary.file.path) in codingInSight }, elsewhere = if (SessionGroupCollapse.attentionCollapsed) emptySet() else attentionRows.mapTo(HashSet()) { it.summary.file.absolutePath },
             running = { it.file.absolutePath in runningSessionKeys || activeRunning && (it.isCurrent || it.file.name == activeFile) },
             now = System.currentTimeMillis(), fold = chosenProject == null,
         )
@@ -796,6 +802,14 @@ fun SessionsScreen(
                                         )
                                     }
                                 } else {
+                                    if (codingRows.isNotEmpty()) {
+                                        item(key = "coding-card", contentType = "coding_card") {
+                                            CodingCard(
+                                                codingRows, Modifier.padding(horizontal = PiSettingsMetrics.pageHorizontal).padding(bottom = 12.dp),
+                                                onActions = { row -> allGroups.firstNotNullOfOrNull { g -> g.rows.firstOrNull { sessionRecordKey(it.file.path) == row.chat } }?.let { actions = it } },
+                                            )
+                                        }
+                                    }
                                     if (attentionRows.isNotEmpty()) {
                                         item(key = "attention-section", contentType = "attention_section") {
                                             AttentionSection(
@@ -851,7 +865,7 @@ fun SessionsScreen(
                                     }
                                     if (viewMode == DrawerViewMode.Recent) {
                                         // By what is happening (openspec app-tabs D6); every row names its project.
-                                        if (recentRows.isEmpty() && pinnedEntries.isEmpty() && attentionRows.isEmpty()) {
+                                        if (recentRows.isEmpty() && pinnedEntries.isEmpty() && attentionRows.isEmpty() && codingRows.isEmpty()) {
                                             item(key = "recent-empty", contentType = "recent_empty") {
                                                 Text(
                                                     tr("没有可显示的会话", "No sessions to show"),
@@ -879,7 +893,7 @@ fun SessionsScreen(
                                             }
                                         }
                                         part("working", tr("正在进行", "Working now"), parts.working)
-                                        part("recent", tr("最近", "Recent").takeIf { parts.working.isNotEmpty() || attentionRows.isNotEmpty() || pinnedEntries.isNotEmpty() }, parts.recent)
+                                        part("recent", tr("最近", "Recent").takeIf { parts.working.isNotEmpty() || attentionRows.isNotEmpty() || pinnedEntries.isNotEmpty() || codingRows.isNotEmpty() }, parts.recent)
                                         if (parts.older.isNotEmpty()) {
                                             item(key = "older", contentType = "archived_footer") {
                                                 ArchivedFooterRow(

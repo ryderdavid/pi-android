@@ -26,6 +26,8 @@ internal val AgentJson = Json { ignoreUnknownKeys = true; coerceInputValues = tr
 /** One coding session on the card (openspec coding-sessions-card). [status]: working, ok, try, drawings, answer, stopped or done. */
 @Serializable internal data class CodingRow(
     val id: String = "", val name: String = "", val status: String = "",
+    /** Its chat, by its record key. */
+    val chat: String = "",
     /** The owner has to do something. */
     val waits: Boolean = false,
     /** Where its button leads: session, drawings, checklist or approval. */
@@ -73,7 +75,7 @@ internal data class AgentBlock(
     val quiet: Boolean = false,
     /** What the owner attached: the Mac's name for it. [label] is its name, [detail] its size, [type] image or file (openspec assistant-attachments). */
     val file: String = "",
-    /** The coding sessions. [text] then says the same for an app that cannot draw them. */
+    /** Only from a Mac before coding-updates-in-coding: this block is its live card, which is not drawn any more. */
     val sessions: List<CodingRow> = emptyList(),
     /** The owner's answer to a card, for a receipt. */
     val card: JsonObject? = null,
@@ -152,8 +154,6 @@ internal data class AgentView(
     val engine: String = "",
     /** Null from a Mac without them. */
     val crew: AgentCrew? = null,
-    /** The card of the coding sessions, wherever it stands. */
-    val card: AgentMessage? = null,
     val thread: CrewAbout? = null,
 ) {
     /** He is a Pi session on the Mac: nothing of him is in Rakazo. */
