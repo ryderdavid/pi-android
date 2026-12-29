@@ -1,0 +1,7 @@
+# Tasks
+
+- [x] 1.1 The block and its rules, shared cases (D1, D2). Verify with unit tests: http, a number address, a user name, look-alike letters, missing, something to tap inside.
+- [x] 1.2 Drawing and opening (D3). Verify on the emulator: three products open three pages, Back, nothing sent, the question, folded and unfolded, large text.
+- [ ] 1.3 The package (D4), in pi-studio-extensions: contract, stand-in, address only from an input, guide.
+- [ ] 1.4 Both together: a link added to an existing element with revise.
+- [ ] 2.1 Rollout after the owner's yes and sign-off.

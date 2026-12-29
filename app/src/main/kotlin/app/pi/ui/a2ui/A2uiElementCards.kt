@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -89,7 +90,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 
 /**
- * The frame and the eleven blocks of the assistant's own cards (openspec assistant-made-elements D4). A card gets here
+ * The frame and the blocks of the assistant's own cards (openspec assistant-made-elements D4). A card gets here
  * only after [A2uiElements.refusal] accepted it, so its properties have the types they should have.
  */
 internal object A2uiElementCards {
@@ -106,6 +107,7 @@ internal object A2uiElementCards {
         "Meter" to ComponentRenderer { s, m -> Meter(s, m) },
         "TimeTrack" to ComponentRenderer { s, m -> Track(s, m) },
         "Draw" to ComponentRenderer { s, m -> Drawing(s, m) },
+        "Link" to ComponentRenderer { s, m -> Link(s, m) },
     )
 
     /** What the extension is told (D3). */
@@ -251,6 +253,31 @@ private fun Press(scope: A2uiComponentScope, modifier: Modifier) {
             .semantics { contentDescription = label; selected = chosen }.heightIn(min = 48.dp).padding(vertical = PiSpacing.tiny),
         contentAlignment = Alignment.Center,
     ) { On(fill) { scope.RenderChild(child) } }
+}
+
+/** Opens a web page (openspec open-links-from-elements D3). It sends nothing, so it works on every card, also an old one. */
+@Composable
+private fun Link(scope: A2uiComponentScope, modifier: Modifier) {
+    val child = scope.rememberChildren("child").firstOrNull() ?: return
+    val url = scope.literal("url")?.takeIf(A2uiElements::opens) ?: return scope.RenderChild(child, modifier)
+    val host = A2uiElements.host(url)
+    val label = scope.rememberString("label").orEmpty()
+    val env = LocalA2uiEnv.current
+    val uri = LocalUriHandler.current
+    val said = tr("$label，打开 $host", "$label, opens $host")
+    Column(
+        modifier.clip(PiShapes.cardInner).piClickable(role = Role.Button, onClickLabel = tr("打开网页", "Open the page")) {
+            val store = env?.agent
+            if (store != null && A2uiElements.carries(url, env.toolUrls)) store.pendingUrl = url else runCatching { uri.openUri(url) }
+        }.semantics { contentDescription = said }.heightIn(min = 48.dp).padding(vertical = PiSpacing.small),
+        verticalArrangement = Arrangement.spacedBy(PiSpacing.small, Alignment.CenterVertically),
+    ) {
+        scope.RenderChild(child)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.small)) {
+            Text(host, Modifier.weight(1f, fill = false), style = PiType.caption, color = tone("accent", PiTheme.palette.accent), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(PiIcons.OpenInNew, null, Modifier.size(14.dp), tint = tone("accent", PiTheme.palette.accent))
+        }
+    }
 }
 
 @Composable

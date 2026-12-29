@@ -12,7 +12,8 @@
 		"Badge": {"text":"*text","tone":"one:text|muted|accent|success|warning|error"},
 		"Meter": {"value":"*number:0..1000000000","of":"number:0..1000000000","style":"one:bar|ring","tone":"one:text|muted|accent|success|warning|error","label":"*text"},
 		"TimeTrack": {"from":"*int:0..23","to":"*int:1..24","blocks":"*blocks","day":"time","zone":"zone","now":"flag","unknown":"flag","hours":"flag","label":"*text"},
-		"Draw": {"width":"*int:8..360","height":"*int:8..360","shapes":"*shapes","label":"*text"}
+		"Draw": {"width":"*int:8..360","height":"*int:8..360","shapes":"*shapes","label":"*text"},
+		"Link": {"child":"*part","url":"*link","label":"*text"}
 	},
 	"parts": {
 		"Text": {"text":"*text","variant":"one:caption|body"},

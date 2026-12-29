@@ -22,13 +22,13 @@ import kotlinx.serialization.json.intOrNull
  * A property is written as `type`, or `*type` when the part needs it:
  * `text` words, may be bound · `words` words that stand in the card itself · `number:a..b` may be bound · `int:a..b` ·
  * `flag` · `one:a|b` · `part`, `parts`, `tabs` other parts · `state` a place under /ui · `value` a plain value or a
- * binding · `when` a condition · `time` · `zone` · `action` · `blocks`, `shapes` · `any` read by the part itself.
+ * binding · `when` a condition · `time` · `zone` · `link` a web address, written out · `action` · `blocks`, `shapes` · `any` read by the part itself.
  */
 object A2uiElements {
     const val FRAME = "Element"
     const val VERSION = 1
 
-    /** The frame and the eleven blocks (D4). */
+    /** The frame and its blocks (D4; `Link`: openspec open-links-from-elements). */
     val BLOCKS: Map<String, Map<String, String>> = linkedMapOf(
         FRAME to mapOf("name" to "*words", "version" to "*int:1..100000", "title" to "*text", "icon" to "words", "meta" to "text", "child" to "*part"),
         "Words" to mapOf("text" to "*text", "role" to "one:$ROLES", "tone" to "one:$TONES", "strike" to "flag", "lines" to "int:1..8", "align" to "one:start|center|end"),
@@ -42,6 +42,7 @@ object A2uiElements {
         "Meter" to mapOf("value" to "*number:0..1000000000", "of" to "number:0..1000000000", "style" to "one:bar|ring", "tone" to "one:$TONES", "label" to "*text"),
         "TimeTrack" to mapOf("from" to "*int:0..23", "to" to "*int:1..24", "blocks" to "*blocks", "day" to "time", "zone" to "zone", "now" to "flag", "unknown" to "flag", "hours" to "flag", "label" to "*text"),
         "Draw" to mapOf("width" to "*int:8..360", "height" to "*int:8..360", "shapes" to "*shapes", "label" to "*text"),
+        "Link" to mapOf("child" to "*part", "url" to "*link", "label" to "*text"),
     )
 
     /** Parts the app already had that may stand in an element. What is not here is refused, whatever it is. */
@@ -140,6 +141,7 @@ object A2uiElements {
             }
             if (data != null && A2uiSessionFold.utf8Length(data.toString()) > limit("dataBytes")) no("the data is larger than ${limit("dataBytes") / 1024} KB")
             measure("root", HashMap(), HashSet())
+            for (link in byId.values) if (link.component == LINK) still(link.id, link.id)
         }
 
         private fun part(p: Component) {
@@ -178,6 +180,7 @@ object A2uiElements {
                 "when" -> condition(value, at)
                 "time" -> if (!bound(value) && !TIME.matches(text(value).orEmpty())) no("$at is not a time such as 2026-12-31T16:00:00-07:00")
                 "zone" -> if (!bound(value) && !ZONE.matches(text(value).orEmpty())) no("$at is not a time zone")
+                "link" -> if (!opens(text(value).orEmpty())) no("$at is not a plain https address")
                 "blocks" -> if (!bound(value)) list(value, "blocks", at).forEach { fields(it, TRACK, at) }
                 "shapes" -> list(value, "shapes", at).forEach { shape(it, at) }
                 "action" -> action(value, at)
@@ -246,6 +249,15 @@ object A2uiElements {
             }
         }
 
+        /** What is inside a link opens the page and nothing else. */
+        private fun still(id: String, link: String) {
+            for (kid in kids[id].orEmpty()) {
+                val what = byId.getValue(kid).component
+                if (what in TAPPED) no("$LINK \"${link.take(40)}\" holds $what, which can be tapped itself")
+                still(kid, link)
+            }
+        }
+
         /** How many parts are drawn when shared ones count each time. Found by adding up, not by walking them all. */
         private fun measure(id: String, known: HashMap<String, Pair<Int, Int>>, open: HashSet<String>): Pair<Int, Int> {
             known[id]?.let { return it }
@@ -278,6 +290,19 @@ object A2uiElements {
         private fun limit(name: String) = LIMITS.getValue(name)
         private fun no(why: String): Nothing = throw Refused(why)
     }
+
+    private const val LINK = "Link"
+    private val TAPPED = setOf(LINK, "Press", "Fold", "Button", "Tabs", "Modal", "TextField", "CheckBox", "ChoicePicker", "Slider", "DateTimeInput")
+    private val ADDRESS = Regex("https://((?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\\.)+[A-Za-z][A-Za-z0-9-]*[A-Za-z0-9])(?:[/?#][\\x21-\\x7E]*)?", RegexOption.IGNORE_CASE)
+
+    /** An address that an element may open: https, a plain host name, nothing before or behind it. */
+    fun opens(url: String): Boolean = url.length <= 2000 && ADDRESS.matches(url) && url.none { it in "\"<>\\^`{|}" }
+
+    /** The host of [url] as the owner reads it. */
+    fun host(url: String): String = ADDRESS.matchEntire(url)?.groupValues?.get(1)?.lowercase()?.removePrefix("www.").orEmpty()
+
+    /** True when [url] could carry something nobody meant to send: [found] are the addresses that a web tool returned. */
+    fun carries(url: String, found: Set<String>): Boolean = url !in found && (url.length > 200 || '?' in url || '#' in url)
 
     /** True when [words] ask for consent, a payment, sending or signing in, also with odd or unseen characters. */
     fun consents(words: String): Boolean {

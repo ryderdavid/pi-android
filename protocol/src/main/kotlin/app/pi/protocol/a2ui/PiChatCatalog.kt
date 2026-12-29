@@ -128,6 +128,7 @@ object PiChatCatalog {
         Spec("Meter", 40, phase = 8),
         Spec("TimeTrack", 40, phase = 8),
         Spec("Draw", 40, phase = 8),
+        Spec("Link", 48, children = mapOf("child" to ChildKind.Single), phase = 8),
     )
 
     private val byName: Map<String, Spec> = CUSTOM.associateBy { it.name }
