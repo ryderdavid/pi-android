@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "title": "Smooth streaming text",
+  "brief": "The owner reads replies on the Fold8 cover screen in his cream theme. Today text lands in uneven chunks as it arrives. Show, as a live animation, the same uneven stream drawn letter by letter from a small buffer, with the slightest delay. Same type, colours and cursor as the chat. The arrival rhythm is simulated.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/blocks/AssistantTextBlock.kt",
+    "app/src/main/kotlin/app/pi/ui/render/PiMarkdown.kt",
+    "app/src/main/kotlin/app/pi/ui/render/StreamingCursor.kt",
+    "design/boards/folded-answers/headline/theme.css"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Smooth letters",
+      "idea": "Text waits a fraction of a second, then flows out at an even pace, each letter fading in."
+    }
+  ],
+  "screens": [
+    {
+      "id": "compare",
+      "title": "Today and smooth, same stream",
+      "device": "fold-cover"
+    },
+    {
+      "id": "chat",
+      "title": "In the chat: switch styles",
+      "device": "fold-cover"
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "lag",
+      "label": "Delay",
+      "var": "--lag",
+      "min": 80,
+      "max": 600,
+      "step": 20,
+      "unit": "ms"
+    },
+    {
+      "id": "fade",
+      "label": "Letter fade",
+      "var": "--fade",
+      "min": 0,
+      "max": 400,
+      "step": 20,
+      "unit": "ms"
+    }
+  ]
+}
