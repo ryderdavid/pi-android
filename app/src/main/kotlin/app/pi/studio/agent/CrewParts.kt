@@ -66,7 +66,9 @@ internal fun crewWords(state: String, activity: String?): String = when (state) 
 }
 
 /** In a row: as in his header, only smaller. The place is as wide as the circle, and as high as from its top to the feet. */
-private val FIGURE = 44.dp
+/** How tall somebody stands: in a list, in the row of the team, and where a character is chosen. */
+internal object FigureSize { val Row = 44.dp; val Team = 58.dp; val Choice = 84.dp }
+private val FIGURE = FigureSize.Row
 private val PLACE_WIDTH = 42.dp
 private val PLACE_HEIGHT = 50.dp
 
@@ -104,22 +106,22 @@ internal fun CrewRow(block: AgentBlock, onOpen: (String) -> Unit) {
         else "$name: ${block.label}, " + crewWords(state, thread?.activity)
     if (block.quiet) return Row(
         Modifier.clip(PiShapes.cardInner).piClickable(role = Role.Button, haptic = PiHaptic.Click, onClickLabel = tr("打开对话", "Open the conversation")) { onOpen(block.id) }
-            .heightIn(min = 48.dp).padding(horizontal = 14.dp).testTag("crew-row:" + block.id).clearAndSetSemantics { contentDescription = said },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .heightIn(min = PiSpacing.tapTarget).padding(horizontal = PiSpacing.pageHorizontal).testTag("crew-row:" + block.id).clearAndSetSemantics { contentDescription = said },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.small),
     ) {
         Text(tr("$name 已回报：${block.label}", "$name reported back: ${block.label}"), Modifier.weight(1f, fill = false), style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Icon(PiIcons.ChevronRight, null, Modifier.size(14.dp), tint = palette.muted)
     }
     Row(
-        Modifier.fillMaxWidth().padding(start = if (block.report) 0.dp else 14.dp), verticalAlignment = Alignment.Top,
+        Modifier.fillMaxWidth().padding(start = if (block.report) 0.dp else PiSpacing.pageHorizontal), verticalAlignment = Alignment.Top,
     ) {
         if (!block.report) AgentElbow(Modifier.size(12.dp, 28.dp))
         Row(
             Modifier.weight(1f, fill = false).clip(PiShapes.cardInner)
                 .piClickable(role = Role.Button, haptic = PiHaptic.Click, onClickLabel = tr("打开对话", "Open the conversation")) { onOpen(block.id) }
-                .heightIn(min = 48.dp).padding(start = 4.dp, end = 10.dp, top = 3.dp, bottom = 3.dp)
+                .heightIn(min = PiSpacing.tapTarget).padding(start = PiSpacing.small, end = PiSpacing.inner, top = 3.dp, bottom = 3.dp)
                 .testTag("crew-row:" + block.id).clearAndSetSemantics { contentDescription = said },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
         ) {
             Figure(block.who, if (block.report) "finished" else state, moves = !block.report && state == "running")
             if (block.report) {
@@ -158,10 +160,10 @@ internal fun BriefCard(text: String) {
     Box(Modifier.fillMaxWidth(0.88f)) {
         Column(
             Modifier.fillMaxWidth().bubble().piClickable(role = Role.Button, haptic = PiHaptic.Tick, onClickLabel = if (open) tr("收起", "Fold") else tr("展开", "Unfold")) { open = !open }
-                .padding(horizontal = 14.dp, vertical = 10.dp).testTag("crew-brief"),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(horizontal = PiSpacing.pageHorizontal, vertical = PiSpacing.inner).testTag("crew-brief"),
+            verticalArrangement = Arrangement.spacedBy(PiSpacing.small),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.gutter)) {
                 Text(tr("$captain 交代的事", "What $captain asked for"), Modifier.weight(1f), style = PiType.caption, color = PiTheme.palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Icon(if (open) PiIcons.ChevronUp else PiIcons.ChevronDown, null, Modifier.size(16.dp), tint = PiTheme.palette.muted)
             }
@@ -180,8 +182,8 @@ internal fun CrewOnPage(onOpen: (String) -> Unit, /** The way to his team, where
         for (thread in (now + (crew.threads - now.toSet())).take(maxOf(3, now.size))) CrewThreadRow(thread) { onOpen(thread.id) }
         Row(
             Modifier.fillMaxWidth().clip(PiShapes.cardInner).piClickable(role = Role.Button, haptic = PiHaptic.Click) { onTeam?.invoke() ?: run { all = true } }
-                .heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 4.dp).testTag("crew-all"),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                .heightIn(min = PiSpacing.tapTarget).padding(horizontal = PiSpacing.gutter, vertical = PiSpacing.small).testTag("crew-all"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.pageHorizontal),
         ) {
             Icon(PiIcons.Users, null, Modifier.size(21.dp), tint = PiTheme.palette.muted)
             Text(tr("他的团队", "His crew"), Modifier.weight(1f), style = PiType.prose, color = MaterialTheme.colorScheme.onSurface)
@@ -189,8 +191,8 @@ internal fun CrewOnPage(onOpen: (String) -> Unit, /** The way to his team, where
         }
     }
     if (all) DetailSheet(tr("他的团队", "His crew"), listOf(0), "", { all = false }) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (m in crew.members) Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("crew-member:" + m.id), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.small)) {
+            for (m in crew.members) Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("crew-member:" + m.id), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
                 Figure(m.id, "finished", moves = false)
                 Column(Modifier.weight(1f)) {
                     Text(m.name, style = PiType.rowTitle, color = MaterialTheme.colorScheme.onSurface)
@@ -209,9 +211,9 @@ internal fun CrewThreadRow(thread: CrewThread, onClick: () -> Unit) {
     val words = if (thread.state == "running") crewWords(thread.state, thread.activity) else agentTime(thread.at)
     Row(
         Modifier.fillMaxWidth().clip(PiShapes.cardInner).piClickable(role = Role.Button, haptic = PiHaptic.Click, onClick = onClick)
-            .heightIn(min = 52.dp).padding(horizontal = 0.dp, vertical = 4.dp).testTag("crew-thread:" + thread.id)
+            .heightIn(min = 52.dp).padding(horizontal = 0.dp, vertical = PiSpacing.small).testTag("crew-thread:" + thread.id)
             .semantics(mergeDescendants = true) { },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.gutter),
     ) {
         Figure(thread.who, thread.state, moves = thread.state == "running")
         Column(Modifier.weight(1f)) {

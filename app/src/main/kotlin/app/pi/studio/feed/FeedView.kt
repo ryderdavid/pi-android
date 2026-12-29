@@ -77,6 +77,8 @@ internal fun FeedPage(
     open: (String) -> (() -> Unit)?,
     onScrolled: (Boolean) -> Unit,
     onTune: () -> Unit,
+    /** What stands over the top of it. */
+    topInset: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val context = LocalContext.current
     val state = FeedStore.state
@@ -90,8 +92,8 @@ internal fun FeedPage(
     Box(Modifier.fillMaxSize().testTag("feed")) {
         when {
             state == null -> FeedWaits(FeedStore.problem) { FeedStore.load(context) }
-            !state.confirmed -> FeedFirstDay(state, bottomInset, onScrolled)
-            else -> FeedStream(state, filter, { filter = it }, bottomInset, onScrolled, onTune) { item ->
+            !state.confirmed -> FeedFirstDay(state, topInset, bottomInset, onScrolled)
+            else -> FeedStream(state, filter, { filter = it }, topInset, bottomInset, onScrolled, onTune) { item ->
                 FeedCard(
                     item = item,
                     onStart = { if (AgentStore.say(FeedRules.start(item)) != null) FeedStore.set(item.id, "doing") },
@@ -128,7 +130,7 @@ private fun FeedWaits(problem: String?, onRetry: () -> Unit) = Column(
 
 @Composable
 private fun FeedStream(
-    state: FeedState, filter: FeedFilter, onFilter: (FeedFilter) -> Unit, bottomInset: androidx.compose.ui.unit.Dp,
+    state: FeedState, filter: FeedFilter, onFilter: (FeedFilter) -> Unit, topInset: androidx.compose.ui.unit.Dp, bottomInset: androidx.compose.ui.unit.Dp,
     onScrolled: (Boolean) -> Unit, onTune: () -> Unit, card: @Composable (FeedItem) -> Unit,
 ) {
     val grid = rememberLazyStaggeredGridState()
@@ -139,7 +141,7 @@ private fun FeedStream(
     val columns = if (piWidthClass() == PiWidthClass.Compact) 1 else 2
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Fixed(columns), state = grid, modifier = Modifier.fillMaxSize().testTag("feed-list"),
-        contentPadding = PaddingValues(start = PiSpacing.pageHorizontal, end = PiSpacing.pageHorizontal, top = 10.dp, bottom = PiSpacing.scrollBottom + bottomInset),
+        contentPadding = PaddingValues(start = PiSpacing.pageHorizontal, end = PiSpacing.pageHorizontal, top = topInset + if (topInset > 0.dp) 0.dp else 10.dp, bottom = PiSpacing.scrollBottom + bottomInset),
         verticalItemSpacing = 12.dp, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "filters", span = StaggeredGridItemSpan.FullLine) {
@@ -240,14 +242,14 @@ internal fun FeedCard(
 
 /** Before the first fill he says whether this is what he wants to hear about (D5). */
 @Composable
-private fun FeedFirstDay(state: FeedState, bottomInset: androidx.compose.ui.unit.Dp, onScrolled: (Boolean) -> Unit) {
+private fun FeedFirstDay(state: FeedState, topInset: androidx.compose.ui.unit.Dp, bottomInset: androidx.compose.ui.unit.Dp, onScrolled: (Boolean) -> Unit) {
     val scroll = rememberScrollState()
     LaunchedEffect(scroll.canScrollBackward) { onScrolled(scroll.canScrollBackward) }
     // It looks by itself once. If that fails, the reason is there and he can try again or write his own.
     LaunchedEffect(Unit) { if (state.interests.isEmpty() && state.working == null && state.error == null) FeedStore.propose() }
     val looking = state.working == "propose"
     Column(
-        Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = PiSpacing.pageHorizontal).padding(top = 18.dp, bottom = PiSpacing.scrollBottom + bottomInset).testTag("feed-first"),
+        Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = PiSpacing.pageHorizontal).padding(top = 18.dp + topInset, bottom = PiSpacing.scrollBottom + bottomInset).testTag("feed-first"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = app.pi.ui.components.PiMeasure.prose), verticalArrangement = Arrangement.spacedBy(14.dp)) {

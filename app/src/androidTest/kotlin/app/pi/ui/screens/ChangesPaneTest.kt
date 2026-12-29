@@ -1,5 +1,8 @@
 package app.pi.ui.screens
 
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.foundation.layout.padding
+import app.pi.ui.components.PiFloatingPage
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
@@ -50,9 +53,11 @@ class ChangesPaneTest {
                 )
                 PiTheme(dark, palette, PiTypographyProfile.Default.copy(proseFont = "system", codeFont = "geist_mono")) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("screen")) {
-                        PiTwoPane(state.selected != null, list = { ChangeLine(state, 0.dp, it, {}, { _, _ -> }) }, detail = { mod ->
-                            Box(mod.testTag("detail")) { if (state.selected != null) ChangePath(items.first()) {} }
-                        })
+                        PiFloatingPage(top = { if (state.selected == null) ChangesFilters(state) }) { space ->
+                            PiTwoPane(state.selected != null, list = { ChangeLine(state, space, it, {}, { _, _ -> }) }, detail = { mod ->
+                                Box(mod.padding(space).testTag("detail")) { if (state.selected != null) ChangePath(items.first()) {} }
+                            })
+                        }
                     }
                 }
             }
@@ -63,9 +68,20 @@ class ChangesPaneTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         File(context.filesDir, "changes-$label.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
+    /** openspec floating-pages: many changes, part of the way down. For looking at. */
+    @Test fun changesPassBehindTheirFilters() {
+        val many = items + (1..24).map { n -> items.first().copy(id = "more$n", title = "One more change, number $n, with a title of its own") }
+        show(false, true, 1f); rule.runOnIdle { state.page = ChangePage(needs = 1, items = many, total = many.size); state.expanded = setOf("work", "planned", "main", "installed") }
+        rule.waitForIdle(); rule.runOnIdle { kotlinx.coroutines.runBlocking { state.scroll.scrollToItem(0, 420) } }
+        shot("scrolled")
+        rule.onNodeWithTag("changes-open").assertIsDisplayed()
+    }
+
     @Test fun phoneFilterAndBack() {
         show(false, false, 1f)
-        rule.onNodeWithTag("changes-needs").assertHeightIsAtLeast(48.dp).assertHasClickAction()
+        // The chip is as low as every other; what can be tapped is not.
+        val touch = rule.onNodeWithTag("changes-needs").assertHasClickAction().fetchSemanticsNode().touchBoundsInRoot
+        org.junit.Assert.assertTrue("$touch", touch.height >= with(rule.density) { 47.dp.toPx() })
         rule.onNodeWithTag("change-four").assertDoesNotExist()
         shot("open")
         rule.onNodeWithTag("change-one").performClick()

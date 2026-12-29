@@ -1,5 +1,6 @@
 package app.pi.ui.components
 
+import app.pi.ui.theme.PiSpacing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,8 +64,8 @@ internal fun PiTabBar(tabs: List<PiTab>, selected: Int, onSelect: (Int) -> Unit,
                 Column(
                     Modifier.weight(1f).fillMaxHeight()
                         .selectable(on, role = Role.Tab) { if (!on) PiTactile.click(view); onSelect(index) }
-                        .semantics { if (tab.dot) stateDescription = news }.padding(top = 6.dp).testTag("tab:" + tab.tag),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+                        .semantics { if (tab.dot) stateDescription = news }.padding(top = PiSpacing.gutter).testTag("tab:" + tab.tag),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PiSpacing.tiny),
                 ) {
                     Box(Modifier.size(MARK_WIDTH, MARK_HEIGHT).clip(CircleShape).background(if (on) palette.accent.copy(alpha = if (PiTheme.isDark) 0.22f else 0.14f) else scheme.surfaceContainer), contentAlignment = Alignment.Center) {
                         tab.figure?.invoke()

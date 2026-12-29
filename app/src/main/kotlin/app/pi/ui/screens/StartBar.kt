@@ -7,13 +7,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -66,6 +70,7 @@ import app.pi.ui.components.PiComposerAttachButton
 import app.pi.ui.components.PiComposerSendButton
 import app.pi.ui.components.PiComposerShell
 import app.pi.ui.components.PiComposerText
+import app.pi.ui.components.PiEdgeScrim
 import app.pi.ui.components.PiMenu
 import app.pi.ui.components.PiMenuItem
 import app.pi.ui.components.PiMenuPlacement
@@ -80,10 +85,13 @@ import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the bar shows of itself while it moves into the chat. */
 @Immutable
@@ -143,6 +151,8 @@ internal fun StartBar(
     val open = focused || !empty || away
     val opened by animateFloatAsState(if (open) 1f else 0f, PiMotion.standard(), label = "startBar")
 
+    val density = LocalDensity.current
+    val ime = WindowInsets.ime
     val field = remember { FocusRequester() }
     val window = LocalWindowInfo.current
     var resumed by remember { mutableIntStateOf(0) }
@@ -151,15 +161,15 @@ internal fun StartBar(
         if (resumed == 0) return@LaunchedEffect
         snapshotFlow { window.isWindowFocused }.first { it }
         if (picking) return@LaunchedEffect
-        runCatching { field.requestFocus() }; keyboard?.show(); away = false
+        runCatching { field.requestFocus() }; keyboard?.show()
+        withTimeoutOrNull(800) { snapshotFlow { ime.getBottom(density) > 0 }.first { it } }
+        away = false
     }
-    // The keyboard is gone and nothing was written: back to the one line.
-    val density = LocalDensity.current
-    val ime = WindowInsets.ime
+    // The keyboard is gone, not only on its way back from a sheet, and nothing was written: back to the one line.
     val idle by rememberUpdatedState(empty && !away)
     LaunchedEffect(Unit) {
         var up = false
-        snapshotFlow { ime.getBottom(density) > 0 }.collect { now -> if (up && !now && idle) focus.clearFocus(); up = now }
+        snapshotFlow { ime.getBottom(density) > 0 }.collectLatest { now -> if (now) up = true else if (up) { delay(250); up = false; if (idle) focus.clearFocus() } }
     }
     fun show(next: StartSheet) { away = true; sheet = next }
     fun close() { sheet = null; if (!picking) resume() }
@@ -186,14 +196,19 @@ internal fun StartBar(
     }
 
     Column(modifier.graphicsLayer { alpha = if (StartHandover.covers) 0f else 1f }) {
-        ComposerAttachments(
-            attachments = pictures, onAttachments = { pictures = it }, stagedFiles = files,
-            onRemoveStagedFile = { i -> files.getOrNull(i)?.let { f -> files = files - f; session.startUploads.discard(listOf(f)); f.hostPath?.let { java.io.File(it).delete() } } },
-            onRetryStagedFile = { f -> f.uploadId?.let(session.startUploads::retry) },
-            processingAttachmentsCount = taking, showNonVisionWarning = model?.acceptsImages == false,
-            onPreviewAttachment = { viewed = it; away = true },
-            onClearAllAttachments = { val all = files; pictures = emptyList(); files = emptyList(); session.startUploads.discard(all); all.forEach { f -> f.hostPath?.let { java.io.File(it).delete() } } },
-        )
+        // The list passes behind the bar, but not behind words.
+        val ground = MaterialTheme.colorScheme.background
+        if (pictures.isNotEmpty() || files.isNotEmpty() || taking > 0) PiEdgeScrim(isTop = false, color = ground, modifier = Modifier.fillMaxWidth().height(20.dp))
+        Box(Modifier.background(ground)) {
+            ComposerAttachments(
+                attachments = pictures, onAttachments = { pictures = it }, stagedFiles = files,
+                onRemoveStagedFile = { i -> files.getOrNull(i)?.let { f -> files = files - f; session.startUploads.discard(listOf(f)); f.hostPath?.let { java.io.File(it).delete() } } },
+                onRetryStagedFile = { f -> f.uploadId?.let(session.startUploads::retry) },
+                processingAttachmentsCount = taking, showNonVisionWarning = model?.acceptsImages == false,
+                onPreviewAttachment = { viewed = it; away = true },
+                onClearAllAttachments = { val all = files; pictures = emptyList(); files = emptyList(); session.startUploads.discard(all); all.forEach { f -> f.hostPath?.let { java.io.File(it).delete() } } },
+            )
+        }
         val says = if (project == null) tr("开始新的对话", "Start something new") else tr("在 ${project.label} 中开始新的对话", "Start something new in ${project.label}")
         PiComposerShell(
             focused = focused, busy = false,

@@ -7,10 +7,14 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
@@ -73,7 +77,11 @@ class AppTabsLiveTest {
     /** On the phrase: the project's name is in the middle of the line. */
     private fun openBar() { rule.onNodeWithTag("sessions-entry-field").performTouchInput { click(Offset(24f, centerY)) } }
     private fun list() = there("sessions-search-open")
-    private fun fresh() { instrumentation.runOnMainSync { vm.newSession() }; until("a chat") { chat() && (wide || !list()) } }
+    private fun older() { rule.onNodeWithTag("sessions-list").performScrollToNode(hasTestTag("sessions-older")); repeat(4) { frames(100) } }
+    private fun fresh() { instrumentation.runOnMainSync { vm.newSession() }; until("a chat") { chat() && (wide || !list()) }
+        // It opens the keyboard by itself, a little later.
+        runCatching { until("the keyboard", 4) { keyboardTop() != null } }
+    }
     private fun chat() = there("chat-title")
 
     private fun app(work: (ActivityScenario<MainActivity>) -> Unit) {
@@ -149,7 +157,7 @@ class AppTabsLiveTest {
     /** openspec start-bar. */
     @Test fun aChatBeginsWithAPhotoAFileAndAnEffort() = app { _ ->
         assumeTrue(!wide); tap("coding"); until("the list") { list() }; shot("40-rest")
-        rule.onNodeWithTag("sessions-entry-project").performClick(); shot("41-projects"); rule.onNodeWithText("Scratch").performClick(); repeat(4) { frames(100) }
+        rule.onNodeWithTag("sessions-entry-project").performClick(); shot("41-projects"); rule.onAllNodesWithText("Scratch").onLast().performClick(); repeat(4) { frames(100) }
         assertEquals("not opened by that", null, keyboardTop())
         openBar(); until("the keyboard") { keyboardTop() != null }; shot("42-open")
         rule.onNodeWithTag("sessions-entry-attach").performClick(); shot("43-attach"); back(); until("the keyboard again") { keyboardTop() != null }
@@ -180,7 +188,12 @@ class AppTabsLiveTest {
         fun titles() = rule.onAllNodesWithTag("slim-row-title", useUnmergedTree = true).fetchSemanticsNodes().map { n -> n.config[SemanticsProperties.Text].joinToString("") { it.text } }
         tap("coding"); until("the list") { list() }
         assumeTrue(runCatching { until("the saved chats", 15) { titles().any { "Beds by season" in it } } }.isSuccess)
-        assertTrue("old ones are behind a line: ${titles()}", there("sessions-older") && titles().none { "Print the plan" in it }); shot("20-projects")
+        shot("20-projects"); older()
+        assertTrue("old ones are behind a line: ${titles()}", there("sessions-older") && titles().none { "Print the plan" in it }); shot("25-end")
+        rule.onNodeWithTag("sessions-list").performScrollToIndex(0); repeat(4) { frames(100) }
+        // Openspec floating-pages: the rows pass behind the filters and the field, as a conversation does in a chat.
+        rule.onNodeWithTag("sessions-list").performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.45f, durationMillis = 600) }; shot("24-scrolled")
+        rule.onNodeWithTag("sessions-list").performScrollToIndex(0); repeat(4) { frames(100) }
         rule.onNodeWithTag("project-filter:garden-planner").performClick()
         until("only its chats, the old one too") { titles().let { t -> t.any { "Print the plan" in it } && t.none { "Even gaps" in it || "keyboard lags" in it } } }; shot("21-one-project")
         if (!wide) {
@@ -192,7 +205,7 @@ class AppTabsLiveTest {
             rule.onNodeWithTag("project-filter:all").performClick(); until("at work, above the others") { there("sessions-part:working") }; shot("22-working")
             until("then among the recent ones", 60) { !there("sessions-part:working") }
         } else rule.onNodeWithTag("project-filter:all").performClick()
-        rule.onNodeWithTag("sessions-older").performClick(); until("unfolded") { rule.onNodeWithTag("sessions-list").performTouchInput { swipeUp() }; titles().any { "Print the plan" in it || "Fewer stories" in it } }; shot("23-older")
+        older(); rule.onNodeWithTag("sessions-older").performClick(); until("unfolded") { rule.onNodeWithTag("sessions-list").performTouchInput { swipeUp() }; titles().any { "Print the plan" in it || "Fewer stories" in it } }; shot("23-older")
         instrumentation.runOnMainSync { app.pi.ui.screens.SessionGroupCollapse.olderShown = false }
     }
 

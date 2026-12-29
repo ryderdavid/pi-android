@@ -1,5 +1,8 @@
 package app.pi.studio.made
 
+import app.pi.ui.components.PiFilterRow
+import app.pi.ui.components.PiBehind
+import app.pi.ui.components.PiFloatingPage
 import app.pi.ui.navigation.FillsTheScreen
 import app.pi.studio.agent.OnTabAgain
 import androidx.activity.compose.BackHandler
@@ -139,24 +142,26 @@ internal fun MadeScreen(covered: Boolean, onShowInChat: (String) -> Unit) {
     }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("made-screen")) {
         MadeStage()
-        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.statusBars)) {
+        PiFloatingPage(behind = if (all != null) PiBehind.Controls else PiBehind.Words, top = {
             Head(searching, words, { words = it }, look, ::look, onSearch = { searching = true }, onStopSearch = stopSearch)
             if (all != null) Filters(all, look, ::look)
+        }) { space ->
             val shown = remember(all, look, MadeStore.found, words) {
                 val hits = if (words.isBlank()) null else MadeStore.found ?: emptySet()
                 MadeRules.sections(all.orEmpty().let { l -> if (hits == null) l else l.filter { it.key in hits } }, look, found = words.isNotBlank())
             }
+            @Composable fun Middle(what: @Composable () -> Unit) = Box(Modifier.fillMaxSize().padding(space), contentAlignment = Alignment.Center) { what() }
             when {
-                all == null && MadeStore.failed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { MadeTrouble(Modifier) { MadeStore.load() } }
-                all == null || (words.isNotBlank() && MadeStore.found == null) -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { PiSpinner(size = 24.dp) }
-                shown.isEmpty() -> Nothing(words.isNotBlank(), look.narrowed)
-                else -> Wall(shown, marks = look.narrowed || words.isNotBlank(), onOpen = open, onHold = { held = it.key })
+                all == null && MadeStore.failed -> Middle { MadeTrouble(Modifier) { MadeStore.load() } }
+                all == null || (words.isNotBlank() && MadeStore.found == null) -> Middle { PiSpinner(size = 24.dp) }
+                shown.isEmpty() -> Middle { Nothing(words.isNotBlank(), look.narrowed) }
+                else -> Wall(shown, marks = look.narrowed || words.isNotBlank(), space, onOpen = open, onHold = { held = it.key })
             }
         }
         of(reading)?.let { thing -> MadeReader(thing, onClose = { reading = null }, onShowInChat = onShowInChat) }
         val lost = of(gone)
         if (lost != null) PiNoticeBar(
-            Notice.Tone.Info, Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)).padding(12.dp).testTag("made-undo").semantics { liveRegion = LiveRegionMode.Polite },
+            Notice.Tone.Info, Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)).padding(PiSpacing.cardPadding).testTag("made-undo").semantics { liveRegion = LiveRegionMode.Polite },
             actionLabel = tr("撤销", "Undo"), onAction = { MadeStore.archive(lost, false); gone = null },
         ) { Text(tr("已归档：${lost.name}", "${lost.name} is archived"), it, style = PiType.body, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     }
@@ -174,7 +179,7 @@ internal fun MadeScreen(covered: Boolean, onShowInChat: (String) -> Unit) {
 
 @Composable
 private fun Head(searching: Boolean, words: String, onWords: (String) -> Unit, look: MadeLook, onLook: (MadeLook) -> Unit, onSearch: () -> Unit, onStopSearch: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).heightIn(min = PiSpacing.topBarHeight).padding(horizontal = PiSpacing.pageHorizontal), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.gutter)) {
         if (searching) {
             val field = remember { FocusRequester() }
             LaunchedEffect(Unit) { field.requestFocus() }
@@ -182,7 +187,7 @@ private fun Head(searching: Boolean, words: String, onWords: (String) -> Unit, l
             PiSearchField(words, onWords, tr("名称或内容", "Names and what is inside"), Modifier.weight(1f).focusRequester(field).testTag("made-search"), minHeight = 48.dp)
             return@Row
         }
-        Text(tr("作品", "Artifacts"), Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() }, style = PiType.screenTitle, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(tr("作品", "Artifacts"), Modifier.weight(1f).padding(horizontal = PiSpacing.small).semantics { heading() }, style = PiType.screenTitle, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         RoundButton(PiIcons.Search, tr("搜索", "Search"), onClick = onSearch)
         var sorting by remember { mutableStateOf(false) }
         Box {
@@ -205,7 +210,7 @@ private fun Label(text: String) = Text(text, Modifier.padding(start = 16.dp, top
 private fun Choice(text: String, chosen: Boolean, onClick: () -> Unit) {
     val tone = if (chosen) PiTheme.palette.accent else MaterialTheme.colorScheme.onSurface
     Row(
-        Modifier.fillMaxWidth().piClickable(role = Role.RadioButton, haptic = PiHaptic.Tick, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 16.dp)
+        Modifier.fillMaxWidth().piClickable(role = Role.RadioButton, haptic = PiHaptic.Tick, onClick = onClick).heightIn(min = PiSpacing.tapTarget).padding(horizontal = 16.dp)
             .semantics { this[androidx.compose.ui.semantics.SemanticsProperties.Selected] = chosen },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -221,7 +226,7 @@ private fun Filters(all: List<MadeThing>, look: MadeLook, onLook: (MadeLook) -> 
     val archived = all.any { it.archived }
     // The last one was taken back or archived.
     LaunchedEffect(archived, types) { if (look.archived && !archived) onLook(look.copy(archived = false)); if (look.type != null && look.type !in types) onLook(look.copy(type = null)) }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp).heightIn(min = 48.dp).testTag("made-filters"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+    PiFilterRow(Modifier.testTag("made-filters")) {
         PiChip(tr("全部", "All"), { onLook(look.copy(type = null, since = MadeSince.Any, by = null, archived = false)) }, selected = !look.narrowed)
         if (types.size > 1) for (type in types) PiChip(MadeRules.typeName(type, true), { onLook(look.copy(type = type.takeIf { it != look.type }, archived = false)) }, Modifier.testTag("made-type-$type"), selected = look.type == type)
         val times = listOf(MadeSince.Any to tr("任何时间", "Any time"), MadeSince.Today to tr("今天", "Today"), MadeSince.Week to tr("近 7 天", "Past 7 days"), MadeSince.Month to tr("近 30 天", "Past 30 days"))
@@ -242,15 +247,15 @@ private fun Picker(label: String, chosen: Boolean, choices: List<Triple<String, 
 
 /** [marks]: pinned things are marked, as they don't stand by themselves here. */
 @Composable
-private fun Wall(sections: List<MadeSection>, marks: Boolean, onOpen: (MadeThing) -> Unit, onHold: (MadeThing) -> Unit) {
+private fun Wall(sections: List<MadeSection>, marks: Boolean, space: PaddingValues, onOpen: (MadeThing) -> Unit, onHold: (MadeThing) -> Unit) {
     val below = app.pi.ui.navigation.spaceBelowPage()
     LazyVerticalGrid(
-        GridCells.Adaptive(104.dp), Modifier.fillMaxSize().testTag("made-wall"), rememberLazyGridState(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = below + PiSpacing.cardPadding),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
+        GridCells.Adaptive(104.dp), Modifier.fillMaxSize().testTag("made-wall"), rememberLazyGridState(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = space.calculateTopPadding(), bottom = below + PiSpacing.cardPadding),
+        horizontalArrangement = Arrangement.spacedBy(PiSpacing.inner), verticalArrangement = Arrangement.spacedBy(PiSpacing.pageHorizontal),
     ) {
         for (section in sections) {
             item(key = "head:" + section.title, span = { GridItemSpan(maxLineSpan) }, contentType = "head") {
-                Text(section.title, Modifier.padding(start = 4.dp, top = PiSpacing.inline).semantics { heading() }, style = PiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(section.title, Modifier.padding(start = PiSpacing.small, top = PiSpacing.inline).semantics { heading() }, style = PiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(section.items, key = { it.key }, contentType = { "thing" }) { thing -> Tile(thing, marked = marks && thing.pinned, onOpen = { onOpen(thing) }, onHold = { onHold(thing) }) }
         }
@@ -266,7 +271,7 @@ private fun Tile(thing: MadeThing, marked: Boolean, onOpen: () -> Unit, onHold: 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         MadePreview(thing, Modifier.fillMaxWidth())
-        Row(Modifier.padding(top = 6.dp, bottom = PiSpacing.tiny).padding(horizontal = PiSpacing.tiny), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.small)) {
+        Row(Modifier.padding(top = PiSpacing.gutter, bottom = PiSpacing.tiny).padding(horizontal = PiSpacing.tiny), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.small)) {
             if (marked) PiIcon(PiIcons.Pin, size = PiIconSize.Inline, tint = PiTheme.palette.accent)
             Text(thing.name, style = PiType.label, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -317,7 +322,7 @@ private fun Held(thing: MadeThing, onDismiss: () -> Unit, actions: List<HeldActi
                     Column(Modifier.width(264.dp).piSurface(depth = PiDepth.Floating, shape = PiShapes.card, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh).padding(vertical = PiSpacing.small)) {
                         for (a in actions) {
                             if (a.apart) PiDivider(Modifier.padding(vertical = PiSpacing.small))
-                            Row(Modifier.fillMaxWidth().piClickable(role = Role.Button, haptic = PiHaptic.Tick) { onDismiss(); a.run() }.heightIn(min = 48.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
+                            Row(Modifier.fillMaxWidth().piClickable(role = Role.Button, haptic = PiHaptic.Tick) { onDismiss(); a.run() }.heightIn(min = PiSpacing.tapTarget).padding(horizontal = PiSpacing.unit), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
                                 PiIcon(a.icon, size = PiIconSize.Control, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(a.label, style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
                             }

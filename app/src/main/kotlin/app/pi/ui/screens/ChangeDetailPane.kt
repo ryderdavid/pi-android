@@ -40,7 +40,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-internal fun ChangeDetailPane(api: StudioApi, id: String, state: ChangesState, inset: Dp, modifier: Modifier,
+internal fun ChangeDetailPane(api: StudioApi, id: String, state: ChangesState, space: PaddingValues, modifier: Modifier,
     open: (SpecChat, String?) -> Unit, draft: (String, String) -> Unit) {
     var pages by remember { mutableIntStateOf(1) }
     var data by remember { mutableStateOf<ChangeDetail?>(null) }
@@ -56,8 +56,10 @@ internal fun ChangeDetailPane(api: StudioApi, id: String, state: ChangesState, i
     val detail = data
     val c = detail?.item
     if (detail == null || c == null) {
-        if (error) PiTextAction(tr("无法读取变更，点按重试", "Change unavailable. Retry"), { state.retry++ })
-        else Message(tr("正在读取变更…", "Reading change…"))
+        Box(modifier.padding(space)) {
+            if (error) PiTextAction(tr("无法读取变更，点按重试", "Change unavailable. Retry"), { state.retry++ })
+            else Message(tr("正在读取变更…", "Reading change…"))
+        }
         return
     }
     val enabled = !error && !state.unavailable(c)
@@ -71,13 +73,13 @@ internal fun ChangeDetailPane(api: StudioApi, id: String, state: ChangesState, i
             body = withContext(Dispatchers.IO) { runCatching { api.changeDocument(id, document)["text"]?.jsonPrimitive?.content }.getOrNull() }
                 ?: tr("文档不可用", "Document unavailable")
         }
-        LazyColumn(modifier, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = inset)) {
+        LazyColumn(modifier, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = space.calculateTopPadding(), bottom = space.calculateBottomPadding())) {
             item { PiTextAction(document, { doc = null }, leadingIcon = PiIcons.ChevronLeft) }
             item { PiMarkdownText(body ?: tr("加载中…", "Loading…")) }
         }
         return
     }
-    LazyColumn(modifier.testTag("change-detail"), contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = inset + 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(modifier.testTag("change-detail"), contentPadding = PaddingValues(start = 16.dp, top = space.calculateTopPadding(), end = 16.dp, bottom = space.calculateBottomPadding() + 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Text(c.title, style = PiType.screenTitle, color = palette.text)
             Text(c.project + " · " + (c.branch ?: c.commit?.take(8) ?: c.name), style = PiType.caption, color = palette.muted)

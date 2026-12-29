@@ -1,0 +1,6 @@
+- [x] 1.1 `PiFloatingPage`, `PiFilterRow`, a floating `PiTopBar`; a test that measures the fades
+- [x] 1.2 Sessions and Changes, also beside a chat
+- [x] 1.3 Team, Feed, Artifacts
+- [x] 1.4 The guard
+- [x] 1.5 Looked at beside the chat: scrolled, at rest, typing, folded, unfolded, dark, light, large text
+- [ ] 1.6 Release after the owner's yes, and sign-off
