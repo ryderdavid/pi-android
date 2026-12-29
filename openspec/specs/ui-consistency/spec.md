@@ -68,3 +68,10 @@ Send and Stop in every message box SHALL be exposed to accessibility services as
 #### Scenario: Message box shown as a picture
 - **WHEN** Sessions shows the message box as a picture
 - **THEN** it offers no button named "Send"
+
+### Requirement: Card group rows centre their content
+A card group row that is taller than its content SHALL place the content in its vertical middle.
+
+#### Scenario: One-line name in the folder picker
+- **WHEN** a project's name takes one line and the row is at its minimum height
+- **THEN** the space above and below the name is equal
