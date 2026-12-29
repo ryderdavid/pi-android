@@ -96,7 +96,7 @@ function related(rows:Change[],paths:string[],subject:string){
 async function commits(repo:Repo,main:string,rows:Change[],events:Receipt[]){
   // Walk once, not once per change. Never infer release inclusion from dates or build numbers.
   const log=await git(repo.path,'log','-3000','--no-merges','--format=%x01%H%x02%ct%x02%s','--name-only',main,'--')
-  const latest=new Map<string,string>(), touched=new Set<string>()
+  const latest=new Map<string,Map<string,string>>(), packages=new Map<string,Set<string>>(), touched=new Set<string>()
   const generation=new Map(rows.filter(c=>!c.archive).map(c=>[c.name,c]))
   for(const block of log.split('\x01').slice(1)){
     const [head,...rest]=block.split('\n'), [sha,time,subject]=head.split('\x02'), paths=rest.filter(Boolean), at=Number(time)*1000
@@ -110,16 +110,32 @@ async function commits(repo:Repo,main:string,rows:Change[],events:Receipt[]){
       if(paths.includes('openspec/changes/'+c.name+'/proposal.md'))c.planned=at
       const code=paths.filter(p=>!ASIDE.test(p))
       if(!code.length||/^Build \d+\b/.test(subject))continue
-      if(!latest.has(c.id)){latest.set(c.id,sha);c.commit=sha;c.landed=at}
+      if(!c.commit){c.commit=sha;c.landed=at}
       if(repo.name==='pi-android'){
-        if(code.some(p=>/^(app|remote-transport|protocol)\//.test(p)))c.targets.add('phone')
-        if(code.some(p=>p.startsWith('pi-remote-daemon/')))c.targets.add('daemon')
+        // Newest first. A daemon-only follow-up does not change the APK (and vice versa).
+        const heads=latest.get(c.id)??new Map<string,string>()
+        latest.set(c.id,heads)
+        for(const path of code){
+          const target=/^(app|remote-transport|protocol)\//.test(path)?'phone':path.startsWith('pi-remote-daemon/')?'daemon':null
+          if(target&&!heads.has(target)){heads.set(target,sha);c.targets.add(target)}
+        }
+      }else if(repo.name==='pi-studio-extensions'){
+        const names=packages.get(c.id)??new Set<string>()
+        for(const path of code){
+          if(path==='tools/assistant.ts')continue // selects the assistant's package copies
+          names.add(/^packages\/([^/]+)\//.exec(path)?.[1]??'') // other code needs separate proof
+        }
+        packages.set(c.id,names)
       }
     }
   }
   const missing=new Map<string,Set<string>>()
   for(const event of events){
-    if(!/^[0-9a-f]{40,64}$/.test(event.commit))continue
+    if(event.activePackages){
+      if(!/^[0-9a-f]{12,64}$/.test(event.commit))continue
+      const sha=await git(repo.path,'rev-parse','--verify',event.commit+'^{commit}').catch(()=>'')
+      if(!sha.startsWith(event.commit))continue
+    }else if(!/^[0-9a-f]{40,64}$/.test(event.commit))continue
     if(!missing.has(event.commit)){
       const delta=await git(repo.path,'rev-list',main,'^'+event.commit).catch(()=>null)
       if(delta===null)continue
@@ -127,7 +143,15 @@ async function commits(repo:Repo,main:string,rows:Change[],events:Receipt[]){
     }
     for(const c of rows){
       const explicit=event.changes?.includes(c.name)&&(!c.planned||event.at>=c.planned)&&(!c.archived||event.at<=c.archived)
-      if(c.commit?!missing.get(event.commit)!.has(c.commit):explicit)c.events.push(event)
+      if(event.activePackages){
+        const names=packages.get(c.id)
+        if(!names?.size||![...names].every(n=>n&&event.activePackages!.includes(n)))continue
+      }
+      if((event.target==='direct'||event.target==='none')&&event.changes&&!explicit)continue
+      const heads=latest.get(c.id),target=event.target==='build'?'phone':event.target
+      if(heads?.size&&(target==='phone'||target==='daemon')&&!heads.has(target)&&!explicit)continue
+      const commit=heads?.get(target)??c.commit
+      if(commit?!missing.get(event.commit)!.has(commit):explicit)c.events.push(event)
     }
   }
 }

@@ -4,7 +4,8 @@ import {join} from 'node:path'
 import {locked} from './lock.ts'
 
 export type Receipt={id:string,project:string,commit:string,at:number,label:string,target:'build'|'phone'|'daemon'|'direct'|'none',
-  failed?:boolean,changes?:string[],parts?:string[],chat?:string,digest?:string,requires?:string[],noCheck?:boolean}
+  /** Only on transient observations from the running assistant, never written to the journal. */
+  activePackages?:string[],failed?:boolean,changes?:string[],parts?:string[],chat?:string,digest?:string,requires?:string[],noCheck?:boolean}
 const path=(dir:string)=>join(dir,'release-history.json')
 export function history(dir:string):Receipt[]{
   try {

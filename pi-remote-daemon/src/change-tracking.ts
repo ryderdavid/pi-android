@@ -1,4 +1,4 @@
-import {basename} from 'node:path'
+import {basename,dirname,join,relative} from 'node:path'
 import type {FastifyInstance} from 'fastify'
 import {z} from 'zod'
 import {chatId,type AttentionItem} from './attention.ts'
@@ -16,9 +16,11 @@ const row=(change:Change):Entry=>({...change,chats:[],requests:[],sent:[],checks
 const stages=['closed','installed','built','main','work','planned']
 export function status(c:Change,checks:string[],current:Receipt[]){
   const ok=c.events.filter(e=>!e.failed), events=ok.filter(e=>e.target!=='none')
-  const required=ok.findLast(e=>e.requires)?.requires??[...c.targets]
+  const required=[...new Set([...c.targets,...(ok.findLast(e=>e.requires)?.requires??[])])]
+  if(!required.length&&events.some(e=>e.target==='direct'))required.push('direct')
   const verified=required.filter(t=>{
-    const latest=current.findLast(e=>e.target===t&&!e.failed&&basename(e.project)===c.project)
+    const latest=current.findLast(e=>e.target===t&&!e.failed&&basename(e.project)===c.project&&
+      (t!=='direct'||(e.activePackages?events.some(o=>o.activePackages):!e.changes||e.changes.includes(c.name))))
     return latest!==undefined&&events.some(e=>e.id===latest.id&&e.target===t)
   })
   const built=events.some(e=>e.target==='build')
@@ -33,8 +35,28 @@ export function status(c:Change,checks:string[],current:Receipt[]){
   return {stage,left,open,required,verified,installed,built,skip,fixing}
 }
 
+/** SDK source paths identify the immutable copy actually in use. Neither the
+ * current symlink nor the packages configured for the next start count. */
+export function activeCopy(project:string,agentDir:string,loaded:{extensions:{resolvedPath:string,tools:{name:string}[]}[]},catalog:{active:string[],callable:string[]}):Receipt|undefined{
+  const enabled=new Set([...catalog.active,...catalog.callable]), packages=new Set<string>()
+  let commit:string|undefined
+  for(const ext of loaded.extensions){
+    // A hook-only extension (e.g. approvals) has no tool of its own.
+    if(ext.tools.length&&!ext.tools.some(t=>enabled.has(t.name)))continue
+    const path=relative(join(dirname(agentDir),'packages'),ext.resolvedPath)
+    const match=/^([a-f0-9]{12,64})\/packages\/([\w.-]+)\//.exec(path)
+    if(!match)continue
+    if(commit&&match[1]!==commit)return // a mixed copy has no single proven revision
+    commit=match[1];packages.add(match[2])
+  }
+  if(!commit)return
+  const activePackages=[...packages].sort()
+  return {project,id:key(commit,...activePackages),commit,label:commit,at:Date.now(),target:'direct',activePackages}
+}
+
 type Host={dir:string,roots:string[],repos:()=>Promise<Repo[]>,attention:()=>Promise<AttentionItem[]>,watch:Pick<BuildWatch,'ready'|'items'>,
   refreshBuilds?:()=>Promise<void>,
+  activeCopy?:(project:string)=>Promise<Receipt|undefined>,
   /** Puts the owner's answer to a checklist into its chat. Throws when that is not possible now. */
   answer?:(chat:{id:string,sessionFile:string,workspaceId:string},what:{/** For the card. None: the list was plain text. */ action?:object,/** The same in words. */ message:string})=>Promise<void>,
   index?:typeof indexRepo}
@@ -96,7 +118,7 @@ function connect(host:Host,repos:Repo[],entries:Entry[],data:Sources,sent:Map<st
       const ask=attention.find(a=>a.id===chatId(chat.file)&&(a.kind==='question'||a.kind==='answer'&&!a.hold))
       const owner=names.length?byName(names[0][0],names[0][1]):rows.filter(c=>c.chats.some(h=>h.file===chat.file))
       const c=Array.isArray(owner)?owner.length===1?owner[0]:undefined:owner
-      if(ask&&c&&!c.requests.some(r=>r.file===chat.file))c.requests.push({key:key(ask.id,String(ask.at)),file:chat.file,text:ask.text})
+      if(ask&&c)c.requests.push({key:key(ask.id,String(ask.at)),file:chat.file,text:ask.text})
     }
     // Keep unmatched build work discoverable, including work without an OpenSpec plan.
     const match=(item:{commit:string,branch:string|null,title:string|null,chat:{sessionFile:string}|null},ids:string[])=>{
@@ -193,12 +215,22 @@ export class ChangeIndex {
     else for(const c of entries)c.partial=true
     this.visible.set(repo.path,entries)
   }
-  private async relink(){
+  private async evidence(repos:Repo[]){
+    const events=history(this.host.dir)
+    const extensions=repos.find(r=>r.name==='pi-studio-extensions')
+    if(extensions&&this.host.activeCopy){
+      const copy=await this.host.activeCopy(extensions.path).catch(()=>undefined)
+      if(copy)events.push(copy)
+    }
+    return events
+  }
+  private async relink(initial?:Receipt[]){
     if(this.linking)return this.linking
     const repos=this.repos
     this.linked=Date.now()
-    this.linking=sources(this.host,repos).then(data=>{
+    this.linking=Promise.all([sources(this.host,repos),initial??this.evidence(repos)]).then(([data,events])=>{
       if(this.repos!==repos)return
+      this.receipts=events
       this.data=data
       this.sourcesFailed=false
       for(const r of repos){
@@ -214,7 +246,17 @@ export class ChangeIndex {
     return this.linking
   }
   private async scan(){
-    const repos=await this.host.repos(),events=history(this.host.dir),line=readLine(this.host.dir)
+    const repos=await this.host.repos(),observation=this.evidence(repos),line=readLine(this.host.dir)
+    // The resident may be busy. Don't make the first page wait for its catalogue.
+    const cold=!this.updated
+    const previews=cold?pool([...repos],4,async r=>{
+      const rows=await previewPlans(r).catch(()=>[])
+      if(rows.length&&!this.visible.has(r.path)){
+        this.visible.set(r.path,rows.map(row))
+        this.publish()
+      }
+    }):Promise.resolve()
+    const events=await observation
     for(const [project,s] of Object.entries(line.shipped))if(!events.some(e=>e.project===project&&e.target==='build'&&e.commit===s.commit))events.unshift({...s,id:s.commit,project,target:'build',label:s.label??s.commit.slice(0,8),chat:s.chat?.file})
     const active=new Set(repos.map(r=>r.path))
     for(const path of this.visible.keys())if(!active.has(path)){this.visible.delete(path);this.cache.delete(path)}
@@ -232,17 +274,9 @@ export class ChangeIndex {
       }
     }
     const initialFolders=repos.map(r=>r.folders)
-    const cold=!this.updated
-    const links=this.relink()
-    const previews=cold?pool(repos,4,async r=>{
-      const rows=await previewPlans(r).catch(()=>[])
-      if(rows.length&&!this.visible.has(r.path)){
-        this.visible.set(r.path,rows.map(row))
-        this.publish()
-      }
-    }):Promise.resolve()
+    const links=this.relink(events)
     const work=pool(repos,3,async r=>{
-      const receipts=events.filter(e=>e.project===r.path),stamp=key(JSON.stringify(receipts))
+      const receipts=events.filter(e=>e.project===r.path),stamp=key(JSON.stringify(receipts.map(e=>e.activePackages?e.id:e)))
       const cached=this.cache.get(r.path)
       const started=Date.now()
       if(cached&&cached.stamp===stamp&&started<cached.next&&!this.errors.includes(r.name))return
@@ -277,6 +311,13 @@ export class ChangeIndex {
     this.publish()
     if(!this.updated)this.updated=Date.now()
   }
+  /** One projection for the dot, Needs you, list preview, detail and submission.
+   * Never discard the checklist itself: it still prevents premature closure. */
+  private actionable(c:Entry,current=this.receipts){
+    if(!c.requests.some(r=>r.check!==undefined))return c
+    if(!this.sourcesFailed&&!c.partial&&!c.ready&&!c.build&&!c.files&&!c.ahead&&!c.left&&status(c,c.checks,current).installed)return c
+    return {...c,requests:c.requests.filter(r=>r.check===undefined)}
+  }
   private summary(c:Entry){
     const s=status(c,c.checks,this.receipts), latest=c.events.at(-1)
     // A place in line is not evidence of signing. Keep the row at its proven stop.
@@ -290,7 +331,8 @@ export class ChangeIndex {
   }
   list(query:unknown){
     const {scope,project,q,offset}=filters.parse(query)
-    const all=this.entries.filter(c=>(!project||c.project===project)&&[c.name,c.title,c.project,...c.issues.map(i=>i.id),...c.events.map(e=>e.label)].some(s=>s.toLowerCase().includes(q.toLowerCase())))
+    const visible=this.entries.map(c=>this.actionable(c))
+    const all=visible.filter(c=>(!project||c.project===project)&&[c.name,c.title,c.project,...c.issues.map(i=>i.id),...c.events.map(e=>e.label)].some(s=>s.toLowerCase().includes(q.toLowerCase())))
     const summaries=all.map(c=>this.summary(c))
     const today=new Date().setHours(0,0,0,0)
     const closedToday=summaries.filter(c=>c.stage==='closed'&&c.at>=today).length
@@ -300,10 +342,11 @@ export class ChangeIndex {
     const counts:Record<string,number>={}
     for(const r of matches){const group=r.stage==='main'&&r.queue?'queue':scope==='needs'||q?r.stage:r.folded??r.stage;counts[group]=(counts[group]??0)+1}
     return {revision:this.updated,closedToday,errors:this.sourcesFailed?this.repos.map(r=>r.name):this.errors,projects:unique(this.entries.map(c=>c.project)).sort(),counts,needs:all.filter(c=>c.requests.length).length,
-      requests:unique(this.entries.flatMap(c=>c.requests.map(r=>r.key))),total:matches.length,items:matches.slice(offset,offset+100)}
+      requests:unique(visible.flatMap(c=>c.requests.map(r=>r.key))),total:matches.length,items:matches.slice(offset,offset+100)}
   }
   detail(id:string,offset=0){
-    const c=this.entries.find(c=>c.id===id);if(!c)return
+    const entry=this.entries.find(c=>c.id===id);if(!entry)return
+    const c=this.actionable(entry)
     return {...this.summary(c),docs:c.docs,issues:c.issues.map(i=>({id:i.id,title:i.title,status:i.status})),requests:c.requests,sent:c.sent,
       planned:c.planned,landed:c.landed,archived:c.archived,commit:c.commit,events:c.events.map(({label,at,target,failed,commit})=>({label,at,target,failed,commit})),
       chats:c.chats.sort((a,b)=>Number(c.requests.some(r=>r.file===b.file))-Number(c.requests.some(r=>r.file===a.file))||b.workedAt-a.workedAt).slice(offset,offset+40),chatCount:c.chats.length}
@@ -312,9 +355,12 @@ export class ChangeIndex {
   async answer(id:string,a:Answer):Promise<boolean|null>{
     const c=this.entries.find(c=>c.id===id)
     if(!c||!this.host.answer)return null
-    const asked=new Set(c.requests.filter(r=>r.file===a.file&&r.surface===a.surface).map(r=>r.check))
-    // What the index shows may be seconds old.
+    // What the index shows may be seconds old. Recheck both the card and the running targets.
     const found=(await changeConversations(this.host.roots,new Map(this.repos.flatMap(r=>[...r.folders])))).find(x=>x.chat.file===a.file)
+    const current=await this.evidence(this.repos)
+    const latest=this.entries.find(row=>row.id===id)
+    if(!latest)return false
+    const asked=new Set(this.actionable(latest,current).requests.filter(r=>r.file===a.file&&r.surface===a.surface).map(r=>r.check))
     const check=found?.check, given=[...a.works,...a.problems.map(p=>p.id)]
     const waiting=new Set(check?.status==='open'&&check.surface===a.surface&&!found?.answered?check.items.filter(i=>i.state==='waiting').map(i=>i.id):[])
     const key=check?checkKey(a.file,check):''

@@ -8,6 +8,7 @@ import { createServer } from 'node:http'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { recordRelease } from '../src/release-history.ts'
 import { studio } from '../test/studio-harness.ts'
 
 const ends: (() => unknown)[] = [], port = Number(process.argv[2] ?? 4199)
@@ -41,6 +42,8 @@ for (const [name, title, items, after] of [['near', 'A list of colours', ['Colou
   say('It is on your phone.\n\n```a2ui\n' + JSON.stringify({ version: '1.0', createSurface: { surfaceId: surface, catalogId: 'pi.chat/v1', components: [{ id: 'root', component: 'SignOff', items: { '@path': '/items' }, closing: 'Then I push.', submit: { event: { name: 'signoff.submit', context: { release: 'Build 9' } } } }], dataModel: { items: list } } }) + '\n```')
   for (let i = 0; i < after / 2; i++) { add({ type: 'message', message: { role: 'user', content: [{ type: 'text', text: `Question ${i} about something else` }], timestamp: Date.now() } }); say(`Answer ${i}. ` + 'It has a few lines of text. '.repeat(6)) }
 }
+recordRelease(s.agentDir,{project:repo,id:'lab',target:'direct',at:Date.now(),label:'9',changes:Object.keys(files),
+  commit:execFileSync('git',['-C',repo,'rev-parse','HEAD'],{encoding:'utf8'}).trim()})
 createServer((req, res) => {
   const entries = readFileSync(files[(req.url ?? '/').slice(1)] ?? files.three, 'utf8').trim().split('\n').map(l => JSON.parse(l))
   res.end(JSON.stringify({ answers: entries.filter(e => e.customType === 'a2ui.action').map(e => e.details.context), check: entries.findLast(e => e.customType === 'sign-off').data }))

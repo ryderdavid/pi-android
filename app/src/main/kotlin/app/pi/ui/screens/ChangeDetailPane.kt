@@ -84,10 +84,11 @@ internal fun ChangeDetailPane(api: StudioApi, id: String, state: ChangesState, i
             if (!enabled) PiTextAction(tr("离线或数据不完整，点按重试", "Incomplete or offline. Retry"), { state.retry++ }, tone = palette.warning)
         }
         item {
-            ChangePath(c) {
-                fun chat(file: String) = detail.chats.find { it.file == file && it.workspaceId != "unavailable" }
-                for (list in Checks.of(c.requests)) SignOffHere(api, id, list, chat(list.file), online = !error, onOpen = open, onDone = { state.retry++ })
+            fun chat(file: String) = detail.chats.find { it.file == file && it.workspaceId != "unavailable" }
+            ChangePath(c, release = {
+                for (list in Checks.of(c.requests)) SignOffHere(api, id, list, chat(list.file), online = enabled, onOpen = open, onDone = { state.retry++ })
                 if (c.sent.isNotEmpty()) Text(tr("已发送给会话，正在处理 ${c.sent.size} 项", if (c.sent.size == 1) "Your answer was sent. The chat is dealing with it." else "Your answers were sent. The chat is dealing with them."), Modifier.testTag("signoff-sent"), style = PiType.caption, color = palette.muted)
+            }) {
                 for (r in c.requests.filter { it.check == null }) {
                     val chat = chat(r.file)
                     Text(r.text, style = PiType.body, color = palette.text)
@@ -214,6 +215,7 @@ private fun stamp(time: Long) = DateFormat.getDateTimeInstance(DateFormat.SHORT,
 private fun targetName(target: String) = when (target) {
     "phone" -> tr("手机", "Phone")
     "daemon" -> tr("Mac 服务", "Mac service")
+    "direct" -> tr("已启用", "Activation")
     "build" -> tr("构建", "Build")
     else -> target
 }
@@ -235,9 +237,12 @@ private fun DetailLink(icon: ImageVector, title: String, note: String, enabled: 
 }
 
 @Composable
-internal fun ChangePath(c: Change, actions: @Composable ColumnScope.() -> Unit) {
+internal fun ChangePath(c: Change, release: @Composable ColumnScope.() -> Unit = {}, actions: @Composable ColumnScope.() -> Unit) {
     val p = PiTheme.palette
-    val stops = listOf("planned", "work", "main", "built", "installed", "closed")
+    val noBuild = c.skip || (c.required.isNotEmpty() && c.required.all { it == "direct" || it == "daemon" })
+    val stops = listOf("planned", "work", "main", "built", "installed", "closed").filterNot {
+        (it == "built" && noBuild && !c.built && c.ready == null && c.build == null) || (it == "installed" && c.skip)
+    }
     val current = stops.indexOf(c.stage)
     PiCardGroupRow(PiCardGroupPosition.Single, lightweight = true, contentPadding = PaddingValues(14.dp)) {
         stops.forEachIndexed { i, stage ->
@@ -263,11 +268,9 @@ internal fun ChangePath(c: Change, actions: @Composable ColumnScope.() -> Unit) 
                     c.failed -> tr("构建失败", "Build failed")
                     c.version != null -> listOfNotNull(tr("构建 ${c.version}", "Build ${c.version}"), c.events.findLast { it.target == "build" && !it.failed }?.let { stamp(it.at) }).joinToString(" · ")
                     c.ready != null -> tr("可以构建", "Ready to build")
-                    c.skip || c.required == listOf("daemon") -> tr("不需要", "Not required")
                     else -> tr("未确认", "Not confirmed")
                 }
                 "installed" -> when {
-                    c.skip -> tr("不需要", "Not required")
                     c.required.isEmpty() -> tr("安装情况未知", "Installation unknown")
                     else -> c.required.joinToString("\n") { target ->
                         val event = c.events.lastOrNull { target in c.verified && !it.failed && it.target == target }
@@ -290,6 +293,9 @@ internal fun ChangePath(c: Change, actions: @Composable ColumnScope.() -> Unit) 
                     Text(if (stage == "built") tr("已构建", "Built") else stageName(stage), style = PiType.body.copy(fontWeight = FontWeight.SemiBold), color = if (node == PiStopState.Waiting) p.muted else p.text)
                     if (!note.isNullOrBlank()) Text(note, style = PiType.caption, color = p.muted)
                     if (i == current) actions()
+                    // Older Macs can include a checklist with an unverified request.
+                    if (stage == "installed" && c.installed && c.stage != "closed" && c.ready == null && c.build == null &&
+                        c.files == 0 && c.ahead == 0 && "tasks" !in c.left && "delivery" !in c.left) release()
                 }
             }
         }

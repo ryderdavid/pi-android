@@ -1,5 +1,5 @@
 import {changeLibrary,LibraryDamaged,libraryOp,libraryView,readLibrary} from './library-state.ts'
-import { registerChanges } from './change-tracking.ts'
+import { activeCopy, registerChanges } from './change-tracking.ts'
 import { BuildWatch } from './build-watch.ts'
 import { Refused as NotInLine } from './build-line.ts'
 import { attentionStamp, chatId, clearAttention, firstMessage, holdAttention, judgeReply, putAttention, readAttention, savedName, withHold, type AttentionItem } from './attention.ts'
@@ -359,6 +359,12 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     return {}
   })
   registerChanges(app,{dir:config.agentDir,roots:chatRoots,answer:intoChat,watch:buildLine,attention:attentionItems,
+    activeCopy:async project=>{
+      const session=resident?.session
+      if(!session||session.closed||resident?.state!=='ready')return
+      const [loaded,catalog]=await Promise.all([session.request('resources.loaded',{},1500),session.request('catalog.tools',{},1500)])
+      if(resident.session===session&&!session.closed&&resident.state==='ready')return activeCopy(project,session.agentDir,loaded,catalog)
+    },
     refreshBuilds:async()=>{if(await buildLine.refresh())void tell()},repos:async()=>{
     const prepared=await preparedProjects(config)
     return (await repositories()).map(r=>{

@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -68,6 +69,35 @@ class SignOffHereTest {
         rule.waitForIdle()
         val dir = File(context.filesDir, "checks").apply { mkdirs() }
         File(dir, "$name.png").outputStream().use { rule.onNodeWithTag("page").captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun checksBelongToDeliveryAndQuestionsStayAtTheirStop() {
+        val early = app.pi.studio.changes.Change("x", "theme", "Theme", "demo", "main", required = listOf("direct"))
+        var row by mutableStateOf(early)
+        rule.setContent {
+            PiTheme(dark = false) {
+                Column(Modifier.width(390.dp).background(MaterialTheme.colorScheme.background).testTag("page")) {
+                    ChangePath(row, release = {
+                        SignOffHere(list, true, true, false, null, { _, _ -> }, {})
+                    }) { androidx.compose.material3.Text("Choose a colour") }
+                }
+            }
+        }
+        rule.onNodeWithText("Choose a colour").assertIsDisplayed()
+        rule.onNodeWithTag("signoff-open").assertDoesNotExist()
+        rule.runOnIdle { row = early.copy(stage = "built", required = listOf("phone"), built = true) }
+        rule.onNodeWithTag("signoff-open").assertDoesNotExist()
+        rule.runOnIdle { row = early.copy(stage = "installed", installed = true, verified = listOf("direct"),
+            events = listOf(app.pi.studio.changes.Event("abc123", "direct", 1000)), left = listOf("check")) }
+        rule.onNodeWithText("Built").assertDoesNotExist()
+        rule.onNodeWithTag("signoff-open").assertIsDisplayed()
+        shot("direct")
+        rule.runOnIdle { row = row.copy(stage = "work", fixing = true) }
+        val stop = rule.onNodeWithText("Installed").getUnclippedBoundsInRoot()
+        assertTrue(rule.onNodeWithText("Choose a colour").getUnclippedBoundsInRoot().bottom <= stop.top)
+        assertTrue(rule.onNodeWithTag("signoff-open").getUnclippedBoundsInRoot().top >= stop.bottom)
+        rule.runOnIdle { row = early }
+        rule.onNodeWithTag("signoff-open").assertDoesNotExist()
     }
 
     @Test fun unfoldsMarksAndSendsOnlyWithTheButton() {

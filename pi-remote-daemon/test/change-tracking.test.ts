@@ -9,7 +9,7 @@ import {studio} from './studio-harness.ts'
 import {buildServer} from '../src/server.ts'
 import {PreviousSessions} from '../src/previous-sessions.ts'
 import {blank,document,indexRepo} from '../src/change-index.ts'
-import {ChangeIndex,status} from '../src/change-tracking.ts'
+import {activeCopy,ChangeIndex,status} from '../src/change-tracking.ts'
 import {recordRelease,history,type Receipt} from '../src/release-history.ts'
 import type {AttentionItem} from '../src/attention.ts'
 import {finish,start,whereabouts} from '../src/build-line.ts'
@@ -118,8 +118,18 @@ test('a failed shared source marks the previous snapshot unavailable until it re
   assert.deepEqual(index.list({}).errors,[])
 })
 
+/** A release record, not a checklist, establishes delivery in these fixtures. */
+function activate(dir:string,repo:string,name:string){
+  const git=(...args:string[])=>execFileSync('git',['-C',repo,'-c','user.name=Test','-c','user.email=test@example.org',...args],{encoding:'utf8'}).trim()
+  git('init','-q','-b','main')
+  writeFileSync(join(repo,'theme.ts'),'new theme')
+  git('add','.');git('commit','-qm','Activate theme')
+  recordRelease(dir,{project:repo,commit:git('rev-parse','HEAD'),id:'live',label:'9',at:Date.now(),target:'direct',changes:[name]})
+}
+
 test('same names in two projects, old and moved conversations, active branch sign-off, no open-task limit',async t=>{
-  const {index,demo,other,plan,roots,asks}=setup(t);plan(demo.path);plan(other.path)
+  const {index,demo,other,plan,roots,asks,dir}=setup(t);plan(demo.path);plan(other.path)
+  activate(dir,demo.path,'color')
   const old=demo.path+'-old';demo.folders.set(old,'repo:pi-android')
   const file=(n:number)=>join(roots[0],'date_abcdefgh'+n+'.jsonl')
   const append=(n:number,x:object)=>appendFileSync(file(n),JSON.stringify(x)+'\n')
@@ -226,8 +236,140 @@ test('signing includes unticked main work, not test installs; partial deployment
 const release={title:'Build 9',status:'open',surface:'card-1',items:['one','two','three'].map((id,i)=>({id,label:'Check '+id,state:'waiting',issues:i===2?['x-1']:[]}))}
 const receipt=(surfaceId:string)=>({type:'custom_message',customType:'a2ui.action',content:'A2UI action: {}',display:true,details:{id:'r',name:'signoff.submit',surfaceId,context:{}}})
 
+test('a checklist is not delivery; earlier decisions survive, and a stale answer after rollback is refused',async t=>{
+  const {dir,demo,roots,plan,git,asks}=setup(t)
+  const file=join(roots[0],'date_abcdefgh1.jsonl')
+  plan(demo.path)
+  writeFileSync(file,[{type:'session',cwd:demo.path},{type:'custom',customType:'sign-off',id:'a',parentId:null,data:{...release,projects:[{dir:demo.path,change:'color'}]}}].map(x=>JSON.stringify(x)+'\n').join(''))
+  const fresh=()=>new ChangeIndex({dir,roots,attention:async()=>asks,watch:{items:[],ready:[]},repos:async()=>[demo],answer:async()=>{assert.fail('not delivered')}})
+  let index=fresh()
+  await index.refresh(true)
+  const id=index.list({}).items[0].id
+  const send=()=>index.answer(id,{file,surface:'card-1',works:['one'],problems:[],summary:'one'})
+  const hidden=async()=>{
+    assert.equal(index.list({scope:'needs'}).total,0)
+    assert.deepEqual(index.list({}).requests,[])
+    assert.equal(index.detail(id)?.needs,0)
+    assert.equal(index.detail(id)?.request,undefined)
+    assert.equal(await send(),false)
+  }
+  await hidden()
+  asks.push({kind:'question',id:'abcdefgh1',sessionFile:file,workspaceId:'repo:pi-android',name:null,text:'Choose a color',at:4})
+  await index.refresh(true)
+  assert.deepEqual(index.list({scope:'needs'}).items.map(r=>r.request),['Choose a color'])
+  assert.equal(index.detail(id)?.requests.length,1)
+  asks.length=0
+  git('init','-q','-b','main')
+  for(const part of ['app','pi-remote-daemon']){
+    mkdirSync(join(demo.path,part));writeFileSync(join(demo.path,part,'color'),'red')
+  }
+  git('add','.');git('commit','-qm','Color')
+  index=fresh();await index.refresh(true);assert.equal(index.detail(id)?.stage,'main');await hidden()
+  const commit=git('rev-parse','HEAD')
+  const record=(target:Receipt['target'],id:string,sha=commit)=>recordRelease(dir,{project:demo.path,id,target,at:Date.now(),label:id,commit:sha})
+  record('build','signed');await index.refresh(true);assert.equal(index.detail(id)?.stage,'built');await hidden()
+  record('phone','installed');await index.refresh(true);await hidden()
+  record('daemon','roll1');await index.refresh(true);assert.equal(index.detail(id)?.needs,3)
+  writeFileSync(join(demo.path,'pi-remote-daemon/color'),'fix')
+  appendFileSync(join(demo.path,'openspec/changes/color/tasks.md'),'\n- [x] Mac fix')
+  git('commit','-qam','Fix on the Mac')
+  index=fresh();await index.refresh(true);assert.deepEqual(index.detail(id)?.verified,['phone']);await hidden()
+  record('daemon','roll2',git('rev-parse','HEAD'));await index.refresh(true)
+  assert.equal(index.detail(id)?.stage,'installed');assert.equal(index.list({scope:'needs'}).total,1)
+  record('daemon','rollback',commit)
+  assert.equal(await send(),false) // no intervening refresh
+  await index.refresh(true);await hidden()
+  record('daemon','roll3',git('rev-parse','HEAD'))
+  writeFileSync(join(demo.path,'app/color'),'blue')
+  appendFileSync(join(demo.path,'openspec/changes/color/tasks.md'),'\n- [x] Phone fix')
+  git('commit','-qam','Phone update');index=fresh();await index.refresh(true)
+  assert.deepEqual(index.detail(id)?.verified,['daemon']);assert.equal(index.detail(id)?.built,false);await hidden()
+})
+
+test('only the running assistant copy of the affected package proves direct delivery',async t=>{
+  const {dir,roots,plan}=setup(t)
+  const name='pi-studio-extensions',path=join(dir,name),agent=join(dir,'assistant/agent')
+  mkdirSync(path)
+  const repo={name,path,folders:new Map([[path,'repo:'+name]])}
+  const git=(...args:string[])=>execFileSync('git',['-C',repo.path,'-c','user.name=Test','-c','user.email=t@x',...args],{encoding:'utf8'}).trim()
+  git('init','-q','-b','main');git('commit','--allow-empty','-qm','Before')
+  const before=git('rev-parse','--short=12','HEAD')
+  plan(repo.path)
+  for(const pkg of ['pi-elements','pi-assistant']){
+    mkdirSync(join(repo.path,'packages',pkg),{recursive:true})
+    writeFileSync(join(repo.path,'packages',pkg,'index.ts'),'extension')
+  }
+  git('add','.');git('commit','-qm','Elements')
+  const version=git('rev-parse','--short=12','HEAD')
+  const catalog=(copy:string,pkg:string,enabled=true,hooks=true)=>{
+    const source=(name:string)=>join(dir,'assistant/packages',copy,'packages',name,'extensions/index.ts')
+    return {active:enabled?['element']:[],callable:[],extensions:[{resolvedPath:source(pkg),tools:[{name:'element'}]},
+      ...(hooks?[{resolvedPath:source('pi-assistant'),tools:[]}]:[])]}
+  }
+  let tools=catalog(before,'pi-elements')
+  const file=join(roots[0],'date_abcdefgh1.jsonl')
+  writeFileSync(file,[{type:'session',cwd:repo.path},{type:'custom',customType:'sign-off',id:'a',parentId:null,data:{...release,projects:[{dir:repo.path,change:'color'}]}}].map(x=>JSON.stringify(x)+'\n').join(''))
+  const index=new ChangeIndex({dir,roots,repos:async()=>[repo],attention:async()=>[],watch:{items:[],ready:[]},
+    activeCopy:async project=>activeCopy(project,agent,tools,tools),answer:async()=>{assert.fail('not active')}})
+  for(const c of [tools,catalog(version,'pi-other'),catalog(version,'pi-elements',false),catalog(version,'pi-elements',true,false),catalog('current','pi-elements')]){
+    tools=c;await index.refresh(true);assert.equal(index.list({}).needs,0)
+  }
+  tools=catalog(version,'pi-elements');await index.refresh(true)
+  const row=index.list({scope:'needs'}).items[0]
+  assert.equal(row.stage,'installed');assert.equal(row.built,false);assert.deepEqual(row.verified,['direct'])
+  tools=catalog(before,'pi-elements')
+  assert.equal(await index.answer(row.id,{file,surface:'card-1',works:['one'],problems:[],summary:'one'}),false)
+  assert.equal(index.list({}).needs,0)
+})
+
+test('Changes reads the ready assistant’s actual SDK extensions, not the configured next copy',async t=>{
+  const lab=await studio(t)
+  const repo=join(lab.code,'pi-studio-extensions'),name='colors'
+  const files=join(lab.root,'files'),agentDir=join(lab.root,'assistant','agent')
+  const git=(...args:string[])=>execFileSync('git',['-C',repo,'-c','user.name=Test','-c','user.email=t@x',...args],{encoding:'utf8'}).trim()
+  const plan=join(repo,'openspec/changes',name)
+  mkdirSync(plan,{recursive:true});writeFileSync(join(plan,'proposal.md'),'# Colors')
+  const modules=[
+    ['pi-approval',"export default pi=>pi.on('session_start',(_,ctx)=>ctx.ui.setStatus('computer','ready'))"],
+    ['pi-color',"export default pi=>pi.registerTool({name:'color',label:'Color',description:'Colors',parameters:{type:'object',properties:{}},execute:async()=>({content:[]})})"]
+  ]
+  for(const [pkg,code] of modules){
+    mkdirSync(join(repo,'packages',pkg),{recursive:true})
+    writeFileSync(join(repo,'packages',pkg,'extension.mjs'),code)
+  }
+  git('init','-q','-b','main');git('add','.');git('commit','-qm','Colors')
+  const commit=git('rev-parse','--short=12','HEAD')
+  const extensions=modules.map(([pkg,code])=>{
+    const dir=join(agentDir,'..','packages',commit,'packages',pkg)
+    mkdirSync(dir,{recursive:true});writeFileSync(join(dir,'extension.mjs'),code)
+    return join(dir,'extension.mjs')
+  })
+  mkdirSync(files,{mode:0o700});mkdirSync(agentDir,{recursive:true})
+  writeFileSync(join(files,'assistant.json'),JSON.stringify({agentDir,desk:join(lab.root,'desk')}),{mode:0o600})
+  writeFileSync(join(agentDir,'models.json'),readFileSync(join(lab.agentDir,'models.json')))
+  const settings=join(agentDir,'settings.json')
+  writeFileSync(settings,JSON.stringify({defaultProvider:'lab',defaultModel:'s',extensions}))
+  const app=await buildServer({...lab.config,agentFiles:files})
+  t.after(()=>app.close())
+  const base=await app.listen({host:'127.0.0.1',port:0})
+  const get=async(path:string)=>await (await fetch(base+'/api/v1/'+path,{headers:{authorization:lab.headers.authorization,'x-pi-daemon':'1'}})).json() as any
+  // Wait for the resident to be ready before changing the next start's settings.
+  const opened=await fetch(base+'/api/v1/sessions',{method:'POST',headers:{...lab.headers,...lab.daemon,'x-pi-agent':'assistant'},body:JSON.stringify({workspaceId:'assistant'})})
+  assert.ok(opened.ok,opened.statusText)
+  writeFileSync(settings,JSON.stringify({extensions:[]}))
+  let row
+  for(let i=0;i<80;i++){
+    row=(await get('changes?project=pi-studio-extensions')).items.find((c:any)=>c.name===name)
+    if(row?.commit)break
+    await new Promise(resolve=>setTimeout(resolve,50))
+  }
+  assert.equal(row?.stage,'installed')
+  assert.deepEqual(row.verified,['direct'])
+})
+
 test('a checklist is answered once, only as it stands now, and what cannot be delivered still waits',async t=>{
   const {dir,demo,roots,plan}=setup(t);plan(demo.path)
+  activate(dir,demo.path,'color')
   const file=join(roots[0],'date_abcdefgh1.jsonl');let last:string|null=null,n=0
   const append=(x:object)=>{const id='e'+n++;appendFileSync(file,JSON.stringify({...x,id,parentId:last})+'\n');last=id}
   appendFileSync(file,JSON.stringify({type:'session',cwd:demo.path})+'\n')
@@ -271,6 +413,7 @@ test('a checklist is answered once, only as it stands now, and what cannot be de
 test('the answer reaches a real chat as the card would send it, also one that is closed',{timeout:120000},async t=>{
   const s=await studio(t), repo=join(s.code,'demo'), dir=join(repo,'openspec','changes','theme')
   mkdirSync(dir,{recursive:true});writeFileSync(join(dir,'proposal.md'),'# A calmer theme');mkdirSync(join(repo,'.beads'),{recursive:true})
+  activate(s.agentDir,repo,'theme')
   const chat=await s.open('repo:demo');await chat.turn('Release it')
   const file=(await s.api('sessions')).json.sessions.find((x:any)=>x.sessionId===chat.id).sessionFile as string
   assert.ok((await fetch(s.base+'/api/v1/sessions/'+chat.id,{method:'DELETE',headers:{authorization:s.headers.authorization}})).ok)
@@ -293,6 +436,7 @@ test('the answer reaches a real chat as the card would send it, also one that is
 test('an answer reaches a chat that an older daemon still has, in words when it knows no cards',{timeout:120000},async t=>{
   const old=await studio(t,{config:{attentionSettleMs:50}} as any), repo=join(old.code,'demo'), dir=join(repo,'openspec','changes','theme')
   mkdirSync(dir,{recursive:true});writeFileSync(join(dir,'proposal.md'),'# A calmer theme');mkdirSync(join(repo,'.beads'),{recursive:true})
+  activate(old.agentDir,repo,'theme')
   const chat=await old.open('repo:demo');await chat.turn('Release it')
   const file=(await old.api('sessions')).json.sessions[0].sessionFile as string
   const last=JSON.parse(readFileSync(file,'utf8').trim().split('\n').at(-1)!).id
