@@ -3,4 +3,4 @@
 - [x] 1.2 `pi-sign-off`: emit the event, `left`, and tell the agent what happens. `pi-routines`: object while a routine is active. Harness tests, README and skill.
 
 ## 2. Rollout
-- [ ] 2.1 With the owner's yes, roll out the daemon and see it close a chat after a real sign-off.
+- [x] 2.1 With the owner's yes, roll out the daemon and see it close a chat after a real sign-off.
