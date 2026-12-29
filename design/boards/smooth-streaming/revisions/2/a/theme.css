@@ -1,0 +1,24 @@
+/* Cream theme, type and chat chrome from design/boards/folded-answers/headline/theme.css. */
+@font-face{font-family:Rob;src:url("../assets/roboto.woff2");font-weight:100 900}
+:root{--lag:240ms;--fade:160ms;
+--page:#FDF6E3;--card:#F5EED8;--box:#FFFCF1;--line:rgba(214,204,172,.75);--text:#1E3238;--muted:#50666D;--accent:#356C86;--onacc:#fff;--user:#E8E2CB;--sh:0 5px 14px rgba(70,60,30,.12);
+--prose:16px;--prose-line:25px;--small:13px;--gut:18px;--gap:12px}
+*{box-sizing:border-box;margin:0}
+body{height:100vh;overflow:hidden;background:var(--page);color:var(--text);font:400 14px/20px Rob,Roboto,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{height:100vh;display:flex;flex-direction:column;padding:max(var(--safe-top),12px) 0 max(var(--safe-bottom),12px)}
+.pane{flex:1;min-height:0;display:flex;flex-direction:column}
+.pane+.pane{border-top:1px solid var(--line)}
+.name{flex:none;display:flex;align-items:baseline;gap:8px;padding:12px var(--gut) 8px}.name b{font-size:15px;font-weight:600}.name span{font-size:var(--small);color:var(--muted);font-variant-numeric:tabular-nums}
+.view{flex:1;min-height:0;overflow:hidden;position:relative}
+.inner{padding:4px var(--gut) 18px;will-change:transform}
+.reply{font-size:var(--prose);line-height:var(--prose-line)}.reply b{font-weight:600}
+.reply p,.reply div{margin-bottom:var(--gap)}.reply div{position:relative;padding-left:20px}.reply div:before{content:"";position:absolute;left:5px;top:10px;width:5px;height:5px;border-radius:50%;background:var(--muted)}
+.reply [hidden]{display:none}
+.cur{display:inline-block;width:0;height:0;position:relative}.cur:after{content:"";position:absolute;left:2px;bottom:-3px;width:5px;height:18px;background:var(--text)}
+.me{margin:8px 0 18px auto;width:fit-content;max-width:86%;background:var(--user);border-radius:20px;padding:9px 15px;font-size:var(--prose);line-height:23px}
+.demo{flex:none;margin:8px 12px 0;padding:6px;border-radius:22px;background:var(--box);box-shadow:inset 0 0 0 1px var(--line),var(--sh)}
+.row{display:flex;align-items:center;gap:4px}.row>span{width:52px;padding-left:10px;font-size:var(--small);line-height:16px;color:var(--muted)}
+.row button{flex:1;height:48px;border-radius:16px;font-weight:500;color:var(--muted)}.row button[aria-pressed=true]{background:var(--card);color:var(--text);box-shadow:inset 0 0 0 1px var(--line);font-weight:600}
+.row .again{color:var(--onacc);background:var(--accent);font-weight:600;flex:none;padding:0 16px}

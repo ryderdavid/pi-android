@@ -18,6 +18,11 @@
   ],
   "screens": [
     {
+      "id": "words",
+      "title": "Letters and words, same stream",
+      "device": "fold-cover"
+    },
+    {
       "id": "compare",
       "title": "Today and smooth, same stream",
       "device": "fold-cover"

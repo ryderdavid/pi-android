@@ -41,10 +41,12 @@ class Reply{
       if(all)want=Math.max(want,this.rate,back/.3);
       this.v+=(Math.max(back?14:0,want)-this.v)*(1-Math.exp(-s/.12));
       this.pos=Math.min(limit,this.pos+this.v*s);shown=Math.floor(this.pos+1e-6);
+      // Words: once the pace reaches a word, all of it starts to fade in together.
+      if(this.style==='words')while(shown>0&&shown<this.got&&!/\s/.test(PLAIN[shown-1]))shown++;
       let end=shown;while(end<this.got&&shown>0&&!/\s/.test(PLAIN[end-1]))end++;
       const old=this.laid;this.lay(end);for(let k=old;k<end;k++)this.chars[k].style.opacity=0;
       for(let k=this.born.length;k<shown;k++)this.born[k]=this.now;
-      const f=this.style==='soft'?fade:0;
+      const f=this.style==='letters'?0:fade;
       for(let k=this.lit;k<shown;k++){const a=f?Math.min(1,(this.now-this.born[k]+dt)/f):1;this.chars[k].style.opacity=a;if(a===1&&k===this.lit)this.lit++}
       if(shown&&shown<N)this.late+=(this.now-this.came[shown]||0)>0?((this.now-this.came[shown])-this.late)*(1-Math.exp(-s/.5)):0;
       if(this.note)this.note.textContent=shown?`about ${(this.late/1000).toFixed(1)} s behind`:'';
