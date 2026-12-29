@@ -63,6 +63,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
@@ -102,6 +103,11 @@ import app.pi.ui.components.PiType
 import app.pi.ui.components.piClickable
 import app.pi.ui.components.piComposerCrown
 import app.pi.ui.components.piFloatingCapsule
+import app.pi.studio.feed.FeedFollowsSheet
+import app.pi.studio.feed.FeedPage
+import app.pi.studio.feed.FeedStore
+import app.pi.studio.team.TeamScreen
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import app.pi.ui.screens.PiSidebarBarsGlyph
 import app.pi.ui.screens.SessionDrawerMotion
 import app.pi.ui.screens.sessionDrawerSwipe
@@ -140,11 +146,48 @@ internal fun itemsOf(messages: List<AgentMessage>, stray: List<AgentMessage>, wr
 }
 
 /**
- * The owner's agent (openspec add-agent-chat): one ongoing conversation under the character, and his page.
- * [covered]: something else, such as the Sessions drawer, lies over this screen.
+ * The owner's agent: his chat, his team and the feed, each in its tab (openspec assistant-team).
+ * [covered]: something else, such as the Sessions drawer, lies over this screen. [opener]: the way from the feed to a coding chat.
  */
 @Composable
-internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpenSessions: () -> Unit, onLeave: () -> Unit, sessionDrawer: SessionDrawerMotion? = null) {
+internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpenSessions: () -> Unit, onLeave: () -> Unit, sessionDrawer: SessionDrawerMotion? = null, opener: @Composable () -> (String) -> (() -> Unit)? = { { null } }) {
+    val context = LocalContext.current
+    DisposableEffect(Unit) { AgentStore.enter(); onDispose { AgentStore.leave() } }
+    // For the dot on its tab.
+    LaunchedEffect(FeedStore.offered) { if (FeedStore.offered) FeedStore.load(context) }
+    val holder = rememberSaveableStateHolder()
+    val tab = AgentTabs.shown
+    holder.SaveableStateProvider(tab.name) {
+        when (tab) {
+            AgentTab.Chat -> HisChat(contentPadding, covered, onOpenSessions, sessionDrawer)
+            else -> {
+                // Back from what was opened here ends here. His chat does this itself.
+                remember { StudioPlaces.takeReturn() }
+                BackHandler(enabled = !covered) { AgentTabs.tab = AgentTab.Chat }
+                Box(Modifier.fillMaxSize().sessionDrawerSwipe(sessionDrawer, opening = true)) {
+                    if (tab == AgentTab.Team) TeamScreen(covered, onOpenSessions) else FeedTab(onOpenSessions, opener())
+                }
+            }
+        }
+    }
+    // The Mac says there is no agent any more.
+    val gone = AgentStore.summary == null && AgentStore.view == null
+    LaunchedEffect(gone, AgentStore.heard) { if (gone && AgentStore.heard && AgentStore.artworkSource() != null) { kotlinx.coroutines.delay(4000); onLeave() } }
+}
+
+@Composable
+private fun FeedTab(onOpenSessions: () -> Unit, open: (String) -> (() -> Unit)?) = AgentTabFrame {
+    var tuning by remember { mutableStateOf(false) }
+    if (tuning) FeedStore.state?.let { FeedFollowsSheet(it) { tuning = false } }
+    Column(Modifier.fillMaxSize()) {
+        AgentTabHeader(tr("信息流", "Feed"), null, onOpenSessions) { RoundButton(PiIcons.Tune, tr("关注的内容", "What it follows")) { tuning = true } }
+        FeedPage(bottomInset = 0.dp, onOpenAgent = { AgentTabs.tab = AgentTab.Chat }, open = open, onScrolled = { }, onTune = { tuning = true })
+    }
+}
+
+/** One ongoing conversation under the character, and his page (openspec add-agent-chat). */
+@Composable
+private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onOpenSessions: () -> Unit, sessionDrawer: SessionDrawerMotion?) {
     DisposableEffect(Unit) { AgentStore.enter(chat = true); onDispose { AgentStore.leave(chat = true) } }
     val summary = AgentStore.summary; val view = AgentStore.view; val history = AgentStore.history
     val name = view?.name?.ifBlank { null } ?: summary?.name.orEmpty()
@@ -164,6 +207,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
     val openMade: (() -> Unit)? = if (MadeStore.offered) ({ crewOpen = null; madeOpen = !madeOpen }) else null
     BackHandler(enabled = crewOpen != null && !covered) { crewOpen = null }
     BackHandler(enabled = madeOpen && !covered) { madeOpen = false }
+    val openTeam: (() -> Unit)? = if (AgentTab.Team in AgentTabs.offered) ({ pageOpen = false; AgentTabs.tab = AgentTab.Team }) else null
     /** Something of its own stands where the chat was. */
     val aside = (crewOpen != null || madeOpen) && !wide
 
@@ -233,7 +277,9 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
 
     // Voice does not go on where its Stop cannot be reached.
     CompositionLocalProvider(LocalOverlayOpened provides { StudioVoice.stop() }) {
-    Box(Modifier.fillMaxSize()) {
+    AgentTabFrame(bar = !aside && computer == null && !(picker.open && model != null)) {
+    val barred = LocalAgentBar.current
+    val below = if (barred) 0.dp else contentPadding.calculateBottomPadding()
     Row(Modifier.fillMaxSize().sessionDrawerSwipe(sessionDrawer, opening = true).background(MaterialTheme.colorScheme.background).testTag("agent-screen")
         .then(if (computer != null) Modifier.clearAndSetSemantics { } else Modifier)) {
         Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -242,7 +288,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime).then(if (showPage || aside) Modifier.clearAndSetSemantics { } else Modifier)) {
                 AgentCards { Feed(items, list, Modifier.fillMaxSize(), boxHeight + picker.taken, follow, { follow = it }, top = feedTop(typing || picker.open), reachable, onPi, openRakazo = { openRakazo("chat") }, openComputer, HisFeed, onOpenCrew = openCrew) }
                 // The conversation passes behind the message box and is gone below it. Nothing darkens above it.
-                val under = PiSpacing.composerBottomGap + with(density) { WindowInsets.navigationBars.exclude(WindowInsets.ime).getBottom(density).toDp() }
+                val under = PiSpacing.composerBottomGap + (if (barred) 0.dp else with(density) { WindowInsets.navigationBars.exclude(WindowInsets.ime).getBottom(density).toDp() })
                 PiDockScrim(fade = boxHeight - under, solid = under + picker.taken, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
                 Column(Modifier.align(Alignment.BottomCenter)) {
                     Column(Modifier.onSizeChanged { boxHeight = with(density) { it.height.toDp() } }
@@ -259,7 +305,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
                 }
             }
             PageLayer(showPage) {
-                AgentPagePanel(waiting, wide = false, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, onOpenCrew = openCrew, modifier =
+                AgentPagePanel(waiting, wide = false, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, onOpenCrew = openCrew, onTeam = openTeam, modifier =
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(top = headerHeight() + 6.dp).padding(horizontal = 14.dp))
             }
@@ -272,19 +318,17 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpen
         }
         if (wide) {
             val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-            Box(Modifier.padding(top = top + 8.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+            Box(Modifier.padding(top = top + 8.dp, bottom = below + 8.dp).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
             val side = crewOpen
             if (side != null) Box(Modifier.weight(1f).fillMaxHeight()) { CrewScreen(side, covered, onClose = { crewOpen = null }) }
             else if (madeOpen) Box(Modifier.weight(1f).fillMaxHeight()) { MadeScreen(covered, beside = true, onClose = { madeOpen = false }, onShowInChat = showInChat) }
-            else AgentPagePanel(waiting, wide = true, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, onOpenCrew = openCrew, modifier =
-                Modifier.weight(1f).fillMaxHeight().padding(top = top + 8.dp, bottom = contentPadding.calculateBottomPadding()).padding(horizontal = 14.dp))
+            else AgentPagePanel(waiting, wide = true, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, onOpenCrew = openCrew, onTeam = openTeam, modifier =
+                Modifier.weight(1f).fillMaxHeight().padding(top = top + 8.dp, bottom = below).padding(horizontal = 14.dp))
         }
     }
     if (computer != null) AgentComputerLayer(computer, remember(waiting) { AgentRules.request(waiting.reversed()) }, covered, onClose = { computerOpen = false; pageOpen = false })
     }
     }
-    // The Mac says there is no agent any more.
-    LaunchedEffect(summary == null, AgentStore.heard, view == null) { if (summary == null && view == null && AgentStore.heard && AgentStore.artworkSource() != null) { kotlinx.coroutines.delay(4000); onLeave() } }
 }
 
 /** His page rises over the conversation, which keeps its place and its draft beneath it. */

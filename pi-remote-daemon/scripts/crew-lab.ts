@@ -6,7 +6,7 @@
 //
 // In his chat: "night" → one specialist works for a while and reports with a card · "both" → two at once, and he goes on with
 // the results · "ask" → a specialist needs an answer · "allow" → one asks for permission · "fail" → one cannot work
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { studio } from '../test/studio-harness.ts'
 
@@ -22,15 +22,25 @@ writeFileSync(join(l.assistantDir,'access.json'),'{}',{mode:0o600})
 if(from){
   cpSync(from,crew,{recursive:true,filter:f=>!/artwork|tools/.test(f.slice(from.length))})
   const art=join(from,'artwork'), to=join(l.root,'files','agent-artwork')
-  if(existsSync(art)){ cpSync(art,to,{recursive:true}); if(existsSync(join(to,'captain')))cpSync(join(to,'captain'),to,{recursive:true}) }
+  if(existsSync(art)){ cpSync(art,to,{recursive:true}); if(existsSync(join(to,'captain'))){ cpSync(join(to,'captain'),to,{recursive:true}); rmSync(join(to,'captain'),{recursive:true}) } }
 } else { writeFileSync(join(crew,'crew.json'),JSON.stringify({members})); for(const m of members)writeFileSync(join(crew,m.id+'.md'),'You know '+m.role) }
 const roster=JSON.parse(readFileSync(join(crew,'crew.json'),'utf8')).members as {id:string,name:string}[]
 for(const f of ['crew.json',...roster.map(m=>m.id+'.md')])chmodSync(join(crew,f),0o600)
+// Something to read under what it remembers.
+for(const m of roster.slice(0,2)){ mkdirSync(join(crew,m.id),{recursive:true,mode:0o700}); writeFileSync(join(crew,m.id,'notebook.jsonl'),['The north gate opens at 5 PM.','The big bag stays in the car.'].map((fact,i)=>JSON.stringify({at:`2026-12-2${i+1}T18:00:00.000Z`,fact})).join('\n')+'\n',{mode:0o600}) }
 const said=(m:any)=>typeof m.content==='string'?m.content:(m.content??[]).map((c:any)=>c.text??'').join('')
 const card='```pi-ui\n{"type":"steps","title":"Saturday","items":[{"label":"Leave at 3:30 PM","state":"todo"},{"label":"Dark at 6:52 PM","state":"todo"},{"label":"Pack up by 1:00 AM","state":"todo","detail":"High cloud moves in"}]}\n```'
 const REPORT=`**Go.** Saturday is clear until about 1 AM, with almost no wind.\n\nBoth forecasts agree, as of 6 PM today. The target stands above 40° from 7:10 PM, and the moon rises after you have packed.\n\n${card}\n\nI would look again on Friday at noon: if high cloud arrives before 11 PM, stay home.`
 const start=(i:number,title:string,goal:string,more={})=>({tool:{name:'crew',args:{action:'start',who:roster[i%roster.length].id,title,goal,context:'He has one free evening. The club site is about an hour away.',answer:'A clear yes or no, then the plan for the evening.',...more}}})
 l.scripts((r:any)=>{
+  // The owner changes the team (openspec assistant-team): "impossible" cannot be done, anything else becomes a rule at the end.
+  if(said(r.messages[0]).startsWith('You write the instructions')){
+    const asked=JSON.parse(said(r.messages.filter((m:any)=>m.role==='user')[0]))
+    if(/impossible/i.test(asked.wish??''))return {text:'{"cannot":"Sending mail stays with him."}',slowMs:600}
+    if(asked.present){ const line=asked.present.text.split('\n').findLast((x:string)=>x.trim().length>20&&asked.present.text.split(x).length===2)??''
+      return {text:JSON.stringify({edits:[{old:line,new:line?'- Look at what the family has planned before you suggest a day.':''},{old:'',new:'- At most 100 words beside cards.'}]}),slowMs:2500} }
+    return {text:JSON.stringify({role:'Trips and routes',when:'Trips: routes, campsites, permits, what to pack.',text:`# Your work: trips\n\nYou are bold and well prepared.\n\n- Check the road and the weather for the day itself.\n- Name one way out if it goes wrong.`}),slowMs:2500}
+  }
   const talk=r.messages.filter((m:any)=>m.role!=='system'&&m.role!=='developer'), last=talk.at(-1), users=talk.filter((m:any)=>m.role==='user'), brief=users.find((m:any)=>said(m).startsWith('Work from'))
   const calls=talk.slice(talk.lastIndexOf(users.at(-1))).filter((m:any)=>m.role==='tool').length
   if(brief){

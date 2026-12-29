@@ -104,6 +104,19 @@ internal object StudioPlaces {
     fun takeReturn(): Return? = stood.takeIf { returning }.also { forget() }
 }
 
+/** The way from the feed to a chat that is known by its id, or null while it is not in the list (openspec assistant-team D7). */
+@Composable
+internal fun chatOpener(session: PiSessionViewModel): (String) -> (() -> Unit)? {
+    val list by session.sessionList.collectAsStateWithLifecycle()
+    val index = app.pi.ui.screens.rememberStudioWorkspaceIndex(app.pi.studio.activeStudio())
+    LaunchedEffect(session) { session.ensureSessionList() }
+    return open@{ id ->
+        val row = list.rows.firstOrNull { it.file.name.contains(id) } ?: return@open null
+        val workspace = index?.workspaceFor(row.cwd, scratchFile = app.pi.studio.isScratchSessionFile(row.file)) ?: return@open null
+        { StudioPlaces.show(StudioPlace(StudioPlaces.SESSION, row.name ?: row.firstMessage, workspace, row.file.absolutePath)) }
+    }
+}
+
 /** Back from a chat that the assistant's chat has opened, and the word that there is nothing to open. */
 @Composable
 internal fun StudioPlacesEffects(session: PiSessionViewModel, chatShown: Boolean, onOpenAgent: () -> Unit) {

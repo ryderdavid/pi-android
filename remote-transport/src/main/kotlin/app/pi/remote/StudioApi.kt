@@ -148,6 +148,9 @@ class StudioApi internal constructor(
     fun agentMadeText(key: String): JsonObject = execute(request("api","v1","agent","made","text",query=mapOf("key" to key)))
     /** Pins, renames or archives one: `{item}` as it is now. */
     fun agentMadeMark(change: JsonObject, whom: String? = null): JsonObject = agentPost("made", change, whom)
+    /** His team as the owner sets it (openspec assistant-team): read with null, else one change. The answer is the whole team. His model may write for up to a minute. */
+    fun agentTeam(call: String?, body: JsonObject, whom: String? = null): JsonObject = if (call == null) execute(request("api","v1","agent","team"))
+        else agentPost("team/$call", body, whom, if (call == "write") http.newBuilder().readTimeout(70, TimeUnit.SECONDS).build() else http)
     /** `{place}`: where a coding session has [kind], or null. 404 from a daemon without the route. */
     fun agentPlace(session: String, kind: String): JsonObject = execute(request("api","v1","agent","place",query=mapOf("session" to session,"kind" to kind)))
     fun agentPage(): JsonObject = execute(request("api","v1","agent","page"))

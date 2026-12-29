@@ -38,12 +38,13 @@ internal object FeedStore {
     var seen by mutableStateOf(0L); private set
 
     /** Only the assistant that is a Pi session has a feed. */
-    val offered: Boolean get() = AgentStore.summary?.onPi == true
+    val offered: Boolean get() = him != null
+    private val him: String? get() = AgentStore.view?.takeIf { it.onPi }?.id ?: AgentStore.summary?.takeIf { it.onPi }?.id
     val fresh: Boolean get() = FeedRules.fresh(state, seen)
 
     /** Reads the feed, and again while it is being filled. */
     fun load(context: Context) {
-        val him = AgentStore.summary?.takeIf { it.onPi }?.id ?: return
+        val him = him ?: return
         if (him != whom) {
             whom = him; state = null; problem = null
             seen = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("seen", 0L)

@@ -144,9 +144,6 @@ import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.StateTone
 import app.pi.ui.theme.piStagger
 import app.pi.ui.tree.SessionTreeView
-import app.pi.studio.feed.FeedFollowsSheet
-import app.pi.studio.feed.FeedPage
-import app.pi.studio.feed.FeedStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -178,15 +175,12 @@ private fun PiSessionViewModel.UiState.toSessionsOverlaySlice(): SessionsOverlay
 /** 覆盖层里的两个视图，嵌入顶栏分段控件直接切换。 */
 enum class SessionsView {
     List,
-    /** News and updates of the assistant (openspec add-feed). Only offered where there is one. */
-    Feed,
     Tree, Changes;
 
     val label: String
         get() = when (this) {
             Changes -> tr("变更", "Changes")
             List -> tr("会话", "Sessions")
-            Feed -> tr("信息流", "Feed")
             Tree -> tr("会话树", "Tree")
         }
 }
@@ -243,16 +237,12 @@ fun SessionsScreen(
     var treeJumpCurrentTick by remember { mutableIntStateOf(0) }
     var currentProjectOnly by rememberSaveable { mutableStateOf(false) }
 
-    val feedOffered = FeedStore.offered
     val views = buildList {
         add(SessionsView.List)
         if (studio != null && viewIndex != SessionsView.Tree.ordinal) add(SessionsView.Changes)
-        if (feedOffered && viewIndex != SessionsView.Tree.ordinal) add(SessionsView.Feed)
         if (studio == null || viewIndex == SessionsView.Tree.ordinal) add(SessionsView.Tree)
     }
     val view = SessionsView.entries.getOrNull(viewIndex)?.takeIf { it in views } ?: SessionsView.List
-    var feedScrolled by remember { mutableStateOf(false) }
-    var feedTuning by remember { mutableStateOf(false) }
     LaunchedEffect(initialView) {
         viewIndex = if (changeReturn != null && initialView == SessionsView.List) SessionsView.Changes.ordinal else initialView.ordinal
         ChangeNavigation.returning = null
@@ -269,8 +259,6 @@ fun SessionsScreen(
     androidx.compose.runtime.DisposableEffect(session) {
         onDispose { session.cancelSessionListLoad() }
     }
-    // For the dot, each time the drawer is opened.
-    LaunchedEffect(feedOffered) { if (feedOffered) FeedStore.load(context) }
     LaunchedEffect(view, sessionSlice.sessionFile) {
         if (view == SessionsView.Tree) session.refreshTree()
     }
@@ -491,7 +479,6 @@ fun SessionsScreen(
     }
     var treeScrolled by remember { mutableStateOf(false) }
 
-    if (feedTuning) FeedStore.state?.let { FeedFollowsSheet(it) { feedTuning = false } }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -544,14 +531,13 @@ fun SessionsScreen(
             )
         } else PiTopBar(
             onBack = { if (view != SessionsView.Changes || !changes.back()) onBack() },
-            scrolled = when (view) { SessionsView.Changes -> changes.scroll.canScrollBackward; SessionsView.List -> listScrolled; SessionsView.Feed -> feedScrolled; SessionsView.Tree -> treeScrolled },
+            scrolled = when (view) { SessionsView.Changes -> changes.scroll.canScrollBackward; SessionsView.List -> listScrolled; SessionsView.Tree -> treeScrolled },
             titleContent = {
                 PiSeg(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     options = views.map { it.label },
                     selectedIndex = views.indexOf(view),
                     dotIndices = buildSet {
-                        if (view != SessionsView.Feed && FeedStore.fresh && SessionsView.Feed in views) add(views.indexOf(SessionsView.Feed))
                         if (view != SessionsView.Changes && changes.fresh && SessionsView.Changes in views) add(views.indexOf(SessionsView.Changes))
                     },
                     onSelect = { index ->
@@ -565,10 +551,6 @@ fun SessionsScreen(
                 if (view == SessionsView.Changes) PiTopBarIcon(
                     onClick = { changes.selected = null; changes.document = null; changes.search = !changes.search; if (!changes.search) changes.choose(changes.filter.copy(query = "")) },
                     contentDescription = tr("搜索变更", "Search changes"), icon = PiIcons.Search, highlighted = changes.search,
-                ) else if (view == SessionsView.Feed) PiTopBarIcon(
-                    onClick = { feedTuning = true },
-                    contentDescription = tr("关注的内容", "What it follows"),
-                    icon = PiIcons.Tune,
                 ) else Box {
                     PiTopBarIcon(
                         onClick = { menuOpen = true },
@@ -669,18 +651,6 @@ fun SessionsScreen(
         ) { activeView ->
             if (activeView == SessionsView.Changes && studio != null) {
                 ChangesPane(changes, studio.api, session, contentPadding.calculateBottomPadding(), onOpenChat)
-            } else if (activeView == SessionsView.Feed) {
-                fun rowOf(id: String) = uniqueRows.firstOrNull { it.file.name.contains(id) }
-                FeedPage(
-                    bottomInset = contentPadding.calculateBottomPadding(),
-                    onOpenAgent = onOpenAgent,
-                    canOpen = { rowOf(it) != null },
-                    onOpenSession = { id ->
-                        rowOf(id)?.let { row -> openSummary(row, activeFile == row.file.name, WorkspaceChoice.canonicalSessionCwd(row.cwd) in currentCwds) }
-                    },
-                    onScrolled = { feedScrolled = it },
-                    onTune = { feedTuning = true },
-                )
             } else if (activeView == SessionsView.Tree) {
                 SessionTreeView(
                     roots = sessionSlice.tree?.tree.orEmpty(),

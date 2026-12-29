@@ -58,7 +58,7 @@ private enum class Detail { CheckIns, Work, Notes }
 
 /** The agent's page: what needs a yes, what is next, what he knows (openspec add-agent-chat, agent-page). */
 @Composable
-internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCard: (AgentMessage) -> Unit, onOpenRakazo: (String) -> Unit, onCleared: () -> Unit, modifier: Modifier = Modifier, onOpenComputer: (() -> Unit)? = null, onOpenCrew: (String) -> Unit = {}) {
+internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCard: (AgentMessage) -> Unit, onOpenRakazo: (String) -> Unit, onCleared: () -> Unit, modifier: Modifier = Modifier, onOpenComputer: (() -> Unit)? = null, onOpenCrew: (String) -> Unit = {}, onTeam: (() -> Unit)? = null) {
     val view = AgentStore.view
     // Read again whenever something happened in the conversation, but not for every word of it.
     LaunchedEffect(view?.messages?.lastOrNull()?.id, view?.mood, view?.link, AgentStore.heard) {
@@ -76,7 +76,7 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
     var choosing by rememberSaveable(whom) { mutableStateOf(false) }
     Column(modifier.verticalScroll(rememberScrollState()).testTag("agent-page"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (message in waiting) NeedRow(message) { onOpenCard(message) }
-        if (AgentStore.crew.members.isNotEmpty()) { CrewOnPage(onOpenCrew); PiDivider() }
+        if (AgentStore.crew.members.isNotEmpty()) { CrewOnPage(onOpenCrew, onTeam); PiDivider() }
         Column {
             val next = page?.checkIns?.firstOrNull { it.nextAt != null }?.nextAt
             PageRow(PiIcons.Schedule, tr("下次主动查看", "Next check-in"), when {

@@ -68,14 +68,13 @@ private const val UNDO_MS = 6_000L
 
 /**
  * The feed (openspec add-feed, board `design/boards/feed` b): newest first, everything mixed, with filters on top.
- * [canOpen] and [onOpenSession]: the coding chat a release checklist belongs to.
+ * [open]: the way to the coding chat a release checklist belongs to, if it is there.
  */
 @Composable
 internal fun FeedPage(
     bottomInset: androidx.compose.ui.unit.Dp,
     onOpenAgent: () -> Unit,
-    canOpen: (String) -> Boolean,
-    onOpenSession: (String) -> Unit,
+    open: (String) -> (() -> Unit)?,
     onScrolled: (Boolean) -> Unit,
     onTune: () -> Unit,
 ) {
@@ -98,7 +97,7 @@ internal fun FeedPage(
                     onStart = { if (AgentStore.say(FeedRules.start(item)) != null) FeedStore.set(item.id, "doing") },
                     onAgent = onOpenAgent,
                     onDiscuss = { AgentStore.edit(FeedRules.discuss(item, AgentStore.draft), typed = false); onOpenAgent() },
-                    onSession = item.session?.takeIf(canOpen)?.let { id -> { onOpenSession(id) } },
+                    onSession = item.session?.let(open),
                     onSave = { FeedStore.set(item.id, if (item.saved) "open" else "saved") },
                     onDismiss = { gone = item; FeedStore.set(item.id, "dismissed") },
                 )

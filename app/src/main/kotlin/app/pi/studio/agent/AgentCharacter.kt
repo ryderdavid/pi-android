@@ -53,7 +53,7 @@ private val NEUTRAL_HEIGHT = 66.dp
 @Composable
 internal fun AgentCharacter(pose: AgentPose, modifier: Modifier = Modifier, scale: Float = 1f, disc: Boolean = true, dimmed: Boolean = false, stand: Dp? = null, who: String? = null, still: Boolean = false) {
     val context = LocalContext.current
-    val own = who?.let { AgentStore.crew.member(it)?.artwork }
+    val own = who?.let { AgentStore.crew.member(it)?.artwork ?: app.pi.studio.team.TeamStore.look(it) }
     val name = who.takeIf { own != null }
     val version = own ?: AgentStore.view?.artwork ?: AgentStore.summary?.artwork
     val sprite = AgentArtwork.of(name)

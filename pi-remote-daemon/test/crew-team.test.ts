@@ -70,6 +70,8 @@ test('somebody new takes a free character, and one that goes leaves everything w
   await mkdir(join(b.dir,'crew','willow')); await writeFile(join(b.dir,'crew','willow','notebook.jsonl'),'{"at":"1","fact":"Old."}\n')
   b.team.remove('willow'); assert.ok(!readRoster(b.own).some(m=>m.id==='willow')); assert.ok(existsSync(join(b.dir,'crew','willow','notebook.jsonl')))
   b.team.add('willow',{...w,role:'Other trips'}); assert.deepEqual(b.one('willow').notes,[],'not the notes of the one before')
+  // One that never noted anything leaves its words, and they are nobody's to undo.
+  await rm(join(b.dir,'crew','willow'),{recursive:true,force:true}); b.team.remove('willow'); b.team.add('willow',w); assert.equal(b.one('willow').undo,false)
   for(const id of ['willow','united-9','reed-2','maple'])b.team.remove(id)
   assert.throws(()=>b.team.remove('reed'),/One has to stay/)
 })

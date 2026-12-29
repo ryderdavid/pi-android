@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.studio.attention.AttentionKind
@@ -69,10 +70,11 @@ private val FIGURE = 44.dp
 private val PLACE_WIDTH = 42.dp
 private val PLACE_HEIGHT = 50.dp
 
+/** [tall]: how tall it stands. Its place grows with it. */
 @Composable
-private fun Figure(who: String, state: String, moves: Boolean) = Box(Modifier.size(PLACE_WIDTH, PLACE_HEIGHT)) {
+internal fun Figure(who: String?, state: String, moves: Boolean, tall: Dp = FIGURE) = Box(Modifier.size(PLACE_WIDTH * (tall / FIGURE), PLACE_HEIGHT * (tall / FIGURE))) {
     // The picture has empty margins and is larger than its place. Without this it would be squeezed into it.
-    AgentCharacter(crewPose(state), Modifier.wrapContentSize(Alignment.BottomCenter, unbounded = true), scale = 0.65f, stand = FIGURE, who = who, still = !moves)
+    AgentCharacter(crewPose(state), Modifier.wrapContentSize(Alignment.BottomCenter, unbounded = true), scale = 0.65f * (tall / FIGURE), stand = tall, who = who, still = !moves)
 }
 
 /** From his message down to whoever has the work. */
@@ -170,14 +172,14 @@ internal fun BriefCard(text: String) {
 
 /** On his page: the newest side conversations, and everybody (openspec assistant-crew). */
 @Composable
-internal fun CrewOnPage(onOpen: (String) -> Unit) {
+internal fun CrewOnPage(onOpen: (String) -> Unit, /** The way to his team, where it can be changed. */ onTeam: (() -> Unit)? = null) {
     val crew = AgentStore.crew
     var all by rememberSaveable { mutableStateOf(false) }
     val now = crew.threads.filter { it.state == "running" || it.state == "needs_owner" }
     Column(Modifier.testTag("crew-page")) {
         for (thread in (now + (crew.threads - now.toSet())).take(maxOf(3, now.size))) CrewThreadRow(thread) { onOpen(thread.id) }
         Row(
-            Modifier.fillMaxWidth().clip(PiShapes.cardInner).piClickable(role = Role.Button, haptic = PiHaptic.Click) { all = true }
+            Modifier.fillMaxWidth().clip(PiShapes.cardInner).piClickable(role = Role.Button, haptic = PiHaptic.Click) { onTeam?.invoke() ?: run { all = true } }
                 .heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 4.dp).testTag("crew-all"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -202,7 +204,7 @@ internal fun CrewOnPage(onOpen: (String) -> Unit) {
 }
 
 @Composable
-private fun CrewThreadRow(thread: CrewThread, onClick: () -> Unit) {
+internal fun CrewThreadRow(thread: CrewThread, onClick: () -> Unit) {
     val name = AgentStore.crew.member(thread.who)?.name ?: tr("专员", "Specialist")
     val words = if (thread.state == "running") crewWords(thread.state, thread.activity) else agentTime(thread.at)
     Row(

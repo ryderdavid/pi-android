@@ -160,7 +160,7 @@ private fun ModelRows(model: AgentModel, current: String?, once: Boolean, enable
 }
 
 @Composable
-private fun ModelRow(icon: ImageVector, title: String, detail: String, selected: Boolean, enabled: Boolean, tag: String, onClick: () -> Unit) {
+internal fun ModelRow(icon: ImageVector, title: String, detail: String, selected: Boolean, enabled: Boolean, tag: String, onClick: () -> Unit) {
     val palette = PiTheme.palette
     Row(
         Modifier.fillMaxWidth().clip(PiShapes.cardInner).background(if (selected) palette.accent.copy(alpha = 0.17f) else Color.Transparent)

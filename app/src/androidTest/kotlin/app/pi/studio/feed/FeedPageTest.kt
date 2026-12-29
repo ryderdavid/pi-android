@@ -64,7 +64,7 @@ class FeedPageTest {
         rule.setContent {
             PiTheme(dark = dark) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("page")) {
-                    FeedPage(24.dp, onOpenAgent = { opened = "agent" }, canOpen = { it == "abc" }, onOpenSession = { opened = it }, onScrolled = {}, onTune = { sheet = true })
+                    FeedPage(24.dp, onOpenAgent = { opened = "agent" }, open = { id -> if (id == "abc") ({ opened = id }) else null }, onScrolled = {}, onTune = { sheet = true })
                 }
                 if (sheet) FeedFollowsSheet(full) { sheet = false }
             }

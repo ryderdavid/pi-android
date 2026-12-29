@@ -705,6 +705,8 @@ fun PiRoot() {
         {
             latestDismissIme()
             closeOverlay()
+            // Back from a chat that was opened there: where he was. Otherwise his chat.
+            if (!app.pi.studio.agent.StudioPlaces.returning) app.pi.studio.agent.AgentTabs.tab = app.pi.studio.agent.AgentTab.Chat
             backStack.popToRoot(PiRoute.Chat)
             backStack.navigateSingleTop(PiRoute.Agent)
         }
@@ -759,7 +761,7 @@ fun PiRoot() {
     }
     var pendingTerminalCwd by remember { mutableStateOf<String?>(null) }
     ChatAttentionEffects(session, chatShown = current == PiRoute.Chat && overlayState == null,
-        agentShown = current == PiRoute.Agent && overlayState == null, onOpenChat = openChatFromOverlay, onOpenAgent = openAgent)
+        agentShown = current == PiRoute.Agent && overlayState == null && app.pi.studio.agent.AgentTabs.shown == app.pi.studio.agent.AgentTab.Chat, onOpenChat = openChatFromOverlay, onOpenAgent = openAgent)
     var navImeInitialized by remember { mutableStateOf(false) }
     LaunchedEffect(current, overlayState?.slot) {
         if (navImeInitialized) {
@@ -905,6 +907,7 @@ fun PiRoot() {
                             },
                             onLeave = openChat,
                             sessionDrawer = sessionDrawer,
+                            opener = { app.pi.studio.agent.chatOpener(session) },
                         )
                     }
                     entry<PiRoute.Settings> {
@@ -1018,7 +1021,7 @@ fun PiRoot() {
             // Drawn from its own position, not AnimatedVisibility, so a finger can move it too.
             val overAgent = current == PiRoute.Agent
             androidx.compose.runtime.SideEffect {
-                app.pi.studio.agent.AgentMorph.overChat = overAgent
+                app.pi.studio.agent.AgentMorph.overChat = overAgent && app.pi.studio.agent.AgentTabs.shown == app.pi.studio.agent.AgentTab.Chat
                 app.pi.studio.agent.AgentMorph.open = { if (overlayBack.progress > 0f) minOf(sessionDrawer.position, 0.999f) else sessionDrawer.position }
             }
             SessionDrawerHost(

@@ -122,16 +122,18 @@ export class Team {
       const slug=words.name.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^[^a-z]+|-+$/g,'').slice(0,24)||'specialist'
       let id=look??slug
       // An earlier one's notes and conversations are not the new one's.
-      for(let n=2;!look&&(members.some(m=>m.id===id)||existsSync(this.path(id)));n++)id=`${slug}-${n}`
-      if(look&&existsSync(this.path(id)))this.aside(id)
+      for(let n=2;!look&&(members.some(m=>m.id===id)||this.left(id).length);n++)id=`${slug}-${n}`
+      if(look&&this.left(id).length)this.aside(id)
       this.put({id,name:words.name,role:words.role,when:words.when},words)
       const team=readTeam(this.own); if(team.off.includes(id))save(teamFile(this.own),{...team,off:team.off.filter(x=>x!==id)})
       return id
     })
   }
+  /** What an earlier one with this id has left. */
+  private left(id:string){ return [id+'.md',id,join('versions',id+'.json')].filter(f=>existsSync(this.path(f))) }
   private aside(id:string){
     const to=this.path('removed',`${id}-${Date.now()}`); mkdirSync(to,{recursive:true,mode:0o700})
-    for(const f of [id+'.md',id,join('versions',id+'.json')])if(existsSync(this.path(f)))renameSync(this.path(f),join(to,f.split('/').at(-1)!))
+    for(const f of this.left(id))renameSync(this.path(f),join(to,f.split('/').at(-1)!))
   }
   /** Nothing is deleted. Its conversations stay readable, so its folder is only moved when somebody new takes its character. */
   remove(id:string){
