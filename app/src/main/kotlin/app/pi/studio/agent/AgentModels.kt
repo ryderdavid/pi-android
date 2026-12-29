@@ -38,6 +38,9 @@ internal val AgentJson = Json { ignoreUnknownKeys = true; coerceInputValues = tr
     val link: String = "", val said: Int = 0,
 )
 
+@Serializable internal data class AgentFoldedPart(val title: String = "", val hint: String = "", val text: String = "", val exact: Boolean = false, val open: Boolean = false)
+@Serializable internal data class AgentFolded(val name: String = "", val place: String = "", val summary: String = "", val note: String = "", val parts: List<AgentFoldedPart> = emptyList())
+
 /** One part of a message. Which fields are set depends on [kind]. */
 @Serializable
 internal data class AgentBlock(
@@ -51,6 +54,8 @@ internal data class AgentBlock(
     val body: String = "",
     val detail: String = "",
     val code: Boolean = false,
+    /** The same, short and to unfold (openspec short-handoff-card). An older Mac sends none. */
+    val folded: AgentFolded? = null,
     val options: List<AgentOption> = emptyList(),
     val state: String = "",
     val answer: String = "",

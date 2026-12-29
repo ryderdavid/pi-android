@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { load, save } from './assistant.ts'
 import { assistantCards } from './agent-cards.ts'
 import { crewPath } from './crew-roster.ts'
+import { foldedChange } from './folded-approval.ts'
 import type { AgentBlock } from './rakazo.ts'
 
 const TARGETS=['instructions','cards','settings'] as const
@@ -239,7 +240,7 @@ export class SelfUpdate {
   private async asked(diff:string,undoes:string|undefined,title:string,what:string,why:string,note:string,signal:AbortSignal){
     if(!undoes&&UNSEEN.test(diff.replaceAll('\n','')))throw new NotAllowed('The text contains invisible characters, which the owner could not see. Write it without them.')
     const answer=await this.host.ask({kind:'approval',runId:'',effectId:'',title,facts:[{label:'What',value:what},{label:'Why',value:why},...(note?[{label:'Note',value:note}]:[])],
-      body:diff,code:true,approveLabel:'',denyLabel:'',state:'pending'},signal)
+      body:diff,code:true,folded:foldedChange(title,what,why,diff,note),approveLabel:'',denyLabel:'',state:'pending'},signal)
     if(signal.aborted)throw new NotAllowed('Stopped. Nothing was changed.')
     if(answer===null)throw new NotAllowed('Nobody answered in time, so nothing was changed. Ask again only when the owner writes.')
     if(answer==='deny')throw new NotAllowed('The owner said no. Nothing was changed. Do not try it another way.')

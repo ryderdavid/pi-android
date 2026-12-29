@@ -3,6 +3,7 @@ package app.pi.studio.agent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -44,7 +45,9 @@ import app.pi.ui.chat.MessageAction
 import app.pi.ui.chat.MessageActionTarget
 import app.pi.ui.chat.MessageRole
 import app.pi.ui.components.PiApprovalButtons
+import app.pi.ui.components.PiApprovalPart
 import app.pi.ui.components.PiApprovalText
+import app.pi.ui.components.PiFoldingApproval
 import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiDivider
 import app.pi.ui.components.PiHaptic
@@ -105,6 +108,10 @@ internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (A
             "brief" -> BriefCard(block.text)
             else -> if (block.type == "computer" && onOpenComputer != null) ComputerCard(block, onOpenComputer) else UnsupportedRow(block, onOpenRakazo.takeIf { !onPi })
         } }
+        // Somebody else's card in this chat: what is pressed is a message to the one he talks with here (openspec amend-crew-instructions D9).
+        val name = LocalAgentTalk.current.name
+        if (name != null && message.blocks.any { it.kind == "crew" && it.report } && message.blocks.any { it.kind == "text" && AgentRules.asksToPress(it.text) })
+            Text(tr("在这张卡片上的选择会发给$name。", "What you tap on this card goes to $name."), Modifier.padding(horizontal = PiSpacing.pageHorizontal).testTag("tap-goes-to"), style = PiType.caption, color = PiTheme.palette.muted)
     }
 }
 
@@ -215,37 +222,44 @@ private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock
         Modifier.padding(horizontal = PiSpacing.pageHorizontal).testTag("agent-approval-state"), style = PiType.caption, color = palette.muted,
     )
     Column(
-        Modifier.fillMaxWidth().bubble().padding(horizontal = 14.dp, vertical = 14.dp).testTag("agent-approval:" + block.effectId),
+        Modifier.fillMaxWidth().bubble().padding(horizontal = if (block.folded != null) PiSpacing.gutter else PiSpacing.pageHorizontal, vertical = PiSpacing.pageHorizontal).testTag("agent-approval:" + block.effectId),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        PiApprovalText(block.title, block.facts.map { it.label to it.value }, block.body, block.code)
-        if (block.pending) {
-            val lasting = block.standing?.takeIf { it.known }?.let { standing -> when (standing.scope) {
-                "site" -> tr("始终允许此网站", "Always allow this site")
-                "tools" -> tr("始终允许这些工具", "Always allow these tools")
-                "project" -> tr("在 ${standing.site} 中始终允许", "Always in ${standing.site}")
-                else -> tr("始终允许此工具", "Always allow this tool")
-            } }
-            fun give(answer: String) = onAnswer(block, answer) { notice = noticeOf(it) }
-            // For good comes first here: he is asked once for a project, and then not again.
-            if (lasting != null && block.standing?.scope == "project") PiApprovalButtons(lasting, block.denyLabel.ifBlank { tr("拒绝", "Refuse") }, !busy, { give("always") }, { give("deny") }, block.approveLabel.ifBlank { tr("仅这一次", "This time") }, { give("allow") })
-            else PiApprovalButtons(block.approveLabel.ifBlank { tr("批准", "Approve") }, block.denyLabel.ifBlank { tr("拒绝", "Refuse") }, !busy, { give("allow") }, { give("deny") }, lasting, { give("always") })
-            notice?.let { Text(it, style = PiType.caption, color = palette.warning) }
-        } else Text(
-            when (block.state) {
-                "approved" -> if (block.always) when (block.standing?.scope) {
-                    "site" -> tr("已批准，以后始终允许 ${block.standing.site}。", "Approved. ${block.standing.site} is always allowed now.")
-                    "tools" -> tr("已批准，以后始终允许这些工具。", "Approved. These tools are always allowed now.")
-                    else -> tr("已批准，以后始终允许此工具。", "Approved. This tool is always allowed now.")
-                } else tr("已批准", "Approved")
-                "denied" -> tr("已拒绝，未执行。", "Refused. Nothing was done.")
-                "expired" -> tr("已过期，未执行。", "Expired. Nothing was done.")
-                else -> tr("已不再等待批准，未执行。", "No longer waiting. Nothing was done.")
-            },
-            Modifier.testTag("agent-approval-state"), style = PiType.chipLabel,
-            color = if (block.state == "approved") palette.success else palette.muted,
-        )
-        if (block.always) Text(tr("可在 Rakazo 的“设置 › Approvals”中撤销。", "Undo it in Rakazo, under Settings, Approvals."), style = PiType.caption, color = palette.muted)
+        val answers: @Composable ColumnScope.() -> Unit = {
+            if (block.pending) {
+                val lasting = block.standing?.takeIf { it.known }?.let { standing -> when (standing.scope) {
+                    "site" -> tr("始终允许此网站", "Always allow this site")
+                    "tools" -> tr("始终允许这些工具", "Always allow these tools")
+                    "project" -> tr("在 ${standing.site} 中始终允许", "Always in ${standing.site}")
+                    else -> tr("始终允许此工具", "Always allow this tool")
+                } }
+                fun give(answer: String) = onAnswer(block, answer) { notice = noticeOf(it) }
+                // For good comes first here: he is asked once for a project, and then not again.
+                if (lasting != null && block.standing?.scope == "project") PiApprovalButtons(lasting, block.denyLabel.ifBlank { tr("拒绝", "Refuse") }, !busy, { give("always") }, { give("deny") }, block.approveLabel.ifBlank { tr("仅这一次", "This time") }, { give("allow") })
+                else PiApprovalButtons(block.approveLabel.ifBlank { tr("批准", "Approve") }, block.denyLabel.ifBlank { tr("拒绝", "Refuse") }, !busy, { give("allow") }, { give("deny") }, lasting, { give("always") })
+                notice?.let { Text(it, style = PiType.caption, color = palette.warning) }
+            } else Text(
+                when (block.state) {
+                    "approved" -> if (block.always) when (block.standing?.scope) {
+                        "site" -> tr("已批准，以后始终允许 ${block.standing.site}。", "Approved. ${block.standing.site} is always allowed now.")
+                        "tools" -> tr("已批准，以后始终允许这些工具。", "Approved. These tools are always allowed now.")
+                        else -> tr("已批准，以后始终允许此工具。", "Approved. This tool is always allowed now.")
+                    } else tr("已批准", "Approved")
+                    "denied" -> tr("已拒绝，未执行。", "Refused. Nothing was done.")
+                    "expired" -> tr("已过期，未执行。", "Expired. Nothing was done.")
+                    else -> tr("已不再等待批准，未执行。", "No longer waiting. Nothing was done.")
+                },
+                Modifier.testTag("agent-approval-state"), style = PiType.chipLabel,
+                color = if (block.state == "approved") palette.success else palette.muted,
+            )
+            if (block.always) Text(tr("可在 Rakazo 的“设置 › Approvals”中撤销。", "Undo it in Rakazo, under Settings, Approvals."), style = PiType.caption, color = palette.muted)
+        }
+        val folded = block.folded
+        if (folded != null) PiFoldingApproval(folded.name, folded.place, folded.summary, folded.note, folded.parts.map { PiApprovalPart(it.title, it.hint, it.text, it.exact, it.open) }, answers)
+        else {
+            PiApprovalText(block.title, block.facts.map { it.label to it.value }, block.body, block.code)
+            answers()
+        }
     }
 }
 

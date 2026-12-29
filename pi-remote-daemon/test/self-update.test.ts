@@ -53,6 +53,7 @@ test('a rule for everybody and one for a specialist: added after a yes, read bac
   const s=await withCrew(t)
   const a=await s.add('crew','- Show products as cards.'); assert.match(a.text,/they all start with it/)
   assert.deepEqual([s.asked[0].title,s.asked[0].facts[0].value,s.asked[0].body],['Change what the whole crew is told?','Instructions of the whole crew','Added: - Show products as cards.'])
+  assert.deepEqual([s.asked[0].folded.place,s.asked[0].folded.summary,s.asked[0].folded.parts[0].text],['Instructions of the whole crew','He wants it','Added: - Show products as cards.'])
   const b=await s.add('crew/reed','- Name the river.'), c=await s.add('cards/crew/reed','- No charts.'); assert.ok(b.id&&c.id)
   assert.deepEqual(s.tried,[null,['reed'],['reed']])
   assert.match((await s.call('read',{target:'crew'})).text,/Show products as cards/); assert.match((await s.call('read',{target:'crew/reed'})).text,/Instructions of Reed[\s\S]*Name the river/); assert.match((await s.call('read',{target:'cards/crew/reed'})).text,/No charts/)
