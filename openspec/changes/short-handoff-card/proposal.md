@@ -9,6 +9,7 @@ The card on which the owner approves a coding session shows the whole handover a
 - `coding_session` has a new field `gist` for the sentences. Without it the card shows the title.
 - The text that is approved is made before he is asked, and that same text is sent.
 - A change by `self_update` uses the same card.
+- A choice card goes on showing what the owner picked after Send, also in a new row and when the chat is opened again (pia-oxv).
 - Under a specialist's card in the assistant's chat, a line says who gets a tap.
 
 Agreed by the owner on 29 December 2026: `design/boards/handoff-card` in `pi-studio-extensions`, direction "Buttons under the summary".
@@ -19,8 +20,10 @@ Agreed by the owner on 29 December 2026: `design/boards/handoff-card` in `pi-stu
 
 - `assistant-coding-sessions`: what the approval shows and what is sent.
 
+- `generative-ui`: a choice card remembers its answer.
+
 ## Impact
 
 - `pi-remote-daemon`: `coding-sessions.ts`, `coding-tools.ts`, `self-update.ts`, the approval block
-- App: `PiApproval.kt`, `AgentMessages.kt`
+- App: `PiApproval.kt`, `AgentMessages.kt`, `GenAnswers.kt`, `GenSteps.kt`
 - An older app ignores the new part and shows the card as before. An older daemon sends none, and the app draws the old card.

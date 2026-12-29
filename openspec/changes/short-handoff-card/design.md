@@ -15,3 +15,5 @@
 **D5. A short difference is open.** A `self_update` change of at most eight lines is unfolded from the start.
 
 **D6. The sentence about outside text, or about what still asks him, stands above the buttons.** It is never in a fold.
+
+**D7. What was picked is read from the conversation**, as Yes and No cards do already. If his next message names no option, the card stays open.

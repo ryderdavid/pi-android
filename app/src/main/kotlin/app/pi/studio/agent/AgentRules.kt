@@ -148,6 +148,9 @@ internal object AgentRules {
 
     private val OPEN = Regex(""" {0,3}(`{3,}|~{3,})\s*(pi-ui|a2ui|mermaid)\s*""", RegexOption.IGNORE_CASE)
 
+    /** A card in [text] sends something when it is pressed. */
+    fun asksToPress(text: String): Boolean = parts(text).any { it.card && (Regex("\"event\"\\s*:").containsMatchIn(it.text) || Regex("\"type\"\\s*:\\s*\"choice\"").containsMatchIn(it.text)) }
+
     /** Splits a reply at its cards. A card whose end is missing runs to the end of the text. */
     fun parts(text: String, writing: Boolean = false): List<Part> {
         val out = ArrayList<Part>()
