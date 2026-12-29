@@ -18,7 +18,13 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -28,7 +34,9 @@ import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiProviderIcons
 import app.pi.ui.models.ModelPill
+import app.pi.ui.models.PinnedModelsStore
 import app.pi.ui.theme.PiTheme
+import app.pi.ui.theme.PiThemeStudio
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -111,5 +119,46 @@ class ModelPillTest {
         rule.onNodeWithText("lmstudio/neko/qwen3.6-35b-a3b-nvfp4-mtp.gguf").assertIsDisplayed()
         rule.waitForIdle()
         shot("picker", InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+    }
+
+    /** The board pinned-model-tiles, drawn by the app: opened, and with a tile held. */
+    @Test fun pinnedTilesLookLikeTheBoard() {
+        fun model(provider: String, id: String, name: String) = PiResponses.ModelInfo(
+            id = id, name = name, provider = provider, api = null, baseUrl = null, reasoning = true, acceptsImages = true,
+            contextWindow = 1_000_000, maxTokens = null, inputCost = null, outputCost = null, cacheReadCost = null, cacheWriteCost = null,
+        )
+        val list = listOf(
+            model("anthropic", "claude-opus-5-6", "Claude Opus 5.6"), model("openai-codex", "gpt-6.2-astra", "GPT-6.2 Astra"),
+            model("openrouter", "mistralai/mistral-5-flash", "Mistral 5 Flash"), model("lmstudio", "qwen/qwen3.6-27b", "Qwen 3.6 27B (local)"),
+            model("ollama", "gemma4:26b", "Gemma 4 26B"), model("omlx", "nemotron-3-nano", "Nemotron 3 Nano"),
+            model("laguna-local", "laguna", "Laguna XS 2.1 (tailnet)"), model("lmstudio", "ornith-35b", "Ornith 35B (local)"),
+        )
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        PinnedModelsStore.ensureLoaded(context)
+        val pinned = { PinnedModelsStore.keys.toSet() }
+        list.reversed().filterNot { "${it.provider}/${it.id}" in pinned() }.forEach { PinnedModelsStore.toggle(context, it.provider, it.id) }
+        val canvas = PiThemeStudio.allDarkCanvases.first { it.id == "solarized-dark" }
+        try {
+            rule.setContent { PiTheme(palette = PiThemeStudio.synthesize(canvas, 224.0)) { ModelPickerSheet(list, list.first(), false, { _, _ -> }, {}, {}, onManageProviders = {}, onManageScopedModels = {}) } }
+            rule.waitForIdle()
+            shot("tiles", InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+            rule.onAllNodesWithTag("pinned-tile").assertCountEquals(8)[3].performTouchInput { longClick() }
+            rule.waitForIdle()
+            shot("held", InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+            rule.onNodeWithText("Unpin").assertIsDisplayed()
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            rule.waitForIdle()
+            // Search stops at the top when the tiles scroll away.
+            rule.onNode(hasScrollToIndexAction()).performScrollToIndex(6)
+            rule.onNode(hasSetTextAction()).assertIsDisplayed()
+            rule.waitForIdle()
+            shot("scrolled", InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+            rule.onNode(hasSetTextAction()).performTextInput("qwen")
+            rule.waitForIdle()
+            rule.onAllNodesWithTag("pinned-tile").assertCountEquals(0)
+            shot("typing", InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+        } finally {
+            list.forEach { PinnedModelsStore.unpin(context, it.provider, it.id) }
+        }
     }
 }

@@ -7,8 +7,7 @@ import androidx.compose.ui.res.vectorResource
 import app.pi.R
 
 /**
- * The icon of the service a model is reached through (openspec short-model-names): Opus through OpenRouter is
- * OpenRouter's. One colour, tinted like the text beside it. A provider without one, such as the owner's own
+ * The icon of a service (openspec short-model-names) or of a model's maker (openspec pinned-model-tiles). One colour, tinted like the text beside it. A provider without one, such as the owner's own
  * server, gets the server icon. The drawables come from `tools/build-provider-icons.mjs`.
  */
 object PiProviderIcons {
@@ -58,5 +57,19 @@ object PiProviderIcons {
         "xai" to R.drawable.provider_xai,
         "xiaomi" to R.drawable.provider_xiaomimimo,
         "zai" to R.drawable.provider_zai,
+        "amazon" to R.drawable.provider_nova,
+        "bytedance" to R.drawable.provider_bytedance,
+        "cohere" to R.drawable.provider_cohere,
+        "ibm" to R.drawable.provider_ibm,
+        "liquid" to R.drawable.provider_liquid,
+        "microsoft" to R.drawable.provider_microsoft,
+        "nousresearch" to R.drawable.provider_nousresearch,
+        "omlx" to R.drawable.provider_omlx,
+        "perplexity" to R.drawable.provider_perplexity,
+        "poolside" to R.drawable.provider_poolside,
+        "reka" to R.drawable.provider_reka,
+        "stepfun" to R.drawable.provider_stepfun,
+        "tencent" to R.drawable.provider_tencent,
+        "upstage" to R.drawable.provider_upstage,
     )
 }
