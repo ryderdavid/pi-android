@@ -4,11 +4,13 @@ import type { FastifyInstance } from 'fastify'
 import type { WebSocket } from 'ws'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
 import { z } from 'zod'
 import type { Config } from './config.ts'
 import { agentDir, artworkDir, artworkName, readArtwork } from './agent-config.ts'
 import type { Crew } from './crew.ts'
 import { TeamMoved, TeamRefused, wordsShape, type Team } from './crew-team.ts'
+import { CardPictures, kindOf } from './card-pictures.ts'
 import { AgentLink, type AgentSummary } from './agent-link.ts'
 import { attachmentId, attachmentsRoot, findAttachment, nameFiles } from './attachments.ts'
 import type { AgentRelay } from './agent-relay.ts'
@@ -198,6 +200,14 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   app.post('/api/v1/agent/seen',guarded(async req=>{
     await agent().seen(z.object({seq:z.number().min(0).max(1e12)}).strict().parse(req.body).seq); return {}
   }))
+  const pictures=new CardPictures(join(config.agentDir,'studio-pictures'))
+  // What may load without a tap is said with the message; here a tap and a card ask alike.
+  app.get('/api/v1/agent/picture',async(req,reply)=>{
+    const {url}=z.object({url:z.string().max(4000).regex(/^https:\/\//i)}).parse(req.query)
+    const body=await pictures.get(url).catch(()=>null), type=body&&kindOf(body)
+    if(!type)return reply.code(422).send({error:'no_picture'})
+    return reply.type(type).header('x-content-type-options','nosniff').header('cache-control','private').send(body)
+  })
   const wanted=(req:any)=>{ const {who}=z.object({who:artworkName.optional()}).parse(req.query); return readArtwork(dir,artworkDir(dir,who)) }
   app.get('/api/v1/agent/artwork',async(req,reply)=>{
     const art=wanted(req)

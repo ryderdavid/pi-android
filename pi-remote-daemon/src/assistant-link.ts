@@ -15,6 +15,7 @@ import { clearAttention, readAttention } from './attention.ts'
 import { ASSISTANT, GAVE_UP, contentText, isCommand, within, load, save, type Resident } from './assistant.ts'
 import type { AssistantScreen } from './assistant-screen.ts'
 import type { Session } from './session.ts'
+import { Found, foundIn } from './found-pictures.ts'
 import { QuietRun, quietRun } from './quiet-run.ts'
 import { AWAY, DRAW_MS, readSurface, type Drawn } from './element-draw.ts'
 import { BRIEF, HINT, REPORT } from './crew-roster.ts'
@@ -34,21 +35,6 @@ const DOING:[RegExp,string][]=[[/^browser_/,'Using the browser'],[/^computer_/,'
   [/^(read|write|edit|grep|find|ls)$/,'Working with files'],[/^(notes?_|remember|recall)/,'Looking at his notes']]
 export const doing=(tool:string)=>DOING.find(([is])=>is.test(tool))?.[1]??null
 const drives=(tool:string)=>/^(browser_|computer_|ask_for_help$)/.test(tool)
-
-const urlsIn=(text:string)=>[...text.matchAll(/https:\/\/[^\s"'<>`\\]+/g)].map(m=>m[0].replace(/[.,)\]}"';\\]+$/,''))
-/**
- * Pictures that his own search found, so a card may load them by itself. Not those of other tools: a picture in a
- * mail would tell its sender that it was read.
- */
-const pictured=(m:any)=>m?.role==='toolResult'&&m.toolName==='space'?urlsIn(contentText(m.content)):[]
-/** Those of them that stand in [text], for a report of a specialist whose conversation is in [file]. */
-export function pictureLinks(file:string|undefined,text:string):string[]{
-  if(!file||!text.includes('```'))return []
-  let lines:string[]=[]
-  try { lines=readFileSync(file,'utf8').split('\n') } catch { return [] }
-  const found=new Set(lines.flatMap(l=>{ try { return l.includes('"space"')?pictured(JSON.parse(l).message):[] } catch { return [] } }))
-  return [...new Set(urlsIn(text))].filter(url=>found.has(url)).slice(0,40)
-}
 
 type SessionRow=Extract<AgentBlock,{kind:'session'}>
 /** The row that opens the session a text names, if the daemon knows it. */
@@ -72,12 +58,11 @@ export type Page={messages:AgentMessage[],first:number,last:number,more:boolean}
  * The entries of one conversation as messages. [from] is the place of the first one; it is the message's number,
  * which stays the same because a conversation only grows.
  */
-export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>null,crew:CrewRow=()=>null):AgentMessage[]{
+export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>null,crew:CrewRow=()=>null,found:Pick<Found,'in'>=new Found()):AgentMessage[]{
   const out:AgentMessage[]=[]
   let run=''
   // A page can begin within a run.
   let routine:{from:number,run:QuietRun}|null={from:0,run:new QuietRun()}
-  const pictures=new Set<string>()
   const over=()=>{ if(routine?.run.quiet)out.length=routine.from }
   // Rows of work handed over in this run. They stand under what he then says about it.
   let handed:AgentMessage[]=[]
@@ -101,7 +86,6 @@ export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>nul
       return
     }
     if(m?.role==='user'){ over(); place(); routine=null } else if(m)routine?.run.take(m)
-    for(const url of pictured(m))pictures.add(url)
     if(m?.role==='toolResult'&&m.toolName==='coding_session'){
       const said=contentText(m.content), row=said.startsWith('Opened [session ')?coding(said):null
       if(row)handed.push({id:e.id,seq,role:'agent',at:Number(m.timestamp)||0,...(run?{runId:run}:{}),blocks:[row]})
@@ -122,7 +106,7 @@ export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>nul
       if(!blocks.some(b=>b.kind==='file')&&Array.isArray(m.content)&&m.content.some((c:any)=>c?.type==='image'))blocks.push({kind:'unsupported',type:'image',label:''})
     } else {
       const works=Array.isArray(m.content)&&m.content.some((c:any)=>c?.type==='toolCall')
-      const links=pictures.size&&text.includes('```')?[...new Set(urlsIn(text))].filter(url=>pictures.has(url)).slice(0,40):[]
+      const links=found.in(text)
       if(text.trim())blocks.push(works&&!text.includes('```')?{kind:'steps',notes:[text.trim().slice(0,400)]}:{kind:'text',text:mendCards(text),...(links.length?{links}:{})})
       if(!works&&handed.length&&blocks.length){ blocks.push(...handed.flatMap(h=>h.blocks)); handed=[] }
       if(m.stopReason==='aborted')blocks.push({kind:'note',note:'stopped'})
@@ -262,7 +246,7 @@ export class AssistantLink {
       if(!read)last=base+end-1
       read=true
       if(r.entries.length)this.remember(start,r.entries[0].id)
-      messages=[...readEntries(r.entries,first,this.o.coding,this.o.crew),...messages]
+      messages=[...readEntries(r.entries,first,this.o.coding,this.o.crew,foundIn(session.sessionFile)),...messages]
       more=!!r.hasMore&&start>0; until=start
     }
     return {messages,first,last,more}

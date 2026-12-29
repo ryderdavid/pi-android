@@ -15,10 +15,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -49,12 +51,13 @@ import kotlinx.coroutines.withContext
 
 /**
  * Images in surfaces (D13). An Image loads by itself only when its exact URL came back in a
- * tool result this session; any other shows its host and loads on a tap. Only https, at
+ * tool result this session; any other shows its host and loads on a tap. In the assistant's chats the Mac names those
+ * addresses and fetches the pictures ([LocalMacPictures]). Only https, at
  * most 4 MiB, decoded down to 1280 px. Bitmaps live in [A2uiImageCache], which
  * `PiMemoryTrimmer` clears.
  */
 internal object A2uiImageCache {
-    private const val MAX_BYTES = 8 * 1024 * 1024
+    private const val MAX_BYTES = 24 * 1024 * 1024
     private val cache = object : LruCache<String, ImageBitmap>(MAX_BYTES) {
         override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
     }
@@ -87,11 +90,7 @@ internal object A2uiImageCache {
                         }
                         out.toByteArray()
                     }
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                    var sample = 1
-                    while (bounds.outWidth / sample > MAX_EDGE || bounds.outHeight / sample > MAX_EDGE) sample *= 2
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+                    decode(bytes)
                 } finally {
                     conn.disconnect()
                 }
@@ -100,6 +99,30 @@ internal object A2uiImageCache {
         val image = bitmap.asImageBitmap()
         cache.put(url, image)
         return image
+    }
+
+    private fun decode(bytes: ByteArray): android.graphics.Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (bounds.outWidth / sample > MAX_EDGE || bounds.outHeight / sample > MAX_EDGE) sample *= 2
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+    }
+
+    /** The picture at [url] by way of the Mac. It is never fetched around a Mac that knows how. */
+    suspend fun loadBy(mac: suspend (String) -> FromMac, url: String): ImageBitmap? {
+        cache.get(url)?.let { return it }
+        if (!url.startsWith("https://", ignoreCase = true)) return null
+        for (wait in RETRY_MS) {
+            kotlinx.coroutines.delay(wait)
+            when (val got = mac(url)) {
+                is FromMac.Bytes -> return withContext(Dispatchers.Default) { runCatching { decode(got.bytes) }.getOrNull() }?.asImageBitmap()?.also { cache.put(url, it) }
+                FromMac.NoRoute -> return load(url)
+                FromMac.None -> return null
+                FromMac.Away -> Unit
+            }
+        }
+        return null
     }
 
     /** A picture that comes from the Mac instead of the web; [key] is not an address. */
@@ -118,7 +141,22 @@ internal object A2uiImageCache {
 
     private const val MAX_DOWNLOAD = 4 * 1024 * 1024
     private const val MAX_EDGE = 1280
+    /** After a restart the connection may take a moment. */
+    private val RETRY_MS = longArrayOf(0, 1500, 5000)
 }
+
+/** What the Mac says about a picture. */
+internal sealed interface FromMac {
+    class Bytes(val bytes: ByteArray) : FromMac
+    /** There is no picture at this address. */
+    data object None : FromMac
+    /** A daemon from before it could fetch them. */
+    data object NoRoute : FromMac
+    data object Away : FromMac
+}
+
+/** Set where the Mac fetches the pictures of cards: the assistant's chat and those of his specialists. */
+internal val LocalMacPictures = staticCompositionLocalOf<(suspend (String) -> FromMac)?> { null }
 
 @Composable
 internal fun A2uiRemoteImage(
@@ -131,14 +169,16 @@ internal fun A2uiRemoteImage(
     quiet: Boolean = false,
 ) {
     val palette = PiTheme.palette
+    val mac = LocalMacPictures.current
     var requested by rememberSaveable(url) { mutableStateOf(autoLoad) }
     var image by remember(url) { mutableStateOf(A2uiImageCache.get(url)) }
     var failed by remember(url) { mutableStateOf(false) }
+    var tries by remember(url) { mutableIntStateOf(0) }
     // Where an address came from can be known a moment after the row is drawn.
     LaunchedEffect(url, autoLoad) { if (autoLoad) requested = true }
-    LaunchedEffect(url, requested) {
+    LaunchedEffect(url, requested, tries) {
         if (requested && image == null) {
-            image = A2uiImageCache.load(url)
+            image = if (mac != null) A2uiImageCache.loadBy(mac, url) else A2uiImageCache.load(url)
             failed = image == null
         }
     }
@@ -164,6 +204,7 @@ internal fun A2uiRemoteImage(
                     .piClickable(enabled = host != null, role = Role.Button, onClickLabel = label, haptic = PiHaptic.Tick) {
                         failed = false
                         requested = true
+                        tries++
                     }
                     .semantics { contentDescription = description ?: label },
                 contentAlignment = Alignment.Center,

@@ -5,7 +5,7 @@ import { loadCatalog, linesFor } from './a2ui-catalog.ts'
 import { FOLD } from './idea-prompt.mjs'
 
 /** Raise it whenever the text changes: a daemon replaces only an older version. */
-export const CARDS_VERSION=10
+export const CARDS_VERSION=11
 /** What Rakazo 0.41.0 accepts for all of the instructions. */
 const ROOM=20_000
 const FIRST=(v:number)=>`# Cards in Pi Studio (v${v}, kept by Pi Studio; edits below are replaced)`
@@ -42,6 +42,7 @@ const act=(name:string)=>({event:{name,context:{}}})
 const OWN=`a2ui: one JSON line in the fence, as here. The part with id "root" is drawn. Put lists in dataModel and bind them with @path. Give each new card a surfaceId that was never used in this chat: put the date in it.
 ${line({version:'1.0',createSurface:{surfaceId:'mail-1224a',catalogId:'pi.chat/v1',components:[{id:'root',component:'MailReview',total:9,items:{'@path':'/items'},left:{'@path':'/left'},act:act('mail.act')}],dataModel:{items:[{id:'m1',ask:'Gym renews for $240',from:'City Gym',due:'2026-12-28',quote:'It renews on December 28.',options:[{label:'Cancel it'},{label:'Let it renew'},{label:'Ask for a discount',text:'Hi, any discount?'}]}],left:[{label:'Shops',count:8}]}}})}
 Made for you. "?" is optional; every action is a property of the component itself, like act above, named after the dot (watch.start is start, never inside a group), and adds what it collects by itself. Dates are 2026-12-31, times 16:30, amounts plain numbers. The app counts days, adds totals and knows today.
+- A picture in a card or an element loads by itself if its address is copied exactly from what a web tool returned. One from a mail, or one you wrote or changed, waits for his tap.
 - Places: anywhere position matters; opens as a map. title; places[] {id, name, lat?, lng?, hours? (short), caution? (closes early or unconfirmed), detail?, address?, source?, tags?[] (filters)}, best first, up to 30. Give lat and lng only if you looked them up, never from memory. places.plan {ids}
 - DayOut: one day in order. title?; stops[] {id, name, note?, open?, close?, from, to?, lat?, lng?, address?}; closed? (what is shut that day). day.use, day.swap {id}
 - Trip: title; items[] {date, time, title, detail?, code? (confirmation), firm? (must leave by), place?, lat?, lng?}; open[]? {id, text, action} for what nobody has booked. trip.fix {id}

@@ -21,6 +21,7 @@ import app.pi.ui.a2ui.A2uiSessionStore
 import app.pi.ui.a2ui.A2uiSpaceScreen
 import app.pi.ui.a2ui.A2uiSpaceTalk
 import app.pi.ui.a2ui.LocalA2uiStore
+import app.pi.ui.a2ui.LocalMacPictures
 import app.pi.ui.a2ui.SpaceSaid
 import app.pi.ui.genui.GenBlock
 import app.pi.ui.genui.GenSource
@@ -103,7 +104,7 @@ internal fun AgentCards(talk: AgentTalk = HisTalk, content: @Composable () -> Un
     var large by remember { mutableStateOf<GenBlock?>(null) }
     val host = remember(uri, talk) { AgentGenUiHost(talk, { url -> runCatching { uri.openUri(url) } }, { large = it }) }
     val space = remember(talk) { AgentSpaceTalk(talk) }
-    CompositionLocalProvider(LocalAgentTalk provides talk, LocalGenUiHost provides host, LocalA2uiStore provides { talk.surfaces }) {
+    CompositionLocalProvider(LocalAgentTalk provides talk, LocalGenUiHost provides host, LocalA2uiStore provides { talk.surfaces }, LocalMacPictures provides AgentStore::picture) {
         content()
         large?.let { StudioExpandedSheet(it, onDismiss = { large = null }) }
         if (talk.surfacesStarted) { A2uiLinkConfirm(talk.surfaces); A2uiSpaceScreen(talk.surfaces) { space } }

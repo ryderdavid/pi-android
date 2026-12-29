@@ -1,5 +1,6 @@
 // The assistant's own screen, fed by his Pi session (openspec run-assistant-on-pi D12): the phone's calls of
 // agent-routes.ts, a real SDK host and a scripted model.
+import { Found } from '../src/found-pictures.ts'
 import assert from 'node:assert/strict'
 import { readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -335,11 +336,13 @@ test('a card loads and is refused without a message, also while he works, and he
   assert.equal((await waits).status,503)
 })
 
-test('only pictures of his own search load by themselves, and a space has no name while he writes',()=>{
+test('pictures that a web tool found load by themselves, those of a mail do not, and a space has no name while he writes',()=>{
   const at=(id:string,message:object)=>({type:'message',id,message}), text=(t:string)=>[{type:'text',text:t}]
   const card='```pi-ui\n{"type":"choice","options":[{"image":"https://a.example/1.jpg"},{"image":"https://mail.example/p.gif"}]}\n```'
-  const [m]=readEntries([at('1',{role:'toolResult',toolName:'space',content:text('pictures/x.jpg. url: https://a.example/1.jpg\n')}),
-    at('2',{role:'toolResult',toolName:'mail_read',content:text('https://mail.example/p.gif')}),at('3',{role:'assistant',content:text(card)})],0)
+  const found=new Found(), entries=[at('1',{role:'toolResult',toolName:'space',content:text('pictures/x.jpg. url: https://a.example/1.jpg\n')}),
+    at('2',{role:'toolResult',toolName:'mail_read',content:text('https://mail.example/p.gif')}),at('3',{role:'assistant',content:text(card)})]
+  for(const e of entries)found.take(e.message)
+  const [m]=readEntries(entries,0,undefined,undefined,found)
   assert.deepEqual((m.blocks[0] as any).links,['https://a.example/1.jpg'])
   for(const part of ['Here.\n\n[[space:stars-1','Here.\n\n[[space:stars-1]]'])assert.equal(part.replace(SPACE,'').trim(),'Here.')
 })

@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { RakazoError, type AgentBlock, type AgentMessage } from './rakazo.ts'
 import type { AgentView } from './agent-link.ts'
 import { doing, readDialog, readEntries } from './assistant-link.ts'
+import { foundIn } from './found-pictures.ts'
 import { contentText } from './assistant.ts'
 import type { CrewMember, CrewRecord } from './crew.ts'
 import type { Session } from './session.ts'
@@ -51,10 +52,11 @@ export class CrewView {
     const all=this.entries(), end=before??all.length, first=Math.max(0,end-PAGE)
     return {entries:all.slice(first,end),first,end}
   }
+  private shown=(p:{entries:unknown[],first:number})=>readEntries(p.entries as any,p.first,undefined,undefined,foundIn(this.o.record()?.file))
   /** Reads the newest page. Calls that arrive meanwhile share a second read after it. */
   read():Promise<void>{
     if(this.reading){ this.again=true; return this.reading }
-    const work=(async()=>{ do { this.again=false; const p=await this.page(); this.messages=readEntries(p.entries as any,p.first); this.first=p.first; this.end=p.end } while(this.again) })()
+    const work=(async()=>{ do { this.again=false; const p=await this.page(); this.messages=this.shown(p); this.first=p.first; this.end=p.end } while(this.again) })()
     this.reading=work
     const over=()=>{ this.reading=null }
     work.then(over,over)
@@ -126,6 +128,6 @@ export class CrewView {
   async older(before:number){
     const p=await this.page(before)
     if(!p.entries.length)throw new RakazoError(422,'place')
-    return {messages:readEntries(p.entries as any,p.first),olderCursor:p.first>0?p.first:null}
+    return {messages:this.shown(p),olderCursor:p.first>0?p.first:null}
   }
 }

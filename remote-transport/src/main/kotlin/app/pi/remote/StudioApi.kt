@@ -188,6 +188,13 @@ class StudioApi internal constructor(
     fun agentLocation(id: String, value: JsonObject?, whom: String? = null) { agentPost("location", buildJsonObject { put("id",id); put("value",value ?: JsonNull) }, whom) }
     /** Pictures of a card he wants to see before he shows it, or why there are none (openspec assistant-made-elements D9). */
     fun agentDrawn(id: String, value: JsonObject, whom: String? = null) { agentPost("drawn", buildJsonObject { put("id",id); put("value",value) }, whom, http.newBuilder().writeTimeout(30, TimeUnit.SECONDS).build()) }
+    /** The picture at [url], fetched by the Mac (openspec load-card-pictures D3). 404 from a daemon without the route, 422 when there is none. */
+    fun agentPicture(url: String): ByteArray = http.newBuilder().readTimeout(60, TimeUnit.SECONDS).build().newCall(request("api","v1","agent","picture",query=mapOf("url" to url)).build()).execute().use { r ->
+        if (!r.isSuccessful) throw StudioHttpException(r.code)
+        val bytes = r.body.source().let { it.request(MAX_SHEET_BYTES + 1); it.buffer.readByteArray() }
+        if (bytes.size > MAX_SHEET_BYTES) throw IOException("Picture too large")
+        bytes
+    }
     // ---- a side conversation of one of his specialists (openspec assistant-crew D7), in the same terms as his own.
     internal fun crewSocket(id: String) = request("ws","v1","agent","crew",id).build()
     fun crewOlder(id: String, before: Long): JsonObject = execute(request("api","v1","agent","crew",id,"messages",query=mapOf("before" to before.toString())))

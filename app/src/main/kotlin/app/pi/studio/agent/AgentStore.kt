@@ -17,6 +17,7 @@ import app.pi.studio.chat.StudioUploadTarget
 import app.pi.studio.chat.StudioUploads
 import app.pi.ui.StagedFile
 import app.pi.ui.a2ui.A2uiLink
+import app.pi.ui.a2ui.FromMac
 import app.pi.ui.chat.formatAttachmentSize
 import app.pi.ui.chat.inferImageMime
 import app.pi.ui.a2ui.A2uiSessionStore
@@ -193,6 +194,16 @@ internal object AgentStore {
             attempt("drawn") { link.agentDrawn(id, value, to) }
         }
     }
+    /** A picture of a card, fetched by the Mac so that its server does not see the phone (openspec load-card-pictures D4). */
+    internal suspend fun picture(url: String): FromMac {
+        val link = api ?: return FromMac.Away
+        return withContext(Dispatchers.IO) {
+            try { FromMac.Bytes(link.agentPicture(url)) }
+            catch (e: app.pi.remote.StudioHttpException) { when (e.status) { 404 -> FromMac.NoRoute; 422 -> FromMac.None; else -> FromMac.Away } }
+            catch (_: java.io.IOException) { FromMac.Away }
+        }
+    }
+
     internal var where: suspend (Context, Boolean) -> JsonObject = DeviceLocationProvider::getLocation
 
     // -------------------------------------------------------------- reading
