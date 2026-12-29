@@ -19,4 +19,5 @@
 - Far back: with build 125 the jump did not arrive at a checklist 400 messages back and did at 100; now both arrive (ChecksLiveTest)
 - Not there: written, not run
 - An answer that the chat has dealt with leaves Changes after about 10 s
-- Not tried: a chat of several MB over a phone connection, and a session that an earlier daemon still has
+- Not tried: a chat of several MB over a phone connection
+- Build 126 refused the answer for a chat still on roll100 (the owner, 2026-12-28); change-tracking.test now runs an older daemon that takes messages only

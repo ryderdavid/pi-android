@@ -36,7 +36,7 @@ export function status(c:Change,checks:string[],current:Receipt[]){
 type Host={dir:string,roots:string[],repos:()=>Promise<Repo[]>,attention:()=>Promise<AttentionItem[]>,watch:Pick<BuildWatch,'ready'|'items'>,
   refreshBuilds?:()=>Promise<void>,
   /** Puts the owner's answer to a checklist into its chat. Throws when that is not possible now. */
-  answer?:(chat:{id:string,sessionFile:string,workspaceId:string},what:{action:object}|{message:string})=>Promise<void>,
+  answer?:(chat:{id:string,sessionFile:string,workspaceId:string},what:{/** For the card. None: the list was plain text. */ action?:object,/** The same in words. */ message:string})=>Promise<void>,
   index?:typeof indexRepo}
 const idOfFile=(file:string)=>chatId(file)??file
 const unique=<T>(items:T[])=>[...new Set(items)]
@@ -323,8 +323,8 @@ export class ChangeIndex {
       this.sent.set(key,Date.now())
       const context={release:check!.title,works:a.works,problems:a.problems,waiting:[...waiting].filter(i=>!given.includes(i))}
       const name=(i:string)=>{const item=check!.items.find(x=>x.id===i)!;return `${item.label} (${i})`}
-      const what=a.surface?{action:{name:'signoff.submit',surfaceId:a.surface,sourceComponentId:'root',context,summary:a.summary}}
-        :{message:[`I answered the checklist of ${check!.title}.`,...a.works.map(i=>`- Works: ${name(i)}`),...a.problems.map(p=>`- Something is wrong: ${name(p.id)}${p.note?': '+p.note:''}`),
+      const what={...(a.surface?{action:{name:'signoff.submit',surfaceId:a.surface,sourceComponentId:'root',context,summary:a.summary}}:{}),
+        message:[`I answered the checklist of ${check!.title}.`,...a.works.map(i=>`- Works: ${name(i)}`),...a.problems.map(p=>`- Something is wrong: ${name(p.id)}${p.note?': '+p.note:''}`),
           ...context.waiting.map(i=>`- Not tried yet: ${name(i)}`)].join('\n')}
       try { await this.host.answer({id:idOfFile(a.file),sessionFile:a.file,workspaceId:found!.chat.workspaceId},what) }
       catch(e){ this.sent.delete(key); throw e }

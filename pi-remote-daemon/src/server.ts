@@ -315,13 +315,20 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     send:(chat,message)=>intoChat(chat,{message}),
   })
   /** What the daemon puts into a chat: a message, or the owner's answer to one of its cards. */
-  type Into={message:string}|{action:object}
+  type Into={message:string,action?:object}
+  /** Into a chat that an earlier daemon still has. */
+  const tellOlder=async(id:string,{action,message}:Into)=>{
+    const tell=(body:object)=>previous!.call('/api/v1/sessions/'+encodeURIComponent(id)+'/tell','POST',body)
+    if(!action)await tell({message})
+    // One from before answer-checks-in-changes knows only messages, and refuses anything else.
+    else await tell({action}).catch(e=>{ if(e.statusCode!==400||!message)throw e; return tell({message}) })
+  }
   const intoChat=async(chat:{id:string,sessionFile:string,workspaceId:string},what:Into)=>{
     const has=(s:{sessionFile?:string|null})=>chatId(s.sessionFile)===chat.id
     let session=[...sessions.values()].find(s=>!s.closed&&has(s))
     if(!session){
       const older=((previous?await previous.list():null)??[]).find(has)
-      if(older){ await previous!.call('/api/v1/sessions/'+encodeURIComponent(older.sessionId)+'/tell','POST',what); return }
+      if(older)return tellOlder(older.sessionId,what)
       const cwd=await workspace(config,chat.workspaceId), file=await sessionFileFor(chat.workspaceId,cwd,chat.sessionFile)
       session=start(chat.workspaceId,cwd)
       sessions.set(session.id,session)
@@ -333,7 +340,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   const tellChat=async(session:Session,what:Into)=>{
     if(session.frozen)throw fail(409)
     // The host itself lets an answer wait for the end of a turn.
-    if('action' in what)await session.request('a2ui.action',what.action,20_000)
+    if(what.action)await session.request('a2ui.action',what.action,20_000)
     else await session.request('chat.send',{message:what.message,...(session.running?{behavior:'followUp'}:{})},20_000)
   }
   /** The workspace a chat's folder belongs to now. */
@@ -347,7 +354,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   app.post('/api/v1/sessions/:id/tell',async req=>{
     const {id}=idSchema.parse(req.params), what=z.union([z.object({message:z.string().min(1).max(8000)}).strict(),z.object({action:z.record(z.string(),z.unknown())}).strict()]).parse(req.body)
     if(!req.headers[FROM_DAEMON])throw fail(404)
-    await tellChat(requireSession(id),what)
+    if(previous&&!sessions.has(id))await tellOlder(id,{message:'',...what})
+    else await tellChat(requireSession(id),{message:'',...what})
     return {}
   })
   registerChanges(app,{dir:config.agentDir,roots:chatRoots,answer:intoChat,watch:buildLine,attention:attentionItems,

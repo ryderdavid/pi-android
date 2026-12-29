@@ -4,7 +4,10 @@ import {execFileSync} from 'node:child_process'
 import {appendFileSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {createServer} from 'node:http'
 import {studio} from './studio-harness.ts'
+import {buildServer} from '../src/server.ts'
+import {PreviousSessions} from '../src/previous-sessions.ts'
 import {blank,document,indexRepo} from '../src/change-index.ts'
 import {ChangeIndex,status} from '../src/change-tracking.ts'
 import {recordRelease,history,type Receipt} from '../src/release-history.ts'
@@ -238,9 +241,10 @@ test('a checklist is answered once, only as it stands now, and what cannot be de
   broken=true;await assert.rejects(say(),/gone/);assert.equal(index.detail(id)!.requests.length,3);broken=false
   assert.deepEqual(got,[])
 
+  const words='I answered the checklist of Build 9.\n- Works: Check one (one)\n- Something is wrong: Check two (two): Too slow\n- Not tried yet: Check three (three)'
   // Two taps, one answer. The chat is busy: nothing of it is in the file yet.
   assert.deepEqual((await Promise.all([say(),say()])).sort(),[false,true])
-  assert.deepEqual(got,[[{id:'abcdefgh1',sessionFile:file,workspaceId:'repo:pi-android'},{action:{name:'signoff.submit',surfaceId:'card-1',sourceComponentId:'root',summary:'1 works, 1 problem, 1 later',
+  assert.deepEqual(got,[[{id:'abcdefgh1',sessionFile:file,workspaceId:'repo:pi-android'},{message:words,action:{name:'signoff.submit',surfaceId:'card-1',sourceComponentId:'root',summary:'1 works, 1 problem, 1 later',
     context:{release:'Build 9',works:['one'],problems:[{id:'two',note:'Too slow'}],waiting:['three']}}}]])
   const detail=index.detail(id)!
   assert.deepEqual([detail.requests.length,detail.sent.length,index.list({}).needs],[0,3,0])
@@ -261,7 +265,7 @@ test('a checklist is answered once, only as it stands now, and what cannot be de
   // A list in plain text has no card, so the answer goes in words.
   keep({...release,surface:undefined});await index.refresh(true)
   assert.equal(await say({surface:undefined}),true);assert.equal(await say({surface:undefined}),false);assert.equal(index.list({}).needs,0)
-  assert.equal((got as any[]).at(-1)[1].message,'I answered the checklist of Build 9.\n- Works: Check one (one)\n- Something is wrong: Check two (two): Too slow\n- Not tried yet: Check three (three)')
+  assert.equal((got as any[]).at(-1)[1].message,words);assert.equal((got as any[]).at(-1)[1].action,undefined)
 })
 
 test('the answer reaches a real chat as the card would send it, also one that is closed',{timeout:120000},async t=>{
@@ -284,4 +288,29 @@ test('the answer reaches a real chat as the card would send it, also one that is
   assert.deepEqual(entry.details.context,{release:'Build 9',works:['one','two'],problems:[{id:'three',note:'Still blue'}],waiting:[]})
   await wait('its turn',async()=>JSON.stringify(s.requests.at(-1)).includes('signoff.submit'))
   assert.equal((await s.api('changes')).json.needs,0)
+})
+
+test('an answer reaches a chat that an older daemon still has, in words when it knows no cards',{timeout:120000},async t=>{
+  const old=await studio(t,{config:{attentionSettleMs:50}} as any), repo=join(old.code,'demo'), dir=join(repo,'openspec','changes','theme')
+  mkdirSync(dir,{recursive:true});writeFileSync(join(dir,'proposal.md'),'# A calmer theme');mkdirSync(join(repo,'.beads'),{recursive:true})
+  const chat=await old.open('repo:demo');await chat.turn('Release it')
+  const file=(await old.api('sessions')).json.sessions[0].sessionFile as string
+  const last=JSON.parse(readFileSync(file,'utf8').trim().split('\n').at(-1)!).id
+  appendFileSync(file,JSON.stringify({type:'custom',customType:'sign-off',id:'cafe0001',parentId:last,data:{projects:[{dir:repo,change:'theme'}],...release}})+'\n')
+  // What stands between is that daemon as it was: it takes messages only.
+  const seen:string[]=[], gate=createServer((req,res)=>{let body='';req.on('data',d=>body+=d);req.on('end',async()=>{
+    if(req.url!.endsWith('/tell'))seen.push(Object.keys(JSON.parse(body))[0])
+    if(req.url!.endsWith('/tell')&&!JSON.parse(body).message){res.writeHead(400);return res.end('{}')}
+    const r=await fetch(old.base+req.url,{method:req.method,headers:req.headers as any,...(body?{body}:{})})
+    res.writeHead(r.status,{'content-type':'application/json'});res.end(await r.text())})})
+  await new Promise<void>(r=>gate.listen(0,'127.0.0.1',r));t.after(()=>{gate.closeAllConnections();gate.close()})
+  const app=await buildServer({...old.config,adoptSessions:false},new PreviousSessions(old.config,process.pid,(gate.address() as any).port));t.after(()=>app.close())
+  const base=await app.listen({host:'127.0.0.1',port:0}), api=async(path:string,body?:object)=>{const r=await fetch(base+'/api/v1/'+path,{method:body?'POST':'GET',headers:body?old.headers:{authorization:old.headers.authorization},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,json:await r.json() as any}}
+  let row:any
+  for(let i=0;i<200&&!row;i++){row=(await api('changes?scope=needs')).json.items?.[0];await new Promise(r=>setTimeout(r,100))}
+  const send=()=>api(`changes/${row.id}/answer`,{file,surface:'card-1',works:['one','two','three'],problems:[],summary:'Everything works'})
+  assert.equal((await send()).status,200);assert.deepEqual(seen,['action','message']);assert.equal((await send()).status,409)
+  for(let i=0;i<100&&!JSON.stringify(old.requests.at(-1)).includes('I answered the checklist');i++)await new Promise(r=>setTimeout(r,100))
+  assert.match(JSON.stringify(old.requests.at(-1)),/I answered the checklist of Build 9\.[\s\S]*Works: Check three \(three\)/)
+  assert.equal((await api('changes')).json.needs,0)
 })

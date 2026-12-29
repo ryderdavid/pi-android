@@ -152,7 +152,8 @@ internal fun SignOffHere(
     // What was begun is not hidden again.
     var unfolded by rememberSaveable(list.draft) { mutableStateOf(marks.works.isNotEmpty() || marks.problems.isNotEmpty()) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
+        // Unfolded, a single item says it itself.
+        if (!unfolded || ids.size > 1) Text(
             if (ids.size == 1) list.items.first().text else tr("${ids.size} 项等你试用", "${ids.size} things to try"),
             style = PiType.body, color = palette.text,
         )
