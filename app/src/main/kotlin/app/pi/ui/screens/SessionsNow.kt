@@ -1,6 +1,7 @@
 package app.pi.ui.screens
 
 import app.pi.session.SessionSummary
+import app.pi.studio.StudioWorkspaceIndex
 
 // The list by what is happening, and its projects (openspec app-tabs D6).
 
@@ -33,3 +34,11 @@ internal fun sessionProjects(groups: List<SessionGroup>): List<SessionGroup> = g
 /** The groups of one project, or all of them. */
 internal fun visibleSessionGroups(groups: List<SessionGroup>, project: String?): List<SessionGroup> =
     if (project == null) groups else groups.filter { projectKeyOf(it) == project }
+
+/** Where a chat can start from the list. Scratch is there also when a filter leaves none of its chats (openspec start-bar-scratch). */
+internal fun startPlaces(projects: List<SessionGroup>, groups: List<SessionGroup>, picked: SessionGroup?, index: StudioWorkspaceIndex?): List<SessionGroup> =
+    (projects + groups + listOfNotNull(picked) + withStudioWorkspaces(emptyList(), index, withEmptyScratch = true)).distinctBy(::projectKeyOf)
+
+/** What the owner picked in the bar, else the project he filtered the list to, else Scratch. Without a Mac there is no Scratch: then the open chat's project. */
+internal fun startPlace(places: List<SessionGroup>, picked: SessionGroup?, filter: String?): SessionGroup? =
+    picked ?: places.firstOrNull { projectKeyOf(it) == filter } ?: places.firstOrNull { it.scratch } ?: places.firstOrNull { it.current } ?: places.firstOrNull()

@@ -657,12 +657,9 @@ fun SessionsScreen(
         if (view == SessionsView.Changes && studio != null && changes.selected == null) ChangesFilters(changes)
     }, dock = if (!entry) null else ({
             // Also where there is no chat yet, such as in Scratch.
-            val places = remember(allGroups, startIn) {
-                (projects + allGroups + listOfNotNull(startIn)).distinctBy(::projectKeyOf)
-            }.filter { newSessionAction(it) != null }
+            val places = remember(allGroups, startIn, studioIndex) { startPlaces(projects, allGroups, startIn, studioIndex) }.filter { newSessionAction(it) != null }
             // Without the Mac nobody knows its projects. What is written stays in the field.
-            val target = if (waiting) null else startIn ?: places.firstOrNull { projectKeyOf(it) == chosenProject }
-                ?: places.firstOrNull { it.current } ?: places.firstOrNull()
+            val target = if (waiting) null else startPlace(places, startIn, chosenProject)
             StartBar(
                 session = session, project = target, projects = places, mac = studio?.api,
                 onProject = { startIn = it.copy(rows = emptyList()) },

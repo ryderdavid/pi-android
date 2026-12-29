@@ -152,6 +152,22 @@ class SessionGroupsTest {
         assertEquals("then by their last chat", last.sortedDescending(), last)
     }
 
+    /** openspec start-bar-scratch. */
+    @Test fun aChatFromTheListStartsInScratchUnlessAProjectIsChosen() {
+        val g = studioGroups(rows + scratchRows)
+        val places = startPlaces(sessionProjects(g), g, null, scratchIndex)
+        val keyboard = g.single { it.label == "BubbleKeyboard" }
+        assertEquals("another project's chat is open", "Scratch", startPlace(places, null, null)?.label)
+        assertEquals("the filter", "thought-catalog", startPlace(places, null, "$code/thought-catalog")?.label)
+        assertEquals("picked in the bar", "BubbleKeyboard", startPlace(places, keyboard, "$code/thought-catalog")?.label)
+        // Named only, and no chat of Scratch has a name.
+        val named = studioGroups(rows, searching = true)
+        assertTrue(named.none { it.scratch })
+        assertEquals(SCRATCH_WORKSPACE, startPlace(startPlaces(sessionProjects(named), named, null, scratchIndex), null, null)?.workspaceId)
+        val phone = buildSessionGroups(rows, listOf("$code/pi-android"), "/guest/projects", emptyMap(), null, true)
+        assertEquals("without a Mac", "pi-android", startPlace(startPlaces(sessionProjects(phone), phone, null, null), null, null)?.label)
+    }
+
     @Test fun theListGoesByWhatIsHappening() {
         val day = 86_400_000L; val now = 100 * day
         val at = listOf("a" to 0L, "b" to 2L, "c" to 9L, "d" to 30L).map { (n, days) -> row("$code/p", n, 0).copy(file = java.io.File("/s/$n.jsonl"), lastActivityAt = now - days * day) }
