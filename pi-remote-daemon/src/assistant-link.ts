@@ -16,6 +16,7 @@ import { ASSISTANT, GAVE_UP, contentText, isCommand, within, load, save, type Re
 import type { AssistantScreen } from './assistant-screen.ts'
 import type { Session } from './session.ts'
 import { QuietRun, quietRun } from './quiet-run.ts'
+import { AWAY, DRAW_MS, readSurface, type Drawn } from './element-draw.ts'
 import { BRIEF, HINT, REPORT } from './crew-roster.ts'
 import type { CrewMember, CrewThread } from './crew.ts'
 
@@ -40,6 +41,14 @@ const urlsIn=(text:string)=>[...text.matchAll(/https:\/\/[^\s"'<>`\\]+/g)].map(m
  * mail would tell its sender that it was read.
  */
 const pictured=(m:any)=>m?.role==='toolResult'&&m.toolName==='space'?urlsIn(contentText(m.content)):[]
+/** Those of them that stand in [text], for a report of a specialist whose conversation is in [file]. */
+export function pictureLinks(file:string|undefined,text:string):string[]{
+  if(!file||!text.includes('```'))return []
+  let lines:string[]=[]
+  try { lines=readFileSync(file,'utf8').split('\n') } catch { return [] }
+  const found=new Set(lines.flatMap(l=>{ try { return l.includes('"space"')?pictured(JSON.parse(l).message):[] } catch { return [] } }))
+  return [...new Set(urlsIn(text))].filter(url=>found.has(url)).slice(0,40)
+}
 
 type SessionRow=Extract<AgentBlock,{kind:'session'}>
 /** The row that opens the session a text names, if the daemon knows it. */
@@ -86,7 +95,7 @@ export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>nul
       if(e.customType===REPORT){
         const row=crew(String(e.details?.crew??'')), text=codingText(contentText(e.content))
         // What he goes on with himself is not told twice.
-        out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[...(row?[{...row,report:true as const,...(e.details?.quiet?{quiet:true as const}:{})}]:[]),...(e.details?.quiet&&row?[]:[{kind:'text' as const,text:mendCards(text)}])]})
+        out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[...(row?[{...row,report:true as const,...(e.details?.quiet?{quiet:true as const}:{})}]:[]),...(e.details?.quiet&&row?[]:[{kind:'text' as const,text:mendCards(text),...(Array.isArray(e.details?.links)&&e.details.links.length?{links:e.details.links}:{})}])]})
       }
       if(e.customType===GAVE_UP)out.push({id:e.id,seq,role:'agent',at:Date.parse(e.timestamp??'')||0,runId:run,blocks:[{kind:'text',text:contentText(e.content)}]})
       return
@@ -362,6 +371,22 @@ export class AssistantLink {
     if(this.o.out.ask({kind:'location',id,precise}))return
     void this.located(id,{ok:false,error:'phone_away',message:'The owner does not have this chat open on the phone, and the phone only says where it is while he has.'}).catch(()=>{})
   }
+  private readonly drawings=new Map<string,(value:Drawn)=>void>()
+  /** A picture of a card, drawn by his app while it shows this conversation (openspec assistant-made-elements D9). */
+  draw(args:unknown,signal:AbortSignal):Promise<Drawn>{
+    const given=readSurface(args)
+    if(!given.success)return Promise.resolve({error:'bad_card',message:'This is not a card that can be drawn.'})
+    const id='draw:'+randomUUID()
+    return new Promise(done=>{
+      const end=(value:Drawn)=>{ clearTimeout(timer); signal.removeEventListener('abort',stop); if(this.drawings.delete(id))done(value) }
+      const stop=()=>end({error:'stopped',message:'Stopped.'}), timer=setTimeout(()=>end(AWAY),DRAW_MS)
+      this.drawings.set(id,end)
+      signal.addEventListener('abort',stop,{once:true})
+      if(signal.aborted)stop(); else if(!this.o.out.ask({kind:'draw',id,surface:given.data}))end(AWAY)
+    })
+  }
+  /** The first phone that answers counts. */
+  drew(id:string,value:Drawn){ const end=this.drawings.get(id); end?.(value); return !!end }
   /** The first phone that answers counts. */
   async located(id:string,value:Record<string,unknown>|null){
     if(!this.places.delete(id))return false

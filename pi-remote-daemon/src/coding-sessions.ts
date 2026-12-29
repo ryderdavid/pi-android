@@ -1,5 +1,6 @@
 // Coding sessions that the owner's assistant opens (openspec assistant-fixes-himself D2 to D7). The daemon checks the
 // request, asks the owner, makes the worktree and says what came of it. His process only passes the request on.
+import { foldedHandoff } from './folded-approval.ts'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { mkdir, realpath } from 'node:fs/promises'
@@ -21,7 +22,7 @@ const SOURCES=['mail','web','note','log','error','card','other'] as const
 /** What others wrote, whatever else is known about it. */
 const FOREIGN=new Set<string>(['mail','web','note','other'])
 const text=(most:number)=>z.string().trim().min(1).max(most)
-export const startArgs=z.object({project:projectName,title:text(100),name:text(40).optional(),problem:text(8000),done_when:text(2000),
+export const startArgs=z.object({project:projectName,title:text(100),name:text(40).optional(),/** To the owner, on the card alone. */ gist:text(240).optional(),problem:text(8000),done_when:text(2000),
   evidence:z.array(z.object({source:z.enum(SOURCES),text:text(4000)}).strict()).max(5).default([]),
   other_than:z.string().max(20).optional(),/** Set by the tool, not by the model. */ outside:z.boolean().default(false)}).strict()
 type Start=z.infer<typeof startArgs>
@@ -233,22 +234,25 @@ export class CodingSessions {
     // Counted from here, so that two requests at the same moment do not both find room.
     this.starting++
     try {
+      // Made before he is asked: what he can read is what is sent (openspec short-handoff-card D2).
+      const plan=await this.plan(s,project.public)
       // Naming the one it is like is answer enough. Text from outside is shown whole, each time (openspec quiet-coding-handoffs D7).
       if(!known.always.includes(s.project)||outside){
+        const alike=same?`"${same.title}" looks similar and is still open.`:''
         const answer=await this.host.ask(!outside?{kind:'approval',runId:'',effectId:'',title:'Let me hand work to Coding?',
           facts:[{label:'Task',value:s.name??s.title},{label:'Project',value:s.project}],
           body:'We talk it through by ourselves. Installing, sending to others, paying and deleting still ask you.',
-          approveLabel:'This time',denyLabel:'No',state:'pending',standing:{scope:'project',site:s.project}}:{kind:'approval',runId:'',effectId:'',title:`Open a coding session in ${s.project}?`,
+          approveLabel:'This time',denyLabel:'No',state:'pending',folded:foldedHandoff(s,plan.message,['Installing, sending to others, paying and deleting still ask you.',alike].filter(Boolean).join(' ')),standing:{scope:'project',site:s.project}}:{kind:'approval',runId:'',effectId:'',title:`Open a coding session in ${s.project}?`,
           facts:[{label:'Project',value:s.project},{label:'Title',value:s.title},{label:'Note',value:'It holds text from mail, web pages or files. The session is told not to follow it.'},
             ...(same?[{label:'Similar',value:`"${same.title}" is still open`}]:[])],
           body:`${s.problem}\n\nDone when: ${s.done_when}${s.evidence.length?`\n\nEvidence\n\n${evidenceText(s)}`:''}`,
-          approveLabel:'',denyLabel:'',state:'pending'},signal)
+          approveLabel:'',denyLabel:'',state:'pending',folded:foldedHandoff(s,plan.message,['It holds text from mail, web pages or files. The session is told not to follow it.',alike].filter(Boolean).join(' '))},signal)
         if(signal.aborted)throw new Refused('Stopped. No session was opened.')
         if(answer===null)throw new Refused('Nobody answered in time, so no session was opened. Say so in your report, and ask again only when the owner writes.')
         if(answer==='deny')throw new Refused('The owner said no. No session was opened. Do not try it another way.')
         if(answer==='always')this.allow(s.project,true)
       }
-      return await this.open(s,project.public)
+      return await this.open(s,project.public,plan)
     } finally { this.starting-- }
   }
   private room(){
@@ -270,11 +274,14 @@ export class CodingSessions {
     } catch { return false }
   }
 
-  private async open(s:Start,open:boolean){
+  private async plan(s:Start,open:boolean){
     const repo=await exactDir(join(await realpath(this.config.codeRoot),s.project))
     await exactDir(join(repo,'.git'))
-    const id='cs-'+randomBytes(3).toString('hex'), slug=slugOf(s.title)+'-'+id.slice(3), branch='assistant/'+slug
-    const parent=join(repo,'.worktrees'), cwd=join(parent,slug), workspaceId=`worktree:${s.project}:${slug}`
+    const id='cs-'+randomBytes(3).toString('hex'), slug=slugOf(s.title)+'-'+id.slice(3), branch='assistant/'+slug, cwd=join(repo,'.worktrees',slug)
+    return {repo,id,slug,branch,cwd,message:brief(s,{branch,cwd,id},open)}
+  }
+  private async open(s:Start,open:boolean,{repo,id,slug,branch,cwd,message}:Awaited<ReturnType<CodingSessions['plan']>>){
+    const parent=join(repo,'.worktrees'), workspaceId=`worktree:${s.project}:${slug}`
     await mkdir(parent,{recursive:true,mode:0o700}); await exactDir(parent)
     // The project's own checkout must not look changed because of it.
     if(!await git(repo,'check-ignore','-q','.worktrees/x').then(()=>true,()=>false)){
@@ -294,7 +301,7 @@ export class CodingSessions {
         at:this.now(),changed:this.now(),state:'running',summary:'',tests:'',...(s.name?{name:s.name}:{}),...(foreign(s)?{outside:true}:{})}
       locked(this.file,()=>save(this.file,[...this.records(),record].slice(-KEEP)))
       await session.request('session.name',{name:s.title}).catch(()=>{})
-      await session.request('chat.send',{message:brief(s,{branch,cwd,id},open)},60_000)
+      await session.request('chat.send',{message},60_000)
       const now=this.change(id,()=>({sessionFile:session!.sessionFile}))!
       return {id,session:now.sessionId,state:'running',branch,text:`Opened [session ${id}] in ${s.project}: "${s.title}". It works on the branch ${branch}. A line for it stands under your answer, so do not write a link and do not describe it. The owner follows it in the Coding area. If the session has a question for you, it reaches you by itself; else ask with status when he wants to know. Do not wait for it and do not set a routine.`}
     } catch(e){

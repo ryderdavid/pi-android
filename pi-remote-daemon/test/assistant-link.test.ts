@@ -130,6 +130,38 @@ test('where the owner is, his phone says, while it shows the conversation',async
   assert.equal((await s.view()).waiting.length,0,'it is no card')
 })
 
+test('a card he made is drawn by the phone that shows his chat, and only once',async()=>{
+  const {AWAY,drawn,readSurface}=await import('../src/element-draw.ts')
+  const {AssistantLink}=await import('../src/assistant-link.ts')
+  const asked:any[]=[], open={value:true}
+  const link=Object.assign(Object.create(AssistantLink.prototype),{drawings:new Map(),o:{out:{ask:(f:object)=>{ asked.push(f); return open.value }}}}) as InstanceType<typeof AssistantLink>
+  const surface={surfaceId:'element-a-1',components:[{id:'root'}]}, picture={look:'narrow',type:'image/jpeg',base64:'/9j/AAAA',width:10,height:10}
+  const value=drawn.parse({pictures:[picture],faults:[]}), never=new AbortController().signal
+  const first=link.draw({surface},never)
+  assert.deepEqual([asked[0].kind,asked[0].surface],['draw',surface])
+  assert.deepEqual([link.drew(asked[0].id,value),link.drew(asked[0].id,value)],[true,false])
+  assert.deepEqual(await first,value)
+  open.value=false
+  assert.deepEqual(await link.draw({surface},never),AWAY,'no phone shows his chat')
+  open.value=true
+  const stop=new AbortController(), stopped=link.draw({surface},stop.signal); stop.abort()
+  assert.equal((await stopped as any).error,'stopped')
+  assert.equal((await link.draw({surface:{surfaceId:'x'}},never) as any).error,'bad_card')
+  assert.equal(readSurface({surface:{...surface,dataModel:'x'.repeat(170*1024)}}).success,false)
+  // Not a picture, or not one of the looks.
+  for(const bad of [{...picture,base64:'PHN2Zz4='},{...picture,look:'secret'},{...picture,type:'image/svg+xml'}])assert.equal(drawn.safeParse({pictures:[bad],faults:[]}).success,false)
+})
+
+test('the package asks for a picture over the event bus',async()=>{
+  const {registerDrawing}=await import('../src/element-draw.ts')
+  const {EventEmitter}=await import('node:events'), events=new EventEmitter(), calls:any[]=[]
+  registerDrawing({events},async(name,args)=>{ calls.push([name,args]); if((args as any).surface==='broken')throw Error('no'); return {pictures:[],faults:[]} })
+  const ask=(requestId:string,surface:unknown)=>new Promise<any>(done=>{ events.once('element:drawn',done); const q={requestId,surface,claimed:false}; events.emit('element:draw',q); assert.equal(q.claimed,true) })
+  assert.deepEqual(await ask('1',{a:1}),{requestId:'1',value:{pictures:[],faults:[]}})
+  assert.deepEqual(calls[0],['phone.draw',{surface:{a:1}}])
+  assert.equal((await ask('2','broken')).value.error,'failed')
+})
+
 test('his screen shows the conversation, and no coding chat hears of him',async t=>{
   const s=await screen(t)
   await s.send('Hello')

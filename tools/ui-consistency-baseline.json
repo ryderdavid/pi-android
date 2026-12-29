@@ -22,7 +22,7 @@
   "spacing": 9
  },
  "app/src/main/kotlin/app/pi/studio/agent/AgentMessages.kt": {
-  "spacing": 18
+  "spacing": 17
  },
  "app/src/main/kotlin/app/pi/studio/agent/AgentModelParts.kt": {
   "spacing": 3

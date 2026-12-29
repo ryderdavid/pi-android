@@ -125,6 +125,23 @@ One line for each element, at most 30 and 2 KB; the rest through `list` and `gui
 
 The plan stays here. The contract (blocks, properties, cases) is `protocol/src/test/resources/elements/`; the package has a copy and compares its hash. Step 1 does not wait for step 2.
 
+### D13. The contract of step 2 with the package
+All optional on both sides: without the other half, the app shows no version line and the tool gives no picture.
+
+Agent functions the package answers (`a2ui:call`), each at most 4 KB in:
+
+| Name | Arguments | What it does |
+|---|---|---|
+| `elementAbout` | `{name}` | reads |
+| `elementUse` | `{name, version, base}` | makes `version` current, if `base` still is; otherwise refuses |
+| `elementStyle` | `{name, act: change, remove or undo, id?, line?, rev}` | changes the owner's lines, if `rev` is still the present state |
+
+Each answers with the present state: `{name, title, purpose, current, versions: [{version, from, at, words?, why?}], style: {rev, undo, lines: [{id, line, words}]}}`, the newest 20 versions. A change made on the phone counts as the owner's own, and the assistant is told of it with the next message.
+
+The picture: the package emits `element:draw` `{requestId, surface, claimed: false, signal?}`, where `surface` is the `createSurface` object of a card made of the sample. The daemon's extension sets `claimed` at once and answers `element:drawn` `{requestId, value}`: `{pictures: [{look, type, base64, width, height, cut?}], faults: [{look, what, where}]}` or `{error, message}`. No answer takes longer than 45 seconds. `look` is `narrow`, `other` (the other brightness), `large` or `wide`.
+
+The version line stands under a card if the one before it of the same element in the loaded conversation was made with another version. Undo goes to the version that one had.
+
 ## Component inventory (step 2)
 
 | Element | Existing part |

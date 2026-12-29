@@ -26,6 +26,7 @@ import { registerGuard } from './coding-guard.ts'
 import { registerCrew, registerReport } from './crew-tools.ts'
 import { registerWriter } from './crew-writer.ts'
 import { studioCall } from './studio-call.ts'
+import { registerDrawing } from './element-draw.ts'
 import { registerOpenNote, registerSelfUpdate } from './self-tools.ts'
 
 // Set by the daemon from its private config; never from a client.
@@ -137,6 +138,7 @@ export default function idea(pi) {
     registerWriter(pi)
     registerCodingSessions(pi, studioCall(pi))
     registerSelfUpdate(pi, studioCall(pi))
+    registerDrawing(pi, studioCall(pi))
     // openspec add-feed D3: pi-feed looks by itself, with the same read-only search. Never mail.
     pi.events.on('feed:sources', ({ reply }) => {
       for (const source of ['notes', 'calendar', ...(webSetting === 'off' ? [] : ['web'])]) reply(source, async (query, signal) => (await search({ source, query }, signal, webSetting)).items)

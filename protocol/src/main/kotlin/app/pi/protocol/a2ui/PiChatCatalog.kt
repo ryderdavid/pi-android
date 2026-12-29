@@ -116,7 +116,7 @@ object PiChatCatalog {
         Spec("Watching", 300, live = true, actions = listOf("routine.offer", "routine.change"), functions = listOf("routineLoad", "routineSet", "routineSave"), phase = 7),
         // The assistant's own cards and their blocks (openspec assistant-made-elements). Written by pi-elements; drawn only
         // inside an Element that A2uiElements accepts. The app names them with elementClient.
-        Spec("Element", 160, children = mapOf("child" to ChildKind.Single), functions = listOf("elementClient"), phase = 8),
+        Spec("Element", 160, children = mapOf("child" to ChildKind.Single), functions = listOf("elementClient", "elementAbout", "elementUse", "elementStyle"), phase = 8),
         Spec("Words", 40, phase = 8),
         Spec("Moment", 40, phase = 8),
         Spec("Box", 48, children = mapOf("child" to ChildKind.Single), phase = 8),

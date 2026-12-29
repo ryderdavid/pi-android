@@ -280,4 +280,11 @@ class AgentRulesTest {
             assertNull(other, StudioPlaces.parse(other))
         assertFalse(StudioPlaces.follow("https://example.org"))
     }
+
+    /** openspec short-handoff-card: a line says who gets it when a specialist's card can be pressed. */
+    @Test fun aCardThatSendsSomethingIsToldFromOneThatOnlyShows() {
+        assertTrue(AgentRules.asksToPress("Two fit.\n\n```a2ui\n{\"action\":{\"event\":{\"name\":\"element.ProductPicks.pick\"}}}\n```"))
+        assertTrue(AgentRules.asksToPress("```pi-ui\n{\"type\": \"choice\"}\n```"))
+        assertFalse(AgentRules.asksToPress("```pi-ui\n{\"type\":\"chart\"}\n```")); assertFalse(AgentRules.asksToPress("The \"event\": is on Friday."))
+    }
 }

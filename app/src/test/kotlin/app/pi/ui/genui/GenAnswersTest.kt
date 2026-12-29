@@ -32,4 +32,15 @@ class GenAnswersTest {
     @Test fun aQuestionAskedAgainIsOpenAgain() {
         assertEquals(emptyMap<GenBlock.Choice, String>(), answeredChoices(sequenceOf(agent(fence("Push?")), owner("No"), agent(fence("Push?")))))
     }
+
+    @Test fun aCardWithOtherOptionsShowsWhatWasPicked() {
+        val drinks = GenBlock.Choice("Drink?", true, listOf(option("Tea"), option("Tea, iced"), option("Coffee")))
+        val body = "```pi-ui\n{\"type\":\"choice\",\"title\":\"Drink?\",\"multi\":true,\"options\":[{\"label\":\"Tea\"},{\"label\":\"Tea, iced\"},{\"label\":\"Coffee\"}]}\n```"
+        assertEquals(mapOf(drinks to "Tea, Coffee"), answeredChoices(sequenceOf(agent(body), owner("Tea, Coffee"), owner("thanks"))))
+        assertEquals(setOf(0, 2), drinks.pickedIn("Tea, Coffee"))
+        assertEquals(setOf(1), drinks.pickedIn("Tea, iced"))
+        assertEquals(setOf(0, 1, 2), drinks.pickedIn("Tea, Tea, iced, Coffee"))
+        assertEquals(emptySet<Int>(), drinks.pickedIn("Teapot please"))
+        assertEquals(emptySet<Int>(), drinks.copy(multi = false).pickedIn("Tea, Coffee"))
+    }
 }

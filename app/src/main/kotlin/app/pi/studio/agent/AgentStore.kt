@@ -164,6 +164,7 @@ internal object AgentStore {
                 view = view?.copy(activity = (frame["activity"] as? JsonPrimitive)?.contentOrNull)
             }
             "location" -> locate((frame["id"] as? JsonPrimitive)?.contentOrNull ?: return, (frame["precise"] as? JsonPrimitive)?.contentOrNull == "true")
+            "draw" -> draw((frame["id"] as? JsonPrimitive)?.contentOrNull ?: return, frame["surface"] as? JsonObject ?: return)
         }
     }
 
@@ -176,6 +177,20 @@ internal object AgentStore {
         scope.launch {
             val place = try { where(context, precise) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             attempt("location") { link.agentLocation(id, place, to) }
+        }
+    }
+    /** Draws a card out of sight. Set by his screen while it is there (openspec assistant-made-elements D9). */
+    internal var drawing: (suspend (JsonObject) -> JsonObject)? = null
+
+    private fun draw(id: String, surface: JsonObject) {
+        val draws = drawing ?: return
+        val link = api ?: return
+        val to = whom
+        scope.launch {
+            val value = try { draws(surface) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+                JsonObject(mapOf("error" to JsonPrimitive("not_drawn"), "message" to JsonPrimitive("The app could not draw it: ${e.message.orEmpty().take(200)}")))
+            }
+            attempt("drawn") { link.agentDrawn(id, value, to) }
         }
     }
     internal var where: suspend (Context, Boolean) -> JsonObject = DeviceLocationProvider::getLocation

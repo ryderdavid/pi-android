@@ -86,6 +86,19 @@ export class Team {
       this.put(m,next)
     })
   }
+  /** What the assistant changed after the owner's yes (openspec amend-crew-instructions D2). [back]: it is taken back. */
+  amend(id:string,from:string|null,to:string|null,back=false){
+    this.change(()=>{
+      const m=this.find(id), file=this.path(id+'.md')
+      if(to===null||readPrivateText(file)!==from)throw new TeamMoved('It was changed meanwhile.')
+      const all=this.versions(id)
+      if(!back)save(this.path('versions',id+'.json'),[...all,{at:Date.now(),...this.words(m)}].slice(-KEPT))
+      else if(all.at(-1)?.text===to.trim())save(this.path('versions',id+'.json'),all.slice(0,-1))
+      writePrivateText(file,to)
+    })
+  }
+  /** Why [text] cannot be the words of [id], or null. */
+  unfit(id:string,text:string){ try { this.checked({...this.words(this.find(id)),text}); return null } catch(e){ return (e as Error).message } }
   undo(id:string){
     this.change(()=>{
       const m=this.find(id), all=this.versions(id), last=all.at(-1)
@@ -130,7 +143,7 @@ export class Team {
     })
   }
   /** What an earlier one with this id has left. */
-  private left(id:string){ return [id+'.md',id,join('versions',id+'.json')].filter(f=>existsSync(this.path(f))) }
+  private left(id:string){ return [id+'.md',id+'.cards.md',id,join('versions',id+'.json')].filter(f=>existsSync(this.path(f))) }
   private aside(id:string){
     const to=this.path('removed',`${id}-${Date.now()}`); mkdirSync(to,{recursive:true,mode:0o700})
     for(const f of this.left(id))renameSync(this.path(f),join(to,f.split('/').at(-1)!))
