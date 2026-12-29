@@ -14,12 +14,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
@@ -44,20 +42,24 @@ import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.protocol.PiResponses
 import app.pi.ui.components.PiCard
+import app.pi.ui.components.PiCheckDisc
 import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
-import app.pi.ui.components.PiProviderIcons
+import app.pi.ui.components.PiListWithSearch
+import app.pi.ui.components.PiModelMark
+import app.pi.ui.components.PiModelMarkSize
 import app.pi.ui.components.PiSheet
 import app.pi.ui.components.PiSheetChromeMetrics
 import app.pi.ui.components.PiSpinner
 import app.pi.ui.components.PiType
-import app.pi.ui.components.piClickable
 import app.pi.ui.components.piInteractiveSurface
 import app.pi.ui.components.piSurface
+import app.pi.ui.models.ModelMakers
 import app.pi.ui.models.ModelNames
+import app.pi.ui.models.PinnedModelTiles
 import app.pi.ui.models.PinnedModelsStore
 import app.pi.ui.models.modelPinKey
 import app.pi.ui.models.resolvePinnedModels
@@ -107,10 +109,13 @@ fun ModelPickerSheet(
         if (query.isNotEmpty()) emptyList()
         else resolvePinnedModels(pinnedKeys, shown) { modelPinKey(it.provider, it.id) }
     }
-    PiSheet(onDismiss = onDismiss) {
+    // Full height: the sheet must not jump while the tiles fold away and results change.
+    val list = rememberLazyListState()
+    PiSheet(onDismiss = onDismiss, fullHeight = true) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .weight(1f)
                 .padding(horizontal = PiSpacing.pageHorizontal),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -164,173 +169,73 @@ fun ModelPickerSheet(
                 )
             }
 
-            // 现代圆角搜索框（替换 M3 OutlinedTextField）
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(42.dp)
-                    .piSurface(
-                        depth = PiDepth.Flat,
-                        shape = RoundedCornerShape(10.dp),
-                        containerColor = PiSheetChromeMetrics.sheetCardBg,
-                        borderColor = if (filter.isNotEmpty()) palette.border else palette.borderMuted.copy(alpha = 0.55f),
-                        borderWidth = if (filter.isNotEmpty()) 1.dp else 0.5.dp,
-                    )
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PiIcon(
-                    icon = PiIcons.Search,
-                    size = PiIconSize.Control,
-                    tint = palette.muted,
-                    contentDescription = null,
-                )
-                BasicTextField(
-                    value = filter,
-                    onValueChange = { filter = it },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    textStyle = PiTheme.text.prose.copy(color = palette.text),
-                    cursorBrush = SolidColor(palette.accent),
-                    decorationBox = { inner ->
-                        Box {
-                            if (filter.isEmpty()) {
-                                Text(
-                                    tr("按供应商或模型名筛选…", "Filter by provider or model…"),
-                                    style = PiTheme.text.prose,
-                                    color = palette.muted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            inner()
-                        }
-                    },
-                )
-                if (filter.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .size(22.dp)
-                            .piInteractiveSurface(
-                                depth = PiDepth.Flat,
-                                shape = CircleShape,
-                                containerColor = PiSheetChromeMetrics.sheetControlBg,
-                                borderWidth = 0.dp,
-                                role = Role.Button,
-                                pressedScale = PiMotion.pressScaleStrong,
-                                haptic = PiHaptic.Tick,
-                                onClick = { filter = "" },
-                            
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        PiIcon(
-                            icon = PiIcons.Close,
-                            size = PiIconSize.Inline,
-                            tint = palette.muted,
-                            contentDescription = tr("清空", "Clear"),
-                        )
-                    }
-                }
-            }
-
-            if (shown.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .piSurface(
-                            depth = PiDepth.Card,
-                            shape = RoundedCornerShape(12.dp),
-                            containerColor = PiSheetChromeMetrics.sheetCardBg,
-                            borderColor = palette.borderMuted.copy(alpha = 0.55f),
-                        )
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        if (busy) {
-                            tr("正在读取模型列表…", "Loading models…")
-                        } else if (query.isNotEmpty()) {
-                            tr("没有匹配「$filter」的可用模型。", "No models matching \"$filter\".")
-                        } else {
-                            tr(
-                                "还没有可用模型。先登录订阅账号或配置 API Key，连接后立即生效，无需重启引擎。",
-                                "No available models yet. Sign in to a subscription or configure an API key — changes take effect immediately.",
-                            )
-                        },
-                        style = PiTheme.text.prose,
-                        color = palette.muted,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (onManageProviders != null) {
-                            SheetActionPill(
-                                text = tr("连接供应商与订阅", "Connect Providers"),
-                                primary = true,
-                                onClick = {
-                                    onDismiss()
-                                    onManageProviders()
-                                },
-                            )
-                        }
-                        SheetActionPill(text = tr("刷新列表", "Refresh"), primary = false, onClick = onRefresh)
-                    }
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+            // One list: the tiles scroll away, search stays, and it keeps the keyboard when nothing matches.
+            PiListWithSearch(
+                state = list,
+                query = filter,
+                onQuery = { filter = it },
+                placeholder = tr("按供应商或模型名筛选…", "Filter by provider or model…"),
+                gap = PiSpacing.gutter,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                hasAbove = pinnedModels.isNotEmpty(),
+                above = {
                     if (pinnedModels.isNotEmpty()) {
-                        item(key = "hdr:pinned", contentType = "provider_hdr") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 4.dp, bottom = 2.dp, start = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                PiIcon(
-                                    icon = PiIcons.Pin,
-                                    size = PiIconSize.Inline,
-                                    tint = palette.accent,
-                                    contentDescription = null,
-                                )
-                                Text(
-                                    tr("已置顶", "Pinned"),
-                                    style = PiTheme.text.meta.copy(fontWeight = FontWeight.SemiBold),
-                                    color = palette.accent,
-                                )
-                                Text(
-                                    "${pinnedModels.size}",
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(PiSheetChromeMetrics.sheetControlBg)
-                                        .border(0.5.dp, palette.borderMuted.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
-                                        .padding(horizontal = 6.dp, vertical = 1.dp),
-                                    style = PiTheme.text.monoSmall,
-                                    color = palette.dim,
-                                )
-                            }
-                        }
-                        items(
-                            pinnedModels.size,
-                            key = { idx -> "pinned:${modelPinKey(pinnedModels[idx].provider, pinnedModels[idx].id)}" },
-                            contentType = { "model_row" },
-                        ) { idx ->
-                            val model = pinnedModels[idx]
-                            ModelRow(
-                                model = model,
-                                name = shortNames[model] ?: model.name,
-                                selected = model.id == current?.id && model.provider == current.provider,
-                                pinned = true,
-                                onTogglePin = { PinnedModelsStore.toggle(context, model.provider, model.id) },
-                                onClick = { onPick(model, persistAsDefault) },
+                        item(key = "pinned", contentType = "pinned") {
+                            PinnedModelTiles(
+                                models = pinnedModels,
+                                nameOf = { shortNames[it] ?: it.name },
+                                inUse = { it.id == current?.id && it.provider == current.provider },
+                                onPick = { onPick(it, persistAsDefault) },
+                                onUnpin = { PinnedModelsStore.unpin(context, it.provider, it.id) },
                             )
                         }
                     }
+                },
+            ) {
+                if (shown.isEmpty()) {
+                    item(key = "none", contentType = "none") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .piSurface(
+                                    depth = PiDepth.Card,
+                                    shape = RoundedCornerShape(12.dp),
+                                    containerColor = PiSheetChromeMetrics.sheetCardBg,
+                                    borderColor = palette.borderMuted.copy(alpha = 0.55f),
+                                )
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                if (busy) {
+                                    tr("正在读取模型列表…", "Loading models…")
+                                } else if (query.isNotEmpty()) {
+                                    tr("没有匹配「$filter」的可用模型。", "No models matching \"$filter\".")
+                                } else {
+                                    tr(
+                                        "还没有可用模型。先登录订阅账号或配置 API Key，连接后立即生效，无需重启引擎。",
+                                        "No available models yet. Sign in to a subscription or configure an API key — changes take effect immediately.",
+                                    )
+                                },
+                                style = PiTheme.text.prose,
+                                color = palette.muted,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (onManageProviders != null) {
+                                    SheetActionPill(
+                                        text = tr("连接供应商与订阅", "Connect Providers"),
+                                        primary = true,
+                                        onClick = {
+                                            onDismiss()
+                                            onManageProviders()
+                                        },
+                                    )
+                                }
+                                SheetActionPill(text = tr("刷新列表", "Refresh"), primary = false, onClick = onRefresh)
+                            }
+                        }
+                    }
+                } else {
                     val groups = shown.groupBy { it.provider.orEmpty() }
                     groups.forEach { (provider, inGroup) ->
                         if (groups.size > 1 || pinnedModels.isNotEmpty()) {
@@ -440,13 +345,14 @@ private fun ModelRow(
 ) {
     val palette = PiTheme.palette
     val baseBg = PiSheetChromeMetrics.sheetCardBg
+    val surface = if (selected) lerp(baseBg, palette.accent, 0.055f) else baseBg
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .piInteractiveSurface(
                 depth = if (selected) PiDepth.Raised else PiDepth.Card,
                 shape = RoundedCornerShape(11.dp),
-                containerColor = if (selected) lerp(baseBg, palette.accent, 0.055f) else baseBg,
+                containerColor = surface,
                 borderColor = if (selected) palette.accent.copy(alpha = 0.45f) else palette.borderMuted.copy(alpha = 0.55f),
                 borderWidth = if (selected) 1.dp else 0.5.dp,
                 role = Role.Button,
@@ -459,10 +365,10 @@ private fun ModelRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-            PiIcon(
-                icon = PiProviderIcons.of(model.provider),
-                size = PiIconSize.Row,
-                tint = palette.text,
+            val mark = remember(model) { ModelMakers.of(model.provider, model.id, model.name) }
+            PiModelMark(
+                mark.maker, mark.service, surface, PiModelMarkSize.Row,
+                Modifier.padding(end = PiSpacing.inline),
                 contentDescription = model.provider,
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -499,20 +405,7 @@ private fun ModelRow(
                 }
             }
             if (selected) {
-                Box(
-                    modifier = Modifier
-                        .size(22.dp)
-                        .clip(CircleShape)
-                        .background(palette.accent),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PiIcon(
-                        icon = PiIcons.Check,
-                        size = PiIconSize.Inline,
-                        tint = palette.contrastOn(palette.accent),
-                        contentDescription = null,
-                    )
-                }
+                PiCheckDisc()
             }
             Box(
                 modifier = Modifier

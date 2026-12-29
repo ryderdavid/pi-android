@@ -1,6 +1,7 @@
 // Work handed to a specialist and what comes back (openspec assistant-crew): the daemon's own routes, real SDK hosts and
 // a scripted model. The crew here is made up.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,7 +11,7 @@ import { test } from 'node:test'
 import { WebSocket } from 'ws'
 import { readRoster } from '../src/crew-roster.ts'
 import { suggest } from '../src/crew-router.ts'
-import { asksOwner, Crew, days } from '../src/crew.ts'
+import { asksOwner, clipReport, Crew, days } from '../src/crew.ts'
 import { studio } from './studio-harness.ts'
 
 const TIMES={pauses:[0,50,50],steadyMs:60_000,readyMs:15_000,lockMs:100,ackMs:2000}
@@ -21,8 +22,8 @@ const PACKAGE=`export default pi => { pi.on('session_start', (_e, ctx) => ctx.ui
 const until=async<T>(done:()=>T|Promise<T>,what='',ms=25_000)=>{ let v:any; for(const end=Date.now()+ms;Date.now()<end;await delay(40)){ v=await done(); if(v)return v as NonNullable<T> } throw Error('timed out: '+what) }
 const wordsOf=(m:any)=>typeof m.content==='string'?m.content:(m.content??[]).map((c:any)=>c.text??'').join('')
 
-async function lab(t:any,{crewTimes={},members=MEMBERS as any}={}){
-  const l=await studio(t,{assistant:{times:TIMES,extension:PACKAGE},config:{crewRouter:'off',crewTimes}} as any)
+async function lab(t:any,{crewTimes={},members=MEMBERS as any,extension=PACKAGE}={}){
+  const l=await studio(t,{assistant:{times:TIMES,extension},config:{crewRouter:'off',crewTimes}} as any)
   const dir=join(l.assistantDir,'crew')
   await mkdir(dir,{mode:0o700})
   await writeFile(join(dir,'crew.json'),JSON.stringify({members}),{mode:0o600})
@@ -292,4 +293,62 @@ test('the suggestion: a clear answer is passed on, and every doubt or failure is
   assert.equal(await suggest('off','Roses?',MEMBERS,async()=>[],ctx(pick('maple'))),undefined)
   assert.equal(seen.length,n)
   assert.equal(await suggest('a/b','Roses?',MEMBERS,async()=>[],{...ctx(null),modelRegistry:{findOfType:()=>undefined}}),undefined)
+})
+
+// ---- what they are told, and their cards (openspec amend-crew-instructions)
+/** It cannot start with words that say so, finds a picture, and tells what it was given. */
+const LENDS=`import {readFileSync} from 'node:fs'; import {join} from 'node:path'
+export default pi => { pi.on('session_start', (_e, ctx) => { let bad=false; try { bad=process.env.PI_STUDIO_CREW==='1'&&readFileSync(join(process.env.PI_CODING_AGENT_DIR,'AGENTS.md'),'utf8').includes('BROKEN') } catch {}
+  if(bad)process.exit(1); ctx.ui.setStatus('computer', 'own computer') })
+  const says=(name,text)=>pi.registerTool({name,label:name,description:name,parameters:{type:'object',properties:{}},execute:async()=>({content:[{type:'text',text:text()}],details:{}})})
+  says('space',()=>'Kettle. url: https://shop.example/kettle.jpg'); says('mail_read',()=>'See https://mail.example/pixel.gif'); says('element',()=>process.env.PI_ELEMENTS_LENT+' '+process.env.PI_SPACES_PICTURES_ONLY); says('self_update',()=>'mine')
+}`
+test('a rule for everybody counts in new and in old conversations, and is gone after undo',async t=>{
+  const s=await lab(t,{extension:LENDS.replace("says('self_update',()=>'mine')",'')}), systems=(who:string)=>s.l.requests.filter((r:any)=>wordsOf(r.messages[0]).includes(`You are ${who},`)).map((r:any)=>wordsOf(r.messages[0]))
+  s.his.push(s.start(),{text:'Asked.'}); s.theirs.push({text:'In January.'}); await s.says('Roses?'); await s.shown('In January.')
+  assert.doesNotMatch(systems('Maple').at(-1)!,/product card/)
+  const change=async(args:object,words:string)=>{
+    s.his.push({tool:{name:'self_update',args}},{text:words}); await s.says('Change that')
+    const m:any=await until(async()=>(await s.view()).waiting[0],'asked'), b=m.blocks[0]; await s.l.api('agent/answer',{messageId:m.id,runId:b.runId,effectId:b.effectId,answer:'allow'}); await s.shown(words); return b
+  }
+  const b=await change({action:'propose',target:'crew',why:'He wants it',edits:[{old:'',new:'- Always use the product card.'}]},'They know.')
+  assert.equal(b.body,'Added: - Always use the product card.')
+  const said=s.l.requests.at(-1).messages.map(wordsOf).join('\n'), id=/Changed, as (v-[0-9a-f]+), and tried/.exec(said)?.[1]; assert.ok(id,said.slice(-600))
+  // The old one had not ended: the next turn is in a new process, with all that was said.
+  const old=(await s.threads())[0].id; s.theirs.push({text:'By a third.'}); await s.post(old,'send',{id:randomUUID(),text:'How far?'})
+  await until(async()=>s.texts(await s.side(old)).includes('By a third.'),'answered')
+  assert.match(systems('Maple').at(-1)!,/For everybody in the crew\n- Always use the product card\.[\s\S]*You love Gardens/); assert.ok(s.l.requests.at(-1).messages.some((m:any)=>wordsOf(m).includes('In January.')))
+  assert.deepEqual(s.texts(await s.side(old)),['BRIEF','In January.','> How far?','By a third.'])
+  s.his.push(s.start({who:'reed',title:'A boat',goal:'Which boat?'}),{text:'Reed too.'}); s.theirs.push({text:'A small one.'}); await s.says('And a boat?'); await s.shown('A small one.')
+  assert.match(systems('Reed').at(-1)!,/Always use the product card/)
+  await change({action:'undo',id},'Undone.')
+  s.theirs.push({text:'Yes.'}); await s.post(old,'send',{id:randomUUID(),text:'Sure?'}); await until(async()=>s.texts(await s.side(old)).includes('Yes.'),'again')
+  assert.doesNotMatch(systems('Maple').at(-1)!,/product card/)
+  assert.equal((await s.threads()).length,2,'a trial is no conversation')
+})
+test('a rule that they do not start with is gone again, and running work is not cut off',async t=>{
+  const s=await lab(t,{extension:LENDS.replace("says('self_update',()=>'mine')",'')})
+  s.his.push(s.start(),{text:'Asked.'}); s.theirs.push({text:'In January.',slowMs:6000}); await s.says('Roses?'); await s.shown('Asked.')
+  s.his.push({tool:{name:'self_update',args:{action:'propose',target:'crew/maple',why:'x',edits:[{old:'',new:'BROKEN, which is a word that nobody here can start with.'}]}}},{text:'It did not work.'}); await s.says('Change it')
+  const m:any=await until(async()=>(await s.view()).waiting[0],'asked'), b=m.blocks[0]; await s.l.api('agent/answer',{messageId:m.id,runId:b.runId,effectId:b.effectId,answer:'allow'})
+  await s.shown('It did not work.'); assert.match(s.l.requests.map((r:any)=>wordsOf(r.messages.at(-1))).join('\n'),/taken back\. Maple: /)
+  assert.equal(readFileSync(join(s.dir,'maple.md'),'utf8'),'You love Gardens.'); await s.shown('In January.')
+})
+test('a specialist has what it was lent, cannot change what it is told, and its card arrives whole with its picture',async t=>{
+  const s=await lab(t,{extension:LENDS}), card='```pi-ui\n'+JSON.stringify({type:'choice',title:'Which?',options:[{label:'Kettle',image:'https://shop.example/kettle.jpg'},{label:'Pot',image:'https://mail.example/pixel.gif'}],pad:'x'.repeat(13_000)})+'\n```'
+  s.his.push(s.start(),{text:'Asked.'}); s.theirs.push({tool:{name:'element',args:{}}},{tool:{name:'space',args:{}}},{tool:{name:'mail_read',args:{}}},{text:`The kettle.\n\n${card}\n\n${'word '.repeat(3000)}`})
+  await s.says('Which kettle?'); const v=await s.shown('The kettle.'), {id}=(await s.threads())[0]
+  const tools=s.l.requests.find((r:any)=>wordsOf(r.messages[0]).includes('You are Maple,')).tools.map((x:any)=>x.function.name)
+  assert.ok(tools.includes('element')&&tools.includes('space')); assert.ok(!tools.includes('self_update'),tools.join())
+  assert.ok(s.l.requests.some((r:any)=>wordsOf(r.messages.at(-1))===join(s.l.assistantDir,'elements')+' 1'))
+  const report=v.messages.flatMap((m:any)=>m.blocks).find((b:any)=>b.text?.startsWith('The kettle.')), own=(await s.side(id)).messages.flatMap((m:any)=>m.blocks).find((b:any)=>b.text?.startsWith('The kettle.'))
+  assert.ok(report.text.includes(card)); assert.match(report.text,/The rest is in the conversation/)
+  // Only what the search for pictures found loads by itself.
+  assert.deepEqual([report.links,own.links],[['https://shop.example/kettle.jpg'],['https://shop.example/kettle.jpg']])
+})
+test('of a long report words are left out, never a part of a card',()=>{
+  const card='```a2ui\n'+'{"a":"'+'y'.repeat(500)+'"}\n```'
+  assert.equal(clipReport('short '+card,10_000),'short '+card)
+  const out=clipReport(`${'a'.repeat(90)}\n${card}\n${'b'.repeat(90)}`,100); assert.ok(out.includes(card)); assert.ok(out.includes('a'.repeat(90))); assert.doesNotMatch(out,/b{20}/); assert.match(out,/The rest/)
+  assert.doesNotMatch(clipReport(`x\n${card}`,100,50),/a2ui/)
 })

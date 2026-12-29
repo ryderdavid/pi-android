@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -238,14 +239,19 @@ internal class PiGuestImageTransformer(
     }
 }
 
+/** Text that somebody else sent, shown before the owner has decided: a picture in it is not fetched, or its sender would learn that it was read. */
+internal val LocalPiPicturesStay = staticCompositionLocalOf { false }
+
 @Composable
 internal fun rememberPiGuestImageTransformer(): PiImageLoader {
+    if (LocalPiPicturesStay.current) return PiNoOpImageLoader
     val context = LocalContext.current.applicationContext
     return remember(context) { PiGuestImageTransformer(context) }
 }
 
 @Composable
 internal fun rememberPiGuestImageTransformer(widthPx: Int): PiImageLoader {
+    if (LocalPiPicturesStay.current) return PiNoOpImageLoader
     val context = LocalContext.current.applicationContext
     val bucket = ((widthPx.coerceAtLeast(1) + 63) / 64) * 64
     return remember(context, bucket) { PiGuestImageTransformer(context, bucket) }
