@@ -405,7 +405,7 @@ fun SessionsScreen(
     val viewMode = ArchivedSessionsStore.drawerViewMode
     val recentRows = remember(activeVisibleGroups) { flattenRecentSessions(activeVisibleGroups) }
     // Another project than the filter's, chosen in the entry field for the next chat.
-    var startIn by remember { mutableStateOf<String?>(null) }
+    var startIn by remember(studio?.api?.host) { mutableStateOf<SessionGroup?>(null) }
     LaunchedEffect(chosenProject) { startIn = null }
     // Chats that need the owner (openspec chat-attention), with the drawer's own row where it has one.
     // A pinned chat shows what it needs in the Pinned card instead (openspec sessions-drawer-pinned-card D3).
@@ -657,11 +657,15 @@ fun SessionsScreen(
         if (view == SessionsView.Changes && studio != null && changes.selected == null) ChangesFilters(changes)
     }, dock = if (!entry) null else ({
             // Also where there is no chat yet, such as in Scratch.
-            val places = remember(allGroups) { (projects + allGroups).distinctBy(::projectKeyOf) }.filter { newSessionAction(it) != null }
+            val places = remember(allGroups, startIn) {
+                (projects + allGroups + listOfNotNull(startIn)).distinctBy(::projectKeyOf)
+            }.filter { newSessionAction(it) != null }
             // Without the Mac nobody knows its projects. What is written stays in the field.
-            val target = if (waiting) null else places.firstOrNull { projectKeyOf(it) == (startIn ?: chosenProject) } ?: places.firstOrNull { it.current } ?: places.firstOrNull()
+            val target = if (waiting) null else startIn ?: places.firstOrNull { projectKeyOf(it) == chosenProject }
+                ?: places.firstOrNull { it.current } ?: places.firstOrNull()
             StartBar(
-                session = session, project = target, projects = places, onProject = { startIn = projectKeyOf(it) },
+                session = session, project = target, projects = places, mac = studio?.api,
+                onProject = { startIn = it.copy(rows = emptyList()) },
                 onSend = { words, pictures, choice ->
                     val go = target?.let(::newSessionAction)
                     (go != null && session.startChatWith(words, pictures, choice, target.workspaceId, go)).also { if (it) startIn = null }

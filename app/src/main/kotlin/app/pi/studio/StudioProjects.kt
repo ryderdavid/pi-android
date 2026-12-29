@@ -19,6 +19,10 @@ internal object StudioProjects {
 
     fun of(host: String): StudioWorkspaceIndex? = known?.takeIf { it.first == host }?.second
 
+    fun update(host: String, workspaces: List<Workspace>) {
+        known = host to StudioWorkspaceIndex(workspaces)
+    }
+
     /** Reads the list again, and goes on until the Mac answers. What is known stays until then. */
     suspend fun read(host: String, ask: () -> List<Workspace>) {
         var failures = 0

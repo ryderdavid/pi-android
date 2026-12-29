@@ -194,14 +194,27 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   const repositories=async()=>(await readdir(config.codeRoot,{withFileTypes:true}))
     .filter(d=>d.isDirectory()&&!d.name.startsWith('.')).map(d=>({name:d.name,path:join(config.codeRoot,d.name)}))
   app.get('/api/v1/workspaces',async()=>{
+    const codeRoot=config.codeRoot
     const workspaces=(await repositories()).map(r=>({...r,id:'repo:'+r.name}))
     workspaces.unshift({name:'Scratch',id:SCRATCH,path:await workspace(config,SCRATCH).catch(()=>config.knowledgeRoot)})
     workspaces.push(...await preparedProjects(config))
     const former=await scratchAliases()
-    return {workspaces:workspaces.map(item=>{
+    return {codeRoot,workspaces:workspaces.map(item=>{
       const aliases=item.id===SCRATCH?former:code.aliases(item.path)
       return aliases.length?{...item,aliases}:item
     })}
+  })
+  app.post('/api/v1/workspaces',async req=>{
+    const {name,expected}=z.object({
+      name:z.string().min(1).max(250).refine(s=>s===s.trim()&&!s.startsWith('.')&&!/[\/\\:\x00-\x1f\x7f]/.test(s)&&Buffer.byteLength(s)<=255),
+      expected:z.string().min(1)
+    }).strict().parse(req.body)
+    if(expected!==config.codeRoot)throw fail(409)
+    const path=join(expected,name)
+    // A single exclusive mkdir: never adopt an existing folder or follow a leaf symlink.
+    try { await mkdir(path,{mode:0o700}) }
+    catch(e){ throw fail((e as NodeJS.ErrnoException).code==='EEXIST'?409:400) }
+    return {name,id:'repo:'+name,path}
   })
   app.get('/api/v1/workspaces/:id/files',async req=>{
     const {id}=idSchema.parse(req.params)

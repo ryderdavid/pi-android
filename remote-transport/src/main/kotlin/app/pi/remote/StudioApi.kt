@@ -234,7 +234,19 @@ class StudioApi internal constructor(
     /** `{run}`: the newest Gradle test task the session started, or null. */
     fun tests(session: String): JsonObject = execute(request("api","v1","sessions",session,"tests"))
     fun branch(workspace: String) = execute(request("api","v1","workspaces",workspace,"branch")).text("branch")
-    fun workspaces() = execute(request("api","v1","workspaces")).getValue("workspaces").jsonArray.map {
+    data class ProjectFolders(val root: String?, val entries: List<Workspace>)
+    fun projectFolders(): ProjectFolders {
+        val reply = execute(request("api","v1","workspaces"))
+        return ProjectFolders(reply["codeRoot"]?.jsonPrimitive?.content, reply.workspaceRows())
+    }
+    fun createProjectFolder(root: String, name: String): Workspace {
+        val body = buildJsonObject { put("expected", root); put("name", name) }
+            .toString().toRequestBody("application/json".toMediaType())
+        val row = execute(request("api","v1","workspaces").post(body))
+        return Workspace(row.text("id"), row.text("name"), row.text("path"))
+    }
+    fun workspaces() = projectFolders().entries
+    private fun JsonObject.workspaceRows() = getValue("workspaces").jsonArray.map {
         val row = it.jsonObject
         Workspace(row.text("id"),row.text("name"),row.text("path"),
             row["aliases"]?.jsonArray?.map { alias -> alias.jsonPrimitive.content }.orEmpty())

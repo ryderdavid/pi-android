@@ -34,6 +34,25 @@ class StudioTest {
             assertThrows(IllegalArgumentException::class.java) { StudioApi(url,"0".repeat(64)) }
         }
     }
+    @Test(timeout=60000) fun macProjectPicker() = runBlocking {
+        val fixture=ProcessBuilder("node","test/fixture.ts").directory(File("../pi-remote-daemon"))
+            .redirectError(ProcessBuilder.Redirect.INHERIT).start()
+        try {
+            val credentials=Json.parseToJsonElement(fixture.inputStream.bufferedReader().readLine()).jsonObject
+            val api=StudioApi(credentials.text("endpoint"),credentials.text("token"),StudioApi.client,true)
+            val root = requireNotNull(api.projectFolders().root)
+            val created = api.createProjectFolder(root, "New project")
+            assertEquals("repo:New project", created.id)
+            assertEquals("$root/New project", created.path)
+            assertEquals(created, api.workspaces().single { it.id == created.id })
+            assertTrue(api.workspace(created.id).listFiles("").isEmpty())
+        } finally {
+            fixture.outputStream.close()
+            if (!fixture.waitFor(5,TimeUnit.SECONDS)) fixture.destroyForcibly()
+        }
+        Unit
+    }
+
     @Test(timeout=60000) fun realHost() = runBlocking {
         val fixture=ProcessBuilder("node","test/fixture.ts").directory(File("../pi-remote-daemon"))
             .redirectError(ProcessBuilder.Redirect.INHERIT).start()
