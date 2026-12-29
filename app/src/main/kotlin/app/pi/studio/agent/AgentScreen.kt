@@ -127,6 +127,7 @@ import app.pi.ui.screens.sessionDrawerSwipe
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
+import app.pi.ui.a2ui.ElementDrawing
 import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.piWidthClass
 import com.composables.icons.lucide.LayoutGrid
@@ -210,6 +211,7 @@ private fun FeedTab(open: (String) -> (() -> Unit)?) {
 @Composable
 private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onTeam: (() -> Unit)?) {
     DisposableEffect(Unit) { AgentStore.enter(chat = true); onDispose { AgentStore.leave(chat = true) } }
+    ElementDrawing { AgentStore.drawing = it }
     val summary = AgentStore.summary; val view = AgentStore.view; val history = AgentStore.history
     val name = view?.name?.ifBlank { null } ?: summary?.name ?: AppTabs.name
     // At the start of the app the Mac is still being connected, which is worth a word only if it takes long.

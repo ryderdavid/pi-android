@@ -274,6 +274,9 @@ class A2uiSessionStore internal constructor(
     /** The spaces shown in this chat, each running at most once (openspec spaces-in-the-timeline D1). */
     internal val spaceApps: A2uiSpaceApps by lazy { A2uiSpaceApps(scope, spaces, { space, file -> A2uiSpacePictures.load(this, "space", space, file) }) { name, args -> call("space", java.util.UUID.randomUUID().toString(), name, args) } }
 
+    /** Versions of the assistant's own cards, and what the owner likes (openspec assistant-made-elements D10). */
+    internal val elements: ElementBook by lazy { ElementBook { name, args -> call("element", java.util.UUID.randomUUID().toString(), name, args) } }
+
     suspend fun call(surfaceId: String, callId: String, name: String, args: JsonObject): CallOutcome {
         val host = link() ?: return CallOutcome.Failed("disconnected")
         val body = JsonObject(

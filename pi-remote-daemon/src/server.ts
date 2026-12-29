@@ -480,7 +480,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       const name=linking(()=>bindWorker(config.agentDir,session.id,file))
       if(name)void session.request('session.name',{name}).catch(()=>{})
     }
-    session.onStudio=async(name,args,signal)=>session.workspace===ASSISTANT?(name.startsWith('self.')?himself:name.startsWith('crew.')?crew:codings)?.call(name,args,signal)??{error:'Not available.'}
+    session.onStudio=async(name,args,signal)=>session.workspace===ASSISTANT?(name==='phone.draw'?{call:(_:string,given:unknown,stop:AbortSignal)=>assistantLink.draw(given,stop)}:name.startsWith('self.')?himself:name.startsWith('crew.')?crew:codings)?.call(name,args,signal)??{error:'Not available.'}
       :name==='report_back'&&codings?codings.report(session,args):name==='message_assistant'&&codings?codings.tell(session,args):{error:'Not available in this chat.'}
     session.onOwner=()=>codings?.spoke(session)
     session.onAttention={

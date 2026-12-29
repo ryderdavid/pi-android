@@ -14,6 +14,7 @@ import { attachmentId, attachmentsRoot, findAttachment, nameFiles } from './atta
 import type { AgentRelay } from './agent-relay.ts'
 import { isCommand } from './assistant.ts'
 import type { AssistantLink } from './assistant-link.ts'
+import { drawn } from './element-draw.ts'
 import { Made } from './made.ts'
 import { RakazoError } from './rakazo.ts'
 import { PLACES, type Place, type PlaceKind } from './coding-sessions.ts'
@@ -189,6 +190,10 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   app.post('/api/v1/agent/location',guarded(async req=>{
     const {id,value}=z.object({id:key,value:z.record(z.string(),z.unknown()).refine(v=>Buffer.byteLength(JSON.stringify(v))<=16*1024).nullable()}).strict().parse(req.body)
     return {accepted:own?await own.link().located(id,value):false}
+  }))
+  app.post('/api/v1/agent/drawn',{bodyLimit:6*1024*1024},guarded(async req=>{
+    const {id,value}=z.object({id:key,value:drawn}).strict().parse(req.body)
+    return {accepted:own?own.link().drew(id,value):false}
   }))
   app.post('/api/v1/agent/seen',guarded(async req=>{
     await agent().seen(z.object({seq:z.number().min(0).max(1e12)}).strict().parse(req.body).seq); return {}

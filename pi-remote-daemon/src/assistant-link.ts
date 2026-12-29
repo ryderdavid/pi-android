@@ -16,6 +16,7 @@ import { ASSISTANT, GAVE_UP, contentText, isCommand, within, load, save, type Re
 import type { AssistantScreen } from './assistant-screen.ts'
 import type { Session } from './session.ts'
 import { QuietRun, quietRun } from './quiet-run.ts'
+import { AWAY, DRAW_MS, readSurface, type Drawn } from './element-draw.ts'
 import { BRIEF, HINT, REPORT } from './crew-roster.ts'
 import type { CrewMember, CrewThread } from './crew.ts'
 
@@ -370,6 +371,22 @@ export class AssistantLink {
     if(this.o.out.ask({kind:'location',id,precise}))return
     void this.located(id,{ok:false,error:'phone_away',message:'The owner does not have this chat open on the phone, and the phone only says where it is while he has.'}).catch(()=>{})
   }
+  private readonly drawings=new Map<string,(value:Drawn)=>void>()
+  /** A picture of a card, drawn by his app while it shows this conversation (openspec assistant-made-elements D9). */
+  draw(args:unknown,signal:AbortSignal):Promise<Drawn>{
+    const given=readSurface(args)
+    if(!given.success)return Promise.resolve({error:'bad_card',message:'This is not a card that can be drawn.'})
+    const id='draw:'+randomUUID()
+    return new Promise(done=>{
+      const end=(value:Drawn)=>{ clearTimeout(timer); signal.removeEventListener('abort',stop); if(this.drawings.delete(id))done(value) }
+      const stop=()=>end({error:'stopped',message:'Stopped.'}), timer=setTimeout(()=>end(AWAY),DRAW_MS)
+      this.drawings.set(id,end)
+      signal.addEventListener('abort',stop,{once:true})
+      if(signal.aborted)stop(); else if(!this.o.out.ask({kind:'draw',id,surface:given.data}))end(AWAY)
+    })
+  }
+  /** The first phone that answers counts. */
+  drew(id:string,value:Drawn){ const end=this.drawings.get(id); end?.(value); return !!end }
   /** The first phone that answers counts. */
   async located(id:string,value:Record<string,unknown>|null){
     if(!this.places.delete(id))return false
