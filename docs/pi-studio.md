@@ -599,3 +599,5 @@ Released 2026-12-29: build 133 (0.4.3-studio.111, tag `studio-133`) is on the Fo
 Released 2026-12-29, app only: build 136 (0.4.3-studio.114, tag `studio-136`) is on the Fold8 over build 135 with its data kept. Names are centred in the folder picker (openspec `centre-card-group-rows`), and a sent message shows once in the assistant's chat (openspec `show-sent-message-once`). To go back: build 135.
 
 Released 2026-12-29, app only: build 137 (0.4.3-studio.115, tag `studio-137`) is on the Fold8 over build 136 with its data kept. A reply in the main chat flows in letter by letter at a calm pace (openspec `calm-streaming-text`). To go back: build 136.
+
+Released 2026-12-29, app only: build 138 (0.4.3-studio.116, tag `studio-138`) is on the Fold8 over build 137 with its data kept. The calm streaming text now also covers the assistant’s chat, his team’s and the side chat. To go back: build 137.
