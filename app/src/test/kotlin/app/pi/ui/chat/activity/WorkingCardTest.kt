@@ -8,6 +8,7 @@ import app.pi.protocol.TranscriptItem
 import app.pi.protocol.UserMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,6 +36,17 @@ class WorkingCardTest {
         val busy = running(sent, tool("t1", ToolStatus.Success), tool("t2", ToolStatus.Pending)).last() as ChatRow.ActivityGroup
         assertEquals(ActiveStepKind.Shell, busy.summary.activeStepKind)
         assertEquals("the same card throughout", between.key, busy.key)
+    }
+
+    @Test fun `the step number stands apart from the command only while a tool runs`() {
+        val first = running(sent, tool("t1", ToolStatus.Pending)).last() as ChatRow.ActivityGroup
+        assertNull(activeStepSuffix(first.summary))
+        val second = running(sent, tool("t1", ToolStatus.Success), tool("t2", ToolStatus.Pending)).last() as ChatRow.ActivityGroup
+        val suffix = activeStepSuffix(second.summary)!!
+        assertTrue(suffix.contains("2"))
+        assertTrue(formatActivityHeadline(second.summary).endsWith(suffix))
+        val between = running(sent, tool("t1", ToolStatus.Success), tool("t2", ToolStatus.Success)).last() as ChatRow.ActivityGroup
+        assertNull(activeStepSuffix(between.summary))
     }
 
     @Test fun `thinking before the first tool is already that card`() {
