@@ -1,4 +1,9 @@
-## ADDED Requirements
+# mac-subfolder-navigation Specification
+
+## Purpose
+Let the owner browse within the Mac Code directory and reopen a conversation in the exact folder chosen.
+
+## Requirements
 
 ### Requirement: Explicit Mac folder navigation
 The Mac start picker SHALL share the Device Folder navigator and only select the current directory when Use Folder is pressed.
