@@ -7,17 +7,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -70,7 +67,7 @@ import app.pi.ui.components.PiComposerAttachButton
 import app.pi.ui.components.PiComposerSendButton
 import app.pi.ui.components.PiComposerShell
 import app.pi.ui.components.PiComposerText
-import app.pi.ui.components.PiEdgeScrim
+import app.pi.ui.components.PiDockWords
 import app.pi.ui.components.PiMenu
 import app.pi.ui.components.PiMenuItem
 import app.pi.ui.components.PiMenuPlacement
@@ -196,10 +193,7 @@ internal fun StartBar(
     }
 
     Column(modifier.graphicsLayer { alpha = if (StartHandover.covers) 0f else 1f }) {
-        // The list passes behind the bar, but not behind words.
-        val ground = MaterialTheme.colorScheme.background
-        if (pictures.isNotEmpty() || files.isNotEmpty() || taking > 0) PiEdgeScrim(isTop = false, color = ground, modifier = Modifier.fillMaxWidth().height(20.dp))
-        Box(Modifier.background(ground)) {
+        PiDockWords(shown = pictures.isNotEmpty() || files.isNotEmpty() || taking > 0) {
             ComposerAttachments(
                 attachments = pictures, onAttachments = { pictures = it }, stagedFiles = files,
                 onRemoveStagedFile = { i -> files.getOrNull(i)?.let { f -> files = files - f; session.startUploads.discard(listOf(f)); f.hostPath?.let { java.io.File(it).delete() } } },

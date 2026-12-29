@@ -76,6 +76,16 @@ internal fun PiFloatingPage(
     }
 }
 
+/** Words and files above a dock's box. The list passes behind the box, but not behind these. */
+@Composable
+internal fun PiDockWords(shown: Boolean, content: @Composable () -> Unit) {
+    val color = MaterialTheme.colorScheme.background
+    Column {
+        if (shown) PiEdgeScrim(isTop = false, color = color, modifier = Modifier.fillMaxWidth().height(20.dp))
+        Box(Modifier.background(color)) { content() }
+    }
+}
+
 /** The filters of a page: chips from edge to edge, the first and the last with the page's margin. */
 @Composable
 internal fun PiFilterRow(modifier: Modifier = Modifier, chips: @Composable RowScope.() -> Unit) = Row(
