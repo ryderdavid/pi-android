@@ -209,14 +209,15 @@ class AgentCardsLiveTest {
     private fun texts() = AgentStore.history.messages.flatMap { m -> m.blocks.map { it.text.ifBlank { it.title } } }
     private fun live(what: String) = until(what) { AgentStore.heard && AgentStore.view?.link == "live" && AgentStore.view?.mood == "idle" }
 
-    /** openspec assistant-fixes-himself: one approval, a session, and its line on the card (openspec coding-sessions-card). */
-    @Test fun aBugBecomesASessionAndItsResultComesBack() {
+    /** openspec assistant-fixes-himself: one approval, a session and its button. How it went is in Coding (openspec coding-updates-in-coding). */
+    @Test fun aBugBecomesASessionWithAButtonAndNothingMore() {
         say("Please mend the bookmarks"); until("the question") { see("Open a coding session in reader?") != null }; shot("coding-ask")
-        fun rows() = AgentStore.view?.card?.blocks?.firstOrNull()?.sessions.orEmpty()
-        assertEquals("nothing before the yes", 0, rows().size)
-        press("Approve"); until("the result", 90) { rows().any { it.status == "done" } }
-        until("a way there") { see("Open session: Bookmarks") != null && see("Coding sessions") != null }; shot("coding-result")
-        Thread.sleep(4000); assertEquals("no message of its own", 0, texts().count { "has finished" in it || "12 unit tests" in it })
+        fun buttons() = AgentStore.history.messages.flatMap { it.blocks }.count { it.kind == "session" }
+        val before = buttons()
+        press("Approve"); until("a way there", 90) { buttons() == before + 1 && see("Open session: Bookmarks") != null }; live("he has ended")
+        val said = AgentStore.history.messages.map { it.id }
+        Thread.sleep(8000); shot("coding-result"); assertEquals("nothing came after", said, AgentStore.history.messages.map { it.id }); assertTrue(see("Coding sessions") == null)
+        assertEquals("no message of its own", 0, texts().count { "has finished" in it || "12 unit tests" in it })
     }
 
     @Test fun heChangesHimselfAndItCanBeUndone() {

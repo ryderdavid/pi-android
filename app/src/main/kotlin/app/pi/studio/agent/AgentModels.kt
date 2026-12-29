@@ -26,14 +26,14 @@ internal val AgentJson = Json { ignoreUnknownKeys = true; coerceInputValues = tr
 /** One coding session on the card (openspec coding-sessions-card). [status]: working, ok, try, drawings, answer, stopped or done. */
 @Serializable internal data class CodingRow(
     val id: String = "", val name: String = "", val status: String = "",
-    /** Its chat, by its record key. */
-    val chat: String = "",
     /** The owner has to do something. */
     val waits: Boolean = false,
     /** Where its button leads: session, drawings, checklist or approval. */
     val place: String = "session",
     val text: String = "", val command: String = "", @SerialName("try") val attempt: String = "", val tests: String = "", val untested: String = "", val left: String = "",
     val title: String = "", val project: String = "", val branch: String = "",
+    /** Its chat, by its record key. */
+    val chat: String = "",
 )
 
 /** One part of a message. Which fields are set depends on [kind]. */
