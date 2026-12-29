@@ -1,5 +1,12 @@
 ## ADDED Requirements
 
+### Requirement: Test with the installed Pi
+The integration test SHALL verify a reported Pi version without fixing the release.
+
+#### Scenario: Upgrade Pi
+- **WHEN** the service reports a different installed version
+- **THEN** the test continues to exercise workspace operations
+
 ### Requirement: Choose a Mac project before sending
 Studio SHALL offer New project from the start bar and preserve drafts until send.
 

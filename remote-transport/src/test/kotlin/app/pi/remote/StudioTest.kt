@@ -59,7 +59,7 @@ class StudioTest {
         try {
             val credentials=Json.parseToJsonElement(fixture.inputStream.bufferedReader().readLine()).jsonObject
             val api=StudioApi(credentials.text("endpoint"),credentials.text("token"),StudioApi.client,true)
-            assertEquals("1.10.0",api.health().text("piVersion"))
+            assertTrue("Mac service should report the installed Pi version", api.health().text("piVersion").isNotBlank())
             val workspace=api.workspaces().single { it.name=="demo" }
             assertEquals("Kotlin → Pi",api.workspace(workspace.id).readFile("test.txt").decodeToString())
             val files=api.workspace(workspace.id)
