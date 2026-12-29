@@ -7,7 +7,7 @@ TBD - created by archiving change add-feed. Update Purpose after archive.
 ## Requirements
 
 ### Requirement: The feed has its own view
-With a Mac connected that has an assistant, Sessions SHALL offer the view Feed beside Sessions and Tree. The list of sessions SHALL NOT contain feed items.
+With a Mac connected that has an assistant, Studio SHALL offer Feed alongside Sessions and Changes, with Tree accessible through More. The list of sessions SHALL NOT contain feed items.
 
 #### Scenario: Something new
 - **WHEN** items arrived since the owner last opened the feed

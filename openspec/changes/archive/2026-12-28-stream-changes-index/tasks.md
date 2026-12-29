@@ -6,4 +6,4 @@
 
 ## 2. Rollout
 
-- [ ] 2.1 With approval, deploy from latest main and confirm the live list with the owner.
+- [x] 2.1 With approval, deploy from latest main and confirm the live list with the owner.

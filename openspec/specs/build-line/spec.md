@@ -29,28 +29,32 @@ The system SHALL build and roll out only the latest `main`.
 - **WHEN** an earlier release is rolled out with `--older`
 - **THEN** it is not refused
 
-### Requirement: The card stays
-The system SHALL show the Builds card whenever the Mac knows a build of a project, also when nothing is in line.
-
-#### Scenario: Nothing waits
-- **WHEN** nothing is building, waiting or ready
-- **THEN** the card is one folded line with the last build and its age, and unfolds on a tap
-
-#### Scenario: An older Mac
-- **WHEN** the Mac does not send the last build
-- **THEN** the card is shown only while something is in line or ready
-
 ### Requirement: Unfinished work
-The system SHALL list work in a project's worktrees that is not on `main`, unless it is ready or in line.
+The system SHALL list unmerged or uncommitted work in Changes, with one detail entry per identified change, unless already represented in the build line.
 
 #### Scenario: Commits or changed files
-- **WHEN** a worktree has commits that `main` lacks, or uncommitted files
-- **THEN** it is listed with its chat's name and what is missing, and a tap opens the chat
+- **WHEN** a worktree has unmerged commits or uncommitted files
+- **THEN** its change shows what remains and a tap opens detail with its chats
 
 #### Scenario: Landed
-- **WHEN** its commits are on `main`, also as copies, and nothing is uncommitted
-- **THEN** it is not listed
+- **WHEN** all commits have landed including verified copies and no local edits remain
+- **THEN** they no longer count as unmerged work
 
 #### Scenario: No chat
-- **WHEN** no conversation was held in that folder
-- **THEN** it goes by its branch and does not respond to a tap
+- **WHEN** neither a change nor a chat is known
+- **THEN** the branch or commit identifies the work and detail offers no broken chat link
+
+### Requirement: Build controls follow the changes
+Changes SHALL retain build history, queue order, warnings, repair requests and same-project build selection without relaxing latest-main or install permissions.
+
+#### Scenario: Build two together
+- **WHEN** the owner selects two eligible changes on main from one project and taps Build
+- **THEN** one request joins the queue with both changes, explains that all of latest main is included and does not authorize installation or rollout
+
+#### Scenario: Unavailable or failed
+- **WHEN** the lead chat cannot receive the message or a build fails
+- **THEN** the owner sees the reason and eligible changes are available again without duplicate queue entries
+
+#### Scenario: Nothing in line
+- **WHEN** a project has no pending build
+- **THEN** its last known build and age are still accessible in Changes, even without full history from an older Mac

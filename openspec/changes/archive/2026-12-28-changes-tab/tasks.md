@@ -28,4 +28,4 @@
 
 ## 6. Release (pia-vnc.7)
 
-- [ ] 6.1 Only after the owner's approval, release from latest main, verify each authorized target and request sign-off on the visible changes.
+- [x] 6.1 Only after the owner's approval, release from latest main, verify each authorized target and request sign-off on the visible changes.
