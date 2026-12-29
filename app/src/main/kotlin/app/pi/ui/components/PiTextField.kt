@@ -29,6 +29,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,6 +42,7 @@ import app.pi.ui.theme.PiTheme
 
 private val FIELD_SHAPE = RoundedCornerShape(12.dp)
 private val SEARCH_SHAPE = RoundedCornerShape(14.dp)
+private val FIELD_PADDING = 10.dp
 
 /**
  * Unified tactile text field built on [piSurface]: subtle specular rim at rest, crisp accent
@@ -83,6 +85,12 @@ fun PiTextField(
     )
     val borderWidth = if (focused || isError) 1.25.dp else PiSpacing.hairlineThin
 
+    // A growing field that is one line tall centres that line; one with room for more starts at the top.
+    val oneLineTall = with(LocalDensity.current) {
+        val line = if (textStyle.lineHeight.isSp) textStyle.lineHeight else textStyle.fontSize
+        line.isSp && minHeight - FIELD_PADDING * 2 < line.toDp() * 2
+    }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -108,13 +116,15 @@ fun PiTextField(
                     borderWidth = borderWidth,
                 )
                 .then(if (!focused) Modifier.piTrackRecess(shape, isDark = PiTheme.isDark) else Modifier)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = FIELD_PADDING),
             verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (leading != null) leading()
             Box(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .align(if (singleLine || oneLineTall) Alignment.CenterVertically else Alignment.Top),
                 contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
             ) {
                 if (value.isEmpty() && placeholder.isNotEmpty()) {
