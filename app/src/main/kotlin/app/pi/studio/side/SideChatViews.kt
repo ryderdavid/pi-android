@@ -1,5 +1,13 @@
 package app.pi.studio.side
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.CompositionLocalProvider
+import app.pi.ui.render.FlowHandOver
+import app.pi.ui.render.LocalFlowHandOver
+import app.pi.ui.render.risingRow
+import app.pi.ui.render.TextReveal
+import app.pi.ui.render.flowingMarkdown
+import app.pi.ui.render.rememberFlowingText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -182,20 +190,24 @@ private fun Thread(side: SideChatStore, modifier: Modifier) {
     // The answer whose actions show besides the newest one's.
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val newest = remember(view.items) { view.items.asReversed() }
-    LazyColumn(
+    val hand = remember { FlowHandOver() }
+    LaunchedEffect(hand) { hand.glide.run() }
+    val moving by remember(hand) { derivedStateOf { hand.moving } }
+    val rising = if (moving) Modifier.risingRow(hand, follow) else Modifier
+    CompositionLocalProvider(LocalFlowHandOver provides hand) { LazyColumn(
         modifier.fillMaxWidth().testTag("side-thread"), state = list, reverseLayout = true,
         contentPadding = PaddingValues(horizontal = EDGE, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Top),
     ) {
-        if (view.running) item(key = "writing") { Writing(side, view) }
+        if (view.running) item(key = "writing") { Box(rising) { Writing(side, view) } }
         if (view.interrupted) item(key = "interrupted") { Note(tr("回答被中断了，请再问一次。", "The answer was interrupted. Ask again.")) }
         items(newest, key = { it.id }, contentType = { it.role }) { item ->
             when (item.role) {
                 "owner" -> OwnerLine(item.text)
                 "pin" -> item.pin?.let { PinCard(side, item.id, it) }
-                else -> Answer(side, item, shown = item.id == view.lastAnswer || item.id == picked, onPick = { picked = if (picked == item.id) null else item.id })
+                else -> Box(if (!view.running && item.id == view.lastAnswer) rising else Modifier) { Answer(side, item, shown = item.id == view.lastAnswer || item.id == picked, onPick = { picked = if (picked == item.id) null else item.id }) }
             }
         }
-    }
+    } }
 }
 
 @Composable
@@ -217,7 +229,7 @@ private fun Note(text: String, trouble: Boolean = false) =
 @Composable
 private fun Answer(side: SideChatStore, item: SideItem, shown: Boolean, onPick: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (item.text.isNotBlank()) Box(Modifier.piClickable(onClickLabel = tr("显示操作", "Show actions"), indication = null, onClick = onPick)) { PiMarkdownText(item.text) }
+        if (item.text.isNotBlank()) Box(Modifier.piClickable(onClickLabel = tr("显示操作", "Show actions"), indication = null, onClick = onPick)) { Flowing(item.text, item.text, writing = false) }
         item.error?.let { Note(tr("没能回答：$it", "It could not answer: $it"), trouble = true) }
         if (item.stopped) Note(tr("已停止", "Stopped"))
         if (shown && item.text.isNotBlank()) Row(Modifier.offset(x = -ACTION_INSET), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -230,10 +242,17 @@ private fun Answer(side: SideChatStore, item: SideItem, shown: Boolean, onPick: 
     }
 }
 
+/** An answer, which flows in as in the main chat (openspec calm-streaming-text). */
+@Composable
+private fun Flowing(key: String, text: String, writing: Boolean) {
+    val flowing = rememberFlowingText(key, text, writing, LocalFlowHandOver.current); val flow = flowing.flow
+    PiMarkdownText(if (flow != null) flowingMarkdown(flowing.text, flow) else flowing.text, streaming = flowing.writing, reveal = flow?.let { TextReveal(it, 0) })
+}
+
 @Composable
 private fun Writing(side: SideChatStore, view: SideView) {
     Column(Modifier.testTag("side-writing"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (side.writing.isNotBlank()) PiMarkdownText(side.writing, streaming = view.doing == null)
+        if (side.writing.isNotBlank()) Flowing("writing", side.writing, writing = view.doing == null)
         if (side.writing.isBlank() || view.doing != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PiSpinner(size = 13.dp, strokeWidth = 1.5.dp, color = PiTheme.palette.accent)
             Note(SideRules.step(view.doing))

@@ -56,8 +56,13 @@ import app.pi.ui.components.piClickable
 import app.pi.ui.components.piInteractiveSurface
 import app.pi.ui.components.piSurface
 import app.pi.ui.render.FoldedText
+import app.pi.ui.render.LocalFlowHandOver
 import app.pi.ui.render.PiFoldedText
 import app.pi.ui.render.PiMarkdownText
+import app.pi.ui.render.STREAMING_CURSOR
+import app.pi.ui.render.TextReveal
+import app.pi.ui.render.flowingMarkdown
+import app.pi.ui.render.rememberFlowingText
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
@@ -106,9 +111,13 @@ internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (A
 /** His words in bubbles, and each card between them at full width, as the main chat draws it. */
 @Composable
 internal fun AgentText(text: String, streaming: Boolean = false, /** Set when it can be read aloud. */ key: String? = null) {
-    val parts = remember(text, streaming) { AgentRules.parts(text, streaming) }
+    // It flows in as in the main chat, and the finished message goes on where the one being written was (openspec calm-streaming-text).
+    val flowing = rememberFlowingText(if (streaming) "writing" else text, text, streaming, LocalFlowHandOver.current)
+    val shown = flowing.text; val writing = flowing.writing
+    val parts = remember(shown, writing) { AgentRules.parts(shown, writing) }
+    if (parts.isEmpty() && writing) AgentBubble { PiMarkdownText(STREAMING_CURSOR, streaming = true) }
     parts.forEachIndexed { i, part ->
-        val growing = streaming && i == parts.lastIndex
+        val growing = writing && i == parts.lastIndex
         if (part.card) {
             val drawn = @Composable { Box(Modifier.fillMaxWidth().testTag("agent-card")) { PiMarkdownText(part.text, streaming = growing) } }
             // [key]: a finished message of his Pi session.
@@ -117,7 +126,12 @@ internal fun AgentText(text: String, streaming: Boolean = false, /** Set when it
         else {
             val words = @Composable {
                 Copyable(part.all, listen = key?.let { listenAction(if (i == 0) it else "$it:$i", part.all) }) {
-                    PiFoldedText(FoldedText.Part(part.text, part.full)) { words, full -> PiMarkdownText(words, streaming = growing && full == (part.full != null)) }
+                    PiFoldedText(FoldedText.Part(part.text, part.full)) { words, full ->
+                        val last = growing && full == (part.full != null)
+                        val flow = flowing.flow?.takeIf { last }
+                        PiMarkdownText(if (flow != null) flowingMarkdown(words, flow) else words, streaming = last,
+                            reveal = flow?.let { TextReveal(it, shown.trimEnd('\n').length - words.length) })
+                    }
                 }
             }
             // Under a card his words stand by themselves: a bubble there would be one frame too many.

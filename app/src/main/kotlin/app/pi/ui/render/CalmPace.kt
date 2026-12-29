@@ -53,8 +53,12 @@ internal class CalmPace(text: String = "", shown: Int = 0) {
     fun offer(next: String, writing: Boolean) {
         this.writing = writing
         if (next == text) return
-        val grows = next.length >= text.length && next.startsWith(text)
+        // The finished message may lack the blank end of what was written.
+        val kept = text.trimEnd()
+        val grows = next.startsWith(text) || (next.length < text.length && next == kept)
         text = next
+        if (grows && at > next.length) { at = next.length.toDouble() }
+        if (grows) { laidOut = min(laidOut, next.length); litTo = min(litTo, next.length); counted = min(counted, next.length) }
         if (!grows) { // Rewritten: show it as it is.
             links.clear(); fences.clear(); lineFrom = 0; linkFrom = 0; openMark = null
             scan(); showAll()

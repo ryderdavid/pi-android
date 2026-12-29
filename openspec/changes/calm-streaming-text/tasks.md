@@ -5,3 +5,7 @@
 - [x] 1.3 Redraw rate of long replies (D5)
 - [x] 1.4 The glide of the list (D4)
 - [x] 1.5 `AGENTS.md` rule updated; guards; one run on the emulator; land
+
+## 2. The other chats
+
+- [x] 2.1 The assistant, his team and the side chat, with the change of rows at the end (D7)

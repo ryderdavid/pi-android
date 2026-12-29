@@ -27,8 +27,15 @@ internal class TailGlide {
     fun onPin(movedPx: Int, maxPx: Float, viewportEndPx: Int, bottomPaddingPx: Int, totalItems: Int) {
         val same = viewportEndPx == viewportEnd && bottomPaddingPx == bottomPadding && totalItems == items
         viewportEnd = viewportEndPx; bottomPadding = bottomPaddingPx; items = totalItems
-        if (!same || movedPx <= 0 || movedPx > maxPx || !ValueAnimator.areAnimatorsEnabled()) { stop(); return }
-        offsetPx = (offsetPx + movedPx).coerceAtMost(maxPx)
+        if (!same) { stop(); return }
+        grow(movedPx, maxPx)
+    }
+
+    /** The newest row has become [byPx] higher. */
+    fun grow(byPx: Int, maxPx: Float) {
+        if (byPx <= 0) return // A little less, such as another margin, does not end what is under way.
+        if (byPx > maxPx || !ValueAnimator.areAnimatorsEnabled()) { stop(); return }
+        offsetPx = (offsetPx + byPx).coerceAtMost(maxPx)
         moves.trySend(Unit)
     }
 

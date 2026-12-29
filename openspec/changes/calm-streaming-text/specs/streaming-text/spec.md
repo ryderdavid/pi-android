@@ -41,3 +41,10 @@ While the chat follows a reply, a new line SHALL glide up instead of jumping, an
 #### Scenario: Scrolling away
 - **WHEN** the owner scrolls up while a reply is written
 - **THEN** the chat stays where he put it
+
+### Requirement: The same in every chat
+Replies SHALL flow in the same way in the main chat, the chats with the assistant and his team, and the side chat.
+
+#### Scenario: The assistant finishes
+- **WHEN** the assistant's finished message takes the place of the one being written
+- **THEN** its words go on flowing in from where they were, without a jump

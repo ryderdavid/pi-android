@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -27,8 +28,10 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import app.pi.ui.chat.TailGlide
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -69,9 +72,54 @@ internal class TextFlow(text: String) {
 /** [text] as far as it is laid out. [writing] stays on until its last letter is there. */
 internal class FlowingText(val text: String, val writing: Boolean, val flow: TextFlow?)
 
+/**
+ * For a chat where the finished message is another row than the one being written: it goes on where that one was,
+ * instead of showing the rest at once. One for each list. [glide] lets the growing row rise softly.
+ */
+@Stable
+internal class FlowHandOver {
+    private var flow by mutableStateOf<TextFlow?>(null)
+    val glide = TailGlide()
+    private var height = -1
+    /** A row is growing or still on its way up. */
+    val moving: Boolean get() = flow?.finished == false || glide.offsetPx > 0f
+
+    fun writing(text: String): TextFlow {
+        flow?.takeIf { !it.finished && text.startsWith(it.pace.text) }?.let { return it }
+        height = -1
+        return TextFlow(text).also { flow = it }
+    }
+    /** The flow that [finished] is the end of. Any other message was there before. */
+    fun ending(finished: String): TextFlow? = flow?.takeIf { val said = it.pace.text.trimEnd(); !it.finished && said.isNotEmpty() && finished.startsWith(said) }
+
+    internal fun grown(to: Int, maxPx: Float, follow: Boolean) {
+        val before = height; height = to
+        if (before >= 0 && to != before) { if (follow) glide.grow(to - before, maxPx) else glide.stop() }
+    }
+}
+
+internal val LocalFlowHandOver = staticCompositionLocalOf<FlowHandOver?> { null }
+
+/**
+ * The newest row of a list that hangs from its bottom. It says it is a little lower than it is, so that a new line
+ * comes up from beneath the message box, together with everything above it.
+ */
+internal fun Modifier.risingRow(hand: FlowHandOver, follow: Boolean): Modifier = layout { measurable, constraints ->
+    val placed = measurable.measure(constraints)
+    hand.grown(placed.height, TailGlide.MAX_DP.dp.toPx(), follow)
+    layout(placed.width, (placed.height - hand.glide.offsetPx.roundToInt()).coerceAtLeast(0)) { placed.place(0, 0) }
+}
+
 @Composable
-internal fun rememberFlowingText(key: Any, text: String, writing: Boolean): FlowingText {
-    val flow = remember(key) { if (writing && ValueAnimator.areAnimatorsEnabled()) TextFlow(text) else null }
+internal fun rememberFlowingText(key: Any, text: String, writing: Boolean, hand: FlowHandOver? = null): FlowingText {
+    val flow = remember(key, hand) {
+        when {
+            !ValueAnimator.areAnimatorsEnabled() -> null
+            hand != null -> if (writing) hand.writing(text) else hand.ending(text)
+            writing -> TextFlow(text)
+            else -> null
+        }
+    }
     if (flow == null || flow.finished) return FlowingText(text, writing, null)
     SideEffect { flow.offer(text, writing) }
     LaunchedEffect(flow) { flow.run() }

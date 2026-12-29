@@ -1,5 +1,9 @@
 package app.pi.studio.agent
 
+import androidx.compose.runtime.derivedStateOf
+import app.pi.ui.render.FlowHandOver
+import app.pi.ui.render.LocalFlowHandOver
+import app.pi.ui.render.risingRow
 import app.pi.ui.components.PiBehind
 import app.pi.ui.components.PiFloatingPage
 import android.animation.ValueAnimator
@@ -396,12 +400,18 @@ internal fun Feed(items: List<AgentItem>, state: LazyListState, modifier: Modifi
         snapshotFlow { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= state.layoutInfo.totalItemsCount - 6 }
             .collectLatest { if (it) of.loadOlder() }
     }
-    LazyColumn(
+    val hand = remember { FlowHandOver() }
+    LaunchedEffect(hand) { hand.glide.run() }
+    val moving by remember(hand) { derivedStateOf { hand.moving } }
+    val growing = items.firstOrNull { it is AgentItem.Writing } ?: items.firstOrNull { it is AgentItem.Said && !it.message.mine }
+    // What he is writing has the place its finished message will have.
+    val joins = growing is AgentItem.Writing && (items.getOrNull(items.indexOf(growing) + 1) as? AgentItem.Said)?.message?.role == "agent"
+    CompositionLocalProvider(LocalFlowHandOver provides hand) { LazyColumn(
         modifier.fillMaxWidth().testTag("agent-feed"), state = state, reverseLayout = true,
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = top, bottom = below + 12.dp),
     ) {
         items(items, key = { it.key }, contentType = { it::class }) { item ->
-            Box(Modifier.padding(top = if (item is AgentItem.Said && item.close) 5.dp else 10.dp)) {
+            Box((if (moving && item === growing) Modifier.risingRow(hand, follow) else Modifier).padding(top = if (item is AgentItem.Said && item.close || item === growing && joins) 5.dp else 10.dp)) {
                 when (item) {
                     is AgentItem.Time -> AgentTimeLine(item.at)
                     is AgentItem.Said -> AgentMessageView(item.message, busy = item.message.id in of.answering,
@@ -411,7 +421,7 @@ internal fun Feed(items: List<AgentItem>, state: LazyListState, modifier: Modifi
                 }
             }
         }
-    }
+    } }
 }
 
 @Composable
