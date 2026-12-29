@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "title": "Working indicator: just text on the page",
+  "brief": "On the Fold8 cover screen in the owner's cream theme: the working indicator loses its full-width surface and outline. The pulsing beacon, live headline and step dots stay, and the chevron sits right after the text.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/chat/activity/ActivityGroupBlock.kt",
+    "app/src/main/kotlin/app/pi/ui/theme/PiThemeStudio.kt",
+    "design/boards/working-card/board.json"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Bare line",
+      "idea": "The beacon, words and step dots sit straight on the page, with the chevron right behind the words."
+    }
+  ],
+  "screens": [
+    {
+      "id": "now",
+      "title": "Today, for comparison",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "tool",
+      "title": "1. Working, no bar",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "sent",
+      "title": "2. Just sent",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "long",
+      "title": "3. Long command, many steps",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "done-card",
+      "title": "4a. Finished: the quiet card returns",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "done-bare",
+      "title": "4b. Finished: stays bare",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "all-bare",
+      "title": "5. The thought line bare too",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "chev",
+      "label": "Gap before the chevron",
+      "var": "--chev-gap",
+      "min": 0,
+      "max": 16,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "size",
+      "label": "Text size",
+      "var": "--meta",
+      "min": 11,
+      "max": 15,
+      "step": 0.5,
+      "unit": "px"
+    }
+  ]
+}

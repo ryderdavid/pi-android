@@ -63,10 +63,11 @@ import app.pi.ui.blocks.BlockColumn
 import app.pi.ui.blocks.BlockRenderer
 import app.pi.ui.blocks.DiffStatsBadges
 import app.pi.ui.blocks.LocalInActivitySpine
-import app.pi.ui.blocks.ToggleContent
+import app.pi.ui.blocks.toggleContent
 import app.pi.ui.blocks.CompactActivityImageStrip
 import app.pi.ui.blocks.formatDuration
 import app.pi.ui.blocks.toolBlocked
+import app.pi.ui.components.PiBeacon
 import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcon
@@ -88,7 +89,8 @@ private const val MAX_TRAIL_DOTS = 12
 /**
  * 专注折叠过程卡（`app.appearance.toolDisplayMode == "compact"`）：
  *
- * 将一次回复前的思考与多步工具执行收纳进**同一张一体化的过程卡片**中：
+ * 将一次回复前的思考与多步工具执行收纳进**同一张一体化的过程卡片**中；折叠时没有底色与描边，
+ * 直接是页面上的一行字，箭头紧跟文字，展开后才是卡片（openspec bare-working-line）：
  * - 运行态：双环呼吸信标 + 当前动作实时播报 + 固定单行步骤圆点进度轨迹（零跳动）；
  * - 定稿折叠态：自然标题 + 语义分类徽章流（思考/读/搜/改/写/命令/+N -M/异常，绝不因省略号截断看不清）；
  * - 异常保护：有失败步骤时在卡内嵌淡红错误摘要条；工具返回的图片在折叠态也直接展示；
@@ -129,18 +131,16 @@ fun ActivityGroupBlock(
         palette.accent
     }
 
-    val containerBg = remember(palette, summary.isRunning, expanded, activeTone) {
+    val containerBg = remember(palette, summary.isRunning, activeTone) {
         when {
             summary.isRunning -> lerp(palette.cardBg, activeTone, 0.055f)
-            expanded -> palette.cardBg
-            else -> lerp(palette.pageBg, palette.cardBg, 0.72f)
+            else -> palette.cardBg
         }
     }
-    val borderColor = remember(palette, summary.isRunning, expanded, activeTone) {
+    val borderColor = remember(palette, summary.isRunning, activeTone) {
         when {
             summary.isRunning -> activeTone.copy(alpha = 0.44f)
-            expanded -> palette.borderMuted.copy(alpha = 0.64f)
-            else -> palette.borderMuted.copy(alpha = 0.52f)
+            else -> palette.borderMuted.copy(alpha = 0.64f)
         }
     }
     val dividerColor = remember(palette) {
@@ -155,9 +155,11 @@ fun ActivityGroupBlock(
         summary.stepCount > 2
     val isMultiBreakdown = !summary.isRunning && hasSecondRow
 
+    // While a tool runs, its step number is a text of its own, which a long command never pushes out.
+    val stepSuffix = remember(summary, PiLocale.isZh) { activeStepSuffix(summary) }
     val headline = remember(summary, isMultiBreakdown, PiLocale.isZh) {
         when {
-            summary.isRunning -> formatActivityHeadline(summary)
+            summary.isRunning -> formatActivityHeadline(summary).removeSuffix(stepSuffix.orEmpty())
             !isMultiBreakdown -> formatActivityHeadline(summary)
             summary.rejectedCount > 0 -> tr(
                 "执行了 ${summary.stepCount} 步 · ${summary.rejectedCount} 项未执行",
@@ -181,32 +183,35 @@ fun ActivityGroupBlock(
     BlockColumn(modifier) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .piSurface(
-                        depth = PiDepth.Flat,
-                        shape = ACTIVITY_CARD_SHAPE,
-                        containerColor = containerBg,
-                        borderColor = borderColor,
-                        borderWidth = if (summary.isRunning) 0.85.dp else PiSpacing.hairlineThin,
-                    ),
+                modifier = if (expanded) {
+                    Modifier
+                        .fillMaxWidth()
+                        .piSurface(
+                            depth = PiDepth.Flat,
+                            shape = ACTIVITY_CARD_SHAPE,
+                            containerColor = containerBg,
+                            borderColor = borderColor,
+                            borderWidth = if (summary.isRunning) 0.85.dp else PiSpacing.hairlineThin,
+                        )
+                } else {
+                    // Rounds the press, nothing else.
+                    Modifier.clip(ACTIVITY_CARD_SHAPE)
+                },
             ) {
-                // Header zone: wrapped in ToggleContent so expanding/collapsing holds viewport
+                // Header zone: toggleContent so expanding/collapsing holds viewport
                 // anchor & tail-follow rock-steady with zero jump.
-                ToggleContent(
-                    expanded = expanded,
-                    onToggle = {
-                        PiTactile.tick(view)
-                        expanded = !expanded
-                    },
+                Column(
+                    modifier = (if (expanded) Modifier.fillMaxWidth() else Modifier)
+                        .toggleContent(
+                            expanded = expanded,
+                            onToggle = {
+                                PiTactile.tick(view)
+                                expanded = !expanded
+                            },
+                        ),
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                    ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             ActivityStatusEmblem(
@@ -217,7 +222,7 @@ fun ActivityGroupBlock(
                             Spacer(Modifier.width(9.dp))
                             Text(
                                 text = headline,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f, fill = false),
                                 style = PiTheme.text.meta.copy(
                                     fontWeight = FontWeight.Medium,
                                     fontFeatureSettings = "tnum",
@@ -230,6 +235,17 @@ fun ActivityGroupBlock(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            if (stepSuffix != null) {
+                                Text(
+                                    text = stepSuffix,
+                                    style = PiTheme.text.meta.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                    color = palette.text,
+                                    maxLines = 1,
+                                )
+                            }
                             if (!isMultiBreakdown && (summary.totalAdded > 0 || summary.totalRemoved > 0)) {
                                 Spacer(Modifier.width(8.dp))
                                 DiffStatsBadges(summary.totalAdded, summary.totalRemoved)
@@ -244,7 +260,7 @@ fun ActivityGroupBlock(
                                     maxLines = 1,
                                 )
                             }
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(4.dp))
                             PiIcon(
                                 icon = PiIcons.ChevronRight,
                                 modifier = Modifier.graphicsLayer { rotationZ = chevronAngle },
@@ -263,9 +279,7 @@ fun ActivityGroupBlock(
                                 RunningStepTrail(
                                     items = group.items,
                                     pulse = pulse,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 29.dp),
+                                    modifier = Modifier.padding(start = 29.dp),
                                 )
                             }
                         }
@@ -276,9 +290,7 @@ fun ActivityGroupBlock(
                             Box(Modifier.heightIn(min = SECOND_ROW_HEIGHT), contentAlignment = Alignment.CenterStart) {
                                 ActivityBreakdownStrip(
                                     summary = summary,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 29.dp),
+                                    modifier = Modifier.padding(start = 29.dp),
                                 )
                             }
                         }
@@ -444,7 +456,7 @@ private fun WaitTime(seconds: () -> Int) {
 private const val WAIT_SHOWN_FROM_S = 10
 
 /**
- * The folded card before there is a step to fold: the turn runs and nothing has come back yet
+ * The folded line before there is a step to fold: the turn runs and nothing has come back yet
  * (openspec working-in-activity-card). As tall as a one-tool [ActivityGroupBlock], which replaces it.
  */
 @Composable
@@ -453,14 +465,6 @@ fun ActivityWorkingCard(waitSeconds: () -> Int, modifier: Modifier = Modifier) {
     BlockColumn(modifier) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .piSurface(
-                    depth = PiDepth.Flat,
-                    shape = ACTIVITY_CARD_SHAPE,
-                    containerColor = lerp(palette.cardBg, palette.accent, 0.055f),
-                    borderColor = palette.accent.copy(alpha = 0.44f),
-                    borderWidth = 0.85.dp,
-                )
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -468,7 +472,7 @@ fun ActivityWorkingCard(waitSeconds: () -> Int, modifier: Modifier = Modifier) {
             Spacer(Modifier.width(9.dp))
             Text(
                 text = tr("正在处理…", "Working…"),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f, fill = false),
                 style = PiTheme.text.meta.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
                 color = palette.text,
                 maxLines = 1,
@@ -487,34 +491,7 @@ internal fun ActivityStatusEmblem(
 ) {
     val palette = PiTheme.palette
     if (isRunning) {
-        Box(
-            modifier = Modifier.size(20.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(18.dp)
-                    .graphicsLayer {
-                        val phase = pulse?.value ?: 0.5f
-                        val s = 0.72f + phase * 0.36f
-                        scaleX = s
-                        scaleY = s
-                        alpha = 0.32f - phase * 0.20f
-                    }
-                    .clip(CircleShape)
-                    .background(activeTone),
-            )
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .graphicsLayer {
-                        val phase = pulse?.value ?: 0.7f
-                        alpha = 0.72f + phase * 0.28f
-                    }
-                    .clip(CircleShape)
-                    .background(activeTone),
-            )
-        }
+        PiBeacon(tone = activeTone, pulse = pulse)
     } else {
         Box(
             modifier = Modifier
@@ -720,6 +697,14 @@ private fun stepNodeColor(item: TranscriptItem) = when (item) {
     else -> PiTheme.palette.muted.copy(alpha = 0.65f)
 }
 
+/** " · step 4" behind the action that runs; null before the second step and between two. */
+internal fun activeStepSuffix(s: ActivitySummary): String? =
+    if (s.isRunning && s.activeStepKind != ActiveStepKind.Waiting && s.stepCount > 1) {
+        " · ${tr("第 ${s.stepCount} 步", "step ${s.stepCount}")}"
+    } else {
+        null
+    }
+
 internal fun formatActivityHeadline(s: ActivitySummary): String {
     if (s.isRunning && s.activeStepKind == ActiveStepKind.Waiting) {
         val working = tr("正在处理…", "Working…")
@@ -744,11 +729,7 @@ internal fun formatActivityHeadline(s: ActivitySummary): String {
                 tr("正在执行 $it", "Running $it")
             } ?: tr("正在处理…", "Working…")
         }
-        return if (s.stepCount > 1) {
-            "$action · ${tr("第 ${s.stepCount} 步", "step ${s.stepCount}")}"
-        } else {
-            action
-        }
+        return action + activeStepSuffix(s).orEmpty()
     }
 
     // Crisp single-tool natural phrasing when only one tool ran in this group.
