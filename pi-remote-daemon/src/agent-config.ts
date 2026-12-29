@@ -42,6 +42,12 @@ export function writePrivate(file:string,value:unknown){
   try { writeFileSync(temp,JSON.stringify(value)+'\n',{flag:'wx',mode:0o600}); chmodSync(temp,0o600); renameSync(temp,file) }
   catch(e){ rmSync(temp,{force:true}); throw e }
 }
+/** The same for a text that is no JSON. */
+export function writePrivateText(file:string,text:string){
+  mkdirSync(dirname(file),{recursive:true,mode:0o700})
+  const temp=file+'.'+randomUUID()
+  try { writeFileSync(temp,text,{flag:'wx',mode:0o600}); renameSync(temp,file) } catch(e){ rmSync(temp,{force:true}); throw e }
+}
 export function readSettings(dir:string):AgentSettings|null{
   const raw=readPrivate(settingsFile(dir))
   return raw===null?null:settings.parse(raw)

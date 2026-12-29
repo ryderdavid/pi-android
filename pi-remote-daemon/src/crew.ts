@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { contentText, save, type AssistantSettings } from './assistant.ts'
-import { BRIEF, CREW, TOOLS, prepareMember, readRoster, type Member } from './crew-roster.ts'
+import { BRIEF, CREW, TOOLS, prepareMember, readRoster, readTeam, type Member } from './crew-roster.ts'
 import { CrewView } from './crew-view.ts'
 import { AGENT_COMPONENTS } from './a2ui-catalog.ts'
 import { judgeReply } from './attention.ts'
@@ -34,9 +34,9 @@ const recordShape=z.object({id:z.string(),who:z.string(),title:z.string(),goal:z
 export type CrewRecord=z.infer<typeof recordShape>
 /** One side conversation as the phone's rows show it. */
 export type CrewThread={id:string,who:string,title:string,state:CrewRecord['state'],activity:string|null,at:number}
-export type CrewMember={id:string,name:string,role:string,artwork:string|null}
+export type CrewMember={id:string,name:string,role:string,artwork:string|null,/** It gets no new work. */ off?:true}
 
-const AT_ONCE=4, KEEP=200, SHOWN=60, REPORT_CHARS=12_000
+const KEEP=200, SHOWN=60, REPORT_CHARS=12_000
 export const CREW_TIMES={readyMs:45_000,ackMs:20_000,restMs:120_000,graceMs:60_000}
 export type CrewTimes=typeof CREW_TIMES
 const later=()=>new RakazoError(0,'offline'), refuse=(why:string)=>new RakazoError(422,why)
@@ -93,6 +93,10 @@ export class Crew {
   constructor(own:AssistantSettings,host:CrewHost,times:Partial<CrewTimes>={}){ this.own=own; this.host=host; this.times={...CREW_TIMES,...times} }
 
   members():Member[]{ const now=Date.now(); if(!this.memo||now-this.memo.at>5000)this.memo={at:now,members:readRoster(this.own)}; return this.memo.members }
+  /** The owner changed the team. */
+  refresh(){ this.memo=undefined; this.host.changed(); for(const v of this.views.values())v.publish() }
+  private get atOnce(){ return readTeam(this.own).atOnce }
+  private working(){ const {off}=readTeam(this.own); return this.members().filter(m=>!off.includes(m.id)) }
   private member(id:string){ return this.members().find(m=>m.id===id) }
   /** The live ones, for the next daemon: this one stays until they have finished. */
   live(){ return [...this.sessions.values()].filter(s=>!s.closed) }
@@ -115,8 +119,9 @@ export class Crew {
   }
 
   // ---- what the phone shows
-  summary():{members:CrewMember[],threads:CrewThread[]}{
-    return {members:this.members().map(m=>({id:m.id,name:m.name,role:m.role,artwork:this.host.artwork(m.id)})),
+  summary():{members:CrewMember[],threads:CrewThread[],team:true}{
+    const {off}=readTeam(this.own)
+    return {team:true,members:this.members().map(m=>({id:m.id,name:m.name,role:m.role,artwork:this.host.artwork(m.id),...(off.includes(m.id)?{off:true as const}:{})})),
       threads:this.records().slice(-SHOWN).reverse().map(r=>({id:r.id,who:r.who,title:r.title,state:r.state,activity:r.state==='running'?this.views.get(r.id)?.activity??null:null,at:r.changed}))}
   }
 
@@ -143,11 +148,11 @@ export class Crew {
   private busy(){ return this.records().filter(r=>r.state==='running') }
 
   private async start(s:z.infer<typeof startArgs>){
-    const m=this.member(s.who)
-    if(!m)throw new Refused(`There is no ${s.who}. There are: ${this.members().map(x=>x.id).join(', ')}.`)
+    const m=this.working().find(x=>x.id===s.who)
+    if(!m)throw new Refused(this.member(s.who)?`The owner has switched ${s.who} off. Do it yourself, or give it to: ${this.working().map(x=>x.id).join(', ')||'nobody'}.`:`There is no ${s.who}. There are: ${this.working().map(x=>x.id).join(', ')}.`)
     const same=this.records().toReversed().find(r=>r.who===m.id&&(r.state==='running'||r.state==='needs_owner')&&alike(`${s.title} ${s.goal}`,`${r.title} ${r.goal}`))
     if(same&&s.other_than!==same.id)throw new Refused(`${m.name} has this already: ${same.id}, "${same.title}", ${STATE[same.state]}. Use reply to add something. If this is really something else, call start again with other_than ${same.id}.`)
-    if(this.busy().length+this.starting>=AT_ONCE)throw new Refused(`${AT_ONCE} conversations are at work already: ${this.busy().map(r=>`${r.id} "${r.title}"`).join(', ')}. Wait until one comes back, or do this yourself.`)
+    if(this.busy().length+this.starting>=this.atOnce)throw new Refused(`${this.atOnce} conversations are at work already: ${this.busy().map(r=>`${r.id} "${r.title}"`).join(', ')}. Wait until one comes back, or do this yourself.`)
     this.starting++
     try {
       const id='cr-'+randomBytes(3).toString('hex'), owner=await this.host.owner(), now=Date.now()
@@ -169,7 +174,7 @@ export class Crew {
   }
   private async reply(id:string,said:string){
     const r=this.find(id), owner=await this.host.owner()
-    if(r.state!=='running'&&this.busy().length+this.starting>=AT_ONCE)throw new Refused(`${AT_ONCE} conversations are at work already. Wait until one comes back.`)
+    if(r.state!=='running'&&this.busy().length+this.starting>=this.atOnce)throw new Refused(`${this.atOnce} conversations are at work already. Wait until one comes back.`)
     if(await this.away(r))throw later()
     this.change(id,()=>({state:'running',changed:Date.now(),due:true,news:false,report:'',resumed:false}))
     void this.hand(id,[`Work from ${this.own.name}, in addition. It is ${today()}.`,said,this.quoted(owner),days()].filter(Boolean).join('\n\n'),owner).catch(e=>this.failed(id,(e as Error).message))
@@ -209,7 +214,7 @@ export class Crew {
     if(!r)throw refuse('gone')
     if(!m)throw Error('this specialist is no longer in the crew')
     if(await this.away(r))throw later()
-    const {agentDir,desk}=prepareMember(this.own,m,members)
+    const {agentDir,desk}=prepareMember(this.own,m,this.working())
     const statuses=new Set<string>()
     let refused=''
     const session=this.host.create(CREW+id,agentDir,desk,()=>this.ended(id,session))

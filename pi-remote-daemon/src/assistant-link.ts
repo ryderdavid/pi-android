@@ -652,6 +652,8 @@ export class AssistantLink {
     save(this.state('model-once.json'),null)
     this.publish()
   }) }
+  /** Those the owner can choose from, also for a specialist. */
+  models(){ return this.choices }
   private model():AgentModel|null{
     if(!this.current||this.choices.length<2)return null
     const once=this.borrowed(), back=once?.choice===this.current.id?this.choices.find(c=>c.id===once.back):undefined

@@ -3,10 +3,12 @@
 import type { FastifyInstance } from 'fastify'
 import type { WebSocket } from 'ws'
 import { readFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { Config } from './config.ts'
 import { agentDir, artworkDir, artworkName, readArtwork } from './agent-config.ts'
 import type { Crew } from './crew.ts'
+import { TeamMoved, TeamRefused, wordsShape, type Team } from './crew-team.ts'
 import { AgentLink, type AgentSummary } from './agent-link.ts'
 import { attachmentId, attachmentsRoot, findAttachment, nameFiles } from './attachments.ts'
 import type { AgentRelay } from './agent-relay.ts'
@@ -32,7 +34,7 @@ const answerShape=z.object({messageId:key,runId:key,effectId:key.optional(),answ
 const MAX_BUFFERED=8*1024*1024
 
 /** The assistant that is a Pi session (openspec run-assistant-on-pi D12). Where there is one, it answers these calls instead of Rakazo. */
-export type OwnAssistant={link():AssistantLink,screen:AssistantScreen|null,relay:AgentRelay|null,crew():Crew|null,made:Made,/** Where a coding session has something. Null: nowhere any more. */ place(id:string,kind:PlaceKind):Promise<Place|null>}
+export type OwnAssistant={link():AssistantLink,screen:AssistantScreen|null,relay:AgentRelay|null,crew():Crew|null,team:Team,made:Made,/** Where a coding session has something. Null: nowhere any more. */ place(id:string,kind:PlaceKind):Promise<Place|null>}
 /** [changed] is called when the attention list may have a new answer. */
 export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void,own:OwnAssistant|null=null){
   const dir=agentDir(config)
@@ -211,6 +213,44 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     const view=agent().view()
     if(view)socket.send(JSON.stringify(view))
   })
+  // The team, and the owner's changes to it (openspec assistant-team). What was refused is an answer: the phone shows why.
+  const memberId=z.string().regex(/^[a-z][a-z0-9-]{0,30}$/), words=wordsShape.shape
+  const team=(work:(team:Team,req:any)=>Promise<object|void>|object|void)=>guarded(async req=>{
+    if(!own)throw new RakazoError(404,'gone')
+    let more:object|void
+    try { more=await work(own.team,req) } catch(e){
+      if(e instanceof TeamRefused)return {...own.team.view(),refused:e.message,...(e instanceof TeamMoved?{moved:true}:{})}
+      throw e
+    }
+    return {...own.team.view(),models:own.link().models(),...more}
+  })
+  app.get('/api/v1/agent/team',team(()=>{}))
+  app.post('/api/v1/agent/team/settings',team((t,req)=>t.settings(z.object({suggest:z.boolean().optional(),atOnce:z.int().min(1).max(8).optional()}).strict().parse(req.body))))
+  app.post('/api/v1/agent/team/set',team((t,req)=>{
+    const {id,...to}=z.object({id:memberId,on:z.boolean().optional(),model:key.nullable().optional()}).strict().parse(req.body)
+    if(to.model&&!own!.link().models().some(m=>m.id===to.model))throw new TeamRefused('This model cannot be used.')
+    t.set(id,to)
+  }))
+  app.post('/api/v1/agent/team/reword',team((t,req)=>{
+    const {id,base,...to}=z.object({id:memberId,base:z.string().max(40),name:words.name.optional(),role:words.role.optional(),when:words.when.optional(),text:z.string().max(20_000).optional()}).strict().parse(req.body)
+    t.reword(id,base,to)
+  }))
+  app.post('/api/v1/agent/team/undo',team((t,req)=>t.undo(z.object({id:memberId}).strict().parse(req.body).id)))
+  app.post('/api/v1/agent/team/remove',team((t,req)=>t.remove(z.object({id:memberId}).strict().parse(req.body).id)))
+  app.post('/api/v1/agent/team/forget',team((t,req)=>{ const {id,...note}=z.object({id:memberId,at:z.string().max(40),fact:z.string().max(2000)}).strict().parse(req.body); t.forget(id,note) }))
+  app.post('/api/v1/agent/team/add',team((t,req)=>{
+    const {look,...w}=z.object({look:memberId.nullable(),name:words.name,role:words.role,when:words.when,text:z.string().max(20_000)}).strict().parse(req.body)
+    return {added:t.add(look,w)}
+  }))
+  /** His model writes. Nothing is saved: the phone shows it, and saves it as above when the owner agrees. */
+  app.post('/api/v1/agent/team/write',team(async(t,req)=>{
+    const asked=z.union([z.object({who:memberId,words:z.string().trim().min(1).max(1500)}).strict(),z.object({name:words.name,job:z.string().trim().min(1).max(1500)}).strict()]).parse(req.body)
+    const r=await own!.link().cardCall({surfaceId:'team',callId:'team-'+randomUUID(),name:'crewWrite',args:asked})
+    if('error' in r)throw new TeamRefused(r.code==='not_found'?'He has to start again first. Try it in a minute.':r.error)
+    const made=r.value as any
+    if(made?.cannot)throw new TeamRefused(String(made.cannot))
+    return {written:{...t.checked(made),...('who' in asked?{changes:t.compare(asked.who,made)}:{})}}
+  }))
   // The side conversations of his specialists (openspec assistant-crew D7), in the same terms as his own.
   const thread=<T>(work:(crew:Crew,id:string,req:any)=>Promise<T>)=>guarded(async req=>{
     const {id}=z.object({id:z.string().regex(/^cr-[0-9a-f]{6}$/)}).parse(req.params), crew=own?.crew()

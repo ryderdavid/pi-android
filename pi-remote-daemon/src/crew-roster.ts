@@ -4,7 +4,7 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkS
 import { basename, join } from 'node:path'
 import { z } from 'zod'
 import { readPrivate, readPrivateText, writePrivate } from './agent-config.ts'
-import type { AssistantSettings } from './assistant.ts'
+import { load, type AssistantSettings } from './assistant.ts'
 
 export const CREW='crew:'
 /** What goes into a side conversation, as the assistant wrote it. Its details hold the owner's own words. */
@@ -14,7 +14,7 @@ export const REPORT='crew.report'
 /** Who the decision model thinks a message belongs to. For the assistant alone. */
 export const HINT='crew.hint'
 
-const member=z.object({id:z.string().regex(/^[a-z][a-z0-9-]{0,30}$/),name:z.string().trim().min(1).max(40),
+export const member=z.object({id:z.string().regex(/^[a-z][a-z0-9-]{0,30}$/),name:z.string().trim().min(1).max(40),
   /** What the owner reads beside the name. */
   role:z.string().trim().min(1).max(60),
   /** What belongs to it, for whoever chooses. */
@@ -37,6 +37,10 @@ export function readRoster(own:AssistantSettings):Member[]{
     return []
   }
 }
+/** What the owner set for all of them (openspec assistant-team D1). Not in the roster, whose shape an older daemon must know. */
+const team=z.object({suggest:z.boolean().default(true),atOnce:z.int().min(1).max(8).default(4),off:z.array(z.string()).default([])})
+export const teamFile=(own:AssistantSettings)=>join(crewDir(own),'team.json')
+export const readTeam=(own:AssistantSettings)=>load(teamFile(own),team as z.ZodType<z.infer<typeof team>>,team.parse({}))
 /** It is read often, and one line about the same fault is enough. */
 let said=''
 

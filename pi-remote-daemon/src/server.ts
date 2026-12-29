@@ -41,10 +41,13 @@ import { CODING } from './assistant-link.ts'
 import { SelfUpdate } from './self-update.ts'
 import { ASSISTANT, ownerMessages, readAssistant, Resident } from './assistant.ts'
 import { Crew } from './crew.ts'
-import { CREW, REPORT, readRoster } from './crew-roster.ts'
+import { CREW, REPORT } from './crew-roster.ts'
+import { Team, told, touched } from './crew-team.ts'
 import { AssistantScreen, isScreenPath, registerScreen } from './assistant-screen.ts'
 
 const run = promisify(execFile)
+/** The owner may change several things in a row. */
+const TEAM_SETTLES_MS=4000
 const idSchema = z.object({id:z.string().min(1).max(255)})
 const fileSchema = z.object({
   path:z.string().max(4096).default(''),
@@ -410,7 +413,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   let codings:CodingSessions|null=null, himself:SelfUpdate|null=null
   let assistantLink!:AssistantLink, relay:AgentRelay|null=null
   const made=new Made({dir:()=>resident!.settings.agentDir,name:()=>resident!.settings.name,file:()=>resident!.session?.sessionFile,members:()=>crew?.members()??[],threads:()=>crew?.records()??[]})
-  const ownAgent=registerAgent(app,config,()=>void tell(),ownAssistant&&{screen,link:()=>assistantLink,crew:()=>crew,made,place:async(id:string,kind:PlaceKind)=>await codings?.place(id,kind,file=>locateChat(config.agentDir,file))??null,get relay(){ return relay }})
+  const ownAgent=registerAgent(app,config,()=>void tell(),ownAssistant&&{screen,link:()=>assistantLink,crew:()=>crew,team:new Team(ownAssistant,agentDir(config),()=>crew?.refresh()),made,place:async(id:string,kind:PlaceKind)=>await codings?.place(id,kind,file=>locateChat(config.agentDir,file))??null,get relay(){ return relay }})
   // Another daemon writes the same record, and only the previous daemon knows its own questions.
   let stamp='', ticks=0
   const attentionTimer=setInterval(()=>{
@@ -527,12 +530,14 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     }
     return real
   }
+  /** What he was told about his team when his process started. */
+  let toldHim:Record<string,string>={}
   const resident:Resident|null=ownAssistant&&new Resident(ownAssistant,{
     create:(id,own)=>{
       const session:Session=new Session({...config,agentDir:own.agentDir,sessionRoot:undefined},ASSISTANT,own.desk,()=>{
         if(sessions.get(id)===session)sessions.delete(id)
         resident!.ended(session)
-      },metrics,[],(m=>m.length?{PI_STUDIO_CREW_ROSTER:JSON.stringify(m),PI_STUDIO_CREW_ROUTER:config.crewRouter}:{} as Record<string,string>)(readRoster(own)))
+      },metrics,[],toldHim=told(own,config.crewRouter))
       session.id=id
       session.keeper={client:f=>resident!.client(f),hostFrame:f=>{ resident!.hostFrame(f); assistantLink.frame(f) }}
       follow(session)
@@ -620,6 +625,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const codingTimer=setInterval(()=>{
       if(resident.holds)try { himself!.tick() } catch(e){ console.warn('self-update:',(e as Error).message.slice(0,200)) }
       void codings!.tell().then(cardTick).catch(e=>console.warn('coding session:',(e as Error).message.slice(0,200)))
+      // After a change of the team he is started again, once it has settled and he is idle (openspec assistant-team D4).
+      if(resident.holds&&resident.state==='ready'&&Date.now()-touched(ownAssistant!)>TEAM_SETTLES_MS&&JSON.stringify(told(ownAssistant!,config.crewRouter))!==JSON.stringify(toldHim))resident.restart()
       void crew!.tell().catch(e=>console.warn('crew:',(e as Error).message.slice(0,200)))
     },Math.min(3000,config.adoptIntervalMs))
     app.addHook('preClose',async()=>clearInterval(codingTimer))
