@@ -350,7 +350,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     await tellChat(requireSession(id),what)
     return {}
   })
-  registerChanges(app,{dir:config.agentDir,roots:chatRoots,answer:(chat,action)=>intoChat(chat,{action}),watch:buildLine,attention:attentionItems,
+  registerChanges(app,{dir:config.agentDir,roots:chatRoots,answer:intoChat,watch:buildLine,attention:attentionItems,
     refreshBuilds:async()=>{if(await buildLine.refresh())void tell()},repos:async()=>{
     const prepared=await preparedProjects(config)
     return (await repositories()).map(r=>{

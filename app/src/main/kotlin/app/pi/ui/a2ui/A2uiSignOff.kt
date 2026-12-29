@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -101,6 +102,8 @@ internal data class SignOffMarks(val works: Set<String> = emptySet(), val proble
  */
 internal object SignOffDrafts {
     private const val KEEP = 12
+    /** Goes up with every change, so that a list on another page shows it. */
+    var revision by mutableIntStateOf(0); private set
     private fun prefs(context: Context) = context.getSharedPreferences("sign-off-drafts", Context.MODE_PRIVATE)
     fun read(context: Context, surface: String) = SignOffMarks.decode(prefs(context).getString("s:$surface", null))
     fun write(context: Context, surface: String, marks: SignOffMarks) {
@@ -111,6 +114,39 @@ internal object SignOffDrafts {
             order.dropLast(KEEP).forEach { remove("s:$it") }
             putString("order", order.takeLast(KEEP).joinToString("\n"))
         }.apply()
+        revision++
+    }
+}
+
+internal data class SignOffItem(val id: String, val label: String, val advice: String?)
+
+/** What to try, each with its marks and, when something is wrong, a place to say what. In the card and in Changes. */
+@Composable
+internal fun SignOffItems(items: List<SignOffItem>, marks: SignOffMarks, all: SignOffMarks, change: (SignOffMarks) -> Unit, editable: Boolean, stacked: Boolean = LocalDensity.current.fontScale > 1.35f) {
+    val palette = PiTheme.palette
+    items.forEach { (id, label, advice) ->
+        val verdict = marks.of(id)
+        val words = @Composable { m: Modifier ->
+            Column(m) {
+                Text(label, style = PiType.body.copy(fontWeight = FontWeight.Medium), color = palette.text)
+                advice?.takeIf { it.isNotBlank() }?.let { Text(it, style = PiType.caption, color = palette.muted) }
+            }
+        }
+        val toggle = @Composable { m: Modifier -> PiVerdictToggle(verdict, { change(all.mark(id, it)) }, label, m, enabled = editable) }
+        Column(
+            Modifier.fillMaxWidth().clip(PiShapes.cardInner).background(palette.pageBg).testTag("signoff:$id")
+                .padding(start = PiSpacing.cardPadding, end = 4.dp, top = PiSpacing.small, bottom = PiSpacing.small),
+        ) {
+            if (stacked) { words(Modifier.fillMaxWidth()); toggle(Modifier.align(Alignment.End)) }
+            else Row(verticalAlignment = Alignment.CenterVertically) { words(Modifier.weight(1f).padding(vertical = PiSpacing.tiny)); toggle(Modifier) }
+            if (verdict == false) PiTextField(
+                value = marks.notes[id].orEmpty(),
+                onValueChange = { change(all.copy(notes = all.notes + (id to it.take(SignOffMarks.MAX_NOTE)))) },
+                placeholder = tr("哪里不对？", "What’s wrong?"),
+                enabled = editable, readOnly = !editable, singleLine = false, minHeight = 60.dp,
+                modifier = Modifier.fillMaxWidth().padding(top = PiSpacing.small, end = PiSpacing.inline, bottom = PiSpacing.tiny).testTag("signoff-note:$id"),
+            )
+        }
     }
 }
 
@@ -123,9 +159,11 @@ private fun A2SignOffCard(scope: A2uiComponentScope, modifier: Modifier) {
     val view = LocalView.current
     val context = LocalContext.current
     val palette = PiTheme.palette
-    var all by remember(scope.surfaceId) { mutableStateOf(SignOffDrafts.read(context, scope.surfaceId)) }
+    // Changes keeps its marks in the same place (openspec answer-checks-in-changes D5).
+    var all by remember(scope.surfaceId, SignOffDrafts.revision) { mutableStateOf(SignOffDrafts.read(context, scope.surfaceId)) }
     fun change(next: SignOffMarks) { all = next; SignOffDrafts.write(context, scope.surfaceId, next) }
     val ids = items.mapIndexed { i, item -> item.str("id") ?: "i$i" }
+    val rows = items.mapIndexed { i, item -> SignOffItem(ids[i], item.str("label").orEmpty(), item.str("try")) }
     val marks = all.within(ids)
     val works = marks.works.size
     val problems = marks.problems.size
@@ -138,32 +176,7 @@ private fun A2SignOffCard(scope: A2uiComponentScope, modifier: Modifier) {
         modifier = modifier,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items.forEachIndexed { i, item ->
-                val id = ids[i]
-                val label = item.str("label").orEmpty()
-                val verdict = marks.of(id)
-                val words = @Composable { m: Modifier ->
-                    Column(m) {
-                        Text(label, style = PiType.body.copy(fontWeight = FontWeight.Medium), color = palette.text)
-                        item.str("try")?.takeIf { it.isNotBlank() }?.let { Text(it, style = PiType.caption, color = palette.muted) }
-                    }
-                }
-                val toggle = @Composable { m: Modifier -> PiVerdictToggle(verdict, { change(all.mark(id, it)) }, label, m, enabled = editable) }
-                Column(
-                    Modifier.fillMaxWidth().clip(PiShapes.cardInner).background(palette.pageBg).testTag("signoff:$id")
-                        .padding(start = PiSpacing.cardPadding, end = 4.dp, top = PiSpacing.small, bottom = PiSpacing.small),
-                ) {
-                    if (stacked) { words(Modifier.fillMaxWidth()); toggle(Modifier.align(Alignment.End)) }
-                    else Row(verticalAlignment = Alignment.CenterVertically) { words(Modifier.weight(1f).padding(vertical = PiSpacing.tiny)); toggle(Modifier) }
-                    if (verdict == false) PiTextField(
-                        value = marks.notes[id].orEmpty(),
-                        onValueChange = { change(all.copy(notes = all.notes + (id to it.take(SignOffMarks.MAX_NOTE)))) },
-                        placeholder = tr("哪里不对？", "What’s wrong?"),
-                        enabled = editable, readOnly = !editable, singleLine = false, minHeight = 60.dp,
-                        modifier = Modifier.fillMaxWidth().padding(top = PiSpacing.small, end = PiSpacing.inline, bottom = PiSpacing.tiny).testTag("signoff-note:$id"),
-                    )
-                }
-            }
+            SignOffItems(rows, marks, all, ::change, editable, stacked)
             if (editable && submit != null) {
                 scope.text("closing")?.takeIf { it.isNotBlank() }?.let { Text(it, Modifier.padding(horizontal = 2.dp, vertical = PiSpacing.tiny), style = PiType.caption, color = palette.muted) }
                 val action = SignOffMarks.button(works, problems, items.size)

@@ -1228,10 +1228,23 @@ internal fun ChatBody(
 
     var arrivedAt by remember(sessionKey) { mutableStateOf<String?>(null) }
     // From the assistant's chat to the checklist here (openspec coding-sessions-card D8).
-    app.pi.studio.agent.StudioPlaceArrival(session, app.pi.studio.agent.StudioPlaces.CHECKLIST, displayRows) {
-        val at = displayRows.indexOfLast { row -> ((row as? ChatRow.Single)?.item as? app.pi.protocol.AssistantText)?.text?.contains("\"SignOff\"") == true }
+    app.pi.studio.agent.StudioPlaceArrival(session, app.pi.studio.agent.StudioPlaces.CHECKLIST, displayRows) { place ->
+        val at = displayRows.indexOfLast { row -> ((row as? ChatRow.Single)?.item as? app.pi.protocol.AssistantText)?.text?.let { "\"SignOff\"" in it && (place.surface == null || "\"surfaceId\":\"${place.surface}\"" in it) } == true }
         if (at >= 0) { pauseTail(); reveal(at); arrivedAt = displayRows[at].key }
         at >= 0
+    }
+    // It can be further back than what is loaded (openspec answer-checks-in-changes D6).
+    val wanted = app.pi.studio.agent.StudioPlaces.arriving?.takeIf { it.kind == app.pi.studio.agent.StudioPlaces.CHECKLIST && it.sessionFile.substringAfterLast('/') == state.meta.sessionFile?.substringAfterLast('/') }
+    LaunchedEffect(wanted, displayRows, earlierHistory) {
+        val history = earlierHistory ?: return@LaunchedEffect
+        if (wanted == null || history.loading) return@LaunchedEffect
+        // What was loaded last is still being put into rows; if it is among them this ends here.
+        kotlinx.coroutines.delay(if (history.hasEarlier) 300 else 2_000)
+        if (history.hasEarlier) session.expandEarlierHistory()
+        else {
+            app.pi.studio.agent.StudioPlaces.arriving = null
+            session.pushNotice(if (history.stop != null) tr("没能读取更早的消息，找不到清单。", "Earlier messages couldn't be loaded, so the checklist wasn't found.") else tr("这个会话里没有这份清单。", "The checklist isn't in this chat."), app.pi.protocol.Notice.Tone.Warning)
+        }
     }
     // The rows above it grow while they are first drawn, and would push it away. The owner's own scrolling ends this.
     LaunchedEffect(arrivedAt) {

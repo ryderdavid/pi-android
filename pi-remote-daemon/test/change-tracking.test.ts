@@ -240,8 +240,8 @@ test('a checklist is answered once, only as it stands now, and what cannot be de
 
   // Two taps, one answer. The chat is busy: nothing of it is in the file yet.
   assert.deepEqual((await Promise.all([say(),say()])).sort(),[false,true])
-  assert.deepEqual(got,[[{id:'abcdefgh1',sessionFile:file,workspaceId:'repo:pi-android'},{name:'signoff.submit',surfaceId:'card-1',sourceComponentId:'root',summary:'1 works, 1 problem, 1 later',
-    context:{release:'Build 9',works:['one'],problems:[{id:'two',note:'Too slow'}],waiting:['three']}}]])
+  assert.deepEqual(got,[[{id:'abcdefgh1',sessionFile:file,workspaceId:'repo:pi-android'},{action:{name:'signoff.submit',surfaceId:'card-1',sourceComponentId:'root',summary:'1 works, 1 problem, 1 later',
+    context:{release:'Build 9',works:['one'],problems:[{id:'two',note:'Too slow'}],waiting:['three']}}}]])
   const detail=index.detail(id)!
   assert.deepEqual([detail.requests.length,detail.sent.length,index.list({}).needs],[0,3,0])
   assert.notEqual(detail.stage,'closed')
@@ -258,6 +258,10 @@ test('a checklist is answered once, only as it stands now, and what cannot be de
   // Answered in the chat itself, to a new card.
   keep({...release,surface:'card-2'});await index.refresh(true);assert.equal(index.list({}).needs,1)
   append(receipt('card-2'));assert.equal(await say({surface:'card-2'}),false);assert.equal(index.list({}).needs,0)
+  // A list in plain text has no card, so the answer goes in words.
+  keep({...release,surface:undefined});await index.refresh(true)
+  assert.equal(await say({surface:undefined}),true);assert.equal(await say({surface:undefined}),false);assert.equal(index.list({}).needs,0)
+  assert.equal((got as any[]).at(-1)[1].message,'I answered the checklist of Build 9.\n- Works: Check one (one)\n- Something is wrong: Check two (two): Too slow\n- Not tried yet: Check three (three)')
 })
 
 test('the answer reaches a real chat as the card would send it, also one that is closed',{timeout:120000},async t=>{

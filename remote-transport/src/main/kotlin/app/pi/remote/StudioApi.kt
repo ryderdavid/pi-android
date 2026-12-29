@@ -215,6 +215,11 @@ class StudioApi internal constructor(
         execute(request("api","v1","changes",query=mapOf("scope" to scope,"project" to project,"q" to query.take(200),"offset" to offset.toString())))
     fun change(id: String, offset: Int = 0): JsonObject =
         execute(request("api","v1","changes",id,query=mapOf("offset" to offset.toString())))
+    /** The owner's answer to a checklist of a change (openspec answer-checks-in-changes). 409: it is not open like that any more. 404: an older Mac. */
+    fun answerChange(id: String, answer: JsonObject) {
+        execute(request("api","v1","changes",id,"answer").post(answer.toString().toRequestBody("application/json".toMediaType())),
+            http.newBuilder().readTimeout(75, TimeUnit.SECONDS).build())
+    }
     fun changeDocument(id: String, doc: String): JsonObject =
         execute(request("api","v1","changes",id,query=mapOf("doc" to doc)))
 

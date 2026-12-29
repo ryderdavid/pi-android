@@ -37,10 +37,10 @@ import java.util.Date
 @Composable
 internal fun ChangesPane(state: ChangesState, api: StudioApi, session: PiSessionViewModel, inset: Dp, onOpenChat: () -> Unit) {
     fun failed() = session.pushNotice(tr("操作未完成，请刷新后重试。", "Couldn’t send that. Refresh and try again."), Notice.Tone.Warning)
-    fun open(chat: SpecChat, checklist: Boolean) {
+    fun open(chat: SpecChat, checklist: String?) {
         val file = session.sessionLibrary.hostFileOf(chat.file) ?: File(chat.file)
         StudioPlaces.forget()
-        if (checklist) StudioPlaces.arriving = StudioPlace(StudioPlaces.CHECKLIST, chat.row().displayName, chat.workspaceId, chat.file)
+        if (checklist != null) StudioPlaces.arriving = StudioPlace(StudioPlaces.CHECKLIST, chat.row().displayName, chat.workspaceId, chat.file, surface = checklist)
         ChangeNavigation.saved = state.save()
         ChangeNavigation.from = chat.key
         session.openSessionRow(chat.row(file), chat.workspaceId, file.name == session.state.value.meta.sessionFile?.substringAfterLast('/'), onOpenChat)

@@ -23,7 +23,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 
 /** Where something of a coding session is, as the Mac says it. */
-@Serializable internal data class StudioPlace(val kind: String = "", val label: String = "", val workspaceId: String = "", val sessionFile: String = "", val board: String = "")
+@Serializable internal data class StudioPlace(val kind: String = "", val label: String = "", val workspaceId: String = "", val sessionFile: String = "", val board: String = "",
+    /** A checklist's card; null: the latest one in the chat. */ val surface: String? = null)
 
 /**
  * Ways from the assistant's chat to a place in a coding session, and back (openspec coding-sessions-card D8, D9). Opening

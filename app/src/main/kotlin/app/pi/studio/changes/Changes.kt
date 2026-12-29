@@ -16,7 +16,7 @@ import kotlinx.serialization.json.*
 
 @Serializable internal data class Issue(val id: String, val title: String, val status: String)
 @Serializable internal data class Event(val label: String, val target: String, val at: Long, val failed: Boolean = false, val commit: String = "")
-@Serializable internal data class Need(val file: String, val text: String, val key: String, val surface: String? = null, val check: String? = null, val advice: String? = null)
+@Serializable internal data class Need(val file: String, val text: String, val key: String, val surface: String? = null, val check: String? = null, val advice: String? = null, val release: String? = null)
 @Serializable internal data class Change(
     val id: String, val name: String, val title: String, val project: String, val stage: String,
     val at: Long = 0, val folded: String? = null, val queue: String? = null, val order: Int? = null,
@@ -27,7 +27,7 @@ import kotlinx.serialization.json.*
     val planned: Long? = null, val landed: Long? = null, val archived: Long? = null,
     val left: List<String> = emptyList(), val required: List<String> = emptyList(), val skip: Boolean = false,
     val verified: List<String> = emptyList(), val built: Boolean = false, val installed: Boolean = false, val docs: List<String> = emptyList(),
-    val issues: List<Issue> = emptyList(), val events: List<Event> = emptyList(), val requests: List<Need> = emptyList(),
+    val issues: List<Issue> = emptyList(), val events: List<Event> = emptyList(), val requests: List<Need> = emptyList(), /** Answered, and its chat has not dealt with it yet. */ val sent: List<Need> = emptyList(),
     val chatCount: Int = 0,
 )
 @Serializable internal data class ChangePage(
@@ -112,6 +112,15 @@ internal fun ChangesState.Watch(api: StudioApi, shown: Boolean, context: Context
             catch (e: Exception) { legacy = (e as? StudioHttpException)?.status == 404; stale = !legacy }
             delay(if (shown) 8_000 else 20_000)
         }
+    }
+}
+
+/** One checklist of a change, as far as it is about this change. */
+internal data class Checks(val file: String, val surface: String?, val release: String?, val items: List<Need>) {
+    /** Where the marks are kept until they are sent: where the card in the chat keeps them. */
+    val draft: String get() = surface ?: "text:$file:$release"
+    companion object {
+        fun of(needs: List<Need>) = needs.filter { it.check != null }.groupBy { it.file to it.surface }.map { (at, items) -> Checks(at.first, at.second, items.first().release, items) }
     }
 }
 

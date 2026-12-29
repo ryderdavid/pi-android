@@ -19,19 +19,29 @@ import app.pi.remote.StudioApi
 import app.pi.studio.bench.SpecChat
 import app.pi.studio.bench.isArchived
 import app.pi.studio.changes.*
+import app.pi.remote.StudioHttpException
+import androidx.compose.runtime.saveable.rememberSaveable
 import app.pi.ui.a2ui.SignOffDrafts
+import app.pi.ui.a2ui.SignOffItem
+import app.pi.ui.a2ui.SignOffItems
+import app.pi.ui.a2ui.SignOffMarks
 import app.pi.ui.components.*
 import app.pi.ui.render.PiMarkdownText
 import app.pi.ui.theme.PiTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.jsonPrimitive
 import java.text.DateFormat
 import java.util.Date
 
 @Composable
 internal fun ChangeDetailPane(api: StudioApi, id: String, state: ChangesState, inset: Dp, modifier: Modifier,
-    open: (SpecChat, Boolean) -> Unit, draft: (String, String) -> Unit) {
+    open: (SpecChat, String?) -> Unit, draft: (String, String) -> Unit) {
     var pages by remember { mutableIntStateOf(1) }
     var data by remember { mutableStateOf<ChangeDetail?>(null) }
     var error by remember { mutableStateOf(false) }
@@ -75,24 +85,14 @@ internal fun ChangeDetailPane(api: StudioApi, id: String, state: ChangesState, i
         }
         item {
             ChangePath(c) {
-                for (r in c.requests) {
-                    val chat = detail.chats.find { it.file == r.file && it.workspaceId != "unavailable" }
+                fun chat(file: String) = detail.chats.find { it.file == file && it.workspaceId != "unavailable" }
+                for (list in Checks.of(c.requests)) SignOffHere(api, id, list, chat(list.file), online = !error, onOpen = open, onDone = { state.retry++ })
+                if (c.sent.isNotEmpty()) Text(tr("已发送给会话，正在处理 ${c.sent.size} 项", if (c.sent.size == 1) "Your answer was sent. The chat is dealing with it." else "Your answers were sent. The chat is dealing with them."), Modifier.testTag("signoff-sent"), style = PiType.caption, color = palette.muted)
+                for (r in c.requests.filter { it.check == null }) {
+                    val chat = chat(r.file)
                     Text(r.text, style = PiType.body, color = palette.text)
-                    r.advice?.let { Text(it, style = PiType.caption, color = palette.muted) }
                     if (chat == null) Text(tr("会话不可用或尚未加载", "Chat unavailable or not loaded yet"), style = PiType.caption, color = palette.warning)
-                    else if (r.surface != null && r.check != null && c.requests.size == 1) {
-                        // Preselect just this check on the originating card. Its send action stays authoritative.
-                        fun review(works: Boolean) {
-                            val saved = SignOffDrafts.read(context, r.surface)
-                            SignOffDrafts.write(context, r.surface, saved.mark(r.check, works))
-                            open(chat, true)
-                        }
-                        Text(tr("在原清单中确认并发送", "Review and send in the original checklist"), style = PiType.caption, color = palette.muted)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            PiPrimaryButton(tr("正常", "It works"), { review(true) }, enabled = enabled, compact = true)
-                            PiTextAction(tr("有问题", "Something is off"), { review(false) }, enabled = enabled)
-                        }
-                    } else PiTextAction(if (r.check != null) tr("打开清单", "Open checklist") else tr("在会话中回答", "Answer in chat"), { open(chat, r.check != null) }, enabled = enabled)
+                    else PiTextAction(tr("在会话中回答", "Answer in chat"), { open(chat, null) }, enabled = enabled)
                 }
             }
         }
@@ -125,7 +125,7 @@ internal fun ChangeDetailPane(api: StudioApi, id: String, state: ChangesState, i
                 isArchived(chat) -> tr("已归档", "Archived")
                 else -> tr("最近参与", "Worked on this")
             }
-            DetailLink(PiIcons.ChatOpen, chat.row().displayName, "$note · ${relativeTime(chat.workedAt)}", available && enabled, Modifier.testTag("linked-${chat.key}")) { open(chat, false) }
+            DetailLink(PiIcons.ChatOpen, chat.row().displayName, "$note · ${relativeTime(chat.workedAt)}", available && enabled, Modifier.testTag("linked-${chat.key}")) { open(chat, null) }
         }
         if (detail.chats.size < c.chatCount) item { PiTextAction(tr("更早的会话", "Older chats"), { pages++ }) }
         item {
@@ -134,6 +134,79 @@ internal fun ChangeDetailPane(api: StudioApi, id: String, state: ChangesState, i
             }
         }
     }
+}
+
+/**
+ * The checklist of a change, answered where it is (openspec answer-checks-in-changes): "Sign off" unfolds it, a problem opens
+ * a text field, and one button sends it all to the chat that asked. A mark alone sends nothing.
+ */
+@Composable
+internal fun SignOffHere(
+    list: Checks, reachable: Boolean, online: Boolean, sending: Boolean, note: String?, onSend: (SignOffMarks, String) -> Unit, onOpen: (() -> Unit)?,
+) {
+    val context = LocalContext.current
+    val palette = PiTheme.palette
+    val ids = list.items.map { it.check!! }
+    val all = remember(list.draft, SignOffDrafts.revision) { SignOffDrafts.read(context, list.draft) }
+    val marks = all.within(ids)
+    // What was begun is not hidden again.
+    var unfolded by rememberSaveable(list.draft) { mutableStateOf(marks.works.isNotEmpty() || marks.problems.isNotEmpty()) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            if (ids.size == 1) list.items.first().text else tr("${ids.size} 项等你试用", "${ids.size} things to try"),
+            style = PiType.body, color = palette.text,
+        )
+        if (!unfolded) PiPrimaryButton(tr("验收", "Sign off"), { unfolded = true }, Modifier.testTag("signoff-open"), compact = true)
+        else {
+            SignOffItems(list.items.map { SignOffItem(it.check!!, it.text, it.advice) }, marks, all, { SignOffDrafts.write(context, list.draft, it) }, editable = !sending)
+            val works = marks.works.size
+            val problems = marks.problems.size
+            val action = SignOffMarks.button(works, problems, ids.size)
+            PiPrimaryButton(
+                if (sending) tr("正在发送…", "Sending…") else action ?: tr("至少回答一项", "Answer at least one"),
+                { onSend(marks, SignOffMarks.summary(works, problems, ids.size)) },
+                Modifier.fillMaxWidth().testTag("signoff-send"), enabled = action != null && reachable && online && !sending,
+            )
+            Text(
+                note ?: when {
+                    !reachable -> tr("会话不可用或尚未加载", "Chat unavailable or not loaded yet")
+                    !online -> tr("无法连接电脑。", "Couldn't reach your computer.")
+                    else -> tr("发送给负责的会话，由它收尾或修复。", "Goes to the chat that did the work. It closes or fixes it.")
+                },
+                style = PiType.caption, color = if (note != null || !reachable || !online) palette.warning else palette.muted,
+            )
+            if (onOpen != null) PiTextAction(tr("在会话中打开", "Open in chat"), onOpen)
+        }
+    }
+}
+
+@Composable
+private fun SignOffHere(api: StudioApi, id: String, list: Checks, chat: SpecChat?, online: Boolean, onOpen: (SpecChat, String?) -> Unit, onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var sending by remember(list.draft) { mutableStateOf(false) }
+    var note by remember(list.draft, list.items) { mutableStateOf<String?>(null) }
+    SignOffHere(list, chat != null, online, sending, note, onSend = { marks, summary ->
+        sending = true; note = null
+        scope.launch {
+            val failure = withContext(Dispatchers.IO) { runCatching { api.answerChange(id, list.answer(marks, summary)) } }.exceptionOrNull()
+            sending = false
+            note = when {
+                failure == null -> null
+                (failure as? StudioHttpException)?.status == 409 -> tr("清单已有变化，请再看一下。", "The checklist has changed. Please look again.")
+                (failure as? StudioHttpException)?.status == 404 -> tr("你的 Mac 需要更新，才能在这里回答。", "Your Mac needs an update before you can answer here.")
+                else -> tr("未能发送，你的回答已保留。", "Couldn't send it. Your answers are kept.")
+            }
+            onDone()
+        }
+    }, onOpen = chat?.let { { onOpen(it, list.surface) } })
+}
+
+internal fun Checks.answer(marks: SignOffMarks, summary: String) = buildJsonObject {
+    put("file", file)
+    surface?.let { put("surface", it) }
+    put("works", JsonArray(items.mapNotNull { it.check }.filter { it in marks.works }.map(::JsonPrimitive)))
+    put("problems", JsonArray(items.mapNotNull { it.check }.filter { it in marks.problems }.map { buildJsonObject { put("id", it); put("note", marks.notes[it].orEmpty().trim()) } }))
+    put("summary", summary)
 }
 
 private fun stamp(time: Long) = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(time))

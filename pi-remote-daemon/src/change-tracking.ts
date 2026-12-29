@@ -35,8 +35,8 @@ export function status(c:Change,checks:string[],current:Receipt[]){
 
 type Host={dir:string,roots:string[],repos:()=>Promise<Repo[]>,attention:()=>Promise<AttentionItem[]>,watch:Pick<BuildWatch,'ready'|'items'>,
   refreshBuilds?:()=>Promise<void>,
-  /** Puts the owner's answer to a card into its chat. Throws when that is not possible now. */
-  answer?:(chat:{id:string,sessionFile:string,workspaceId:string},action:object)=>Promise<void>,
+  /** Puts the owner's answer to a checklist into its chat. Throws when that is not possible now. */
+  answer?:(chat:{id:string,sessionFile:string,workspaceId:string},what:{action:object}|{message:string})=>Promise<void>,
   index?:typeof indexRepo}
 const idOfFile=(file:string)=>chatId(file)??file
 const unique=<T>(items:T[])=>[...new Set(items)]
@@ -140,7 +140,7 @@ async function pool<T>(items:T[],limit:number,run:(item:T)=>Promise<void>){
 }
 
 const mark=z.string().min(1).max(80)
-const answer=z.object({file:z.string().min(1).max(4096),surface:z.string().min(1).max(256),works:z.array(mark).max(40),
+const answer=z.object({file:z.string().min(1).max(4096),/** None: the list was plain text. */ surface:z.string().min(1).max(256).optional(),works:z.array(mark).max(40),
   problems:z.array(z.object({id:mark,note:z.string().max(500)}).strict()).max(40),summary:z.string().min(1).max(160)}).strict().refine(a=>a.works.length+a.problems.length>0)
 type Answer=z.infer<typeof answer>
 
@@ -322,7 +322,11 @@ export class ChangeIndex {
     if(ok){
       this.sent.set(key,Date.now())
       const context={release:check!.title,works:a.works,problems:a.problems,waiting:[...waiting].filter(i=>!given.includes(i))}
-      try { await this.host.answer({id:idOfFile(a.file),sessionFile:a.file,workspaceId:found!.chat.workspaceId},{name:'signoff.submit',surfaceId:a.surface,sourceComponentId:'root',context,summary:a.summary}) }
+      const name=(i:string)=>{const item=check!.items.find(x=>x.id===i)!;return `${item.label} (${i})`}
+      const what=a.surface?{action:{name:'signoff.submit',surfaceId:a.surface,sourceComponentId:'root',context,summary:a.summary}}
+        :{message:[`I answered the checklist of ${check!.title}.`,...a.works.map(i=>`- Works: ${name(i)}`),...a.problems.map(p=>`- Something is wrong: ${name(p.id)}${p.note?': '+p.note:''}`),
+          ...context.waiting.map(i=>`- Not tried yet: ${name(i)}`)].join('\n')}
+      try { await this.host.answer({id:idOfFile(a.file),sessionFile:a.file,workspaceId:found!.chat.workspaceId},what) }
       catch(e){ this.sent.delete(key); throw e }
     }
     for(const [k,at] of this.sent)if(Date.now()-at>=SENT_MS)this.sent.delete(k)
