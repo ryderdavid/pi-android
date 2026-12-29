@@ -58,3 +58,127 @@ Changes SHALL retain build history, queue order, warnings, repair requests and s
 #### Scenario: Nothing in line
 - **WHEN** a project has no pending build
 - **THEN** its last known build and age are still accessible in Changes, even without full history from an older Mac
+
+### Requirement: Order of builds
+The system SHALL list builds by project with the first one out on top, each with its place and state
+
+#### Scenario: Order of builds
+- **WHEN** one build is running and two are waiting
+- **THEN** the running build comes first and the others follow as #2 and #3
+
+### Requirement: Missing work is visible
+The system SHALL warn when a waiting build lacks the commits of a build ahead of it, or of the last build that went out
+
+#### Scenario: Missing work is visible
+- **WHEN** the second build lacks the first
+- **THEN** its row names the missing build as a warning
+
+#### Scenario: The build ahead has gone out
+- **WHEN** the first build went out and the next one still lacks it
+- **THEN** the warning stays
+
+#### Scenario: Gone out together
+- **WHEN** a build goes out that contains a waiting one
+- **THEN** the waiting one leaves the line
+
+### Requirement: The way to the originating chat
+The system SHALL lead from a build in Changes to the chat it came from
+
+#### Scenario: Open it
+- **WHEN** the owner opens the change of a build whose chat is known, archived or not
+- **THEN** its detail lists that chat and a tap opens it
+
+### Requirement: Build without a chat
+The system SHALL say that a build was started outside a chat
+
+#### Scenario: Build without a chat
+- **WHEN** a build is started from Terminal
+- **THEN** its row reads Started outside a chat and offers no request to a chat
+
+### Requirement: Ask for the missing work
+The system SHALL send a request to the originating chat to add the missing build
+
+#### Scenario: Ask for the missing work
+- **WHEN** the owner taps Ask this chat to add it
+- **THEN** that chat receives a message naming the missing build, and the button says that it was asked
+
+### Requirement: Refuse an outdated release
+The system SHALL refuse a release that lacks a build already shipped or ahead of it in line
+
+#### Scenario: Refuse an outdated release
+- **WHEN** the release script starts on such a commit
+- **THEN** it stops before building and names what is missing
+
+### Requirement: Interrupted builds
+The system SHALL remove a running build from the line when its process is gone or it fails
+
+#### Scenario: Interrupted builds
+- **WHEN** a build is killed before it reports its end
+- **THEN** it is no longer shown as building
+
+### Requirement: Ready work
+The system SHALL show finished work that is in no build in Changes, and say whether it is on main or still has to be merged
+
+#### Scenario: Ready work
+- **WHEN** a chat says that its work is finished
+- **THEN** its change says Ready to build and can be ticked
+
+#### Scenario: Not yet merged
+- **WHEN** its branch has commits that main lacks
+- **THEN** its change says that it is not on main and how many commits, and cannot be ticked
+
+### Requirement: Send as one build
+The system SHALL give ticked work one place at the end of the line and ask one of its chats to build it from main
+
+#### Scenario: Two together
+- **WHEN** the owner ticks two entries and taps Build these 2
+- **THEN** one build with both names joins the line, one chat receives one message naming both, and neither can be ticked again
+
+#### Scenario: The message cannot be delivered
+- **WHEN** the chat cannot take the message
+- **THEN** the line is as before, the work is still listed, and the owner is told
+
+#### Scenario: Installing
+- **WHEN** the chat receives the message
+- **THEN** it says that installing needs another yes
+
+### Requirement: Merging in line
+The system SHALL show a sent build that is still taking in the builds ahead of it as merging, not as a warning, while its chat is working
+
+#### Scenario: Merging
+- **WHEN** a sent build lacks a build ahead of it and its chat is working
+- **THEN** its row says Merging, and once the chat stops without adding it the warning appears
+
+### Requirement: Work that went out
+The system SHALL remove ready work once a build with it went out, and list it again if that build fails or leaves the line
+
+#### Scenario: Gone out
+- **WHEN** a build that was sent with it goes out, even from a branch with copied commits
+- **THEN** it is no longer listed
+
+#### Scenario: The build failed
+- **WHEN** that build fails
+- **THEN** the work is listed as ready again
+
+### Requirement: Found work
+The system SHALL list work that is in no build without its chat having said so
+
+#### Scenario: On main
+- **WHEN** main has commits of an effort that no build has
+- **THEN** it is listed once as ready, under its plan's title
+
+#### Scenario: Only the release left
+- **WHEN** a branch's plan has only release steps open and nothing is uncommitted
+- **THEN** the Mac takes it for finished, and its change says how many commits are not on main
+
+#### Scenario: Nobody to tell
+- **WHEN** no chat is known for work on main
+- **THEN** it is listed without a tick and goes out with the next build
+
+#### Scenario: Nothing for a build
+- **WHEN** commits touch only plans, notes, boards or tests
+- **THEN** they are not offered for a build
+
+#### Scenario: Found work is sent
+- **WHEN** the owner ticks found work and sends it
+- **THEN** it joins the line and its chat is told, as with work that was announced

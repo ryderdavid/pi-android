@@ -9,15 +9,15 @@ The system SHALL list work that is in no build without its chat having said so
 
 #### Scenario: Only the release left
 - **WHEN** a branch's plan has only release steps open and nothing is uncommitted
-- **THEN** it is listed as ready and says that it still has to be merged
+- **THEN** the Mac takes it for finished, and its change says how many commits are not on main
 
 #### Scenario: Nobody to tell
 - **WHEN** no chat is known for work on main
-- **THEN** it is listed without a tick, as going out with the next build
+- **THEN** it is listed without a tick and goes out with the next build
 
 #### Scenario: Nothing for a build
 - **WHEN** commits touch only plans, notes, boards or tests
-- **THEN** nothing is listed for them
+- **THEN** they are not offered for a build
 
 #### Scenario: Found work is sent
 - **WHEN** the owner ticks found work and sends it

@@ -32,3 +32,5 @@ With build 116 the real signed release was recorded from start to end, and two o
 ## Execution tracking
 
 Use the repository's own Beads board (bd) for epic pia-k63. Review pia-k63.1 blocks implementation pia-k63.2. Preparation alone does not authorize execution.
+
+Signed off by the owner, 2026-12-28. The card moved from Sessions to Changes with changes-tab, and the spec says what holds there.

@@ -8,7 +8,7 @@
 ## 2. Verification
 
 - [x] 2.1 Check every scenario and record the evidence
-- [ ] 2.2 Release after the owner's yes and sign-off
+- [x] 2.2 Release after the owner's yes and sign-off
 
 ### Evidence (2026-12-28)
 
@@ -18,3 +18,4 @@
 - Installing: build-line.test and BuildsLiveTest read the sentence in the message
 - Merging in line: build-line.test (while the chat works, and after it stops), BuildsCardTest (picture looked at)
 - Gone out; The build failed: build-line.test, with cherry-picked commits on a release branch
+- Signed off by the owner, 2026-12-29
