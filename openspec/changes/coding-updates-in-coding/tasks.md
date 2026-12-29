@@ -12,4 +12,4 @@
 - [x] 2.3 Unit tests, and on the emulator each state with its way, the button, old history
 
 ## 3. Release
-- [ ] 3.1 After the owner's yes: main, build, rollout, sign-off
+- [x] 3.1 After the owner's yes: main, build, rollout. The sign-off is open.
