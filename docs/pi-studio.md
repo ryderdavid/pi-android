@@ -601,3 +601,5 @@ Released 2026-12-29, app only: build 136 (0.4.3-studio.114, tag `studio-136`) is
 Released 2026-12-29, app only: build 137 (0.4.3-studio.115, tag `studio-137`) is on the Fold8 over build 136 with its data kept. A reply in the main chat flows in letter by letter at a calm pace (openspec `calm-streaming-text`). To go back: build 136.
 
 Released 2026-12-29, app only: build 138 (0.4.3-studio.116, tag `studio-138`) is on the Fold8 over build 137 with its data kept. The calm streaming text now also covers the assistant’s chat, his team’s and the side chat. To go back: build 137.
+
+Released 2026-12-29: build 139 (0.4.3-studio.117, tag `studio-139`, main at f1dd8f24) is on the Fold8 over build 138 with its data kept. A chat started from the Sessions list goes to Scratch unless a project is chosen (openspec `start-bar-scratch`), and the assistant's cards have Undo and pictures (openspec `assistant-made-elements`, 2.4 and 2.5). The Mac side of the cards is in `com.pi.remote-daemon.roll111` on 4261, `releases/2519b3323083` (backup `config.before111.json`), rolled out by another session before the install; build 139 was checked against it. To go back: build 138.
