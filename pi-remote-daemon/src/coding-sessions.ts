@@ -408,6 +408,9 @@ export class CodingSessions {
           const parsed=recordShape.safeParse(raw)
           if(!parsed.success)continue
           const o=parsed.data, i=all.findIndex(r=>r.id===o.id), mine=all[i]
+          // It knew sessions by their worktree only, so this can be about another chat there (openspec keep-session-chat).
+          const chat=chatId(o.sessionFile), known=chatId(mine?.sessionFile)
+          if(chat&&known&&chat!==known)continue
           if(!mine){
             all.push(guessed(o)?{...o,...this.stopped(GONE,this.now()-o.changed>DAY_MS),changed:o.changed}:o); changed=true
           } else if(!guessed(o)&&o.changed>mine.changed&&(o.state!==mine.state||o.summary!==mine.summary)&&!this.host.live(mine.sessionId)){

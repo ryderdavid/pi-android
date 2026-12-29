@@ -130,3 +130,16 @@ test('a place that is gone is said to be gone',async t=>{
   mkdirSync(join(l.dir,board),{recursive:true}); writeFileSync(join(l.dir,board,'board.json'),'{}'); assert.equal((await s.place('cs-1','drawings',find))?.board,board)
   for(const id of ['cs-2','cs-3','cs-9'])assert.equal(await s.place(id,'session',find),null,id)
 })
+
+test('an older daemon that confuses two chats of one folder does not give the session away',async t=>{
+  const l=lab(t), s=l.make(), at=l.now()
+  l.write(l.file,[l.rec('1')]); l.o.elsewhere=['sess-1','sess-2']; l.pass(5000)
+  l.write(l.older,[l.rec('1',{state:'finished',summary:'What the other one did',sessionId:'sess-2',sessionFile:l.chat('2'),changed:l.now(),news:true})]); await s.tell()
+  const [r]=s.records(); assert.deepEqual([r.state,r.sessionId,r.sessionFile,r.changed],['running','sess-1',l.chat('1'),at]); assert.equal(l.posts.length,0)
+  assert.deepEqual(s.report(l.session('1'),report(TRY)),{done:true}); assert.match((s.report(l.session('2',{workspace:'worktree:demo:1'}),report()) as any).error,/not opened by/)
+  // The same chat after its file has moved, and a record that had none yet.
+  l.live.clear(); l.pass(5000); const moved=join(l.dir,'archive',`2026_00000001.jsonl`)
+  l.write(l.older,[l.rec('1',{state:'finished',summary:'Its own',sessionFile:moved,changed:l.now()})]); await s.tell(); assert.deepEqual([s.records()[0].state,s.records()[0].sessionFile],['finished',moved])
+  l.write(l.file,[l.rec('3',{sessionFile:undefined})]); l.pass(5000); l.write(l.older,[l.rec('3',{state:'finished',summary:'x',changed:l.now()})]); await s.tell()
+  assert.equal(s.records().find(x=>x.id==='cs-3')!.sessionFile,l.chat('3'))
+})
