@@ -59,9 +59,9 @@ class SessionsRecentViewTest {
     // ------------------------------------------------------------ persistence --
 
     @Test fun drawerViewModeDefaultsToByProjectAndRoundTrips() {
-        assertEquals(DrawerViewMode.ByProject, decodeDrawerViewMode(null))
-        assertEquals(DrawerViewMode.ByProject, decodeDrawerViewMode(""))
-        assertEquals(DrawerViewMode.ByProject, decodeDrawerViewMode("folders?"))
+        assertEquals(DrawerViewMode.Recent, decodeDrawerViewMode(null))
+        assertEquals(DrawerViewMode.Recent, decodeDrawerViewMode(""))
+        assertEquals(DrawerViewMode.Recent, decodeDrawerViewMode("folders?"))
         for (mode in DrawerViewMode.entries) assertEquals(mode, decodeDrawerViewMode(encodeDrawerViewMode(mode)))
         assertEquals(DrawerViewMode.Recent, decodeDrawerViewMode(" recent "))
         // Stored wire values must stay stable across releases.
@@ -111,7 +111,7 @@ class SessionsRecentViewTest {
 
     @Test fun recentViewRespectsCurrentAndNamedFilters() {
         // Current: the same groups the By-project view shows (current folder and its worktrees).
-        val current = flattenRecentSessions(visibleSessionGroups(drawer, currentProjectOnly = true))
+        val current = flattenRecentSessions(visibleSessionGroups(drawer, projectKeyOf(app)))
         assertEquals(listOf("a1", "w1", "a2", "a3"), ids(current))
         // Named is applied by the list query; flattening never adds rows the groups do not have.
         val namedOnly = drawer.map { g -> g.copy(rows = g.rows.filter { !it.name.isNullOrBlank() }) }
@@ -158,7 +158,7 @@ class SessionsRecentViewTest {
         val fork = withoutPinned(drawer, shown(appRows[0])).single { it.current }.rows.first()
         assertEquals("a2" to 0, fork.id to fork.depth)
         // A pin that is not shown, such as one outside the Current filter, hides nothing.
-        val hidden = resolvePinnedSessions(listOf(key(voiceRows[0])), visibleSessionGroups(drawer, currentProjectOnly = true))
+        val hidden = resolvePinnedSessions(listOf(key(voiceRows[0])), visibleSessionGroups(drawer, projectKeyOf(app)))
         assertTrue("v1" in ids(flattenRecentSessions(withoutPinned(drawer, hidden))))
     }
 

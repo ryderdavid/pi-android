@@ -94,7 +94,7 @@ class AgentLiveTest {
         scenario.onActivity { androidx.core.view.WindowCompat.getInsetsController(it.window, it.window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime()) }
         Thread.sleep(500); compose.waitForIdle()
     }
-    private fun sessions() { scenario.onActivity { vm.requestNav(NavRequest.SessionList) }; until("Sessions") { there("sessions-new") } }
+    private fun sessions() { scenario.onActivity { vm.requestNav(NavRequest.SessionList) }; until("Sessions") { there("sessions-search-open") } }
     private fun open() { compose.onNodeWithTag("tab:agents").performClick(); until("agent chat") { there("agent-screen") && AgentStore.view?.link == "live" } }
     private fun notices() = target.getSystemService(NotificationManager::class.java).activeNotifications.filter { it.tag?.startsWith("chat:agent:") == true }
 
@@ -111,9 +111,10 @@ class AgentLiveTest {
     @After fun end() { if (::scenario.isInitialized) { lab("reset"); runCatching { scenario.close() } } } // A tapped notification brings the activity forward itself, which the scenario does not expect.
 
     @Test fun heSpeaksFirst_isAnnouncedOnce_andReadingClearsIt() {
+        // In his chat there would be nothing to announce.
+        sessions()
         lab("greet")
         until("one notification") { notices().size == 1 }
-        sessions()
         until("his tab says so") { there("tab-dot:agents") }
         shot("agent-sessions")
         compose.onNodeWithTag("tab:agents").performClick()
@@ -441,29 +442,9 @@ class AgentLiveTest {
         input().performTextClearance(); hideKeyboard()
     }
 
-    /** openspec agent-pill-alignment. */
-    @Test fun whileWritingHisPillIsLevelWithTheSessionsButton() {
-        fun middle(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot.center.y
-        lab("greet"); open(); until("message") { says("A seat opened up") }
-        shot("agent-header-large")
-        input().performClick()
-        until("level") { kotlin.math.abs(middle("agent-plate") - middle("agent-round-button")) <= 2f }
-        shot("agent-header-small")
-        input().performTextInput("Is the small room free?"); shot("agent-writing"); input().performTextClearance()
-        lab("work"); until("busy") { plate() != "Test Agent" }; shot("agent-header-busy")
-        assertTrue(kotlin.math.abs(middle("agent-plate") - middle("agent-round-button")) <= 2f)
-        lab("finish"); hideKeyboard()
-    }
-
     /** openspec sessions-controls-on-top. */
     @Test fun searchIsOnTop() {
         lab("greet"); sessions()
-        compose.onNodeWithTag("sessions-view").performClick()
-        until("the menu") { there("sessions-view-menu") }; shot("quiet-view")
-        compose.onNodeWithText("Named only").performClick(); back()
-        until("a chip") { there("sessions-filters") && !there("sessions-view-menu") }; shot("quiet-filtered")
-        compose.onNodeWithText("Named only").performClick(); until("no chip") { !there("sessions-filters") }
-
         compose.onNodeWithTag("sessions-search-open").performClick()
         until("the field") { there("sessions-search") }
         val field = compose.onNode(androidx.compose.ui.test.hasSetTextAction() and androidx.compose.ui.test.hasAnyAncestor(hasTestTag("sessions-search")), useUnmergedTree = true)
@@ -471,7 +452,7 @@ class AgentLiveTest {
         field.performTextInput("share")
         until("hits") { there("sessions-filters") && there("slim-row-title") }; shot("quiet-search")
         hideKeyboard(); back()
-        until("back closes the search, not the drawer") { !there("sessions-search") && there("sessions-new") }
+        until("back closes the search, not the drawer") { !there("sessions-search") && there("sessions-entry") }
 
     }
 

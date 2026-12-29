@@ -191,3 +191,17 @@ internal fun PiSessionViewModel.holdMessageForFreshChat(text: String, images: Li
     _state.update { s -> s.copy(fresh = s.fresh?.let { it.copy(sent = it.sent + row) }) }
     return true
 }
+
+/**
+ * Begins a new chat by [open] and gives it [text] as its first message (openspec app-tabs D7). False when the chat on screen is not
+ * a new one in [workspaceId]: then nothing was sent, and nothing went to another chat.
+ */
+internal fun PiSessionViewModel.startChatWith(text: String, workspaceId: String?, open: () -> Unit): Boolean {
+    if (text.isBlank()) return false
+    open()
+    val chat = _state.value.fresh?.takeIf { it.existing == null && (workspaceId == null || it.workspaceId == workspaceId) } ?: return false
+    if (!holdMessageForFreshChat(text, emptyList()) { send(text) }) return false
+    // It has its message, so nobody has to type.
+    _state.update { if (it.fresh?.id == chat.id) it.copy(focusDraft = false) else it }
+    return true
+}

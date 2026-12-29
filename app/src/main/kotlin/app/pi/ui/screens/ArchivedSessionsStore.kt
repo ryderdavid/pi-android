@@ -34,7 +34,8 @@ internal object ArchivedSessionsStore {
     private const val KEY_SESSIONS = "archived_session_keys"
     private const val KEY_AUTO_DAYS = "auto_archive_days"
     private const val KEY_KEEP_NAMED = "auto_archive_keep_named"
-    private const val KEY_VIEW_MODE = "drawer_view_mode"
+    // A new key: the list by what is happening is where everybody starts (openspec app-tabs D6).
+    private const val KEY_VIEW_MODE = "sessions_view_mode"
 
     @Volatile
     private var loaded = false
@@ -56,7 +57,7 @@ internal object ArchivedSessionsStore {
     val autoArchiveDays: Int get() = SessionLibrarySync.record?.let { normalizeAutoArchiveDays(it.policyDays ?: AUTO_ARCHIVE_OFF) } ?: ownDays
     val autoArchiveKeepNamed: Boolean get() = SessionLibrarySync.record?.keepNamed ?: ownKeepNamed
     private val onMac: Boolean get() = SessionLibrarySync.record != null
-    var drawerViewMode by mutableStateOf(DrawerViewMode.ByProject)
+    var drawerViewMode by mutableStateOf(DrawerViewMode.Recent)
         private set
 
     fun ensureLoaded(context: Context) {
@@ -157,7 +158,7 @@ internal const val AUTO_ARCHIVE_OFF = 0
 
 /** The Sessions drawer's list layout (openspec sessions-archive-and-chat-pin D8). */
 internal enum class DrawerViewMode(val wire: String) {
-    /** One flat list of active sessions, newest first, each with a project chip. */
+    /** By what is happening: at work, recent, older; each with its project (openspec app-tabs D6). */
     Recent("recent"),
 
     /** Collapsible project folders (the long-standing layout). */
@@ -169,7 +170,7 @@ internal fun encodeDrawerViewMode(mode: DrawerViewMode): String = mode.wire
 /** Anything unknown or missing reads as [DrawerViewMode.ByProject]. */
 internal fun decodeDrawerViewMode(raw: String?): DrawerViewMode {
     val clean = raw?.trim().orEmpty()
-    return DrawerViewMode.entries.firstOrNull { it.wire == clean } ?: DrawerViewMode.ByProject
+    return DrawerViewMode.entries.firstOrNull { it.wire == clean } ?: DrawerViewMode.Recent
 }
 
 /** The auto-archive choices offered in Settings, Off first. */

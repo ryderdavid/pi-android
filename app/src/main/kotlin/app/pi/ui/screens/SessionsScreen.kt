@@ -1,5 +1,16 @@
 package app.pi.ui.screens
 
+import app.pi.ui.startChatWith
+import app.pi.ui.components.PiNewSessionOrb
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import app.pi.studio.attention.AttentionKind
 import app.pi.ui.components.PiDockScrim
 import app.pi.ui.navigation.ChatListPlace
@@ -234,7 +245,6 @@ fun SessionsScreen(
     var searchOpen by rememberSaveable { mutableStateOf(list.query.query.isNotBlank()) }
     var treeShowStamps by rememberSaveable { mutableStateOf(false) }
     var treeJumpCurrentTick by remember { mutableIntStateOf(0) }
-    var currentProjectOnly by rememberSaveable { mutableStateOf(false) }
 
     val views = buildList {
         add(SessionsView.List)
@@ -298,7 +308,11 @@ fun SessionsScreen(
     // Studio: every project on the Mac is listed; each group opens in its own workspace.
     // Shared with Settings → Messages so `Manage archived (N)` matches this drawer (SessionArchiveSource.kt).
     val studioIndex = rememberStudioWorkspaceIndex(studio)
-    val liveRunningFiles = rememberLiveRunningFiles(studio, uniqueRows.size)
+    // As a page it is open for long, so it keeps up by itself while it can be seen.
+    var pulse by remember { mutableIntStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { delay(10_000); pulse++; if (pulse % 3 == 0) session.ensureSessionList() } } }
+    val liveRunningFiles = rememberLiveRunningFiles(studio, uniqueRows.size to pulse)
     // What each chat is on. Composed only while the drawer is open.
     LaunchedEffect(studio) {
         while (true) {
@@ -346,7 +360,10 @@ fun SessionsScreen(
         val folded = SessionGroupCollapse.collapsed
         if (folded.any { it in currentProjectCwds }) SessionGroupCollapse.collapsed = folded - currentProjectCwds
     }
-    val visibleGroups = remember(allGroups, currentProjectOnly) { visibleSessionGroups(allGroups, currentProjectOnly) }
+    val projects = remember(allGroups) { sessionProjects(allGroups) }
+    // A project without a chat left has no filter any more.
+    val chosenProject = SessionGroupCollapse.project?.takeIf { key -> projects.any { projectKeyOf(it) == key } }
+    val visibleGroups = remember(allGroups, chosenProject) { visibleSessionGroups(allGroups, chosenProject) }
     // Pinned resolves before the archive partition, so pins inside rolled-up folders stay reachable.
     val pinnedEntries = remember(pinnedKeys, archivedSessionKeys, visibleGroups) {
         resolvePinnedSessions(pinnedKeys.filterNot { it in archivedSessionKeys }, visibleGroups)
@@ -371,14 +388,17 @@ fun SessionsScreen(
             ),
         )
     }
-    val activeVisibleGroups = remember(archivePartition, currentProjectOnly) {
-        visibleSessionGroups(archivePartition.active, currentProjectOnly)
+    val activeVisibleGroups = remember(archivePartition, chosenProject) {
+        visibleSessionGroups(archivePartition.active, chosenProject)
     }.let { groups -> remember(groups, pinnedEntries) { withoutPinned(groups, pinnedEntries) } }
     val activeVisibleRowCount = remember(activeVisibleGroups, pinnedEntries) { activeVisibleGroups.sumOf { it.rows.size } + pinnedEntries.size }
     val archivedFooter = remember(archivePartition) { archivedFooterCounts(archivePartition) }
     // Recent / By project (D8), persisted beside the archive state.
     val viewMode = ArchivedSessionsStore.drawerViewMode
     val recentRows = remember(activeVisibleGroups) { flattenRecentSessions(activeVisibleGroups) }
+    // Another project than the filter's, chosen in the entry field for the next chat.
+    var startIn by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(chosenProject) { startIn = null }
     // Chats that need the owner (openspec chat-attention), with the drawer's own row where it has one.
     // A pinned chat shows what it needs in the Pinned card instead (openspec sessions-drawer-pinned-card D3).
     val attentionAll = StudioAttention.shown
@@ -386,16 +406,23 @@ fun SessionsScreen(
         val inPinned = pinnedEntries.mapTo(HashSet()) { sessionRecordKey(it.summary.file.absolutePath) }
         attentionAll.filterNot { it.id in inPinned }
     }
-    val attentionRows = remember(attentionShown, allGroups) {
+    val attentionRows = remember(attentionShown, allGroups, chosenProject) {
         val known = HashMap<String, Pair<SessionSummary, SessionGroup>>()
         if (attentionShown.isNotEmpty()) for (g in allGroups) for (r in g.rows) known.putIfAbsent(sessionRecordKey(r.file.path), r to g)
         AttentionRules.section(attentionShown).map { chat ->
             val row = known[chat.id]
             AttentionRow(chat, row?.first ?: chat.row(session.sessionLibrary.hostFileOf(chat.sessionFile) ?: File(chat.sessionFile)), row?.second)
-        }
+        }.filter { chosenProject == null || it.group?.let(::projectKeyOf) == chosenProject }
     }
     // The open session replying locally or on Studio; other replying Studio sessions come from runningSessionKeys.
     val activeRunning = sessionSlice.streaming || session.isTurnRunning()
+    val parts = remember(recentRows, attentionRows, SessionGroupCollapse.attentionCollapsed, runningSessionKeys, activeRunning, activeFile, chosenProject) {
+        sessionsNow(
+            recentRows, elsewhere = if (SessionGroupCollapse.attentionCollapsed) emptySet() else attentionRows.mapTo(HashSet()) { it.summary.file.absolutePath },
+            running = { it.file.absolutePath in runningSessionKeys || activeRunning && (it.isCurrent || it.file.name == activeFile) },
+            now = System.currentTimeMillis(), fold = chosenProject == null,
+        )
+    }
     val groupOfKey = remember(allGroups) {
         HashMap<String, SessionGroup>().also { map ->
             for (g in allGroups) for (r in g.rows) map.putIfAbsent(r.file.absolutePath, g)
@@ -492,21 +519,19 @@ fun SessionsScreen(
         val options = SessionsViewOptions(
             byProject = byProject,
             onByProject = { ArchivedSessionsStore.setDrawerViewMode(context, if (it) DrawerViewMode.ByProject else DrawerViewMode.Recent) },
-            projectOnly = currentProjectOnly,
-            onProjectOnly = if (allGroups.size > 1 || currentProjectOnly) { { currentProjectOnly = it } } else null,
-            projectName = allGroups.firstOrNull { it.current }?.label,
             namedOnly = list.query.namedOnly,
             onNamedOnly = session::setSessionNamedOnly,
             alphabetical = projectSort == ProjectGroupSort.Alphabetical,
-            onAlphabetical = if (byProject && !currentProjectOnly && allGroups.count { !it.scratch && !it.current } >= 2) {
+            onAlphabetical = if (byProject && chosenProject == null && allGroups.count { !it.scratch && !it.current } >= 2) {
                 { SessionGroupCollapse.projectSort = if (it) ProjectGroupSort.Alphabetical else ProjectGroupSort.Recent }
             } else null,
             // Relevance is the order of a search; the list itself falls back to the tree.
             forkTree = list.query.sort != SessionSort.Recent,
             onForkTree = if (byProject) { { session.setSessionSort(if (it) SessionSort.Threaded else SessionSort.Recent) } } else null,
+            showPath = list.showPath, onShowPath = session::toggleSessionPath, onImport = { importPicker.launch("*/*") },
         )
-        val hits = remember(uniqueRows, currentProjectOnly, currentCwds) {
-            if (!currentProjectOnly) uniqueRows else uniqueRows.filter { it.cwd.trimEnd('/') in currentCwds }
+        val hits = remember(uniqueRows, chosenProject, visibleGroups) {
+            if (chosenProject == null) uniqueRows else visibleGroups.flatMapTo(HashSet()) { g -> g.rows.map { it.file.absolutePath } }.let { own -> uniqueRows.filter { it.file.absolutePath in own } }
         }
         // Not searching: the active sessions; archived ones sit behind the footer row (D7).
         val countText = sessionCountText(list, visibleCount = if (searching) hits.size else activeVisibleRowCount)
@@ -527,6 +552,7 @@ fun SessionsScreen(
                         modifier = Modifier.weight(1f).focusRequester(focus).testTag("sessions-search"),
                     )
                 },
+                actions = { SessionsViewButton(options, countText) },
             )
         } else PiTopBar(
             // As a page it can only go back from what is open in it.
@@ -551,7 +577,7 @@ fun SessionsScreen(
                 if (view == SessionsView.Changes) PiTopBarIcon(
                     onClick = { changes.selected = null; changes.document = null; changes.search = !changes.search; if (!changes.search) changes.choose(changes.filter.copy(query = "")) },
                     contentDescription = tr("搜索变更", "Search changes"), icon = PiIcons.Search, highlighted = changes.search,
-                ) else Box {
+                ) else if (view == SessionsView.Tree) Box {
                     PiTopBarIcon(
                         onClick = { menuOpen = true },
                         contentDescription = tr("更多", "More"),
@@ -563,32 +589,6 @@ fun SessionsScreen(
                             onDismiss = { menuOpen = false },
                             placement = PiMenuPlacement.Below,
                             items = buildList {
-                                if (view == SessionsView.List) {
-                                    if (studio != null) add(PiMenuItem(SessionsView.Tree.label) {
-                                        menuOpen = false
-                                        viewIndex = SessionsView.Tree.ordinal
-                                    })
-                                    add(
-                                        PiMenuItem(
-                                            if (list.showPath) tr("隐藏文件路径", "Hide file paths") else tr("显示文件路径", "Show file paths"),
-                                        ) {
-                                            menuOpen = false
-                                            session.toggleSessionPath()
-                                        },
-                                    )
-                                    add(
-                                        PiMenuItem(tr("导入会话 (.jsonl)", "Import session (.jsonl)")) {
-                                            menuOpen = false
-                                            importPicker.launch("*/*")
-                                        },
-                                    )
-                                    add(
-                                        PiMenuItem(tr("刷新会话列表", "Refresh sessions")) {
-                                            menuOpen = false
-                                            session.refreshSessions()
-                                        },
-                                    )
-                                } else {
                                     add(
                                         PiMenuItem(
                                             if (treeShowStamps) tr("隐藏书签时间", "Hide label timestamps") else tr("显示书签时间", "Show label timestamps"),
@@ -603,7 +603,6 @@ fun SessionsScreen(
                                             session.refreshTree()
                                         },
                                     )
-                                }
                             },
                         )
                     }
@@ -621,12 +620,7 @@ fun SessionsScreen(
                         highlighted = treeSearchOpen,
                     )
                 } else if (view == SessionsView.List) {
-                    SessionsBarControls(options, countText, onSearch = { searchOpen = true }, onNewSession = {
-                        PiTactile.click(hostView)
-                        keyboard?.hide()
-                        session.newSession()
-                        onOpenChat()
-                    })
+                    Box(Modifier.testTag("sessions-search-open")) { PiTopBarIcon(onClick = { searchOpen = true }, contentDescription = tr("搜索和显示方式", "Search and view"), icon = PiIcons.Search, highlighted = options.namedOnly) }
                 }
             },
         )
@@ -685,8 +679,13 @@ fun SessionsScreen(
             } else {
                 Column(Modifier.fillMaxSize()) {
                     val bottomInset = contentPadding.calculateBottomPadding()
-                    val underDock = bottomInset
-                    if (searching || options.filtered) {
+                    // A new chat starts here (openspec app-tabs D7); beside an open chat from the round button.
+                    val beside = LocalChatListPlace.current == ChatListPlace.Beside
+                    val entry = !listSearch && !searching && !beside
+                    var entryHeight by remember { mutableStateOf(62.dp) }
+                    val underDock = bottomInset + if (entry) entryHeight else if (beside && !listSearch) 62.dp else 0.dp
+                    if (projects.size > 1) ProjectFilters(projects, chosenProject) { SessionGroupCollapse.project = it }
+                    if (searching || options.namedOnly) {
                         val relevance = list.query.sort == SessionSort.Relevance
                         SessionsFilterLine(
                             options = options, count = countText, error = list.queryError,
@@ -695,7 +694,9 @@ fun SessionsScreen(
                         )
                     }
 
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    var pulled by remember { mutableStateOf(false) }
+                    LaunchedEffect(pulled, list.loading) { if (pulled && !list.loading) { delay(400); pulled = false } }
+                    PullToRefreshBox(isRefreshing = pulled, onRefresh = { pulled = true; session.refreshSessions() }, modifier = Modifier.weight(1f).fillMaxWidth()) {
                         val rows = hits
                         val noQuery = list.query.query.isBlank()
                         when {
@@ -732,11 +733,11 @@ fun SessionsScreen(
                                 illustration = PiIllustrationScene.Search,
                                 title = tr("没有匹配的会话", "No matching sessions"),
                                 body = "",
-                                actionLabel = if (currentProjectOnly) tr("查看全部项目", "Show all projects") else tr("清空筛选", "Clear filters"),
-                                actionIcon = if (currentProjectOnly) PiIcons.FolderOpen else PiIcons.Close,
+                                actionLabel = if (chosenProject != null) tr("查看全部项目", "Show all projects") else tr("清空筛选", "Clear filters"),
+                                actionIcon = if (chosenProject != null) PiIcons.FolderOpen else PiIcons.Close,
                                 onAction = {
-                                    if (currentProjectOnly) {
-                                        currentProjectOnly = false
+                                    if (chosenProject != null) {
+                                        SessionGroupCollapse.project = null
                                     } else {
                                         session.setSessionQuery("")
                                         if (list.query.namedOnly) session.setSessionNamedOnly(false)
@@ -748,7 +749,7 @@ fun SessionsScreen(
                                 title = tr("当前项目暂无会话", "No sessions in this project"),
                                 body = "",
                                 actionLabel = tr("查看全部项目", "Show all projects"),
-                                onAction = { currentProjectOnly = false },
+                                onAction = { SessionGroupCollapse.project = null },
                             )
                             else -> LazyColumn(
                                 state = listState,
@@ -797,7 +798,7 @@ fun SessionsScreen(
                                         item(key = "attention-section", contentType = "attention_section") {
                                             AttentionSection(
                                                 rows = attentionRows,
-                                                total = attentionShown.count { !it.agent },
+                                                total = if (chosenProject == null) attentionShown.count { !it.agent } else attentionRows.size,
                                                 showPath = list.showPath,
                                                 pinnedKeys = pinnedKeySet,
                                                 collapsed = SessionGroupCollapse.attentionCollapsed,
@@ -807,7 +808,7 @@ fun SessionsScreen(
                                                 },
                                                 onClear = {
                                                     PiTactile.tick(hostView)
-                                                    StudioAttention.seen(attentionShown)
+                                                    StudioAttention.seen(if (chosenProject == null) attentionShown else attentionRows.map { it.chat })
                                                 },
                                                 onOpen = { row ->
                                                     val current = row.group?.current == true
@@ -847,47 +848,44 @@ fun SessionsScreen(
                                         }
                                     }
                                     if (viewMode == DrawerViewMode.Recent) {
-                                        // Flat Recent view (D8): no folder headers; every row carries its project chip.
-                                        if (recentRows.isEmpty() && pinnedEntries.isEmpty()) {
+                                        // By what is happening (openspec app-tabs D6); every row names its project.
+                                        if (recentRows.isEmpty() && pinnedEntries.isEmpty() && attentionRows.isEmpty()) {
                                             item(key = "recent-empty", contentType = "recent_empty") {
                                                 Text(
                                                     tr("没有可显示的会话", "No sessions to show"),
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = PiSettingsMetrics.pageHorizontal)
-                                                        .padding(horizontal = 4.dp, vertical = 14.dp),
-                                                    style = PiTheme.text.meta,
-                                                    color = PiTheme.palette.muted,
+                                                    modifier = Modifier.fillMaxWidth().padding(horizontal = PiSettingsMetrics.pageHorizontal).padding(horizontal = 4.dp, vertical = 14.dp),
+                                                    style = PiTheme.text.meta, color = PiTheme.palette.muted,
                                                 )
                                             }
                                         }
-                                        itemsIndexed(
-                                            recentRows,
-                                            key = { _, r -> r.summary.file.absolutePath },
-                                            contentType = { _, _ -> "session_row" },
-                                        ) { index, row ->
-                                            val summary = row.summary
-                                            val key = summary.file.absolutePath
-                                            val isActive = summary.isCurrent || (activeFile != null && summary.file.name == activeFile)
-                                            DrawerSessionRow(
-                                                modifier = Modifier.piStagger(index = index, key = key, played = played),
-                                                summary = summary,
-                                                context = SlimRowContext.Recent,
-                                                position = PiCardGroupPosition.of(index, recentRows.size),
-                                                active = isActive,
-                                                running = isActive && activeRunning || key in runningSessionKeys,
-                                                pinned = sessionRecordKey(key) in pinnedKeySet,
-                                                project = SlimRowProject(row.group.label, row.group.scratch, !row.group.available),
-                                                forkedFrom = forkParentNames[key],
-                                                archiveLabel = null,
-                                                showPath = list.showPath,
-                                                onOpen = { openSummary(summary, isActive, row.group.current) },
-                                                onLongPress = {
-                                                    PiTactile.longPress(hostView)
-                                                    actions = summary
-                                                },
-                                                onTrailing = { actions = summary },
-                                            )
+                                        fun part(name: String, title: String?, rows: List<FlatSessionRow>) {
+                                            if (rows.isEmpty()) return
+                                            if (title != null) item(key = "part:$name", contentType = "part") { SessionsPart(title, Modifier.testTag("sessions-part:$name")) }
+                                            itemsIndexed(rows, key = { _, r -> r.summary.file.absolutePath }, contentType = { _, _ -> "session_row" }) { index, row ->
+                                                val summary = row.summary
+                                                val key = summary.file.absolutePath
+                                                val isActive = summary.isCurrent || (activeFile != null && summary.file.name == activeFile)
+                                                DrawerSessionRow(
+                                                    modifier = Modifier.piStagger(index = index, key = key, played = played),
+                                                    summary = summary, context = SlimRowContext.Recent, position = PiCardGroupPosition.of(index, rows.size),
+                                                    active = isActive, running = isActive && activeRunning || key in runningSessionKeys, pinned = sessionRecordKey(key) in pinnedKeySet,
+                                                    project = SlimRowProject(row.group.label, row.group.scratch, !row.group.available), forkedFrom = forkParentNames[key], archiveLabel = null, showPath = list.showPath,
+                                                    onOpen = { openSummary(summary, isActive, row.group.current) },
+                                                    onLongPress = { PiTactile.longPress(hostView); actions = summary },
+                                                    onTrailing = { actions = summary },
+                                                )
+                                            }
+                                        }
+                                        part("working", tr("正在进行", "Working now"), parts.working)
+                                        part("recent", tr("最近", "Recent").takeIf { parts.working.isNotEmpty() || attentionRows.isNotEmpty() || pinnedEntries.isNotEmpty() }, parts.recent)
+                                        if (parts.older.isNotEmpty()) {
+                                            item(key = "older", contentType = "archived_footer") {
+                                                ArchivedFooterRow(
+                                                    label = if (SessionGroupCollapse.olderShown) tr("收起一周前的", "Fold what is older than a week") else tr("一周前的 ${parts.older.size} 个", "${parts.older.size} older than a week"),
+                                                    onClick = { PiTactile.tick(hostView); SessionGroupCollapse.olderShown = !SessionGroupCollapse.olderShown }, modifier = Modifier.testTag("sessions-older"),
+                                                )
+                                            }
+                                            if (SessionGroupCollapse.olderShown) part("older", null, parts.older)
                                         }
                                     } else activeVisibleGroups.forEachIndexed { groupIndex, group ->
                                         val collapsed = isGroupCollapsed(group, collapsedGroups, scratchExpanded)
@@ -999,6 +997,24 @@ fun SessionsScreen(
                                 }
                             }
                         }
+                        if (entry) {
+                            val density = LocalDensity.current
+                            PiDockScrim(fade = 14.dp, solid = bottomInset + entryHeight, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
+                            // Also where there is no chat yet, such as in Scratch.
+                            val places = remember(allGroups) { (projects + allGroups).distinctBy(::projectKeyOf) }.filter { newSessionAction(it) != null }
+                            val target = places.firstOrNull { projectKeyOf(it) == (startIn ?: chosenProject) } ?: places.firstOrNull { it.current } ?: places.firstOrNull()
+                            SessionsEntry(
+                                project = target, projects = places, onProject = { startIn = projectKeyOf(it) },
+                                onSend = { words ->
+                                    val go = target?.let(::newSessionAction)
+                                    (go != null && session.startChatWith(words, target.workspaceId, go)).also { if (it) startIn = null }
+                                },
+                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset).onSizeChanged { entryHeight = with(density) { it.height.toDp() } },
+                            )
+                        } else if (beside && !listSearch) PiNewSessionOrb(
+                            onClick = { val go = visibleGroups.takeIf { chosenProject != null }?.firstOrNull()?.let(::newSessionAction); if (go != null) go() else { PiTactile.click(hostView); session.newSession(); onOpenChat() } },
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = PiSettingsMetrics.pageHorizontal, bottom = bottomInset + 12.dp).semantics { contentDescription = tr("新对话", "New chat") }.testTag("sessions-new"),
+                        )
                         archiveUndo?.let { undo ->
                             ArchiveUndoBar(
                                 undo = undo,
@@ -1534,12 +1550,10 @@ internal fun DrawerSessionRow(
         SlimSessionRow(
             title = sessionTitleOf(summary),
             ageText = slimAgeLabel(System.currentTimeMillis() - summary.lastActivityAt, zh),
-            // Zero: a chat known only from the Mac's attention list, not read yet.
-            countText = if (summary.messageCount > 0 || note == null) slimMessageCountLabel(summary.messageCount, zh) else "",
+            countText = "",
             chips = slimRowChips(
                 context = context,
                 project = project,
-                active = active,
                 running = running,
                 archiveLabel = archiveLabel,
                 forkLabel = slimForkLabel(forkedFrom, zh),
@@ -1883,10 +1897,10 @@ internal fun ArchiveUndoBar(undo: ArchiveUndo, onDone: () -> Unit, modifier: Mod
  * icon, the counts and a chevron. Only rendered when something is archived.
  */
 @Composable
-private fun ArchivedFooterRow(label: String, onClick: () -> Unit) {
+private fun ArchivedFooterRow(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val palette = PiTheme.palette
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = PiSettingsMetrics.pageHorizontal)
             .padding(top = 4.dp, bottom = 6.dp)
@@ -2023,3 +2037,10 @@ private val SESSION_FOLDER_RAIL_WIDTH = 1.5.dp
 /** Gap from the folder rail to the start of the session cards inside the folder. */
 private val SESSION_FOLDER_INDENT = 14.dp
 private val SESSION_FOLDER_CARD_START: Dp = SESSION_FOLDER_RAIL_X + SESSION_FOLDER_INDENT
+
+/** The name of a part of the list. */
+@Composable
+private fun SessionsPart(title: String, modifier: Modifier) = Text(
+    title, modifier.fillMaxWidth().padding(horizontal = PiSettingsMetrics.pageHorizontal).padding(start = 4.dp, top = 10.dp, bottom = 8.dp).semantics { heading() },
+    style = PiType.caption.copy(fontWeight = FontWeight.SemiBold), color = PiTheme.palette.muted,
+)

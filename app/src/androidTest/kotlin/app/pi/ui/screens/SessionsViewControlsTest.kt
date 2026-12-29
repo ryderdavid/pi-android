@@ -10,9 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -27,44 +26,38 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The list's controls in the top bar (openspec sessions-controls-on-top). */
+/** How the list is shown, from its search (openspec app-tabs). */
 @RunWith(AndroidJUnit4::class)
 class SessionsViewControlsTest {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun searchThenViewThenPlus_andFiltersAreClearedAboveTheList() {
-        var byProject by mutableStateOf(false); var project by mutableStateOf(false); var named by mutableStateOf(false)
-        var searches = 0; var created = 0
+    @Test fun theViewMenuChangesTheListAndAFilterIsClearedAboveIt() {
+        var byProject by mutableStateOf(false); var named by mutableStateOf(false); var path by mutableStateOf(false); var imported = 0
         rule.setContent {
             PiTheme(dark = false) {
                 val options = SessionsViewOptions(
-                    byProject, { byProject = it }, project, { project = it }, "pi-android", named, { named = it },
+                    byProject, { byProject = it }, named, { named = it },
                     alphabetical = false, onAlphabetical = if (byProject) { { } } else null, forkTree = true, onForkTree = if (byProject) { { } } else null,
+                    showPath = path, onShowPath = { path = !path }, onImport = { imported++ },
                 )
                 Column(Modifier.width(400.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { SessionsBarControls(options, "67/85", { searches++ }, { created++ }) }
-                    if (options.filtered) SessionsFilterLine(options, "14/85", null, null) { }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { SessionsViewButton(options, "67/85") }
+                    if (options.namedOnly) SessionsFilterLine(options, "14/85", null, null) { }
                 }
             }
         }
-        val search = rule.onNodeWithTag("sessions-search-open").getBoundsInRoot(); val view = rule.onNodeWithTag("sessions-view").getBoundsInRoot(); val plus = rule.onNodeWithTag("sessions-new").getBoundsInRoot()
-        assertTrue("in order", search.right <= view.left && view.right <= plus.left)
-        rule.onAllNodesWithContentDescription("New session").assertCountEquals(1)
-        rule.onNodeWithTag("sessions-new").performClick(); rule.onNodeWithTag("sessions-search-open").performClick()
-        assertEquals(1, created); assertEquals(1, searches)
-
         rule.onNodeWithTag("sessions-view").performClick()
         rule.onAllNodesWithText("Projects A–Z").assertCountEquals(0)
         rule.onNodeWithText("By project").performClick()
         rule.onNodeWithText("Projects A–Z").assertExists(); rule.onNodeWithText("Forks as a tree").assertExists()
-        rule.onNodeWithText("This project only").performClick()
+        rule.onNodeWithText("Show file paths").performClick()
         rule.onNodeWithText("67/85 sessions").assertExists()
-        assertTrue(byProject && project && !named)
-        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-        rule.waitForIdle()
-        rule.onNodeWithText("pi-android").performClick()
-        rule.waitForIdle()
-        assertFalse(project)
+        rule.onNodeWithText("Named only").performClick()
+        assertTrue(byProject && named && path)
+        rule.onNodeWithText("Import session (.jsonl)").performClick(); rule.waitForIdle()
+        assertEquals(1, imported); rule.onAllNodesWithTag("sessions-view-menu").assertCountEquals(0)
+        rule.onNodeWithText("Named only").performClick(); rule.waitForIdle()
+        assertFalse(named)
         rule.onAllNodesWithText("14/85").assertCountEquals(0)
     }
 }

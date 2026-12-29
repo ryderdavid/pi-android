@@ -8,6 +8,9 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
@@ -19,6 +22,7 @@ import app.pi.studio.chat.engineLive
 import app.pi.ui.navigation.AppTabs
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -60,7 +64,8 @@ class AppTabsLiveTest {
     }
     /** Back closes the keyboard first, as everywhere. */
     private fun leave() { if (keyboardTop() != null) { back(); until("no keyboard") { keyboardTop() == null } }; back() }
-    private fun list() = there("sessions-new")
+    private fun list() = there("sessions-search-open")
+    private fun fresh() { instrumentation.runOnMainSync { vm.newSession() }; until("a chat") { chat() && (wide || !list()) } }
     private fun chat() = there("chat-title")
 
     private fun app(work: (ActivityScenario<MainActivity>) -> Unit) {
@@ -84,13 +89,13 @@ class AppTabsLiveTest {
 
         tap("coding"); until("the list") { list() }; shot("5-list")
         if (wide) assertTrue("both are there", chat())
-        rule.onNodeWithTag("sessions-new").performClick(); until("a chat") { chat() && (wide || !list()) }; shot("6-chat")
+        fresh(); shot("6-chat")
         tap("feed"); tap("coding"); until("the same chat") { chat() && (wide || !list()) }
         if (!wide) {
             tap("coding"); until("the list, tapped again") { list() }
-            rule.onNodeWithTag("sessions-new").performClick(); until("a chat") { chat() && !list() }
+            fresh()
             leave(); until("back to the list") { list() }
-            rule.onNodeWithTag("sessions-new").performClick(); until("a chat") { chat() && !list() }
+            fresh()
             rule.onNodeWithTag("chat-title").performClick(); until("the list, from the chat") { list() }
         }
         leave(); until("the assistant") { on("agents") && there("agent-screen") }
@@ -100,7 +105,7 @@ class AppTabsLiveTest {
     }
 
     @Test fun whileTypingTheKeyboardCoversTheBar() = app { _ ->
-        tap("coding"); if (!wide) { rule.onNodeWithTag("sessions-new").performClick(); until("a chat") { chat() && !list() } }
+        tap("coding"); if (!wide) { fresh() }
         val field = rule.onAllNodes(hasSetTextAction())[0]
         field.performClick(); repeat(12) { frames(100) }; shot("7-typing")
         until("the keyboard") { keyboardTop() != null }; repeat(5) { frames(100) }
@@ -111,6 +116,62 @@ class AppTabsLiveTest {
         back(); until("the bar is there again") { there("pi-tab-bar") }
         assertEquals(null, keyboardTop())
 
+    }
+
+    /** openspec app-tabs D7. */
+    @Test fun aChatBeginsWithWhatIsWrittenInTheList() = app { _ ->
+        tap("coding"); until("the list") { list() }
+        if (wide) { assertFalse("the chat has its own field", there("sessions-entry")); rule.onNodeWithTag("sessions-new").performClick(); until("a chat") { chat() }; return@app }
+        val before = vm.state.value.meta.sessionId
+        rule.onNodeWithTag("sessions-entry-field").performClick(); until("the keyboard") { keyboardTop() != null }
+        rule.onNodeWithTag("sessions-entry-field").performTextInput("Which bird is that"); shot("9-entry")
+        val box = rule.onNodeWithTag("sessions-entry").fetchSemanticsNode().boundsInWindow
+        assertTrue("above the keyboard: $box", box.bottom <= keyboardTop()!!)
+        rule.onNodeWithTag("sessions-entry-send").performClick()
+        until("its chat") { chat() && !list() }; shot("10-begun")
+        until("opened with the message") { vm.state.value.let { s -> s.fresh == null && s.meta.sessionId != before && s.transcript.filterIsInstance<app.pi.protocol.UserMessage>().map { it.text } == listOf("Which bird is that") } }
+        until("no keyboard") { keyboardTop() == null }
+        until("answered") { !vm.state.value.streaming && vm.state.value.transcript.size > 1 }; shot("11-answered")
+        assertEquals("the field is empty again", "", app.pi.ui.screens.SessionsDraft.text)
+        tap("coding"); until("the list") { list() }; until("the chat is in it") { rule.onAllNodesWithTag("slim-row-title", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }; shot("12-list")
+        rule.onNodeWithTag("sessions-search-open").performClick(); until("the search") { there("sessions-search") && there("sessions-view") && !there("sessions-entry") }; shot("13-search")
+        back(); if (there("sessions-search")) back(); until("the list again") { there("sessions-entry") }
+    }
+
+    /** openspec app-tabs D6, with LAB_CHATS. */
+    @Test fun theListGoesByWhatIsHappeningAndByProject() = app { _ ->
+        fun titles() = rule.onAllNodesWithTag("slim-row-title", useUnmergedTree = true).fetchSemanticsNodes().map { n -> n.config[SemanticsProperties.Text].joinToString("") { it.text } }
+        tap("coding"); until("the list") { list() }
+        assumeTrue(runCatching { until("the saved chats", 15) { titles().any { "Beds by season" in it } } }.isSuccess)
+        assertTrue("old ones are behind a line: ${titles()}", there("sessions-older") && titles().none { "Print the plan" in it }); shot("20-projects")
+        rule.onNodeWithTag("project-filter:garden-planner").performClick()
+        until("only its chats, the old one too") { titles().let { t -> t.any { "Print the plan" in it } && t.none { "Even gaps" in it || "keyboard lags" in it } } }; shot("21-one-project")
+        if (!wide) {
+            rule.onNodeWithTag("sessions-entry-field").performClick(); rule.onNodeWithTag("sessions-entry-field").performTextInput("Please take your time"); rule.onNodeWithTag("sessions-entry-send").performClick()
+            until("it is at work") { chat() && !list() && vm.state.value.let { it.fresh == null && it.streaming } }
+            val project = (vm.host.session.value?.process as? app.pi.remote.RemoteTailscaleTransport)?.workspace
+            assertTrue("in its project: $project", project.orEmpty().endsWith("garden-planner"))
+            tap("coding"); until("the list") { list() }
+            rule.onNodeWithTag("project-filter:all").performClick(); until("at work, above the others") { there("sessions-part:working") }; shot("22-working")
+            until("then among the recent ones", 60) { !there("sessions-part:working") }
+        } else rule.onNodeWithTag("project-filter:all").performClick()
+        rule.onNodeWithTag("sessions-older").performClick(); until("unfolded") { rule.onNodeWithTag("sessions-list").performTouchInput { swipeUp() }; titles().any { "Print the plan" in it || "Fewer stories" in it } }; shot("23-older")
+        instrumentation.runOnMainSync { app.pi.ui.screens.SessionGroupCollapse.olderShown = false }
+    }
+
+    /** openspec app-tabs D2: `scripts/idea-lab.ts` alone, with `-e noAssistant yes`. */
+    @Test fun withoutAnAssistantSessionsIsStillAPanel() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("noAssistant") == "yes")
+        AppTabs.start(instrumentation.targetContext); AppTabs.know(instrumentation.targetContext, false)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            this.scenario = scenario
+            scenario.onActivity { vm = ViewModelProvider(it)[PiSessionViewModel::class.java] }
+            until("attached", 90) { vm.state.value.engineLive() }; repeat(10) { frames(100) }
+            assertFalse(there("pi-tab-bar")); assertTrue(chat() && !list()); shot("30-no-bar")
+            rule.onNodeWithTag("chat-title").performClick(); until("the panel") { list() }; shot("31-panel")
+            back(); until("the chat, not out of the app") { !list() && chat() }
+            assertEquals(Lifecycle.State.RESUMED, scenario.state)
+        }
     }
 
     @Test fun theSettingsStayWhereTheyWere() = app { _ ->

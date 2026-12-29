@@ -15,7 +15,7 @@ class SessionSlimRowLogicTest {
         val flat = listOf(SlimRowContext.Recent, SlimRowContext.Pinned, SlimRowContext.Search, SlimRowContext.Archived)
         for (context in flat) {
             assertTrue(slimRowShowsProjectChip(context))
-            val chips = slimRowChips(context, project, active = false, running = false)
+            val chips = slimRowChips(context, project, running = false)
             assertEquals("$context leads with the project chip", listOf(SlimRowChip.Project("pi-android", false)), chips)
         }
         // Trailing quick action: `…` everywhere, `×` (unpin) in Pinned.
@@ -25,11 +25,10 @@ class SessionSlimRowLogicTest {
         assertEquals(SlimRowTrailing.More, slimRowTrailing(SlimRowContext.ByProject))
         assertEquals(SlimRowTrailing.Unpin, slimRowTrailing(SlimRowContext.Pinned))
 
-        // Line 2 order: project, Unavailable, Replying/Active, archive reason, fork.
+        // Line 2 order: project, Unavailable, Replying, archive reason, fork.
         val full = slimRowChips(
             SlimRowContext.Search,
             project.copy(unavailable = true),
-            active = true,
             running = false,
             archiveLabel = "Auto > 30d",
             forkLabel = "Fork",
@@ -38,20 +37,19 @@ class SessionSlimRowLogicTest {
             listOf(
                 SlimRowChip.Project("pi-android", false),
                 SlimRowChip.Unavailable,
-                SlimRowChip.Active,
                 SlimRowChip.Archive("Auto > 30d"),
                 SlimRowChip.Fork("Fork"),
             ),
             full,
         )
-        // Replying wins over Active; Scratch keeps its flag for the lightbulb and warm tint.
+        // Scratch keeps its flag for the lightbulb and warm tint.
         assertEquals(
             listOf(SlimRowChip.Project("Scratch", true), SlimRowChip.Replying),
-            slimRowChips(SlimRowContext.Recent, scratch, active = true, running = true),
+            slimRowChips(SlimRowContext.Recent, scratch, running = true),
         )
         // Blank labels and a missing project add nothing.
-        assertEquals(emptyList<SlimRowChip>(), slimRowChips(SlimRowContext.Recent, SlimRowProject(" "), false, false, "", " "))
-        assertEquals(emptyList<SlimRowChip>(), slimRowChips(SlimRowContext.Search, null, false, false))
+        assertEquals(emptyList<SlimRowChip>(), slimRowChips(SlimRowContext.Recent, SlimRowProject(" "), false, "", " "))
+        assertEquals(emptyList<SlimRowChip>(), slimRowChips(SlimRowContext.Search, null, false))
     }
 
     @Test fun noRedundantProjectChipInsideProjectFolders() {
@@ -59,14 +57,13 @@ class SessionSlimRowLogicTest {
         val chips = slimRowChips(
             SlimRowContext.ByProject,
             project.copy(unavailable = true),
-            active = true,
             running = false,
             forkLabel = "From plan",
         )
         assertTrue(chips.none { it is SlimRowChip.Project || it is SlimRowChip.Unavailable })
-        assertEquals(listOf(SlimRowChip.Active, SlimRowChip.Fork("From plan")), chips)
+        assertEquals(listOf(SlimRowChip.Fork("From plan")), chips)
         // Same anatomy otherwise: an idle row under its folder has an empty chip line, not a different layout.
-        assertEquals(emptyList<SlimRowChip>(), slimRowChips(SlimRowContext.ByProject, project, false, false))
+        assertEquals(emptyList<SlimRowChip>(), slimRowChips(SlimRowContext.ByProject, project, false))
     }
 
     @Test fun compactTabularAgeLabels() {

@@ -206,7 +206,7 @@ class SessionsArchiveUiTest {
         val p = partitionArchivedGroups(drawer, inputs(sessions = setOf(key(app.rows[1]))))
         val total = drawer.sumOf { it.rows.size }
         assertEquals(total - 1, p.active.sumOf { it.rows.size })
-        assertEquals(total - 1, visibleSessionGroups(p.active, currentProjectOnly = false).sumOf { it.rows.size })
+        assertEquals(total - 1, visibleSessionGroups(p.active, null).sumOf { it.rows.size })
     }
 
     // ------------------------------------------------ Fork-tree guide lines --

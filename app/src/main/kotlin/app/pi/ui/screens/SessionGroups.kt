@@ -43,6 +43,10 @@ internal object SessionGroupCollapse {
     /** The owner unfolded Scratch while another project is current. */
     var scratchExpanded by mutableStateOf(false)
     var projectSort by mutableStateOf(ProjectGroupSort.Recent)
+    /** The one project that is shown ([projectKeyOf]), or null for all. */
+    var project by mutableStateOf<String?>(null)
+    /** The owner unfolded what is older than a week. */
+    var olderShown by mutableStateOf(false)
 
     fun isCollapsed(group: SessionGroup): Boolean = isGroupCollapsed(group, collapsed, scratchExpanded)
 
@@ -182,16 +186,6 @@ internal fun withStudioWorkspaces(
         else -> null
     }
     return sortSessionGroups(listOfNotNull(scratchGroup) + projects, projectSort)
-}
-
-/**
- * The "Current project" filter: the current group and any worktrees/parent sharing its repo root.
- * When Scratch is current, Scratch is what is shown.
- */
-internal fun visibleSessionGroups(groups: List<SessionGroup>, currentProjectOnly: Boolean): List<SessionGroup> {
-    if (!currentProjectOnly) return groups
-    val currentRoots = groups.filter { it.current && !it.scratch }.mapTo(HashSet()) { repoRootOf(it.cwd) }
-    return groups.filter { it.current || (!it.scratch && it.cwd.isNotEmpty() && repoRootOf(it.cwd) in currentRoots) }
 }
 
 // ------------------------------------------------------ Recent view (sessions-archive-and-chat-pin D8) --

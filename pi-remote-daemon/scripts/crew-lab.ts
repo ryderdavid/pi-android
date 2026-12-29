@@ -2,12 +2,14 @@
 // processes, a scripted model and a crew that is made up. For CrewLiveTest and for looking at it on a phone.
 //
 //   node scripts/crew-lab.ts [port]        LAB_CREW=<folder with crew.json, <id>.md and artwork/> shows that crew instead
+//   LAB_CHATS=1   saved coding chats in three projects, new and old, for the list in Coding (openspec app-tabs D6)
 //   LAB_REPORTS=<folder with <id>.md>   "show <id>" brings back that text as the report of that specialist
 //
 // In his chat: "night" → one specialist works for a while and reports with a card · "both" → two at once, and he goes on with
 // the results · "ask" → a specialist needs an answer · "allow" → one asks for permission · "fail" → one cannot work
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { studio } from '../test/studio-harness.ts'
 
 const ends:(()=>unknown)[]=[], port=Number(process.argv[2]??4297)
@@ -62,8 +64,19 @@ l.scripts((r:any)=>{
   if(/night/i.test(what))return start(0,'Saturday at the club site','Is Saturday worth the drive, and what should he photograph?')
   if(/ask/i.test(what))return start(1,'The way in','Which entrance is open that evening? ASK')
   if(/allow/i.test(what))return start(1,'A plan for the day','Plan the day. ALLOW')
+  // A coding chat that is at work for a while.
+  if(/take your time/i.test(what))return {text:'That took a while.',slowMs:25_000}
   return {text:'Good evening.'}
 })
+if(process.env.LAB_CHATS){
+  const code=join(l.root,'code'), to=join(l.root,'agent','sessions'); mkdirSync(join(code,'garden-planner'),{recursive:true}); mkdirSync(to,{recursive:true})
+  for(const [project,title,days] of [['demo','Even gaps in the details',0.05],['demo','Notes open without the ending',2],['other','The keyboard lags on the first letter',0.2],['other','Fewer stories, better ones',12],
+    ['garden-planner','Beds by season',1],['garden-planner','Print the plan',20],['demo','A first sketch of the list, with a title that does not end where it should',30]] as [string,string,number][]){
+    const id=randomUUID(), ms=Date.now()-days*86_400_000, at=new Date(ms).toISOString(), message=(n:number,m:object)=>({type:'message',id:id.slice(0,7)+n,parentId:n?id.slice(0,7)+(n-1):null,timestamp:at,message:{timestamp:ms,...m}})
+    writeFileSync(join(to,at.replace(/[:.]/g,'-')+'_'+id+'.jsonl'),[{type:'session',version:3,id,timestamp:at,cwd:join(code,project)},message(0,{role:'user',content:[{type:'text',text:title}]}),
+      message(1,{role:'assistant',api:'openai-completions',provider:'lab',model:'s',usage:{input:1,output:1,cacheRead:0,cacheWrite:0,totalTokens:2,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}},stopReason:'stop',content:[{type:'text',text:'Done.'}]})].map(x=>JSON.stringify(x)+'\n').join(''))
+  }
+}
 process.kill(l.assistantPid(),'SIGKILL')
 console.log(JSON.stringify({base:l.base,token:l.config.bearerToken}))
 for(const signal of ['SIGINT','SIGTERM'] as const)process.once(signal,async()=>{ for(const f of ends)await f(); process.exit(0) })

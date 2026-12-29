@@ -73,9 +73,6 @@ internal sealed interface SlimRowChip {
     /** The session is replying right now (green dot). */
     data object Replying : SlimRowChip
 
-    /** The session open in chat. */
-    data object Active : SlimRowChip
-
     /** Why the session needs the owner (openspec chat-attention D1). */
     data class Attention(val kind: AttentionKind, val left: Int? = null) : SlimRowChip
 
@@ -109,14 +106,13 @@ internal fun slimRowTrailing(context: SlimRowContext): SlimRowTrailing =
     if (context == SlimRowContext.Pinned) SlimRowTrailing.Unpin else SlimRowTrailing.More
 
 /**
- * Line 2's chips: project (not under its own By-project folder), Unavailable, then Replying or
- * Active, the archive reason and the fork chip. The message count is not a chip; the row shows it
+ * Line 2's chips: project (not under its own By-project folder), Unavailable, then Replying,
+ * the archive reason and the fork chip. The message count is not a chip; the row shows it
  * at the end of line 2.
  */
 internal fun slimRowChips(
     context: SlimRowContext,
     project: SlimRowProject?,
-    active: Boolean,
     running: Boolean,
     archiveLabel: String? = null,
     forkLabel: String? = null,
@@ -132,7 +128,6 @@ internal fun slimRowChips(
         attention == AttentionKind.Question -> add(SlimRowChip.Attention(attention))
         running -> add(SlimRowChip.Replying)
         attention != null -> add(SlimRowChip.Attention(attention, left))
-        active -> add(SlimRowChip.Active)
     }
     if (!archiveLabel.isNullOrBlank()) add(SlimRowChip.Archive(archiveLabel))
     if (!forkLabel.isNullOrBlank()) add(SlimRowChip.Fork(forkLabel))
@@ -504,17 +499,6 @@ internal fun SlimChip(chip: SlimRowChip, modifier: Modifier = Modifier) {
                 softWrap = false,
             )
         }
-        SlimRowChip.Active -> Text(
-            text = tr("当前", "Active"),
-            modifier = modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(palette.accent.copy(alpha = if (isDark) 0.18f else 0.13f))
-                .padding(horizontal = 6.dp, vertical = 1.5.dp),
-            style = PiType.label.copy(fontWeight = FontWeight.SemiBold),
-            color = palette.accent,
-            maxLines = 1,
-            softWrap = false,
-        )
         is SlimRowChip.Attention -> AttentionPill(chip.kind, modifier.testTag(SlimRowTags.ATTENTION), chip.left)
         is SlimRowChip.Note -> SessionArchivePill(chip.label, modifier, icon = null)
         is SlimRowChip.Warning -> SlimChipShell(

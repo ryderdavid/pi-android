@@ -13,3 +13,23 @@ The list SHALL have an entry field at the bottom that names the project a new ch
 #### Scenario: Say it
 - **WHEN** the owner writes into the field and sends
 - **THEN** a new chat in that project is open with his message, and no other chat got it
+
+## MODIFIED Requirements
+
+### Requirement: List controls in the top bar
+In the list view the top bar SHALL have search as its only control. While searching, the bar SHALL be the search field, with the view menu beside it. Tree SHALL be reached from the menu of the open chat, and pulling the list down SHALL read it again.
+
+#### Scenario: Search
+- **WHEN** the owner taps search
+- **THEN** the top bar becomes the search field with the keyboard open, and back returns to the list without closing the drawer
+
+#### Scenario: Tree
+- **WHEN** the owner switches to Tree
+- **THEN** the list's search, view and new session controls are not shown
+
+### Requirement: View menu
+The view control SHALL offer by activity or By project, Named only, the paths of the files and importing a chat, and with By project the order of projects and of the chats within them. Named only SHALL be visible above the list and removable there.
+
+#### Scenario: Filter
+- **WHEN** the owner turns on Named only and closes the menu
+- **THEN** a chip and the count are above the list, and tapping the chip shows all chats again

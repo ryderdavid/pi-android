@@ -77,7 +77,7 @@ internal fun PinnedSessionsCard(
 
 /** What the folded header says for the chats inside: as on a row, a waiting question comes before a running turn. */
 internal fun pinnedHeaderChip(kinds: List<AttentionKind>, running: Boolean): SlimRowChip? =
-    slimRowChips(SlimRowContext.Pinned, project = null, active = false, running = running, attention = kinds.minOrNull()).firstOrNull()
+    slimRowChips(SlimRowContext.Pinned, project = null, running = running, attention = kinds.minOrNull()).firstOrNull()
 
 internal object PinnedCardTags {
     const val CARD = "pinned-card"

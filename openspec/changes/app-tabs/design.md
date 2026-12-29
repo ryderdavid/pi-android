@@ -5,7 +5,7 @@ The app has one root destination, the coding chat, with Sessions as a panel over
 ## Decisions
 
 ### D1. Where the bar stands
-`PiRoot` owns it, below everything it draws. What is above keeps clear of whichever is higher, the bar or the keyboard, by consuming the inset (`AgentTabFrame` did this for one screen). The bar is gone while something fills the screen by itself: the terminal, a side conversation, his computer, the model picker, somebody new, and while the app is being set up. `LocalTabBar` says that it stands, for code that reads insets directly.
+`PiRoot` owns it, below everything it draws. What is above keeps clear of whichever is higher, the bar or the keyboard, by consuming the inset (as the assistant's part did before). The bar is gone while something fills the screen by itself: the terminal, a side conversation, his computer, the model picker, somebody new, and while the app is being set up. `LocalTabBar` says that it stands, for code that reads insets directly.
 
 ### D2. Without an assistant
 A phone without a Mac, or whose Mac has no assistant, has one tab, so there is no bar and Sessions stays the panel that it was. Whether there was an assistant the last time is remembered, so the bar is there at once after a start.
@@ -35,6 +35,7 @@ Order: needs the owner, pinned, working, recent. The projects with chats are chi
 | Filters | `PiChip` |
 | Rows | `DrawerSessionRow` |
 | Round + | `PiNewSessionOrb` |
+| Reading the list again | Material's `PullToRefreshBox` |
 
 ## Risks
 

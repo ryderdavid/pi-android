@@ -62,7 +62,7 @@ class SlimSessionRowTest {
             title = title,
             ageText = slimAgeLabel(3 * 60 * 60_000L, zh = false),
             countText = slimMessageCountLabel(12, zh = false),
-            chips = slimRowChips(context, projectChip, active, running, archiveLabel, slimForkLabel("plan", zh = false)),
+            chips = slimRowChips(context, projectChip, running, archiveLabel, slimForkLabel("plan", zh = false)),
             trailing = slimRowTrailing(context),
             onOpen = onOpen,
             onLongPress = {},

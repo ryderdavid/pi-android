@@ -50,11 +50,11 @@ class AttentionRulesTest {
     }
 
     @Test fun `a question outranks Replying on the row, a finished reply does not`() {
-        fun chips(kind: AttentionKind?, running: Boolean) = slimRowChips(SlimRowContext.Recent, null, active = true, running = running, attention = kind)
+        fun chips(kind: AttentionKind?, running: Boolean) = slimRowChips(SlimRowContext.Recent, null, running = running, attention = kind)
         assertEquals(listOf(SlimRowChip.Attention(AttentionKind.Question)), chips(AttentionKind.Question, running = true))
         assertEquals(listOf(SlimRowChip.Replying), chips(AttentionKind.Done, running = true))
         assertEquals(listOf(SlimRowChip.Attention(AttentionKind.Done)), chips(AttentionKind.Done, running = false))
-        assertEquals(listOf(SlimRowChip.Active), chips(null, running = false))
+        assertEquals(emptyList<SlimRowChip>(), chips(null, running = false))
     }
 
     @Test fun `a package's wait is not put aside by looking, and says how many are left`() {
@@ -65,7 +65,7 @@ class AttentionRulesTest {
         assertEquals(listOf(4, null, null), held.map { it.left })
         assertEquals("a failure in between can be put aside", listOf(false, true, true), held.map { it.clearable })
         assertEquals(listOf(SlimRowChip.Attention(AttentionKind.Answer, 4)),
-            slimRowChips(SlimRowContext.ByProject, project = null, active = false, running = false, attention = AttentionKind.Answer, left = 4))
+            slimRowChips(SlimRowContext.ByProject, project = null, running = false, attention = AttentionKind.Answer, left = 4))
     }
 
     @Test fun `his session is never a coding chat, whatever an older Mac lists`() {

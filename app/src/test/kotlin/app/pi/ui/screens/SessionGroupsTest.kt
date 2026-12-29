@@ -133,17 +133,34 @@ class SessionGroupsTest {
         assertEquals(4, g.size)
     }
 
-    @Test fun currentProjectFilter() {
+    @Test fun oneProjectIsShown() {
         val g = groups()
-        assertEquals(listOf("pi-android"), visibleSessionGroups(g, currentProjectOnly = true).map { it.label })
-        assertEquals(g, visibleSessionGroups(g, currentProjectOnly = false))
+        assertEquals(listOf("pi-android"), visibleSessionGroups(g, "$code/pi-android").map { it.label })
+        assertEquals(g, visibleSessionGroups(g, null))
+        val inScratch = studioGroups(rows + scratchRows, current = scratchCwd)
+        assertEquals(listOf("Scratch"), visibleSessionGroups(inScratch, "scratch").map { it.label })
     }
 
-    @Test fun currentProjectFilterShowsScratchOnlyWhenScratchIsCurrent() {
-        val inProject = studioGroups(rows + scratchRows)
-        assertEquals(listOf("pi-android"), visibleSessionGroups(inProject, currentProjectOnly = true).map { it.label })
-        val inScratch = studioGroups(rows + scratchRows, current = scratchCwd)
-        assertEquals(listOf("Scratch"), visibleSessionGroups(inScratch, currentProjectOnly = true).map { it.label })
+    /** openspec app-tabs D6: the filters above the list. */
+    @Test fun theProjectOfTheOpenChatIsFirstAndAWorktreeHasNoFilterOfItsOwn() {
+        val g = studioGroups(rows + scratchRows + row("$code/pi-android/.worktrees/x", "worktree task", 1))
+        val filters = sessionProjects(g)
+        assertEquals("pi-android", filters.first().label)
+        assertEquals(filters.size, filters.map(::projectKeyOf).toSet().size)
+        assertTrue(filters.any { it.scratch } && filters.none { "/.worktrees/" in it.cwd })
+        val last = filters.drop(1).map { p -> g.filter { projectKeyOf(it) == projectKeyOf(p) }.maxOf { x -> x.rows.maxOf { it.lastActivityAt } } }
+        assertEquals("then by their last chat", last.sortedDescending(), last)
+    }
+
+    @Test fun theListGoesByWhatIsHappening() {
+        val day = 86_400_000L; val now = 100 * day
+        val at = listOf("a" to 0L, "b" to 2L, "c" to 9L, "d" to 30L).map { (n, days) -> row("$code/p", n, 0).copy(file = java.io.File("/s/$n.jsonl"), lastActivityAt = now - days * day) }
+        val flat = at.map { FlatSessionRow(it, SessionGroup("$code/p", "p", at, current = true)) }
+        fun names(l: List<FlatSessionRow>) = l.map { it.summary.file.nameWithoutExtension }
+        val all = sessionsNow(flat, elsewhere = setOf("/s/b.jsonl"), running = { it.file.name == "c.jsonl" }, now = now, fold = true)
+        assertEquals(listOf(listOf("c"), listOf("a"), listOf("d")), listOf(names(all.working), names(all.recent), names(all.older)))
+        assertEquals("a project shows its old ones too", listOf("a", "b", "c", "d"), names(sessionsNow(flat, emptySet(), { false }, now, fold = false).recent))
+        assertEquals("never only a line", listOf("d"), names(sessionsNow(flat.takeLast(1), emptySet(), { false }, now, fold = true).recent))
     }
 
     @Test fun worktreesOfCurrentRepoStayAdjacentAndVisibleInCurrentProjectFilter() {
@@ -162,7 +179,7 @@ class SessionGroupsTest {
         )
         assertEquals(
             listOf("pi-android", "pi-android / working-strip-fill-wash-progress"),
-            visibleSessionGroups(g, currentProjectOnly = true).map { it.label },
+            visibleSessionGroups(g, "$code/pi-android").map { it.label },
         )
     }
 

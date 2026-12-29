@@ -261,7 +261,6 @@ private fun ArchivedSlimRow(
             context = SlimRowContext.Archived,
             // The folder header above already carries the Unavailable pill.
             project = SlimRowProject(group.label, scratch = group.scratch),
-            active = false,
             running = false,
             archiveLabel = archiveReasonLabel(row.reason),
         ),
