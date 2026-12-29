@@ -9,14 +9,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -81,6 +79,7 @@ import app.pi.ui.components.PiDialogActions
 import app.pi.ui.components.PiDialogTitle
 import app.pi.ui.components.PiDivider
 import app.pi.ui.components.PiHaptic
+import app.pi.ui.components.PiHeldRow
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
@@ -322,10 +321,7 @@ private fun Held(thing: MadeThing, onDismiss: () -> Unit, actions: List<HeldActi
                     Column(Modifier.width(264.dp).piSurface(depth = PiDepth.Floating, shape = PiShapes.card, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh).padding(vertical = PiSpacing.small)) {
                         for (a in actions) {
                             if (a.apart) PiDivider(Modifier.padding(vertical = PiSpacing.small))
-                            Row(Modifier.fillMaxWidth().piClickable(role = Role.Button, haptic = PiHaptic.Tick) { onDismiss(); a.run() }.heightIn(min = PiSpacing.tapTarget).padding(horizontal = PiSpacing.unit), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
-                                PiIcon(a.icon, size = PiIconSize.Control, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(a.label, style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
-                            }
+                            PiHeldRow(a.icon, a.label) { onDismiss(); a.run() }
                         }
                     }
                 }
