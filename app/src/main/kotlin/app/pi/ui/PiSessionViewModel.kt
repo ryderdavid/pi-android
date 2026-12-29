@@ -855,6 +855,10 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Files attached in a Mac session, on their way there. Owned here so an upload outlives the chat screen. */
     internal val studioUploads by lazy { StudioUploads(viewModelScope, composerDraft.files) }
+    /** What is written, attached and chosen for a chat that does not exist yet (openspec start-bar D1). */
+    internal val startDraft = ComposerDraft()
+    internal val startUploads by lazy { StudioUploads(viewModelScope, startDraft.files) }
+    internal val startChoice = androidx.compose.runtime.mutableStateOf(StartChoice())
     /** The Mac files were last sent to; see `sendingTo`. */
     internal var lastMac: String? = null
 

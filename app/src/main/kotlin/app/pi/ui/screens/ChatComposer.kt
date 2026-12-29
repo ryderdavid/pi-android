@@ -163,6 +163,8 @@ internal fun Composer(
     onOpenMention: () -> Unit,
     onPickAttachment: () -> Unit,
     contextUsage: PiResponses.ContextUsage?,
+    /** The chat is still opening: nothing is used, and nothing is unknown either. */
+    contextPending: Boolean = false,
     onOpenContext: () -> Unit,
     canClear: Boolean,
     onClear: () -> Unit,
@@ -472,6 +474,7 @@ internal fun Composer(
             }
             ContextUsageMeter(
                 usage = contextUsage,
+                pending = contextPending,
                 onClick = onOpenContext,
             )
         }
@@ -1019,6 +1022,7 @@ internal fun IdeaModeChip(on: Boolean, onToggle: () -> Unit, onInfo: () -> Unit)
 @Composable
 private fun ContextUsageMeter(
     usage: PiResponses.ContextUsage?,
+    pending: Boolean,
     onClick: () -> Unit,
 ) {
     val palette = PiTheme.palette
@@ -1042,7 +1046,7 @@ private fun ContextUsageMeter(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         PiContextRing(
-            percent = percent,
+            percent = percent ?: if (pending) 0.0 else null,
             diameter = 16.dp,
             stroke = 1.8.dp,
             placeholderStyle = PiType.monoSmall,

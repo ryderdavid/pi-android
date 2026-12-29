@@ -1,5 +1,8 @@
 package app.pi.studio.team
 
+import app.pi.studio.agent.FigureSize
+import app.pi.ui.components.PiBehind
+import app.pi.ui.components.PiFloatingPage
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -94,8 +97,6 @@ import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.piWidthClass
 
 private val NONE = PaddingValues(0.dp)
-/** As tall as they stand in the row, a little more than in a list. */
-private val TALL = 58.dp
 
 internal fun atWork(threads: List<CrewThread>) = threads.filter { it.state == "running" || it.state == "needs_owner" }
 internal fun captain() = TeamRules.short(AgentStore.view?.name?.ifBlank { null } ?: AgentStore.summary?.name.orEmpty(), "", "")
@@ -131,23 +132,22 @@ internal fun TeamScreen(covered: Boolean, onBack: () -> Unit) {
     FillsTheScreen { adding || (thread != null && oneColumn) }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Box(Modifier.fillMaxSize().testTag("team")) {
-            Column(Modifier.fillMaxSize()) {
+            PiFloatingPage(behind = PiBehind.Words, top = {
                 PlaceHeader(tr("团队", "Team"), state?.let { s ->
                     val busy = now.map { it.who }.toSet().size
                     if (busy == 0) tr("现在没有人在工作", "Nobody is at work") else tr("${s.members.size} 人中有 $busy 人在工作", "$busy of ${s.members.size} at work")
                 }, onBack) { RoundButton(PiIcons.Add, tr("添加新成员", "Add someone new"), tag = "team-add") { TeamStore.forgetProblem(); adding = true } }
-                if (state == null) TeamWaits() else {
-                    LineUp(state.members, chosen?.id, now, wide) { id -> TeamStore.forgetProblem(); picked = id.takeIf { it != picked || wide } }
-                    PiDivider()
-                    Row(Modifier.weight(1f).fillMaxWidth()) {
-                        if (chosen != null) key(chosen.id) { Box(Modifier.weight(1f).fillMaxHeight()) { MemberPart(chosen, state, crew.threads.filter { it.who == chosen.id }) { sheet = it } } }
-                        if (wide && thread != null) Box(Modifier.weight(1f).fillMaxHeight().consumeWindowInsets(WindowInsets.statusBars)) { CrewScreen(thread!!, covered, onClose = { thread = null }) }
-                        else if (wide || chosen == null) Page(Modifier.weight(1f)) { Everybody(state, now, open) { sheet = Sheet.AtOnce } }
-                    }
+                if (state != null) LineUp(state.members, chosen?.id, now, wide) { id -> TeamStore.forgetProblem(); picked = id.takeIf { it != picked || wide } }
+            }) { space ->
+                val above = space.calculateTopPadding()
+                if (state == null) TeamWaits() else Row(Modifier.fillMaxSize()) {
+                    if (chosen != null) key(chosen.id) { Box(Modifier.weight(1f).fillMaxHeight()) { MemberPart(chosen, state, crew.threads.filter { it.who == chosen.id }, above) { sheet = it } } }
+                    if (wide && thread != null) Box(Modifier.weight(1f).fillMaxHeight().padding(top = above).consumeWindowInsets(WindowInsets.statusBars)) { CrewScreen(thread!!, covered, onClose = { thread = null }) }
+                    else if (wide || chosen == null) Page(Modifier.weight(1f), above) { Everybody(state, now, open) { sheet = Sheet.AtOnce } }
                 }
             }
             if (!adding && sheet == null) TeamStore.problem?.let { said ->
-                PiNoticeBar(Notice.Tone.Warning, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.ime).padding(horizontal = PiSpacing.pageHorizontal).padding(bottom = if (chosen != null) 78.dp else 12.dp).testTag("team-problem"),
+                PiNoticeBar(Notice.Tone.Warning, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.ime).padding(horizontal = PiSpacing.pageHorizontal).padding(bottom = if (chosen != null) 78.dp else PiSpacing.cardPadding).testTag("team-problem"),
                     actionLabel = tr("好", "OK"), onAction = TeamStore::forgetProblem) { m -> Text(said, m, style = PiType.body, color = MaterialTheme.colorScheme.onSurface) }
             }
             if (!wide) {
@@ -176,7 +176,7 @@ internal fun TeamScreen(covered: Boolean, onBack: () -> Unit) {
 }
 
 @Composable
-private fun TeamWaits() = Column(Modifier.fillMaxSize().padding(PiSpacing.unit), Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+private fun TeamWaits() = Column(Modifier.fillMaxSize().padding(PiSpacing.unit), Arrangement.spacedBy(PiSpacing.cardPadding, Alignment.CenterVertically), Alignment.CenterHorizontally) {
     // The notice at the bottom says what is wrong.
     if (TeamStore.problem == null) PiSpinner() else PiTextAction(tr("重试", "Try again"), { TeamStore.forgetProblem(); TeamStore.load() })
 }
@@ -192,7 +192,7 @@ private fun LineUp(members: List<TeamMember>, chosen: String?, now: List<CrewThr
     val step = with(LocalDensity.current) { cell.roundToPx() }
     // Somebody new stands at the end, which may be off the screen.
     LaunchedEffect(chosen, members.size, scroll.maxValue) { val at = members.indexOfFirst { it.id == chosen }; if (at >= 0 && scroll.maxValue in 1 until Int.MAX_VALUE) { if (at * step < scroll.value) scroll.animateScrollTo(at * step) else if ((at + 1) * step > scroll.value + scroll.viewportSize) scroll.animateScrollTo(((at + 1) * step + step / 4 - scroll.viewportSize).coerceAtMost(scroll.maxValue)) } }
-    Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 10.dp).testTag("team-row")) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(start = PiSpacing.inline, end = PiSpacing.inline, top = PiSpacing.tiny, bottom = PiSpacing.inner).testTag("team-row")) {
         for (m in members) {
             val on = m.id == chosen
             val work = now.firstOrNull { it.who == m.id }
@@ -200,11 +200,11 @@ private fun LineUp(members: List<TeamMember>, chosen: String?, now: List<CrewThr
             Column(
                 Modifier.width(cell).clip(PiShapes.card).background(if (on) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
                     .piClickable(role = Role.Button, haptic = PiHaptic.Click) { onPick(m.id) }.semantics(mergeDescendants = true) { selected = on; stateDescription = says }
-                    .padding(top = 8.dp, bottom = 8.dp).testTag("team-member:" + m.id),
+                    .padding(top = PiSpacing.inline, bottom = PiSpacing.inline).testTag("team-member:" + m.id),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Box(Modifier.alpha(when { on -> 1f; !m.on -> 0.35f; chosen != null -> 0.55f; else -> 1f })) { Figure(m.id, work?.state ?: "finished", moves = work?.state == "running", tall = TALL) }
-                Text(shortOf(m), Modifier.padding(horizontal = 2.dp), style = PiType.label.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium),
+                Box(Modifier.alpha(when { on -> 1f; !m.on -> 0.35f; chosen != null -> 0.55f; else -> 1f })) { Figure(m.id, work?.state ?: "finished", moves = work?.state == "running", tall = FigureSize.Team) }
+                Text(shortOf(m), Modifier.padding(horizontal = PiSpacing.tiny), style = PiType.label.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium),
                     color = when { work != null && !on -> PiTheme.palette.accent; on || (chosen == null && m.on) -> MaterialTheme.colorScheme.onSurface; else -> PiTheme.palette.muted }, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -212,19 +212,19 @@ private fun LineUp(members: List<TeamMember>, chosen: String?, now: List<CrewThr
 }
 
 @Composable
-private fun Page(modifier: Modifier = Modifier, below: androidx.compose.ui.unit.Dp = PiSpacing.scrollBottom, content: @Composable ColumnScope.() -> Unit) = Column(
-    modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = PiSpacing.pageHorizontal).padding(top = 14.dp, bottom = below), content = content,
+private fun Page(modifier: Modifier = Modifier, above: androidx.compose.ui.unit.Dp, below: androidx.compose.ui.unit.Dp = PiSpacing.scrollBottom, content: @Composable ColumnScope.() -> Unit) = Column(
+    modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = PiSpacing.pageHorizontal).padding(top = above, bottom = below), content = content,
 )
 
 @Composable
-internal fun Part(title: String) = Text(title, Modifier.padding(start = 2.dp, top = 6.dp, bottom = 8.dp).semantics { heading() }, style = PiType.caption.copy(fontWeight = FontWeight.SemiBold), color = PiTheme.palette.muted)
+internal fun Part(title: String) = Text(title, Modifier.padding(start = PiSpacing.tiny, top = PiSpacing.gutter, bottom = PiSpacing.inline).semantics { heading() }, style = PiType.caption.copy(fontWeight = FontWeight.SemiBold), color = PiTheme.palette.muted)
 
 /** Nobody is chosen: who is at work, and how work is handed out. */
 @Composable
 private fun ColumnScope.Everybody(state: TeamState, now: List<CrewThread>, onOpen: (String) -> Unit, onAtOnce: () -> Unit) {
     val him = captain()
     Part(tr("正在工作", "At work now"))
-    if (now.isEmpty()) Text(tr("现在没有人在工作。$him 会按需要分派。", "Nobody. $him hands out work as it comes up."), Modifier.padding(horizontal = 2.dp), style = PiType.body, color = PiTheme.palette.muted)
+    if (now.isEmpty()) Text(tr("现在没有人在工作。$him 会按需要分派。", "Nobody. $him hands out work as it comes up."), Modifier.padding(horizontal = PiSpacing.tiny), style = PiType.body, color = PiTheme.palette.muted)
     else PiCardGroup { for (t in now) item(key = t.id, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { CrewThreadRow(t) { onOpen(t.id) } } }
     Spacer(Modifier.height(14.dp))
     Part(tr("分派工作", "Handing out work"))
@@ -239,7 +239,7 @@ private fun ColumnScope.Everybody(state: TeamState, now: List<CrewThread>, onOpe
 /** A setting that opens something. */
 @Composable
 private fun Setting(title: String, line: String?, value: String, tag: String) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 8.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = PiSpacing.pageHorizontal, vertical = PiSpacing.inline).testTag(tag), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
 ) {
     Column(Modifier.weight(1f)) {
         Text(title, style = PiType.rowTitle, color = MaterialTheme.colorScheme.onSurface)
@@ -261,11 +261,12 @@ private fun Words(title: String, words: String, lines: Int) = Column(Modifier.fi
 
 /** The chosen one: what it does, what it may use, and a box to say what it should do differently. */
 @Composable
-private fun MemberPart(m: TeamMember, state: TeamState, threads: List<CrewThread>, onSheet: (Sheet) -> Unit) = Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime).testTag("team-chosen")) {
-    val name = shortOf(m); val him = captain()
-    Page(below = 86.dp) {
+private fun MemberPart(m: TeamMember, state: TeamState, threads: List<CrewThread>, above: androidx.compose.ui.unit.Dp, onSheet: (Sheet) -> Unit) {
+  val name = shortOf(m); val him = captain()
+  PiFloatingPage(top = { }, Modifier.windowInsetsPadding(WindowInsets.ime).testTag("team-chosen"), dock = { ChangeBox(m, name, him) }) { space ->
+    Page(above = above, below = space.calculateBottomPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(start = 2.dp)) {
+            Column(Modifier.weight(1f).padding(start = PiSpacing.tiny)) {
                 Text(m.name, Modifier.semantics { heading() }, style = PiType.screenTitle, color = MaterialTheme.colorScheme.onSurface)
                 Text(m.role, style = PiType.caption, color = PiTheme.palette.muted)
             }
@@ -292,12 +293,12 @@ private fun MemberPart(m: TeamMember, state: TeamState, threads: List<CrewThread
             item(contentPadding = NONE) { PiSwitchRow(tr("接新工作", "Gets work"), if (m.on) null else tr("$him 不会分派新的工作。正在做的会做完。", "$him hands over nothing new. What is running is finished."), m.on, { TeamStore.on(m.id, it) }, Modifier.testTag("team-on")) }
         }
     }
-    ChangeBox(m, name, him, Modifier.align(Alignment.BottomCenter))
+  }
 }
 
 /** The message box, only that what is said here changes how somebody works. Nothing counts before the owner agrees. */
 @Composable
-private fun ChangeBox(m: TeamMember, name: String, him: String, modifier: Modifier) {
+private fun ChangeBox(m: TeamMember, name: String, him: String) {
     var words by rememberSaveable { mutableStateOf("") }
     var focused by remember { mutableStateOf(false) }
     var asked by rememberSaveable { mutableStateOf(false) }
@@ -306,16 +307,11 @@ private fun ChangeBox(m: TeamMember, name: String, him: String, modifier: Modifi
     // It was written, so the words have done their work. After a problem they are still there.
     LaunchedEffect(TeamStore.proposal, busy) { if (asked && !busy) { if (TeamStore.proposal?.who == m.id) words = ""; asked = false } }
     val hint = if (busy) tr("$him 正在写…", "$him is writing…") else tr("${name}应该怎样改进？", "What should $name do differently?")
-    Column(modifier.fillMaxWidth()) {
-        app.pi.ui.components.PiEdgeScrim(isTop = false, color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxWidth().height(14.dp))
-        Box(Modifier.background(MaterialTheme.colorScheme.background)) {
-            PiComposerShell(focused = focused, busy = busy, modifier = Modifier.padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, bottom = PiSpacing.composerBottomGap)) {
-                Column(Modifier.piComposerCrown(focused = focused)) {
-                    PiComposerField(if (busy) "" else words, { words = it.take(4_000) }, hint, Modifier.testTag("team-say").semantics { contentDescription = hint }, onFocus = { focused = it }, enabled = !busy) {
-                        if (busy) Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { PiSpinner() }
-                        else PiComposerSendButton(ready = words.isNotBlank(), label = tr("让 $him 改写", "Have $him write it"), onSend = { asked = true; focus.clearFocus(); TeamStore.change(m.id, words) }, modifier = Modifier.testTag("team-say-send"))
-                    }
-                }
+    PiComposerShell(focused = focused, busy = busy, modifier = Modifier.padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, bottom = PiSpacing.composerBottomGap)) {
+        Column(Modifier.piComposerCrown(focused = focused)) {
+            PiComposerField(if (busy) "" else words, { words = it.take(4_000) }, hint, Modifier.testTag("team-say").semantics { contentDescription = hint }, onFocus = { focused = it }, enabled = !busy) {
+                if (busy) Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { PiSpinner() }
+                else PiComposerSendButton(ready = words.isNotBlank(), label = tr("让 $him 改写", "Have $him write it"), onSend = { asked = true; focus.clearFocus(); TeamStore.change(m.id, words) }, modifier = Modifier.testTag("team-say-send"))
             }
         }
     }

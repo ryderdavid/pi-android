@@ -114,12 +114,15 @@ object PiSpacing {
     val chatTopBarGlyph = 22.dp
     val chatTopBarStatusDot = 7.dp
 
+    /** The smallest thing to tap, and a row of such things. */
+    val tapTarget = 48.dp
+
     /** 转录回到底部按钮：视觉圆 36，点击框 48。 */
     val scrollArrowVisual = 36.dp
-    val scrollArrowTap = 48.dp
+    val scrollArrowTap = tapTarget
 
-    /** 顶部悬浮胶囊与底部悬浮工作台共用的渐隐羽化带长度（上下镜像对称）。 */
-    val composerGradientFade = 18.dp
+    /** 顶部悬浮胶囊与底部悬浮工作台共用的渐隐羽化带长度（上下镜像对称）。Pages take it from `PiFloatingPage`. */
+    val composerGradientFade = 22.dp
 
     /** 工具行圆形热区；30 统一 `/`、回形针、⋮、引导 / 后续和环。 */
     val composerToolSize = 36.dp

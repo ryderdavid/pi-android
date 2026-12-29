@@ -1,5 +1,7 @@
 package app.pi.studio.agent
 
+import app.pi.ui.components.PiBehind
+import app.pi.ui.components.PiFloatingPage
 import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -193,9 +195,10 @@ internal fun OnTabAgain(work: () -> Unit) {
 private fun FeedTab(open: (String) -> (() -> Unit)?) {
     var tuning by remember { mutableStateOf(false) }
     if (tuning) FeedStore.state?.let { FeedFollowsSheet(it) { tuning = false } }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    PiFloatingPage(behind = PiBehind.Words, top = {
         PlaceHeader(tr("信息流", "Feed"), null) { RoundButton(PiIcons.Tune, tr("关注的内容", "What it follows")) { tuning = true } }
-        FeedPage(bottomInset = 0.dp, onOpenAgent = { AppTabs.place = AppTab.Agents }, open = open, onScrolled = { }, onTune = { tuning = true })
+    }) { space ->
+        FeedPage(bottomInset = space.calculateBottomPadding(), topInset = space.calculateTopPadding(), onOpenAgent = { AppTabs.place = AppTab.Agents }, open = open, onScrolled = { }, onTune = { tuning = true })
     }
 }
 

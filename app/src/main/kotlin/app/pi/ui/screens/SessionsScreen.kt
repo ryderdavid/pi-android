@@ -1,5 +1,9 @@
 package app.pi.ui.screens
 
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import app.pi.studio.agent.RoundButton
+import app.pi.ui.components.PiFloatingPage
 import app.pi.ui.startChatWith
 import app.pi.ui.components.PiNewSessionOrb
 import androidx.lifecycle.repeatOnLifecycle
@@ -513,41 +517,43 @@ fun SessionsScreen(
     }
     var treeScrolled by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .settingsPageTopInset(contentPadding),
-    ) {
-        val listSearch = searchOpen && view == SessionsView.List
-        val searching = list.query.query.isNotBlank()
-        fun closeSearch() { keyboard?.hide(); searchOpen = false; session.setSessionQuery("") }
-        // Composed only now, so it is newer than the drawer's own handler and gets the press first.
-        if (listSearch) BackHandler { closeSearch() }
-        val byProject = viewMode == DrawerViewMode.ByProject
-        val options = SessionsViewOptions(
-            byProject = byProject,
-            onByProject = { ArchivedSessionsStore.setDrawerViewMode(context, if (it) DrawerViewMode.ByProject else DrawerViewMode.Recent) },
-            namedOnly = list.query.namedOnly,
-            onNamedOnly = session::setSessionNamedOnly,
-            alphabetical = projectSort == ProjectGroupSort.Alphabetical,
-            onAlphabetical = if (byProject && chosenProject == null && allGroups.count { !it.scratch && !it.current } >= 2) {
-                { SessionGroupCollapse.projectSort = if (it) ProjectGroupSort.Alphabetical else ProjectGroupSort.Recent }
-            } else null,
-            // Relevance is the order of a search; the list itself falls back to the tree.
-            forkTree = list.query.sort != SessionSort.Recent,
-            onForkTree = if (byProject) { { session.setSessionSort(if (it) SessionSort.Threaded else SessionSort.Recent) } } else null,
-            showPath = list.showPath, onShowPath = session::toggleSessionPath, onImport = { importPicker.launch("*/*") },
-        )
-        val hits = remember(uniqueRows, chosenProject, visibleGroups) {
-            if (chosenProject == null) uniqueRows else visibleGroups.flatMapTo(HashSet()) { g -> g.rows.map { it.file.absolutePath } }.let { own -> uniqueRows.filter { it.file.absolutePath in own } }
-        }
-        // Not searching: the active sessions; archived ones sit behind the footer row (D7).
-        val countText = sessionCountText(list, visibleCount = if (searching) hits.size else activeVisibleRowCount)
+    val listSearch = searchOpen && view == SessionsView.List
+    val searching = list.query.query.isNotBlank()
+    fun closeSearch() { keyboard?.hide(); searchOpen = false; session.setSessionQuery("") }
+    // Composed only now, so it is newer than the drawer's own handler and gets the press first.
+    if (listSearch) BackHandler { closeSearch() }
+    val byProject = viewMode == DrawerViewMode.ByProject
+    val options = SessionsViewOptions(
+        byProject = byProject,
+        onByProject = { ArchivedSessionsStore.setDrawerViewMode(context, if (it) DrawerViewMode.ByProject else DrawerViewMode.Recent) },
+        namedOnly = list.query.namedOnly,
+        onNamedOnly = session::setSessionNamedOnly,
+        alphabetical = projectSort == ProjectGroupSort.Alphabetical,
+        onAlphabetical = if (byProject && chosenProject == null && allGroups.count { !it.scratch && !it.current } >= 2) {
+            { SessionGroupCollapse.projectSort = if (it) ProjectGroupSort.Alphabetical else ProjectGroupSort.Recent }
+        } else null,
+        // Relevance is the order of a search; the list itself falls back to the tree.
+        forkTree = list.query.sort != SessionSort.Recent,
+        onForkTree = if (byProject) { { session.setSessionSort(if (it) SessionSort.Threaded else SessionSort.Recent) } } else null,
+        showPath = list.showPath, onShowPath = session::toggleSessionPath, onImport = { importPicker.launch("*/*") },
+    )
+    val hits = remember(uniqueRows, chosenProject, visibleGroups) {
+        if (chosenProject == null) uniqueRows else visibleGroups.flatMapTo(HashSet()) { g -> g.rows.map { it.file.absolutePath } }.let { own -> uniqueRows.filter { it.file.absolutePath in own } }
+    }
+    // Not searching: the active sessions; archived ones sit behind the footer row (D7).
+    val countText = sessionCountText(list, visibleCount = if (searching) hits.size else activeVisibleRowCount)
 
+    val bottomInset = contentPadding.calculateBottomPadding()
+    // A new chat starts here (openspec app-tabs D7); beside an open chat from the round button.
+    val beside = LocalChatListPlace.current == ChatListPlace.Beside
+    val entry = view == SessionsView.List && !listSearch && !searching && !beside
+    PiFloatingPage(under = bottomInset + PiSpacing.composerBottomGap, top = {
+        Spacer(Modifier.height(contentPadding.calculateTopPadding()))
         if (listSearch) {
             val focus = remember { FocusRequester() }
             LaunchedEffect(Unit) { if (list.query.query.isEmpty()) runCatching { focus.requestFocus() } }
             PiTopBar(
+                floating = true,
                 onBack = ::closeSearch,
                 navigationContentDescription = tr("关闭搜索", "Close search"),
                 scrolled = listScrolled,
@@ -563,6 +569,7 @@ fun SessionsScreen(
                 actions = { SessionsViewButton(options, countText) },
             )
         } else PiTopBar(
+            floating = true,
             // As a page it can only go back from what is open in it.
             onBack = if (page && view == SessionsView.List) null else ({ if (view == SessionsView.Tree && page) viewIndex = SessionsView.List.ordinal else if (view != SessionsView.Changes || !changes.back()) { if (page) viewIndex = SessionsView.List.ordinal else onBack() } }),
             scrolled = when (view) { SessionsView.Changes -> changes.scroll.canScrollBackward; SessionsView.List -> listScrolled; SessionsView.Tree -> treeScrolled },
@@ -628,13 +635,39 @@ fun SessionsScreen(
                         highlighted = treeSearchOpen,
                     )
                 } else if (view == SessionsView.List) {
-                    Box(Modifier.testTag("sessions-search-open")) { PiTopBarIcon(onClick = { searchOpen = true }, contentDescription = tr("搜索和显示方式", "Search and view"), icon = PiIcons.Search, highlighted = options.namedOnly) }
+                    RoundButton(PiIcons.Search, tr("搜索和显示方式", "Search and view"), tag = "sessions-search-open", lit = options.namedOnly) { searchOpen = true }
                 }
             },
         )
+        if (view == SessionsView.List) {
+            if (projects.size > 1) ProjectFilters(projects, chosenProject) { SessionGroupCollapse.project = it }
+            if (searching || options.namedOnly) {
+                val relevance = list.query.sort == SessionSort.Relevance
+                SessionsFilterLine(
+                    options = options, count = countText, error = list.queryError,
+                    order = if (!searching) null else if (relevance) tr("最相关", "Relevance") else tr("最新", "Newest"),
+                    onOrder = { session.setSessionSort(if (relevance) SessionSort.Recent else SessionSort.Relevance) },
+                )
+            }
+        }
+        if (view == SessionsView.Changes && studio != null && changes.selected == null) ChangesFilters(changes)
+    }, dock = if (!entry) null else ({
+            // Also where there is no chat yet, such as in Scratch.
+            val places = remember(allGroups) { (projects + allGroups).distinctBy(::projectKeyOf) }.filter { newSessionAction(it) != null }
+            // Without the Mac nobody knows its projects. What is written stays in the field.
+            val target = if (waiting) null else places.firstOrNull { projectKeyOf(it) == (startIn ?: chosenProject) } ?: places.firstOrNull { it.current } ?: places.firstOrNull()
+            StartBar(
+                session = session, project = target, projects = places, onProject = { startIn = projectKeyOf(it) },
+                onSend = { words, pictures, choice ->
+                    val go = target?.let(::newSessionAction)
+                    (go != null && session.startChatWith(words, pictures, choice, target.workspaceId, go)).also { if (it) startIn = null }
+                },
+                modifier = Modifier.padding(bottom = bottomInset),
+            )
+    })) { space ->
         AnimatedContent(
             targetState = view,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.fillMaxSize(),
             transitionSpec = {
                 val toTree = targetState.ordinal > initialState.ordinal
                 val slideSpec = spring<IntOffset>(
@@ -652,7 +685,7 @@ fun SessionsScreen(
             label = "sessions-view-switch",
         ) { activeView ->
             if (activeView == SessionsView.Changes && studio != null) {
-                ChangesPane(changes, studio.api, session, contentPadding.calculateBottomPadding(), onOpenChat)
+                ChangesPane(changes, studio.api, session, PaddingValues(top = space.calculateTopPadding(), bottom = bottomInset), onOpenChat)
             } else if (activeView == SessionsView.Tree) {
                 SessionTreeView(
                     roots = sessionSlice.tree?.tree.orEmpty(),
@@ -665,7 +698,7 @@ fun SessionsScreen(
                     searchOpen = treeSearchOpen,
                     showStamps = treeShowStamps,
                     jumpCurrentTick = treeJumpCurrentTick,
-                    bottomPadding = contentPadding.calculateBottomPadding(),
+                    bottomPadding = bottomInset,
                     homeDir = activeGuestHome,
                     initialFilter = remember { session.treeFilterMode() },
                     reselect = treeReselect,
@@ -682,34 +715,24 @@ fun SessionsScreen(
                     onAbortSummary = { session.abortBranchSummary() },
                     skipSummaryPrompt = { session.branchSummarySkipPrompt() },
                     onScrolledChange = { treeScrolled = it },
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().padding(top = space.calculateTopPadding()),
                 )
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    val bottomInset = contentPadding.calculateBottomPadding()
-                    // A new chat starts here (openspec app-tabs D7); beside an open chat from the round button.
-                    val beside = LocalChatListPlace.current == ChatListPlace.Beside
-                    val entry = !listSearch && !searching && !beside
-                    var entryHeight by remember { mutableStateOf(62.dp) }
-                    val underDock = bottomInset + if (entry) entryHeight else if (beside && !listSearch) 62.dp else 0.dp
-                    if (projects.size > 1) ProjectFilters(projects, chosenProject) { SessionGroupCollapse.project = it }
-                    if (searching || options.namedOnly) {
-                        val relevance = list.query.sort == SessionSort.Relevance
-                        SessionsFilterLine(
-                            options = options, count = countText, error = list.queryError,
-                            order = if (!searching) null else if (relevance) tr("最相关", "Relevance") else tr("最新", "Newest"),
-                            onOrder = { session.setSessionSort(if (relevance) SessionSort.Recent else SessionSort.Relevance) },
-                        )
-                    }
-
+                    val underDock = space.calculateBottomPadding() + if (beside && !listSearch) 62.dp else 0.dp
                     var pulled by remember { mutableStateOf(false) }
+                    val pulling = rememberPullToRefreshState()
                     LaunchedEffect(pulled, list.loading) { if (pulled && !list.loading) { delay(400); pulled = false } }
-                    PullToRefreshBox(isRefreshing = pulled, onRefresh = { pulled = true; session.refreshSessions() }, modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    PullToRefreshBox(isRefreshing = pulled, onRefresh = { pulled = true; session.refreshSessions() }, modifier = Modifier.fillMaxSize(), state = pulling,
+                        indicator = { PullToRefreshDefaults.Indicator(pulling, pulled, Modifier.align(Alignment.TopCenter).padding(top = space.calculateTopPadding())) }) {
                         val rows = hits
                         val noQuery = list.query.query.isBlank()
+                        // Only the list itself passes behind the parts that stay.
+                        val clear = Modifier.padding(space)
                         when {
-                            uniqueRows.isEmpty() && list.loading -> SessionsLoading(list.loaded, list.loadTotal)
+                            uniqueRows.isEmpty() && list.loading -> SessionsLoading(list.loaded, list.loadTotal, clear)
                             uniqueRows.isEmpty() && list.failed -> SessionsEmpty(
+                                modifier = clear,
                                 illustration = PiIllustrationScene.Network,
                                 title = tr("读不到会话列表", "Failed to load sessions"),
                                 body = "",
@@ -718,6 +741,7 @@ fun SessionsScreen(
                                 onAction = { session.refreshSessions() },
                             )
                             uniqueRows.isEmpty() && list.queryError != null -> SessionsEmpty(
+                                modifier = clear,
                                 illustration = PiIllustrationScene.Search,
                                 title = tr("搜索写法有误", "Invalid search syntax"),
                                 body = "",
@@ -726,6 +750,7 @@ fun SessionsScreen(
                                 onAction = { session.setSessionQuery("") },
                             )
                             uniqueRows.isEmpty() && noQuery && list.query.namedOnly -> SessionsEmpty(
+                                modifier = clear,
                                 illustration = PiIllustrationScene.Search,
                                 title = tr("没有已命名的会话", "No named sessions"),
                                 body = "",
@@ -733,11 +758,13 @@ fun SessionsScreen(
                                 onAction = { session.setSessionNamedOnly(false) },
                             )
                             uniqueRows.isEmpty() && noQuery -> SessionsEmpty(
+                                modifier = clear,
                                 illustration = PiIllustrationScene.Sessions,
                                 title = if (waiting) tr("正在连接电脑", "Connecting to your computer") else tr("还没有会话", "No sessions yet"),
                                 body = "",
                             )
                             searching && rows.isEmpty() -> SessionsEmpty(
+                                modifier = clear,
                                 illustration = PiIllustrationScene.Search,
                                 title = tr("没有匹配的会话", "No matching sessions"),
                                 body = "",
@@ -753,6 +780,7 @@ fun SessionsScreen(
                                 },
                             )
                             noQuery && visibleGroups.isEmpty() -> SessionsEmpty(
+                                modifier = clear,
                                 illustration = PiIllustrationScene.Project,
                                 title = tr("当前项目暂无会话", "No sessions in this project"),
                                 body = "",
@@ -763,7 +791,7 @@ fun SessionsScreen(
                                 state = listState,
                                 modifier = Modifier.fillMaxSize().testTag("sessions-list"),
                                 contentPadding = PaddingValues(
-                                    top = 10.dp,
+                                    top = space.calculateTopPadding(),
                                     bottom = PiSpacing.scrollBottom + underDock,
                                 ),
                             ) {
@@ -1013,22 +1041,7 @@ fun SessionsScreen(
                                 }
                             }
                         }
-                        if (entry) {
-                            val density = LocalDensity.current
-                            PiDockScrim(fade = 14.dp, solid = bottomInset + entryHeight, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
-                            // Also where there is no chat yet, such as in Scratch.
-                            val places = remember(allGroups) { (projects + allGroups).distinctBy(::projectKeyOf) }.filter { newSessionAction(it) != null }
-                            // Without the Mac nobody knows its projects. What is written stays in the field.
-                            val target = if (waiting) null else places.firstOrNull { projectKeyOf(it) == (startIn ?: chosenProject) } ?: places.firstOrNull { it.current } ?: places.firstOrNull()
-                            SessionsEntry(
-                                project = target, projects = places, onProject = { startIn = projectKeyOf(it) },
-                                onSend = { words ->
-                                    val go = target?.let(::newSessionAction)
-                                    (go != null && session.startChatWith(words, target.workspaceId, go)).also { if (it) startIn = null }
-                                },
-                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset).onSizeChanged { entryHeight = with(density) { it.height.toDp() } },
-                            )
-                        } else if (beside && !listSearch) PiNewSessionOrb(
+                        if (beside && !listSearch) PiNewSessionOrb(
                             onClick = { val go = visibleGroups.takeIf { chosenProject != null }?.firstOrNull()?.let(::newSessionAction); if (go != null) go() else { PiTactile.click(hostView); session.newSession(); onOpenChat() } },
                             modifier = Modifier.align(Alignment.BottomEnd).padding(end = PiSettingsMetrics.pageHorizontal, bottom = bottomInset + 12.dp).semantics { contentDescription = tr("新对话", "New chat") }.testTag("sessions-new"),
                         )
@@ -1399,6 +1412,7 @@ private fun SessionsEmpty(
     actionIcon: ImageVector? = null,
     onAction: () -> Unit = {},
     progress: Float? = null,
+    modifier: Modifier = Modifier,
 ) {
     val actionSlot: (@Composable () -> Unit)? = when {
         actionLabel != null -> {
@@ -1431,7 +1445,7 @@ private fun SessionsEmpty(
         }
         else -> null
     }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         PiEmptyState(
             illustration = illustration,
             title = title,
@@ -1782,10 +1796,10 @@ private fun Modifier.sessionFolderRail(color: Color, last: Boolean): Modifier = 
 
 /** 柔和主色釉面筛选胶囊：选中态使用克制主色底 + 细描边，避免黑底白字突兀硬块。 */
 @Composable
-private fun SessionsLoading(loaded: Int, total: Int) {
+private fun SessionsLoading(loaded: Int, total: Int, modifier: Modifier) {
     val shimmer = rememberPiShimmerPhase()
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .padding(horizontal = PiSettingsMetrics.pageHorizontal, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),

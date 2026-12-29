@@ -1,5 +1,6 @@
 package app.pi.ui.screens
 
+import app.pi.ui.theme.PiSpacing
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -35,7 +36,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-internal fun ChangesPane(state: ChangesState, api: StudioApi, session: PiSessionViewModel, inset: Dp, onOpenChat: () -> Unit) {
+internal fun ChangesPane(state: ChangesState, api: StudioApi, session: PiSessionViewModel, space: PaddingValues, onOpenChat: () -> Unit) {
     fun failed() = session.pushNotice(tr("操作未完成，请刷新后重试。", "Couldn’t send that. Refresh and try again."), Notice.Tone.Warning)
     fun open(chat: SpecChat, checklist: String?) {
         val file = session.sessionLibrary.hostFileOf(chat.file) ?: File(chat.file)
@@ -51,7 +52,7 @@ internal fun ChangesPane(state: ChangesState, api: StudioApi, session: PiSession
     }
     BackHandler(state.selected != null || state.search) { state.back() }
     if (state.legacy) {
-        LazyColumn(contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = inset)) {
+        LazyColumn(contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = space.calculateTopPadding(), bottom = space.calculateBottomPadding())) {
             item { Message(tr("更新 Mac 以查看变更历史。", "Update the Mac service for change history.")) }
             item {
                 val idle = StudioBuilds.line.isEmpty() && StudioBuilds.ready.isEmpty()
@@ -68,10 +69,10 @@ internal fun ChangesPane(state: ChangesState, api: StudioApi, session: PiSession
         return
     }
     PiTwoPane(showDetail = state.selected != null, list = { modifier ->
-        ChangeLine(state, inset, modifier, ::failed, ::draft)
+        ChangeLine(state, space, modifier, ::failed, ::draft)
     }, detail = { modifier ->
-        state.selected?.let { id -> key(id) { ChangeDetailPane(api, id, state, inset, modifier, ::open, ::draft) } }
-            ?: Message(tr("选择变更查看详情", "Choose a change to see its progress"))
+        state.selected?.let { id -> key(id) { ChangeDetailPane(api, id, state, space, modifier, ::open, ::draft) } }
+            ?: Box(Modifier.padding(space)) { Message(tr("选择变更查看详情", "Choose a change to see its progress")) }
     })
 }
 
@@ -89,42 +90,43 @@ internal fun stageName(stage: String): String = when (stage) {
 }
 
 @Composable
-internal fun Message(label: String) = Text(label, Modifier.padding(14.dp), style = PiType.body, color = PiTheme.palette.muted)
+internal fun Message(label: String) = Text(label, Modifier.padding(PiSpacing.pageHorizontal), style = PiType.body, color = PiTheme.palette.muted)
 
+/** Above the changes: what is shown, and why it may be old. Not over one that is open. */
 @Composable
-private fun Filters(state: ChangesState) {
+internal fun ChangesFilters(state: ChangesState) {
+    if (state.legacy) return
     val filter = state.filter
     var projects by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+    PiFilterRow {
         for ((scope, title) in listOf("open" to tr("未关闭", "Open"), "needs" to tr("需要你", "Needs you"), "closed" to stageName("closed"))) {
             val n = state.page?.needs
-            PiChip(if (scope == "needs" && n != null) "$title  $n" else title, { state.choose(filter.copy(scope = scope)) }, Modifier.heightIn(min = 48.dp).testTag("changes-$scope"), selected = filter.scope == scope)
+            PiChip(if (scope == "needs" && n != null) "$title  $n" else title, { state.choose(filter.copy(scope = scope)) }, Modifier.testTag("changes-$scope"), selected = filter.scope == scope)
         }
-        PiChip(filter.project.ifEmpty { tr("所有项目", "All projects") }, { projects = true }, Modifier.heightIn(min = 48.dp).testTag("changes-project"), leadingIcon = PiIcons.FolderOpen, trailingIcon = PiIcons.ChevronDown)
+        PiChip(filter.project.ifEmpty { tr("所有项目", "All projects") }, { projects = true }, Modifier.testTag("changes-project"), leadingIcon = PiIcons.FolderOpen, trailingIcon = PiIcons.ChevronDown)
     }
     if (projects) PiSheet(onDismiss = { projects = false }) {
         LazyColumn {
             items(listOf("") + state.page?.projects.orEmpty()) { name ->
-                PiTextAction(name.ifEmpty { tr("所有项目", "All projects") }, { state.choose(filter.copy(project = name)); projects = false }, Modifier.fillMaxWidth().heightIn(min = 48.dp))
+                PiTextAction(name.ifEmpty { tr("所有项目", "All projects") }, { state.choose(filter.copy(project = name)); projects = false }, Modifier.fillMaxWidth().heightIn(min = PiSpacing.tapTarget))
             }
         }
     }
-    if (state.search) PiTextField(filter.query, { state.choose(filter.copy(query = it.take(200))) }, Modifier.fillMaxWidth(), placeholder = tr("搜索变更、问题或构建", "Search changes, issues or builds"))
+    if (state.search) PiTextField(filter.query, { state.choose(filter.copy(query = it.take(200))) }, Modifier.fillMaxWidth().padding(horizontal = PiSpacing.pageHorizontal), placeholder = tr("搜索变更、问题或构建", "Search changes, issues or builds"))
+    if (state.stale) PiTextAction(tr("数据可能过期，点按重试", "Couldn’t refresh. Tap to retry"), { state.retry++ }, Modifier.padding(horizontal = PiSpacing.gutter), tone = PiTheme.palette.warning)
 }
 
 @Composable
-internal fun ChangeLine(state: ChangesState, inset: Dp, modifier: Modifier, failed: () -> Unit, draft: (String, String) -> Unit) {
+internal fun ChangeLine(state: ChangesState, space: PaddingValues, modifier: Modifier, failed: () -> Unit, draft: (String, String) -> Unit) {
     val page = state.page
     val filter = state.filter
-    Column(modifier.padding(horizontal = 14.dp).testTag("changes-list")) {
-        Filters(state)
-        if (state.stale) PiTextAction(tr("数据可能过期，点按重试", "Couldn’t refresh. Tap to retry"), { state.retry++ }, tone = PiTheme.palette.warning)
-        if (page == null) { if (!state.stale) Message(tr("正在读取项目…", "Reading projects…")); return@Column }
+    Box(modifier.testTag("changes-list")) {
+        if (page == null) { if (!state.stale) Box(Modifier.padding(space)) { Message(tr("正在读取项目…", "Reading projects…")) }; return@Box }
         val groups = page.items.groupBy { ChangeRules.group(it, filter) }
         val closed = filter.scope == "closed"
-        LazyColumn(Modifier.weight(1f), state = state.scroll, contentPadding = PaddingValues(top = 8.dp, bottom = inset + 20.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = state.scroll, contentPadding = PaddingValues(start = PiSpacing.pageHorizontal, end = PiSpacing.pageHorizontal, top = space.calculateTopPadding(), bottom = space.calculateBottomPadding() + 20.dp)) {
             if (!closed && page.closedToday > 0) item {
-                PiTextAction(tr("今天关闭了 ${page.closedToday} 项", "Closed today · ${page.closedToday}"), { state.choose(filter.copy(scope = "closed")) }, Modifier.heightIn(min = 48.dp))
+                PiTextAction(tr("今天关闭了 ${page.closedToday} 项", "Closed today · ${page.closedToday}"), { state.choose(filter.copy(scope = "closed")) }, Modifier.heightIn(min = PiSpacing.tapTarget))
             }
             if (page.errors.isNotEmpty()) item { Message(tr("无法读取：", "Unavailable: ") + page.errors.joinToString()) }
             if (page.total == 0) item {
@@ -150,10 +152,10 @@ internal fun ChangeLine(state: ChangesState, inset: Dp, modifier: Modifier, fail
                 val waiting = visible.filterNot(state::unavailable).mapNotNull { c -> StudioBuilds.ready.find { it.id == c.ready && it.commits == 0 && it.chat?.workspaceId != null } }
                 val picked = waiting.filter { it.id in StudioBuilds.ticked }.groupBy { it.project }
                 item(key = "stage-$name") {
-                    Row(Modifier.fillMaxWidth().let { if (index < groups.size - 1) it.piLineBelow(false, centered = true) else it }.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth().let { if (index < groups.size - 1) it.piLineBelow(false, centered = true) else it }.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
                         PiLineStop(if (active) PiStopState.ActiveCount else PiStopState.Waiting, count, Modifier.padding(top = 11.dp))
                         Column(Modifier.weight(1f)) {
-                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).piClickable { state.expanded = if (expanded) state.expanded - name else state.expanded + name }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth().heightIn(min = PiSpacing.tapTarget).piClickable { state.expanded = if (expanded) state.expanded - name else state.expanded + name }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
                                 Text(stageName(name), style = PiType.sectionTitle, color = PiTheme.palette.text)
                                 val hint = when {
                                     name == "installed" && active -> tr("等你确认", "Waiting for you")
@@ -165,12 +167,12 @@ internal fun ChangeLine(state: ChangesState, inset: Dp, modifier: Modifier, fail
                             }
                             Spacer(Modifier.height(5.dp))
                             visible.forEachIndexed { i, c -> key(c.id) { ChangeRow(c, state, PiCardGroupPosition.of(i, visible.size), failed) } }
-                            if (more && !folded) PiTextAction(tr("再显示 ${rows.size - limit} 项", "Show ${rows.size - limit} more"), { state.expanded += name }, Modifier.heightIn(min = 48.dp), leadingIcon = PiIcons.ChevronDown)
+                            if (more && !folded) PiTextAction(tr("再显示 ${rows.size - limit} 项", "Show ${rows.size - limit} more"), { state.expanded += name }, Modifier.heightIn(min = PiSpacing.tapTarget), leadingIcon = PiIcons.ChevronDown)
                             for ((project, parts) in picked) {
                                 val ids = StudioBuilds.ready.map { it.id }.filter { id -> parts.any { it.id == id } }.distinct()
                                 val n = ids.size
                                 val ahead = StudioBuilds.line.count { it.project == project }
-                                Text(tr("$project：包括 main 上的所有内容，前面有 $ahead 个构建", "$project · All of main included · $ahead ahead"), Modifier.padding(vertical = 8.dp), style = PiType.caption, color = PiTheme.palette.muted)
+                                Text(tr("$project：包括 main 上的所有内容，前面有 $ahead 个构建", "$project · All of main included · $ahead ahead"), Modifier.padding(vertical = PiSpacing.inline), style = PiType.caption, color = PiTheme.palette.muted)
                                 PiPrimaryButton(if (n == 1) tr("构建这一项", "Build this one") else tr("构建这 $n 项", "Build these $n"), { StudioBuilds.send(ids, failed) }, Modifier.testTag(BuildTags.SEND), enabled = !state.stale && ids.none { it in StudioBuilds.sending })
                             }
                             if (expanded && name == "review") rows.groupBy { it.project }.forEach { (project, list) ->
@@ -183,7 +185,7 @@ internal fun ChangeLine(state: ChangesState, inset: Dp, modifier: Modifier, fail
                     }
                 }
             }
-            if (page.total > page.items.size) item { PiTextAction(tr("加载更多", "Load more"), { state.pages++ }, Modifier.heightIn(min = 48.dp)) }
+            if (page.total > page.items.size) item { PiTextAction(tr("加载更多", "Load more"), { state.pages++ }, Modifier.heightIn(min = PiSpacing.tapTarget)) }
             if (filter.scope == "open" && filter.query.isBlank()) items(StudioBuilds.projects.filter { filter.project.isBlank() || it.project == filter.project }) { p ->
                 Message(p.project + " · " + tr("上次构建 ${p.last}", "Last build ${p.last}") + " · " + relativeTime(p.at))
             }
@@ -211,15 +213,15 @@ private fun ChangeRow(c: Change, state: ChangesState, position: PiCardGroupPosit
     }
     Row(Modifier.fillMaxWidth().slimGroupSegment(position, if (state.selected == c.id) colors.activeContainer else colors.container, colors.border, colors.divider), verticalAlignment = Alignment.CenterVertically) {
         if (ready != null) PiTick(ready.id in StudioBuilds.ticked, c.title, { StudioBuilds.tick(ready.id) }, Modifier.testTag(BuildTags.TICK), enabled = !state.unavailable(c) && ready.id !in StudioBuilds.sending)
-        Column(Modifier.weight(1f).testTag("change-${c.id}").piClickable { state.document = null; state.selected = c.id }.heightIn(min = 52.dp).padding(start = if (ready == null) 13.dp else 0.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f).testTag("change-${c.id}").piClickable { state.document = null; state.selected = c.id }.heightIn(min = 52.dp).padding(start = if (ready == null) 13.dp else 0.dp, end = PiSpacing.cardPadding, top = PiSpacing.inner, bottom = PiSpacing.inner)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
                 Text(c.title, Modifier.weight(1f), style = PiType.body.copy(fontWeight = FontWeight.SemiBold), color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (c.at > 0) Text(relativeTime(c.at), style = PiType.caption, color = palette.muted)
             }
             Text(listOfNotNull(c.project, caption).joinToString(" · "), style = PiType.caption, color = palette.muted)
             if (build != null && build.lacks.isEmpty() && (c.order ?: 0) > 0) Text(tr("已包含前面的构建", "Contains the build ahead"), style = PiType.caption, color = palette.muted)
             if (build != null && build.chat == null) Text(tr("在会话外启动", "Started outside a chat"), style = PiType.caption, color = palette.muted)
-            if (c.stage == "work" && c.total > 0) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (c.stage == "work" && c.total > 0) Row(Modifier.padding(top = PiSpacing.gutter), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
                 BenchBar(c.done.toFloat() / c.total, Modifier.weight(1f))
                 Text(tr("${c.done}/${c.total} 项", "${c.done} of ${c.total} tasks"), style = PiType.caption, color = palette.text)
             }

@@ -23,6 +23,7 @@ import app.pi.ui.chat.MessageRole
 import app.pi.ui.components.PiDepth
 import app.pi.ui.components.piSurface
 import app.pi.ui.render.PiMarkdownText
+import app.pi.ui.screens.StartHandover
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.PiSpacing
@@ -130,7 +131,7 @@ fun UserMessageBlock(
                 color = Color.Transparent,
                 contentColor = contentColorFor(palette.userMessageBg),
                 shape = PiShapes.bubbleOwner,
-                modifier = Modifier.piSurface(
+                modifier = (if (StartHandover.running && item.key.startsWith("fresh:")) with(StartHandover) { Modifier.outOfTheBar() } else Modifier).piSurface(
                     depth = PiDepth.Flat,
                     shape = PiShapes.bubbleOwner,
                     containerColor = palette.userMessageBg,

@@ -387,7 +387,6 @@ internal fun PiComposerField(
     leading: (@Composable () -> Unit)? = null,
     button: @Composable () -> Unit,
 ) {
-    val style = composerTextStyleOf(PiTheme.text.prose).copy(color = MaterialTheme.colorScheme.onSurface)
     var lines by remember { mutableIntStateOf(1) }
     Row(
         Modifier.fillMaxWidth().padding(start = if (leading == null) 16.dp else PiSpacing.composerChipSendGap, end = PiSpacing.composerChipSendGap, top = 7.dp, bottom = 7.dp),
@@ -395,24 +394,75 @@ internal fun PiComposerField(
         horizontalArrangement = Arrangement.spacedBy(PiSpacing.composerChipSendGap),
     ) {
         leading?.invoke()
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            enabled = enabled,
-            modifier = modifier.weight(1f).onFocusChanged { onFocus(it.isFocused) },
-            textStyle = style,
-            maxLines = maxLines,
-            cursorBrush = SolidColor(PiTheme.palette.accent),
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
-            onTextLayout = { lines = it.lineCount },
-            decorationBox = { inner ->
-                Box(Modifier.heightIn(min = PiSpacing.composerSendSize).padding(vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty()) Text(hint, style = style, color = composerHintColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    inner()
-                }
-            },
-        )
+        PiComposerText(value, onValueChange, hint, modifier.weight(1f), maxLines, onFocus, enabled, keyboardOptions, keyboardActions, onLines = { lines = it })
         button()
+    }
+}
+
+/** Only the text of a message box and its hint, for a box that places its own controls. */
+@Composable
+internal fun PiComposerText(
+    value: String,
+    onValueChange: (String) -> Unit,
+    hint: String,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 7,
+    onFocus: (Boolean) -> Unit = {},
+    enabled: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    onLines: (Int) -> Unit = {},
+) {
+    val style = composerTextStyleOf(PiTheme.text.prose).copy(color = MaterialTheme.colorScheme.onSurface)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        enabled = enabled,
+        modifier = modifier.onFocusChanged { onFocus(it.isFocused) },
+        textStyle = style,
+        maxLines = maxLines,
+        cursorBrush = SolidColor(PiTheme.palette.accent),
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        onTextLayout = { onLines(it.lineCount) },
+        decorationBox = { inner ->
+            Box(Modifier.heightIn(min = PiSpacing.composerSendSize).padding(vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) Text(hint, style = style, color = composerHintColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                inner()
+            }
+        },
+    )
+}
+
+/** The paperclip of a message box. */
+@Composable
+internal fun PiComposerAttachButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) = Box(
+    modifier.size(PiSpacing.composerSendSize).clip(CircleShape).piClickable(role = Role.Button, haptic = PiHaptic.Tick, pressedScale = PiMotion.pressScale, onClick = onClick)
+        .semantics { contentDescription = label },
+    contentAlignment = Alignment.Center,
+) { PiIcon(PiIcons.Attach, size = PiIconSize.Tile, tint = PiTheme.palette.muted) }
+
+/**
+ * A word in a sentence that can be changed by tapping it. [ring] closes it up, from 0 to 1, into a thin ring as wide as
+ * the caller makes it (openspec start-bar D3).
+ */
+@Composable
+internal fun PiQuietPill(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, ring: () -> Float = { 0f }, onClick: () -> Unit) {
+    val palette = PiTheme.palette
+    val ground = if (PiTheme.isDark) Color.White else Color.Black
+    val line = palette.muted
+    Row(
+        modifier.heightIn(min = if (ring() > 0f) 0.dp else 28.dp).clip(CircleShape).drawBehind {
+            val r = ring()
+            drawRect(ground, alpha = 0.07f * (1f - r))
+            val pen = 1.8.dp.toPx()
+            if (r > 0f) drawRoundRect(line, Offset(pen / 2, pen / 2), Size(size.width - pen, size.height - pen), CornerRadius(size.height / 2), Stroke(pen), alpha = 0.32f * r)
+        }.then(if (enabled) Modifier.piClickable(role = Role.Button, haptic = PiHaptic.Tick, pressedScale = PiMotion.pressScale, onClick = onClick) else Modifier)
+            .graphicsLayer { alpha = (1f - ring() * 2f).coerceIn(0f, 1f) }
+            .padding(start = 11.dp, end = if (enabled) 8.dp else 11.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(text, Modifier.weight(1f, fill = false), style = PiType.chipLabel, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (enabled) PiIcon(PiIcons.ChevronDown, size = PiIconSize.Inline, tint = palette.muted)
     }
 }

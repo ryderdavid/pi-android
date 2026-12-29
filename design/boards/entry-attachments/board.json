@@ -1,0 +1,82 @@
+{
+ "version": 1,
+ "title": "Attachments in the start field",
+ "brief": "The owner starts a coding chat from the field at the bottom of the Coding tab. While he is writing in it he must be able to attach a photo or a file. At rest the field stays as it is. His feedback: once opened it is the normal composer, aside from the project picker. Then: the phrase continues 'in <project>', tappable at rest, and slides to the top right when opened. Opened it has only model and effort, rich chat, project and attachments. Show how it becomes the chat's composer after Send. Then: the project pill does not fly to the title; it morphs into the context ring in the same corner.",
+ "fidelity": "recreation",
+ "basis": [
+  "app/src/main/kotlin/app/pi/ui/screens/SessionsEntry.kt",
+  "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt",
+  "app/src/main/kotlin/app/pi/studio/agent/AgentAttachments.kt",
+  "app/src/main/kotlin/app/pi/ui/screens/ChatAttachments.kt",
+  "design/boards/tabs-built/assets/crew-tabs-9-entry.png",
+  "app/src/main/kotlin/app/pi/ui/screens/ChatComposer.kt"
+ ],
+ "directions": [
+  {
+   "id": "a",
+   "name": "One bar, three stages",
+   "idea": "The start line grows into a small composer, and Send turns that same bar into the chat's composer."
+  }
+ ],
+ "screens": [
+  {
+   "id": "rest",
+   "title": "1. At rest (tap through from here)",
+   "device": {
+    "width": 445,
+    "height": 1038
+   }
+  },
+  {
+   "id": "menu",
+   "title": "2. Project tapped",
+   "device": {
+    "width": 445,
+    "height": 1038
+   }
+  },
+  {
+   "id": "opened",
+   "title": "3. Opened",
+   "device": {
+    "width": 445,
+    "height": 1038
+   }
+  },
+  {
+   "id": "typed",
+   "title": "4. Written, with a photo",
+   "device": {
+    "width": 445,
+    "height": 1038
+   }
+  },
+  {
+   "id": "mid",
+   "title": "5. Halfway after Send",
+   "device": {
+    "width": 445,
+    "height": 1038
+   }
+  },
+  {
+   "id": "sent",
+   "title": "6. In the chat",
+   "device": {
+    "width": 445,
+    "height": 1038
+   }
+  }
+ ],
+ "tweaks": [
+  {
+   "id": "speed",
+   "label": "Movement time",
+   "var": "--t",
+   "min": 150,
+   "max": 1500,
+   "step": 50,
+   "unit": "ms"
+  }
+ ]
+}

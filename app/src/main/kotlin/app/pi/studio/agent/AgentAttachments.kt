@@ -57,6 +57,7 @@ import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiType
+import app.pi.ui.components.PiComposerAttachButton
 import app.pi.ui.components.piClickable
 import app.pi.ui.screens.AttachmentBudget
 import app.pi.ui.screens.AttachmentPickerSheet
@@ -141,11 +142,7 @@ internal suspend fun attach(context: Context, uri: Uri) {
 }
 
 @Composable
-internal fun AgentAttachButton(onClick: () -> Unit) = Box(
-    Modifier.size(PiSpacing.composerSendSize).clip(CircleShape).piClickable(role = Role.Button, haptic = PiHaptic.Tick, pressedScale = PiMotion.pressScale, onClick = onClick)
-        .semantics { contentDescription = tr("添加图片或文件", "Attach image or file") }.testTag("agent-attach"),
-    contentAlignment = Alignment.Center,
-) { PiIcon(PiIcons.Attach, size = PiIconSize.Tile, tint = PiTheme.palette.muted) }
+internal fun AgentAttachButton(onClick: () -> Unit) = PiComposerAttachButton(tr("添加图片或文件", "Attach image or file"), onClick, Modifier.testTag("agent-attach"))
 
 /** What goes with the next message. */
 @Composable
