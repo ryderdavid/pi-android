@@ -10,4 +10,4 @@
 - [x] 2.3 Unit tests, guards, and a look at each screen on the emulator beside the drawings
 
 ## 3. Release
-- [ ] 3.1 After the owner's yes: build, rollout, sign-off
+- [x] 3.1 After the owner's yes: build, rollout. The sign-off is open.
