@@ -833,7 +833,7 @@ fun SessionsScreen(
                                     if (codingRows.isNotEmpty()) {
                                         item(key = "coding-card", contentType = "coding_card") {
                                             CodingCard(
-                                                codingRows, Modifier.padding(horizontal = PiSettingsMetrics.pageHorizontal).padding(bottom = 12.dp),
+                                                codingRows, Modifier.padding(horizontal = PiSettingsMetrics.pageHorizontal).padding(bottom = PiSpacing.cardPadding),
                                                 onActions = { row -> allGroups.firstNotNullOfOrNull { g -> g.rows.firstOrNull { sessionRecordKey(it.file.path) == row.chat } }?.let { actions = it } },
                                             )
                                         }
