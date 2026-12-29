@@ -2,6 +2,7 @@ package app.pi.studio.chat
 
 import android.app.Application
 import app.pi.engine.PiEngineSession
+import app.pi.engine.PiEngineHost
 import app.pi.remote.RemoteTailscaleTransport
 import app.pi.studio.SCRATCH_WORKSPACE
 import app.pi.studio.StudioProfile
@@ -105,15 +106,19 @@ private suspend fun PiSessionViewModel.awaitSwitchable(generation: Long): Boolea
     withTimeoutOrNull(30_000L) {
         while (generation == sessionOpenGeneration && (bootInFlight || engineTransition)) kotlinx.coroutines.delay(20)
     }
-    return generation == sessionOpenGeneration
+    return generation == sessionOpenGeneration && !bootInFlight && !engineTransition
 }
 
 /**
  * Opens a brand-new conversation in [workspaceId] in a fresh Mac daemon process, leaving the
  * currently attached process running its turn uninterrupted.
  */
-internal fun PiSessionViewModel.openFreshStudioSession(workspaceId: String, draft: String? = null) {
-    val fresh = beginFreshChat(workspaceId) ?: return
+internal fun PiSessionViewModel.openFreshStudioSession(
+    workspaceId: String,
+    draft: String? = null,
+    shown: Long? = null,
+) {
+    val fresh = shown ?: beginFreshChat(workspaceId) ?: return
     val generation = ++sessionOpenGeneration
     val couldNotOpen = app.pi.i18n.tr("无法新建会话。", "Couldn't start a new session.")
     viewModelScope.launch {
@@ -126,12 +131,16 @@ internal fun PiSessionViewModel.openFreshStudioSession(workspaceId: String, draf
             }
             if (!awaitSwitchable(generation)) return@launch
             if (profile == null || id == null) { fail(couldNotOpen); return@launch }
-            android.util.Log.i("PiStudio", "open fresh conversation (leaving busy process running)")
-            host.freshStudioSession = id
-            withContext(Dispatchers.IO) { StudioSettings(getApplication()).rememberSession(profile, id) }
-            if (!switchStudioAwait(profile) || !awaitFreshAttached(workspaceId)) {
-                if (generation == sessionOpenGeneration) fail(couldNotOpen)
-                return@launch
+            val reservation = PiEngineHost.FreshStudio(profile.endpoint, workspaceId, id)
+            host.freshStudioSession = reservation
+            try {
+                if (!switchStudioAwait(profile) || !awaitFreshAttached(workspaceId) ||
+                    studioTransport()?.sessionId != id) {
+                    if (generation == sessionOpenGeneration) fail(couldNotOpen)
+                    return@launch
+                }
+            } finally {
+                if (host.freshStudioSession === reservation) host.freshStudioSession = null
             }
             if (generation != sessionOpenGeneration) return@launch
             opened = true
@@ -140,6 +149,16 @@ internal fun PiSessionViewModel.openFreshStudioSession(workspaceId: String, draf
             endFreshChat(fresh, opened)
         }
     }
+}
+
+/** Change only the destination of an empty draft. Never transfer a submitted message. */
+internal fun PiSessionViewModel.chooseDraftProject(workspace: String) {
+    val opening = state.value.fresh
+    if (opening != null) {
+        if (opening.existing != null || opening.sent.isNotEmpty() || opening.workspaceId == workspace) return
+        endFreshChat(opening.id, opened = false)
+    } else if (studioTransport()?.workspace == workspace) return
+    openFreshStudioSession(workspace)
 }
 
 /** [awaitAttached] that gives up as soon as the boot fails, so its error page is not hidden. */

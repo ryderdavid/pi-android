@@ -812,17 +812,14 @@ class PiEngineHost(private val appContext: Context) {
         all.forEach { runCatching { it.close() } }
     }
 
-    /** Opens the daemon session for [profile] and brings its engine to the handshake. Closes it on failure. */
-    /**
-     * The computer process just started for a new chat. It opens an empty session; any other continues
-     * its folder's latest one, which here would be the conversation being left, still running and
-     * writing to its file in another process.
-     */
-    @Volatile internal var freshStudioSession: String? = null
+    /** A preload may update the remembered id. A fresh foreground boot must ignore it. */
+    internal data class FreshStudio(val endpoint: String, val workspace: String, val id: String)
+    @Volatile internal var freshStudioSession: FreshStudio? = null
 
     private suspend fun connectStudio(
         profile: app.pi.studio.StudioProfile,
         settings: app.pi.studio.StudioSettings,
+        freshId: String? = null,
         mark: (String) -> Unit = {},
     ): PiEngineSession {
         var pending: PiEngineSession? = null
@@ -830,14 +827,15 @@ class PiEngineHost(private val appContext: Context) {
             val api = profile.api()
             api.health()
             mark("health")
-            val previous = settings.sessionId(profile)
+            val previous = freshId ?: settings.sessionId(profile)
             val opened = try {
                 api.open(profile.workspace, previous)
             } catch (e: app.pi.remote.StudioHttpException) {
-                if (previous == null || e.status != 404) throw e
+                if (freshId != null || previous == null || e.status != 404) throw e
                 api.open(profile.workspace)
             }
             val id = opened.id
+            check(freshId == null || freshId == id) { "Unexpected Studio session" }
             mark("session")
             val transport = app.pi.remote.RemoteTailscaleTransport(api, profile.workspace, id)
             val engine = PiEngineSession(transport, scope)
@@ -854,7 +852,7 @@ class PiEngineHost(private val appContext: Context) {
                 } == app.pi.remote.Link.LIVE)
             }
             mark("live")
-            engine.startHost(app.pi.host.OpenArgs(continueRecent = id != freshStudioSession, empty = id == freshStudioSession))
+            engine.startHost(app.pi.host.OpenArgs(continueRecent = freshId == null, empty = freshId != null))
             mark("startHost")
             engine.awaitHandshake(30_000L).getOrThrow()
             mark("handshake")
@@ -895,6 +893,7 @@ class PiEngineHost(private val appContext: Context) {
 
     private suspend fun bootStudio(settings: app.pi.studio.StudioSettings): Boot {
         lastBootReusedConnection = false
+        val fresh = freshStudioSession
         // A preload of this very session may be under way: wait for it, so two connections never
         // race for one daemon session (the daemon drops the older socket).
         runCatching { settings.load() }.getOrNull()?.let { profile ->
@@ -907,7 +906,7 @@ class PiEngineHost(private val appContext: Context) {
             if (kept != null) {
                 // Only the session the phone is going to: a project can have several live conversations.
                 val wanted = settings.sessionId(profile)
-                val ok = (kept.process as? app.pi.remote.RemoteTailscaleTransport)?.sessionId == wanted && usable(kept) && runCatching {
+                val ok = fresh == null && (kept.process as? app.pi.remote.RemoteTailscaleTransport)?.sessionId == wanted && usable(kept) && runCatching {
                     (kept.process as app.pi.remote.RemoteTailscaleTransport).refresh()
                 }.isSuccess && usable(kept)
                 if (ok) {
@@ -924,7 +923,8 @@ class PiEngineHost(private val appContext: Context) {
         fun mark(step: String) = android.util.Log.i("PiStudio", "boot " + step + " +" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms")
         return try {
             val profile = requireNotNull(settings.load())
-            val engine = connectStudio(profile, settings, ::mark)
+            check(fresh == null || (fresh.endpoint == profile.endpoint && fresh.workspace == profile.workspace))
+            val engine = connectStudio(profile, settings, fresh?.id, ::mark)
             activeStudioKey = studioKey(profile)
             publish(engine)
             Boot.Ready(engine)

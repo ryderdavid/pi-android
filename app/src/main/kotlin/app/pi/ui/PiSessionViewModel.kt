@@ -222,6 +222,7 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
     data class UiState(
         /** A new chat already on screen while its session opens; see [withFreshChat]. */
         val fresh: FreshChat? = null,
+        val focusDraft: Boolean = false,
         val boot: Boot = Boot.Idle,
         val engine: PiEngineSession.EngineState? = null,
         val transcript: List<TranscriptItem> = emptyList(),
@@ -1687,6 +1688,10 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
     fun requestNav(request: NavRequest) {
         val seq = navOverlayRepo.issueNavSeq()
         _state.update { s -> s.copy(navRequest = request, navSeq = seq) }
+    }
+
+    internal fun draftFocusTaken() {
+        _state.update { it.copy(focusDraft = false) }
     }
 
     fun claimNav(seq: Long): Boolean {

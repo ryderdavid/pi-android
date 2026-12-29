@@ -43,9 +43,9 @@ fun StudioTarget(compact: Boolean = false) {
     if (visible) StudioTargetDialog(onDismiss = { visible = false })
 }
 
-/** Pairing and folder choice. [chooseFolder] opens straight on the folder list with the saved pairing. */
+/** Pairing and target settings. New chats choose their destination in DraftProjectSheet. */
 @Composable
-internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = false) {
+internal fun StudioTargetDialog(onDismiss: () -> Unit) {
     val context=LocalContext.current
     val activity=remember(context) {
         generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
@@ -166,12 +166,11 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
             withContext(Dispatchers.IO) {
                 runCatching { profile.api().control("chat").getValue("folder").let { (it as kotlinx.serialization.json.JsonPrimitive).content } }
             }.getOrNull()?.let { savedChatFolder = it; chatFolder = it }
-            if (!chooseFolder) withContext(Dispatchers.IO) {
+            withContext(Dispatchers.IO) {
                 runCatching { profile.api().control("code").getValue("folder").jsonPrimitive.content }
             }.getOrNull()?.let { savedCode = it; code = it }
         }
         busy=false
-        if (chooseFolder && stored != null) connect(false)
     }
 
     val canConnect = !busy && token().isNotBlank() && origin.isNotBlank()
@@ -343,7 +342,7 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit, chooseFolder: Boolean = f
         }
         PiDialogActions {
             if (active) PiDialogAction(tr("切换到本机","Use local device"), { switch(null) }, false, enabled = !busy)
-            if (folders != null && !chooseFolder) PiDialogAction(tr("返回","Back"), { options = null; pickingDefault = false }, true, enabled = !busy)
+            if (folders != null) PiDialogAction(tr("返回","Back"), { options = null; pickingDefault = false }, true, enabled = !busy)
             else PiDialogAction(tr("取消","Cancel"), onDismiss, false, enabled = !busy)
         }
     }

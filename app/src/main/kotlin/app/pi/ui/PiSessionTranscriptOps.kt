@@ -473,6 +473,7 @@ internal suspend fun PiSessionViewModel.replayHistory(
         syncTranscript(engine, engine.publication.value)
         return
     }
+    val resetAtRequest = _state.value.transcriptResetSeq
     val page = try {
         engine.api.getBranchPage(
             beforeId = null,
@@ -488,6 +489,8 @@ internal suspend fun PiSessionViewModel.replayHistory(
         fail(tr("引擎没能返回这个会话的内容，可以重新打开这个会话再试一次。", "Engine did not return session contents. Reopen the session and try again."))
         return
     }
+    // A late attach-time page for the previous chat must not repaint an in-place reset.
+    if (session !== engine || _state.value.transcriptResetSeq != resetAtRequest) return
     engine.seedHistory(page.entries, attaching, page.runningTools)
     if (session !== engine) return
     _state.update { s ->

@@ -103,8 +103,14 @@ internal fun PiSessionViewModel.beginFreshChat(workspaceId: String?): Long? {
     val id = android.os.SystemClock.elapsedRealtimeNanos()
     val idea = now.ext.ideaMode?.let { workspaceId == SCRATCH_WORKSPACE }
     _state.update { it.copy(fresh = FreshChat(id, workspaceId, now.meta, idea)) }
+    requestDraftFocus()
     requestNav(NavRequest.Chat)
     return id
+}
+
+/** A one-shot request, including when the drawer still covers the composer. */
+internal fun PiSessionViewModel.requestDraftFocus() {
+    _state.update { it.copy(focusDraft = true) }
 }
 
 /**
