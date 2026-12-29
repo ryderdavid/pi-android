@@ -6,4 +6,4 @@
 
 ## 2. Rollout
 
-- [ ] 2.1 After the owner's yes: packages, daemon, app. Then sign-off.
+- [x] 2.1 After the owner's yes: packages, daemon, app. Then sign-off.
