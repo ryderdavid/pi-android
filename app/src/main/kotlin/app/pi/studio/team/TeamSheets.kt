@@ -42,7 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
-import app.pi.studio.agent.AgentTabHeader
+import app.pi.studio.agent.PlaceHeader
 import app.pi.studio.agent.CrewThread
 import app.pi.studio.agent.CrewThreadRow
 import app.pi.studio.agent.Figure
@@ -197,10 +197,10 @@ internal fun NewMember(onClose: () -> Unit, onAdded: (String) -> Unit) = Column(
     var busy by remember { mutableStateOf(false) }
     LaunchedEffect(proposal) { written = proposal?.written }
     val focus = LocalFocusManager.current
-    AgentTabHeader(tr("新成员", "Someone new"), if (written == null) tr("其余由 $him 来写", "$him writes the rest") else tr("请先读一遍", "Read it before it counts"), {
+    PlaceHeader(tr("新成员", "Someone new"), if (written == null) tr("其余由 $him 来写", "$him writes the rest") else tr("请先读一遍", "Read it before it counts"), {
         // From what was written back to what was asked for.
         if (written != null) TeamStore.dropProposal() else onClose()
-    }, back = true)
+    })
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)).padding(horizontal = PiSpacing.pageHorizontal).padding(bottom = PiSpacing.unit), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val w = written
         if (looks.isNotEmpty() && w == null) Row(Modifier.fillMaxWidth().selectableGroup()) {

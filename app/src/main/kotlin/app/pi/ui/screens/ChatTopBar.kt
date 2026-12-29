@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,6 +72,8 @@ import app.pi.ui.components.piPressScale
 import app.pi.ui.components.piInteractiveSurface
 import app.pi.ui.components.piSurface
 import app.pi.ui.theme.PiMotion
+import app.pi.ui.navigation.ChatListPlace
+import app.pi.ui.navigation.LocalChatListPlace
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 
@@ -158,12 +161,16 @@ internal fun ChatTopBar(
             ) {
                 val view = LocalView.current
                 val waiting = app.pi.studio.attention.StudioAttention.shown
+                // As a page the list is a step back; beside the chat there is no way to it.
+                val list = LocalChatListPlace.current
                 Row(
                     modifier = Modifier
                         .heightIn(min = 42.dp)
+                        .testTag("chat-title")
                         .clickable(
                             interactionSource = sessionInteraction,
                             indication = LocalIndication.current,
+                            enabled = list != ChatListPlace.Beside,
                             role = Role.Button,
                             onClickLabel = if (waiting.isEmpty()) tr("打开会话列表", "Open sessions")
                                 else tr("打开会话列表，${waiting.size} 个会话需要关注", "Open sessions, ${waiting.size} need attention"),
@@ -176,8 +183,12 @@ internal fun ChatTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    PiSidebarBarsGlyph(color = palette.dim)
-                    AttentionCount(waiting)
+                    when (list) {
+                        ChatListPlace.Panel -> PiSidebarBarsGlyph(color = palette.dim)
+                        ChatListPlace.Page -> PiIcon(PiIcons.ArrowBack, size = PiIconSize.Control, tint = palette.dim)
+                        ChatListPlace.Beside -> Unit
+                    }
+                    if (list != ChatListPlace.Beside) AttentionCount(waiting)
                     Column(
                         modifier = Modifier.weight(1f, fill = false),
                         verticalArrangement = Arrangement.spacedBy(1.5.dp, Alignment.CenterVertically),

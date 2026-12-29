@@ -94,8 +94,8 @@ class AgentLiveTest {
         scenario.onActivity { androidx.core.view.WindowCompat.getInsetsController(it.window, it.window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime()) }
         Thread.sleep(500); compose.waitForIdle()
     }
-    private fun sessions() { scenario.onActivity { vm.requestNav(NavRequest.SessionList) }; until("agent in Sessions") { there("agent-session") } }
-    private fun open() { sessions(); compose.onNodeWithTag("agent-session").performClick(); until("agent chat") { there("agent-screen") && AgentStore.view?.link == "live" } }
+    private fun sessions() { scenario.onActivity { vm.requestNav(NavRequest.SessionList) }; until("Sessions") { there("sessions-new") } }
+    private fun open() { compose.onNodeWithTag("tab:agents").performClick(); until("agent chat") { there("agent-screen") && AgentStore.view?.link == "live" } }
     private fun notices() = target.getSystemService(NotificationManager::class.java).activeNotifications.filter { it.tag?.startsWith("chat:agent:") == true }
 
     @Before fun start() {
@@ -114,10 +114,9 @@ class AgentLiveTest {
         lab("greet")
         until("one notification") { notices().size == 1 }
         sessions()
-        compose.onNodeWithTag("agent-session").assertTextContains("Test Agent")
-        assertTrue(says("A seat opened up"))
+        until("his tab says so") { there("tab-dot:agents") }
         shot("agent-sessions")
-        compose.onNodeWithTag("agent-session").performClick()
+        compose.onNodeWithTag("tab:agents").performClick()
         until("message") { there("agent-screen") && says("A seat opened up") }
         until("read here") { notices().isEmpty() && AgentStore.summary?.attention == null }
         assertFalse("read in Rakazo", lab("state").getBoolean("unread"))
@@ -456,45 +455,9 @@ class AgentLiveTest {
         lab("finish"); hideKeyboard()
     }
 
-    private fun screen() = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
-
-    /** openspec agent-pill-becomes-composer. A finger holds the drawer part way, so that the way can be looked at. */
-    @Test fun thePillAndTheMessageBoxAreOneThing() {
-        lab("greet"); sessions(); until("his words") { says("A seat opened up") }
-        val pill = compose.onNodeWithTag("agent-session").fetchSemanticsNode().boundsInRoot
-        shot("morph-0-pill")
-        compose.onNodeWithTag("agent-session").performClick()
-        until("his chat") { there("agent-screen") && !there("agent-session") && app.pi.studio.agent.AgentMorph.box != null }
-        compose.waitForIdle()
-        val box = app.pi.studio.agent.AgentMorph.box!!
-        for ((a, b) in listOf(pill.left to box.left, pill.top to box.top, pill.right to box.right, pill.bottom to box.bottom)) assertEquals("$pill is $box", a, b, 1.5f)
-        until("read") { AgentStore.summary?.unread == false }
-        repeat(5) { compose.waitForIdle(); Thread.sleep(150) }
-        val rest = screen(); shot("morph-4-chat")
-
-        val chat = compose.onNodeWithTag("agent-screen")
-        chat.performTouchInput { down(Offset(width * 0.2f, height * 0.35f)); moveBy(Offset(viewConfiguration.touchSlop + 3f, 0f)) }
-        until("the way has begun") { app.pi.studio.agent.AgentMorph.running }
-        repeat(3) { compose.waitForIdle(); Thread.sleep(150) }
-        // The first step away from the message box looks like the message box.
-        val near = screen(); var worst = 0
-        for (y in box.top.toInt() + 2 until box.bottom.toInt() - 2 step 3) for (x in box.left.toInt() + 40 until box.right.toInt() - 4 step 5) {
-            val a = rest.getPixel(x, y); val b = near.getPixel(x, y)
-            worst = maxOf(worst, kotlin.math.abs((a shr 16 and 255) - (b shr 16 and 255)), kotlin.math.abs((a shr 8 and 255) - (b shr 8 and 255)), kotlin.math.abs((a and 255) - (b and 255)))
-        }
-        assertTrue("nothing jumps: $worst", worst <= 24)
-        chat.performTouchInput { moveBy(Offset(width * 0.28f, 0f)) }; shot("morph-3-late")
-        chat.performTouchInput { moveBy(Offset(width * 0.40f, 0f)) }; shot("morph-1-early")
-        chat.performTouchInput { moveBy(Offset(-width * 0.66f, 0f)); up() }
-        until("back in his chat") { !app.pi.studio.agent.AgentMorph.running && !there("agent-session") }
-        assertTrue(there("agent-input"))
-    }
-
     /** openspec sessions-controls-on-top. */
-    @Test fun heHasTheBottomToHimselfAndSearchIsOnTop() {
+    @Test fun searchIsOnTop() {
         lab("greet"); sessions()
-        until("his words") { says("A seat opened up") }; shot("quiet-new")
-        lab("ask"); until("asks") { AgentStore.summary?.attention?.kind == "question" }; shot("quiet-asks")
         compose.onNodeWithTag("sessions-view").performClick()
         until("the menu") { there("sessions-view-menu") }; shot("quiet-view")
         compose.onNodeWithText("Named only").performClick(); back()
@@ -502,30 +465,14 @@ class AgentLiveTest {
         compose.onNodeWithText("Named only").performClick(); until("no chip") { !there("sessions-filters") }
 
         compose.onNodeWithTag("sessions-search-open").performClick()
-        until("the field") { there("sessions-search") && !there("agent-session") }
+        until("the field") { there("sessions-search") }
         val field = compose.onNode(androidx.compose.ui.test.hasSetTextAction() and androidx.compose.ui.test.hasAnyAncestor(hasTestTag("sessions-search")), useUnmergedTree = true)
         until("ready to type") { field.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true }
         field.performTextInput("share")
         until("hits") { there("sessions-filters") && there("slim-row-title") }; shot("quiet-search")
         hideKeyboard(); back()
-        until("back closes the search, not the drawer") { !there("sessions-search") && there("agent-session") && there("sessions-new") }
+        until("back closes the search, not the drawer") { !there("sessions-search") && there("sessions-new") }
 
-        lab("reset"); lab("work"); until("what he does") { AgentStore.summary?.mood == "working" && says("Checking") }; shot("quiet-working")
-        lab("finish"); lab("down"); until("trouble") { AgentStore.summary?.link == "unreachable" && says("Can’t reach Rakazo") }; shot("quiet-offline")
-    }
-
-    /** openspec agent-beside-search, D4: the same swipe as in every other chat. */
-    @Test fun aSwipeInHisChatPullsSessionsIn() {
-        lab("greet"); open(); until("message") { says("A seat opened up") }
-        assertFalse(there("sessions-view"))
-        compose.onNodeWithTag("agent-screen").performTouchInput { swipe(Offset(width * 0.3f, centerY), Offset(width * 0.9f, centerY), 250) }
-        until("Sessions") { there("sessions-view") }
-        shot("agent-swiped")
-        compose.onNodeWithTag("agent-session").performClick()
-        until("his chat again") { !there("sessions-view") && there("agent-screen") }
-        compose.onNodeWithTag("agent-screen").performTouchInput { swipe(Offset(centerX, height * 0.4f), Offset(centerX, height * 0.7f), 250) }
-        compose.waitForIdle()
-        assertFalse("reading does not open it", there("sessions-view"))
     }
 
     /** openspec sessions-drawer-pinned-card, on the lab's own chats. */

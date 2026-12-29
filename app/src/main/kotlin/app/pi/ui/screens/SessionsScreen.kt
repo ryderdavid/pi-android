@@ -1,10 +1,9 @@
 package app.pi.ui.screens
 
 import app.pi.studio.attention.AttentionKind
-import app.pi.studio.agent.AgentPillRow
-import app.pi.studio.agent.agentPillSpace
 import app.pi.ui.components.PiDockScrim
-import app.pi.studio.agent.AgentStore
+import app.pi.ui.navigation.ChatListPlace
+import app.pi.ui.navigation.LocalChatListPlace
 import app.pi.studio.attention.AttentionRules
 import app.pi.studio.attention.StudioAttention
 import app.pi.studio.builds.StudioBuilds
@@ -201,10 +200,10 @@ fun SessionsScreen(
     contentPadding: PaddingValues,
     session: PiSessionViewModel,
     onOpenChat: () -> Unit,
-    onOpenAgent: () -> Unit,
     onBack: () -> Unit,
     initialView: SessionsView = SessionsView.List,
 ) {
+    val page = LocalChatListPlace.current != ChatListPlace.Panel
     val list by session.sessionList.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val hostView = LocalView.current
@@ -530,7 +529,8 @@ fun SessionsScreen(
                 },
             )
         } else PiTopBar(
-            onBack = { if (view != SessionsView.Changes || !changes.back()) onBack() },
+            // As a page it can only go back from what is open in it.
+            onBack = if (page && view == SessionsView.List) null else ({ if (view == SessionsView.Tree && page) viewIndex = SessionsView.List.ordinal else if (view != SessionsView.Changes || !changes.back()) { if (page) viewIndex = SessionsView.List.ordinal else onBack() } }),
             scrolled = when (view) { SessionsView.Changes -> changes.scroll.canScrollBackward; SessionsView.List -> listScrolled; SessionsView.Tree -> treeScrolled },
             titleContent = {
                 PiSeg(
@@ -684,10 +684,8 @@ fun SessionsScreen(
                 )
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    // The owner's agent has the bottom to himself, also when there are no sessions yet.
-                    val agent = AgentStore.summary.takeIf { !searchOpen && !WindowInsets.isImeVisible }
                     val bottomInset = contentPadding.calculateBottomPadding()
-                    val underDock = if (agent != null) agentPillSpace(bottomInset) else bottomInset
+                    val underDock = bottomInset
                     if (searching || options.filtered) {
                         val relevance = list.query.sort == SessionSort.Relevance
                         SessionsFilterLine(
@@ -1000,12 +998,6 @@ fun SessionsScreen(
                                     }
                                 }
                             }
-                        }
-                        if (agent != null) {
-                            // The list passes behind his pill, as a conversation passes behind its message box.
-                            val solid = PiSpacing.composerBottomGap + bottomInset
-                            PiDockScrim(fade = underDock - solid, solid = solid, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
-                            AgentPillRow(agent, bottomInset, onOpenAgent, Modifier.align(Alignment.BottomCenter))
                         }
                         archiveUndo?.let { undo ->
                             ArchiveUndoBar(

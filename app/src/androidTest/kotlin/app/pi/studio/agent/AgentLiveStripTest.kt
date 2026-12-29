@@ -82,7 +82,7 @@ class AgentLiveStripTest {
 
     @Test fun itIsSmallUnfoldsWithoutLoadingAgainAndOpensInFull() {
         view(null)
-        rule.setContent { PiTheme(dark = InstrumentationRegistry.getArguments().getString("liveDark") == "yes") { AgentScreen(PaddingValues(), covered = false, onOpenSessions = {}, onLeave = {}) } }
+        rule.setContent { PiTheme(dark = InstrumentationRegistry.getArguments().getString("liveDark") == "yes") { InTabs() } }
         rule.waitForIdle(); Thread.sleep(500)
         assertEquals("nothing is loaded for an agent who does not drive", 0, count("agent-live") + calls.size)
         fun height() = rule.onNodeWithTag("agent-live").getBoundsInRoot().let { (it.bottom - it.top).value }

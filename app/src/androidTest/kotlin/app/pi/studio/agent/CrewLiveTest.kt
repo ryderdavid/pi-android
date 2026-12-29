@@ -28,6 +28,8 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import app.pi.ui.navigation.AppTab
+import app.pi.ui.navigation.AppTabs
 
 /**
  * Work handed to a specialist, on the real screens and against a real daemon (openspec assistant-crew):
@@ -49,7 +51,7 @@ class CrewLiveTest {
         assumeTrue(token != null)
         mac = StudioApi.debugLoopback("http://127.0.0.1:4297", token!!)
         instrumentation.runOnMainSync {
-            AgentStore.resetForTest(instrumentation.targetContext); AgentStore.connect(instrumentation.targetContext, mac); AgentStore.enter(chat = true); AgentTabs.tab = AgentTab.Chat
+            AgentStore.resetForTest(instrumentation.targetContext); AgentStore.connect(instrumentation.targetContext, mac); AgentStore.enter(chat = true); AppTabs.place = AppTab.Agents
         }
         until("he is there, with his crew") { AgentStore.view?.link == "live" && AgentStore.crew.members.isNotEmpty() }
         // What an earlier run left open would count as the same work.
@@ -57,7 +59,7 @@ class CrewLiveTest {
         mac.agentClear("assistant")
         until("an empty chat") { AgentStore.view?.link == "live" && AgentStore.history.messages.isEmpty() }
         scenario = ActivityScenario.launch(ComponentActivity::class.java)
-        scenario.onActivity { it.setContent { PiTheme(dark = !light) { AgentScreen(PaddingValues(), covered = false, onOpenSessions = {}, onLeave = {}) } } }
+        scenario.onActivity { it.setContent { PiTheme(dark = !light) { InTabs() } } }
     }
     @After fun close() {
         if (token == null) return
@@ -131,8 +133,8 @@ class CrewLiveTest {
         if (wide) press("His crew") else press(AgentStore.view!!.name, whole = true); Thread.sleep(700)
         if (!wide) shot("7-page")
         if (!wide) press("His crew")
-        // It is his team's tab (openspec assistant-team).
-        until("everybody") { AgentTabs.shown == AgentTab.Team && AgentStore.crew.members.all { m -> see(m.name.substringAfterLast(' ')) != null } }
+        // It leads to his team (openspec app-tabs).
+        until("everybody") { AgentStore.crew.members.all { m -> see(m.name.substringAfterLast(' ')) != null } }
         shot("8-crew")
     }
 

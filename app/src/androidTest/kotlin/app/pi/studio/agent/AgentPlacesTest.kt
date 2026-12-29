@@ -65,61 +65,6 @@ class AgentPlacesTest {
     }
     @After fun clean() { AgentStore.take(buildJsonObject { }); AgentArtwork.trim(); File(dir, "$VERSION.sheet").delete(); File(dir, "$VERSION.json").delete() }
 
-    /** openspec agent-pill-becomes-composer. */
-    @Test fun inThePillHisHeadIsAboveTheEdgeInEveryState() {
-        var agent by mutableStateOf(quiet)
-        var large by mutableStateOf(false)
-        var opened = 0
-        rule.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, if (large) 1.6f else 1f)) {
-                PiTheme(dark = false) {
-                    Column(Modifier.width(380.dp).background(MaterialTheme.colorScheme.background).testTag("page")) {
-                        Box(Modifier.fillMaxWidth().height(80.dp))
-                        AgentPillRow(agent, bottomInset = 24.dp, onOpen = { opened++ })
-                    }
-                }
-            }
-        }
-        rule.waitUntil(5_000) { AgentArtwork.sprite != null }
-        assertEquals("margins are left out", 33..204, AgentArtwork.sprite!!.body)
-        fun said(text: String) = rule.onNodeWithTag("agent-session").assertTextContains(text, substring = true)
-
-        figure("quiet"); said("Your memory is up to date")
-        rule.onNodeWithTag("agent-session").performClick()
-        assertEquals(1, opened)
-        agent = asks; figure("asks"); said("dentist")
-        large = true; figure("large"); large = false
-        agent = quiet.copy(mood = "working"); figure("working"); said("Working")
-
-        // A short interruption is not worth a word.
-        rule.mainClock.autoAdvance = false
-        agent = quiet.copy(link = "unreachable")
-        rule.mainClock.advanceTimeBy(1_000)
-        said("Your memory is up to date")
-        rule.mainClock.advanceTimeBy(2_000)
-        rule.mainClock.autoAdvance = true
-        figure("offline"); said("Can’t reach Rakazo")
-    }
-
-    /** His head is above the pill, his feet are on its lower edge, and he is half way between its edge and his name. */
-    private fun figure(name: String) {
-        rule.waitForIdle()
-        val image = rule.onNodeWithTag("page").captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        File(File(context.filesDir, "agent-dock").apply { mkdirs() }, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        val density = rule.density.density
-        val row = rule.onNodeWithTag("agent-session").getBoundsInRoot()
-        val his = (0 until image.height).filter { y -> image.getPixel((44.5 * density).toInt(), y).let { Color.red(it) > Color.green(it) + 25 && Color.blue(it) > Color.green(it) + 25 } }
-        assertTrue("he is drawn", his.isNotEmpty())
-        assertEquals("head, $name", 8f, row.top.value - his.first() / density, 1.2f)
-        assertEquals("feet, $name", row.bottom.value, (his.last() + 1) / density, 1.2f)
-        if (name == "large") return
-        assertEquals("as tall as the message box", 54f, (row.bottom - row.top).value, 1f)
-        val y = ((row.top + row.bottom).value / 2 * density).toInt()
-        val wide = (0 until image.width).filter { x -> image.getPixel(x, y).let { Color.red(it) > Color.green(it) + 25 && Color.blue(it) > Color.green(it) + 25 } }
-        val gap = wide.first() / density - row.left.value
-        assertEquals("centred, $name", gap, row.left.value + 65f - (wide.last() + 1) / density, 1.5f)
-    }
-
     /** openspec agent-pill-alignment. */
     @Test fun inTheSmallHeaderHeStandsInThePill() {
         var large by mutableStateOf(false)

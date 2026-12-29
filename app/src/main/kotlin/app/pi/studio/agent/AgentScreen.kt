@@ -104,6 +104,13 @@ import app.pi.ui.components.piClickable
 import app.pi.ui.components.piComposerCrown
 import app.pi.ui.components.piFloatingCapsule
 import app.pi.studio.feed.FeedFollowsSheet
+import app.pi.ui.navigation.AppTab
+import app.pi.ui.navigation.AppTabs
+import app.pi.ui.navigation.FillsTheScreen
+import app.pi.ui.navigation.LocalTabBar
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import app.pi.studio.feed.FeedPage
 import app.pi.studio.feed.FeedStore
 import app.pi.studio.team.TeamScreen
@@ -146,48 +153,55 @@ internal fun itemsOf(messages: List<AgentMessage>, stray: List<AgentMessage>, wr
 }
 
 /**
- * The owner's agent: his chat, his team and the feed, each in its tab (openspec assistant-team).
- * [covered]: something else, such as the Sessions drawer, lies over this screen. [opener]: the way from the feed to a coding chat.
+ * Everything but Coding (openspec app-tabs): the assistant's chat, what was made, and the feed, each with its place kept in [holder].
+ * [covered]: something else lies over this screen. [opener]: the way from the feed to a coding chat. [onExit]: back from his chat.
  */
 @Composable
-internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onOpenSessions: () -> Unit, onLeave: () -> Unit, sessionDrawer: SessionDrawerMotion? = null, opener: @Composable () -> (String) -> (() -> Unit)? = { { null } }) {
-    val context = LocalContext.current
+internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onExit: () -> Unit = { }, holder: SaveableStateHolder = rememberSaveableStateHolder(), opener: @Composable () -> (String) -> (() -> Unit)? = { { null } }) {
     DisposableEffect(Unit) { AgentStore.enter(); onDispose { AgentStore.leave() } }
-    // For the dot on its tab.
-    LaunchedEffect(FeedStore.offered) { if (FeedStore.offered) FeedStore.load(context) }
-    val holder = rememberSaveableStateHolder()
-    val tab = AgentTabs.shown
+    val tab = AppTabs.place
     holder.SaveableStateProvider(tab.name) {
-        when (tab) {
-            AgentTab.Chat -> HisChat(contentPadding, covered, onOpenSessions, sessionDrawer)
-            else -> {
-                // Back from what was opened here ends here. His chat does this itself.
-                remember { StudioPlaces.takeReturn() }
-                BackHandler(enabled = !covered) { AgentTabs.tab = AgentTab.Chat }
-                Box(Modifier.fillMaxSize().sessionDrawerSwipe(sessionDrawer, opening = true)) {
-                    if (tab == AgentTab.Team) TeamScreen(covered, onOpenSessions) else FeedTab(onOpenSessions, opener())
-                }
-            }
+        BackHandler(enabled = !covered) { if (tab == AppTab.Agents) onExit() else AppTabs.place = AppTab.Agents }
+        if (tab == AppTab.Agents) Agents(contentPadding, covered) else {
+            // Back from what was opened here ends here. His chat does this itself.
+            remember { StudioPlaces.takeReturn() }
+            if (tab == AppTab.Artifacts) MadeScreen(covered, onShowInChat = { AppTabs.seek = it; AppTabs.place = AppTab.Agents }) else FeedTab(opener())
         }
     }
-    // The Mac says there is no agent any more.
-    val gone = AgentStore.summary == null && AgentStore.view == null
-    LaunchedEffect(gone, AgentStore.heard) { if (gone && AgentStore.heard && AgentStore.artworkSource() != null) { kotlinx.coroutines.delay(4000); onLeave() } }
+}
+
+/** His chat, and his team over it. */
+@Composable
+private fun Agents(contentPadding: PaddingValues, covered: Boolean) {
+    var team by rememberSaveable { mutableStateOf(false) }
+    val offered = AgentStore.crew.team
+    OnTabAgain { team = false }
+    HisChat(contentPadding, covered || team, onTeam = if (offered) ({ team = true }) else null)
+    BackHandler(enabled = team && !covered) { team = false }
+    PageLayer(team && offered) { TeamScreen(covered, onBack = { team = false }) }
+}
+
+/** His tab was tapped while it was open. */
+@Composable
+internal fun OnTabAgain(work: () -> Unit) {
+    val seen = remember { mutableIntStateOf(AppTabs.again) }
+    val latest by rememberUpdatedState(work)
+    LaunchedEffect(AppTabs.again) { if (seen.intValue != AppTabs.again) { seen.intValue = AppTabs.again; latest() } }
 }
 
 @Composable
-private fun FeedTab(onOpenSessions: () -> Unit, open: (String) -> (() -> Unit)?) = AgentTabFrame {
+private fun FeedTab(open: (String) -> (() -> Unit)?) {
     var tuning by remember { mutableStateOf(false) }
     if (tuning) FeedStore.state?.let { FeedFollowsSheet(it) { tuning = false } }
-    Column(Modifier.fillMaxSize()) {
-        AgentTabHeader(tr("信息流", "Feed"), null, onOpenSessions) { RoundButton(PiIcons.Tune, tr("关注的内容", "What it follows")) { tuning = true } }
-        FeedPage(bottomInset = 0.dp, onOpenAgent = { AgentTabs.tab = AgentTab.Chat }, open = open, onScrolled = { }, onTune = { tuning = true })
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        PlaceHeader(tr("信息流", "Feed"), null) { RoundButton(PiIcons.Tune, tr("关注的内容", "What it follows")) { tuning = true } }
+        FeedPage(bottomInset = 0.dp, onOpenAgent = { AppTabs.place = AppTab.Agents }, open = open, onScrolled = { }, onTune = { tuning = true })
     }
 }
 
 /** One ongoing conversation under the character, and his page (openspec add-agent-chat). */
 @Composable
-private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onOpenSessions: () -> Unit, sessionDrawer: SessionDrawerMotion?) {
+private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onTeam: (() -> Unit)?) {
     DisposableEffect(Unit) { AgentStore.enter(chat = true); onDispose { AgentStore.leave(chat = true) } }
     val summary = AgentStore.summary; val view = AgentStore.view; val history = AgentStore.history
     val name = view?.name?.ifBlank { null } ?: summary?.name.orEmpty()
@@ -200,16 +214,11 @@ private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onOpenSessi
     BackHandler(enabled = showPage && !covered) { pageOpen = false }
     // A side conversation of one of his specialists (openspec assistant-crew): over his chat, or beside it where there is room.
     var crewOpen by rememberSaveable { mutableStateOf<String?>(null) }
-    // Everything he made (openspec made-things-gallery D7), in the same place as a side conversation.
-    var madeOpen by rememberSaveable { mutableStateOf(false) }
-    if (!MadeStore.offered && view != null) SideEffect { madeOpen = false }
-    val openCrew: (String) -> Unit = { pageOpen = false; madeOpen = false; crewOpen = it }
-    val openMade: (() -> Unit)? = if (MadeStore.offered) ({ crewOpen = null; madeOpen = !madeOpen }) else null
+    val openCrew: (String) -> Unit = { pageOpen = false; crewOpen = it }
     BackHandler(enabled = crewOpen != null && !covered) { crewOpen = null }
-    BackHandler(enabled = madeOpen && !covered) { madeOpen = false }
-    val openTeam: (() -> Unit)? = if (AgentTab.Team in AgentTabs.offered) ({ pageOpen = false; AgentTabs.tab = AgentTab.Team }) else null
+    val openTeam: (() -> Unit)? = onTeam?.let { open -> { pageOpen = false; open() } }
     /** Something of its own stands where the chat was. */
-    val aside = (crewOpen != null || madeOpen) && !wide
+    val aside = crewOpen != null && !wide
 
     val stray = remember(view, history) { view?.let { AgentRules.stray(it, history.messages) }.orEmpty() }
     val unsent = remember(AgentStore.outbox, history) { AgentRules.unsent(AgentStore.outbox, history.messages) }
@@ -243,15 +252,14 @@ private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onOpenSessi
     }
 
     // Where a thing came up: perhaps further back than what was read.
-    var seek by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(seek, items.size) {
-        val wanted = seek ?: return@LaunchedEffect
+    LaunchedEffect(AppTabs.seek, items.size) {
+        val wanted = AppTabs.seek ?: return@LaunchedEffect
+        follow = false; pageOpen = false; crewOpen = null
         val at = items.indexOfFirst { it.key == wanted }
-        if (at >= 0) { list.scrollToItem(at); seek = null; return@LaunchedEffect }
+        if (at >= 0) { list.scrollToItem(at); AppTabs.seek = null; return@LaunchedEffect }
         for (n in 1..40) { if (AgentStore.history.olderCursor == null) break; AgentStore.loadOlder(); kotlinx.coroutines.delay(500) }
-        seek = null
+        AppTabs.seek = null
     }
-    val showInChat: (String) -> Unit = { follow = false; if (!wide) madeOpen = false; seek = it }
 
     val cleared = { pageOpen = false; follow = true }
     var computerOpen by rememberSaveable { mutableStateOf(false) }
@@ -272,15 +280,19 @@ private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onOpenSessi
     BackHandler(enabled = picker.open && !showPage && !covered && !computerOpen) { picker.open = false }
     val openPicker = { if (picker.open) picker.open = false else { picker.typing = typing; picker.open = true; focus.clearFocus() } }
     val picked = { if (picker.typing) { scope.launch { picker.giveBack { field.requestFocus() } } } else picker.open = false }
+    OnTabAgain { pageOpen = false; crewOpen = null; computerOpen = false; picker.open = false; follow = true; scope.launch { list.scrollToItem(0) } }
+    // The states are read here, while the bar is drawn.
+    val oneColumn by rememberUpdatedState(!wide); val canPick by rememberUpdatedState(model != null)
+    FillsTheScreen { (crewOpen != null && oneColumn) || (computerOpen && AgentStore.computer() != null) || (picker.open && canPick) }
     val live = if (view?.screen == true && view.driving != null && !showPage && !aside && !computerOpen && !covered) AgentStore.computer() else null
     val openComputer: (() -> Unit)? = if (view?.screen == true) ({ computerOpen = true }) else null
 
     // Voice does not go on where its Stop cannot be reached.
     CompositionLocalProvider(LocalOverlayOpened provides { StudioVoice.stop() }) {
-    AgentTabFrame(bar = !aside && computer == null && !(picker.open && model != null)) {
-    val barred = LocalAgentBar.current
+    Box(Modifier.fillMaxSize()) {
+    val barred = LocalTabBar.current
     val below = if (barred) 0.dp else contentPadding.calculateBottomPadding()
-    Row(Modifier.fillMaxSize().sessionDrawerSwipe(sessionDrawer, opening = true).background(MaterialTheme.colorScheme.background).testTag("agent-screen")
+    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("agent-screen")
         .then(if (computer != null) Modifier.clearAndSetSemantics { } else Modifier)) {
         Box(Modifier.weight(1f).fillMaxHeight()) {
             val density = LocalDensity.current
@@ -309,19 +321,17 @@ private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onOpenSessi
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(top = headerHeight() + 6.dp).padding(horizontal = 14.dp))
             }
-            if (!aside) Header(name, view, small = !showPage && (typing || picker.open), showPage, canOpenPage = !wide, onSessions = onOpenSessions, onPage = { pageOpen = !pageOpen }, onRakazo = if (onPi) null else ({ openRakazo("chat") }), onMade = openMade, madeOpen = madeOpen)
+            if (!aside) Header(name, view, small = !showPage && (typing || picker.open), showPage, canOpenPage = !wide, onPage = { pageOpen = !pageOpen }, onRakazo = if (onPi) null else ({ openRakazo("chat") }), onTeam = openTeam)
             // What it showed stays while it leaves.
             var last by remember { mutableStateOf(crewOpen) }
             SideEffect { if (crewOpen != null) last = crewOpen }
             if (!wide) PageLayer(crewOpen != null) { (crewOpen ?: last)?.let { CrewScreen(it, covered, onClose = { crewOpen = null }) } }
-            if (!wide) PageLayer(madeOpen) { MadeScreen(covered, beside = false, onClose = { madeOpen = false }, onShowInChat = showInChat) }
         }
         if (wide) {
             val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             Box(Modifier.padding(top = top + 8.dp, bottom = below + 8.dp).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
             val side = crewOpen
             if (side != null) Box(Modifier.weight(1f).fillMaxHeight()) { CrewScreen(side, covered, onClose = { crewOpen = null }) }
-            else if (madeOpen) Box(Modifier.weight(1f).fillMaxHeight()) { MadeScreen(covered, beside = true, onClose = { madeOpen = false }, onShowInChat = showInChat) }
             else AgentPagePanel(waiting, wide = true, openCard, openRakazo, onCleared = cleared, onOpenComputer = openComputer, onOpenCrew = openCrew, onTeam = openTeam, modifier =
                 Modifier.weight(1f).fillMaxHeight().padding(top = top + 8.dp, bottom = below).padding(horizontal = 14.dp))
         }
@@ -397,7 +407,7 @@ internal fun Feed(items: List<AgentItem>, state: LazyListState, modifier: Modifi
 }
 
 @Composable
-private fun Header(name: String, view: AgentView?, small: Boolean, page: Boolean, canOpenPage: Boolean, onSessions: () -> Unit, onPage: () -> Unit, onRakazo: (() -> Unit)?, onMade: (() -> Unit)?, madeOpen: Boolean) {
+private fun Header(name: String, view: AgentView?, small: Boolean, page: Boolean, canOpenPage: Boolean, onPage: () -> Unit, onRakazo: (() -> Unit)?, onTeam: (() -> Unit)?) {
     val plate = AgentRules.plate(name, view, AgentStore.heard)
     val pose = AgentRules.pose(view, AgentStore.heard, AgentStore.summary?.attention)
     Box {
@@ -408,9 +418,8 @@ private fun Header(name: String, view: AgentView?, small: Boolean, page: Boolean
                 .windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = if (page) 0.dp else if (small) 20.dp else 34.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top,
         ) {
-            val waiting = StudioAttention.shown.isNotEmpty()
             if (page) RoundButton(PiIcons.Close, tr("返回对话", "Back to chat"), onClick = onPage)
-            else RoundButton(null, if (waiting) tr("会话，有内容需要关注", "Sessions, something needs attention") else tr("会话", "Sessions"), dot = waiting, onClick = onSessions)
+            else Spacer(Modifier.size(48.dp))
             val who = Modifier.weight(1f).padding(horizontal = 4.dp)
             // No press tint: it would show as a box around him. He moves a little instead.
             val press = Modifier.piClickable(enabled = canOpenPage, role = Role.Button, haptic = PiHaptic.Click, indication = null, pressedScale = PiMotion.pressScale,
@@ -422,7 +431,7 @@ private fun Header(name: String, view: AgentView?, small: Boolean, page: Boolean
                 StandingOnPlate(plate, pose, dimmed, press)
             }
             if (page && onRakazo != null) RoundButton(PiIcons.OpenInNew, tr("打开 Rakazo", "Open Rakazo"), onClick = onRakazo)
-            else if (!page && onMade != null) RoundButton(Lucide.LayoutGrid, if (madeOpen) tr("关闭为你制作", "Close Made for you") else tr("为你制作的一切", "Everything made for you"), tag = "agent-made", lit = madeOpen, onClick = onMade)
+            else if (!page && onTeam != null) RoundButton(PiIcons.Users, tr("团队", "Team"), tag = "agent-team", onClick = onTeam)
             else Spacer(Modifier.size(48.dp))
         }
     }
@@ -534,23 +543,6 @@ private fun Modifier.inKeyboardPlace(place: AgentPickerPlace): Modifier {
 /** What he goes back to after a model for one reply, where that is not one on the Mac. */
 private fun usualName(model: AgentModel?) = model?.takeIf { it.cloudOnly }?.always?.name
 
-/** The message box as it looks at rest, for the way between it and the pill in Sessions. Nothing in it can be used. */
-@Composable
-internal fun MessageBoxPicture(name: String, words: () -> Float) {
-    val working = AgentStore.view?.mood == "working" && AgentStore.heard
-    PiComposerShell(focused = false, busy = false) {
-        val line = AgentRules.cloudLine(AgentStore.view?.model, AgentStore.cloud, AgentStore.outbox, AgentStore.missed)
-        Column(Modifier.piComposerCrown(focused = false).graphicsLayer { alpha = words() }) {
-            if (line != null) AgentCloudLine(line, onOpen = null, onBack = if (line.backTo) ({ }) else null, usual = usualName(AgentStore.view?.model))
-            PiComposerField(AgentStore.draft, { }, tr("给${name}发消息", "Message $name"), enabled = false,
-                leading = boxLeading(AgentStore.takesFiles, { }, if (line == null && AgentStore.view?.model != null) ({ AgentModelMark(AgentStore.view?.model?.always, open = false, onClick = { }) }) else null)) {
-                if (working && AgentStore.draft.isBlank()) PiComposerStopButton("", ringColor = PiTheme.palette.accent, onStop = { }, enabled = false)
-                else PiComposerSendButton(ready = AgentStore.draft.isNotBlank(), label = "", onSend = { })
-            }
-        }
-    }
-}
-
 /** What stands before the text: attaching, then where he thinks. */
 private fun boxLeading(files: Boolean, onAttach: () -> Unit, mark: (@Composable () -> Unit)?): (@Composable () -> Unit)? =
     if (!files) mark else ({ Row { AgentAttachButton(onAttach); mark?.invoke() } })
@@ -566,7 +558,7 @@ private fun MessageBox(name: String, view: AgentView?, reachable: Boolean, model
     val attach = rememberAgentAttach()
     // Files wait for Send, so its place is not given to anything else.
     val empty = draft.isBlank() && AgentStore.staged.isEmpty()
-    PiComposerShell(focused = focused, busy = working, modifier = Modifier.padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, bottom = PiSpacing.composerBottomGap).onGloballyPositioned { AgentMorph.box = it.boundsInRoot() }) {
+    PiComposerShell(focused = focused, busy = working, modifier = Modifier.padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, bottom = PiSpacing.composerBottomGap)) {
         val line = AgentRules.cloudLine(model, AgentStore.cloud, AgentStore.outbox, AgentStore.missed)
         Column(Modifier.piComposerCrown(focused = focused)) {
             if (line != null) AgentCloudLine(line, onOpen = onPicker, onBack = if (!line.backTo) null else ({ AgentStore.chooseCloud(null) }), usual = usualName(model))

@@ -136,6 +136,19 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.pi.ui.navigation.PiRoute
+import app.pi.ui.theme.piWidthClass
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.PaddingValues
+import app.pi.ui.navigation.AppTab
+import app.pi.ui.navigation.AppTabFrame
+import app.pi.ui.navigation.AppTabs
+import app.pi.ui.navigation.AppTabsFollow
+import app.pi.ui.navigation.ChatListPlace
+import app.pi.ui.navigation.LocalChatListPlace
+import app.pi.ui.navigation.LocalTabBar
 import app.pi.ui.navigation.ChatRouteViewModel
 import app.pi.ui.navigation.SettingsRouteViewModel
 import app.pi.ui.navigation.WorkbenchRouteViewModel
@@ -610,6 +623,23 @@ fun PiRoot() {
         }
     }
 
+    // The app's tabs (openspec app-tabs). Coding is the chat with its list; everything else is the one Agent destination.
+    val appContext = LocalContext.current.applicationContext
+    val tab = if (current == PiRoute.Agent) AppTabs.place else AppTab.Coding
+    var savedPlace by rememberSaveable { mutableStateOf<String?>(null) }
+    val freshStart = remember { savedPlace == null }
+    remember {
+        AppTabs.start(appContext)
+        savedPlace?.let { AppTabs.place = AppTab.valueOf(it) }
+        if (freshStart && AppTabs.assistant) { AppTabs.place = AppTab.Agents; backStack.navigateSingleTop(PiRoute.Agent) }
+    }
+    androidx.compose.runtime.SideEffect { savedPlace = AppTabs.place.name }
+    AppTabsFollow(appContext, tab)
+    val tabbed = AppTabs.offered.size > 1
+    val beside = tabbed && piWidthClass().isTwoPane
+    val activity = androidx.activity.compose.LocalActivity.current
+    val places = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+
     // The one overlay (the session list — with pi's `/tree` as its second view — and
     // the terminal) is **not** a destination: it belongs to whatever session is on
     // screen. It is owned by the ViewModel
@@ -649,6 +679,8 @@ fun PiRoot() {
     // the local engine.
     val session: PiSessionViewModel = viewModel()
     LaunchedEffect(Unit) { session.boot() }
+    // Coding begins with the list.
+    LaunchedEffect(Unit) { if (freshStart && AppTabs.assistant && backStack.lastOrNull() == PiRoute.Agent) session.raiseOverlay(OverlaySlot.SessionList, OverlayView.List) }
 
     /**
      * 关掉覆盖层 —— **不管打断还是怎么的，关掉之后不许它自己回来。**
@@ -706,7 +738,7 @@ fun PiRoot() {
             latestDismissIme()
             closeOverlay()
             // Back from a chat that was opened there: where he was. Otherwise his chat.
-            if (!app.pi.studio.agent.StudioPlaces.returning) app.pi.studio.agent.AgentTabs.tab = app.pi.studio.agent.AgentTab.Chat
+            if (!app.pi.studio.agent.StudioPlaces.returning) AppTabs.place = AppTab.Agents
             backStack.popToRoot(PiRoute.Chat)
             backStack.navigateSingleTop(PiRoute.Agent)
         }
@@ -732,7 +764,27 @@ fun PiRoot() {
     val availableModels by remember(session) {
         session.state.map { it.models }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = session.state.value.models)
-    val overlayState by session.overlay.collectAsStateWithLifecycle()
+    val raised by session.overlay.collectAsStateWithLifecycle()
+    // The list belongs to Coding: it is not over another tab, and beside the chat it is no layer at all.
+    val listIsPage = tabbed && current == PiRoute.Chat
+    val overlayState = raised?.takeIf { it.slot != OverlaySlot.SessionList || (current != PiRoute.Agent && !(beside && listIsPage)) }
+    val toTab: (AppTab) -> Unit = remember(backStack) {
+        { next ->
+            latestDismissIme()
+            val coding = backStack.lastOrNull() != PiRoute.Agent
+            when {
+                next == AppTab.Coding && coding -> { backStack.popToRoot(PiRoute.Chat); session.raiseOverlay(OverlaySlot.SessionList, OverlayView.List); AppTabs.begin() }
+                // What was open there, such as the settings, still is.
+                next == AppTab.Coding -> backStack.removeLastOrNull()
+                !coding && next == AppTabs.place -> AppTabs.begin()
+                else -> { AppTabs.place = next; if (coding) backStack.navigateSingleTop(PiRoute.Agent) }
+            }
+        }
+    }
+    // Before the handlers of what is shown, so that they get the press first: from a chat to the list, and from there to the assistant.
+    androidx.activity.compose.BackHandler(enabled = listIsPage && overlayState == null) {
+        if (beside) toTab(AppTab.Agents) else session.raiseOverlay(OverlaySlot.SessionList, OverlayView.List)
+    }
     val pendingShare by session.pendingShare.collectAsStateWithLifecycle()
     LaunchedEffect(pendingShare?.id) {
         if (pendingShare != null) {
@@ -761,7 +813,7 @@ fun PiRoot() {
     }
     var pendingTerminalCwd by remember { mutableStateOf<String?>(null) }
     ChatAttentionEffects(session, chatShown = current == PiRoute.Chat && overlayState == null,
-        agentShown = current == PiRoute.Agent && overlayState == null && app.pi.studio.agent.AgentTabs.shown == app.pi.studio.agent.AgentTab.Chat, onOpenChat = openChatFromOverlay, onOpenAgent = openAgent)
+        agentShown = tab == AppTab.Agents && overlayState == null, onOpenChat = openChatFromOverlay, onOpenAgent = openAgent)
     var navImeInitialized by remember { mutableStateOf(false) }
     LaunchedEffect(current, overlayState?.slot) {
         if (navImeInitialized) {
@@ -788,6 +840,7 @@ fun PiRoot() {
             // transcript and move the ground under the list they are about to read,
             // for no gain. If they pick a row, the pick moves them then.
             NavRequest.SessionList -> {
+                if (current == PiRoute.Agent) backStack.popToRoot(PiRoute.Chat)
                 session.raiseOverlay(OverlaySlot.SessionList, OverlayView.List)
             }
             NavRequest.Chat -> {
@@ -809,6 +862,7 @@ fun PiRoot() {
             // second view. There is no separate tree overlay — one slot — so
             // this both raises the layer and picks the view.
             NavRequest.SessionTree -> {
+                if (current == PiRoute.Agent) backStack.popToRoot(PiRoute.Chat)
                 session.raiseOverlay(OverlaySlot.SessionList, OverlayView.Tree)
                 session.refreshTree()
             }
@@ -844,9 +898,12 @@ fun PiRoot() {
     val ownIme = ((current == PiRoute.Chat || current == PiRoute.Agent) && overlayState == null) ||
         overlayState?.slot == OverlaySlot.Terminal
     Scaffold(
-        modifier = if (ownIme || suppressStaleImePadding) Modifier else Modifier.imePadding(),
-    ) { padding ->
-        Box(Modifier.fillMaxSize()) {
+        modifier = if (tabbed || ownIme || suppressStaleImePadding) Modifier else Modifier.imePadding(),
+    ) { whole ->
+        AppTabFrame(tab, toTab, hidden = overlayState?.slot == OverlaySlot.Terminal) {
+        val padding = if (LocalTabBar.current) PaddingValues(top = whole.calculateTopPadding()) else whole
+        // Above the bar, which the keyboard covers.
+        Box(Modifier.fillMaxSize().then(if (!tabbed || ownIme || suppressStaleImePadding) Modifier else Modifier.imePadding())) {
             SharedTransitionLayout {
                 NavDisplay(
                     backStack = backStack,
@@ -868,7 +925,22 @@ fun PiRoot() {
                     entryProvider = entryProvider {
                     entry<PiRoute.Chat> {
                         val chatVm: ChatRouteViewModel = viewModel()
-                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        if (beside) {
+                            Box(Modifier.width(CHAT_LIST_WIDTH).fillMaxHeight()) {
+                                CompositionLocalProvider(LocalChatListPlace provides ChatListPlace.Beside) {
+                                    SessionsScreen(
+                                        contentPadding = padding, session = session, onOpenChat = openChatFromOverlay, onBack = { toTab(AppTab.Agents) },
+                                        initialView = if (raised?.view == OverlayView.Tree) SessionsView.Tree else SessionsView.List,
+                                    )
+                                }
+                            }
+                            Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+                        }
+                        // Its pictures and diagrams are measured by the width of the screen, so it is told its own.
+                        val window = LocalConfiguration.current
+                        val own = remember(window, beside) { if (!beside) window else android.content.res.Configuration(window).apply { screenWidthDp = window.screenWidthDp - CHAT_LIST_WIDTH.value.toInt() - 1 } }
+                        CompositionLocalProvider(LocalConfiguration provides own, LocalChatListPlace provides if (beside) ChatListPlace.Beside else if (tabbed) ChatListPlace.Page else ChatListPlace.Panel) {
                         ChatScreen(
                             contentPadding = padding,
                             session = session,
@@ -878,8 +950,9 @@ fun PiRoot() {
                             },
                             onOpenWorkspace = openWorkspace,
                             onOpenSettings = openSettings,
-                            sessionDrawer = sessionDrawer,
+                            sessionDrawer = sessionDrawer.takeIf { !beside },
                         )
+                        }
                     }
 
                     }
@@ -901,12 +974,9 @@ fun PiRoot() {
                         app.pi.studio.agent.AgentScreen(
                             contentPadding = padding,
                             covered = overlayState != null,
-                            onOpenSessions = {
-                                latestDismissIme()
-                                session.raiseOverlay(OverlaySlot.SessionList, OverlayView.List)
-                            },
-                            onLeave = openChat,
-                            sessionDrawer = sessionDrawer,
+                            // The app stays in the background, as from any first page.
+                            onExit = { activity?.moveTaskToBack(true) },
+                            holder = places,
                             opener = { app.pi.studio.agent.chatOpener(session) },
                         )
                     }
@@ -1019,14 +1089,8 @@ fun PiRoot() {
             }
 
             // Drawn from its own position, not AnimatedVisibility, so a finger can move it too.
-            val overAgent = current == PiRoute.Agent
-            androidx.compose.runtime.SideEffect {
-                app.pi.studio.agent.AgentMorph.overChat = overAgent && app.pi.studio.agent.AgentTabs.shown == app.pi.studio.agent.AgentTab.Chat
-                app.pi.studio.agent.AgentMorph.open = { if (overlayBack.progress > 0f) minOf(sessionDrawer.position, 0.999f) else sessionDrawer.position }
-            }
-            SessionDrawerHost(
+            if (current != PiRoute.Agent && !(beside && listIsPage)) CompositionLocalProvider(LocalChatListPlace provides if (listIsPage) ChatListPlace.Page else ChatListPlace.Panel) { SessionDrawerHost(
                 drawer = sessionDrawer,
-                bottomInset = padding.calculateBottomPadding(),
                 overlay = overlayState?.takeIf { it.slot == OverlaySlot.SessionList },
                 back = overlayBack,
             ) { view ->
@@ -1034,11 +1098,10 @@ fun PiRoot() {
                     contentPadding = padding,
                     session = session,
                     onOpenChat = openChatFromOverlay,
-                    onOpenAgent = openAgent,
-                    onBack = closeOverlay,
+                    onBack = if (listIsPage) ({ toTab(AppTab.Agents) }) else closeOverlay,
                     initialView = if (view == OverlayView.Tree) SessionsView.Tree else SessionsView.List,
                 )
-            }
+            } }
 
             // 终端覆盖层：离场时继续播放退场动效，同时 closeOverlay() 保持立即终结。
             val ovSlideSpec = PiMotion.standard<IntOffset>()
@@ -1101,7 +1164,10 @@ fun PiRoot() {
             // - `PiSettingsStack`：内层 → 上一级 → 首页 → 对话；
             // 两者都在 `when (dest)` 分支里组合得更早，覆盖层开着时下面这条 handler
             // 会因组合顺序在后（`OnBackPressedDispatcher` LIFO）优先接管返回键。
-            PredictiveBackHandler(enabled = overlayState != null) { progress ->
+            // As a page the list has nothing beneath it: back leads to the assistant.
+            val pageBack = listIsPage && overlayState?.slot == OverlaySlot.SessionList
+            androidx.activity.compose.BackHandler(enabled = pageBack) { toTab(AppTab.Agents) }
+            PredictiveBackHandler(enabled = overlayState != null && !pageBack) { progress ->
                 try {
                     overlayBack.handle(progress, onCommit = closeOverlay)
                 } catch (_: CancellationException) {
@@ -1132,14 +1198,17 @@ fun PiRoot() {
                 ),
             )
         }
+        }
     }
 }
+
+/** The list of chats beside an open one. */
+private val CHAT_LIST_WIDTH = 348.dp
 
 /** The Sessions drawer at whatever position [drawer] has, over a scrim that follows it. */
 @Composable
 private fun SessionDrawerHost(
     drawer: SessionDrawerMotion,
-    bottomInset: Dp,
     overlay: OverlayState?,
     back: PiPredictiveBackState,
     content: @Composable (OverlayView) -> Unit,
@@ -1172,7 +1241,6 @@ private fun SessionDrawerHost(
         ) {
             androidx.compose.runtime.key(opening.serial) { content(view) }
         }
-        app.pi.studio.agent.AgentStore.summary?.let { app.pi.studio.agent.AgentPillMorph(it, bottomInset) }
     }
 }
 

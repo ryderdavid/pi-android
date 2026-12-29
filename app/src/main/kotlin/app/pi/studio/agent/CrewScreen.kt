@@ -84,7 +84,7 @@ private fun CrewConversation(chat: CrewChat, covered: Boolean, onClose: () -> Un
                 Feed(items, list, Modifier.fillMaxSize(), boxHeight, follow, { follow = it }, top = if (typing) top + 70.dp else headerHeight() + 44.dp,
                     reachable = chat.heard, onPi = true, openRakazo = { }, openComputer = null, of = chat)
             }
-            val under = PiSpacing.composerBottomGap + with(density) { WindowInsets.navigationBars.exclude(WindowInsets.ime).getBottom(density).toDp() }
+            val under = PiSpacing.composerBottomGap + if (app.pi.ui.navigation.LocalTabBar.current) 0.dp else with(density) { WindowInsets.navigationBars.exclude(WindowInsets.ime).getBottom(density).toDp() }
             PiDockScrim(fade = boxHeight - under, solid = under, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
             Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { boxHeight = with(density) { it.height.toDp() } }.windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))) {
                 CrewMessageBox(chat, name) { follow = true; scope.launch { list.scrollToItem(0) } }

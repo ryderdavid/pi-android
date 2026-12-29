@@ -47,7 +47,7 @@ class AgentCardsLiveTest {
         scenario = ActivityScenario.launch(ComponentActivity::class.java)
         draw()
     }
-    private fun draw(dark: Boolean = true) { scenario.onActivity { it.setContent { PiTheme(dark = dark) { AgentScreen(PaddingValues(), covered = false, onOpenSessions = {}, onLeave = {}) } } } }
+    private fun draw(dark: Boolean = true) { scenario.onActivity { it.setContent { PiTheme(dark = dark) { InTabs() } } } }
     @After fun close() {
         if (token == null) return
         scenario.close()
@@ -124,7 +124,7 @@ class AgentCardsLiveTest {
     /** Presses a thing that may be further down. */
     private fun pick(text: String) { for (n in 1..5) if (see(text) == null) { run("input swipe 540 1700 540 900 400"); Thread.sleep(700) }; press(text) }
     private fun madeThings() = app.pi.studio.made.MadeStore.items.orEmpty()
-    private fun openGallery() { press("Everything made for you"); until("the gallery") { see("Made for you") != null && see("Shopping list") != null } }
+    private fun openGallery() { press("Artifacts"); until("the gallery") { see("Search") != null && see("Shopping list") != null } }
     /** No tile on the screen shows only an icon any more. */
     private fun pictured() = until("every picture is taken", 90) { app.pi.studio.made.MadePreviews.wanted.isEmpty() }
 
@@ -173,7 +173,7 @@ class AgentCardsLiveTest {
         for (n in 1..9) { say("line $n"); until("answered") { AgentStore.history.messages.count { !it.mine } > n && AgentStore.view?.mood == "idle" } }
         until("it has scrolled away") { see("Tantivy") == null }
         openGallery(); until("it is there") { see("Search index") != null }
-        hold("Search index"); press("Show in the chat"); until("the chat, at the card") { see("Made for you") == null && see("Tantivy") != null }; shot("made-there")
+        hold("Search index"); press("Show in the chat"); until("the chat, at the card") { see("Sort and group") == null && see("Tantivy") != null }; shot("made-there")
     }
 
     /** A watch loads its present state by itself, and nothing on it can be changed from here. */
@@ -185,13 +185,6 @@ class AgentCardsLiveTest {
         key(4); until("back") { see("Back to everything") == null }
         press("Search"); until("the field") { "mInputShown=true" in run("dumpsys input_method") }; run("input text dentist"); until("the element") { see("1 result") != null }; run("input keyevent 4"); Thread.sleep(500)
         press("Week agenda"); until("inside") { see("Free until 4 PM") != null }; shot("made-element")
-    }
-
-    @Test fun unfoldedItStandsBesideTheChat() {
-        run("wm size 2076x2152"); Thread.sleep(2500)
-        // A plain activity is made anew when its size changes; the app's own is not.
-        try { draw(dark = false); openGallery(); pictured(); until("both") { see("Message Alex") != null && see("Made for you") != null }; shot("made-beside")
-            press("Close Made for you"); until("his page again") { see("Made for you") == null && see("Phone plans") == null } } finally { run("wm size reset"); Thread.sleep(1500) }
     }
 
     /** The list is longer than its card, the field is at its end, and the message box and the keyboard take their room. */

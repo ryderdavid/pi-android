@@ -59,8 +59,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.pi.i18n.tr
 import app.pi.protocol.Notice
 import app.pi.studio.agent.AgentStore
-import app.pi.studio.agent.AgentTabFrame
-import app.pi.studio.agent.AgentTabHeader
+import app.pi.studio.agent.PlaceHeader
+import app.pi.ui.navigation.FillsTheScreen
+import androidx.compose.runtime.rememberUpdatedState
 import app.pi.studio.agent.CrewScreen
 import app.pi.studio.agent.CrewThread
 import app.pi.studio.agent.CrewThreadRow
@@ -108,7 +109,7 @@ private enum class Sheet { Name, When, Text, Model, Notes, Threads, AtOnce, Remo
  * what belongs to the chosen one is right below.
  */
 @Composable
-internal fun TeamScreen(covered: Boolean, onOpenSessions: () -> Unit) {
+internal fun TeamScreen(covered: Boolean, onBack: () -> Unit) {
     val state = TeamStore.state; val crew = AgentStore.crew
     val now = atWork(crew.threads)
     LifecycleResumeEffect(AgentStore.whom) { TeamStore.load(); onPauseOrDispose { } }
@@ -126,13 +127,15 @@ internal fun TeamScreen(covered: Boolean, onOpenSessions: () -> Unit) {
     BackHandler(enabled = thread != null && !covered) { thread = null }
     BackHandler(enabled = adding && !covered) { adding = false }
 
-    AgentTabFrame(bar = !adding && (wide || thread == null)) {
+    val oneColumn by rememberUpdatedState(!wide)
+    FillsTheScreen { adding || (thread != null && oneColumn) }
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Box(Modifier.fillMaxSize().testTag("team")) {
             Column(Modifier.fillMaxSize()) {
-                AgentTabHeader(tr("团队", "Team"), state?.let { s ->
+                PlaceHeader(tr("团队", "Team"), state?.let { s ->
                     val busy = now.map { it.who }.toSet().size
                     if (busy == 0) tr("现在没有人在工作", "Nobody is at work") else tr("${s.members.size} 人中有 $busy 人在工作", "$busy of ${s.members.size} at work")
-                }, onOpenSessions) { RoundButton(PiIcons.Add, tr("添加新成员", "Add someone new"), tag = "team-add") { TeamStore.forgetProblem(); adding = true } }
+                }, onBack) { RoundButton(PiIcons.Add, tr("添加新成员", "Add someone new"), tag = "team-add") { TeamStore.forgetProblem(); adding = true } }
                 if (state == null) TeamWaits() else {
                     LineUp(state.members, chosen?.id, now, wide) { id -> TeamStore.forgetProblem(); picked = id.takeIf { it != picked || wide } }
                     PiDivider()

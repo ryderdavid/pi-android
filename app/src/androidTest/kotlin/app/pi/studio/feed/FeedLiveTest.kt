@@ -51,11 +51,6 @@ class FeedLiveTest {
             scenario.onActivity { vm = ViewModelProvider(it)[PiSessionViewModel::class.java] }
             until("attached") { vm.state.value.engineLive() }
             until("he is there") { AgentStore.summary?.onPi == true }
-            instrumentation.runOnMainSync { vm.raiseOverlay(OverlaySlot.SessionList, OverlayView.List) }
-            until("he is in Sessions") { rule.onAllNodesWithTag("agent-session").fetchSemanticsNodes().isNotEmpty() }
-            shot("drawer")
-            // It is a tab beside his chat (openspec assistant-team).
-            rule.onNodeWithTag("agent-session").performClick()
             until("the tabs") { rule.onAllNodesWithTag("tab:feed").fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithTag("tab:feed").performClick()
             until("the feed is known") { FeedStore.state != null }

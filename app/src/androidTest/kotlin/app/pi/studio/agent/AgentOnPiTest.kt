@@ -103,7 +103,7 @@ class AgentOnPiTest {
             AgentStore.receive(view("assistant", "pi", """{"id":"m1","seq":0,"role":"user","at":1,"blocks":[{"kind":"text","text":"Hello"}]},
                 {"id":"m2","seq":1,"role":"agent","at":2,"runId":"r","blocks":[{"kind":"text","text":"Good morning."},{"kind":"unsupported","type":"secret","label":"Password","waiting":true}]}"""))
         }
-        rule.setContent { PiTheme(dark = false) { AgentScreen(PaddingValues(), covered = false, onOpenSessions = {}, onLeave = {}) } }
+        rule.setContent { PiTheme(dark = false) { InTabs() } }
         rule.waitForIdle()
         rule.onNodeWithTag("agent-unsupported").assertHasNoClickAction()
         assertEquals(0, rule.onAllNodesWithText("Rakazo", substring = true).fetchSemanticsNodes().size)
@@ -129,7 +129,7 @@ class AgentOnPiTest {
             AgentStore.receive(Json.parseToJsonElement(view("assistant", "pi", """{"id":"m1","seq":0,"role":"agent","at":1,"runId":"r","blocks":[{"kind":"unsupported","type":"secret","label":"Password","waiting":true}]}""")
                 .toString().replace("\"mood\":\"idle\"", "\"mood\":\"needs_you\"")).jsonObject)
         }
-        rule.setContent { PiTheme(dark = false) { AgentScreen(PaddingValues(), covered = false, onOpenSessions = {}, onLeave = {}) } }
+        rule.setContent { PiTheme(dark = false) { InTabs() } }
         rule.waitForIdle()
         rule.onNodeWithTag("agent-stop").assertExists()
     }

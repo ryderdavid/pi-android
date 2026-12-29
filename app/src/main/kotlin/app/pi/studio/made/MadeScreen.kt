@@ -1,5 +1,7 @@
 package app.pi.studio.made
 
+import app.pi.ui.navigation.FillsTheScreen
+import app.pi.studio.agent.OnTabAgain
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -103,11 +105,11 @@ import kotlinx.coroutines.delay
 private fun iconOf(type: String): ImageVector = when (type) { "space" -> Lucide.AppWindow; "report" -> Lucide.FileText; else -> Lucide.LayoutTemplate }
 
 /**
- * Everything he made for the owner (openspec made-things-gallery): over his chat, or beside it where there is room.
+ * Everything that was made for the owner (openspec made-things-gallery), as a place of the app (openspec app-tabs).
  * [covered]: something else lies over this screen. [onShowInChat] gets the message where a thing came up.
  */
 @Composable
-internal fun MadeScreen(covered: Boolean, beside: Boolean, onClose: () -> Unit, onShowInChat: (String) -> Unit) {
+internal fun MadeScreen(covered: Boolean, onShowInChat: (String) -> Unit) {
     val context = LocalContext.current
     var look by remember { mutableStateOf(MadeStore.look(context)) }
     fun look(next: MadeLook) { look = next; MadeStore.keep(context, next) }
@@ -126,6 +128,8 @@ internal fun MadeScreen(covered: Boolean, beside: Boolean, onClose: () -> Unit, 
     LaunchedEffect(words) { MadeStore.find(words) }
     LaunchedEffect(gone) { if (gone != null) { delay(6000); gone = null } }
     val stopSearch = { searching = false; words = "" }
+    OnTabAgain { stopSearch(); reading = null }
+    FillsTheScreen { reading != null }
     BackHandler(enabled = !covered && searching) { stopSearch() }
     BackHandler(enabled = !covered && reading != null) { reading = null }
 
@@ -136,7 +140,7 @@ internal fun MadeScreen(covered: Boolean, beside: Boolean, onClose: () -> Unit, 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("made-screen")) {
         MadeStage()
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.statusBars)) {
-            Head(beside, searching, words, { words = it }, look, ::look, onSearch = { searching = true }, onStopSearch = stopSearch, onClose)
+            Head(searching, words, { words = it }, look, ::look, onSearch = { searching = true }, onStopSearch = stopSearch)
             if (all != null) Filters(all, look, ::look)
             val shown = remember(all, look, MadeStore.found, words) {
                 val hits = if (words.isBlank()) null else MadeStore.found ?: emptySet()
@@ -169,7 +173,7 @@ internal fun MadeScreen(covered: Boolean, beside: Boolean, onClose: () -> Unit, 
 }
 
 @Composable
-private fun Head(beside: Boolean, searching: Boolean, words: String, onWords: (String) -> Unit, look: MadeLook, onLook: (MadeLook) -> Unit, onSearch: () -> Unit, onStopSearch: () -> Unit, onClose: () -> Unit) {
+private fun Head(searching: Boolean, words: String, onWords: (String) -> Unit, look: MadeLook, onLook: (MadeLook) -> Unit, onSearch: () -> Unit, onStopSearch: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (searching) {
             val field = remember { FocusRequester() }
@@ -178,8 +182,7 @@ private fun Head(beside: Boolean, searching: Boolean, words: String, onWords: (S
             PiSearchField(words, onWords, tr("名称或内容", "Names and what is inside"), Modifier.weight(1f).focusRequester(field).testTag("made-search"), minHeight = 48.dp)
             return@Row
         }
-        if (!beside) RoundButton(PiIcons.ArrowBack, tr("返回对话", "Back to chat"), onClick = onClose)
-        Text(tr("为你制作", "Made for you"), Modifier.weight(1f).padding(horizontal = 6.dp).semantics { heading() }, style = PiType.screenTitle, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(tr("作品", "Artifacts"), Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() }, style = PiType.screenTitle, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         RoundButton(PiIcons.Search, tr("搜索", "Search"), onClick = onSearch)
         var sorting by remember { mutableStateOf(false) }
         Box {
@@ -194,7 +197,6 @@ private fun Head(beside: Boolean, searching: Boolean, words: String, onWords: (S
                     Choice(name, look.group == group) { onLook(look.copy(group = group)); sorting = false }
             }
         }
-        if (beside) RoundButton(PiIcons.Close, tr("关闭", "Close"), onClick = onClose)
     }
 }
 @Composable
@@ -241,7 +243,7 @@ private fun Picker(label: String, chosen: Boolean, choices: List<Triple<String, 
 /** [marks]: pinned things are marked, as they don't stand by themselves here. */
 @Composable
 private fun Wall(sections: List<MadeSection>, marks: Boolean, onOpen: (MadeThing) -> Unit, onHold: (MadeThing) -> Unit) {
-    val below = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
+    val below = app.pi.ui.navigation.spaceBelowPage()
     LazyVerticalGrid(
         GridCells.Adaptive(104.dp), Modifier.fillMaxSize().testTag("made-wall"), rememberLazyGridState(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = below + PiSpacing.cardPadding),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp),

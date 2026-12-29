@@ -23,10 +23,10 @@ import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.pi.remote.StudioApi
-import app.pi.studio.agent.AgentScreen
+import app.pi.studio.agent.InTabs
 import app.pi.studio.agent.AgentStore
-import app.pi.studio.agent.AgentTab
-import app.pi.studio.agent.AgentTabs
+import app.pi.ui.navigation.AppTab
+import app.pi.ui.navigation.AppTabs
 import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.applyPiSystemBars
 import java.io.File
@@ -56,13 +56,13 @@ class TeamLiveTest {
     @Before fun open() {
         assumeTrue(token != null)
         mac = StudioApi.debugLoopback("http://127.0.0.1:4297", token!!)
-        instrumentation.runOnMainSync { AgentStore.resetForTest(instrumentation.targetContext); AgentStore.connect(instrumentation.targetContext, mac); AgentStore.enter(); AgentTabs.tab = AgentTab.Chat; TeamStore.showForTest(null) }
+        instrumentation.runOnMainSync { AgentStore.resetForTest(instrumentation.targetContext); AgentStore.connect(instrumentation.targetContext, mac); AgentStore.enter(); AppTabs.place = AppTab.Agents; TeamStore.showForTest(null) }
         until("he is there, with his team") { AgentStore.view?.link == "live" && AgentStore.crew.team }
         // As the app's own window does it: the screens make room for the keyboard themselves.
         rule.runOnUiThread { @Suppress("DEPRECATION") rule.activity.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE); applyPiSystemBars(rule.activity.window, dark = !light) }
-        rule.setContent { PiTheme(dark = !light) { AgentScreen(PaddingValues(), covered = false, onOpenSessions = {}, onLeave = {}) } }
+        rule.setContent { PiTheme(dark = !light) { InTabs() } }
     }
-    @After fun close() { if (token != null) instrumentation.runOnMainSync { AgentStore.leave(); AgentStore.resetForTest(null); AgentTabs.tab = AgentTab.Chat } }
+    @After fun close() { if (token != null) instrumentation.runOnMainSync { AgentStore.leave(); AgentStore.resetForTest(null); AppTabs.place = AppTab.Agents } }
 
     private fun until(what: String, seconds: Int = 40, done: () -> Boolean) {
         try { rule.waitUntil(seconds * 1000L) { done() } } catch (e: Throwable) { runCatching { shot("failed") }; throw AssertionError("timed out: $what", e) }
@@ -78,7 +78,7 @@ class TeamLiveTest {
     private fun back() { instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK); rule.waitForIdle() }
     /** The last one, which the message box covers until the page is at its end. */
     private fun switch() { rule.onNodeWithTag("team-on").performScrollTo(); rule.onNodeWithTag("team-chosen").performTouchInput { swipeUp(startY = height * 0.6f, endY = height * 0.1f) }; rule.waitForIdle(); rule.onNodeWithTag("team-on").performClick() }
-    private fun team() { rule.onNodeWithTag("tab:team").performClick(); until("the row") { there("team-row") } }
+    private fun team() { rule.onNodeWithTag("agent-team").performClick(); until("the row") { there("team-row") } }
     private val first get() = TeamStore.state!!.members[0]
 
     @Test fun someoneIsChangedAndBackAgain() {
@@ -144,7 +144,8 @@ class TeamLiveTest {
         assertEquals("the bar makes room for it", wide, there("pi-tab-bar"))
         back(); until("the team again") { there("team-row") && !there("crew-screen") }
         rule.onNodeWithTag("tab:feed").performClick(); until("the feed") { there("feed") }; shot("32-feed")
-        back(); until("his chat") { there("agent-screen") }
+        back(); until("his part, as it was left") { there("team-row") }
+        rule.onNodeWithTag("tab:agents").performClick(); until("his chat") { !there("team-row") && there("agent-screen") }
         until("done", 60) { AgentStore.crew.threads.none { it.state == "running" } }
         assertTrue(!says("Can’t reach"))
     }

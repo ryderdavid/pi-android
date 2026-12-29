@@ -143,6 +143,8 @@ import com.composables.icons.lucide.WrapText
 import com.composables.icons.lucide.Wrench
 import com.composables.icons.lucide.X
 import com.composables.icons.lucide.Newspaper
+import com.composables.icons.lucide.LayoutGrid
+import com.composables.icons.lucide.Pi
 
 /**
  * **The** icon set.
@@ -236,6 +238,10 @@ object PiIcons {
     val Reply: ImageVector get() = Lucide.CornerDownLeft
     val Users: ImageVector get() = Lucide.Users
     val Newspaper: ImageVector get() = Lucide.Newspaper
+    /** Coding with Pi. */
+    val Pi: ImageVector get() = Lucide.Pi
+    val Octopus: ImageVector get() = PiOctopusIcon
+    val LayoutGrid: ImageVector get() = Lucide.LayoutGrid
     val PinOff: ImageVector get() = Lucide.PinOff
     val Touch: ImageVector get() = Lucide.Hand
 

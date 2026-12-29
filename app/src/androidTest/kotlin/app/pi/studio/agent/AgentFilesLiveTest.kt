@@ -63,7 +63,7 @@ class AgentFilesLiveTest {
         until { AgentStore.view?.link == "live" }
         runBlocking { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { StudioApi.debugLoopback("http://127.0.0.1:4298", token!!).agentClear("assistant") } }
         until { AgentStore.history.messages.isEmpty() }
-        rule.setContent { PiTheme(dark = arguments.getString("light") != "yes") { AgentScreen(PaddingValues(), covered = false, onOpenSessions = {}, onLeave = {}) } }
+        rule.setContent { PiTheme(dark = arguments.getString("light") != "yes") { InTabs() } }
         shot("box")
         rule.onNodeWithTag("agent-attach").assertIsDisplayed().performClick()
         until { rule.onAllNodesWithText("Local Files").fetchSemanticsNodes().isNotEmpty() }
