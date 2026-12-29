@@ -3,6 +3,7 @@ package app.pi.studio.agent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -21,7 +22,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
+import app.pi.protocol.a2ui.A2uiElements
 import app.pi.protocol.a2ui.A2uiFenceScan
+import app.pi.ui.a2ui.ElementSheet
+import app.pi.ui.a2ui.ElementVersionLine
+import app.pi.ui.a2ui.rememberElementCard
 import app.pi.ui.components.PiIconSquareButton
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiMenu
@@ -84,19 +89,26 @@ internal fun AgentCard(text: String, content: @Composable () -> Unit) {
     val card = remember(text) { CardReport.card(text) }
     var menu by remember { mutableStateOf(false) }
     var reporting by rememberSaveable { mutableStateOf(false) }
+    var about by rememberSaveable { mutableStateOf(false) }
     val talk = LocalAgentTalk.current
     val store = talk.surfaces
     val editor = card.surfaceId?.let { store.editors[it] }
+    val element = card.surfaceId?.takeIf { card.type == A2uiElements.FRAME }?.let { rememberElementCard(store, it, talk.live && !talk.busy) }
     Column(Modifier.fillMaxWidth()) {
         content()
-        Box(Modifier.align(Alignment.End)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { if (element != null) ElementVersionLine(element, talk.live) }
+            Box {
             PiIconSquareButton(PiIcons.MoreHorizontal, tr("卡片选项", "Card options"), { menu = true }, Modifier.testTag("card-menu"), tint = PiTheme.palette.muted, size = 48.dp)
             PiMenu(menu, { menu = false }, buildList {
                 if (editor == false) add(PiMenuItem(tr("编辑", "Edit")) { menu = false; store.editors[card.surfaceId] = true })
+                if (element?.about != null) add(PiMenuItem(tr("关于这张卡片", "About this card")) { menu = false; about = true })
                 add(PiMenuItem(tr("有问题", "Something’s wrong")) { menu = false; reporting = true })
             }, PiMenuPlacement.Below, alignEnd = true)
+            }
         }
     }
+    if (about && element != null) ElementSheet(element, talk.live) { about = false }
     if (reporting) ReportSheet({ reporting = false }) { words ->
         reporting = false
         val view = store.view.value

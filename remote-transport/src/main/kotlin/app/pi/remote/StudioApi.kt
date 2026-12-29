@@ -184,6 +184,8 @@ class StudioApi internal constructor(
     fun agentCardFailed(report: JsonObject, whom: String? = null) { agentPost("card/failed", report, whom) }
     /** Where this phone is, for the question [id] he asked. Null: it cannot say. */
     fun agentLocation(id: String, value: JsonObject?, whom: String? = null) { agentPost("location", buildJsonObject { put("id",id); put("value",value ?: JsonNull) }, whom) }
+    /** Pictures of a card he wants to see before he shows it, or why there are none (openspec assistant-made-elements D9). */
+    fun agentDrawn(id: String, value: JsonObject, whom: String? = null) { agentPost("drawn", buildJsonObject { put("id",id); put("value",value) }, whom, http.newBuilder().writeTimeout(30, TimeUnit.SECONDS).build()) }
     // ---- a side conversation of one of his specialists (openspec assistant-crew D7), in the same terms as his own.
     internal fun crewSocket(id: String) = request("ws","v1","agent","crew",id).build()
     fun crewOlder(id: String, before: Long): JsonObject = execute(request("api","v1","agent","crew",id,"messages",query=mapOf("before" to before.toString())))
