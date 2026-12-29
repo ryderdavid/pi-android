@@ -31,3 +31,6 @@ Short, without the task's text. If the task holds text from outside, the whole t
 
 ### D8. In the coding chat
 A message with the beginning of D6 is drawn as his, folded to one line, and without the wrapping of text from outside, which is named by a chip. A call of `message_assistant` is drawn as the session's. Both work for old messages too.
+
+### D9. The test phone
+The guard no longer asks about the Galaxy A35, on which nothing matters (the owner, 29 December 2026). The owner's own phone, and a command that names no phone, still ask.

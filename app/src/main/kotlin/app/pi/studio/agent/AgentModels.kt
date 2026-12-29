@@ -34,6 +34,8 @@ internal val AgentJson = Json { ignoreUnknownKeys = true; coerceInputValues = tr
     val title: String = "", val project: String = "", val branch: String = "",
     /** Its chat, by its record key. */
     val chat: String = "",
+    /** Its connection to the assistant: on, paused, off or limit; empty with an older Mac. [said]: how many messages went over it (openspec quiet-coding-handoffs D5). */
+    val link: String = "", val said: Int = 0,
 )
 
 /** One part of a message. Which fields are set depends on [kind]. */

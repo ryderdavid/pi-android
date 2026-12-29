@@ -1941,6 +1941,9 @@ internal fun ChatBody(
                     studio = with(app.pi.studio.chat.StudioContinueEntry) { session.paired() },
                     sessionKeys = stableSessionKeys,
                 )
+                // The assistant's connection to this chat (openspec quiet-coding-handoffs D5).
+                if (!searchOpen) app.pi.studio.agent.AssistantLinkLine(state.meta.sessionFile?.let { app.pi.studio.library.sessionRecordKey(it) }.takeIf { state.fresh == null },
+                    Modifier.padding(horizontal = PiSpacing.pageHorizontal, vertical = PiSpacing.small))
 
                 androidx.compose.animation.AnimatedVisibility(
                     visible = searchOpen,

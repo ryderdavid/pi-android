@@ -5,9 +5,9 @@
 - [x] 1.2 His chat: hidden turns, no old reports, the short question (D1, D3, D7). Tests that his messages and unread mark stay.
 
 ## 2. App
-- [ ] 2.1 The line in his chat (D1)
-- [ ] 2.2 The coding chat: exchange, chip, connection line (D5, D8)
-- [ ] 2.3 Unit tests, guards, and a look at each screen on the emulator beside the drawings
+- [x] 2.1 The line in his chat (D1)
+- [x] 2.2 The coding chat: exchange, chip, connection line (D5, D8)
+- [x] 2.3 Unit tests, guards, and a look at each screen on the emulator beside the drawings
 
 ## 3. Release
 - [ ] 3.1 After the owner's yes: build, rollout, sign-off

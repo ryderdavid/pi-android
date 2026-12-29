@@ -218,6 +218,12 @@ internal object AgentStore {
         }
     }
 
+    /** The owner's hold on what he and a coding session say to each other. The list in Coding brings how it stands then. */
+    fun connectCoding(session: String, to: String, onResult: (Boolean) -> Unit) {
+        val link = api; val him = whom
+        scope.launch { onResult(runCatching { withContext(Dispatchers.IO) { (link ?: throw java.io.IOException("no Mac")).agentCoding(session, to, him) } }.isSuccess) }
+    }
+
     /** The owner has seen everything the Mac knows of. Cards that wait keep waiting. */
     fun seen() {
         val link = api ?: return

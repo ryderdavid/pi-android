@@ -153,6 +153,8 @@ class StudioApi internal constructor(
         else agentPost("team/$call", body, whom, if (call == "write") http.newBuilder().readTimeout(70, TimeUnit.SECONDS).build() else http)
     /** `{place}`: where a coding session has [kind], or null. 404 from a daemon without the route. */
     fun agentPlace(session: String, kind: String): JsonObject = execute(request("api","v1","agent","place",query=mapOf("session" to session,"kind" to kind)))
+    /** Lets him and a coding session talk: on, paused or off (openspec quiet-coding-handoffs D5). */
+    fun agentCoding(session: String, link: String, whom: String? = null) { agentPost("coding", buildJsonObject { put("session", session); put("link", link) }, whom) }
     fun agentPage(): JsonObject = execute(request("api","v1","agent","page"))
     /** The message's position, and whether it joined a reply that was being written, so that its own model was not used. */
     data class AgentSent(val seq: Long, val joined: Boolean)

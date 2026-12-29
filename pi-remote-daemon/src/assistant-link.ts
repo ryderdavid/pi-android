@@ -429,8 +429,10 @@ export class AssistantLink {
     return matched===true
   }
   /** Asks the owner on his screen for the daemon. Null when nobody answers in time, or when the work is stopped. */
-  ask(block:Extract<AgentBlock,{kind:'approval'}>,signal:AbortSignal,patienceMs=30*60_000):Promise<'allow'|'always'|'deny'|null>{
-    if(signal.aborted)return Promise.resolve(null)
+  async ask(block:Extract<AgentBlock,{kind:'approval'}>,signal:AbortSignal,patienceMs=30*60_000):Promise<'allow'|'always'|'deny'|null>{
+    // It stands after the message that led to it, so that has to be read first.
+    await this.read().catch(()=>{})
+    if(signal.aborted)return null
     this.open()
     const id='studio-'+randomUUID()
     const card:Card={id,after:this.page_?.last??this.base-1,at:Date.now(),n:(this.cards.at(-1)?.n??0)+1,block:{...block,runId:id,effectId:id}}

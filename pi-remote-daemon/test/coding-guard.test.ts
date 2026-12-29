@@ -69,3 +69,9 @@ test('the same problem in other words is the same, another one is not',()=>{
   assert.ok(alike(a,'Routine card: Pause pressed, nothing changes. The button Pause on the card for watching has no effect'))
   assert.ok(!alike(a,'Voice stops after the first sentence when the screen turns off'))
 })
+
+test('nothing on the test phone is asked about, and everything on his own is',()=>{
+  const ward={branch:'b',cwd:'/tmp/x',public:false,text:''}, asks=(c:string)=>!!judgeCommand(c,ward)
+  for(const c of ['adb -s RFCX40K712T uninstall pi.mac','adb -s RFCX40K712T shell pm clear pi.mac','adb -s emulator-5580 uninstall pi.mac','adb -e uninstall pi.mac'])assert.equal(asks(c),false,c)
+  for(const c of ['adb uninstall pi.mac','adb -s 100.70.101.118:5555 uninstall pi.mac','adb -s RFCX40K712T1 uninstall pi.mac','adb -s RFCX40K712T shell ls; adb -s 100.70.101.118:5555 shell pm clear pi.mac'])assert.equal(asks(c),true,c)
+})

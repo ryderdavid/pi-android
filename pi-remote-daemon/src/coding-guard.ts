@@ -35,12 +35,15 @@ function git(args:string[],away:boolean):string|null{
     return 'It throws away uncommitted work in another checkout.'
   return null
 }
+/** The owner's test phones, named as in AGENTS.md. Nothing on them matters (the owner, 29 December 2026). */
+const TEST_PHONES=['RFCX40K712T']
+const TRIAL=new RegExp(`(?:^| )(?:-s (?:emulator-\\S+|${TEST_PHONES.join('|')})|-e)(?: |$)`)
 function runs(name:string,args:string[]):string|null{
   const verbs=args.filter(a=>!a.startsWith('-')), has=(...any:string[])=>any.some(a=>verbs.includes(a)), said=args.join(' ')
   switch(name){
     case 'gh': return /\brepo delete\b|\brepo edit\b.*--visibility\b/.test(said)?'It deletes a repository or changes who can see it.':null
     case 'npm': case 'pnpm': case 'yarn': return has('publish')&&!args.includes('--dry-run')?'It publishes a package for everybody.':null
-    case 'adb': return !/(?:^| )(?:-s emulator-\S+|-e)(?: |$)/.test(said)&&/\b(?:uninstall|pm clear)\b/.test(said)?'It deletes an app or its data on a phone.':null
+    case 'adb': return !TRIAL.test(said)&&/\b(?:uninstall|pm clear)\b/.test(said)?'It deletes an app or its data on a phone.':null
     case 'docker': return /\bvolume (?:rm|remove|prune)\b|\bprune\b.*--volumes\b|\bdown\b.*(?: -v\b|--volumes\b)/.test(said)?'It deletes the files of a computer such as his.':null
     case 'colima': return has('delete')?'It deletes a computer such as his, with its files.':null
     case 'tailscale': return verbs[0]==='funnel'&&!has('status')?'It opens something on this Mac to the whole internet.':null

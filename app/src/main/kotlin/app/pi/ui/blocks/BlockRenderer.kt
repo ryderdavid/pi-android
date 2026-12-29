@@ -111,6 +111,9 @@ fun BlockRenderer(
     showTimestamps: Boolean = false,
     pairedDiff: ToolDiff? = null,
 ) {
+    // Between the assistant and this session (openspec quiet-coding-handoffs D8).
+    val talk = androidx.compose.runtime.remember(item) { app.pi.studio.agent.AssistantTalk.of(item) }
+    if (talk != null) return app.pi.studio.agent.TalkRow(talk, item.ts, modifier)
     when (item) {
         is UserMessage -> UserMessageBlock(item, modifier, onForkFromMessage, onImageClick, showTimestamps)
 
