@@ -446,6 +446,8 @@ Build 81 (0.4.3-studio.59, target 36) is on the Fold8 over build 79 with its dat
 
 The Pi package `pi-sign-off` (`~/Code/pi-studio-extensions/packages/pi-sign-off`) gives the owner a checklist after an install or deploy. The app draws it as the `SignOff` card, and the chat stays under "Needs attention" with "N to check" until it is settled (openspec `add-sign-off-card`). Packages can use the same reminder: emit `attention:hold {id, count, text}` and `attention:release {id}` on Pi's event bus.
 
+Once a release is signed off, the chat archives itself when the reply has ended, with ten seconds of Undo (openspec `archive-after-sign-off`). It stays open while the reply asks something, other work is named, the owner wrote again, or a package objects to `chat:closing {chat, keep(why)}`, as `pi-routines` does for an active routine. Needs a daemon from after 2026-12-28.
+
 `com.pi.remote-daemon.roll65` on 4215 runs `releases/8b2fd9d19815`. Backup: `config.before65.json`. Build 82 (0.4.3-studio.60, target 36) is on the Fold8 over build 81 with its data kept. It also holds the short model names of `40b94235`. The package is in `~/.pi/agent/settings.json` (before: `settings.json.before-sign-off`). A chat has the tool once its process starts after that. To check the live service, don't open the workspace `knowledge` through the API: it continues the last Scratch chat.
 
 ### Release show-session-work (2026-12-25)

@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
@@ -60,10 +61,11 @@ test('the daemon serves and changes the record', async t => {
 function fake(d: string) {
   const on: Record<string, Function> = {}, status: Record<string, any> = {}
   let tool: any
-  registerArchiveChat({ registerTool: (x: any) => { tool = x }, on: (e: string, f: Function) => { on[e] = f } }, d)
+  const events = new EventEmitter()
+  registerArchiveChat({ events, registerTool: (x: any) => { tool = x }, on: (e: string, f: Function) => { on[e] = f } }, d)
   const ctx = (answer: boolean, hasUI = true) => ({ hasUI, sessionManager: { getSessionId: () => 'me' },
     ui: { confirm: async () => answer, setStatus: (k: string, v: any) => { status[k] = v }, notify() {} } })
-  return { on, status, ctx, run: (c: any) => tool.execute('1', {}, undefined, undefined, c) }
+  return { on, events, status, ctx, run: (c: any) => tool.execute('1', {}, undefined, undefined, c) }
 }
 
 test('archive_chat waits for approval and for the reply to end', async t => {
@@ -90,4 +92,61 @@ test('archive_chat does nothing when declined or with no app attached', async t 
   f.on.agent_settled({}, no)
   await assert.rejects(f.run(f.ctx(true, false)), /No app/)
   assert.deepEqual(readLibrary(d).sessions, {})
+})
+
+/** A run in which the release is signed off, up to the end of the reply. */
+function signedOff(f: ReturnType<typeof fake>, text = 'Closed, archived and pushed.', stopReason = 'stop') {
+  const c = f.ctx(true)
+  let said: any
+  f.on.agent_start({}, c)
+  f.events.emit('signoff:finished', { chat: 'me', title: 'App 2', reply: (r: any) => { said = r } })
+  f.on.message_end({ message: { role: 'assistant', stopReason, content: [{ type: 'text', text }] } })
+  return { c, said }
+}
+
+test('a signed-off chat archives itself when the reply has ended', t => {
+  const d = dir(t), f = fake(d), { c, said } = signedOff(f)
+  assert.deepEqual(said, { closes: true })
+  assert.deepEqual(readLibrary(d).sessions, {})
+  f.on.agent_settled({}, c)
+  assert.ok(readLibrary(d).sessions.me)
+  assert.equal(JSON.parse(f.status[ARCHIVE_STATUS]).id, 'me')
+  // A turn within the countdown takes it back, and its own end archives nothing.
+  f.on.agent_start({}, c)
+  f.on.agent_settled({}, c)
+  assert.deepEqual(readLibrary(d).sessions, {})
+})
+
+test('a turn after the countdown leaves the archive alone', t => {
+  const d = dir(t), f = fake(d), { c } = signedOff(f)
+  f.on.agent_settled({}, c)
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + UNDO_MS + 1 })
+  f.on.agent_start({}, c)
+  assert.ok(readLibrary(d).sessions.me)
+})
+
+test('a signed-off chat stays open while something needs it', t => {
+  const d = dir(t)
+  const stays = (why: string, f: ReturnType<typeof fake>, c: any, event = {}) => { f.on.agent_settled(event, c); assert.deepEqual(readLibrary(d).sessions, {}, why) }
+  for (const [text, stop] of [['Done. Shall I also tag it?', 'stop'], ['Done.\n```a2ui\n{"event":{"name":"progress.proceed"}}\n```', 'stop'], ['', 'error']]) {
+    const f = fake(d), { c } = signedOff(f, text, stop)
+    stays(text || stop, f, c)
+  }
+  const stopped = fake(d)
+  stays('stopped', stopped, signedOff(stopped).c, { aborted: true })
+  const wrote = fake(d), w = signedOff(wrote).c
+  wrote.on.input({ source: 'interactive' })
+  stays('the owner wrote', wrote, w)
+  const watched = fake(d)
+  watched.events.on('chat:closing', (q: any) => q.keep('Fares is watched'))
+  const { c, said } = signedOff(watched)
+  assert.deepEqual(said, { closes: false, why: 'Fares is watched' })
+  stays('a routine', watched, c)
+})
+
+test('a message of an extension does not keep a signed-off chat open', t => {
+  const d = dir(t), f = fake(d), { c } = signedOff(f)
+  f.on.input({ source: 'extension' })
+  f.on.agent_settled({}, c)
+  assert.ok(readLibrary(d).sessions.me)
 })
