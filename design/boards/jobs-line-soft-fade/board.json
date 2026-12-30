@@ -11,7 +11,10 @@
     "app/src/main/kotlin/app/pi/ui/components/PiFloatingPage.kt",
     "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt",
     "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt",
-    "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt"
+    "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt",
+    "design/boards/team-stack",
+    "app/src/main/kotlin/app/pi/studio/agent/AgentAttachments.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatComposer.kt"
   ],
   "directions": [
     {
@@ -54,8 +57,24 @@
       }
     },
     {
+      "id": "chat-images",
+      "title": "5. Images in a coding chat",
+      "device": {
+        "width": 444,
+        "height": 702
+      }
+    },
+    {
+      "id": "assistant-images",
+      "title": "6. Images in the assistant's chat",
+      "device": {
+        "width": 444,
+        "height": 702
+      }
+    },
+    {
       "id": "images",
-      "title": "5. Images attached",
+      "title": "7. Images in a new chat",
       "device": {
         "width": 444,
         "height": 702
@@ -63,7 +82,7 @@
     },
     {
       "id": "images-dark",
-      "title": "6. Images attached, dark",
+      "title": "8. The same, dark",
       "device": {
         "width": 444,
         "height": 702
@@ -71,7 +90,7 @@
     },
     {
       "id": "images-narrow",
-      "title": "7. Narrow phone, images scroll",
+      "title": "9. Narrow phone, images scroll",
       "device": {
         "width": 360,
         "height": 780
