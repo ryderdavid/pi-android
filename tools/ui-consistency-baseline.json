@@ -22,7 +22,7 @@
   "spacing": 9
  },
  "app/src/main/kotlin/app/pi/studio/agent/AgentMessages.kt": {
-  "spacing": 17
+  "spacing": 16
  },
  "app/src/main/kotlin/app/pi/studio/agent/AgentModelParts.kt": {
   "spacing": 3
@@ -31,14 +31,14 @@
   "spacing": 12
  },
  "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt": {
-  "scrim": 2,
-  "spacing": 13
+  "scrim": 1,
+  "spacing": 12
  },
  "app/src/main/kotlin/app/pi/studio/agent/CodingCard.kt": {
   "spacing": 8
  },
  "app/src/main/kotlin/app/pi/studio/agent/CrewScreen.kt": {
-  "scrim": 2
+  "scrim": 1
  },
  "app/src/main/kotlin/app/pi/studio/bench/LiveBenchCards.kt": {
   "corner": 1,
@@ -441,7 +441,7 @@
   "spacing": 11
  },
  "app/src/main/kotlin/app/pi/ui/screens/ChatScreen.kt": {
-  "scrim": 2,
+  "scrim": 1,
   "spacing": 10
  },
  "app/src/main/kotlin/app/pi/ui/screens/ChatScreenComponents.kt": {
