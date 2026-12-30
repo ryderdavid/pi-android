@@ -11,6 +11,13 @@ internal enum class AgentPose(val wire: String) {
     val once: Boolean get() = this == Greet || this == Done
 }
 
+/** How somebody is spoken of. The owner sets it for each of the team; the assistant is he. */
+internal enum class Spoken(val wire: String, val isRunning: String) {
+    He("he", "he is running"), She("she", "she is running"), They("they", "they are running");
+    val label get() = when (this) { He -> tr("他", "He / him"); She -> tr("她", "She / her"); They -> tr("TA", "They / them") }
+    companion object { fun of(wire: String?) = entries.firstOrNull { it.wire == wire } ?: He }
+}
+
 /** The name plate: his name, or in words what he is doing or what is wrong. */
 internal data class AgentPlate(val text: String, val tone: Tone) { enum class Tone { Name, Busy, Trouble } }
 

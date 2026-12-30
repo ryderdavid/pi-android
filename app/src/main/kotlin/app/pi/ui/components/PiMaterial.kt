@@ -308,6 +308,17 @@ fun PiDockScrim(fade: Dp, solid: Dp, color: Color, modifier: Modifier = Modifier
     }
 }
 
+/** How much further than its header a conversation's upper edge reaches. */
+const val CHAT_EDGE_REACH = 1.158f
+
+/**
+ * The upper edge of every chat, the assistant's and the coding ones (openspec mocks-are-specs D8): the conversation runs up behind
+ * the [header], which reaches from the top of the screen to below its parts, and fades gradually. It is never cut off.
+ */
+@Composable
+fun PiChatEdge(header: Dp, color: Color, modifier: Modifier = Modifier) =
+    PiEdgeScrim(isTop = true, color = color, modifier = modifier.fillMaxWidth().height(header * CHAT_EDGE_REACH), soft = true)
+
 /** Subtle recessed well shadow for segmented-control tracks and switch troughs. */
 fun Modifier.piTrackRecess(
     shape: Shape,
@@ -659,9 +670,24 @@ fun PiEdgeScrim(
     isTop: Boolean,
     color: Color,
     modifier: Modifier = Modifier,
+    /** For a conversation that runs up behind its header: it fades over the whole height. See [PiChatEdge]. */
+    soft: Boolean = false,
 ) {
-    val brush = remember(isTop, color) {
-        if (isTop) {
+    val brush = remember(isTop, color, soft) {
+        if (soft) {
+            Brush.verticalGradient(
+                0.00f to color,
+                0.10f to color.copy(alpha = 0.98f),
+                0.24f to color.copy(alpha = 0.85f),
+                0.42f to color.copy(alpha = 0.635f),
+                0.56f to color.copy(alpha = 0.46f),
+                0.68f to color.copy(alpha = 0.29f),
+                0.79f to color.copy(alpha = 0.14f),
+                0.89f to color.copy(alpha = 0.05f),
+                0.96f to color.copy(alpha = 0.01f),
+                1.00f to color.copy(alpha = 0.00f),
+            )
+        } else if (isTop) {
             Brush.verticalGradient(
                 0.00f to color,
                 0.24f to color.copy(alpha = 0.985f),

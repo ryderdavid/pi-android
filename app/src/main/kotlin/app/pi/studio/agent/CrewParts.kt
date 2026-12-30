@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
@@ -69,17 +70,19 @@ internal fun crewWords(state: String, activity: String?): String = when (state) 
 
 /** In a row: as in his header, only smaller. The place is as wide as the circle, and as high as from its top to the feet. */
 /** How tall somebody stands: in a list, in the row of the team, and where a character is chosen. */
-internal object FigureSize { val Row = 44.dp; val Team = 58.dp; val Choice = 84.dp }
+internal object FigureSize { val Line = 34.dp; val Row = 44.dp; val Team = 58.dp; val Choice = 84.dp }
 private val FIGURE = FigureSize.Row
 private val PLACE_WIDTH = 42.dp
 private val PLACE_HEIGHT = 50.dp
 
 /** [tall]: how tall it stands. Its place grows with it. */
 @Composable
-internal fun Figure(who: String?, state: String, moves: Boolean, tall: Dp = FIGURE) = Box(Modifier.size(PLACE_WIDTH * (tall / FIGURE), PLACE_HEIGHT * (tall / FIGURE))) {
+internal fun Figure(who: String?, state: String, moves: Boolean, tall: Dp = FIGURE, /** With the circle behind it. */ disc: Boolean = true) = Box(Modifier.size(PLACE_WIDTH * (tall / FIGURE), PLACE_HEIGHT * (tall / FIGURE))) {
     // The picture has empty margins and is larger than its place. Without this it would be squeezed into it.
-    AgentCharacter(crewPose(state), Modifier.wrapContentSize(Alignment.BottomCenter, unbounded = true), scale = 0.65f * (tall / FIGURE), stand = tall, who = who, still = !moves)
+    AgentCharacter(crewPose(state), Modifier.wrapContentSize(Alignment.BottomCenter, unbounded = true), scale = 0.65f * (tall / FIGURE), disc = disc, stand = tall, who = who, still = !moves)
 }
+/** How far a figure without its circle goes up, so that its body stands in the middle of its place. */
+internal fun Modifier.bodyInTheMiddle(tall: Dp) = offset(y = -(PLACE_HEIGHT * (tall / FIGURE) - tall) / 2)
 
 /** From his message down to whoever has the work. */
 @Composable

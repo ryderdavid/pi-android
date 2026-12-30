@@ -719,6 +719,8 @@ fun PiSpinner(
     size: Dp = 18.dp,
     strokeWidth: Dp = 1.8.dp,
     color: Color = PiTheme.palette.accent,
+    /** Around something else: a longer arc without a track, and slower. */
+    around: Boolean = false,
 ) {
     val animEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val angleState = if (animEnabled) {
@@ -726,7 +728,7 @@ fun PiSpinner(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 860, easing = LinearEasing),
+                animation = tween(durationMillis = if (around) 1_100 else 860, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
             label = "pi-spinner-angle",
@@ -743,7 +745,7 @@ fun PiSpinner(
             (this.size.height - strokePx).coerceAtLeast(1f),
         )
         val topLeft = Offset(inset, inset)
-        drawArc(
+        if (!around) drawArc(
             color = trackColor,
             startAngle = 0f,
             sweepAngle = 360f,
@@ -755,7 +757,7 @@ fun PiSpinner(
         drawArc(
             color = color,
             startAngle = (angleState?.value ?: -90f) - 90f,
-            sweepAngle = 115f,
+            sweepAngle = if (around) 180f else 115f,
             useCenter = false,
             topLeft = topLeft,
             size = arcSize,

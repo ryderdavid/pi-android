@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -88,7 +90,7 @@ internal fun Modifier.bubble(owner: Boolean = false): Modifier = piSurface(
 /** One message of the agent or the owner, drawn part by part. */
 @Composable
 internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (AgentBlock, String, (AgentStore.AnswerResult) -> Unit) -> Unit, onOpenRakazo: () -> Unit,
-    onOpenComputer: (() -> Unit)? = null, onPi: Boolean = false, onOpenCrew: (String) -> Unit = {}) {
+    onOpenComputer: (() -> Unit)? = null, onPi: Boolean = false, onOpenCrew: (String) -> Unit = {}, /** The line above says already from whom this is. */ named: Boolean = false) {
     Column(
         Modifier.fillMaxWidth().testTag("agent-message:" + message.id),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -106,7 +108,7 @@ internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (A
             "note" -> NoteLine(block)
             "turn" -> TurnLine(block)
             "session" -> CodingLine(message, block)
-            "crew" -> CrewRow(block, onOpenCrew)
+            "crew" -> if (!(named && block.report)) CrewRow(block, onOpenCrew)
             "brief" -> BriefCard(block.text)
             else -> if (block.type == "computer" && onOpenComputer != null) ComputerCard(block, onOpenComputer) else UnsupportedRow(block, onOpenRakazo.takeIf { !onPi })
         } }
@@ -305,20 +307,21 @@ private fun UnsupportedRow(block: AgentBlock, onOpenRakazo: (() -> Unit)?) {
 @Composable
 internal fun SpeakerLine(who: String, words: String, tag: String, action: String? = null, onAction: () -> Unit = {}) {
     val name = if (who.isEmpty()) LocalAgentTalk.current.name.orEmpty() else AgentStore.crew.member(who)?.name.orEmpty()
-    Row(Modifier.fillMaxWidth().heightIn(min = PiSpacing.tapTarget).padding(horizontal = PiSpacing.tiny).testTag(tag), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
-        Figure(who.ifEmpty { null }, "finished", moves = false, tall = 34.dp)
+    Row(Modifier.fillMaxWidth().testTag(tag), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+        Figure(who.ifEmpty { null }, "finished", moves = false, tall = FigureSize.Line)
         Text(androidx.compose.ui.text.buildAnnotatedString {
             pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)); append(name); pop(); append(" $words")
         }, Modifier.weight(1f), style = PiType.caption, color = PiTheme.palette.muted)
-        if (action != null) PiTextAction(action, onAction, Modifier.testTag("$tag-action"))
+        // It is pressed on more than the line's own height.
+        if (action != null) Box(Modifier.height(FigureSize.Line), contentAlignment = Alignment.Center) { PiTextAction(action, onAction, Modifier.requiredHeight(PiSpacing.tapTarget).testTag("$tag-action")) }
     }
 }
 @Composable
 private fun TurnLine(block: AgentBlock) {
     val back = block.keep?.let { to -> AgentStore.crew.thread(to)?.let { AgentStore.crew.member(it.who)?.name } ?: LocalAgentTalk.current.name }
     SpeakerLine(block.who, when (block.why) {
-        "answered" -> tr("有了答案", "has an answer"); "took" -> tr("接了过去", "took this"); "back" -> tr("回来了", "is back with you"); else -> tr("在和你说话", "is with you")
-    }, "turn:" + block.why, back?.let { tr("留给${CrewRowRules.short(it)}", "Keep with ${CrewRowRules.short(it)}") }, AgentStore::keepWith)
+        "answered" -> tr("有了答案", "has an answer"); "asks" -> tr("有个问题", "has a question"); "took" -> tr("接了过去", "took this"); "back" -> tr("回来了", "is back with you"); else -> tr("在和你说话", "is with you")
+    }, "turn:" + block.why, back?.let { tr("留给${TeamIconRules.short(it)}", "Keep with ${TeamIconRules.short(it)}") }, AgentStore::keepWith)
 }
 
 @Composable
@@ -364,7 +367,7 @@ internal fun OutgoingMessage(item: AgentOutgoing, reachable: Boolean, onPi: Bool
             item.refused && onPi -> tr("没有被接受。点按删除。", "Not sent: it wasn’t accepted. Tap to remove.")
             item.refused -> tr("Rakazo 没有接受。点按删除。", "Not sent: Rakazo didn’t accept it. Tap to remove.")
             item.seq == null && !AgentStore.heard -> tr("尚未发送。电脑恢复连接后会自动发送。", "Not sent yet. It goes when the Mac is back.")
-            item.seq == null && !reachable && onPi -> tr("尚未发送。他恢复运行后会自动发送。", "Not sent yet. It goes when he is running again.")
+            item.seq == null && !reachable && onPi -> item.to?.let { AgentStore.crew.thread(it)?.who }.let { who -> tr("尚未发送。恢复运行后会自动发送。", "Not sent yet. It goes when ${Spoken.of(AgentStore.crew.member(who.orEmpty())?.pronouns).isRunning} again.") }
             item.seq == null && !reachable -> tr("尚未发送。Rakazo 恢复连接后会自动发送。", "Not sent yet. It goes when Rakazo is back.")
             else -> null
         }

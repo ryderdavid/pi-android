@@ -110,7 +110,7 @@ private val Faded = ColorFilter.colorMatrix(ColorMatrix().apply {
 
 @Composable
 private fun Disc(size: Dp, modifier: Modifier) {
-    Box(modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest))
+    Box(modifier.size(size).testTag("agent-disc").clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest))
 }
 
 /** Plays [pose]. After one that plays once he goes on idling, and [onPlayed] is called. */

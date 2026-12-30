@@ -26,7 +26,7 @@ async function lab(t:any,app=true){
   await writeFile(join(l.assistantDir,'access.json'),'{}',{mode:0o600}); process.kill(await until(()=>l.assistantPid(),'pid'),'SIGKILL')
   const his:any[]=[], theirs:any[]=[]
   l.scripts((r:any)=>{
-    const system=wordsOf(r.messages[0]), who=/You are (Maple|Reed),/.exec(system)?.[1]
+    const system=wordsOf(r.messages[0]), who=/You are (Maple|Reed)\b/.exec(system)?.[1]
     if(/Say in at most three short sentences/.test(system))return {text:'They settled on January.'}
     if(!who)return his.shift()??{text:'done'}
     const i=theirs.findIndex(x=>!x.of||x.of===who); return i<0?{text:'done'}:theirs.splice(i,1)[0]

@@ -42,7 +42,7 @@ import app.pi.ui.components.PiComposerSendButton
 import app.pi.ui.components.PiComposerShell
 import app.pi.ui.components.PiComposerStopButton
 import app.pi.ui.components.PiDockScrim
-import app.pi.ui.components.PiEdgeScrim
+import app.pi.ui.components.PiChatEdge
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.piComposerCrown
 import app.pi.ui.theme.PiSpacing
@@ -81,7 +81,7 @@ private fun CrewConversation(chat: CrewChat, covered: Boolean, onClose: () -> Un
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("crew-screen")) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime)) {
             AgentCards(chat) {
-                Feed(items, list, Modifier.fillMaxSize(), boxHeight, follow, { follow = it }, top = if (typing) top + 70.dp else headerHeight() + 44.dp,
+                Feed(items, list, Modifier.fillMaxSize(), boxHeight, follow, { follow = it }, top = if (typing) feedTop(true) else feedTop(false) + 20.dp,
                     reachable = chat.heard, onPi = true, openRakazo = { }, openComputer = null, of = chat)
             }
             val under = PiSpacing.composerBottomGap + if (app.pi.ui.navigation.LocalTabBar.current) 0.dp else with(density) { WindowInsets.navigationBars.exclude(WindowInsets.ime).getBottom(density).toDp() }
@@ -90,8 +90,9 @@ private fun CrewConversation(chat: CrewChat, covered: Boolean, onClose: () -> Un
                 CrewMessageBox(chat, name) { follow = true; scope.launch { list.scrollToItem(0) } }
             }
         }
-        Box {
-            PiEdgeScrim(isTop = true, color = MaterialTheme.colorScheme.background, modifier = Modifier.matchParentSize())
+        var headerTall by remember { mutableStateOf(0.dp) }
+        PiChatEdge(headerTall, MaterialTheme.colorScheme.background)
+        Box(Modifier.onSizeChanged { headerTall = with(density) { it.height.toDp() } }) {
             Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = PiSpacing.pageHorizontal, end = PiSpacing.pageHorizontal, top = PiSpacing.tiny, bottom = if (typing) 20.dp else 30.dp), verticalAlignment = Alignment.Top) {
                 RoundButton(PiIcons.ArrowBack, tr("返回对话", "Back to chat"), onClick = onClose)
                 Box(Modifier.weight(1f).padding(horizontal = PiSpacing.small), contentAlignment = Alignment.TopCenter) {

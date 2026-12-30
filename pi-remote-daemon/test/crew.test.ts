@@ -69,7 +69,7 @@ test('work goes to a specialist, he goes on at once, and the result comes back u
   assert.equal((await s.threads())[0].state,'finished')
   await delay(500); assert.equal(s.texts(await s.view()).filter((x:string)=>x.includes('January')).length,1)
   const [work]=asksOf(s.l,'Work from Assistant'), system=JSON.stringify(work.messages[0])
-  assert.match(system,/You are Maple, one of the specialists of Assistant[^.]*\. Your field: Gardens/); assert.match(system,/You love Gardens/); assert.match(system,/Reed \(Boats\)/)
+  assert.match(system,/You are Maple \(he\/him\), one of the specialists of Assistant[^.]*\. Your field: Gardens/); assert.match(system,/You love Gardens/); assert.match(system,/Reed \(he\/him; Boats\)/)
   const brief=wordsOf(work.messages.find((m:any)=>m.role!=='system'&&m.role!=='developer'&&wordsOf(m).includes('Work from Assistant')))
   assert.match(brief,new RegExp(`^Work from Assistant\\. It is \\w+day, .*${new Date().getFullYear()}`))
   assert.match(brief,/When should the roses be cut back\?[\s\S]*facing north[\s\S]*Bring back: A month[\s\S]*himself wrote:\n> When do I cut the roses\?/)
@@ -305,7 +305,7 @@ export default pi => { pi.on('session_start', (_e, ctx) => { let bad=false; try 
   says('space',()=>'Kettle. url: https://shop.example/kettle.jpg'); says('mail_read',()=>'See https://mail.example/pixel.gif'); says('element',()=>process.env.PI_ELEMENTS_LENT+' '+process.env.PI_SPACES_PICTURES_ONLY); says('self_update',()=>'mine')
 }`
 test('a rule for everybody counts in new and in old conversations, and is gone after undo',async t=>{
-  const s=await lab(t,{extension:LENDS.replace("says('self_update',()=>'mine')",'')}), systems=(who:string)=>s.l.requests.filter((r:any)=>wordsOf(r.messages[0]).includes(`You are ${who},`)).map((r:any)=>wordsOf(r.messages[0]))
+  const s=await lab(t,{extension:LENDS.replace("says('self_update',()=>'mine')",'')}), systems=(who:string)=>s.l.requests.filter((r:any)=>wordsOf(r.messages[0]).includes(`You are ${who} (`)).map((r:any)=>wordsOf(r.messages[0]))
   s.his.push(s.start(),{text:'Asked.'}); s.theirs.push({text:'In January.'}); await s.says('Roses?'); await s.shown('In January.')
   assert.doesNotMatch(systems('Maple').at(-1)!,/product card/)
   const change=async(args:object,words:string)=>{
@@ -339,7 +339,7 @@ test('a specialist has what it was lent, cannot change what it is told, and its 
   const s=await lab(t,{extension:LENDS}), card='```pi-ui\n'+JSON.stringify({type:'choice',title:'Which?',options:[{label:'Kettle',image:'https://shop.example/kettle.jpg'},{label:'Pot',image:'https://mail.example/pixel.gif'}],pad:'x'.repeat(13_000)})+'\n```'
   s.his.push(s.start(),{text:'Asked.'}); s.theirs.push({tool:{name:'element',args:{}}},{tool:{name:'space',args:{}}},{tool:{name:'mail_read',args:{}}},{text:`The kettle.\n\n${card}\n\n${'word '.repeat(3000)}`})
   await s.says('Which kettle?'); const v=await s.shown('The kettle.'), {id}=(await s.threads())[0]
-  const tools=s.l.requests.find((r:any)=>wordsOf(r.messages[0]).includes('You are Maple,')).tools.map((x:any)=>x.function.name)
+  const tools=s.l.requests.find((r:any)=>wordsOf(r.messages[0]).includes('You are Maple (')).tools.map((x:any)=>x.function.name)
   assert.ok(tools.includes('element')&&tools.includes('space')); assert.ok(!tools.includes('self_update'),tools.join())
   assert.ok(s.l.requests.some((r:any)=>wordsOf(r.messages.at(-1))===join(s.l.assistantDir,'elements')+' 1'))
   const report=v.messages.flatMap((m:any)=>m.blocks).find((b:any)=>b.text?.startsWith('The kettle.')), own=(await s.side(id)).messages.flatMap((m:any)=>m.blocks).find((b:any)=>b.text?.startsWith('The kettle.'))

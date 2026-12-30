@@ -26,7 +26,7 @@ import app.pi.ui.components.PiDockScrim
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onPlaced
-import app.pi.ui.components.PiEdgeScrim
+import app.pi.ui.components.PiChatEdge
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.piInteractiveSurface
@@ -1876,14 +1876,7 @@ internal fun ChatBody(
             val statusTopDp = with(density) { statusTopPx.toDp() }
             val topFeather = PiSpacing.composerGradientFade
             val topScrimHeight = (topChromeHeightDp + topFeather).coerceAtLeast(statusTopDp + 44.dp)
-            PiEdgeScrim(
-                isTop = true,
-                color = pageBackground,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(topScrimHeight),
-            )
+            PiChatEdge(topScrimHeight, pageBackground, Modifier.align(Alignment.TopCenter))
 
             // 悬浮顶部双胶囊 + 可选查找浮条 + 扩展 header（高度实时回写给列表顶部留白，首条消息永远零遮挡）
             Column(
