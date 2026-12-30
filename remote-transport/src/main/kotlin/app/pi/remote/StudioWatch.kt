@@ -30,6 +30,10 @@ class StudioWatch internal constructor(
         fun agent(api: StudioApi, onLink: (Boolean) -> Unit, onFrame: (JsonObject) -> Unit) =
             StudioWatch(api.http, api.agentSocket(), "studio-agent", 15, onLink, onFrame)
 
+        /** Cards to draw, for the app on the Mac that does nothing else (openspec draw-cards-without-the-phone). */
+        fun drawer(api: StudioApi, onLink: (Boolean) -> Unit, onFrame: (JsonObject) -> Unit) =
+            StudioWatch(api.http, api.drawerSocket(), "studio-drawer", 15, onLink, onFrame)
+
         /** A side conversation, while it is on screen (openspec assistant-crew). */
         fun crew(api: StudioApi, id: String, onLink: (Boolean) -> Unit, onFrame: (JsonObject) -> Unit) =
             StudioWatch(api.http, api.crewSocket(id), "studio-crew", 15, onLink, onFrame)

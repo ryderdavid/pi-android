@@ -136,6 +136,8 @@ class StudioApi internal constructor(
     }
     internal fun attentionSocket() = request("ws","v1","attention").build()
     // ---- the owner's agent (openspec add-agent-chat). Every call is a 404 from a daemon without it.
+    /** For the app where it only draws his cards (openspec draw-cards-without-the-phone D2). */
+    internal fun drawerSocket() = request("ws","v1","agent","drawer").build()
     internal fun agentSocket() = request("ws","v1","agent").header("X-Pi-Agent","assistant").header("X-Pi-Room","1").build()
     /** [whom]: the agent this is meant for. A Mac that has another one by now answers 409 and does nothing. An older one ignores it. */
     private fun agentPost(call: String, body: JsonObject, whom: String? = null, transport: OkHttpClient = http) =

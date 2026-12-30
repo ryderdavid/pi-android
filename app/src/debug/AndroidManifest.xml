@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug builds only: draws the assistant's cards for the Mac in an emulator (openspec draw-cards-without-the-phone D5).
+             Started with adb, so it is exported; it reaches only a daemon on the emulator's host or on loopback. -->
+        <activity
+            android:name=".drawer.CardDrawerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|fontScale"
+            android:exported="true"
+            android:launchMode="singleTask" />
+    </application>
+</manifest>

@@ -133,10 +133,10 @@ class ElementVersionsTest {
         rule.onNodeWithTag("style-remove-s1").performScrollTo().performClick(); until { line == null }; has("Nothing yet")
     }
 
-    private var draws: (suspend (JsonObject) -> JsonObject)? = null
+    private var draws: (suspend (JsonObject, JsonObject?) -> JsonObject)? = null
     private fun studio() { rule.setContent { PiTheme(dark = true) { Column(Modifier.fillMaxSize()) { ElementDrawing { draws = it }; androidx.compose.material3.Text("The chat") } } }; rule.waitForIdle() }
     /** Off the test's clock, as in the app: it waits for real frames. */
-    private fun draw(surface: JsonObject): JsonObject { var answer: JsonObject? = null; val t = kotlin.concurrent.thread { answer = runBlocking { withContext(Dispatchers.Main) { draws!!(surface) } } }; until2 { !t.isAlive }; return answer!! }
+    private fun draw(surface: JsonObject, asked: JsonObject? = null): JsonObject { var answer: JsonObject? = null; val t = kotlin.concurrent.thread { answer = runBlocking { withContext(Dispatchers.Main) { draws!!(surface, asked) } } }; until2 { !t.isAlive }; return answer!! }
     private fun until2(what: () -> Boolean) = rule.waitUntil(30_000) { what() }
     private fun surface(fence: String) = Json.parseToJsonElement(fence).jsonObject["createSurface"]!!.jsonObject
 
@@ -155,6 +155,25 @@ class ElementVersionsTest {
         }
         assertEquals("[]", answer["faults"].toString())
         rule.onNodeWithText("The chat").assertIsDisplayed(); assertEquals(0, rule.onAllNodesWithTag("space-card").fetchSemanticsNodes().size)
+    }
+
+    /** openspec draw-cards-without-the-phone D3: what is behind a tab and inside a Fold is seen too. */
+    @Test fun aStateIsDrawnAndSaidBack() {
+        studio()
+        val parts = """[{"id":"root","component":"Element","name":"Person","version":1,"title":"Person","child":"c"},{"id":"c","component":"Column","children":["t"]},""" +
+            """{"id":"t","component":"Tabs","tabs":[{"title":"Facts","child":"a"},{"title":"Doubts","child":"f"}]},{"id":"a","component":"Words","text":"FIRSTTAB"},""" +
+            """{"id":"f","component":"Fold","head":"h","label":"Why","body":"b"},{"id":"h","component":"Words","text":"Why"},{"id":"b","component":"Words","text":"${"Because two people have this name. ".repeat(30)}"}]"""
+        val card = surface("""{"createSurface":{"surfaceId":"element-person-1","catalogId":"pi.chat/v1","components":$parts}}""")
+        fun one(a: JsonObject) = a["pictures"]!!.jsonArray.single()
+        fun tall(a: JsonObject) = one(a).str("height")!!.toInt()
+        fun asked(tab: Int, folds: Boolean) = Json.parseToJsonElement("""{"state":{"tab":$tab,"folds":$folds},"looks":["narrow"]}""").jsonObject
+        val front = draw(card); assertEquals(4, front["pictures"]!!.jsonArray.size); assertEquals(null, front["state"])
+        val shut = draw(card, asked(1, false)); val opened = draw(card, asked(1, true)); val past = draw(card, asked(7, true))
+        assertEquals("""{"tab":1,"folds":true}""", opened["state"].toString()); assertEquals("narrow", one(opened).str("look"))
+        File(out, "state-open.jpg").writeBytes(Base64.decode(one(opened).str("base64"), Base64.DEFAULT))
+        assertTrue("the Fold is open: ${tall(shut)} then ${tall(opened)}", tall(opened) > tall(shut) + 200)
+        assertEquals("a tab it does not have is its last", tall(opened), tall(past))
+        assertEquals("the app's own switch between tabs is not the card's fault", "[]", front["faults"].toString())
     }
 
     @Test fun faultsAreNamed() {

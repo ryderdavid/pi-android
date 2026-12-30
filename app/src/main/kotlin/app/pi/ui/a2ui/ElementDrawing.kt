@@ -20,11 +20,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -48,19 +50,29 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 
 /**
  * Pictures of a card that the assistant wants to see before he shows it (openspec assistant-made-elements D9): drawn by
  * the parts that will show it, in a view that is never seen, and measured. It can load nothing and send nothing.
  */
 @Composable
-internal fun ElementDrawing(offer: ((suspend (JsonObject) -> JsonObject)?) -> Unit) {
+internal fun ElementDrawing(offer: ((suspend (JsonObject, JsonObject?) -> JsonObject)?) -> Unit) {
     val activity = LocalActivity.current ?: return
     // The owner's theme, fonts and language come along.
     val context = rememberCompositionContext()
     val studio = remember(activity, context) { ElementStudio(activity.findViewById(android.R.id.content), context) }
     DisposableEffect(studio) { offer(studio::draw); onDispose { offer(null); studio.close() } }
 }
+
+/**
+ * Another state of a card than the one it opens in (openspec draw-cards-without-the-phone D3): which tab is in front,
+ * the last if it has fewer, and every Fold open. Read once by a part as it is first drawn; null everywhere but in a drawing.
+ */
+internal data class DrawnState(val tab: Int, val folds: Boolean)
+internal val LocalDrawnState = staticCompositionLocalOf<DrawnState?> { null }
 
 /** [other]: the brightness that the owner does not use now. */
 private enum class Look(val wire: String, val width: Int, val text: Float = 1f, val other: Boolean = false) { Narrow("narrow", 384), Other("other", 384, other = true), Large("large", 384, text = 1.6f), Wide("wide", 720) }
@@ -71,19 +83,25 @@ internal class ElementStudio(private val content: ViewGroup, private val context
 
     fun close() { stage?.let(content::removeView); stage = null }
 
-    suspend fun draw(surface: JsonObject): JsonObject = one.withLock {
+    /** [asked]: the request, which may name a `state` and the `looks` that are wanted. One that names neither is drawn as it opens, in all looks. */
+    suspend fun draw(surface: JsonObject, asked: JsonObject? = null): JsonObject = one.withLock {
+        val given = asked?.get("state") as? JsonObject
+        val state = given?.let { s -> (s["tab"] as? JsonPrimitive)?.intOrNull?.takeIf { it in 0..9 }?.let { DrawnState(it, (s["folds"] as? JsonPrimitive)?.booleanOrNull == true) } }
+        val wanted = (asked?.get("looks") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
+        val looks = Look.entries.filter { it.wire in wanted }.ifEmpty { Look.entries }
         val body = JsonObject(mapOf("version" to JsonPrimitive("1.0"), "createSurface" to surface)).toString()
         refused(body)?.let { return@withLock JsonObject(mapOf("error" to JsonPrimitive("refused"), "message" to JsonPrimitive("The app would not draw it as a card: $it".take(400)))) }
         withTimeout(LIMIT_MS) {
             val pictures = ArrayList<JsonObject>(); val faults = LinkedHashSet<JsonObject>()
-            for (look in Look.entries) shoot(body, look).let { (picture, wrong) -> pictures += picture; faults += wrong }
-            JsonObject(mapOf("pictures" to JsonArray(pictures), "faults" to JsonArray(faults.take(MAX_FAULTS))))
+            for (look in looks) shoot(body, look, state).let { (picture, wrong) -> pictures += picture; faults += wrong }
+            // The state is said back, so that who asked knows it was drawn and not the card as it opens.
+            JsonObject(buildMap { put("pictures", JsonArray(pictures)); put("faults", JsonArray(faults.take(MAX_FAULTS))); if (state != null) put("state", JsonObject(mapOf("tab" to JsonPrimitive(state.tab), "folds" to JsonPrimitive(state.folds)))) })
         }
     }
 
-    private suspend fun shoot(body: String, look: Look): Pair<JsonObject, List<JsonObject>> {
+    private suspend fun shoot(body: String, look: Look, state: DrawnState?): Pair<JsonObject, List<JsonObject>> {
         val width = (look.width * SCALE).toInt()
-        val view = ComposeView(content.context).apply { setParentCompositionContext(this@ElementStudio.context); setContent { Sheet(body, look) } }
+        val view = ComposeView(content.context).apply { setParentCompositionContext(this@ElementStudio.context); setContent { Sheet(body, look, state) } }
         val here = Stage(content.context, width).also { it.addView(view); content.addView(it); stage = it }
         try {
             // Text that is long is read in the background first.
@@ -102,9 +120,9 @@ internal class ElementStudio(private val content: ViewGroup, private val context
     }
 
     @Composable
-    private fun Sheet(body: String, look: Look) {
+    private fun Sheet(body: String, look: Look, state: DrawnState?) {
         val screen = Configuration(LocalConfiguration.current).apply { screenWidthDp = look.width; fontScale = look.text }
-        CompositionLocalProvider(LocalDensity provides Density(SCALE, look.text), LocalConfiguration provides screen) {
+        CompositionLocalProvider(LocalDensity provides Density(SCALE, look.text), LocalConfiguration provides screen, LocalDrawnState provides state) {
             val sheet = @Composable { Box(Modifier.fillMaxWidth().background(PiTheme.palette.pageBg).padding(PiSpacing.cardPadding)) { A2uiStandaloneFence(body, true, Modifier, interactive = true) } }
             if (look.other) PiTheme(dark = !PiTheme.isDark, typographyProfile = LocalPiTypographyProfile.current, content = sheet) else sheet()
         }
@@ -119,6 +137,8 @@ internal class ElementStudio(private val content: ViewGroup, private val context
         fun walk(n: SemanticsNode, see: (SemanticsNode) -> Unit) { see(n); n.children.forEach { walk(it, see) } }
         walk(owner.rootSemanticsNode) { n ->
             if (SemanticsActions.OnClick !in n.config) return@walk
+            // The switch between tabs is the app's own, the same on every card: nothing that a card can mend.
+            if (n.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton) return@walk
             if (n.size.width < LEAST * SCALE || n.size.height < LEAST * SCALE) fault("small_target", name(n))
             if (name(n).isBlank()) fault("no_label", "")
         }

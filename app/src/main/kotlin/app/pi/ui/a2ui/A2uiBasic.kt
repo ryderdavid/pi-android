@@ -406,7 +406,8 @@ private fun A2Tabs(scope: A2uiComponentScope, modifier: Modifier) {
         }.orEmpty()
     }
     if (children.isEmpty()) return
-    var index by rememberSaveable(scope.surfaceId, scope.component.id) { mutableIntStateOf(0) }
+    val first = LocalDrawnState.current?.tab ?: 0
+    var index by rememberSaveable(scope.surfaceId, scope.component.id) { mutableIntStateOf(first) }
     val view = LocalView.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
         PiSegmentedControl(

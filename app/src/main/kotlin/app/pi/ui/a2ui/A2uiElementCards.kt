@@ -290,7 +290,8 @@ private fun Show(scope: A2uiComponentScope, modifier: Modifier) {
 private fun Fold(scope: A2uiComponentScope, modifier: Modifier) {
     val head = scope.rememberChildren("head").firstOrNull() ?: return
     val body = scope.rememberChildren("body").firstOrNull()
-    var open by rememberSaveable(scope.surfaceId, scope.component.id) { mutableStateOf(scope.flag("open")) }
+    val drawnOpen = LocalDrawnState.current?.folds == true
+    var open by rememberSaveable(scope.surfaceId, scope.component.id) { mutableStateOf(drawnOpen || scope.flag("open")) }
     val fill = if (open) PiTheme.palette.accent.copy(alpha = 0.10f) else null
     val state = if (open) tr("已展开", "Expanded") else tr("已收起", "Collapsed")
     val label = scope.rememberString("label")
