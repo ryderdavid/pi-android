@@ -1,8 +1,11 @@
 package app.pi.studio
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -137,5 +140,15 @@ class BoardScreensTest {
             t("space", "sky", "What to see tonight", "shellington", 30), t("report", "lake", "Saturday at the lake", "peso", 50), t("card", "bills", "Subscriptions that renew in January", "finances", 80))
         on.runOnMainSync { AppTabs.place = AppTab.Artifacts }
         rule.setContent { Solarized { InTabs() } }; rule.waitForIdle(); Thread.sleep(800); on.runOnMainSync { MadeStore.showForTest(things) }; keep("gallery")
+    }
+    /** A coding chat without a word in it yet (pia-s5bt), and the page where the look of the app is chosen (pia-ak1v). */
+    @Test fun theEmptyChat() {
+        var page by mutableStateOf(0)
+        rule.setContent { Solarized { androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+            if (page == 0) androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) { app.pi.ui.screens.ChatEmptyWelcome(androidx.compose.ui.Modifier.fillMaxSize()) }
+            else app.pi.ui.settings.AppearanceScreen(app.pi.ui.settings.InMemoryPiSettingsStore(), File(on.targetContext.filesDir, "none"), 0, WindowInsets.systemBars.asPaddingValues(), emptyList(), null, {}, {})
+        } } }
+        keep("empty-dark"); rule.runOnIdle { dark = false }; keep("empty-light"); rule.runOnIdle { page = 1 }; keep("appearance-1")
+        for (n in 2..4) { on.uiAutomation.executeShellCommand("input swipe 300 1500 300 700 600").close(); Thread.sleep(1200); keep("appearance-$n") }
     }
 }
