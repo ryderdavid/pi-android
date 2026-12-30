@@ -23,3 +23,5 @@
 **D10. An answered question stays in the thread**, so that he sees what he agreed to.
 
 **D11. Order of the release.** The assistant's packages are installed first: without the new `pi-assistant` every step of an approved purchase would ask him again.
+
+**D12. Only what can be done is offered.** Looked at on 2026-12-30: the assistant reads mail and the calendar, but `access.json` has `mail.send: false`, and he has no way to write to the calendar. The outbox would prepare a message for the owner's own app, on a card in a turn that nobody sees. So `send` and `calendar` must not be offered before that is settled with the owner. Buying and booking need the wallet, which is signed in, and the browser.
