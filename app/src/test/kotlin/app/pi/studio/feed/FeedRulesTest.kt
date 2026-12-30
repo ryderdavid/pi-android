@@ -1,8 +1,6 @@
 package app.pi.studio.feed
 
 import app.pi.studio.agent.AgentJson
-import java.time.LocalDate
-import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -45,9 +43,9 @@ class FeedRulesTest {
         val s = FeedState(items = listOf(news, idea))
         assertEquals(listOf("f-2"), FeedRules.with(s, "f-1", "dismissed").items.map { it.id })
         assertTrue(FeedRules.with(s, "f-1", "doing").items.last().doing)
-        val zone = ZoneId.of("America/Phoenix"); val day = LocalDate.of(2026, 12, 28)
-        assertEquals("13:00", FeedRules.clock("2026-12-28T20:00:00Z", zone, day))
-        assertTrue(FeedRules.clock("2026-12-29T14:00:00Z", zone, day)!!.contains("7:00"))
-        assertNull(FeedRules.clock(null))
+    }
+    @Test fun theButtonSaysWhatHeGets() {
+        assertEquals("Plot it", FeedRules.button(idea.copy(go = " Plot it ")))
+        for (none in listOf(null, " ", "Compare every one of the images")) assertTrue(FeedRules.button(idea.copy(go = none)) in listOf("Start", "开始"))
     }
 }

@@ -2,10 +2,6 @@ package app.pi.studio.feed
 
 import app.pi.i18n.tr
 import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.serialization.Serializable
 
 /** What the assistant's process answers to every call of the feed (openspec add-feed D2; `page.ts` of pi-feed). */
@@ -13,13 +9,15 @@ import kotlinx.serialization.Serializable
 internal data class FeedState(
     val items: List<FeedItem> = emptyList(), val brief: String = "", val on: Boolean = true, val confirmed: Boolean = false,
     val interests: List<FeedInterest> = emptyList(), val reads: FeedReads = FeedReads(), val filled: String? = null,
-    val error: String? = null, val working: String? = null, val next: String? = null,
+    val error: String? = null, val working: String? = null,
 )
 
 @Serializable
 internal data class FeedItem(
     val id: String, val kind: String = "", val title: String = "", val body: String = "", val why: String? = null, val url: String? = null,
     val state: String = "open", val added: String = "", val key: String? = null, val picture: String? = null, val interest: String? = null,
+    /** What the button of an idea says: what he gets, such as "Plot it". */
+    val go: String? = null,
 ) {
     val news get() = kind == "read"
     val saved get() = state == "saved"
@@ -71,12 +69,9 @@ internal object FeedRules {
             else -> tr("${minutes / 1440} 天", "${minutes / 1440} d")
         }
     }
-    /** When the next fill is due: a time today or tomorrow. */
-    fun clock(iso: String?, zone: ZoneId = ZoneId.systemDefault(), today: LocalDate = LocalDate.now(zone)): String? {
-        val at = millis(iso).takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(zone) } ?: return null
-        val time = at.format(DateTimeFormatter.ofPattern("H:mm", Locale.ROOT))
-        return if (at.toLocalDate() == today) time else tr("明天 $time", "tomorrow at $time")
-    }
+    /** The words of the button. Whoever left the idea may have written none, or too many. */
+    fun button(item: FeedItem): String = item.go?.trim()?.takeIf { it.isNotEmpty() && it.length <= GO } ?: tr("开始", "Start")
+    const val GO = 24
 
     /** The message that starts an idea. It asks for a beginning and permits nothing else. */
     fun start(item: FeedItem) = tr("请开始做信息流里的这个想法：", "Please start on this idea from my feed: ") + item.title + "\n\n" + item.body +

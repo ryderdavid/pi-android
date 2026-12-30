@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.studio.attention.AttentionKind
 import app.pi.ui.components.PiHaptic
+import app.pi.ui.components.PiIcon
+import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiType
 import app.pi.ui.components.piClickable
@@ -253,7 +255,7 @@ internal fun CrewOnPage(onOpen: (String) -> Unit, /** The way to his team, where
 }
 
 @Composable
-internal fun CrewThreadRow(thread: CrewThread, onClick: () -> Unit) {
+internal fun CrewThreadRow(thread: CrewThread, /** It leads somewhere, which its place does not say by itself. */ arrow: Boolean = false, onClick: () -> Unit) {
     val name = AgentStore.crew.member(thread.who)?.name ?: tr("专员", "Specialist")
     val words = if (thread.state == "running") crewWords(thread.state, thread.activity) else agentTime(thread.at)
     Row(
@@ -264,9 +266,11 @@ internal fun CrewThreadRow(thread: CrewThread, onClick: () -> Unit) {
     ) {
         Figure(thread.who, thread.state, moves = thread.state == "running")
         Column(Modifier.weight(1f)) {
-            Text(thread.title, style = PiType.prose, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("$name · $words", style = PiType.caption, color = PiTheme.palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // As under his message in the chat: what goes on now has the accent colour.
+            Text(thread.title, style = PiType.topBarTitle, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$name · $words", Modifier.testTag("crew-thread-words"), style = PiType.caption, color = if (thread.state == "running") PiTheme.palette.accent else PiTheme.palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         CrewMark(thread.state)
+        if (arrow) PiIcon(PiIcons.ChevronRight, size = PiIconSize.Inline, tint = PiTheme.palette.muted, contentDescription = null)
     }
 }

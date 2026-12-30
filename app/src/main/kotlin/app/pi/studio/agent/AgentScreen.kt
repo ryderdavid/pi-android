@@ -5,6 +5,8 @@ import app.pi.ui.render.FlowHandOver
 import app.pi.ui.render.LocalFlowHandOver
 import app.pi.ui.render.risingRow
 import app.pi.ui.components.PiBehind
+import app.pi.ui.components.PiChip
+import app.pi.ui.components.PiFilterRow
 import app.pi.ui.components.PiFloatingPage
 import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
@@ -110,6 +112,7 @@ import app.pi.ui.components.PiType
 import app.pi.ui.components.piClickable
 import app.pi.ui.components.piComposerCrown
 import app.pi.ui.components.piFloatingCapsule
+import app.pi.studio.feed.FeedFilter
 import app.pi.studio.feed.FeedFollowsSheet
 import app.pi.ui.navigation.AppTab
 import app.pi.ui.navigation.AppTabs
@@ -120,6 +123,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import app.pi.studio.feed.FeedPage
 import app.pi.studio.feed.FeedStore
+import app.pi.studio.feed.feedLine
 import app.pi.studio.team.TeamScreen
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import app.pi.ui.screens.PiSidebarBarsGlyph
@@ -205,10 +209,17 @@ internal fun OnTabAgain(work: () -> Unit) {
 private fun FeedTab(open: (String) -> (() -> Unit)?) {
     var tuning by remember { mutableStateOf(false) }
     if (tuning) FeedStore.state?.let { FeedFollowsSheet(it) { tuning = false } }
-    PiFloatingPage(behind = PiBehind.Words, top = {
-        PlaceHeader(tr("信息流", "Feed"), null) { RoundButton(PiIcons.Tune, tr("关注的内容", "What it follows")) { tuning = true } }
+    var filter by rememberSaveable { mutableStateOf(FeedFilter.All) }
+    val running = FeedStore.state?.confirmed == true
+    val said = if (running) feedLine() else null
+    // The filters stay, as in Sessions and Changes. Before the first day is settled there is nothing to filter.
+    PiFloatingPage(behind = if (running) PiBehind.Controls else PiBehind.Words, top = {
+        PlaceHeader(tr("信息流", "Feed"), said?.words, warns = said?.warns == true) { RoundButton(PiIcons.Tune, tr("关注的内容", "What it follows")) { tuning = true } }
+        if (running) PiFilterRow(Modifier.testTag("feed-filters")) {
+            for (f in FeedFilter.entries) PiChip(f.label, { filter = f }, Modifier.testTag("feed-filter-" + f.name), selected = f == filter)
+        }
     }) { space ->
-        FeedPage(bottomInset = space.calculateBottomPadding(), topInset = space.calculateTopPadding(), onOpenAgent = { AppTabs.place = AppTab.Agents }, open = open, onScrolled = { }, onTune = { tuning = true })
+        FeedPage(filter = filter, bottomInset = space.calculateBottomPadding(), topInset = space.calculateTopPadding(), onOpenAgent = { AppTabs.place = AppTab.Agents }, open = open, onScrolled = { }, onTune = { tuning = true })
     }
 }
 

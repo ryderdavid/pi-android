@@ -27,19 +27,21 @@ internal fun Modifier.piAccentGlow(color: Color, isDark: Boolean, shape: Shape):
 
 internal fun Modifier.piAccentSurface(color: Color, shape: Shape): Modifier = this
     .clip(shape)
-    .background(
-        Brush.verticalGradient(
-            0.00f to lerp(color, Color.White, 0.18f),
-            0.48f to color,
-            1.00f to lerp(color, Color.Black, 0.16f),
-        ),
-    )
-    .border(
-        0.9.dp,
-        Brush.verticalGradient(
-            0.00f to lerp(color, Color.White, 0.42f).copy(alpha = 0.78f),
-            0.55f to color.copy(alpha = 0.25f),
-            1.00f to lerp(color, Color.Black, 0.34f).copy(alpha = 0.65f),
-        ),
-        shape,
-    )
+    .background(piAccentFill(color))
+    .border(0.9.dp, piAccentRim(color), shape)
+
+/** The light on an accent surface, from [top] to [bottom]. */
+internal fun piAccentFill(color: Color, top: Float = 0f, bottom: Float = Float.POSITIVE_INFINITY): Brush = Brush.verticalGradient(
+    0.00f to lerp(color, Color.White, 0.18f),
+    0.48f to color,
+    1.00f to lerp(color, Color.Black, 0.16f),
+    startY = top, endY = bottom,
+)
+
+/** The light on its edge. */
+internal fun piAccentRim(color: Color, top: Float = 0f, bottom: Float = Float.POSITIVE_INFINITY): Brush = Brush.verticalGradient(
+    0.00f to lerp(color, Color.White, 0.42f).copy(alpha = 0.78f),
+    0.55f to color.copy(alpha = 0.25f),
+    1.00f to lerp(color, Color.Black, 0.34f).copy(alpha = 0.65f),
+    startY = top, endY = bottom,
+)

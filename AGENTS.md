@@ -95,6 +95,8 @@ Node 宿主 sdk-host（app/src/main/assets/guest/sdk-host/host.bundle.mjs）  �
 ---
 
 4. **先用现有组件，再谈新画**（openspec `share-composer-parts`）：新界面必须由 `ui/components` 与 `ui/theme` 的现有组件和令牌组成。阴影、渐变、颜色、字号、圆角、输入框与 Material 原生控件不得在屏幕文件里自行绘制。缺少合适组件时，先在 `ui/components` 里加一个再使用。由 `tools/check-ui-consistency.mjs` 把关：旧文件的存量只减不增，新文件从零开始；确有例外时写明理由 `// ui-check: allow <rule>: <why>`。
+5. **卡片分两种，不可混用**（owner，2026-12-30，openspec `boards-made-right`）：设置类分组用 `PiCardGroup`，各项断开 2 dp；会话、构建、变更列表是一整张卡片，项之间只有细线（`slimGroupSegment`）。间距：屏幕边缘到卡片 14 dp，彼此独立的卡片之间 12 dp。旧设计稿画法不同时，以此为准。
+6. **应用图标的别名只增不减**（openspec `app-icon-in-theme`）：主屏幕入口是 `AndroidManifest.xml` 里的 `activity-alias`，由 `tools/octo-icon.py` 生成。删除或改名一个别名，会让正在使用它的手机失去入口。内置主题配色变化后：`OCTO_WRITE=1` 跑 `AppIconsTest`，再 `uv run tools/octo-icon.py`。
 
 ## 七、验证清单
 

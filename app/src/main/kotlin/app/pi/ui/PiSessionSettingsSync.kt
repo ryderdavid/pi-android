@@ -2,6 +2,7 @@ package app.pi.ui
 
 import android.app.Application
 import androidx.lifecycle.viewModelScope
+import app.pi.studio.icon.AppIcons
 import app.pi.engine.EngineFailureClassify
 import app.pi.engine.PiEngineHost
 import app.pi.engine.PiEngineSession
@@ -136,6 +137,7 @@ internal fun PiSessionViewModel.readPrefs(): UiPrefs {
             codeLigatures = bool("app.appearance.codeLigatures", true),
         ),
         chatTextMarginDp = chatTextMarginDp,
+        appIcon = AppIcons.choice(raw(AppIcons.SETTING)),
         showTimestamps = bool("app.appearance.showTimestamps", false),
         thinkingCollapsedByDefault = bool("app.appearance.thinkingCollapsedByDefault", true),
         expandToolsByDefault = bool("app.tools.expandByDefault", false),

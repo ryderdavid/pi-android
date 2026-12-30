@@ -99,6 +99,8 @@ import app.pi.ui.theme.piWidthClass
 private val NONE = PaddingValues(0.dp)
 
 internal fun atWork(threads: List<CrewThread>) = threads.filter { it.state == "running" || it.state == "needs_owner" }
+/** The name of the model the assistant thinks with now, which is also that of everybody without one of their own. */
+private fun his(): String? = AgentStore.view?.model?.let { it.always?.name ?: it.here }?.ifBlank { null }
 internal fun captain() = TeamRules.short(AgentStore.view?.name?.ifBlank { null } ?: AgentStore.summary?.name.orEmpty(), "", "")
 private fun shortOf(m: TeamMember) = TeamRules.short(m.name, m.role, AgentStore.view?.name ?: AgentStore.summary?.name.orEmpty())
 
@@ -205,7 +207,7 @@ private fun LineUp(members: List<TeamMember>, chosen: String?, now: List<CrewThr
             ) {
                 Box(Modifier.alpha(when { on -> 1f; !m.on -> 0.35f; chosen != null -> 0.55f; else -> 1f })) { Figure(m.id, work?.state ?: "finished", moves = work?.state == "running", tall = FigureSize.Team) }
                 Text(shortOf(m), Modifier.padding(horizontal = PiSpacing.tiny), style = PiType.label.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium),
-                    color = when { work != null && !on -> PiTheme.palette.accent; on || (chosen == null && m.on) -> MaterialTheme.colorScheme.onSurface; else -> PiTheme.palette.muted }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    color = when { on || (chosen == null && m.on) -> MaterialTheme.colorScheme.onSurface; else -> PiTheme.palette.muted }, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -225,7 +227,7 @@ private fun ColumnScope.Everybody(state: TeamState, now: List<CrewThread>, onOpe
     val him = captain()
     Part(tr("正在工作", "At work now"))
     if (now.isEmpty()) Text(tr("现在没有人在工作。$him 会按需要分派。", "Nobody. $him hands out work as it comes up."), Modifier.padding(horizontal = PiSpacing.tiny), style = PiType.body, color = PiTheme.palette.muted)
-    else PiCardGroup { for (t in now) item(key = t.id, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) { CrewThreadRow(t) { onOpen(t.id) } } }
+    else PiCardGroup { for (t in now) item(key = t.id, contentPadding = PaddingValues(start = PiSpacing.inner, end = PiSpacing.pageHorizontal, top = PiSpacing.tiny, bottom = PiSpacing.tiny)) { CrewThreadRow(t, arrow = true) { onOpen(t.id) } } }
     Spacer(Modifier.height(14.dp))
     Part(tr("分派工作", "Handing out work"))
     PiCardGroup {
@@ -287,7 +289,7 @@ private fun MemberPart(m: TeamMember, state: TeamState, threads: List<CrewThread
         if (m.undo) PiTextAction(tr("撤销上次更改", "Undo the last change"), { TeamStore.undo(m.id) }, Modifier.offset(x = (-8).dp).testTag("team-undo"))
         Spacer(Modifier.height(if (m.undo) 4.dp else 12.dp))
         PiCardGroup {
-            item(onClick = { onSheet(Sheet.Model) }, contentPadding = NONE) { Setting(tr("用什么思考", "Thinks with"), null, m.model?.let { id -> state.models.firstOrNull { it.id == id }?.name ?: id } ?: tr("和 $him 一样", "Like $him"), "team-model") }
+            item(onClick = { onSheet(Sheet.Model) }, contentPadding = NONE) { Setting(tr("用什么思考", "Thinks with"), if (m.model == null) his() else null, m.model?.let { id -> state.models.firstOrNull { it.id == id }?.name ?: id } ?: tr("和 $him 一样", "Like $him"), "team-model") }
             item(onClick = { onSheet(Sheet.Notes) }, contentPadding = NONE) { Setting(tr("${name}记得什么", "What $name remembers"), null, if (m.notes.size == 1) tr("1 条笔记", "1 note") else tr("${m.notes.size} 条笔记", "${m.notes.size} notes"), "team-notes") }
             item(onClick = { onSheet(Sheet.Threads) }, contentPadding = NONE) { Setting(tr("对话", "Conversations"), threads.maxByOrNull { it.at }?.let { tr("最近：${it.title}", "Last: ${it.title}") }, threads.size.toString(), "team-threads") }
             item(contentPadding = NONE) { PiSwitchRow(tr("接新工作", "Gets work"), if (m.on) null else tr("$him 不会分派新的工作。正在做的会做完。", "$him hands over nothing new. What is running is finished."), m.on, { TeamStore.on(m.id, it) }, Modifier.testTag("team-on")) }

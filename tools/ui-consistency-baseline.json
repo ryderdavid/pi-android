@@ -73,7 +73,7 @@
   "spacing": 3
  },
  "app/src/main/kotlin/app/pi/studio/feed/FeedView.kt": {
-  "spacing": 13
+  "spacing": 10
  },
  "app/src/main/kotlin/app/pi/studio/goal/GoalViews.kt": {
   "spacing": 17
@@ -421,7 +421,7 @@
  },
  "app/src/main/kotlin/app/pi/ui/screens/BootScreen.kt": {
   "gradient": 1,
-  "corner": 13,
+  "corner": 12,
   "ring": 1,
   "spacing": 19
  },
@@ -448,8 +448,7 @@
   "spacing": 10
  },
  "app/src/main/kotlin/app/pi/ui/screens/ChatScreenComponents.kt": {
-  "gradient": 1,
-  "corner": 4,
+  "corner": 2,
   "spacing": 4
  },
  "app/src/main/kotlin/app/pi/ui/screens/ChatSearch.kt": {

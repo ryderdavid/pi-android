@@ -1,6 +1,5 @@
 package app.pi.studio.feed
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +46,6 @@ import app.pi.studio.agent.AgentStore
 import app.pi.ui.a2ui.A2uiRemoteImage
 import app.pi.ui.components.PiCardGroupPosition
 import app.pi.ui.components.PiCardGroupRow
-import app.pi.ui.components.PiChip
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIconSquareButton
@@ -72,6 +70,7 @@ private const val UNDO_MS = 6_000L
  */
 @Composable
 internal fun FeedPage(
+    filter: FeedFilter,
     bottomInset: androidx.compose.ui.unit.Dp,
     onOpenAgent: () -> Unit,
     open: (String) -> (() -> Unit)?,
@@ -85,7 +84,6 @@ internal fun FeedPage(
     LifecycleResumeEffect(AgentStore.whom) { FeedStore.load(context); onPauseOrDispose { } }
     // Seen when it is on screen, not when it arrived.
     LaunchedEffect(state?.items, state?.confirmed) { if (state?.confirmed == true) FeedStore.markSeen(context) }
-    var filter by rememberSaveable { mutableStateOf(FeedFilter.All) }
     var gone by remember { mutableStateOf<FeedItem?>(null) }
     LaunchedEffect(gone) { if (gone != null) { delay(UNDO_MS); gone = null } }
 
@@ -93,7 +91,7 @@ internal fun FeedPage(
         when {
             state == null -> FeedWaits(FeedStore.problem) { FeedStore.load(context) }
             !state.confirmed -> FeedFirstDay(state, topInset, bottomInset, onScrolled)
-            else -> FeedStream(state, filter, { filter = it }, topInset, bottomInset, onScrolled, onTune) { item ->
+            else -> FeedStream(state, filter, topInset, bottomInset, onScrolled, onTune) { item ->
                 FeedCard(
                     item = item,
                     onStart = { if (AgentStore.say(FeedRules.start(item)) != null) FeedStore.set(item.id, "doing") },
@@ -130,12 +128,15 @@ private fun FeedWaits(problem: String?, onRetry: () -> Unit) = Column(
 
 @Composable
 private fun FeedStream(
-    state: FeedState, filter: FeedFilter, onFilter: (FeedFilter) -> Unit, topInset: androidx.compose.ui.unit.Dp, bottomInset: androidx.compose.ui.unit.Dp,
+    state: FeedState, filter: FeedFilter, topInset: androidx.compose.ui.unit.Dp, bottomInset: androidx.compose.ui.unit.Dp,
     onScrolled: (Boolean) -> Unit, onTune: () -> Unit, card: @Composable (FeedItem) -> Unit,
 ) {
     val grid = rememberLazyStaggeredGridState()
     val scrolled by remember { derivedStateOf { grid.canScrollBackward } }
     LaunchedEffect(scrolled) { onScrolled(scrolled) }
+    // Another filter begins at its top.
+    var last by rememberSaveable { mutableStateOf(filter) }
+    LaunchedEffect(filter) { if (filter != last) { last = filter; grid.scrollToItem(0) } }
     val shown = remember(state.items, filter) { state.items.filter(filter::takes) }
     // Unfolded there is room for two beside each other.
     val columns = if (piWidthClass() == PiWidthClass.Compact) 1 else 2
@@ -144,14 +145,6 @@ private fun FeedStream(
         contentPadding = PaddingValues(start = PiSpacing.pageHorizontal, end = PiSpacing.pageHorizontal, top = topInset + if (topInset > 0.dp) 0.dp else 10.dp, bottom = PiSpacing.scrollBottom + bottomInset),
         verticalItemSpacing = 12.dp, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "filters", span = StaggeredGridItemSpan.FullLine) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (f in FeedFilter.entries) PiChip(f.label, { onFilter(f) }, Modifier.testTag("feed-filter-" + f.name), selected = f == filter)
-                }
-                FeedLine(state)
-            }
-        }
         items(shown, key = { it.id }) { card(it) }
         if (shown.isEmpty()) item(key = "empty", span = StaggeredGridItemSpan.FullLine) {
             Text(
@@ -170,23 +163,21 @@ private fun FeedStream(
     }
 }
 
-/** When it was filled and when it comes again, or why not. */
+/** What stands under the title: when it was filled, or why not. */
+internal data class FeedLine(val words: String, val warns: Boolean)
+
 @Composable
-private fun FeedLine(state: FeedState) {
+internal fun feedLine(): FeedLine? {
+    val state = FeedStore.state ?: return null
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { delay(60_000); now = System.currentTimeMillis() } }
+    // A new fill counts at once, and the minutes go on by themselves.
+    LaunchedEffect(state.filled) { while (true) { now = System.currentTimeMillis(); delay(60_000) } }
     val problem = FeedStore.problem ?: state.error?.let { tr("上次更新没有成功：$it。", "The last update didn’t work: $it.") }
-    val next = FeedRules.clock(state.next)?.let { tr("下次 $it", "next $it") }
-    val text = when {
-        problem != null -> problem
-        state.working != null -> tr("正在查找新内容", "Looking for something new")
-        !state.on -> tr("信息流已关闭", "The feed is off")
-        state.filled != null -> listOfNotNull(tr("${FeedRules.ago(FeedRules.millis(state.filled), now)}前更新", "Updated ${FeedRules.ago(FeedRules.millis(state.filled), now)}${if (now - FeedRules.millis(state.filled) < 60_000) "" else " ago"}"), next).joinToString(" · ")
-        else -> next.orEmpty()
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.working != null && problem == null) PiSpinner()
-        Text(text, Modifier.weight(1f).testTag("feed-line"), style = PiType.caption, color = if (problem != null) PiTheme.palette.warning else PiTheme.palette.muted)
+    return when {
+        problem != null -> FeedLine(problem, true)
+        state.working != null -> FeedLine(tr("正在查找新内容", "Looking for something new"), false)
+        !state.on -> FeedLine(tr("信息流已关闭", "The feed is off"), false)
+        else -> state.filled?.let(FeedRules::millis)?.let { at -> FeedLine(if (now - at < 60_000) tr("刚刚更新", "Updated now") else tr("${FeedRules.ago(at, now)}前更新", "Updated ${FeedRules.ago(at, now)} ago"), false) }
     }
 }
 
@@ -201,7 +192,7 @@ internal fun FeedCard(
         item.image?.let { A2uiRemoteImage(it, null, autoLoad = true, compact = true, Modifier.fillMaxWidth().height(PICTURE), quiet = true) }
         Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.gutter)) {
-                val icon = when { item.news -> PiIcons.FileText; item.kind == "update" -> if (item.session != null) PiIcons.Checklist else PiIcons.Visibility; else -> PiIcons.Lightbulb }
+                val icon = when { item.news -> PiIcons.Newspaper; item.kind == "update" -> if (item.session != null) PiIcons.Checklist else PiIcons.Visibility; else -> PiIcons.Lightbulb }
                 val from = when { item.news -> item.site.orEmpty(); item.session != null -> tr("你的发布", "Your release"); item.kind == "update" -> tr("持续关注", "Watching for you"); else -> tr("想法", "Idea") }
                 PiIcon(icon, size = PiIconSize.Inline, tint = palette.muted, contentDescription = null)
                 Text(from, Modifier.weight(1f), style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -221,7 +212,7 @@ internal fun FeedCard(
                         Text(tr("$him 正在处理", "$him is on it"), Modifier.weight(1f).padding(start = 6.dp), style = PiType.chipLabel, color = palette.accent, maxLines = 2)
                         PiTextAction(tr("打开对话", "Open chat"), onAgent)
                     }
-                    item.kind == "idea" -> { PiPrimaryButton(tr("开始", "Start"), onStart, compact = true, glow = false); PiTextAction(tr("讨论", "Discuss"), onDiscuss) }
+                    item.kind == "idea" -> { PiPrimaryButton(FeedRules.button(item), onStart, Modifier.testTag("feed-go-" + item.id), compact = true, glow = false); PiTextAction(tr("讨论", "Discuss"), onDiscuss) }
                     onSession != null -> PiPrimaryButton(tr("打开对话", "Open the chat"), onSession, compact = true, glow = false)
                     item.kind == "update" && item.session == null -> PiPrimaryButton(tr("打开对话", "Open the chat"), onAgent, compact = true, glow = false)
                     else -> PiTextAction(tr("讨论", "Discuss"), onDiscuss, Modifier.offset(x = (-8).dp))

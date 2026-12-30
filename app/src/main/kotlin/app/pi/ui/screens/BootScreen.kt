@@ -12,7 +12,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -54,12 +53,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiTactile
-import app.pi.studio.studioEmblemPainter
+import app.pi.studio.AppEmblem
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -391,7 +389,6 @@ private fun BootEmblem(
 ) {
     val palette = PiTheme.palette
     val outerShape = RoundedCornerShape(22.dp)
-    val innerShape = RoundedCornerShape(19.dp)
 
     if (failed) {
         PiIconTile(
@@ -469,15 +466,7 @@ private fun BootEmblem(
                 ),
             propagateMinConstraints = true,
         ) {
-            Image(
-                painter = studioEmblemPainter(),
-                contentDescription = tr("Pi 徽章", "Pi emblem"),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .padding(3.dp)
-                    .size(66.dp)
-                    .clip(innerShape),
-            )
+            AppEmblem(66.dp, tr("Pi 徽章", "Pi emblem"), Modifier.padding(3.dp))
         }
     }
 }

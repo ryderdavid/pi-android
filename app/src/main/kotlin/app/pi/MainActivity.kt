@@ -25,7 +25,9 @@ import kotlinx.coroutines.flow.map
 import app.pi.i18n.LocalPiResources
 import app.pi.i18n.PiLocale
 import app.pi.ui.PiMemoryTrimmer
+import app.pi.studio.LocalAppIcon
 import app.pi.studio.StudioRoot
+import app.pi.studio.icon.AppIcons
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.render.PiRichBlockHeightCache
 import app.pi.ui.render.RowHeightCache
@@ -147,6 +149,8 @@ class MainActivity : ComponentActivity() {
                 session.state.map { it.prefs.typographyProfile }.distinctUntilChanged()
             }.collectAsStateWithLifecycle(initialValue = session.state.value.prefs.typographyProfile)
 
+            val appIcon by remember(session) { session.state.map { it.prefs.appIcon }.distinctUntilChanged() }.collectAsStateWithLifecycle(initialValue = null)
+
             LaunchedEffect(systemDark) { session.startUiPreferences(systemDark) }
 
             // The system bars follow pi's theme, not the platform's day/night mode.
@@ -196,7 +200,8 @@ class MainActivity : ComponentActivity() {
                             // headings and radii.
                             typographyProfile = typographyProfile,
                         ) {
-                            StudioRoot()
+                            AppIcons.Follow(appIcon)
+                            CompositionLocalProvider(LocalAppIcon provides (appIcon ?: AppIcons.PI)) { StudioRoot() }
                         }
                     }
                 }

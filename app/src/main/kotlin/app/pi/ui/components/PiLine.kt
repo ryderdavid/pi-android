@@ -26,6 +26,7 @@ import app.pi.ui.theme.contrastOn
 enum class PiStopState { Complete, ActiveCount, Now, Waiting, Broken, /** On its way in: it is still taking in what is ahead. */ Joining }
 
 private val STOP = 26.dp
+private val START = 14.dp
 private val SMALL = 11.dp
 private val SMALL_GAP = 9.dp
 private val STROKE = 1.5.dp
@@ -37,6 +38,10 @@ private fun stopColor(state: PiStopState): Color = when (state) {
     PiStopState.Waiting -> PiTheme.palette.dim
     PiStopState.Broken -> PiTheme.palette.warning
 }
+
+/** A stop without a number: only where the line begins. It stands in the middle of the place of a [PiLineStop]. */
+@Composable
+fun PiLineStart(modifier: Modifier = Modifier) = Box(modifier.size(STOP), contentAlignment = Alignment.Center) { Box(Modifier.size(START).border(STROKE, stopColor(PiStopState.Waiting), CircleShape)) }
 
 /** The circle at the start of a row: a dot for what is going on now, otherwise its [number]. */
 @Composable
@@ -64,12 +69,12 @@ fun PiLineStop(state: PiStopState, number: Int, modifier: Modifier = Modifier) {
 
 /** On the row that begins with a [PiLineStop]: the line from there to the next row, dashed when that one is [broken] off. */
 @Composable
-fun Modifier.piLineBelow(broken: Boolean, centered: Boolean = false): Modifier {
+fun Modifier.piLineBelow(broken: Boolean, centered: Boolean = false, /** Below a [PiLineStart]. */ start: Boolean = false): Modifier {
     val color = stopColor(if (broken) PiStopState.Broken else PiStopState.Waiting)
     return drawBehind {
         val x = STOP.toPx() / 2
         val shift = if (centered) (48.dp.toPx() - STOP.toPx()) / 2 else 0f
-        link(color, Offset(x, STOP.toPx() + shift), Offset(x, size.height + shift), broken, 4.dp.toPx())
+        link(color, Offset(x, (if (start) (STOP + START) / 2 else STOP).toPx() + shift), Offset(x, size.height + shift), broken, 4.dp.toPx())
     }
 }
 

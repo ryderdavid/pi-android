@@ -17,6 +17,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -64,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.pi.studio.icon.AppIcons
 import app.pi.i18n.PiLocale
 import app.pi.i18n.tr
 import app.pi.ui.PiTopBar
@@ -535,6 +537,11 @@ fun AppearanceScreen(
                         }
                     }
                 }
+            }
+
+            // The icon takes the colours of the theme above it, so it comes right below.
+            item(key = "app-icon", contentType = "settings_section") {
+                AppIconSection(remember(store, freshness) { AppIcons.choice(readStr(AppIcons.SETTING, AppIcons.PI)) }) { writeStr(AppIcons.SETTING, it) }
             }
 
             // 3. Typography & Reading Section (All inline 1-tap selectors!)
@@ -1041,7 +1048,7 @@ private fun UiScaleControlRow() {
 }
 
 @Composable
-private fun AppearanceSectionHeader(title: String) {
+internal fun AppearanceSectionHeader(title: String) {
     Text(
         text = title,
         modifier = Modifier.padding(
@@ -1807,6 +1814,27 @@ private fun PairSlotChip(
     }
 }
 
+/** One of a few things to choose from by their look: a font, or the app icon. */
+@Composable
+internal fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
+    modifier = modifier
+        .fillMaxWidth()
+        .piInteractiveSurface(
+            depth = if (selected) PiDepth.Raised else PiDepth.Flat,
+            shape = RoundedCornerShape(12.dp),
+            containerColor = if (selected) PiTheme.palette.selectedBg else MaterialTheme.colorScheme.surfaceContainer,
+            borderColor = if (selected) PiTheme.palette.accent else MaterialTheme.colorScheme.outlineVariant,
+            borderWidth = if (selected) 1.5.dp else PiSpacing.hairlineThin,
+            pressedScale = PiMotion.pressScale,
+            haptic = PiHaptic.Tick,
+            onClick = onClick,
+        )
+        .padding(horizontal = 10.dp, vertical = 10.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+    content = content,
+)
+
 @Composable
 private fun FontChoiceTile(
     sample: String,
@@ -1818,26 +1846,7 @@ private fun FontChoiceTile(
     badge: String? = null,
     fontFeatures: String? = null,
 ) {
-    val bg = if (selected) PiTheme.palette.selectedBg else MaterialTheme.colorScheme.surfaceContainer
-    val border = if (selected) PiTheme.palette.accent else MaterialTheme.colorScheme.outlineVariant
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .piInteractiveSurface(
-                depth = if (selected) PiDepth.Raised else PiDepth.Flat,
-                shape = RoundedCornerShape(12.dp),
-                containerColor = bg,
-                borderColor = border,
-                borderWidth = if (selected) 1.5.dp else PiSpacing.hairlineThin,
-                pressedScale = PiMotion.pressScale,
-                haptic = PiHaptic.Tick,
-                onClick = onClick,
-            
-            )
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+    ChoiceTile(selected, onClick, modifier) {
             Text(
                 text = sample,
                 style = PiTheme.text.prose.copy(

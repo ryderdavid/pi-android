@@ -1,6 +1,7 @@
 package app.pi.ui.settings
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import app.pi.studio.icon.AppIcons
 import app.pi.i18n.PiLocale
 import app.pi.ui.theme.PiUiScale
 import app.pi.i18n.tr
@@ -774,6 +775,17 @@ private fun buildSettings(zh: Boolean): List<PiSetting> {
             section = t("外观", "Appearance"),
             defaultValue = str("light/dark"),
             allowCustom = true,
+            emptyListLabel = emptyDefault,
+        ),
+        PiSetting(
+            key = AppIcons.SETTING,
+            title = t("应用图标", "App Icon"),
+            description = t("主屏幕上的图标。Octo-Agents 随主题配色，离开 Pi 后更新。", "The icon on the home screen. Octo-Agents takes the colours of your theme and follows when you leave Pi."),
+            kind = PiRowKind.Value,
+            group = G_APPEARANCE,
+            section = t("外观", "Appearance"),
+            defaultValue = str(AppIcons.PI),
+            options = choices(AppIcons.PI to "Pi", AppIcons.OCTO to "Octo-Agents"),
             emptyListLabel = emptyDefault,
         ),
         PiSetting(

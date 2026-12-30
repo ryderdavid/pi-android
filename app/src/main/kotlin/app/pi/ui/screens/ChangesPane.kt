@@ -89,6 +89,9 @@ internal fun stageName(stage: String): String = when (stage) {
     else -> tr("状态未知", "Status unknown")
 }
 
+/** The name of a stage: as large as a row, not as a section, because there are many. */
+private val StageTitle @Composable get() = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold)
+
 @Composable
 internal fun Message(label: String) = Text(label, Modifier.padding(PiSpacing.pageHorizontal), style = PiType.body, color = PiTheme.palette.muted)
 
@@ -126,7 +129,18 @@ internal fun ChangeLine(state: ChangesState, space: PaddingValues, modifier: Mod
         val closed = filter.scope == "closed"
         LazyColumn(Modifier.fillMaxSize(), state = state.scroll, contentPadding = PaddingValues(start = PiSpacing.pageHorizontal, end = PiSpacing.pageHorizontal, top = space.calculateTopPadding(), bottom = space.calculateBottomPadding() + 20.dp)) {
             if (!closed && page.closedToday > 0) item {
-                PiTextAction(tr("今天关闭了 ${page.closedToday} 项", "Closed today · ${page.closedToday}"), { state.choose(filter.copy(scope = "closed")) }, Modifier.heightIn(min = PiSpacing.tapTarget))
+                // The first stop of the same line. It ends here when nothing is open.
+                Row(
+                    Modifier.fillMaxWidth().testTag("changes-closed-today").let { if (groups.isEmpty()) it else it.piLineBelow(false, centered = true, start = true) }
+                        .heightIn(min = PiSpacing.tapTarget).piClickable { state.choose(filter.copy(scope = "closed")) },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding),
+                ) {
+                    PiLineStart()
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+                        Text(stageName("closed"), style = StageTitle, color = PiTheme.palette.muted)
+                        Text(tr("今天 ${page.closedToday} 项", "${page.closedToday} today"), style = PiType.caption, color = PiTheme.palette.muted)
+                    }
+                }
             }
             if (page.errors.isNotEmpty()) item { Message(tr("无法读取：", "Unavailable: ") + page.errors.joinToString()) }
             if (page.total == 0) item {
@@ -153,10 +167,10 @@ internal fun ChangeLine(state: ChangesState, space: PaddingValues, modifier: Mod
                 val picked = waiting.filter { it.id in StudioBuilds.ticked }.groupBy { it.project }
                 item(key = "stage-$name") {
                     Row(Modifier.fillMaxWidth().let { if (index < groups.size - 1) it.piLineBelow(false, centered = true) else it }.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
-                        PiLineStop(if (active) PiStopState.ActiveCount else PiStopState.Waiting, count, Modifier.padding(top = 11.dp))
+                        PiLineStop(if (active) PiStopState.ActiveCount else PiStopState.Waiting, count, Modifier.padding(top = 11.dp).testTag("stage-stop-$name"))
                         Column(Modifier.weight(1f)) {
                             Row(Modifier.fillMaxWidth().heightIn(min = PiSpacing.tapTarget).piClickable { state.expanded = if (expanded) state.expanded - name else state.expanded + name }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
-                                Text(stageName(name), style = PiType.sectionTitle, color = PiTheme.palette.text)
+                                Text(stageName(name), Modifier.testTag("stage-name-$name"), style = StageTitle, color = PiTheme.palette.text)
                                 val hint = when {
                                     name == "installed" && active -> tr("等你确认", "Waiting for you")
                                     name == "main" && waiting.isNotEmpty() -> tr("可以构建", "Ready to build")

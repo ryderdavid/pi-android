@@ -15,7 +15,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -405,6 +406,9 @@ internal fun UseFolderButton(enabled: Boolean, onClick: () -> Unit) {
     )
 }
 
+/** The arrow between two folders of the path. */
+private val PATH_ARROW = 12.dp
+
 @Composable
 internal fun FolderLocationBar(
     rootLabel: String,
@@ -435,12 +439,7 @@ internal fun FolderLocationBar(
             segments.forEachIndexed { index, segment ->
                 acc = "$acc/$segment"
                 val target = acc
-                Text(
-                    "›",
-                    modifier = Modifier.padding(horizontal = PiSpacing.tiny),
-                    style = PiTheme.text.monoSmall,
-                    color = PiTheme.palette.muted,
-                )
+                PiIcon(PiIcons.ChevronRight, Modifier.padding(horizontal = PiSpacing.small).size(PATH_ARROW), tint = PiTheme.palette.muted, contentDescription = null)
                 PickerCrumb(segment, current = index == segments.lastIndex) { onEnter(target) }
             }
         }
@@ -592,7 +591,10 @@ internal fun NewFolderDialog(
     }
 }
 
-/** 面包屑的一段：当前层加粗不可点，其余可点。 */
+/**
+ * One folder of the path. The last one is where he is and cannot be tapped. The words take only their own width, so that the space
+ * beside every arrow is the same; a short name is still 48 dp wide to tap, because Compose widens what is smaller than that.
+ */
 @Composable
 private fun PickerCrumb(text: String, current: Boolean, onClick: () -> Unit) {
     Text(
@@ -607,10 +609,11 @@ private fun PickerCrumb(text: String, current: Boolean, onClick: () -> Unit) {
                         pressedScale = PiMotion.pressScaleSubtle,
                         haptic = PiHaptic.Click,
                         onClick = onClick,
-                    ).widthIn(min = PiSpacing.tapTarget - PiSpacing.inline)
+                    )
                 },
             )
-            .padding(vertical = PiSpacing.inline),
+            .height(PiSpacing.tapTarget)
+            .wrapContentHeight(),
         style = PiTheme.text.monoSmall.let {
             if (current) it.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) else it
         },

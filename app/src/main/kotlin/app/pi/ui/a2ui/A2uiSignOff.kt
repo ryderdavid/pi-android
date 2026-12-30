@@ -84,6 +84,15 @@ internal data class SignOffMarks(val works: Set<String> = emptySet(), val proble
             )
             return parts.joinToString(tr("，", ", ")).replaceFirstChar { it.uppercase() }
         }
+        /**
+         * What sending does, above the button. [all] says what else happens when everything works, [rest] what stays open until then;
+         * both come from whoever sent the card, and an older one has no [rest].
+         */
+        fun closing(works: Int, problems: Int, total: Int, all: String?, rest: String?): String? {
+            if (works == total || works + problems == 0) return all?.takeIf { it.isNotBlank() }
+            val now = if (works == 0) tr("现在还不会关闭任何任务。", "Closes nothing yet.") else tr("关闭 $works 项任务。", if (works == 1) "Closes 1 task." else "Closes $works tasks.")
+            return listOfNotNull(now, rest?.takeIf { it.isNotBlank() }).joinToString(tr("", " "))
+        }
         fun summary(works: Int, problems: Int, total: Int): String {
             val left = total - works - problems
             if (works == total) return tr("全部正常", "Everything works")
@@ -178,7 +187,7 @@ private fun A2SignOffCard(scope: A2uiComponentScope, modifier: Modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SignOffItems(rows, marks, all, ::change, editable, stacked)
             if (editable && submit != null) {
-                scope.text("closing")?.takeIf { it.isNotBlank() }?.let { Text(it, Modifier.padding(horizontal = 2.dp, vertical = PiSpacing.tiny), style = PiType.caption, color = palette.muted) }
+                SignOffMarks.closing(works, problems, items.size, scope.text("closing"), scope.text("rest"))?.let { Text(it, Modifier.testTag("signoff-closing").padding(horizontal = 2.dp, vertical = PiSpacing.tiny), style = PiType.caption, color = palette.muted) }
                 val action = SignOffMarks.button(works, problems, items.size)
                 PiPrimaryButton(
                     label = action ?: tr("至少回答一项", "Answer at least one"),

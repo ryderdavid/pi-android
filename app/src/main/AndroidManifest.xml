@@ -102,10 +102,7 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
+            <!-- Its place on the home screen is one of the aliases below. Everything else names this activity. -->
             <!-- Android System Share Target: receive photos, videos, audio, files, or text directly into Chat -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -126,6 +123,90 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+
+        <!-- icons: begin. Written by tools/octo-icon.py: the place on the home screen, one for each icon. Exactly one is on (AppIcons.kt). -->
+        <activity-alias android:name=".icon.Pi" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_launcher" android:enabled="true" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.PlainDay" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_plain_day" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.PlainNight" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_plain_night" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.ClaudeDay" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_claude_day" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.ClaudeNight" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_claude_night" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.SolarizedDay" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_solarized_day" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.SolarizedNight" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_solarized_night" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.VesperDay" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_vesper_day" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.VesperNight" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_vesper_night" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.KanagawaDay" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_kanagawa_day" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.KanagawaNight" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_kanagawa_night" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.EverforestDay" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_everforest_day" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.EverforestNight" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_everforest_night" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.RosePineDay" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_rose_pine_day" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.RosePineNight" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_rose_pine_night" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.CatppuccinDay" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_catppuccin_day" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.CatppuccinNight" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_catppuccin_night" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.TokyoNightDay" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_tokyo_night_day" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.TokyoNightNight" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_tokyo_night_night" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.NordDay" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_nord_day" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.NordNight" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_nord_night" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.GruvboxDay" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_gruvbox_day" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.GruvboxNight" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_gruvbox_night" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.FlexokiDay" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_flexoki_day" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.FlexokiNight" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_flexoki_night" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.MonoDay" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_mono_day" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".icon.MonoNight" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_octo_mono_night" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <!-- icons: end -->
 
         <!-- Keeps a running turn or hardware video export alive while backgrounded. -->
         <service

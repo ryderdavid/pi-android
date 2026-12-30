@@ -394,6 +394,8 @@ data class UiPrefs(
      * was made to mean something — which is what made the row look broken.
      */
     val showTimestamps: Boolean = false,
+    /** [app.pi.studio.icon.AppIcons.SETTING]. Null until the settings are read, so that nothing is switched before. */
+    val appIcon: String? = null,
     val thinkingCollapsedByDefault: Boolean = true,
     val expandToolsByDefault: Boolean = false,
     /** Isolated tool & process presentation mode: `"cards"` (classic default) or `"compact"` (Compact Trace). */

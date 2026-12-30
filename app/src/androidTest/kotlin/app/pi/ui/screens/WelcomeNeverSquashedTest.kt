@@ -13,7 +13,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -66,16 +65,15 @@ class WelcomeNeverSquashedTest {
         }
     }
 
-    @Test fun realEmblemStaysSquare() {
+    @Test fun theCarvedPiIsWholeOrAbsent() {
         var available by mutableStateOf(500.dp)
         rule.setContent { PiTheme { Box(Modifier.width(360.dp).height(available)) { ChatEmptyWelcome(Modifier.fillMaxSize()) } } }
         for (height in listOf(500, 300, 180, 120, 60, 25, 500)) {
             available = height.dp
             rule.waitForIdle()
-            val node = listOf("Pi emblem", "Pi 形象图标").map { rule.onNodeWithContentDescription(it) }
-                .firstOrNull { runCatching { it.assertIsDisplayed() }.isSuccess }
-            if (height == 500) assertTrue("emblem shown when there is room", node != null)
-            node?.getUnclippedBoundsInRoot()?.let { assertEquals("square at $height dp", it.width.value, it.height.value, 1f) }
+            val there = shown("carved-pi")
+            if (height == 500) assertTrue("shown when there is room", there)
+            if (there) assertEquals("whole at $height dp", 150f, rule.onNodeWithTag("carved-pi").getUnclippedBoundsInRoot().height.value, 1f)
         }
     }
 }

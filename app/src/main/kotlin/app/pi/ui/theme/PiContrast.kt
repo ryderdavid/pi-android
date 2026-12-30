@@ -82,6 +82,12 @@ internal object PiContrast {
         return toColor(rgb, color.alpha)
     }
 
+    /** How different two colours look: their distance in OKLab. */
+    fun distance(a: Color, b: Color): Double {
+        val x = rgbToOklab(toRgb(a)); val y = rgbToOklab(toRgb(b))
+        return hypot(hypot(x.l - y.l, x.a - y.a), x.b - y.b)
+    }
+
     /** Perceptual OKLab lightness `0.0 .. 1.0` of [color]. */
     fun oklabLightness(color: Color): Double = rgbToOklab(toRgb(color)).l
 

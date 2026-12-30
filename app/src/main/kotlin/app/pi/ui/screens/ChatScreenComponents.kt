@@ -4,15 +4,11 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,15 +24,13 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
-import app.pi.studio.studioEmblemPainter
+import app.pi.ui.components.PiCarvedMark
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -173,23 +167,18 @@ internal data class TailObservation(
     val atBottom: Boolean,
 )
 
-private val WELCOME_EMBLEM_OUTER_SHAPE = RoundedCornerShape(24.dp)
-private val WELCOME_EMBLEM_INNER_SHAPE = RoundedCornerShape(21.dp)
+/** Beside the pieces of the welcome. */
+private val WELCOME_MARGIN = 28.dp
 
 /**
  * 极简空对话欢迎画布（纯静态无状态组件，零修改官方 Pi SDK）：
- *  - `80dp` 悬浮陶瓷底座承载自定义 Pi 形象徽标，在深/浅主题下立体克制；
+ *  - 品牌 π 以刻痕形式刻入页面背景，只有光与影，随主题变化（openspec carved-pi）；
  *  - 一行按本地时段自然问候（工作区、模型与引擎状态均由顶栏/底栏承载，零冗余动画与重组）。
  */
 @Composable
 internal fun ChatEmptyWelcome(
     modifier: Modifier = Modifier,
 ) {
-    val palette = PiTheme.palette
-    val isDark = PiTheme.isDark
-    val cardBg = if (isDark) MaterialTheme.colorScheme.surfaceContainerLow else palette.cardBg
-    val hairline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.78f)
-    val glowColor = palette.accent.copy(alpha = if (isDark) 0.14f else 0.08f)
     val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
     val greeting = when (hour) {
         in 5..11 -> tr("早上好，今天想一起做点什么？", "Good morning — what shall we build?")
@@ -198,44 +187,8 @@ internal fun ChatEmptyWelcome(
         in 18..22 -> tr("晚上好，今天进展如何？", "Good evening — what are we working on?")
         else -> tr("夜深了，需要我协助什么？", "Working late — how can I help?")
     }
-    WelcomePieces(modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
-        Box(
-            modifier = Modifier
-                .welcomePiece(WelcomePiece.Emblem)
-                .size(124.dp)
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            0f to glowColor,
-                            0.62f to glowColor.copy(alpha = glowColor.alpha * 0.25f),
-                            1f to Color.Transparent,
-                        ),
-                    )
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .piSurface(
-                        depth = PiDepth.Floating,
-                        shape = WELCOME_EMBLEM_OUTER_SHAPE,
-                        containerColor = cardBg,
-                        borderColor = hairline,
-                        borderWidth = PiSpacing.hairlineThin,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = studioEmblemPainter(),
-                    contentDescription = tr("Pi 形象图标", "Pi emblem"),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .padding(3.dp)
-                        .size(80.dp)
-                        .clip(WELCOME_EMBLEM_INNER_SHAPE),
-                )
-            }
-        }
+    WelcomePieces(modifier.fillMaxWidth().padding(horizontal = WELCOME_MARGIN)) {
+        PiCarvedMark(bleed = WELCOME_MARGIN, Modifier.welcomePiece(WelcomePiece.Emblem).semantics { contentDescription = "Pi" })
         Text(
             text = greeting,
             modifier = Modifier.welcomePiece(WelcomePiece.Greeting),
