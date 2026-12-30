@@ -11,3 +11,5 @@ The goal's line and sheet for shape and spacing (`piInteractiveSurface`, `PiShee
 **D3. Hiding the terminal panel does not hide the card.** He hid the text and asked for this instead.
 
 **D4. The ring counts finished steps**, so it never says more than was done. It is full only when the job is over.
+
+**D5. The result stands in the second line.** On the board it was part of the title. With a long name or large text it was cut off there.

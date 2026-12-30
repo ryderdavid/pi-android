@@ -97,16 +97,18 @@ internal object JobsRules {
     }
     fun answer(value: JsonElement?): JobsAnswer? = value?.let { runCatching { json.decodeFromJsonElement<JobsAnswer>(it) }.getOrNull() }
     fun clock(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return if (s < 3600) "%d:%02d".format(s / 60, s % 60) else tr("${s / 3600} 小时 ${s % 3600 / 60} 分", "${s / 3600} h ${s % 3600 / 60} min") }
-    /** What the package says of the end, in the owner's words. */
-    fun ended(line: JobLine): String = when {
-        line.ok == true -> tr("${line.title}：完成了", "${line.title} is done")
-        line.detail.startsWith("was stopped") -> tr("${line.title}：已停止", "${line.title} was stopped")
-        else -> tr("${line.title}：失败了", "${line.title} failed")
-    }
-    fun says(line: JobLine): String = when {
-        line.ok != null -> line.detail.substringAfterLast(", ").let { tr("用时 $it", "Took $it") }
-        line.of > 0 -> tr("第 ${line.step}/${line.of} 步：${line.detail}", "Step ${line.step} of ${line.of}, ${line.detail}")
-        else -> line.detail.ifEmpty { tr("正在运行", "Running") }
+    /** A limit is a round number of minutes. */
+    fun span(ms: Long): String = if (ms % 60_000 == 0L && ms < 3_600_000) tr("${ms / 60_000} 分钟", "${ms / 60_000} min") else clock(ms)
+    fun capital(text: String) = text.replaceFirstChar { it.uppercase() }
+    fun says(line: JobLine): String {
+        val time = line.detail.substringAfterLast(", ")
+        return when {
+            line.ok == true -> tr("完成了，用时 $time", "Done, took $time")
+            line.ok == false && line.detail.startsWith("was stopped") -> tr("$time 后停止", "Stopped after $time")
+            line.ok == false -> tr("$time 后失败", "Failed after $time")
+            line.of > 0 -> tr("第 ${line.step}/${line.of} 步：${line.detail}", "Step ${line.step} of ${line.of}, ${line.detail}")
+            else -> line.detail.ifEmpty { tr("正在运行", "Running") }
+        }
     }
 }
 
@@ -141,8 +143,8 @@ private fun JobRow(job: JobLine, onOpen: () -> Unit) {
             }
         }
         Column(Modifier.weight(1f)) {
-            Text(if (job.ok == null) job.title else JobsRules.ended(job), style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), color = if (job.ok == false) palette.warning else palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(JobsRules.says(job), style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(job.title, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), color = if (job.ok == false) palette.warning else palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(JobsRules.says(job), style = PiType.caption, color = if (job.ok == false) palette.warning else palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (job.time.isNotEmpty()) Text(job.time, style = PiType.monoSmall.copy(fontFeatureSettings = "tnum"), color = palette.muted, maxLines = 1)
         PiIcon(PiIcons.ChevronRight, size = PiIconSize.Inline, tint = palette.muted)
@@ -177,7 +179,7 @@ internal fun ColumnScope.JobPage(title: String, job: JobInfo?, now: Long, line: 
     val palette = PiTheme.palette; val end = job?.end
     StudioCanvasHeader(title, Modifier.padding(start = PiSpacing.unit, end = PiSpacing.small, top = PiSpacing.tiny), onClose = onClose, subtitle = when {
         job == null -> line?.let(JobsRules::says) ?: tr("正在读取", "Loading")
-        end == null -> tr("已运行 ${JobsRules.clock(now - job.at)}，最多 ${JobsRules.clock(job.until - job.at)}", "Running for ${JobsRules.clock(now - job.at)}, stops by itself after ${JobsRules.clock(job.until - job.at)}")
+        end == null -> tr("已运行 ${JobsRules.clock(now - job.at)}，最多 ${JobsRules.span(job.until - job.at)}", "Running for ${JobsRules.clock(now - job.at)}, stops by itself after ${JobsRules.span(job.until - job.at)}")
         end.code == 0 -> tr("完成了，用时 ${JobsRules.clock(end.at - job.at)}", "Done, took ${JobsRules.clock(end.at - job.at)}")
         end.words == "was stopped" -> tr("${JobsRules.clock(end.at - job.at)} 后停止", "Stopped after ${JobsRules.clock(end.at - job.at)}")
         else -> tr("${JobsRules.clock(end.at - job.at)} 后失败", "Failed after ${JobsRules.clock(end.at - job.at)}")
@@ -186,7 +188,7 @@ internal fun ColumnScope.JobPage(title: String, job: JobInfo?, now: Long, line: 
     Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = PiSpacing.unit, vertical = PiSpacing.inline), verticalArrangement = Arrangement.spacedBy(PiSpacing.pageHorizontal)) {
         val last = job.steps.lastOrNull()
         if (last != null) Column(Modifier.testTag("job-steps")) {
-            job.steps.forEachIndexed { i, s -> Step(s.text, JobsRules.clock((job.steps.getOrNull(i + 1)?.at ?: end?.at ?: now) - s.at), done = i < job.steps.lastIndex || end?.code == 0, failed = i == job.steps.lastIndex && end != null && end.code != 0) }
+            job.steps.forEachIndexed { i, s -> Step(JobsRules.capital(s.text), JobsRules.clock((job.steps.getOrNull(i + 1)?.at ?: end?.at ?: now) - s.at), done = i < job.steps.lastIndex || end?.code == 0, failed = i == job.steps.lastIndex && end != null && end.code != 0) }
             val left = last.of - last.n
             if (left > 0 && end == null) Text(if (left == 1) tr("还有 1 步", "1 more step") else tr("还有 $left 步", "$left more steps"), Modifier.padding(start = 32.dp, top = PiSpacing.small), style = PiType.body, color = palette.muted)
         }

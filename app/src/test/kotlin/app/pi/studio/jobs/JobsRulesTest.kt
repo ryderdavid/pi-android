@@ -10,8 +10,8 @@ class JobsRulesTest {
     @Test fun theLinesOfThePackageAreRead() {
         val all = JobsRules.read(listOf("▸ Testing · both · 2:20", "   2/4 building the test app", "▸ Installing · 0:18", "   Performing Streamed Install", "✗ Merging · failed (exit 1), 0:42", "✓ Tests · is done, 3:07"))!!
         assertEquals(listOf(JobLine("Testing · both", "2:20", "building the test app", 2, 4), JobLine("Installing", "0:18", "Performing Streamed Install"), JobLine("Merging", "", "failed (exit 1), 0:42", ok = false), JobLine("Tests", "", "is done, 3:07", ok = true)), all)
-        assertEquals(listOf("Step 2 of 4, building the test app", "Performing Streamed Install", "Took 0:42", "Took 3:07"), all.map(JobsRules::says))
-        assertEquals(listOf("Merging failed", "Tests is done", "X was stopped"), listOf(JobsRules.ended(all[2]), JobsRules.ended(all[3]), JobsRules.ended(JobLine("X", "", "was stopped, 0:05", ok = false))))
+        assertEquals(listOf("Step 2 of 4, building the test app", "Performing Streamed Install", "Failed after 0:42", "Done, took 3:07"), all.map(JobsRules::says))
+        assertEquals("Stopped after 0:05", JobsRules.says(JobLine("X", "", "was stopped, 0:05", ok = false))); assertEquals(listOf("20 min", "1:30"), listOf(1_200_000L, 90_000L).map(JobsRules::span))
     }
     @Test fun anythingElseStaysAsItIs() { assertNull(JobsRules.read(listOf("a table"))); assertNull(JobsRules.read(emptyList())); assertNull(JobsRules.read(listOf("   2/4 without a job"))) }
     @Test fun theAnswerMayHoldMoreThanIsKnown() {
