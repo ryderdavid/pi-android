@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.pi.studio.builds.BranchWhy
 import app.pi.studio.builds.Build
 import app.pi.studio.builds.BuildChat
 import app.pi.studio.builds.BuildProject
@@ -146,9 +147,9 @@ class BuildsCardTest {
     }
 
     /** openspec keep-builds-card. */
-    private fun showIdle(dark: Boolean, width: Int = 412, fontScale: Float = 1f) {
+    private fun showIdle(dark: Boolean, width: Int = 412, fontScale: Float = 1f, work: List<UnfinishedWork>? = null) {
         folded = true
-        val left = listOf(UnfinishedWork("One short, live card for coding session notices", 1, 2, BuildChat("c-l", "/s/2026_c-l.jsonl", "worktree:pi-android:live")), UnfinishedWork("feat/add-agent-chat", 0, 4, null))
+        val left = work ?: listOf(UnfinishedWork("One short, live card for coding session notices", 1, 2, BuildChat("c-l", "/s/2026_c-l.jsonl", "worktree:pi-android:live")), UnfinishedWork("feat/add-agent-chat", 0, 4, null))
         val known = listOf(BuildProject("pi-android", "121", System.currentTimeMillis() - 72 * 60_000L, left))
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
@@ -180,6 +181,33 @@ class BuildsCardTest {
         text("Last build 121 · 1h ago, nothing waiting").assertDoesNotExist()
         assertTrue(text("Following another copy").getBoundsInRoot().top < text("Not on main yet").getBoundsInRoot().top)
         picture("idle-then-building")
+    }
+
+    /** openspec settle-finished-branches; the board is builds-reasons in pi-studio-extensions. */
+    private val reasons = listOf(
+        UnfinishedWork("Undo under a changed card", 3, 0, BuildChat("c-u", "/s/2026_c-u.jsonl", "repo:pi-android"), BranchWhy(BranchWhy.Kind.Free, "x", listOf("pse-6bo"))),
+        UnfinishedWork("Pinned models are tiles above search", 2, 0, null, BranchWhy(BranchWhy.Kind.None, "", emptyList())),
+        UnfinishedWork("Tightened ask_owner proposal", 4, 0, null, BranchWhy(BranchWhy.Kind.Owner, "Should questions that nobody answered for a day be dropped, or asked again when you open the app?", emptyList())),
+        UnfinishedWork("Cards readable in the terminal", 1, 0, null, BranchWhy(BranchWhy.Kind.Waits, "the rollout", listOf("pse-a02.4"))),
+        UnfinishedWork("Calmer text while an answer streams in very long conversations", 1, 0, null, BranchWhy(BranchWhy.Kind.Unfinished, "the measurement on the A35", emptyList())),
+    )
+
+    @Test fun eachBranchSaysWhyItIsNotOnMain() {
+        showIdle(dark = false, work = reasons)
+        text("2 to settle").assertIsDisplayed(); picture("reasons-folded")
+        rule.onNodeWithTag(BuildTags.HEADER).performClick(); rule.waitForIdle()
+        for (t in listOf("Can land now · pse-6bo is done", "No reason given · 2 commits", "Waits for pse-a02.4 · the rollout", "Unfinished: the measurement on the A35")) text(t).assertIsDisplayed()
+        text("Waits for you: Should questions that nobody answered for a day be dropped, or asked again when you open the app?").assertIsDisplayed()
+        picture("reasons-open")
+        rule.onAllNodesWithTag(BuildTags.LEFT, useUnmergedTree = true)[0].performClick()
+        rule.runOnIdle { assertEquals(listOf("c-u"), opened) }
+    }
+
+    @Test fun reasonsInDarkWithLargeText() {
+        showIdle(dark = true, width = 340, fontScale = 1.3f, work = reasons)
+        val page = rule.onNodeWithTag("page").getBoundsInRoot()
+        assertTrue(rule.onNodeWithTag(BuildTags.SETTLE, useUnmergedTree = true).getBoundsInRoot().right < page.right)
+        rule.onNodeWithTag(BuildTags.HEADER).performClick(); picture("reasons-narrow")
     }
 
     @Test fun idleOnANarrowScreenWithLargeText() {

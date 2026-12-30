@@ -58,7 +58,15 @@ internal data class Build(
 internal data class ReadyWork(val id: String, val project: String, val name: String, val commits: Int, val chat: BuildChat?)
 
 /** Work in a worktree that is not on main (openspec keep-builds-card). [files]: how many are not committed. */
-internal data class UnfinishedWork(val name: String, val commits: Int, val files: Int, /** Null: no chat was held there. */ val chat: BuildChat?)
+internal data class UnfinishedWork(val name: String, val commits: Int, val files: Int, /** Null: no chat was held there. */ val chat: BuildChat?, /** Null: nothing to explain, or an older Mac. */ val why: BranchWhy? = null)
+
+/** Why a branch is not on main (openspec settle-finished-branches D8). [text] in the words of its chat. */
+internal data class BranchWhy(val kind: Kind, val text: String, val issues: List<String>) {
+    /** [Free]: what it waited for is done. [None]: nobody gave a reason. */
+    enum class Kind(val wire: String) { Free("free"), None("none"), Owner("owner"), Waits("waits"), Unfinished("unfinished") }
+    /** Somebody has to do something about it. */
+    val open: Boolean get() = kind == Kind.Free || kind == Kind.None
+}
 
 /** A project whose builds the Mac knows. [last] is the number of its last build, else its commit; [at] on this phone's clock. */
 internal data class BuildProject(val project: String, val last: String, val at: Long, val unfinished: List<UnfinishedWork>)
@@ -103,11 +111,16 @@ internal object BuildRules {
             project = o.text("project") ?: return@mapNotNull null, last = last.text("label") ?: return@mapNotNull null,
             at = (last["at"] as? JsonPrimitive)?.longOrNull?.minus(macAhead) ?: return@mapNotNull null,
             unfinished = (o["unfinished"] as? JsonArray).orEmpty().mapNotNull { u ->
-                (u as? JsonObject)?.let { UnfinishedWork(it.name(), it.number("commits"), it.number("files"), it.chat()) }
+                (u as? JsonObject)?.let { UnfinishedWork(it.name(), it.number("commits"), it.number("files"), it.chat(), it.why()) }
             },
         )
     }
 
+    private fun JsonObject.why() = (this["why"] as? JsonObject)?.let { w ->
+        // A kind from a newer Mac is left out rather than guessed at.
+        val kind = BranchWhy.Kind.entries.firstOrNull { it.wire == w.text("kind") } ?: return@let null
+        BranchWhy(kind, w.text("text").orEmpty(), (w["issues"] as? JsonArray).orEmpty().mapNotNull { i -> (i as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull })
+    }
     private fun JsonObject.number(key: String) = (this[key] as? JsonPrimitive)?.longOrNull?.toInt() ?: 0
     private fun JsonObject.chat() = (this["chat"] as? JsonObject)?.let { c ->
         BuildChat(c.text("id") ?: return@let null, c.text("sessionFile") ?: return@let null, c.text("workspaceId"))

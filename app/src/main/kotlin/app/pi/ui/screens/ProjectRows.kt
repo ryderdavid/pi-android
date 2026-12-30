@@ -831,13 +831,15 @@ internal fun WorkspaceInlineSearchSortBar(
                 onDismiss = { onSortMenuToggle(false) },
                 placement = PiMenuPlacement.Below,
                 items = WorkspaceSort.entries.map { mode ->
-                    PiMenuItem(mode.label) {
+                    PiMenuItem(mode.label, selected = mode == sortMode) {
                         onSelectSort(mode)
                         onSortMenuToggle(false)
                     }
                 } + PiMenuItem(
                     if (showIgnored) tr("收起 .git / node_modules", "Hide .git / node_modules")
                     else tr("显示 .git / node_modules", "Show .git / node_modules"),
+                    icon = if (showIgnored) PiIcons.VisibilityOff else PiIcons.Visibility,
+                    dividerBefore = true,
                 ) {
                     onToggleIgnored()
                     onSortMenuToggle(false)

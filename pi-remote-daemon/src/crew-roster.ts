@@ -14,6 +14,8 @@ export const BRIEF='crew.brief'
 export const REPORT='crew.report'
 /** Who the decision model thinks a message belongs to. For the assistant alone. */
 export const HINT='crew.hint'
+/** What the owner settled with a specialist, for the assistant alone (openspec one-room D6). */
+export const SETTLED='crew.settled'
 
 export const member=z.object({id:z.string().regex(/^[a-z][a-z0-9-]{0,30}$/),name:z.string().trim().min(1).max(40),
   /** What the owner reads beside the name. */

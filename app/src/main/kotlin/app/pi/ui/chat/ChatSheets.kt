@@ -368,7 +368,7 @@ private fun ModelRow(
             val mark = remember(model) { ModelMakers.of(model.provider, model.id, model.name) }
             PiModelMark(
                 mark.maker, mark.service, surface, PiModelMarkSize.Row,
-                Modifier.padding(end = PiSpacing.inline),
+                Modifier.padding(end = PiSpacing.gutter),
                 contentDescription = model.provider,
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

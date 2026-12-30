@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "title": "One menu for the whole app",
+  "brief": "The owner opens small menus all over the app: projects, terminal, sorting, archived sessions. The shared menu must look like the rest of the app: drawn icons, a clear current choice, rows of at least 48 dp, a soft edge when it scrolls, and a place that does not cover the bar it belongs to.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/components/PiCommon.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiChip.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiIcon.kt",
+    "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/StartBar.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/TerminalScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ProjectRows.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ArchivedSessionsSheet.kt",
+    "design/boards/changes-tab/b/theme.css"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "The app's own menu",
+      "idea": "Same surface as today, with real icons, a tinted current choice and a check on the right."
+    }
+  ],
+  "screens": [
+    {
+      "id": "projects",
+      "title": "1. Projects, light",
+      "device": {
+        "width": 444,
+        "height": 704
+      }
+    },
+    {
+      "id": "dark",
+      "title": "2. Projects, dark",
+      "device": {
+        "width": 444,
+        "height": 704
+      }
+    },
+    {
+      "id": "large",
+      "title": "3. Projects, large text",
+      "device": {
+        "width": 444,
+        "height": 704
+      }
+    },
+    {
+      "id": "terminal",
+      "title": "4. Terminal, the long one",
+      "device": {
+        "width": 444,
+        "height": 704
+      }
+    },
+    {
+      "id": "short",
+      "title": "5. Sorting and deleting",
+      "device": {
+        "width": 444,
+        "height": 704
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "row",
+      "label": "Row height",
+      "var": "--row",
+      "min": 44,
+      "max": 56,
+      "step": 2,
+      "unit": "px"
+    },
+    {
+      "id": "radius",
+      "label": "Corners",
+      "var": "--radius",
+      "min": 12,
+      "max": 24,
+      "step": 2,
+      "unit": "px"
+    },
+    {
+      "id": "width",
+      "label": "Widest",
+      "var": "--maxw",
+      "min": 244,
+      "max": 340,
+      "step": 4,
+      "unit": "px"
+    }
+  ]
+}

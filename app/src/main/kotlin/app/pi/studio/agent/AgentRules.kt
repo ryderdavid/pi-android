@@ -48,7 +48,7 @@ internal object AgentRules {
     fun unsent(outbox: List<AgentOutgoing>, messages: List<AgentMessage>, over: List<String> = emptyList()): List<AgentOutgoing> {
         val places = messages.filter { it.mine }.mapTo(HashSet()) { it.seq.toLong() }
         val newest = messages.lastOrNull()?.seq ?: -1.0
-        return outbox.filter { it.seq == null || (it.id !in over && it.seq !in places && it.seq > newest) }
+        return outbox.filter { if (it.after != null) messages.none { m -> m.mine && m.seq >= it.after } else it.seq == null || (it.id !in over && it.seq !in places && it.seq > newest) }
     }
 
     /**

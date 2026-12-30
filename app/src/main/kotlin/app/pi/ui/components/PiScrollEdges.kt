@@ -68,6 +68,28 @@ fun Modifier.piScrollEdgeFade(state: ScrollState, clear: Dp = 0.dp): Modifier = 
     }
 private val FADE = 18.dp
 
+/** The same at the top and bottom. Goes before `verticalScroll(state)`. */
+fun Modifier.piScrollEdgeFadeVertical(state: ScrollState): Modifier = this
+    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+    .drawWithContent {
+        drawContent()
+        val fade = FADE_DOWN.toPx().coerceAtMost(size.height * 0.25f)
+        if (fade <= 1f) return@drawWithContent
+        for (end in listOf(false, true)) {
+            val beyond = state.beyond(end)
+            if (beyond <= 0) continue
+            // It comes with the first of the way, so nothing jumps when scrolling begins.
+            val gone = Color.Black.copy(alpha = 1f - (beyond / fade).coerceAtMost(1f))
+            val from = if (end) size.height else 0f
+            val to = if (end) size.height - fade else fade
+            drawRect(
+                Brush.verticalGradient(listOf(gone, Color.Black), startY = from, endY = to),
+                topLeft = Offset(0f, minOf(from, to)), size = Size(size.width, fade), blendMode = BlendMode.DstIn,
+            )
+        }
+    }
+private val FADE_DOWN = 36.dp
+
 /** Where to scroll so that an item from [start] to [end] is seen, [margin] clear of the edges. Its start counts more. */
 internal fun scrollToShow(start: Int, end: Int, now: Int, room: Int, max: Int, margin: Int): Int =
     maxOf(now, end + margin - room).coerceAtMost(start - margin).coerceIn(0, max)

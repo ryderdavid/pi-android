@@ -136,7 +136,7 @@ class StudioApi internal constructor(
     }
     internal fun attentionSocket() = request("ws","v1","attention").build()
     // ---- the owner's agent (openspec add-agent-chat). Every call is a 404 from a daemon without it.
-    internal fun agentSocket() = request("ws","v1","agent").build()
+    internal fun agentSocket() = request("ws","v1","agent").header("X-Pi-Agent","assistant").header("X-Pi-Room","1").build()
     /** [whom]: the agent this is meant for. A Mac that has another one by now answers 409 and does nothing. An older one ignores it. */
     private fun agentPost(call: String, body: JsonObject, whom: String? = null, transport: OkHttpClient = http) =
         execute(request("api","v1","agent",*call.split('/').toTypedArray()).apply { if (!whom.isNullOrEmpty()) header("X-Pi-Agent", whom) }.post(body.toString().toRequestBody("application/json".toMediaType())), transport)
@@ -157,12 +157,16 @@ class StudioApi internal constructor(
     fun agentCoding(session: String, link: String, whom: String? = null) { agentPost("coding", buildJsonObject { put("session", session); put("link", link) }, whom) }
     fun agentPage(): JsonObject = execute(request("api","v1","agent","page"))
     /** The message's position, and whether it joined a reply that was being written, so that its own model was not used. */
-    data class AgentSent(val seq: Long, val joined: Boolean)
+    data class AgentSent(val seq: Long, val joined: Boolean, /** It went to a specialist: from this place on it stands in the thread (openspec one-room). */ val after: Double? = null)
     /** Sends once however often it is repeated with the same [id]. [answers]: the open field, by its message, that this was typed for. */
-    fun agentSend(id: String, text: String, model: String? = null, whom: String? = null, answers: String? = null, files: List<String> = emptyList()): AgentSent =
-        agentPost("send", buildJsonObject { put("id",id); put("text",text); model?.let { put("model",it) }; answers?.let { put("answers",it) }
+    fun agentSend(id: String, text: String, model: String? = null, whom: String? = null, answers: String? = null, files: List<String> = emptyList(), to: String? = null): AgentSent =
+        agentPost("send", buildJsonObject { put("id",id); put("text",text); to?.let { put("to",it) }; model?.let { put("model",it) }; answers?.let { put("answers",it) }
             if (files.isNotEmpty()) put("files", kotlinx.serialization.json.JsonArray(files.map { kotlinx.serialization.json.JsonPrimitive(it) })) }, whom)
-            .let { AgentSent(it.text("seq").toDouble().toLong(), "joined" in it) }
+            .let { val seq = it.text("seq").toDouble(); AgentSent(seq.toLong(), "joined" in it, seq.takeIf { s -> s % 1.0 != 0.0 }) }
+    /** Gives somebody the word: a conversation, a specialist by its id, or the assistant if empty (openspec one-room). */
+    fun agentRoom(to: String, whom: String? = null) { agentPost("room", buildJsonObject { put("to",to) }, whom) }
+    /** The last message went to the wrong one: it goes back to whom it was written. */
+    fun agentKeep(whom: String? = null) { agentPost("room/keep", buildJsonObject { }, whom) }
     /** Uses a cloud model until it is called with null (openspec agent-mail-and-model). */
     fun agentModel(model: String?, whom: String? = null) { agentPost("model", buildJsonObject { put("model",model) }, whom) }
     fun agentStop(whom: String? = null) { agentPost("stop", buildJsonObject { }, whom) }

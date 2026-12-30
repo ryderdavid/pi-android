@@ -100,7 +100,6 @@ import app.pi.ui.components.PiComposerSendButton
 import app.pi.ui.components.PiComposerShell
 import app.pi.ui.components.PiComposerStopButton
 import app.pi.ui.components.PiDockScrim
-import app.pi.ui.components.PiEdgeScrim
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
@@ -143,11 +142,13 @@ internal sealed interface AgentItem {
     data class Time(val at: Long, val of: String) : AgentItem { override val key get() = "time:$of" }
     data class Said(val message: AgentMessage, val close: Boolean) : AgentItem { override val key get() = message.id }
     data class Writing(val text: String) : AgentItem { override val key get() = "writing" }
+    /** Somebody has a result, and waits while the owner is with another one (openspec one-room). */
+    data class Waits(val thread: CrewThread) : AgentItem { override val key get() = "waits:" + thread.id }
     data class Unsent(val item: AgentOutgoing) : AgentItem { override val key get() = "out:" + item.id }
 }
 private const val PAUSE_MS = 60 * 60_000L
 
-internal fun itemsOf(messages: List<AgentMessage>, stray: List<AgentMessage>, writing: String, unsent: List<AgentOutgoing>): List<AgentItem> = buildList {
+internal fun itemsOf(messages: List<AgentMessage>, stray: List<AgentMessage>, writing: String, unsent: List<AgentOutgoing>, waits: List<CrewThread> = emptyList()): List<AgentItem> = buildList {
     var before: AgentMessage? = null
     for (m in messages) {
         if (m.at > 0 && (before == null || m.at - before.at > PAUSE_MS)) add(AgentItem.Time(m.at, m.id))
@@ -156,6 +157,7 @@ internal fun itemsOf(messages: List<AgentMessage>, stray: List<AgentMessage>, wr
     }
     for (m in stray) { add(AgentItem.Time(m.at, m.id)); add(AgentItem.Said(m, close = false)) }
     if (writing.isNotBlank()) add(AgentItem.Writing(writing))
+    for (t in waits) add(AgentItem.Waits(t))
     for (o in unsent) add(AgentItem.Unsent(o))
 }
 
@@ -236,7 +238,9 @@ private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onTeam: (()
 
     val stray = remember(view, history) { view?.let { AgentRules.stray(it, history.messages) }.orEmpty() }
     val unsent = remember(AgentStore.outbox, history) { AgentRules.drawn(AgentStore.outbox, history.messages) }
-    val items = remember(history, stray, AgentStore.writing, unsent) { itemsOf(history.messages, stray, AgentStore.writing, unsent).asReversed() }
+    val room = AgentStore.room; val holder = room?.who?.let { AgentStore.crew.member(it) }
+    val waits = remember(AgentStore.crew, view?.room) { if (view?.room == null) emptyList() else AgentStore.crew.threads.filter { it.waits && it.id != view.room.thread } }
+    val items = remember(history, stray, AgentStore.writing, unsent, waits) { itemsOf(history.messages, stray, AgentStore.writing, unsent, waits).asReversed() }
     val waiting = remember(history, stray) { (history.messages + stray).filter { it.waits }.reversed() }
     // Back from a place that he opened here: where he was (openspec coding-sessions-card D9).
     val left = remember { StudioPlaces.takeReturn() }
@@ -324,7 +328,7 @@ private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onTeam: (()
                             onFold = { when { low -> computerOpen = true; typing -> { focus.clearFocus(); liveUnfolded = true }; else -> liveUnfolded = !liveUnfolded } }, onOpen = { computerOpen = true }, Modifier.padding(horizontal = PiSpacing.composerPageMargin))
                         VoiceStrip(view, history.messages, voice, hidden = showPage || computerOpen || covered || aside) { follow = true }
                         if (AgentStore.staged.isNotEmpty()) AgentStagedFiles(AgentStore.staged)
-                        MessageBox(name, view, reachable, model, voice, picker.open, field, onPicker = openPicker, onTyping = { if (it && !picker.givingBack) picker.open = false }, onSent = { follow = true; picker.open = false; scope.launch { list.scrollToItem(0) } })
+                        MessageBox(holder?.name ?: name, room?.who.orEmpty(), view, reachable, model, voice, picker.open, field, onPicker = openPicker, onTyping = { if (it && !picker.givingBack) picker.open = false }, onSent = { follow = true; picker.open = false; scope.launch { list.scrollToItem(0) } })
                     }
                     if (picker.open && model != null) AgentModelPicker(model, AgentStore.cloud, busy = view.mood == "working", failed = AgentStore.modelFailed,
                         onOnce = { AgentStore.chooseCloud(it); picked() }, onStay = { AgentStore.useModel(it); picked() }, Modifier.inKeyboardPlace(picker))
@@ -335,7 +339,7 @@ private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onTeam: (()
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(top = headerHeight() + 6.dp).padding(horizontal = 14.dp))
             }
-            if (!aside) Header(name, view, heard, small = !showPage && (typing || picker.open), showPage, canOpenPage = !wide, onPage = { pageOpen = !pageOpen }, onRakazo = if (onPi) null else ({ openRakazo("chat") }), onTeam = openTeam)
+            if (!aside) Header(name, view, heard, small = !showPage && (typing || picker.open), showPage, canOpenPage = !wide, onPage = { pageOpen = !pageOpen }, onRakazo = if (onPi) null else ({ openRakazo("chat") }), onTeam = openTeam, onOpenCrew = openCrew)
             // What it showed stays while it leaves.
             var last by remember { mutableStateOf(crewOpen) }
             SideEffect { if (crewOpen != null) last = crewOpen }
@@ -419,6 +423,7 @@ internal fun Feed(items: List<AgentItem>, state: LazyListState, modifier: Modifi
                     is AgentItem.Said -> AgentMessageView(item.message, busy = item.message.id in of.answering,
                         onAnswer = { block, answer, done -> of.answer(item.message, block, answer, done) }, onOpenRakazo = openRakazo, onOpenComputer = openComputer, onPi = onPi, onOpenCrew = onOpenCrew)
                     is AgentItem.Writing -> Column(Modifier.testTag("agent-writing"), verticalArrangement = Arrangement.spacedBy(6.dp)) { AgentText(item.text, streaming = true) }
+                    is AgentItem.Waits -> SpeakerLine(item.thread.who, tr("完成了，在等你", "is done and waits"), "waits", tr("听听", "Listen")) { AgentStore.turnTo(item.thread.id) }
                     is AgentItem.Unsent -> OutgoingMessage(item.item, reachable, onPi) { of.discard(item.item.id) }
                 }
             }
@@ -427,31 +432,40 @@ internal fun Feed(items: List<AgentItem>, state: LazyListState, modifier: Modifi
 }
 
 @Composable
-private fun Header(name: String, view: AgentView?, heard: Boolean, small: Boolean, page: Boolean, canOpenPage: Boolean, onPage: () -> Unit, onRakazo: (() -> Unit)?, onTeam: (() -> Unit)?) {
+private fun Header(name: String, view: AgentView?, heard: Boolean, small: Boolean, page: Boolean, canOpenPage: Boolean, onPage: () -> Unit, onRakazo: (() -> Unit)?, onTeam: (() -> Unit)?, onOpenCrew: (String) -> Unit) {
     val plate = AgentRules.plate(name, view, heard)
     val pose = AgentRules.pose(view, heard, AgentStore.summary?.attention)
     Box {
         // The conversation passes beneath him; his page starts below him.
-        if (!page) PiEdgeScrim(isTop = true, color = MaterialTheme.colorScheme.background, modifier = Modifier.matchParentSize())
-        Row(
+        if (!page) {
+            val bar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PiSpacing.tiny
+            // Names stand there without a plate, so nothing may show through as far down as they reach.
+            val solid = if (small) 0.dp else bar + characterHeight() * 0.97f + 22.dp * LocalDensity.current.fontScale
+            PiDockScrim(fade = bar + crewHeaderHeight(small) + (if (small) 20.dp else 34.dp) - solid, solid = solid, color = MaterialTheme.colorScheme.background, top = true)
+        }
+        // With whoever works beside him (openspec crew-in-the-row).
+        if (!page) CrewHeader(plate, name, pose, plate.tone == AgentPlate.Tone.Trouble, rememberCrewSpots(holder = AgentStore.room?.thread.orEmpty()), small,
+            Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = PiSpacing.tiny, bottom = if (small) 20.dp else 34.dp),
+            // The same one as in the message box, also when somebody else gets the word while he writes.
+            room = AgentStore.room,
+            // The first press gives the word, the next one opens what is behind it.
+            onHim = if (AgentStore.room?.thread.isNullOrEmpty()) onPage.takeIf { canOpenPage } else ({ AgentStore.turnTo("") }),
+            onOpen = { if (AgentStore.room == null || AgentStore.room?.thread == it) onOpenCrew(it) else AgentStore.turnTo(it) }, onTeam = onTeam)
+        else Row(
             Modifier.fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = if (page) 0.dp else if (small) 20.dp else 34.dp),
+                .windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top,
         ) {
-            if (page) RoundButton(PiIcons.Close, tr("返回对话", "Back to chat"), onClick = onPage)
-            else Spacer(Modifier.size(48.dp))
+            RoundButton(PiIcons.Close, tr("返回对话", "Back to chat"), onClick = onPage)
             val who = Modifier.weight(1f).padding(horizontal = 4.dp)
             // No press tint: it would show as a box around him. He moves a little instead.
             val press = Modifier.piClickable(enabled = canOpenPage, role = Role.Button, haptic = PiHaptic.Click, indication = null, pressedScale = PiMotion.pressScale,
-                onClickLabel = if (page) tr("返回对话", "Back to chat") else tr("打开${name}的页面", "Open $name’s page"), onClick = onPage).testTag("agent-who")
+                onClickLabel = tr("返回对话", "Back to chat"), onClick = onPage).testTag("agent-who")
             val dimmed = plate.tone == AgentPlate.Tone.Trouble
-            if (small) Box(who, contentAlignment = Alignment.TopCenter) {
-                AgentPill(plate, pose, dimmed, press)
-            } else Box(who, contentAlignment = Alignment.TopCenter) {
+            Box(who, contentAlignment = Alignment.TopCenter) {
                 StandingOnPlate(plate, pose, dimmed, press)
             }
-            if (page && onRakazo != null) RoundButton(PiIcons.OpenInNew, tr("打开 Rakazo", "Open Rakazo"), onClick = onRakazo)
-            else if (!page && onTeam != null) RoundButton(PiIcons.Users, tr("团队", "Team"), tag = "agent-team", onClick = onTeam)
+            if (onRakazo != null) RoundButton(PiIcons.OpenInNew, tr("打开 Rakazo", "Open Rakazo"), onClick = onRakazo)
             else Spacer(Modifier.size(48.dp))
         }
     }
@@ -569,7 +583,7 @@ private fun boxLeading(files: Boolean, onAttach: () -> Unit, mark: (@Composable 
 
 /** The main composer's own parts, with only text, Send or Stop, and where he thinks: he brings his own tools. */
 @Composable
-private fun MessageBox(name: String, view: AgentView?, reachable: Boolean, model: AgentModel?, voice: VoiceNotice, picking: Boolean, field: FocusRequester, onPicker: () -> Unit, onTyping: (Boolean) -> Unit, onSent: () -> Unit) {
+private fun MessageBox(name: String, /** A specialist that gets what is written, or empty. */ who: String, view: AgentView?, reachable: Boolean, model: AgentModel?, voice: VoiceNotice, picking: Boolean, field: FocusRequester, onPicker: () -> Unit, onTyping: (Boolean) -> Unit, onSent: () -> Unit) {
     val draft = AgentStore.draft
     val working = view?.mood == "working" && reachable
     val stoppable = AgentRules.stoppable(view) && reachable
@@ -583,7 +597,9 @@ private fun MessageBox(name: String, view: AgentView?, reachable: Boolean, model
         Column(Modifier.piComposerCrown(focused = focused)) {
             if (line != null) AgentCloudLine(line, onOpen = onPicker, onBack = if (!line.backTo) null else ({ AgentStore.chooseCloud(null) }), usual = usualName(model))
             PiComposerField(draft, AgentStore::edit, hint, Modifier.focusRequester(field).testTag("agent-input").semantics { contentDescription = hint }, onFocus = { focused = it; onTyping(it) },
-                leading = boxLeading(AgentStore.takesFiles && reachable, attach, if (line == null && model != null) ({ AgentModelMark(model.always, picking, onPicker) }) else null)) {
+                // What he thinks with, and files, are the assistant's.
+                leading = if (who.isNotEmpty()) ({ Box(Modifier.testTag("writes-to:$who").padding(start = PiSpacing.small)) { Figure(who, "finished", moves = false, tall = 32.dp) } })
+                    else boxLeading(AgentStore.takesFiles && reachable, attach, if (line == null && model != null) ({ AgentModelMark(model.always, picking, onPicker) }) else null)) {
                 val stop = tr("停止", "Stop"); val send = tr("发送", "Send")
                 val talk = view?.onPi == true && StudioVoice.available
                 if (talk && empty && (!stoppable || StudioVoice.state == VoiceState.Listening)) VoiceTalkButton(voice)

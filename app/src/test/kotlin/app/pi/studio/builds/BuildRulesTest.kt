@@ -49,6 +49,15 @@ class BuildRulesTest {
         assertEquals(emptyList<BuildProject>(), read("""{"builds":[],"ready":[]}"""))
     }
 
+    @Test fun `reads why a branch is not on main, and leaves out what it does not know`() {
+        fun why(json: String) = BuildRules.parseProjects(Json.parseToJsonElement("""{"projects":[{"project":"app","last":{"label":"1","at":1},"unfinished":[{"branch":"x","commit":"a","commits":1,"files":0,"chat":null$json}]}]}""").jsonObject, 0).single().unfinished.single().why
+        assertEquals(BranchWhy(BranchWhy.Kind.Waits, "the rollout", listOf("pse-a02.4")), why(""","why":{"kind":"waits","text":"the rollout","issues":["pse-a02.4"]}"""))
+        assertTrue(why(""","why":{"kind":"none","text":"","issues":[]}""")!!.open)
+        assertFalse(why(""","why":{"kind":"owner","text":"Which?","issues":[]}""")!!.open)
+        assertEquals(null, why(""","why":{"kind":"later","text":"x"}"""))
+        assertEquals(null, why(""))
+    }
+
     @Test fun `a chat whose folder is gone cannot be asked`() {
         val line = parse("""{"builds":[{"id":"b-1","project":"app","branch":"a","commit":"a","state":"ready","chat":{"id":"c","sessionFile":"/s/x_c.jsonl","workspaceId":null},"lacks":[{"branch":"b","commit":"b","shipped":false}]}]}""")
         assertFalse(line.single().askable)

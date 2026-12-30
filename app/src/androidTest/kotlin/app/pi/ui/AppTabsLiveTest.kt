@@ -160,7 +160,10 @@ class AppTabsLiveTest {
     /** openspec start-bar. */
     @Test fun aChatBeginsWithAPhotoAFileAndAnEffort() = app { _ ->
         assumeTrue(!wide); tap("coding"); until("the list") { list() }; shot("40-rest")
-        rule.onNodeWithTag("sessions-entry-project").performClick(); shot("41-projects"); rule.onAllNodesWithText("Scratch").onLast().performClick(); repeat(4) { frames(100) }
+        rule.onNodeWithTag("sessions-entry-project").performClick(); shot("41-projects")
+        val menu = rule.onNodeWithTag("sessions-projects").fetchSemanticsNode().let { it.positionOnScreen.y + it.size.height }
+        assertTrue("above the whole bar (openspec shared-menu)", menu < rule.onNodeWithTag("sessions-entry").fetchSemanticsNode().positionOnScreen.y)
+        rule.onAllNodesWithText("Scratch").onLast().performClick(); repeat(4) { frames(100) }
         assertEquals("not opened by that", null, keyboardTop())
         openBar(); until("the keyboard") { keyboardTop() != null }; shot("42-open")
         rule.onNodeWithTag("sessions-entry-attach").performClick(); shot("43-attach"); back(); until("the keyboard again") { keyboardTop() != null }

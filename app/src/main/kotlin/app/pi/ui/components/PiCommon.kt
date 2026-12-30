@@ -1,77 +1,40 @@
 package app.pi.ui.components
 
-import android.animation.ValueAnimator
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
-import androidx.compose.ui.unit.sp
-import app.pi.i18n.tr
 import app.pi.protocol.TokenUsage
-import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiPalette
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
-import app.pi.ui.theme.ProvidePiUiScale
 import java.util.Locale
 
 /**
@@ -218,248 +181,6 @@ fun contextProgressColor(percent: Double, palette: PiPalette): Color = when {
     percent > 70.0 -> palette.warning
     else -> palette.accent
 }
-
-/**
- * The app's own menu, in v2's container rather than Material's.
- *
- * ## Why not `DropdownMenu`
- *
- * M3's default menu draws a 2 dp shadow, a 4 dp corner and its own surface colour.
- * `04 §2.3` and all of v2 say the opposite: hierarchy is 1 px lines and the surface
- * ladder, **no shadows**, and the corners in play are 10 and 14. A menu is a surface
- * like any other, so it takes v2's: `surf-high`, a 1 px `borderMuted` ring, radius
- * 10, zero elevation — and, for the same reason, **no ripple**: the pressed row
- * simply becomes `surf-highest`, which is a colour swap and not an animation.
- *
- * ## It has to be a `Popup`
- *
- * The composer's own box is a 14 dp-radius container that clips its content, so a
- * menu laid over it as a sibling `Box` would be cut off at the corner. `Popup` is a
- * separate window (and it dismisses on an outside tap for free).
- *
- * ## Placement
- *
- * [PiMenuPlacement.Above] is the composer's: the menu's left edge lines up with the
- * anchor's and its **bottom** sits 8 dp above the anchor's top, because the anchor is
- * a chip in a row that lives at the bottom of the screen. [PiMenuPlacement.Below] is
- * for an anchor near the top of the screen (the AppBar's ⋮), where "above" would be
- * off-screen. Neither flips itself: both callers know where they are, and a menu that
- * silently moved would be harder to reason about than one that is placed.
- *
- * ## The scroll bound
- *
- * [maxHeight] exists for the AppBar's menu, which has seventeen rows and would be
- * ~680 dp tall — taller than the phone. v2's spec for this container has no bound
- * because the menu it was drawn for has four rows (169 dp); the bound is this app's
- * adaptation for the long one, and the composer's menu never reaches it.
- *
- * @param items the rows, in order. A row with [PiMenuItem.dividerBefore] gets a
- *   1 px `borderMuted` rule at 55 % above it.
- */
-@Composable
-fun PiMenu(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    items: List<PiMenuItem>,
-    placement: PiMenuPlacement,
-    modifier: Modifier = Modifier,
-    maxHeight: Dp = PI_MENU_MAX_HEIGHT,
-    alignEnd: Boolean = false,
-) {
-    if (!expanded || items.isEmpty()) return
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        focusManager.clearFocus(force = true)
-        keyboardController?.hide()
-    }
-    val density = LocalDensity.current
-    val dividerCount = items.count { it.dividerBefore }
-    val height = (PI_MENU_ROW_HEIGHT * items.size +
-        PI_MENU_VERTICAL_PADDING * 2 +
-        PI_MENU_DIVIDER_HEIGHT * dividerCount).coerceAtMost(maxHeight)
-    val offsetY = when (placement) {
-        PiMenuPlacement.Above -> -(height + PI_MENU_ANCHOR_GAP)
-        PiMenuPlacement.Below -> PI_MENU_ANCHOR_GAP
-    }
-    val hasAnySymbol = items.any { it.symbol != null }
-    PiPopover(onDismiss, below = offsetY, alignEnd = alignEnd, maxHeight = maxHeight, modifier = modifier.width(if (hasAnySymbol) PI_MENU_WIDTH else 208.dp)) {
-        items.forEach { item ->
-            if (item.dividerBefore) {
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = PiTheme.palette.borderMuted.copy(alpha = 0.55f),
-                )
-            }
-            PiMenuRow(item = item, showSymbolSlot = hasAnySymbol, onDismiss = onDismiss)
-        }
-    }
-}
-
-/** The floating surface of a [PiMenu], for other content. [below]: from the top of its anchor. */
-@Composable
-fun PiPopover(
-    onDismiss: () -> Unit,
-    below: Dp,
-    modifier: Modifier = Modifier,
-    alignEnd: Boolean = false,
-    maxHeight: Dp = Dp.Unspecified,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
-) {
-    val density = LocalDensity.current
-    val currentOnDismiss by rememberUpdatedState(onDismiss)
-    val menuShape = RoundedCornerShape(PI_MENU_RADIUS)
-    Popup(
-        alignment = if (alignEnd) Alignment.TopEnd else Alignment.TopStart,
-        offset = with(density) { IntOffset(0, below.roundToPx()) },
-        onDismissRequest = { currentOnDismiss() },
-        properties = PopupProperties(focusable = true),
-    ) {
-        ProvidePiUiScale {
-            val animEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
-            // Start visibly above 0f and snap to 1f in finally so a focusable Popup window
-            // can never stay invisible while trapping taps or focus.
-            val enterAlpha = remember { androidx.compose.animation.core.Animatable(if (animEnabled) 0.2f else 1f) }
-            androidx.compose.runtime.LaunchedEffect(Unit) {
-                if (animEnabled) {
-                    try {
-                        enterAlpha.animateTo(1f, PiMotion.snap())
-                    } finally {
-                        enterAlpha.snapTo(1f)
-                    }
-                }
-            }
-            Column(
-                modifier = modifier
-                    .graphicsLayer {
-                        alpha = enterAlpha.value
-                        val scale = 0.96f + 0.04f * enterAlpha.value
-                        scaleX = scale
-                        scaleY = scale
-                    }
-                    .heightIn(max = maxHeight)
-                    .piSurface(
-                        depth = PiDepth.Floating,
-                        shape = menuShape,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    )
-                    .verticalScroll(rememberScrollState())
-                    .padding(vertical = PI_MENU_VERTICAL_PADDING),
-            ) {
-                content()
-            }
-        }
-    }
-}
-
-/** One row of a [PiMenu]: `[symbol 24] + 10 + label + slack + right-aligned note`. */
-@Composable
-private fun PiMenuRow(item: PiMenuItem, showSymbolSlot: Boolean, onDismiss: () -> Unit) {
-    val palette = PiTheme.palette
-    val view = androidx.compose.ui.platform.LocalView.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val spoken = item.a11yLabel ?: item.note?.let { tr("${item.label}，$it", "${item.label}, $it") } ?: item.label
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer { alpha = if (item.enabled) 1f else 0.45f }
-            .background(
-                if (pressed && item.enabled) {
-                    MaterialTheme.colorScheme.surfaceContainerHighest
-                } else {
-                    Color.Transparent
-                },
-            )
-            .clickable(
-                enabled = item.enabled,
-                interactionSource = interaction,
-                indication = null,
-                onClickLabel = spoken,
-            ) {
-                PiTactile.tick(view)
-                onDismiss()
-                item.onSelect()
-            }
-            .height(PI_MENU_ROW_HEIGHT)
-            .padding(horizontal = PI_MENU_ROW_PADDING),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (showSymbolSlot) {
-            Box(Modifier.width(PI_MENU_SYMBOL_WIDTH), contentAlignment = Alignment.Center) {
-                if (item.symbol != null) {
-                    Text(
-                        text = item.symbol,
-                        style = PiTheme.text.monoSmall.copy(fontSize = 13.sp),
-                        color = item.symbolColor ?: palette.text,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                    )
-                }
-            }
-            Spacer(Modifier.width(PI_MENU_SYMBOL_GAP))
-        }
-        Text(
-            text = item.label,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (item.note != null) {
-            Text(
-                text = item.note,
-                style = PiTheme.text.meta,
-                color = palette.muted,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-/**
- * One row of a [PiMenu].
- *
- * [onSelect] is **last** so a caller can write `PiMenuItem("新建会话") { … }` — a
- * trailing lambda binds to the final parameter, and putting it anywhere else means
- * every one-line row has to name an argument it does not otherwise need. The rows
- * that carry a symbol or a note use named arguments and are unaffected by the order.
- */
-data class PiMenuItem(
-    val label: String,
-    /** The trigger character or glyph, centred in its own 24 dp column. */
-    val symbol: String? = null,
-    /** The right-aligned explanation of *which* variant this is (`进上下文`). */
-    val note: String? = null,
-    /** The symbol's colour; the label is always the text colour. */
-    val symbolColor: Color? = null,
-    /** Overrides what a screen reader hears; defaults to `label，note`. */
-    val a11yLabel: String? = null,
-    /** Draw the 1 px rule above this row. */
-    val dividerBefore: Boolean = false,
-    val enabled: Boolean = true,
-    val onSelect: () -> Unit,
-)
-
-/** Where a [PiMenu] opens relative to its anchor. */
-enum class PiMenuPlacement { Above, Below }
-
-/** 现代菜单容器：圆角 14，清晰留白。 */
-private val PI_MENU_WIDTH = 244.dp
-private val PI_MENU_RADIUS = 14.dp
-private val PI_MENU_VERTICAL_PADDING = 6.dp
-private val PI_MENU_ROW_HEIGHT = 42.dp
-private val PI_MENU_ROW_PADDING = 14.dp
-private val PI_MENU_SYMBOL_WIDTH = 24.dp
-private val PI_MENU_SYMBOL_GAP = 10.dp
-private val PI_MENU_DIVIDER_HEIGHT = 1.dp
-
-/** The gap between the anchor and the menu's near edge. */
-private val PI_MENU_ANCHOR_GAP = 8.dp
-
-/** See [PiMenu]'s KDoc: the long AppBar menu scrolls inside this. */
-private val PI_MENU_MAX_HEIGHT = 320.dp
 
 /**
  * The summarization billing line pi prints for a compaction or a branch summary.

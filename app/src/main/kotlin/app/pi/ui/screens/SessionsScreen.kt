@@ -611,13 +611,14 @@ fun SessionsScreen(
                                     add(
                                         PiMenuItem(
                                             if (treeShowStamps) tr("隐藏书签时间", "Hide label timestamps") else tr("显示书签时间", "Show label timestamps"),
+                                            icon = PiIcons.Schedule,
                                         ) {
                                             menuOpen = false
                                             treeShowStamps = !treeShowStamps
                                         },
                                     )
                                     add(
-                                        PiMenuItem(tr("刷新会话树", "Refresh session tree")) {
+                                        PiMenuItem(tr("刷新会话树", "Refresh session tree"), icon = PiIcons.Refresh) {
                                             menuOpen = false
                                             session.refreshTree()
                                         },

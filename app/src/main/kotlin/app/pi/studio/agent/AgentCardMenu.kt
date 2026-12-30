@@ -101,9 +101,9 @@ internal fun AgentCard(text: String, content: @Composable () -> Unit) {
             Box {
             PiIconSquareButton(PiIcons.MoreHorizontal, tr("卡片选项", "Card options"), { menu = true }, Modifier.testTag("card-menu"), tint = PiTheme.palette.muted, size = 48.dp)
             PiMenu(menu, { menu = false }, buildList {
-                if (editor == false) add(PiMenuItem(tr("编辑", "Edit")) { menu = false; store.editors[card.surfaceId] = true })
-                if (element?.about != null) add(PiMenuItem(tr("关于这张卡片", "About this card")) { menu = false; about = true })
-                add(PiMenuItem(tr("有问题", "Something’s wrong")) { menu = false; reporting = true })
+                if (editor == false) add(PiMenuItem(tr("编辑", "Edit"), icon = PiIcons.Edit) { menu = false; store.editors[card.surfaceId] = true })
+                if (element?.about != null) add(PiMenuItem(tr("关于这张卡片", "About this card"), icon = PiIcons.Info) { menu = false; about = true })
+                add(PiMenuItem(tr("有问题", "Something’s wrong"), icon = PiIcons.Flag) { menu = false; reporting = true })
             }, PiMenuPlacement.Below, alignEnd = true)
             }
         }

@@ -25,6 +25,7 @@ import { registerCodingSessions } from './coding-tools.ts'
 import { registerGuard } from './coding-guard.ts'
 import { registerCrew, registerReport } from './crew-tools.ts'
 import { registerWriter } from './crew-writer.ts'
+import { registerRoom } from './room-tools.ts'
 import { studioCall } from './studio-call.ts'
 import { registerDrawing } from './element-draw.ts'
 import { registerOpenNote, registerSelfUpdate } from './self-tools.ts'
@@ -136,6 +137,7 @@ export default function idea(pi) {
   } else if (assistant()) {
     registerCrew(pi, studioCall(pi))
     registerWriter(pi)
+    registerRoom(pi)
     registerCodingSessions(pi, studioCall(pi))
     registerSelfUpdate(pi, studioCall(pi))
     registerDrawing(pi, studioCall(pi))

@@ -97,7 +97,7 @@ internal fun RoutineEditor(start: RoutineEdit, active: Boolean, saving: Boolean,
             else -> Row(horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
                 if (plan.kind == "weekly") Box(Modifier.weight(1f)) {
                     PiSecondaryButton(dayName(plan.day), { days = true }, wide.testTag("routine-day"), enabled = open)
-                    PiMenu(days, { days = false }, DayOfWeek.entries.map { d -> PiMenuItem(dayName(d)) { days = false; planned(plan.copy(day = d)) } }, PiMenuPlacement.Below)
+                    PiMenu(days, { days = false }, DayOfWeek.entries.map { d -> PiMenuItem(dayName(d), selected = d == plan.day) { days = false; planned(plan.copy(day = d)) } }, PiMenuPlacement.Below)
                 }
                 PiSecondaryButton(A2uiDates.display(plan.time, date = false, time = true).orEmpty(), { picking = "time" }, Modifier.weight(1f).heightIn(min = 48.dp).testTag("routine-time"), enabled = open)
             }

@@ -18,7 +18,7 @@ import type { Session } from './session.ts'
 import { Found, foundIn } from './found-pictures.ts'
 import { QuietRun, quietRun } from './quiet-run.ts'
 import { AWAY, DRAW_MS, readSurface, type Drawn } from './element-draw.ts'
-import { BRIEF, HINT, REPORT } from './crew-roster.ts'
+import { BRIEF, HINT, REPORT, SETTLED } from './crew-roster.ts'
 import type { CrewMember, CrewThread } from './crew.ts'
 
 const PAGE=150, PAGE_CHARS=2_000_000
@@ -69,7 +69,7 @@ export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>nul
   const place=()=>{ out.push(...handed); handed=[] }
   entries.forEach((e,i)=>{
     const seq=from+i, m=e.type==='message'?e.message:null
-    if(e.type==='custom_message'&&e.customType===HINT)return
+    if(e.type==='custom_message'&&(e.customType===HINT||e.customType===SETTLED))return
     if(e.type==='custom_message'){
       place()
       over(); const quiet=quietRun(e); routine=quiet&&{from:out.length,run:quiet}
@@ -92,7 +92,7 @@ export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>nul
       return
     }
     if(m?.role==='toolResult'&&m.toolName==='crew'){
-      const id=/^Started \[crew (cr-[0-9a-f]+)\]/.exec(contentText(m.content))?.[1], row=id?crew(id):null
+      const id=/^(?:Started|Passed on to) \[crew (cr-[0-9a-f]+)\]/.exec(contentText(m.content))?.[1], row=id?crew(id):null
       if(row)handed.push({id:e.id,seq,role:'agent',at:Number(m.timestamp)||0,...(run?{runId:run}:{}),blocks:[row]})
       return
     }
@@ -323,7 +323,7 @@ export class AssistantLink {
     if(data?.type==='agent_start')this.routine=null
     if(data?.type==='message_end'&&data.message){
       const m=data.message
-      if(m.role==='user')this.byOwner=true; else if(m.role==='custom'&&m.customType!==HINT)this.byOwner=false
+      if(m.role==='user')this.byOwner=true; else if(m.role==='custom'&&m.customType!==HINT&&m.customType!==SETTLED)this.byOwner=false
       if(m.role==='user'||m.role==='custom')this.routine=quietRun(m)
       else this.routine?.take(m)
     }

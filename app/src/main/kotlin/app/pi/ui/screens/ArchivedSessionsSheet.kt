@@ -283,12 +283,12 @@ private fun ArchivedSlimRow(
                 placement = PiMenuPlacement.Below,
                 alignEnd = true,
                 items = listOf(
-                    PiMenuItem(restoreLabel) {
+                    PiMenuItem(restoreLabel, icon = PiIcons.ArchiveRestore) {
                         menuOpen = false
                         PiTactile.tick(view)
                         onRestore()
                     },
-                    PiMenuItem(tr("删除会话", "Delete session"), dividerBefore = true) {
+                    PiMenuItem(tr("删除会话", "Delete session"), icon = PiIcons.Delete, dividerBefore = true, destructive = true) {
                         menuOpen = false
                         onDelete()
                     },

@@ -67,7 +67,9 @@ export type AgentBlock=
   /** What the owner attached (openspec assistant-attachments): [file] names the upload, [detail] is its size. */
   |{kind:'file',type:'image'|'file',label:string,file:string,detail:string}
   |{kind:'note',note:'stopped'|'failed',text?:string}
-export type AgentMessage={id:string,seq:number,role:'user'|'agent',at:number,runId?:string,blocks:AgentBlock[]}
+  /** From here on somebody else has the word (openspec one-room). [keep]: it can be taken back, to this conversation, or to the assistant if empty. */
+  |{kind:'turn',who:string,thread:string,why:'answered'|'took'|'tapped'|'back',keep?:string}
+export type AgentMessage={/** Set on what a specialist said, or the owner to it, in the shared thread (openspec one-room). */ who?:string,id:string,seq:number,role:'user'|'agent',at:number,runId?:string,blocks:AgentBlock[]}
 
 const text=(v:unknown,limit=100_000)=>typeof v==='string'?v.slice(0,limit):''
 const list=(v:unknown)=>Array.isArray(v)?v as any[]:[]

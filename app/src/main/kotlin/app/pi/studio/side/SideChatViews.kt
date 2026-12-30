@@ -162,7 +162,7 @@ private fun ThreadActions(side: SideChatStore) {
     if (side.view?.items.orEmpty().isNotEmpty()) Box {
         var menu by remember { mutableStateOf(false) }
         PiIconSquareButton(PiIcons.MoreHorizontal, tr("更多", "More"), { menu = true }, size = TOUCH)
-        PiMenu(menu, { menu = false }, listOf(PiMenuItem(tr("重新开始旁聊", "Start over")) { menu = false; side.startOver() }), PiMenuPlacement.Below, alignEnd = true)
+        PiMenu(menu, { menu = false }, listOf(PiMenuItem(tr("重新开始旁聊", "Start over"), icon = PiIcons.Replay) { menu = false; side.startOver() }), PiMenuPlacement.Below, alignEnd = true)
     }
 }
 

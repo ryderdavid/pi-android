@@ -274,8 +274,8 @@ private fun MemberPart(m: TeamMember, state: TeamState, threads: List<CrewThread
                 var menu by remember { mutableStateOf(false) }
                 PiIconSquareButton(PiIcons.More, tr("更多", "More"), { menu = true }, Modifier.testTag("team-more"), size = PiSpacing.scrollArrowTap)
                 PiMenu(menu, { menu = false }, listOf(
-                    PiMenuItem(tr("名字和角色", "Name and role")) { menu = false; onSheet(Sheet.Name) },
-                    PiMenuItem(tr("移出团队", "Take out of the team")) { menu = false; onSheet(Sheet.Remove) },
+                    PiMenuItem(tr("名字和角色", "Name and role"), icon = PiIcons.Edit) { menu = false; onSheet(Sheet.Name) },
+                    PiMenuItem(tr("移出团队", "Take out of the team"), icon = PiIcons.Remove, dividerBefore = true, destructive = true) { menu = false; onSheet(Sheet.Remove) },
                 ), PiMenuPlacement.Below, alignEnd = true)
             }
         }

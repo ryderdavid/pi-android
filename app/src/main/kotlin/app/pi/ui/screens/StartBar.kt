@@ -69,6 +69,7 @@ import app.pi.ui.components.PiComposerShell
 import app.pi.ui.components.PiComposerText
 import app.pi.ui.components.PiDockWords
 import app.pi.ui.components.PiMenu
+import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiMenuItem
 import app.pi.ui.components.PiMenuPlacement
 import app.pi.ui.components.PiQuietPill
@@ -206,24 +207,16 @@ internal fun StartBar(
             )
         }
         val says = if (project == null) tr("开始新的对话", "Start something new") else tr("在 ${project.label} 中开始新的对话", "Start something new in ${project.label}")
-        PiComposerShell(
-            focused = focused, busy = false,
-            modifier = Modifier.padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, bottom = PiSpacing.composerBottomGap)
-                .onGloballyPositioned { bar = it.boundsInRoot() }.testTag("sessions-entry"),
-        ) {
+        // The menu belongs to the whole bar, so that it stands above it.
+        Box(Modifier.padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, bottom = PiSpacing.composerBottomGap)) {
+        PiComposerShell(focused = focused, busy = false, modifier = Modifier.onGloballyPositioned { bar = it.boundsInRoot() }.testTag("sessions-entry")) {
             StartBarBody(
                 opened = { opened }, closing = { 0f }, modifier = Modifier.piComposerCrown(focused = focused),
                 phrase = { StartPhrase(project != null) },
                 project = {
-                    if (project != null) Box {
+                    if (project != null) {
                         val tells = tr("在 ${project.label} 中开始，点按更改", "Starts in ${project.label}. Tap to change")
                         PiQuietPill(project.label, Modifier.semantics { contentDescription = tells }.testTag("sessions-entry-project"), enabled = mac != null || projects.size > 1) { away = open; choosing = true }
-                        val add = if (mac == null) emptyList() else listOf(
-                            PiMenuItem(tr("新建项目…", "New project…"), symbol = "+") { folders = true }
-                        )
-                        PiMenu(choosing, { choosing = false; if (away) resume() }, add + projects.map { p ->
-                            PiMenuItem(p.label, symbol = if (projectKeyOf(p) == projectKeyOf(project)) "✓" else "") { choosing = false; onProject(p); if (away) resume() }
-                        }, PiMenuPlacement.Above, alignEnd = true)
                     }
                 },
                 model = {
@@ -242,6 +235,13 @@ internal fun StartBar(
                 attach = { PiComposerAttachButton(tr("添加图片或文件", "Attach image or file"), { show(StartSheet.Attach) }, Modifier.testTag("sessions-entry-attach")) },
                 send = { PiComposerSendButton(ready = !empty && taking == 0 && project != null, label = tr("开始新对话", "Start a new chat"), onSend = ::send, modifier = Modifier.testTag("sessions-entry-send")) },
             )
+        }
+        if (project != null) {
+            val add = if (mac == null) emptyList() else listOf(PiMenuItem(tr("新建项目…", "New project…"), icon = PiIcons.Add) { folders = true })
+            PiMenu(choosing, { choosing = false; if (away) resume() }, add + projects.mapIndexed { i, p ->
+                PiMenuItem(p.label, selected = projectKeyOf(p) == projectKeyOf(project), dividerBefore = i == 0 && add.isNotEmpty()) { choosing = false; onProject(p); if (away) resume() }
+            }, PiMenuPlacement.Above, Modifier.testTag("sessions-projects"))
+        }
         }
     }
 

@@ -1,6 +1,9 @@
 package app.pi.ui.blocks
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -95,8 +98,8 @@ fun ThinkingBlockBlock(
         else -> tr("已思考", "Thought")
     }
 
-    val livePeek = remember(item.text, item.streaming, expanded) {
-        if (item.streaming && !expanded && item.text.isNotBlank()) {
+    val latestPeek = remember(item.text, item.streaming) {
+        if (item.streaming && item.text.isNotBlank()) {
             extractLiveThinkingPreview(item.text)
         } else {
             ""
@@ -132,7 +135,7 @@ fun ThinkingBlockBlock(
             item = item,
             headline = headline,
             levelLabel = levelLabel,
-            livePeek = livePeek,
+            livePeek = latestPeek,
             pen = pen,
             expanded = expanded,
             chevronRotation = turn,
@@ -141,6 +144,17 @@ fun ThinkingBlockBlock(
         )
         return
     }
+
+    val cardChromeAlpha by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = PiMotion.tweenQuick(),
+        label = "think-card-chrome",
+    )
+    val headerVerticalPadding by animateDpAsState(
+        targetValue = if (expanded) 9.dp else 5.dp,
+        animationSpec = PiMotion.standard(),
+        label = "think-header-padding",
+    )
 
     val cardBg = remember(palette, item.streaming, pen) {
         when {
@@ -159,27 +173,29 @@ fun ThinkingBlockBlock(
     }
 
     BlockColumn(modifier) {
+        val showCardChrome = cardChromeAlpha > 0f
         Column(
-            modifier = if (expanded) {
+            modifier = if (showCardChrome) {
                 Modifier
                     .fillMaxWidth()
                     .piSurface(
                         depth = PiDepth.Flat,
                         shape = PiShapes.card,
                         containerColor = cardBg,
-                        borderColor = borderColor,
+                        borderColor = borderColor.copy(alpha = borderColor.alpha * cardChromeAlpha),
                         borderWidth = if (item.streaming) 0.85.dp else PiSpacing.hairlineThin,
+                        surfaceAlpha = cardChromeAlpha,
                     )
             } else {
                 // Rounds the press, nothing else.
                 Modifier.clip(PiShapes.card)
             },
         ) {
-            Column(modifier = (if (expanded) Modifier.fillMaxWidth() else Modifier).toggleContent(expanded, onToggle)) {
+            Column(modifier = (if (expanded || showCardChrome) Modifier.fillMaxWidth() else Modifier).toggleContent(expanded, onToggle)) {
                 Column {
                     // The inset, mark and gap of ActivityGroupBlock, so the marks stand under each other.
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = if (expanded) 9.dp else 5.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = headerVerticalPadding),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                     ) {
@@ -203,9 +219,14 @@ fun ThinkingBlockBlock(
                         }
                     }
 
-                    if (livePeek.isNotEmpty()) {
+                    AnimatedVisibility(
+                        visible = item.streaming && !expanded && latestPeek.isNotEmpty(),
+                        enter = PiMotion.expandFold(),
+                        exit = PiMotion.collapseFold(),
+                        label = "think-live-peek",
+                    ) {
                         Text(
-                            text = livePeek,
+                            text = latestPeek,
                             style = PiTheme.text.meta,
                             color = palette.muted,
                             maxLines = 1,
@@ -215,21 +236,27 @@ fun ThinkingBlockBlock(
                         )
                     }
 
-                    // LazyColumn 内不做多帧高度缩展动画：避免与 TranscriptRowAnchor / TailFollow 拉扯。
-                    if (expanded) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(PiSpacing.hairlineThin)
-                                .background(dividerColor),
-                        )
-                        ThinkingExpandedBody(
-                            item = item,
-                            railColor = pen.copy(alpha = 0.38f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                        )
+                    AnimatedVisibility(
+                        visible = expanded,
+                        enter = PiMotion.expandFold(),
+                        exit = PiMotion.collapseFold(),
+                        label = "think-body",
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(PiSpacing.hairlineThin)
+                                    .background(dividerColor),
+                            )
+                            ThinkingExpandedBody(
+                                item = item,
+                                railColor = pen.copy(alpha = 0.38f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -250,13 +277,15 @@ private fun ThinkingSpineItem(
     modifier: Modifier = Modifier,
 ) {
     val palette = PiTheme.palette
-    val pillBg = remember(palette, item.streaming, expanded, pen) {
-        when {
+    val pillBg by animateColorAsState(
+        targetValue = when {
             item.streaming -> lerp(palette.cardBg, pen, 0.08f)
             expanded -> lerp(palette.cardBg, palette.text, 0.03f)
             else -> Color.Transparent
-        }
-    }
+        },
+        animationSpec = PiMotion.tweenQuick(),
+        label = "think-spine-bg",
+    )
     ToggleContent(
         expanded = expanded,
         onToggle = onToggle,
@@ -295,7 +324,12 @@ private fun ThinkingSpineItem(
                     tint = palette.dim,
                 )
             }
-            if (livePeek.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = item.streaming && !expanded && livePeek.isNotEmpty(),
+                enter = PiMotion.expandFold(),
+                exit = PiMotion.collapseFold(),
+                label = "think-spine-peek",
+            ) {
                 Text(
                     text = livePeek,
                     style = PiType.caption,
@@ -307,7 +341,12 @@ private fun ThinkingSpineItem(
                         .padding(start = 6.dp, end = 6.dp, bottom = 3.dp),
                 )
             }
-            if (expanded) {
+            AnimatedVisibility(
+                visible = expanded,
+                enter = PiMotion.expandFold(),
+                exit = PiMotion.collapseFold(),
+                label = "think-spine-body",
+            ) {
                 ThinkingExpandedBody(
                     item = item,
                     railColor = pen.copy(alpha = 0.34f),

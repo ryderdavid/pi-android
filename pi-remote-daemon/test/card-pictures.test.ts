@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { readEntries } from '../src/assistant-link.ts'
 import { CardPictures, kindOf } from '../src/card-pictures.ts'
+import { CrewView } from '../src/crew-view.ts'
 import { Found, foundIn } from '../src/found-pictures.ts'
 import { fetchPublic, isPublic } from '../src/public-fetch.ts'
 
@@ -39,6 +40,14 @@ test('the whole conversation counts, and a line that is still written waits',()=
   const next=line(result('browser_act',B)); appendFileSync(file,next.slice(0,40)); assert.deepEqual(links(),[A]); appendFileSync(file,next.slice(40)); assert.deepEqual(links(),[A,B])
   appendFileSync(file,line(result('mail_read',A))); assert.deepEqual(links(),[B])
   assert.deepEqual(foundIn('/nowhere').in(card(A)),[]); assert.deepEqual(foundIn(undefined).in(card(A)),[])
+})
+
+test('a specialist in the shared conversation shows what he found',async()=>{
+  const file=join(mkdtempSync(join(tmpdir(),'crew-')),'chat.jsonl'), line=(id:string,message:object)=>JSON.stringify({type:'message',id,message})+'\n'
+  writeFileSync(file,'{"type":"session"}\n'+line('a',result('browser_snapshot',A))+line('b',result('mail_read',B))+line('c',{role:'assistant',content:[{type:'text',text:card(A,B,C)}]}))
+  const view=new CrewView('cr-1',{record:()=>({file}),session:()=>undefined,member:()=>undefined,captain:''} as any)
+  const links=(all:any[])=>all.flatMap(m=>m.blocks).filter((b:any)=>b.kind==='text').map((b:any)=>b.links)
+  assert.deepEqual(links(view.all()),[[A]]); assert.deepEqual(links((await view.view()).messages),[[A]]); view.close()
 })
 
 const JPEG=Buffer.concat([Buffer.from([0xff,0xd8,0xff,0xe0]),Buffer.alloc(100)])
