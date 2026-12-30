@@ -26,6 +26,8 @@ import app.pi.studio.agent.InTabs
 import app.pi.studio.feed.FeedItem
 import app.pi.studio.feed.FeedState
 import app.pi.studio.feed.FeedStore
+import app.pi.studio.made.MadeStore
+import app.pi.studio.made.MadeThing
 import app.pi.studio.team.TeamMember
 import app.pi.studio.team.TeamNote
 import app.pi.studio.team.TeamState
@@ -74,7 +76,7 @@ class BoardScreensTest {
         on.runOnMainSync { AgentStore.receive(Json.parseToJsonElement(view).jsonObject) }
         rule.runOnUiThread { applyPiSystemBars(rule.activity.window, dark = true); rule.activity.window.decorView.setBackgroundColor(0xFF002B36.toInt()) }
     }
-    @After fun back() = on.runOnMainSync { PiUiScale.setScalePercent(on.targetContext, was); FeedStore.showForTest(null); TeamStore.showForTest(null); AgentStore.resetForTest(null); AppTabs.place = AppTab.Agents }
+    @After fun back() = on.runOnMainSync { PiUiScale.setScalePercent(on.targetContext, was); FeedStore.showForTest(null); TeamStore.showForTest(null); MadeStore.showForTest(null); AgentStore.resetForTest(null); AppTabs.place = AppTab.Agents }
 
     @Composable private fun Solarized(content: @Composable () -> Unit) {
         val s = PiThemeStudio.masterPresets.first { it.id == "solarized" }
@@ -125,5 +127,19 @@ class BoardScreensTest {
             vm._sessionList.value = vm._sessionList.value.copy(rows = rows, total = rows.size, loading = false)
         }
         rule.setContent { Solarized { AppTabFrame(AppTab.Coding, {}) { CompositionLocalProvider(LocalChatListPlace provides ChatListPlace.Page) { SessionsScreen(androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues(), vm, {}, {}) } } } }; keep("sessions")
+    }
+    @Test fun theGallery() {
+        val now = System.currentTimeMillis(); val hour = 3_600_000L
+        fun t(type: String, name: String, title: String, by: String, hours: Long, pinned: Boolean = false) = MadeThing("$type:$name", type, name, title, by, now - hours * hour - hour, now - hours * hour, "1", pinned)
+        val things = listOf(t("space", "cabin", "Cabin weekend, what to pack", "assistant", 1, true), t("card", "week", "Your week", "assistant", 3), t("report", "dehumidifier", "Quiet dehumidifiers under the stairs", "tweak", 5),
+            t("space", "sky", "What to see tonight", "shellington", 30), t("report", "lake", "Saturday at the lake", "peso", 50), t("card", "bills", "Subscriptions that renew in January", "finances", 80))
+        on.runOnMainSync { AppTabs.place = AppTab.Artifacts }
+        rule.setContent { Solarized { InTabs() } }; rule.waitForIdle(); Thread.sleep(800); on.runOnMainSync { MadeStore.showForTest(things) }; keep("gallery")
+    }
+    @Test fun theStartField() {
+        lateinit var vm: PiSessionViewModel
+        rule.runOnUiThread { vm = PiSessionViewModel(rule.activity.application); AppTabs.place = AppTab.Coding }
+        rule.setContent { Solarized { AppTabFrame(AppTab.Coding, {}) { CompositionLocalProvider(LocalChatListPlace provides ChatListPlace.Page) { SessionsScreen(androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues(), vm, {}, {}) } } } }
+        rule.waitForIdle(); rule.onNodeWithTag("sessions-entry-field", useUnmergedTree = true).performSemanticsAction(SemanticsActions.RequestFocus); keep("start-opened")
     }
 }

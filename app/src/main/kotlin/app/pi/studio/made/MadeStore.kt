@@ -45,6 +45,7 @@ internal object MadeStore {
     /** Only the assistant on the Mac, and only a Mac that lists them. */
     val offered: Boolean get() = AgentStore.view?.let { it.onPi && it.made } == true
 
+    internal fun showForTest(next: List<MadeThing>?) { items = next; failed = false; found = null }
     fun load() {
         val him = AgentStore.view?.id ?: return
         if (him != whom) { whom = him; items = null; found = null }
