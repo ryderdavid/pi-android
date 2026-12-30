@@ -98,11 +98,11 @@ internal data class AgentMessage(
     /** Its place in the conversation. A line the Mac adds itself, such as "stopped", has a fraction. */
     val seq: Double = 0.0,
     val role: String = "agent",
-    /** Set on what a specialist said, or the owner to it, in the shared thread. */
-    val who: String = "",
     val at: Long = 0,
     val runId: String = "",
     val blocks: List<AgentBlock> = emptyList(),
+    /** Set on what a specialist said, or the owner to it, in the shared thread. */
+    val who: String = "",
 ) {
     val mine: Boolean get() = role == "user"
     val waits: Boolean get() = blocks.any { it.pending || it.waiting }
