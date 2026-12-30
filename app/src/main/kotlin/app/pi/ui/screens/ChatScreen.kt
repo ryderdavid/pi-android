@@ -446,6 +446,8 @@ internal fun ChatBody(
     }
     // 可交互工厂 widget（带 handleInput / handleMouse）点「交互」打开的底部表面。
     var interactingWidgetKey by remember { mutableStateOf<String?>(null) }
+    /** The job whose sheet is open (openspec jobs-card). */
+    var openJob by remember { mutableStateOf<String?>(null) }
     // The goal has its own sheet instead of the extension's terminal surface (openspec goal-card).
     val interactWidget: (String) -> Unit = remember(session) {
         { key ->
@@ -2168,6 +2170,7 @@ internal fun ChatBody(
                         if (key !in hiddenWidgetKeys) hiddenWidgetKeys = hiddenWidgetKeys + key
                     },
                     onInteractWidget = { panel -> interactWidget(panel.key) },
+                    onOpenJob = { openJob = it },
                     onPreviewAttachment = { idx ->
                         if (attachments.isNotEmpty()) {
                             viewedGallery = ViewedGallery.Staged(idx.coerceIn(0, attachments.lastIndex))
@@ -2740,6 +2743,11 @@ internal fun ChatBody(
         )
     }
 
+    val jobPanel = state.ext.widgets.firstOrNull { it.key == app.pi.studio.jobs.JobsRules.KEY }?.lines
+    app.pi.studio.jobs.JobsSheet(openJob, remember(jobPanel) { jobPanel?.let(app.pi.studio.jobs.JobsRules::read).orEmpty() }, call = { name, id ->
+        val args = kotlinx.serialization.json.JsonObject(if (id == null) emptyMap() else mapOf("id" to kotlinx.serialization.json.JsonPrimitive(id)))
+        (session.a2ui.call("jobs", java.util.UUID.randomUUID().toString(), name, args) as? app.pi.ui.a2ui.A2uiSessionStore.CallOutcome.Value)?.let { app.pi.studio.jobs.JobsRules.answer(it.value) }
+    }, onClose = { openJob = null })
     app.pi.studio.goal.GoalSheet(session.goals, app.pi.studio.goal.rememberGoalLive(session.goals, state.ext.widgets), state.streaming)
 
     interactingWidgetKey?.let { activeKey ->

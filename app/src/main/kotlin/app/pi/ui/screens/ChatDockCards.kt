@@ -1,5 +1,11 @@
 package app.pi.ui.screens
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import app.pi.ui.extension.chromeText
+import app.pi.studio.jobs.JobsRules
+import app.pi.studio.jobs.JobsCard
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
@@ -67,15 +73,18 @@ internal fun ChatDockStatusAndWidgets(
     onPreviewAttachment: (Int) -> Unit = {},
     onClearAllAttachments: (() -> Unit)? = null,
     onOpenQueuePolicy: (() -> Unit)? = null,
+    onOpenJob: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val exportScope = rememberCoroutineScope()
     // The goal has its own line; the extension's stays only when nobody can say what the goal is (openspec goal-card).
     val goal = session.goals.view
     val goalLive = rememberGoalLive(session.goals, state.ext.widgets)
-    val aboveWidgets = remember(state.ext.widgets, hiddenWidgetKeys, goal != null) {
+    // Jobs have a card of their own, also when the terminal panel is hidden (openspec jobs-card D3).
+    val jobs = remember(state.ext.widgets) { state.ext.widgets.firstOrNull { it.key == JobsRules.KEY }?.lines?.let { JobsRules.read(it.map(::chromeText)) } }
+    val aboveWidgets = remember(state.ext.widgets, hiddenWidgetKeys, goal != null, jobs != null) {
         state.ext.widgets.filter {
-            it.placement != PLACEMENT_BELOW && it.key !in hiddenWidgetKeys && !(goal != null && it.key == GoalRules.TYPE)
+            it.placement != PLACEMENT_BELOW && it.key !in hiddenWidgetKeys && !(goal != null && it.key == GoalRules.TYPE) && !(jobs != null && it.key == JobsRules.KEY)
         }
     }
 
@@ -197,6 +206,14 @@ internal fun ChatDockStatusAndWidgets(
         ) {
             if (goal != null) GoalLine(goal, goalLive, state.streaming, session.goals::show)
         }
+        // What it showed last stays while it leaves.
+        var lastJobs by remember { mutableStateOf(jobs.orEmpty()) }
+        androidx.compose.runtime.SideEffect { if (jobs != null) lastJobs = jobs }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = !imeVisible && jobs != null,
+            enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(170)) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(150)),
+            exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(140)) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
+        ) { JobsCard(jobs ?: lastJobs, onOpenJob) }
 
         androidx.compose.animation.AnimatedVisibility(
             visible = state.bash != null,
