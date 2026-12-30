@@ -91,7 +91,7 @@ export type CrewHost={
   /** What stands in a side conversation has changed. */
   heard?(id:string):void
   /** Gives the assistant a step that the owner approved, with a turn that nobody sees (openspec crew-acts D3). False when he cannot take it now. */
-  carry?(message:string,owner:string):Promise<boolean>
+  carry?(message:string,owner:string,step:object):Promise<boolean>
   /** It needs the owner, who may not be looking. */
   needs(record:CrewRecord,member:Member|undefined,text:string):void
   /** What the phone's rows show has changed. */
@@ -115,7 +115,7 @@ export class Crew {
   private closed=false
   private memo:{at:number,members:Member[]}|undefined
   constructor(own:AssistantSettings,host:CrewHost,times:Partial<CrewTimes>={}){ this.own=own; this.host=host; this.times={...CREW_TIMES,...times}
-    this.acts=new Acts(own.agentDir,{holds:()=>host.holds(),carry:async(_a,message,owner)=>await host.carry?.(message,owner)??false,ask:(id,block,signal)=>this.askHim(id,block,signal),tell:(a,message)=>this.tellOutcome(a.thread,message)}) }
+    this.acts=new Acts(own.agentDir,{holds:()=>host.holds(),carry:async(a,message,owner)=>await host.carry?.(message,owner,{id:a.id,...a.wish})??false,ask:(id,block,signal)=>this.askHim(id,block,signal),tell:(a,message)=>this.tellOutcome(a.thread,message)}) }
   readonly acts:Acts
   private async askHim(id:string,block:Extract<AgentBlock,{kind:'approval'}>,signal:AbortSignal){
     const r=this.find(id)

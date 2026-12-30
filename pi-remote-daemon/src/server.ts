@@ -657,7 +657,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
         return true
       },
       waits:r=>talk.waits(r),
-      carry:(message,owner)=>assistantLink.note(ACT,message,{owner:[owner]},true),
+      carry:(message,owner,step)=>assistantLink.note(ACT,message,{owner:[owner],step},true),
       heard:id=>{ if(talk.room.holder?.thread===id||talk.room.state().spans.some(s=>s.thread===id))assistantLink?.publish() },
       needs:(r,member,text)=>{
         record(()=>putAttention(config.agentDir,{id:chatId(resident!.session?.sessionFile)??ASSISTANT,kind:'answer',at:Date.now(),name:null,text:clip(`${member?.name??r.who}: ${text}`),workspaceId:ASSISTANT,sessionFile:resident!.session?.sessionFile??''}))

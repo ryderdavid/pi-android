@@ -25,3 +25,7 @@
 **D11. Order of the release.** The assistant's packages are installed first: without the new `pi-assistant` every step of an approved purchase would ask him again.
 
 **D12. Only what can be done is offered.** Looked at on 2026-12-30: the assistant reads mail and the calendar, but `access.json` has `mail.send: false`, and he has no way to write to the calendar. The outbox would prepare a message for the owner's own app, on a card in a turn that nobody sees. So `send` and `calendar` must not be offered before that is settled with the owner. Buying and booking need the wallet, which is signed in, and the browser.
+
+**D13. Calendar entries and mail (the owner, 2026-12-30: both, each only after his yes).** Mail goes through the sender that `pi-access` has and that is switched off; its token must be allowed to send. The calendar gets an add-only writer in `pi-access`, `calendar_add`, over CalDAV with an app password that opens only calendars. Fastmail's own AI connection is not used for it: its write access also moves and deletes mail. An entry has a name made from its values and is only written where nothing is yet, so it cannot be there twice and nothing can be overwritten.
+
+**D14. One question.** The daemon puts the approved step, as fields, beside the message that begins the assistant's turn. `pi-assistant` lets one mail or one entry through without asking again if every value is the same and nothing was added. Anything else asks as always. The entry's end is part of the question.

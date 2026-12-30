@@ -45,7 +45,8 @@ test('the question says when something is from outside, and what could deceive h
 })
 test('messages and entries are shown whole',async t=>{
   const s=await lab(t), long='Dear Ms. Reed,\n'+'word '.repeat(900); await s.ask({kind:'send',to:['reed@school.example'],subject:'Friday',text:long}); assert.ok(s.asked[0].folded.parts[0].text.includes(long.trim())); assert.equal(s.asked[0].body,long.trim())
-  await s.ask({kind:'calendar',title:'Lake',start:'2027-01-02T09:00',place:'East side'}); assert.match(s.asked[1].folded.parts[0].text,/Entry: Lake\nBegins: Sat, Jan 2, 2027, 9:00 AM\nPlace: East side/)
+  await s.ask({kind:'calendar',title:'Lake',start:'2027-01-02T09:00',end:'2027-01-02T11:00',place:'East side'}); assert.match(s.asked[1].folded.parts[0].text,/Entry: Lake\nBegins: Sat, Jan 2, 2027, 9:00 AM\nEnds: Sat, Jan 2, 2027, 11:00 AM\nPlace: East side/)
+  for(const end of [undefined,'2027-01-02'])await assert.rejects(s.ask({kind:'calendar',title:'Pond',start:'2027-01-02T09:00',...(end?{end}:{})}),/Say when it ends/)
 })
 test('a question that was lost with a restart does not stand in the way for ever, and is no approval',async t=>{
   const s=await lab(t); s.say.answer=new Promise(()=>{}); void s.ask().catch(()=>{}); await delay(20); assert.equal(s.acts.all()[0].state,'asked')

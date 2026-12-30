@@ -86,6 +86,8 @@ export class Acts {
   async ask(thread:string,name:string,args:unknown,signal:AbortSignal):Promise<{text:string}>{
     const {foreign,...rest}=(args&&typeof args==='object'?args:{}) as Record<string,unknown>, w=wish.parse(rest)
     if(UNSEEN.test(Object.values(w).join('').replaceAll('\n','')))throw new Refused('It contains invisible characters, which the owner could not see. Write it without them.')
+    // He sees how long it is, and the calendar gets nothing that he did not see.
+    if(w.kind==='calendar'&&(!w.end||w.end.includes('T')!==w.start.includes('T')))throw new Refused('Say when it ends, written like the beginning. For whole days that is the last day.')
     if('end' in w&&w.end&&w.end<w.start)throw new Refused('It ends before it begins.')
     const same=JSON.stringify(w), open=this.all().find(a=>['asked','approved','at_work','unsure'].includes(a.state)&&JSON.stringify(a.wish)===same)
     if(open)throw new Refused(open.state==='asked'?'He is being asked about exactly this already.':open.state==='unsure'?`Exactly this was tried as ${open.id}, and nobody knows whether it was done. Do not ask again. Tell him so.`:`He approved exactly this already, as ${open.id}, and it is being done. Do not ask again.`)
@@ -127,7 +129,7 @@ export class Acts {
     } catch(e){ console.warn('crew acts:',(e as Error).message.slice(0,200)) } finally { this.busy=false }
   }
   private brief(a:Act){
-    const how={buy:'Open the shop and use the wallet. The total with shipping and tax may be lower than approved and never higher.',send:'Use the outbox with exactly this text.',calendar:'Enter it in his calendar. Look first whether it is there already.',book:'Book it on that site, for exactly this time.'}[a.wish.kind]
+    const how={buy:'Open the shop and use the wallet. The total with shipping and tax may be lower than approved and never higher.',send:'Make an outbox draft for email with exactly these recipients, subject and text and nothing else, and send it. He is not asked again then.',calendar:`Look first whether it is in his calendar already. If not, use calendar_add with exactly these values and nothing else, start ${'start' in a.wish?a.wish.start:''} and end ${'end' in a.wish?a.wish.end:''}. He is not asked again then.`,book:'Book it on that site, for exactly this time.'}[a.wish.kind]
     return `[step ${a.id}] The owner approved this step in his talk with ${a.name}. Carry it out now, once, with exactly these values:\n\n${facts(a.wish).map(([k,v])=>`${k}: ${v}`).join('\n')}\n\n${how} If anything differs, such as another total, shop, article, time or recipient, do not go on. `+
       `Then call crew with action did, id ${a.id}: outcome done only if you saw the confirmation, not_done if nothing happened, differs if it would be something else, unsure if it may have happened. In text say what he has to know, such as the order number, the date or the new total. Nobody sees this turn, so write nothing for him in it.`
   }
