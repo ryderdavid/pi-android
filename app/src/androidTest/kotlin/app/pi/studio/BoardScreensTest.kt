@@ -74,6 +74,8 @@ class BoardScreensTest {
         val view = """{"kind":"agent","engine":"pi","now":$now,"id":"assistant","name":"Cpt. Barnacles","link":"live","mood":"idle","version":null,"openUrl":"","activity":null,"writing":"","unread":false,"unprompted":false,"finishedLongAt":null,"stopping":false,
             "messages":[],"waiting":[],"olderCursor":null,"artwork":"t1","driving":null,"model":null,"made":true,"crew":{"team":true,"members":[$members],"threads":[{"id":"cr-tweak","who":"tweak","title":"Open remodel items","state":"running","activity":"Looking at mail","at":$now},{"id":"cr-peso","who":"peso","title":"a free morning in January","state":"finished","at":${now - 3_600_000}}]}}"""
         on.runOnMainSync { AgentStore.receive(Json.parseToJsonElement(view).jsonObject) }
+        // As the app's own window does it: the screens make room for the keyboard themselves.
+        rule.runOnUiThread { @Suppress("DEPRECATION") rule.activity.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
         rule.runOnUiThread { applyPiSystemBars(rule.activity.window, dark = true); rule.activity.window.decorView.setBackgroundColor(0xFF002B36.toInt()) }
     }
     @After fun back() = on.runOnMainSync { PiUiScale.setScalePercent(on.targetContext, was); FeedStore.showForTest(null); TeamStore.showForTest(null); MadeStore.showForTest(null); AgentStore.resetForTest(null); AppTabs.place = AppTab.Agents }
