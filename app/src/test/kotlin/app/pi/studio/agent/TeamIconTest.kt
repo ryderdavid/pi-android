@@ -30,8 +30,12 @@ class TeamIconTest {
         assertEquals(listOf("inkling"), TeamIconRules.busy(c, "").map { it.who }); assertTrue(TeamIconRules.busy(c, "inkling").isEmpty())
     }
     @Test fun theyNeverReachTheMiddle() {
-        for (n in 2..6) assertTrue("$n", 36.dp * n - TeamIconRules.overlap(n) * (n - 1) <= 116.5.dp)
-        assertEquals(10.dp, TeamIconRules.overlap(3))
+        // From a small phone to a tablet, and in a pane of an unfolded one.
+        for (width in listOf(320, 360, 384, 411, 435, 444, 600, 840)) for (n in 2..5) {
+            val left = width.dp - 50.dp - (36.dp * n - TeamIconRules.overlap(n, width.dp) * (n - 1))
+            assertTrue("$n on $width: $left", left >= width.dp / 2 + 28.dp)
+        }
+        assertEquals("as on the board", 10.dp, TeamIconRules.overlap(3, 444.dp))
     }
     @Test fun shortNames() = assertEquals(listOf("Barnacles", "Inkling", "Peso", "Mary Ann", "Dr"), listOf("Cpt. Barnacles", "Professor Inkling", "Peso", "Mary Ann", "Dr").map(TeamIconRules::short))
 
