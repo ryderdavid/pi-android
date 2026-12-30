@@ -8,7 +8,7 @@
 
 - [ ] 2.0 `take-over` as a mock that works, extended from the app's screen, signed off by the owner (D11, D12)
 - [ ] 2.1 The ring belongs to the figure (D7)
-- [ ] 2.2 The top is `PiFloatingPage` (D8)
+- [ ] 2.2 One `PiEdgeScrim` over the whole header, and the names on his plate (D8)
 - [ ] 2.3 The line stands above the answer, once (D9)
 - [ ] 2.4 Who stays in the row: as the owner decides
 - [ ] 2.5 The check passes on every screen; one run with a long real answer; pictures side by side for the owner
