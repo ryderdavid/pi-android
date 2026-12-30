@@ -4,4 +4,4 @@
 - [x] 2 App: PiFoldingApproval, evidence that loads nothing, who gets a tap (D4)
 - [x] 3 Looked at on both displays, light, dark and with large text
 - [x] 4 A choice card remembers its answer (D7, pia-oxv)
-- [ ] 5 Landed, built and rolled out as build 140 and roll111. The sign-off is open
+- [x] 5 Landed, built and rolled out as build 140 and roll111. Signed off by the owner on 2026-12-29
