@@ -1,0 +1,4 @@
+- [x] 1.1 The assistant at the top left, his chevron and the way back
+- [x] 1.2 One figure on the way there and back
+- [x] 1.3 The ring, from his own state
+- [x] 2.1 Tests on the emulator, and the check against the board
