@@ -193,7 +193,7 @@ private fun Popped(n: CrewNews, modifier: Modifier) {
         // The page shows between two of them.
         Box(Modifier.align(Alignment.Center).size(POP + 4.dp).clip(CircleShape).background(page))
         Figure(n.who, if (n.asks) "needs_owner" else "finished", moves = false, tall = POP_FIGURE)
-        if (n.asks) Box(Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-6).dp).size(20.dp).clip(CircleShape).background(page).padding(2.dp).clip(CircleShape).background(palette.warning), contentAlignment = Alignment.Center) {
+        if (n.asks) Box(Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-6).dp).size(20.dp).clip(CircleShape).background(page).padding(PiSpacing.tiny).clip(CircleShape).background(palette.warning), contentAlignment = Alignment.Center) {
             Text("!", style = PiType.chipLabel.copy(fontWeight = FontWeight.Bold), color = palette.contrastOn(palette.warning))
         }
     }
