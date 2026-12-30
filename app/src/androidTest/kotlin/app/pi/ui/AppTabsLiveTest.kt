@@ -100,7 +100,7 @@ class AppTabsLiveTest {
 
     @Test fun everyTabKeepsItsPlaceAndBackLeadsHome() = app { scenario ->
         tap("agents"); until("his chat") { there("agent-screen") }; shot("1-agents")
-        rule.onNodeWithTag("agent-team").performClick(); until("the team") { there("team-row") }; shot("2-team")
+        rule.onNodeWithTag("agent-team").performClick(); until("the list") { there("team-menu:team") }; rule.onNodeWithTag("team-menu:team").performClick(); until("the team") { there("team-row") }; shot("2-team")
         tap("artifacts"); until("artifacts") { there("made-screen") }; shot("3-artifacts")
         tap("feed"); until("the feed") { there("feed") }; shot("4-feed")
         tap("agents"); until("the team, as it was left") { there("team-row") }

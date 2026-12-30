@@ -300,11 +300,32 @@ fun Modifier.piUpwardShadow(shape: Shape, isDark: Boolean): Modifier = this.drop
  * shows through in the [solid] rest below it (openspec agent-text-behind-composer).
  */
 @Composable
-fun PiDockScrim(fade: Dp, solid: Dp, color: Color, modifier: Modifier = Modifier, /** For parts at the top, with the fade below them. */ top: Boolean = false) {
+fun PiDockScrim(fade: Dp, solid: Dp, color: Color, modifier: Modifier = Modifier) {
     androidx.compose.foundation.layout.Column(modifier.fillMaxWidth()) {
-        if (top) Box(Modifier.fillMaxWidth().height(solid.coerceAtLeast(0.dp)).background(color))
-        PiEdgeScrim(isTop = top, color = color, modifier = Modifier.fillMaxWidth().height(fade.coerceAtLeast(0.dp)))
-        if (!top) Box(Modifier.fillMaxWidth().height(solid.coerceAtLeast(0.dp)).background(color))
+        PiEdgeScrim(isTop = false, color = color, modifier = Modifier.fillMaxWidth().height(fade.coerceAtLeast(0.dp)))
+        Box(Modifier.fillMaxWidth().height(solid.coerceAtLeast(0.dp)).background(color))
+    }
+}
+
+/** How much further than its header a conversation's upper edge reaches. */
+const val CHAT_EDGE_REACH = 1.158f
+
+/** Where the fade of the assistant's chat is as far down as the phone's clock: a tenth of the text shows there. */
+private const val AT_CLOCK = 0.19f
+
+/**
+ * The upper edge of every chat, the assistant's and the coding ones (openspec mocks-are-specs D8): the conversation runs up behind
+ * the [header], which reaches from the top of the screen to below its parts, and fades gradually. It is never cut off. Below a low
+ * header the fade is steep, and words would stand behind the phone's clock: with the [clock]'s height it begins a little lower,
+ * so that there is as little behind it as in the assistant's chat.
+ */
+@Composable
+fun PiChatEdge(header: Dp, color: Color, modifier: Modifier = Modifier, clock: Dp = 0.dp) {
+    val reach = header * CHAT_EDGE_REACH
+    val from = ((clock - reach * AT_CLOCK) / (1f - AT_CLOCK)).coerceAtLeast(0.dp)
+    androidx.compose.foundation.layout.Column(modifier.fillMaxWidth()) {
+        if (from > 0.dp) Box(Modifier.fillMaxWidth().height(from).background(color))
+        PiEdgeScrim(isTop = true, color = color, modifier = Modifier.fillMaxWidth().height(reach - from), soft = true)
     }
 }
 
@@ -659,9 +680,24 @@ fun PiEdgeScrim(
     isTop: Boolean,
     color: Color,
     modifier: Modifier = Modifier,
+    /** For a conversation that runs up behind its header: it fades over the whole height. See [PiChatEdge]. */
+    soft: Boolean = false,
 ) {
-    val brush = remember(isTop, color) {
-        if (isTop) {
+    val brush = remember(isTop, color, soft) {
+        if (soft) {
+            Brush.verticalGradient(
+                0.00f to color,
+                0.10f to color.copy(alpha = 0.98f),
+                0.24f to color.copy(alpha = 0.85f),
+                0.42f to color.copy(alpha = 0.635f),
+                0.56f to color.copy(alpha = 0.46f),
+                0.68f to color.copy(alpha = 0.29f),
+                0.79f to color.copy(alpha = 0.14f),
+                0.89f to color.copy(alpha = 0.05f),
+                0.96f to color.copy(alpha = 0.01f),
+                1.00f to color.copy(alpha = 0.00f),
+            )
+        } else if (isTop) {
             Brush.verticalGradient(
                 0.00f to color,
                 0.24f to color.copy(alpha = 0.985f),

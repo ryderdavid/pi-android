@@ -1,5 +1,6 @@
 // One side conversation as the phone sees it (openspec assistant-crew D7): the same view as the assistant's own chat, so
 // that the same parts draw it. While its process runs the process is asked, else the file is read.
+import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { RakazoError, type AgentBlock, type AgentMessage } from './rakazo.ts'
 import type { AgentView } from './agent-link.ts'
@@ -30,8 +31,9 @@ export class CrewView {
   private whole=false
   all():AgentMessage[]{
     if(!this.whole){ this.whole=true; for(const m of this.shown({entries:this.entries(),first:0}))if(!this.kept.has(m.id))this.kept.set(m.id,m) }
-    const waiting=this.waiting()
-    return [...[...this.kept.values()].filter(m=>!m.blocks.some(b=>b.kind==='brief')),...waiting].sort((a,b)=>a.seq-b.seq)
+    // Also those that were answered: what he agreed to stays in sight.
+    this.open()
+    return [...[...this.kept.values()].filter(m=>!m.blocks.some(b=>b.kind==='brief')),...this.cards.map(this.message)].sort((a,b)=>a.seq-b.seq)
   }
   get live(){ return this.writing }
   waiting(){ return this.open().map(this.message) }
@@ -44,7 +46,7 @@ export class CrewView {
 
   watch(out:(frame:object)=>void){ this.out.add(out); return ()=>{ this.out.delete(out) } }
   close(){ clearTimeout(this.timer) }
-  ended(){ this.activity=null; this.writing=''; this.cards=[]; this.refresh() }
+  ended(){ this.activity=null; this.writing=''; for(const decide of [...this.own.values()])decide(null); this.cards=this.cards.filter(c=>c.id.startsWith('studio-')); this.refresh() }
 
   private entries():unknown[]{
     const file=this.o.record()?.file
@@ -97,6 +99,27 @@ export class CrewView {
     }
   }
 
+  /** Questions of the daemon itself in this conversation (openspec crew-acts). */
+  private readonly own=new Map<string,(answer:'allow'|'deny'|null)=>void>()
+  get asking(){ return this.own.size>0 }
+  /** Asks the owner here. Null when nobody answers in time, or when the work is stopped. */
+  async ask(block:Extract<AgentBlock,{kind:'approval'}>,signal:AbortSignal,patienceMs=30*60_000):Promise<'allow'|'deny'|null>{
+    // It stands after what led to it.
+    await this.read().catch(()=>{})
+    if(signal.aborted)return null
+    const id='studio-'+randomUUID(), card:Card={id,after:this.end-1,at:Date.now(),block:{...block,runId:id,effectId:id}}
+    return new Promise(done=>{
+      const decide=(answer:'allow'|'deny'|null)=>{
+        if(!this.own.delete(id))return
+        clearTimeout(timer); signal.removeEventListener('abort',stop)
+        card.block={...card.block,state:answer==='allow'?'approved':answer==='deny'?'denied':'expired'} as AgentBlock
+        this.publish(); this.o.heard?.(); done(answer)
+      }
+      const stop=()=>decide(null), timer=setTimeout(stop,patienceMs)
+      signal.addEventListener('abort',stop,{once:true})
+      this.cards.push(card); this.own.set(id,decide); this.publish(); this.o.heard?.()
+    })
+  }
   /** Its questions that wait. One that is gone without an answer ran out. */
   private open():Card[]{
     const asked=this.o.session()?.attention.open()??[]
@@ -107,6 +130,7 @@ export class CrewView {
       if(!card)this.cards.push(card={id:a.id,after:this.end-1,at:a.at,block})
       return [card]
     })
+    now.push(...this.cards.filter(c=>this.own.has(c.id)))
     for(const c of this.cards)if(!now.includes(c)&&'state' in c.block&&c.block.state==='pending')c.block={...c.block,state:'expired'} as AgentBlock
     return now
   }
@@ -121,7 +145,9 @@ export class CrewView {
       session!.attention.client({cmd:'ui.respond',args:{id:found!.id}})
       return matched===true
     }
-    if(session&&b?.kind==='approval'&&card.effectId===found!.id&&(card.answer==='allow'||card.answer==='deny'))accepted=await give(card.answer==='allow',card.answer==='allow'?'approved':'denied')
+    const decide=found&&this.own.get(found.id)
+    if(decide&&b?.kind==='approval'){ if(card.effectId===found!.id&&(card.answer==='allow'||card.answer==='deny')){ decide(card.answer); accepted=true } }
+    else if(session&&b?.kind==='approval'&&card.effectId===found!.id&&(card.answer==='allow'||card.answer==='deny'))accepted=await give(card.answer==='allow',card.answer==='allow'?'approved':'denied')
     else if(session&&b?.kind==='question'&&!card.effectId&&(!b.options.length||b.options.some(o=>o.id===card.answer)))accepted=await give(card.answer,'answered',card.answer)
     this.publish()
     const now=this.cards.find(c=>'ask:'+c.id===card.messageId)

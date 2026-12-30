@@ -26,7 +26,7 @@ import app.pi.ui.components.PiDockScrim
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onPlaced
-import app.pi.ui.components.PiEdgeScrim
+import app.pi.ui.components.PiChatEdge
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.piInteractiveSurface
@@ -1801,6 +1801,7 @@ internal fun ChatBody(
             // them it starts at the composer's edge, so nothing darkens over the text in view.
             val edgeFeather = if (composerTopPx > with(density) { 8.dp.roundToPx() }) 32.dp else 0.dp
             val belowComposer = with(density) { (dockHeightPx - composerBottomPx).coerceAtLeast(0).toDp() }
+            // ui-check: allow scrim: the lower edge of a chat, whose list is no PiFloatingPage
             PiDockScrim(
                 fade = dockHeightDp - belowComposer + edgeFeather,
                 solid = belowComposer,
@@ -1876,14 +1877,7 @@ internal fun ChatBody(
             val statusTopDp = with(density) { statusTopPx.toDp() }
             val topFeather = PiSpacing.composerGradientFade
             val topScrimHeight = (topChromeHeightDp + topFeather).coerceAtLeast(statusTopDp + 44.dp)
-            PiEdgeScrim(
-                isTop = true,
-                color = pageBackground,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(topScrimHeight),
-            )
+            PiChatEdge(topScrimHeight, pageBackground, Modifier.align(Alignment.TopCenter), clock = statusTopDp)
 
             // 悬浮顶部双胶囊 + 可选查找浮条 + 扩展 header（高度实时回写给列表顶部留白，首条消息永远零遮挡）
             Column(

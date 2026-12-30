@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.studio.agent.PlaceHeader
+import app.pi.studio.agent.Spoken
 import app.pi.studio.agent.CrewThread
 import app.pi.studio.agent.CrewThreadRow
 import app.pi.studio.agent.Figure
@@ -99,10 +100,25 @@ internal fun WordsSheet(title: String, line: String, now: String, most: Int, onD
 internal fun NameSheet(m: TeamMember, onDismiss: () -> Unit) = TeamSheet(tr("名字和角色", "Name and role"), null, onDismiss) {
     var name by rememberSaveable { mutableStateOf(m.name) }
     var role by rememberSaveable { mutableStateOf(m.role) }
+    var spoken by rememberSaveable { mutableStateOf(m.pronouns) }
     var busy by remember { mutableStateOf(false) }
     PiTextField(name, { name = it.take(40) }, Modifier.testTag("team-name"), label = tr("名字", "Name"))
     PiTextField(role, { role = it.take(80) }, Modifier.testTag("team-role"), label = tr("角色", "Role"))
-    Keep(name.isNotBlank() && role.isNotBlank() && (name.trim() != m.name || role.trim() != m.role), busy) { busy = true; TeamStore.reword(m, name = name, role = role) { saved -> busy = false; if (saved) onDismiss() } }
+    spoken?.let { now -> Pronouns(now) { spoken = it } }
+    val words = name.trim() != m.name || role.trim() != m.role; val other = spoken != m.pronouns
+    Keep(name.isNotBlank() && role.isNotBlank() && (words || other), busy) {
+        busy = true
+        val end = { saved: Boolean -> busy = false; if (saved) onDismiss() }
+        val then = { saved: Boolean -> if (saved && words) TeamStore.reword(m, name = name, role = role, done = end) else end(saved) }
+        spoken?.takeIf { other }?.let { TeamStore.pronouns(m.id, it, then) } ?: then(true)
+    }
+}
+
+/** He, she or they (openspec mocks-are-specs D13). The label is that of a [PiTextField]. */
+@Composable
+private fun Pronouns(now: String, onPick: (String) -> Unit) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Text(tr("代词", "Pronouns"), style = PiType.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    PiSegmentedControl(Spoken.entries.map { it.wire to it.label }, now, onPick, Modifier.testTag("team-pronouns"))
 }
 
 @Composable
@@ -194,6 +210,8 @@ internal fun NewMember(onClose: () -> Unit, onAdded: (String) -> Unit) = Column(
     fun called(id: String?) = id.orEmpty().replaceFirstChar(Char::uppercase)
     var name by rememberSaveable { mutableStateOf(proposal?.written?.name ?: called(look)) }
     var job by rememberSaveable { mutableStateOf(proposal?.words.orEmpty()) }
+    // Only a Mac that says it for the others can keep it.
+    var spoken by rememberSaveable { mutableStateOf(TeamStore.state?.members?.firstOrNull()?.pronouns?.let { Spoken.They.wire }) }
     var written by remember { mutableStateOf<TeamWritten?>(null) }
     var busy by remember { mutableStateOf(false) }
     LaunchedEffect(proposal) { written = proposal?.written }
@@ -217,6 +235,7 @@ internal fun NewMember(onClose: () -> Unit, onAdded: (String) -> Unit) = Column(
         }
         if (w == null) {
             PiTextField(name, { name = it.take(40) }, Modifier.testTag("team-new-name"), label = tr("名字", "Name"), enabled = !TeamStore.writing)
+            spoken?.let { now -> Pronouns(now) { spoken = it } }
             PiTextField(job, { job = it.take(2_000) }, Modifier.testTag("team-new-job"), label = tr("什么应该交给新成员？", "What should come here?"), placeholder = tr("比如旅行：路线、露营地、要带什么。", "Such as trips: routes, campsites, what to pack."), singleLine = false, minHeight = 96.dp, enabled = !TeamStore.writing)
             Text(tr("$him 会根据这些和他对你的了解来写。新成员可以查资料；发送、购买和登录仍由 $him 负责。", "$him writes how the new one works, from this and from what he knows about you. The new one may look things up. Sending, buying and signing in stay with $him."), style = PiType.caption, color = PiTheme.palette.muted)
             TeamProblem()
@@ -231,7 +250,7 @@ internal fun NewMember(onClose: () -> Unit, onAdded: (String) -> Unit) = Column(
             TeamProblem()
             PiPrimaryButton(if (busy) tr("正在添加…", "Adding…") else tr("加入团队", "Add to the team"), {
                 busy = true; focus.clearFocus()
-                TeamStore.add(look, w) { id -> busy = false; if (id != null) { TeamStore.dropProposal(); onAdded(id) } }
+                TeamStore.add(look, w, spoken) { id -> busy = false; if (id != null) { TeamStore.dropProposal(); onAdded(id) } }
             }, Modifier.fillMaxWidth().testTag("team-add-yes"), enabled = !busy && w.`when`.isNotBlank() && w.text.isNotBlank())
         }
         Spacer(Modifier.height(1.dp))

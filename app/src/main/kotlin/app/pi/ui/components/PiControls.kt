@@ -125,6 +125,8 @@ fun PiPrimaryButton(
     leadingIcon: ImageVector? = null,
     destructive: Boolean = false,
     glossy: Boolean = false,
+    /** False for a button in a list: the surface of the round send button, and nothing drawn outside it. */
+    glow: Boolean = true,
 ) {
     val palette = PiTheme.palette
     val view = LocalView.current
@@ -137,7 +139,8 @@ fun PiPrimaryButton(
             .height(if (compact) STUDIO_BUTTON_HEIGHT_COMPACT else STUDIO_BUTTON_HEIGHT)
             .graphicsLayer { alpha = if (enabled) 1f else 0.42f }
             .then(
-                if (glossy && enabled) Modifier.piAccentGlow(fill, PiTheme.isDark, STUDIO_BUTTON_SHAPE).piAccentSurface(fill, STUDIO_BUTTON_SHAPE)
+                if (!glow) Modifier.piAccentSurface(fill, STUDIO_BUTTON_SHAPE)
+                else if (glossy && enabled) Modifier.piAccentGlow(fill, PiTheme.isDark, STUDIO_BUTTON_SHAPE).piAccentSurface(fill, STUDIO_BUTTON_SHAPE)
                 else Modifier.piSurface(
                     depth = if (enabled) PiDepth.Raised else PiDepth.Flat,
                     shape = STUDIO_BUTTON_SHAPE,
@@ -719,6 +722,8 @@ fun PiSpinner(
     size: Dp = 18.dp,
     strokeWidth: Dp = 1.8.dp,
     color: Color = PiTheme.palette.accent,
+    /** Around something else: a longer arc without a track, and slower. */
+    around: Boolean = false,
 ) {
     val animEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
     val angleState = if (animEnabled) {
@@ -726,7 +731,7 @@ fun PiSpinner(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 860, easing = LinearEasing),
+                animation = tween(durationMillis = if (around) 1_100 else 860, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
             label = "pi-spinner-angle",
@@ -743,7 +748,7 @@ fun PiSpinner(
             (this.size.height - strokePx).coerceAtLeast(1f),
         )
         val topLeft = Offset(inset, inset)
-        drawArc(
+        if (!around) drawArc(
             color = trackColor,
             startAngle = 0f,
             sweepAngle = 360f,
@@ -755,7 +760,7 @@ fun PiSpinner(
         drawArc(
             color = color,
             startAngle = (angleState?.value ?: -90f) - 90f,
-            sweepAngle = 115f,
+            sweepAngle = if (around) 180f else 115f,
             useCenter = false,
             topLeft = topLeft,
             size = arcSize,

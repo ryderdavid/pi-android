@@ -26,7 +26,7 @@ async function lab(t:any,app=true){
   await writeFile(join(l.assistantDir,'access.json'),'{}',{mode:0o600}); process.kill(await until(()=>l.assistantPid(),'pid'),'SIGKILL')
   const his:any[]=[], theirs:any[]=[]
   l.scripts((r:any)=>{
-    const system=wordsOf(r.messages[0]), who=/You are (Maple|Reed),/.exec(system)?.[1]
+    const system=wordsOf(r.messages[0]), who=/You are (Maple|Reed)\b/.exec(system)?.[1]
     if(/Say in at most three short sentences/.test(system))return {text:'They settled on January.'}
     if(!who)return his.shift()??{text:'done'}
     const i=theirs.findIndex(x=>!x.of||x.of===who); return i<0?{text:'done'}:theirs.splice(i,1)[0]
@@ -47,7 +47,7 @@ test('whoever answers has the word: the next message goes to it, in one thread, 
   await s.says('When do I cut the roses?'); let v=await s.shown('In January.')
   assert.equal(v.room.who,'maple')
   s.theirs.push({text:'By a third.'}); const before=s.l.requests.length, sent=await s.says('How far?'); v=await s.shown('By a third.')
-  assert.deepEqual(s.texts(v),['> When do I cut the roses?','Maple is on it.','In January.','<answered maple>','> How far?','By a third.'])
+  assert.deepEqual(s.texts(v),['> When do I cut the roses?','Maple is on it.','<answered maple>','In January.','> How far?','By a third.'])
   assert.ok(v.messages.every((m:any,i:number)=>!i||m.seq>v.messages[i-1].seq)); assert.ok(v.messages.find((m:any)=>m.role==='user'&&m.who)!.seq>=sent.seq)
   assert.ok(s.l.requests.slice(before).every((r:any)=>/You are Maple/.test(wordsOf(r.messages[0]))),'the assistant had no turn')
   s.his.push({text:'You are welcome.'}); await s.says('Thanks, that is all.'); v=await s.shown('You are welcome.')
@@ -76,7 +76,7 @@ test('somebody who finishes meanwhile waits, and stands in the thread when it is
   v=await until(async()=>{ const x=await s.view(); return x.crew.threads.some((t:any)=>t.who==='reed'&&t.waits)&&x },'waits')
   assert.equal(v.room.who,'maple'); assert.ok(!s.texts(v).includes('Take the small one.'))
   await s.post('room',{to:'reed'}); v=await s.shown('Take the small one.')
-  assert.equal(v.room.who,'reed'); assert.deepEqual(s.texts(v).slice(-3),['By a third.','<tapped reed>','Take the small one.'])
+  assert.equal(v.room.who,'reed'); assert.deepEqual(s.texts(v).slice(-3),['By a third.','<answered reed>','Take the small one.'])
   await delay(3000); v=await s.view(); assert.equal(s.texts(v).filter((x:string)=>x==='Take the small one.').length,1,'it is told once'); assert.ok(!v.crew.threads.some((t:any)=>t.waits))
   await s.post('room',{to:''}); assert.equal((await s.view()).room.who,'')
 })
@@ -89,4 +89,30 @@ test('a question of a specialist is answered in the thread, and Stop is for the 
 test('an app that does not know of it talks with the assistant alone, as before',async t=>{
   const s=await lab(t,false); s.his.push(s.hand(),{text:'Asked.'}); s.theirs.push({text:'In January.'}); await s.says('Roses?'); let v=await s.shown('In January.')
   assert.equal(v.room,undefined); s.his.push({text:'I am still here.'}); await s.says('How far?'); v=await s.shown('I am still here.'); assert.deepEqual(s.texts(v).slice(-2),['> How far?','I am still here.'])
+})
+
+// ---- steps that bind the owner (openspec crew-acts)
+const ORDER={tool:{name:'ask_to_do',args:{kind:'buy',shop:'https://shop.example/roses',item:'Red rose, bare root',most:24.5,currency:'USD'}}}
+const decide=(s:any,m:any,answer:string)=>s.post('answer',{messageId:m.id,runId:m.blocks[0].runId,effectId:m.blocks[0].effectId,answer})
+const asked=(s:any)=>until(async()=>{ const x:any=await s.view(); return x.waiting[0]?.blocks[0].kind==='approval'&&x },'asked')
+test('order it: he approves in the thread, the assistant does it unseen, and the same one tells him how it ended',async t=>{
+  const s=await lab(t); await s.post('room',{to:'maple'}); s.theirs.push(ORDER,{text:'It is on its way.'},{text:'Ordered. It comes on Friday.'})
+  let id=''; s.his.push({get tool(){ id=/step (ca-[0-9a-f]+)/.exec(s.l.requests.at(-1).messages.map(wordsOf).join('\n'))![1]; return {name:'crew',args:{action:'did',id,outcome:'done',text:'Order 4711, arrives Friday.'}} }},{text:'secret chatter'})
+  await s.says('Good, order that rose.'); let v=await asked(s); const m=v.waiting[0]
+  assert.match(m.id,/^cr-/); assert.equal(m.who,'maple'); assert.equal(v.mood,'needs_you'); assert.equal(v.crew.threads[0].state,'needs_owner'); assert.match(m.blocks[0].folded.parts[0].text,/Red rose, bare root[\s\S]*shop\.example\/roses[\s\S]*\$24\.50/); assert.equal(m.blocks[0].folded.note,undefined)
+  const before=s.l.requests.length; assert.ok(!s.l.requests.some((r:any)=>/step ca-/.test(r.messages.map(wordsOf).join('\n'))),'nothing is passed on before his yes')
+  await decide(s,m,'allow'); v=await s.shown('It comes on Friday.')
+  assert.equal(v.room.who,'maple'); assert.ok(s.l.requests.length>before); assert.ok(!s.texts(v).some((x:string)=>/secret chatter|\[step|4711/.test(x)),s.texts(v).join('|'))
+  assert.deepEqual(s.texts(v).slice(-4),['> Good, order that rose.','? Order this? approved','It is on its way.','Ordered. It comes on Friday.'])
+  const told=s.l.requests.filter((r:any)=>/You are Maple/.test(wordsOf(r.messages[0]))).at(-1).messages.map(wordsOf).join('\n'); assert.match(told,/It is done\.[\s\S]*Order 4711/)
+  await delay(1500); assert.equal(s.l.requests.filter((r:any)=>/\[step ca-/.test(wordsOf(r.messages.at(-1)))&&!/You are Maple/.test(wordsOf(r.messages[0]))).length,1,'once')
+})
+test('a no ends it, and a specialist has nothing with which it could do it itself',async t=>{
+  const s=await lab(t); await s.post('room',{to:'maple'}); s.theirs.push(ORDER,{text:'Then not.'}); await s.says('Order that rose?'); const v=await asked(s); await decide(s,v.waiting[0],'deny'); await s.shown('Then not.')
+  await delay(500); assert.ok(!s.l.requests.some((r:any)=>/\[step ca-/.test(r.messages.map(wordsOf).join('\n')))); assert.match(s.l.requests.at(-1).messages.map(wordsOf).join('\n'),/He said no\. Nothing was done/)
+  const tools=s.l.requests.at(-1).tools.map((x:any)=>x.function.name); assert.ok(tools.includes('ask_to_do')); for(const no of ['wallet_pay','wallet_request','outbox','connection','fill_login','browser_navigate','crew'])assert.ok(!tools.includes(no),no)
+})
+test('Stop while he is asked: nothing is done',async t=>{
+  const s=await lab(t); await s.post('room',{to:'maple'}); s.theirs.push(ORDER); await s.says('Order it'); await asked(s); await s.post('stop'); await until(async()=>!(await s.view()).waiting.length,'gone'); await delay(800)
+  assert.ok(!s.l.requests.some((r:any)=>/\[step ca-/.test(r.messages.map(wordsOf).join('\n'))))
 })

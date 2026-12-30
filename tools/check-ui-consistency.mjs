@@ -26,12 +26,16 @@ export const RULES = {
   "text-field": { find: /\b(?:BasicTextField|BasicSecureTextField|OutlinedTextField|TextField)\s*\(/g, use: "PiTextField, PiSearchField or PiComposerField" },
   // openspec floating-pages: one page for everything that passes behind floating parts, and the names that spacing already has.
   scrim: { find: /\bPi(?:Edge|Dock)Scrim\s*\(/g, use: "PiFloatingPage, which places the fades" },
+  // openspec mocks-are-specs D10: a circle's ring belongs to whatever draws the circle, which knows its middle and its size.
+  ring: { find: /\.border\s*\((?:[^()]|\([^()]*\))*\bCircleShape\b/g, use: "the shared part that draws the circle, and give it the state" },
   spacing: { find: /\b(?:padding|spacedBy)\s*\((?:[^()]|\([^()]*\))*?(?<![\w.])(?:2|4|6|8|10|12|14|18)\.dp\b/g, use: "PiSpacing (tiny 2, small 4, gutter 6, inline 8, inner 10, cardPadding 12, pageHorizontal 14, unit 18)" },
   material: {
     find: /^import androidx\.compose\.material3\.(?:Button|TextButton|OutlinedButton|FilledTonalButton|ElevatedButton|IconButton|Card|OutlinedCard|ElevatedCard|AlertDialog|BasicAlertDialog|ModalBottomSheet|Switch|Slider|Checkbox|FloatingActionButton|TopAppBar|AssistChip|FilterChip|SuggestionChip|CircularProgressIndicator|LinearProgressIndicator)$/gm,
     use: "the Pi control of the same kind in ui/components (PiPrimaryButton, PiCard, PiDialog, PiSheet, PiSwitch, PiChip, PiSpinner)",
   },
 };
+/** Nothing of these is on record: each one says why it is there (openspec mocks-are-specs D10). */
+const NEVER = new Set(["scrim"]);
 const EXEMPT = ["app/src/main/kotlin/app/pi/ui/components/", "app/src/main/kotlin/app/pi/ui/theme/"];
 
 /** Comments and text do not draw anything. Their characters become spaces, so that lines keep their numbers. */
@@ -68,7 +72,7 @@ export function compare(sources, baseline) {
     const { found, problems } = scan(source);
     for (const p of problems) errors.push(`${file}:${p.line}: ${p.text}`);
     for (const rule of Object.keys(RULES)) {
-      const here = found.filter((f) => f.rule === rule), had = baseline[file]?.[rule] ?? 0;
+      const here = found.filter((f) => f.rule === rule), had = NEVER.has(rule) ? 0 : (baseline[file]?.[rule] ?? 0);
       if (here.length) (counts[file] ??= {})[rule] = here.length;
       if (here.length > had)
         errors.push(`${file}: ${here.length} × own ${rule}, ${had} recorded (lines ${here.map((f) => f.line).join(", ")}). Use ${RULES[rule].use}.`);

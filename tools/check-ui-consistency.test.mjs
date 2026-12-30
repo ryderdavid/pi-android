@@ -39,3 +39,15 @@ test("a new file starts at zero and a record only goes down", () => {
   // One kind does not make room for another.
   assert.equal(compare({ "Old.kt": "val c = Color(0xFF)" }, record).errors.length, 1);
 });
+
+test("a fade of a screen's own fails, also in a file that had one, unless the reason is written", () => {
+  const own = "PiEdgeScrim(isTop = true, color = c)\n";
+  assert.equal(compare({ "Old.kt": own }, { "Old.kt": { scrim: 1 } }).errors.length, 1);
+  assert.deepEqual(compare({ "Old.kt": "// ui-check: allow scrim: the lower edge of a chat\n" + own }, {}).errors, []);
+  assert.deepEqual(rules("PiChatEdge(tall, color)"), []);
+});
+
+test("a ring around a circle is found", () => {
+  assert.deepEqual(rules("Box(Modifier.size(9.dp).border(2.dp, palette.accent.copy(alpha = 0.5f), CircleShape))"), ["ring:1"]);
+  assert.deepEqual(rules("Modifier.border(1.dp, c, PiShapes.card)\nModifier.clip(CircleShape)"), []);
+});

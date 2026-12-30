@@ -96,6 +96,9 @@ object PiMotion {
     /** Leaving content: slow start, quick exit — it must be gone before it is missed. */
     val accelerate: Easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 
+    /** Something comes out of its place, a little too far, and settles. */
+    val popOut: Easing = CubicBezierEasing(0.2f, 1.3f, 0.4f, 1f)
+
     fun <T> tweenFast(): FiniteAnimationSpec<T> = tween(durationFast, easing = emphasized)
     fun <T> tweenQuick(): FiniteAnimationSpec<T> = tween(durationQuick, easing = emphasized)
     fun <T> tweenStandard(): FiniteAnimationSpec<T> = tween(durationStandard, easing = emphasized)

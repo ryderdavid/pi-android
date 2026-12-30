@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { artworkDir, artworkName, readArtwork, readPrivateText, writePrivateText } from './agent-config.ts'
 import { load, save, type AssistantSettings } from './assistant.ts'
-import { crewDir, member, readRoster, readTeam, teamFile, type Member } from './crew-roster.ts'
+import { crewDir, member, pronounsOf, readRoster, readTeam, teamFile, type Member, type Pronouns } from './crew-roster.ts'
 import { locked } from './library-state.ts'
 
 export class TeamRefused extends Error {}
@@ -35,7 +35,7 @@ export function applied(text:string,edits:{old:string,new:string}[]):string|null
 }
 export const baseOf=(w:Words)=>createHash('sha256').update(JSON.stringify([w.name,w.role,w.when,w.text.trim()])).digest('hex').slice(0,16)
 
-export type TeamMember={id:string,name:string,role:string,when:string,text:string,base:string,on:boolean,model:string|null,artwork:string|null,undo:boolean,notes:{at:string,fact:string}[]}
+export type TeamMember={id:string,name:string,role:string,when:string,text:string,base:string,on:boolean,model:string|null,artwork:string|null,pronouns:Pronouns,undo:boolean,notes:{at:string,fact:string}[]}
 
 export class Team {
   private readonly own:AssistantSettings
@@ -55,7 +55,7 @@ export class Team {
   view(){
     const team=readTeam(this.own), members=readRoster(this.own)
     return {members:members.map((m):TeamMember=>{ const w=this.words(m); return {id:m.id,...w,base:baseOf(w),on:!team.off.includes(m.id),model:m.model??null,
-      artwork:readArtwork(this.files,artworkDir(this.files,m.id))?.version??null,undo:this.versions(m.id).length>0,notes:this.notes(m.id)} }),
+      artwork:readArtwork(this.files,artworkDir(this.files,m.id))?.version??null,pronouns:pronounsOf(this.own,m.id),undo:this.versions(m.id).length>0,notes:this.notes(m.id)} }),
     suggest:team.suggest,atOnce:team.atOnce,looks:this.looks(members)}
   }
   /** Characters that nobody has. */
@@ -68,10 +68,10 @@ export class Team {
 
   settings(to:{suggest?:boolean,atOnce?:number}){ this.change(()=>save(teamFile(this.own),{...readTeam(this.own),...to})) }
   /** What needs no history: he sees at once what it was. */
-  set(id:string,to:{on?:boolean,model?:string|null}){
+  set(id:string,to:{on?:boolean,model?:string|null,pronouns?:Pronouns}){
     this.change(()=>{
       const m=this.find(id), team=readTeam(this.own)
-      if(to.on!==undefined)save(teamFile(this.own),{...team,off:[...team.off.filter(x=>x!==id),...(to.on?[]:[id])]})
+      if(to.on!==undefined||to.pronouns)save(teamFile(this.own),{...team,...(to.on===undefined?{}:{off:[...team.off.filter(x=>x!==id),...(to.on?[]:[id])]}),...(to.pronouns?{pronouns:{...team.pronouns,[id]:to.pronouns}}:{})})
       if(to.model!==undefined){ const {model:_m,thinking:_t,...rest}=m; this.write(readRoster(this.own).map(x=>x.id===id?{...rest,...(to.model?{model:to.model}:{})}:x)) }
     })
   }
@@ -127,7 +127,7 @@ export class Team {
     const members=readRoster(this.own), next={...m,name:w.name,role:w.role,when:w.when}
     this.write(members.some(x=>x.id===m.id)?members.map(x=>x.id===m.id?next:x):[...members,next])
   }
-  add(look:string|null,w:Words){
+  add(look:string|null,w:Words,pronouns:Pronouns='he'){
     return this.change(()=>{
       const members=readRoster(this.own), words=this.checked(w)
       if(members.length>=12)throw refuse('There is room for twelve.')
@@ -138,7 +138,7 @@ export class Team {
       for(let n=2;!look&&(members.some(m=>m.id===id)||this.left(id).length);n++)id=`${slug}-${n}`
       if(look&&this.left(id).length)this.aside(id)
       this.put({id,name:words.name,role:words.role,when:words.when},words)
-      const team=readTeam(this.own); if(team.off.includes(id))save(teamFile(this.own),{...team,off:team.off.filter(x=>x!==id)})
+      const team=readTeam(this.own); if(team.off.includes(id)||pronouns!==(team.pronouns?.[id]??'he'))save(teamFile(this.own),{...team,off:team.off.filter(x=>x!==id),pronouns:{...team.pronouns,[id]:pronouns}})
       return id
     })
   }
@@ -167,7 +167,7 @@ export class Team {
 }
 /** Changes with everything that the assistant is told about the team when his process starts. */
 export const told=(own:AssistantSettings,router:string)=>{
-  const team=readTeam(own), members=readRoster(own).filter(m=>!team.off.includes(m.id)).map(({id,name,role,when})=>({id,name,role,when}))
+  const team=readTeam(own), members=readRoster(own).filter(m=>!team.off.includes(m.id)).map(({id,name,role,when})=>({id,name,role,when,pronouns:team.pronouns?.[id]??'he'}))
   return members.length?{PI_STUDIO_CREW_ROSTER:JSON.stringify(members),PI_STUDIO_CREW_ROUTER:team.suggest?router:'off'}:{} as Record<string,string>
 }
 /** When the roster or the settings were written last. */

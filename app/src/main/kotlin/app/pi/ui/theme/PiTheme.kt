@@ -120,6 +120,8 @@ object PiSpacing {
     /** A menu is as wide as its longest row, between these. */
     val menuMinWidth = 200.dp
     val menuMaxWidth = 300.dp
+    /** The place of a figure in a row of a menu. */
+    val menuFigure = 30.dp
 
     /** 转录回到底部按钮：视觉圆 36，点击框 48。 */
     val scrollArrowVisual = 36.dp

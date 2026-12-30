@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
@@ -56,6 +57,8 @@ internal fun crewPose(state: String): AgentPose = when (state) {
     "running" -> AgentPose.Work
     "needs_owner" -> AgentPose.Ask
     "failed" -> AgentPose.Sad
+    // Only where the picture says that it is done; elsewhere somebody who is finished simply stands there.
+    "done" -> AgentPose.Done
     else -> AgentPose.Idle
 }
 /** How it stands, in words, or null where a mark says it. */
@@ -69,17 +72,19 @@ internal fun crewWords(state: String, activity: String?): String = when (state) 
 
 /** In a row: as in his header, only smaller. The place is as wide as the circle, and as high as from its top to the feet. */
 /** How tall somebody stands: in a list, in the row of the team, and where a character is chosen. */
-internal object FigureSize { val Row = 44.dp; val Team = 58.dp; val Choice = 84.dp }
+internal object FigureSize { val Line = 34.dp; /** Under his message, where a row is as high as what can be pressed. */ val Job = 42.dp; val Row = 44.dp; val Team = 58.dp; val Choice = 84.dp }
 private val FIGURE = FigureSize.Row
 private val PLACE_WIDTH = 42.dp
 private val PLACE_HEIGHT = 50.dp
 
 /** [tall]: how tall it stands. Its place grows with it. */
 @Composable
-internal fun Figure(who: String?, state: String, moves: Boolean, tall: Dp = FIGURE) = Box(Modifier.size(PLACE_WIDTH * (tall / FIGURE), PLACE_HEIGHT * (tall / FIGURE))) {
+internal fun Figure(who: String?, state: String, moves: Boolean, tall: Dp = FIGURE, /** With the circle behind it. */ disc: Boolean = true) = Box(Modifier.size(PLACE_WIDTH * (tall / FIGURE), PLACE_HEIGHT * (tall / FIGURE))) {
     // The picture has empty margins and is larger than its place. Without this it would be squeezed into it.
-    AgentCharacter(crewPose(state), Modifier.wrapContentSize(Alignment.BottomCenter, unbounded = true), scale = 0.65f * (tall / FIGURE), stand = tall, who = who, still = !moves)
+    AgentCharacter(crewPose(state), Modifier.wrapContentSize(Alignment.BottomCenter, unbounded = true), scale = 0.65f * (tall / FIGURE), disc = disc, stand = tall, who = who, still = !moves)
 }
+/** How far a figure without its circle goes up, so that its body stands in the middle of its place. */
+internal fun Modifier.bodyInTheMiddle(tall: Dp) = offset(y = -(PLACE_HEIGHT * (tall / FIGURE) - tall) / 2)
 
 /** From his message down to whoever has the work. */
 @Composable
@@ -121,16 +126,16 @@ internal fun CrewRow(block: AgentBlock, onOpen: (String) -> Unit) {
         Row(
             Modifier.weight(1f, fill = false).clip(PiShapes.cardInner)
                 .piClickable(role = Role.Button, haptic = PiHaptic.Click, onClickLabel = tr("打开对话", "Open the conversation")) { onOpen(block.id) }
-                .heightIn(min = PiSpacing.tapTarget).padding(start = PiSpacing.small, end = PiSpacing.inner, top = 3.dp, bottom = 3.dp)
+                .heightIn(min = PiSpacing.tapTarget).padding(end = PiSpacing.inner)
                 .testTag("crew-row:" + block.id).clearAndSetSemantics { contentDescription = said },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
         ) {
-            Figure(block.who, if (block.report) "finished" else state, moves = !block.report && state == "running")
+            Figure(block.who, if (block.report) "finished" else if (state == "finished") "done" else state, moves = !block.report && state == "running", tall = if (block.report) FigureSize.Row else FigureSize.Job)
             if (block.report) {
                 Text(name, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), color = scheme.onSurface, maxLines = 1, softWrap = false)
                 Text(block.label, Modifier.weight(1f, fill = false), style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else Column(Modifier.weight(1f, fill = false)) {
-                    Text(block.label, style = PiType.rowTitle, color = scheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(block.label, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), color = scheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(if (state == "running") name + " · " + crewWords(state, thread?.activity) else name, Modifier.testTag("crew-state"), style = PiType.caption,
                         color = if (state == "running") palette.accent else palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -163,15 +168,15 @@ internal fun CodingLine(message: AgentMessage, block: AgentBlock) {
                 .piClickable(enabled = block.sessionFile.isNotBlank(), role = Role.Button, haptic = PiHaptic.Click, onClickLabel = tr("打开会话", "Open the session")) {
                     StudioPlaces.show(StudioPlace(StudioPlaces.SESSION, title, block.workspaceId, block.sessionFile))
                 }
-                .heightIn(min = PiSpacing.tapTarget).padding(start = PiSpacing.small, end = PiSpacing.inner, top = 3.dp, bottom = 3.dp)
+                .heightIn(min = PiSpacing.tapTarget).padding(end = PiSpacing.inner)
                 .testTag("agent-session").clearAndSetSemantics { contentDescription = "$title, $words" + if (row != null && !working) ", " + crewWords(state, null) else "" },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
         ) {
-            Box(Modifier.size(PLACE_WIDTH).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(PiSpacing.composerSendSize).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
                 Icon(PiIcons.Pi, null, Modifier.size(22.dp), tint = palette.accent)
             }
             Column(Modifier.weight(1f, fill = false)) {
-                Text(title, style = PiType.rowTitle, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(title, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(words, Modifier.testTag("coding-line-state"), style = PiType.caption, color = if (working) palette.accent else palette.muted, maxLines = 1)
             }
             if (row != null && !working) CrewMark(state)

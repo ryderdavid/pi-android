@@ -25,7 +25,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 /** One of the team with its words. [base] names the state they are in, and every save says which one it was made from. */
 @Serializable internal data class TeamMember(
     val id: String = "", val name: String = "", val role: String = "", val `when`: String = "", val text: String = "", val base: String = "",
-    val on: Boolean = true, val model: String? = null, val artwork: String? = null, val undo: Boolean = false, val notes: List<TeamNote> = emptyList(),
+    val on: Boolean = true, val model: String? = null, val artwork: String? = null, /** he, she or they. Null: this Mac cannot keep it yet. */ val pronouns: String? = null, val undo: Boolean = false, val notes: List<TeamNote> = emptyList(),
 )
 @Serializable internal data class TeamLook(val id: String = "", val artwork: String = "")
 @Serializable internal data class TeamModel(val id: String = "", val name: String = "", val by: String = "")
@@ -77,6 +77,7 @@ internal object TeamStore {
     fun atOnce(n: Int) { state = state?.copy(atOnce = n); call("settings", "atOnce" to JsonPrimitive(n)) }
     fun on(id: String, on: Boolean) { state = state?.let { s -> TeamRules.with(s, id) { it.copy(on = on) } }; call("set", "id" to JsonPrimitive(id), "on" to JsonPrimitive(on)) }
     fun model(id: String, model: String?) { state = state?.let { s -> TeamRules.with(s, id) { it.copy(model = model) } }; call("set", "id" to JsonPrimitive(id), "model" to (model?.let(::JsonPrimitive) ?: JsonNull)) }
+    fun pronouns(id: String, pronouns: String, done: (Boolean) -> Unit) = call("set", "id" to JsonPrimitive(id), "pronouns" to JsonPrimitive(pronouns)) { done(it != null && it.refused == null) }
     /** [done] hears whether it was saved. */
     fun reword(member: TeamMember, name: String = member.name, role: String = member.role, whenTo: String = member.`when`, text: String = member.text, done: (Boolean) -> Unit = {}) = call(
         "reword", "id" to JsonPrimitive(member.id), "base" to JsonPrimitive(member.base), "name" to JsonPrimitive(name.trim()), "role" to JsonPrimitive(role.trim()), "when" to JsonPrimitive(whenTo.trim()), "text" to JsonPrimitive(text.trim()),
@@ -84,8 +85,8 @@ internal object TeamStore {
     fun undo(id: String) = call("undo", "id" to JsonPrimitive(id))
     fun remove(id: String, done: () -> Unit) = call("remove", "id" to JsonPrimitive(id)) { if (it != null && it.refused == null) done() }
     fun forget(id: String, note: TeamNote) { state = state?.let { s -> TeamRules.with(s, id) { it.copy(notes = it.notes - note) } }; call("forget", "id" to JsonPrimitive(id), "at" to JsonPrimitive(note.at), "fact" to JsonPrimitive(note.fact)) }
-    fun add(look: String?, w: TeamWritten, done: (String?) -> Unit) = call(
-        "add", "look" to (look?.let(::JsonPrimitive) ?: JsonNull), "name" to JsonPrimitive(w.name.trim()), "role" to JsonPrimitive(w.role.trim()), "when" to JsonPrimitive(w.`when`.trim()), "text" to JsonPrimitive(w.text.trim()),
+    fun add(look: String?, w: TeamWritten, /** Null: this Mac cannot keep it yet. */ pronouns: String?, done: (String?) -> Unit) = call(
+        "add", *listOfNotNull(pronouns?.let { "pronouns" to JsonPrimitive(it) }).toTypedArray(), "look" to (look?.let(::JsonPrimitive) ?: JsonNull), "name" to JsonPrimitive(w.name.trim()), "role" to JsonPrimitive(w.role.trim()), "when" to JsonPrimitive(w.`when`.trim()), "text" to JsonPrimitive(w.text.trim()),
     ) { done(it?.added) }
     fun change(id: String, words: String) = write(TeamProposal(id, null, words.trim()), "who" to JsonPrimitive(id), "words" to JsonPrimitive(words.trim()))
     fun create(look: String?, name: String, job: String) = write(TeamProposal(null, look, job.trim()), "name" to JsonPrimitive(name.trim()), "job" to JsonPrimitive(job.trim()))

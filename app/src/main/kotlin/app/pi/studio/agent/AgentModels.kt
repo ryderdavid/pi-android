@@ -123,7 +123,7 @@ internal data class AgentMessage(
 }
 
 /** One of his specialists (openspec assistant-crew). [artwork]: the version of its own character, if it has one. */
-@Serializable internal data class CrewMember(val id: String = "", val name: String = "", val role: String = "", val artwork: String? = null, /** It gets no new work. */ val off: Boolean = false)
+@Serializable internal data class CrewMember(val id: String = "", val name: String = "", val role: String = "", val artwork: String? = null, /** It gets no new work. */ val off: Boolean = false, /** he, she or they. Null: the Mac does not say. */ val pronouns: String? = null)
 /** A side conversation as a row shows it. [state]: running, needs_owner, finished, failed or stopped. */
 @Serializable internal data class CrewThread(val id: String = "", val who: String = "", val title: String = "", val state: String = "", val activity: String? = null, val at: Long = 0, /** Its result waits until the owner turns to it. */ val waits: Boolean = false)
 @Serializable internal data class AgentCrew(val members: List<CrewMember> = emptyList(), val threads: List<CrewThread> = emptyList(), /** The owner can change the team from here. */ val team: Boolean = false) {

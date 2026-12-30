@@ -1,5 +1,7 @@
 package app.pi.ui.components
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.Box
 import android.animation.ValueAnimator
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ScrollState
@@ -80,6 +82,9 @@ data class PiMenuItem(
     /** Draw a line above this row. */
     val dividerBefore: Boolean = false,
     val enabled: Boolean = true,
+    /** In the place of [icon], such as somebody's picture. The rows of a menu with one keep [PiSpacing.menuFigure] for it. */
+    val figure: (@Composable () -> Unit)? = null,
+    val tag: String? = null,
     val onSelect: () -> Unit,
 )
 
@@ -124,6 +129,7 @@ fun PiMenu(
         place, onDismiss, maxHeight = room, scroll = scroll,
         modifier = modifier.widthIn(PiSpacing.menuMinWidth, PiSpacing.menuMaxWidth).width(IntrinsicSize.Max),
     ) {
+        val figures = items.any { it.figure != null }
         items.forEach { item ->
             if (item.dividerBefore) HorizontalDivider(
                 Modifier.padding(horizontal = PiSpacing.unit, vertical = PiSpacing.gutter),
@@ -131,7 +137,7 @@ fun PiMenu(
                 thickness = PiSpacing.hairlineThin, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
             )
             PiMenuRow(
-                item, onDismiss,
+                item, onDismiss, figures,
                 if (item.selected) Modifier.onPlaced { val y = it.positionInParent().y.toInt(); chosen = y..(y + it.size.height) } else Modifier,
             )
         }
@@ -230,7 +236,7 @@ private fun PiPopoverAt(
 }
 
 @Composable
-private fun PiMenuRow(item: PiMenuItem, onDismiss: () -> Unit, modifier: Modifier) {
+private fun PiMenuRow(item: PiMenuItem, onDismiss: () -> Unit, /** Some row of this menu has one. */ figures: Boolean, modifier: Modifier) {
     val palette = PiTheme.palette
     val view = LocalView.current
     val interaction = remember { MutableInteractionSource() }
@@ -261,13 +267,16 @@ private fun PiMenuRow(item: PiMenuItem, onDismiss: () -> Unit, modifier: Modifie
                 onDismiss()
                 item.onSelect()
             }
+            .then(if (item.tag != null) Modifier.testTag(item.tag) else Modifier)
             .semantics { if (item.selected) selected = true }
             .heightIn(min = PiSpacing.tapTarget)
             .padding(horizontal = PiSpacing.cardPadding, vertical = PiSpacing.gutter),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding),
     ) {
-        if (item.icon != null) PiIcon(item.icon, size = PiIconSize.Control, tint = quiet)
+        if (figures) Box(Modifier.width(PiSpacing.menuFigure), contentAlignment = Alignment.Center) {
+            item.figure?.invoke() ?: item.icon?.let { PiIcon(it, size = PiIconSize.Control, tint = quiet) }
+        } else if (item.icon != null) PiIcon(item.icon, size = PiIconSize.Control, tint = quiet)
         Text(
             text = item.label,
             modifier = Modifier.weight(1f),
