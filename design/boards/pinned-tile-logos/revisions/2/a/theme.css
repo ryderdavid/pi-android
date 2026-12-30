@@ -1,0 +1,54 @@
+@font-face{font-family:Rob;src:url("../assets/roboto.woff2");font-weight:100 900}
+@font-face{font-family:Geist;src:url("../assets/geist-mono.woff2")}
+/* Colours: tokens.py. Sizes: PiSpacing, PiShapes, PiType, PiIconSize; each rule names its component. */
+:root{--hi:36px;--hb:22px;--hr:16px;--st:max(var(--safe-top),34px)}
+.dark{--page:#002B36;--card:#073642;--ctl:#264D59;--high:#1C4550;--highest:#264D59;--text:#E2ECEC;--muted:#93A9AE;--dim:#6F8A90;--accent:#55BDE1;--on:#0D161C;--bm:#1B5261;--line:rgba(27,82,97,0.550);--divider:rgba(27,82,97,0.580);--sel:#0B3D4A;--selline:rgba(85,189,225,0.450);--pinbg:rgba(85,189,225,0.120);--badgebg:rgba(27,82,97,0.160);--badgeline:rgba(27,82,97,0.350);--sh-card:0 2px 5px rgba(0,0,0,0.220),0 0.5px 1px rgba(0,0,0,0.140),inset 0 1px 0 rgba(249,251,251,0.078);--hair-card:rgba(27,82,97,0.560);--sh-raised:0 4px 12px rgba(0,0,0,0.340),0 1px 2px rgba(0,0,0,0.190),inset 0 1px 0 rgba(249,251,251,0.100);--hair-raised:rgba(27,82,97,0.540);--sh-floating:0 8px 20px rgba(0,0,0,0.440),0 1.5px 3px rgba(0,0,0,0.240),inset 0 1px 0 rgba(249,251,251,0.125);--hair-floating:rgba(27,82,97,0.480);--high-top:#254C56;--card-top:#0D3945;--kb:#3B464D;--key:#5C676C;--mod:#4A555B;--kt:#F1F4F5}
+.light{--page:#FDF6E3;--card:#F3ECD8;--ctl:#F3ECD8;--high:#FFFBEA;--highest:#E8E0CC;--text:#1E3238;--muted:#586E75;--dim:#6E838A;--accent:#1B708B;--on:#FFFEFC;--bm:#DCD3B5;--line:rgba(220,211,181,0.550);--divider:rgba(220,211,181,0.740);--sel:#E8E5D4;--selline:rgba(27,112,139,0.450);--pinbg:rgba(27,112,139,0.120);--badgebg:rgba(220,211,181,0.160);--badgeline:rgba(220,211,181,0.350);--sh-card:0 2px 7px rgba(2,5,6,0.048),0 0.5px 1.5px rgba(2,5,6,0.032),inset 0 1px 0 rgba(254,252,247,0.400);--hair-card:rgba(220,211,181,0.560);--sh-raised:0 4px 14px rgba(2,5,6,0.074),0 1px 2px rgba(2,5,6,0.046),inset 0 1px 0 rgba(254,252,247,0.480);--hair-raised:rgba(220,211,181,0.540);--sh-floating:0 8px 22px rgba(2,5,6,0.105),0 1.5px 3px rgba(2,5,6,0.060),inset 0 1px 0 rgba(254,252,247,0.560);--hair-floating:rgba(220,211,181,0.480);--high-top:#FFFBEB;--card-top:#F3ECD9;--kb:#12303B;--key:#566B74;--mod:#1D3944;--kt:#F1F4F5}
+*{box-sizing:border-box;margin:0}
+body{height:100vh;overflow:hidden;font:400 14px/20px Rob,Roboto,sans-serif}
+.scr{position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.26),rgba(0,0,0,.26)),var(--page);color:var(--text);overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;padding:0}
+svg{display:block;flex:none}
+.ln{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lg{fill:currentColor}
+/* PiSheet: surfaceContainerHigh, top corners 24, page margin 14 */
+.sheet{position:absolute;inset:calc(var(--st) + 6px) 0 0;border-radius:24px 24px 0 0;background:var(--high);padding:8px 14px 0;display:flex;flex-direction:column;gap:10px}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--divider);align-self:center;margin-bottom:-4px;flex:none}
+.head{display:flex;align-items:center;gap:8px;flex:none}.head h2{flex:1;font-size:17px;line-height:24px;font-weight:600;letter-spacing:-.2px}
+.rf,.ses{height:32px;border-radius:8px;background:var(--ctl);border:.5px solid var(--line);color:var(--muted);display:grid;place-items:center}.rf{width:32px}.ses{padding:0 10px;font-size:12px;font-weight:500;box-shadow:var(--sh-raised)}
+.sf{height:42px;width:100%;flex:none;border-radius:10px;background:var(--card);border:.5px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--muted);font-size:16px}
+.sf.on{border:1px solid var(--bm);color:var(--text)}.sf.on span{flex:1}.sf.on span::after{content:"";display:inline-block;width:1.5px;height:18px;background:var(--accent);vertical-align:-3px;margin-left:1px}
+/* tiles: the model row's surface, PiShapes.card, blockGap 8, PiType.chipLabel */
+.tiles{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;flex:none}
+.tile{--bg:var(--card);position:relative;min-height:100px;border-radius:var(--hr);background:linear-gradient(var(--card-top),var(--bg));border:.5px solid var(--line);box-shadow:var(--sh-card);display:flex;flex-direction:column;align-items:center;padding:12px 8px 8px}
+.tile b{margin:auto 0;padding-top:8px;font-weight:500;font-size:13px;line-height:18px;letter-spacing:.1px;text-align:center;text-wrap:balance;overflow-wrap:anywhere}
+.tile.sel,.mr.sel{--bg:var(--sel);background:var(--sel);border:1px solid var(--selline);box-shadow:var(--sh-raised)}
+.tile .ck{position:absolute;top:8px;right:8px}
+.tile.hold{box-shadow:var(--sh-raised)}
+/* the lab's icon; the service on a PiIconSize.Row disc with an Inline glyph */
+.who{position:relative;width:var(--hi);height:var(--hi);flex:none}.who>.lg{width:100%;height:100%}
+.via{position:absolute;right:calc(var(--hb)*-.68);bottom:calc(var(--hb)*-.34);width:var(--hb);height:var(--hb);border-radius:50%;background:var(--highest);box-shadow:0 0 0 2.5px var(--bg);display:grid;place-items:center}
+.via svg{width:64%;height:64%}
+/* PiPopover (radius 14, padding 6, gap 8, 208 wide, Floating) with the held menu's row: 48 tall, margin 18, Control icon, gap 12, PiType.body */
+.menu{position:absolute;z-index:4;top:calc(100% + 8px);left:0;width:208px;border-radius:14px;background:linear-gradient(var(--high-top),var(--high));border:.5px solid var(--hair-floating);box-shadow:var(--sh-floating);padding:6px 0}
+.menu button{width:100%;height:48px;display:flex;align-items:center;gap:12px;padding:0 18px;font-size:14px;line-height:20px;font-weight:400;color:var(--text)}.menu svg{color:var(--muted)}
+/* list */
+.list{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:6px;margin:0 -14px;padding:0 14px}
+.list h3{flex:none;display:flex;align-items:center;gap:6px;padding:4px 0 2px 4px;font-size:12px;line-height:18px;font-weight:600;color:var(--muted)}.list h3 i{font:400 12px/18px Geist;padding:0 6px;border-radius:6px;background:var(--ctl);border:.5px solid var(--line);color:var(--dim)}
+.mr{--bg:var(--card);--hi:22px;--hb:16px;flex:none;display:flex;align-items:center;gap:17px;padding:10px 8px 10px 12px;border-radius:11px;background:linear-gradient(var(--card-top),var(--bg));border:.5px solid var(--line);box-shadow:var(--sh-card)}
+.mr .via{box-shadow:0 0 0 2px var(--bg)}
+.mr div{flex:1;min-width:0}.mr b,.mr code{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mr b{font-weight:600;font-size:15px;line-height:22px}.mr code{font:12px/18px Geist,monospace;color:var(--dim)}
+.mr p{display:flex;gap:5px;margin-top:4px}.mr p span{font:12px/18px Geist;padding:0 6px;border-radius:6px;background:var(--badgebg);border:.5px solid var(--badgeline);color:var(--muted)}
+.ck{width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--on);display:grid;place-items:center;flex:none}.ck svg{width:14px;height:14px}
+.pn{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--dim);flex:none}.pn svg{width:14px;height:14px}.pn.on{color:var(--accent);background:var(--pinbg)}
+.mr .ck+.pn{margin-left:-9px}
+.foot{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-bottom:calc(max(var(--safe-bottom),12px) + 4px)}.foot small{grid-column:1/-1;font-size:12px;line-height:18px;color:var(--muted)}.foot button{height:34px;border-radius:9px;background:var(--ctl);border:.5px solid var(--line);font-size:12px;font-weight:600}
+.kb{flex:none;margin:0 -14px;background:var(--kb);padding:9px 5px calc(max(var(--safe-bottom),12px) + 4px);color:var(--kt)}.kr{display:flex;gap:6px;margin-bottom:7px}.kr i{flex:1;height:37px;border-radius:6px;background:var(--key);display:grid;place-items:center;font-size:18px;font-style:normal}.kr.in{padding:0 21px}.kr .m{background:var(--mod);font-size:14px}.kr .w{flex:1.5}.kr .sp{flex:5}
+
+/* The logo's box is what the layout sees; the badge hangs on it and takes no space. Logo and name are centred together. */
+.who{display:grid;place-items:center}.mk{display:block;width:var(--logo);height:var(--logo)}.mk svg{width:100%;height:100%}
+.tile{padding:var(--pad) 8px}.tile b{flex:1;display:grid;place-items:center;margin:0;padding-top:var(--gap)}.tile b.two{margin-bottom:-8px}
+.cmp{padding:calc(var(--st) + 4px) 14px 0;background:var(--high);display:flex;flex-direction:column;gap:9px}.cmp h2{font-size:17px;line-height:24px;font-weight:600}.cmp p{font-size:13px;line-height:18px;color:var(--muted)}.cmp h2:not(:first-child){margin-top:14px}
+.old{--hi:36px;--hb:22px}.old .who{width:36px;height:36px;display:block}.old .mk{width:36px;height:36px;background:none}.old .via{right:-15px;bottom:-7.5px}.old .tile{padding:12px 8px 8px}.old .tile b{padding-top:8px}
+.strip{display:grid;grid-template-columns:repeat(7,1fr);background:var(--card);border-radius:16px;padding:12px 6px;justify-items:center;align-items:center}
+:root{--logo:36px;--hb:22px;--gap:8px}.tile{--hi:var(--logo);--pad:calc((100px - var(--logo) - var(--gap) - 18px)/2)}.via{right:calc(var(--hb)*-.72);bottom:calc(var(--hb)*-.16)}.mr{--logo:22px;--hi:22px;--hb:16px}

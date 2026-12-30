@@ -19,6 +19,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollToIndex
@@ -132,6 +136,7 @@ class ModelPillTest {
             model("openrouter", "mistralai/mistral-5-flash", "Mistral 5 Flash"), model("lmstudio", "qwen/qwen3.6-27b", "Qwen 3.6 27B (local)"),
             model("ollama", "gemma4:26b", "Gemma 4 26B"), model("omlx", "nemotron-3-nano", "Nemotron 3 Nano"),
             model("laguna-local", "laguna", "Laguna XS 2.1 (tailnet)"), model("lmstudio", "ornith-35b", "Ornith 35B (local)"),
+            model("lmstudio", "neko/qwen3.6-35b-a3b-unsloth-nvfp4-mtp.gguf", "Qwen3.6 35B A3B Unsloth Dynamic NVFP4 MTP (local)"),
         )
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         PinnedModelsStore.ensureLoaded(context)
@@ -141,8 +146,16 @@ class ModelPillTest {
         try {
             rule.setContent { PiTheme(palette = PiThemeStudio.synthesize(canvas, 224.0)) { ModelPickerSheet(list, list.first(), false, { _, _ -> }, {}, {}, onManageProviders = {}, onManageScopedModels = {}) } }
             rule.waitForIdle()
+            // Every logo has one size and one place in its tile, with a badge or a long name or without.
+            val tiles = rule.onAllNodesWithTag("pinned-tile", useUnmergedTree = true)
+            val places = list.indices.map { i ->
+                val tile = tiles[i].getUnclippedBoundsInRoot()
+                val mark = tiles[i].onChildren().filterToOne(hasContentDescription(list[i].provider!!)).getUnclippedBoundsInRoot()
+                listOf(mark.top - tile.top, mark.bottom - mark.top, mark.right - mark.left, (mark.left + mark.right - tile.left - tile.right) / 2).map { Math.round(it.value * 2) }
+            }
+            assertEquals(places.toString(), 1, places.toSet().size)
             shot("tiles", InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
-            rule.onAllNodesWithTag("pinned-tile").assertCountEquals(8)[3].performTouchInput { longClick() }
+            rule.onAllNodesWithTag("pinned-tile").assertCountEquals(9)[3].performTouchInput { longClick() }
             rule.waitForIdle()
             shot("held", InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
             rule.onNodeWithText("Unpin").assertIsDisplayed()
@@ -150,8 +163,11 @@ class ModelPillTest {
             rule.waitForIdle()
             // Search stops at the top when the tiles scroll away.
             rule.onNode(hasScrollToIndexAction()).performScrollToIndex(6)
-            rule.onNode(hasSetTextAction()).assertIsDisplayed()
             rule.waitForIdle()
+            rule.onNode(hasSetTextAction()).assertIsDisplayed()
+            rule.onAllNodesWithTag("pinned-tile").assertCountEquals(0)
+            // The picture is of the screen, which is a few frames behind.
+            Thread.sleep(500)
             shot("scrolled", InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
             rule.onNode(hasSetTextAction()).performTextInput("qwen")
             rule.waitForIdle()

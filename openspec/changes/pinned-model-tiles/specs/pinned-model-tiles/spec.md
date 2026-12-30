@@ -25,6 +25,10 @@ Holding a tile SHALL offer Unpin without choosing the model. Unpinning SHALL lea
 ### Requirement: Maker first, service second
 A model SHALL show its maker's icon. When another service serves it, that service's icon SHALL overlap the lower right corner at a smaller size. When the maker is unknown, the service's icon SHALL stand alone.
 
+#### Scenario: One size
+- **WHEN** a model without a service icon stands beside one with it
+- **THEN** both logos have the same plate, at the same height in their tiles
+
 #### Scenario: Through a router
 - **WHEN** the model is `mistralai/mistral-5-flash` through OpenRouter
 - **THEN** Mistral's icon is large and OpenRouter's small

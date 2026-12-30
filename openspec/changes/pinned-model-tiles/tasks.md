@@ -11,3 +11,9 @@
 ## 3. Check
 
 - [x] 3.1 Unit tests, guards, one emulator run of the picker's tests compared with the board; land
+
+## 4. Even logos (owner, after build 142)
+
+- [x] 4.1 `PiLogoFits` from the outlines; plate and corner badge in tiles and rows
+- [x] 4.2 Unpin through the shared menu
+- [x] 4.3 Emulator run compared with the board; land
