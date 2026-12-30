@@ -1,8 +1,8 @@
 ## 1. The check
 
-- [ ] 1.1 The rule in `AGENTS.md`
-- [ ] 1.2 `tools/mock-parity.mjs` with tests; the helper that writes the app's boxes and picture
-- [ ] 1.3 `parity.json` for `take-over` revision 2, thread: back, topic, wait, order, end. It fails on build 145
+- [x] 1.1 The rule in `AGENTS.md`
+- [ ] 1.2 The helper that writes the app's boxes and picture at the mock's size and theme, for `design_board` compare
+- [ ] 1.3 `parity.json` for the revision of `take-over` that the owner signs off: try, back, topic, wait, end. It fails on build 145
 
 ## 2. The assistant's chat matches the mock
 

@@ -11,7 +11,7 @@ Nothing new is drawn in a screen file.
 
 ## Decisions
 
-**D1. The mock is measured, not remembered.** Rendering a board writes the box of every named part (`.renders/<revision>/<direction>-<screen>.json`). The check reads these and the boxes of the app's test tags, and compares them in dp. More than 1.5 dp apart fails. The space of the status bar is taken out on both sides.
+**D1. The mock is measured, not remembered.** The comparing is done by `design_board`, action `compare` (`mocks-that-work` in `~/Code/pi-studio-extensions`); this repository only takes the app's boxes and picture. Rendering a board writes the box of every named part (`.renders/<revision>/<direction>-<screen>.json`). The check reads these and the boxes of the app's test tags, and compares them in dp. More than 1.5 dp apart fails. The space of the status bar is taken out on both sides.
 
 **D2. Nothing is dropped in silence.** Each named part of the mock is mapped to a test tag, or listed under `agreed` with the owner's words and the date. A part that is neither fails the check. An agent cannot agree to a difference for the owner.
 
@@ -21,7 +21,7 @@ Nothing new is drawn in a screen file.
 
 **D5. While building, not at the end.** The check runs after each part that can be seen. Tasks of a change with a mock name the screens they make true.
 
-**D6. Private boards.** Their pictures do not go into this public repository. `parity.json` names the board and its revision; the path of the boards comes from `PI_BOARDS` or the argument `--boards`.
+**D6. Private boards.** Their pictures do not go into this public repository. `parity.json` names the board and its revision; the board lies in `design/boards/` on this Mac and is excluded from git.
 
 **D7. The ring.** Circle at full size, 2 dp of page colour, 2.5 dp of accent, all around the same middle, behind the figure. `AgentCharacter` draws it, because only it knows where its circle is.
 

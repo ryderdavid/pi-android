@@ -27,6 +27,6 @@ The owner, 29 December 2026: "a mock is essentially a visual spec. it needs to b
 
 ## Impact
 
-- `tools/mock-parity.mjs`, `tools/check-ui-consistency.mjs`, `app/src/androidTest` (a helper), `AGENTS.md`
+- `tools/check-ui-consistency.mjs`, `app/src/androidTest` (a helper), `AGENTS.md`
 - App: `CrewHeader.kt`, `AgentCharacter.kt`, `AgentScreen.kt`, `AgentMessages.kt`
 - `pi-remote-daemon`: `room.ts` (where the line of a change stands)
