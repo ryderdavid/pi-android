@@ -183,7 +183,7 @@ private fun Modifier.him(name: String, onHim: (() -> Unit)?) = piClickable(enabl
 private fun Person(label: String, width: Dp, feet: Dp, small: Boolean, modifier: Modifier, said: String, strong: Boolean = false, tone: Color? = null, mark: Color? = null, done: Boolean = false, click: (() -> Unit)?, figure: @Composable () -> Unit) {
     val palette = PiTheme.palette; val density = LocalDensity.current
     // Names have a fixed place, so they grow only as far as they fit. Who it is can also be seen, and is read out whole.
-    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.12f))) {
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.08f))) {
     Box(modifier.width(width).piClickable(enabled = click != null, role = Role.Button, haptic = PiHaptic.Click, indication = null, pressedScale = PiMotion.pressScale) { click?.invoke() }
         .clearAndSetSemantics { contentDescription = said; role = Role.Button; if (click != null) onClick { click(); true } }) {
         Box(Modifier.fillMaxWidth().height(if (small) maxOf(feet, 48.dp) else feet)) {

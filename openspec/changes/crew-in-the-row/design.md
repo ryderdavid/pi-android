@@ -16,6 +16,6 @@
 
 **D6. The missing line.** `crew reply` answers "Passed on to [crew …]", and that makes a row as "Started" does.
 
-**D7. Large text.** Names grow to 112 percent and no further, so that they are not cut off. A screen reader says them whole.
+**D7. Large text.** Names grow to 108 percent and no further, so that they are not cut off. A screen reader says them whole.
 
 **D8. Nothing shows through.** The names have no plate, so the ground behind the row is solid down to them and fades below.
