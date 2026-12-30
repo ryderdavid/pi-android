@@ -111,6 +111,39 @@ test('the files of a message are read back, whatever Pi adds or the owner writes
   assert.deepEqual(readFiles('<attachments>\n- /etc/passwd (1 B)\n</attachments>').files,[])
 })
 
+/** Asks for a card in its second tab, and says who drew it and what came. */
+const DRAWS=PACKAGE.replace(/\n}$/,`
+  pi.registerTool({ name:'draw_card', label:'d', description:'d', parameters:{type:'object',properties:{}}, execute:()=>new Promise(done=>{
+    const requestId='r'+Math.random(), off=pi.events.on('element:drawn',a=>{ if(a.requestId!==requestId)return; off()
+      done({content:[{type:'text',text:a.value.error?'error '+a.value.error:'by '+a.value.by+' tab '+a.value.state?.tab+' pictures '+a.value.pictures.length}],details:{}}) })
+    pi.events.emit('element:draw',{requestId,surface:{surfaceId:'element-a-1',components:[{id:'root'}]},state:{tab:1,folds:true},looks:['narrow'],claimed:false}) }) })
+}`)
+test('the app on the Mac draws his cards while no phone shows him, and hears nothing else',async t=>{
+  const s=await screen(t,{assistant:{times:TIMES,extension:DRAWS}})
+  await s.send('please use draw_card')
+  assert.match(s.said(await s.idle('It said')).at(-1)!,/error phone_away/)
+  const open=(path:string)=>new Promise<WebSocket>(done=>{ const w=new WebSocket(s.lab.base.replace('http','ws')+path,{headers:s.lab.headers}); t.after(()=>w.terminate()); w.once('open',()=>done(w)) })
+  const drawer=await open('/ws/v1/agent/drawer'), heard:any[]=[], phoneHeard:any[]=[]
+  drawer.on('message',line=>{
+    const f=JSON.parse(String(line)); heard.push(f)
+    // What is no answer does nothing, and the answer counts once.
+    drawer.send('nonsense'); drawer.send(JSON.stringify({kind:'drawn',id:f.id,value:{pictures:[{look:'secret'}],faults:[]}}))
+    for(const n of [1,2])drawer.send(JSON.stringify({kind:'drawn',id:f.id,value:{pictures:[{look:'narrow',type:'image/jpeg',base64:'/9j/AAAA',width:10,height:10}],faults:[],state:f.state}}))
+  })
+  await s.send('again, use draw_card')
+  assert.match(s.said(await s.idle('by drawer')).at(-1)!,/by drawer tab 1 pictures 1/)
+  assert.deepEqual(heard.map(f=>[f.kind,f.state,f.looks,f.surface.surfaceId]),[['draw',{tab:1,folds:true},['narrow'],'element-a-1']],'only what it is to draw')
+  // With a phone beside it the Mac's own still draws, and the phone is not asked.
+  const phone=await open('/ws/v1/agent'); phone.on('message',line=>phoneHeard.push(JSON.parse(String(line))))
+  await s.send('once more, use draw_card'); await s.idle('once more'); await until(()=>heard.length===2,'asked again')
+  assert.equal(phoneHeard.some(f=>f.kind==='draw'),false)
+  // It is gone: the phone that shows him draws, as before.
+  drawer.close(); await new Promise(done=>drawer.once('close',done))
+  phone.on('message',async line=>{ const f=JSON.parse(String(line)); if(f.kind==='draw')await s.post('drawn',{id:f.id,value:{pictures:[{look:'narrow',type:'image/jpeg',base64:'/9j/AAAA',width:10,height:10}],faults:[]}}) })
+  await s.send('a last time, use draw_card')
+  assert.match(s.said(await s.idle('by phone')).at(-1)!,/by phone tab undefined pictures 1/)
+})
+
 test('where the owner is, his phone says, while it shows the conversation',async t=>{
   const s=await screen(t)
   await s.send('please use get_location')
@@ -141,7 +174,14 @@ test('a card he made is drawn by the phone that shows his chat, and only once',a
   const first=link.draw({surface},never)
   assert.deepEqual([asked[0].kind,asked[0].surface],['draw',surface])
   assert.deepEqual([link.drew(asked[0].id,value),link.drew(asked[0].id,value)],[true,false])
-  assert.deepEqual(await first,value)
+  assert.deepEqual(await first,{...value,by:'phone'})
+  // Another state than the first, in fewer looks, by the app on the Mac (openspec draw-cards-without-the-phone).
+  const mac=Object.assign(Object.create(AssistantLink.prototype),{drawings:new Map(),o:{out:{ask:()=>false,draw:(f:object)=>{ asked.push(f); return 'drawer' }}}}) as InstanceType<typeof AssistantLink>
+  const state={tab:1,folds:true}, second=mac.draw({surface,state,looks:['narrow']},never), q=asked.at(-1)
+  assert.deepEqual([q.state,q.looks],[state,['narrow']])
+  mac.drew(q.id,drawn.parse({pictures:[picture],faults:[],state}))
+  assert.deepEqual(await second,{...value,state,by:'drawer'})
+  for(const bad of [{surface,state:{tab:1}},{surface,looks:[]},{surface,looks:['secret']},{surface,state:{tab:-1,folds:true}}])assert.equal((await mac.draw(bad,never) as any).error,'bad_card')
   open.value=false
   assert.deepEqual(await link.draw({surface},never),AWAY,'no phone shows his chat')
   open.value=true
@@ -160,6 +200,8 @@ test('the package asks for a picture over the event bus',async()=>{
   const ask=(requestId:string,surface:unknown)=>new Promise<any>(done=>{ events.once('element:drawn',done); const q={requestId,surface,claimed:false}; events.emit('element:draw',q); assert.equal(q.claimed,true) })
   assert.deepEqual(await ask('1',{a:1}),{requestId:'1',value:{pictures:[],faults:[]}})
   assert.deepEqual(calls[0],['phone.draw',{surface:{a:1}}])
+  const stated=new Promise<any>(done=>events.once('element:drawn',done)); events.emit('element:draw',{requestId:'3',surface:{a:1},state:{tab:1,folds:true},looks:['narrow'],claimed:false}); await stated
+  assert.deepEqual(calls.at(-1),['phone.draw',{surface:{a:1},state:{tab:1,folds:true},looks:['narrow']}])
   assert.equal((await ask('2','broken')).value.error,'failed')
 })
 

@@ -59,6 +59,15 @@ export const TOOLS=['read','grep','find','ls','write','edit','bash','knowledge_s
 const PACKAGES=new Set(['pi-computer','pi-assistant','pi-access','pi-elements','pi-spaces'])
 /** Says to those packages that they only lend. */
 export const LENT=(own:AssistantSettings)=>({PI_ELEMENTS_LENT:join(own.agentDir,'elements'),PI_SPACES_PICTURES_ONLY:'1'})
+/**
+ * Who of them designs his cards (openspec draw-cards-without-the-phone D4): that one may keep drafts beside his elements,
+ * have them drawn, and make a version of one. A file of its own, because an older daemon must still be able to read the roster.
+ */
+export function designerOf(own:AssistantSettings):string|null{
+  try { const id=(readPrivate(join(crewDir(own),'designer.json')) as any)?.id; return typeof id==='string'&&/^[a-z][a-z0-9-]{0,30}$/.test(id)?id:null } catch { return null }
+}
+/** Says to pi-elements that this one designs. */
+export const DESIGNS={PI_ELEMENTS_DESIGNER:'1'}
 
 const rules=(captain:string,m:Member,others:Member[])=>`# Who you are
 ${m.name===captain?`You are ${captain}, the owner's personal assistant, at work on one matter by yourself: ${m.role}. Your main chat with him goes on meanwhile, and hands you one piece of work at a time, in a conversation of its own.`:`You are ${m.name}, one of the specialists of ${captain}, the owner's personal assistant. Your field: ${m.role}. ${captain} hands you one piece of work at a time, in a conversation of its own.`} The owner can read along and write to you here at any time.

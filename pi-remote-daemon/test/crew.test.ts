@@ -347,6 +347,28 @@ test('a specialist has what it was lent, cannot change what it is told, and its 
   // Only what the search for pictures found loads by itself.
   assert.deepEqual([report.links,own.links],[['https://shop.example/kettle.jpg'],['https://shop.example/kettle.jpg']])
 })
+/** Says whether it designs, and asks for a card to be drawn. */
+const DESIGNS=LENDS.replace("says('element',()=>process.env.PI_ELEMENTS_LENT+' '+process.env.PI_SPACES_PICTURES_ONLY); ",'').replace(/\n}$/,`
+  pi.registerTool({name:'element',label:'d',description:'d',parameters:{type:'object',properties:{}},execute:()=>new Promise(done=>{
+    const say=text=>done({content:[{type:'text',text}],details:{}}), requestId='r'+Math.random()
+    const off=pi.events.on('element:drawn',a=>{ if(a.requestId!==requestId)return; off(); say('designs '+process.env.PI_ELEMENTS_DESIGNER+', drawn: '+(a.value.error??a.value.by)) })
+    const q={requestId,surface:{surfaceId:'element-a-1',components:[{id:'root'}]},claimed:false}; pi.events.emit('element:draw',q)
+    if(!q.claimed){ off(); say('designs '+process.env.PI_ELEMENTS_DESIGNER+', nobody draws') } })})
+}`)
+test('the one who designs his cards has them drawn, and nobody else of the crew',async t=>{
+  const s=await lab(t,{extension:DESIGNS})
+  await writeFile(join(s.dir,'designer.json'),JSON.stringify({id:'maple'}),{mode:0o600})
+  const drawer=new WebSocket(s.l.base.replace('http','ws')+'/ws/v1/agent/drawer',{headers:s.l.headers}); t.after(()=>drawer.terminate())
+  drawer.on('message',line=>{ const f=JSON.parse(String(line)); drawer.send(JSON.stringify({kind:'drawn',id:f.id,value:{pictures:[{look:'narrow',type:'image/jpeg',base64:'/9j/AAAA',width:10,height:10}],faults:[]}})) })
+  await new Promise(done=>drawer.once('open',done))
+  const said=(what:string)=>until(()=>s.l.requests.map((r:any)=>wordsOf(r.messages.at(-1))).find((x:string)=>x.includes(what)),what)
+  s.his.push(s.start(),{text:'Asked.'}); s.theirs.push({of:'Maple',tool:{name:'element',args:{}}},{of:'Maple',text:'Drawn.'})
+  await s.says('A card for the roses'); await s.shown('Drawn.')
+  assert.equal(await said('designs'),'designs 1, drawn: drawer')
+  s.his.push(s.start({who:'reed',title:'Boats',goal:'Which boat?'}),{text:'Asked.'}); s.theirs.push({of:'Reed',tool:{name:'element',args:{}}},{of:'Reed',text:'Not mine.'})
+  await s.says('And a boat'); await s.shown('Not mine.')
+  assert.equal(await said('nobody draws'),'designs undefined, nobody draws')
+})
 test('of a long report words are left out, never a part of a card',()=>{
   const card='```a2ui\n'+'{"a":"'+'y'.repeat(500)+'"}\n```'
   assert.equal(clipReport('short '+card,10_000),'short '+card)

@@ -634,7 +634,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const drawn=new Map<string,{at:number,version:string|null}>()
     crew=new Crew(ownAssistant!,{
       holds:()=>resident.holds,
-      create:(workspaceId,dir,desk,onEnd)=>new Session({...config,agentDir:dir,sessionRoot:undefined},workspaceId,desk,onEnd,metrics,[],LENT(ownAssistant!)),
+      create:(workspaceId,dir,desk,onEnd,env={})=>new Session({...config,agentDir:dir,sessionRoot:undefined},workspaceId,desk,onEnd,metrics,[],{...LENT(ownAssistant!),...env}),
+      draw:(args,signal)=>assistantLink.draw(args,signal),
       elsewhere:async()=>previous?(await previous.list())?.map(s=>s.sessionId)??null:[],
       owner:async()=>{
         const file=resident!.session?.sessionFile

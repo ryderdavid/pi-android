@@ -17,7 +17,7 @@ import type { AssistantScreen } from './assistant-screen.ts'
 import type { Session } from './session.ts'
 import { Found, foundIn } from './found-pictures.ts'
 import { QuietRun, quietRun } from './quiet-run.ts'
-import { AWAY, DRAW_MS, readSurface, type Drawn } from './element-draw.ts'
+import { AWAY, DRAW_MS, readAsked, type By, type Drawn } from './element-draw.ts'
 import { BRIEF, HINT, REPORT, SETTLED } from './crew-roster.ts'
 import type { CrewMember, CrewThread } from './crew.ts'
 
@@ -159,7 +159,7 @@ const pick=(m:any):ModelChoice=>({id:modelKey(m),name:short(String(m.name??m.id)
 export class AssistantLink {
   private readonly resident:Resident
   private readonly o:{attentionDir:string,files:string,screen:AssistantScreen|null,artwork():string|null,coding?:CodingRow,crew?:CrewRow,crewed?():{members:CrewMember[],threads:CrewThread[]},
-    out:{view(f:AgentView):void,live(f:AgentLive):void,ask(f:object):boolean,summary():void},lingerMs?:number}
+    out:{view(f:AgentView):void,live(f:AgentLive):void,ask(f:object):boolean,/** Asks whoever can draw a card: the app on the Mac before a phone. Null when nobody can. */ draw?(f:object):By|null,summary():void},lingerMs?:number}
   private page_:Page|null=null
   private file:string|undefined
   /** The number of the first entry of this conversation. */
@@ -356,17 +356,24 @@ export class AssistantLink {
     void this.located(id,{ok:false,error:'phone_away',message:'The owner does not have this chat open on the phone, and the phone only says where it is while he has.'}).catch(()=>{})
   }
   private readonly drawings=new Map<string,(value:Drawn)=>void>()
-  /** A picture of a card, drawn by his app while it shows this conversation (openspec assistant-made-elements D9). */
-  draw(args:unknown,signal:AbortSignal):Promise<Drawn>{
-    const given=readSurface(args)
+  /**
+   * A picture of a card, drawn by his app (openspec assistant-made-elements D9): by the one on the Mac that does nothing
+   * else, or by a phone while it shows this conversation (openspec draw-cards-without-the-phone D2). The answer says by whom.
+   */
+  draw(args:unknown,signal:AbortSignal):Promise<Drawn&{by?:By}>{
+    const given=readAsked(args)
     if(!given.success)return Promise.resolve({error:'bad_card',message:'This is not a card that can be drawn.'})
-    const id='draw:'+randomUUID()
+    const id='draw:'+randomUUID(), {surface,state,looks}=given.data
     return new Promise(done=>{
-      const end=(value:Drawn)=>{ clearTimeout(timer); signal.removeEventListener('abort',stop); if(this.drawings.delete(id))done(value) }
+      let by:By|null=null
+      const end=(value:Drawn)=>{ clearTimeout(timer); signal.removeEventListener('abort',stop); if(this.drawings.delete(id))done('error' in value||!by?value:{...value,by}) }
       const stop=()=>end({error:'stopped',message:'Stopped.'}), timer=setTimeout(()=>end(AWAY),DRAW_MS)
       this.drawings.set(id,end)
       signal.addEventListener('abort',stop,{once:true})
-      if(signal.aborted)stop(); else if(!this.o.out.ask({kind:'draw',id,surface:given.data}))end(AWAY)
+      if(signal.aborted)return stop()
+      const frame={kind:'draw',id,surface,...(state?{state}:{}),...(looks?{looks}:{})}
+      by=this.o.out.draw?this.o.out.draw(frame):this.o.out.ask(frame)?'phone':null
+      if(!by)end(AWAY)
     })
   }
   /** The first phone that answers counts. */

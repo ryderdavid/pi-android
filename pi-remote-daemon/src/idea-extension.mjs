@@ -133,6 +133,8 @@ export default function idea(pi) {
   // openspec assistant-fixes-himself: what he may ask of the daemon, and the rules of the sessions he opened.
   if (crew()) {
     registerReport(pi, studioCall(pi))
+    // openspec draw-cards-without-the-phone D4: the one who designs his cards sees them drawn.
+    if (process.env.PI_ELEMENTS_DESIGNER === '1') registerDrawing(pi, studioCall(pi))
     registerOpenNote(pi)
   } else if (assistant()) {
     registerCrew(pi, studioCall(pi))

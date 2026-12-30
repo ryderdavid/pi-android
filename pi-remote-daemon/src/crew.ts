@@ -5,7 +5,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { contentText, save, type AssistantSettings } from './assistant.ts'
-import { BRIEF, CREW, TOOLS, prepareMember, printOf, trialDir, readRoster, readTeam, type Member } from './crew-roster.ts'
+import { BRIEF, CREW, DESIGNS, TOOLS, designerOf, prepareMember, printOf, trialDir, readRoster, readTeam, type Member } from './crew-roster.ts'
 import { CrewView } from './crew-view.ts'
 import { AGENT_COMPONENTS } from './a2ui-catalog.ts'
 import { judgeReply } from './attention.ts'
@@ -78,7 +78,9 @@ export type CrewHost={
   /** This daemon has the assistant. Several can run, and only one may judge what became of work, or tell it. */
   holds():boolean
   /** A process for [workspace] with the folder of its specialist. Not started when this throws. */
-  create(workspace:string,agentDir:string,desk:string,onEnd:()=>void):Session
+  create(workspace:string,agentDir:string,desk:string,onEnd:()=>void,env?:Record<string,string>):Session
+  /** Has a card drawn, for the one who designs them. */
+  draw?(args:unknown,signal:AbortSignal):Promise<object>
   /** Session IDs that an earlier daemon still has. Null when it cannot be asked. */
   elsewhere():Promise<string[]|null>
   /** What the owner himself wrote for the work that the assistant is doing now. Empty when it was not his message. */
@@ -280,10 +282,11 @@ export class Crew {
     if(!m)throw Error('this specialist is no longer in the crew')
     if(await this.away(r))throw later()
     const {agentDir,desk,print}=prepareMember(this.own,m,this.working())
-    const session=this.host.create(CREW+id,agentDir,desk,()=>this.ended(id,session))
+    const designs=designerOf(this.own)===m.id
+    const session=this.host.create(CREW+id,agentDir,desk,()=>this.ended(id,session),designs?DESIGNS:{})
     this.prints.set(session,print)
     session.onAttention={changed:()=>this.asks(id,session),started:()=>this.began(id),finished:kind=>this.settled(id,session,kind),held:()=>{}}
-    session.onStudio=async(name,args)=>name==='crew.report'?this.reported(id,args):{error:'Not available here.'}
+    session.onStudio=async(name,args,signal)=>name==='crew.report'?this.reported(id,args):name==='phone.draw'&&designs&&this.host.draw?this.host.draw(args,signal):{error:'Not available here.'}
     this.sessions.set(id,session)
     try {
       const file=r.file&&existsSync(r.file)?r.file:undefined

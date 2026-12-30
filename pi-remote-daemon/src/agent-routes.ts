@@ -43,6 +43,9 @@ export type OwnAssistant={link():AssistantLink,screen:AssistantScreen|null,relay
 export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void,own:OwnAssistant|null=null){
   const dir=agentDir(config)
   const phones=new Set<WebSocket>(), threads=new Set<WebSocket>()
+  /** The app where it only draws his cards (openspec draw-cards-without-the-phone). It is told nothing else and counts for nothing else. */
+  const drawers=new Set<WebSocket>()
+  const there=(all:Set<WebSocket>)=>[...all].filter(p=>p.readyState===p.OPEN)
   const send=(line:string)=>{
     for(const p of phones){
       if(p.readyState!==p.OPEN)continue
@@ -55,13 +58,19 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     live:(frame:object)=>{ if(phones.size)send(JSON.stringify(own?.room()?.live(frame)??frame)) },
     /** Something only a phone knows. False when none has his page open. */
     ask:(frame:object)=>{ send(JSON.stringify(frame)); return [...phones].some(p=>p.readyState===p.OPEN) },
+    // The one on the Mac first: it is always the same, and it can open tabs and Folds, which an older phone cannot.
+    draw:(frame:object)=>{
+      const line=JSON.stringify(frame), mac=there(drawers)
+      if(mac.length){ for(const d of mac)d.send(line); return 'drawer' as const }
+      send(line); return there(phones).length?'phone' as const:null
+    },
     crew:(frame:object)=>{ if(phones.size)send(JSON.stringify({kind:'crew',...frame})) },
     summary:()=>{ const next=JSON.stringify(summary()); if(next!==last){ last=next; changed() } },
   }
   const rakazo=new AgentLink(dir,out,()=>readArtwork(dir)?.version??null,config.agentRetryMs,config.agentLingerMs)
   // With an assistant of its own the daemon leaves Rakazo alone. It goes on by itself, in its own app.
   if(!own)app.addHook('onReady',async()=>rakazo.start())
-  app.addHook('preClose',async()=>{ rakazo.close(); for(const p of [...phones,...threads])p.close(1001,'Closing') })
+  app.addHook('preClose',async()=>{ rakazo.close(); for(const p of [...phones,...threads,...drawers])p.close(1001,'Closing') })
 
   /** Whoever stands behind his screen. */
   const agent=()=>own?own.link():rakazo
@@ -245,6 +254,21 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     phones.add(socket); knows(req)
     const view=own?own.room()?.view(own.link().view())??own.link().view():agent().view()
     if(view)socket.send(JSON.stringify(view))
+  })
+  // It draws, and answers on the same socket. Nothing of the conversation goes there, and the owner is not taken to be looking.
+  app.get('/ws/v1/agent/drawer',{websocket:true},async socket=>{
+    socket.on('error',()=>socket.terminate())
+    socket.on('close',()=>drawers.delete(socket))
+    // An earlier daemon that still has him knows no such client. It asks again, and by then he is here.
+    if(!own||await elsewhere())return socket.close(4004,'No agent')
+    if(socket.readyState!==socket.OPEN)return
+    socket.on('message',raw=>{
+      try {
+        const {id,value}=z.object({kind:z.literal('drawn'),id:key,value:drawn}).strict().parse(JSON.parse(String(raw)))
+        own.link().drew(id,value)
+      } catch { /* What is no answer is not answered. */ }
+    })
+    drawers.add(socket)
   })
   // The team, and the owner's changes to it (openspec assistant-team). What was refused is an answer: the phone shows why.
   const memberId=z.string().regex(/^[a-z][a-z0-9-]{0,30}$/), words=wordsShape.shape
