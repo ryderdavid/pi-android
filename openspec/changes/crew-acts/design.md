@@ -11,3 +11,9 @@
 **D5. Once.** A request has an id and one of these states: asked, refused, approved, at work, done, not certain. After a cut it is looked up and not repeated. "Not certain" is said as it is.
 
 **D6. Begin with buying, and with a purchase that is stopped before the button.** The wallet is signed in to Link, but nothing has been bought with it yet, by anybody. The first real order is made together with the owner.
+
+## How it is built
+
+**D7. The approval counts as his words in the assistant's process**, with exactly the values that he saw and nothing else. The second check there compares each step with them, so another shop or recipient still asks.
+
+**D8. A question that a restart cut off is no answer.** It ends after half an hour as unanswered. An approved step that was not handed on yet goes on; one that was handed on is never handed on again.
