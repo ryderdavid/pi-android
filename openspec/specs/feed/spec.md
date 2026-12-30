@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change add-feed. Update Purpose after archive.
+The feed of ideas, updates and news that the assistant fills from the owner's interests: where it stands, what is in it, and what can be done with an item.
 
 ## Requirements
 
