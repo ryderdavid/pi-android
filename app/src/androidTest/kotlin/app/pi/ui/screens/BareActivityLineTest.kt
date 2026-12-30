@@ -148,6 +148,58 @@ class BareActivityLineTest {
         assertTrue("the chevron stays by the words", chevron(open = true).right < rule.onNodeWithTag("line").fetchSemanticsNode().boundsInRoot.center.x)
     }
 
+    @Test fun unfoldAndFoldAnimateBothWays() {
+        page {
+            ThinkingBlockBlock(
+                ThinkingBlock("t", 1, "First line of thought.\nSecond line of thought.\nThird line of thought.", streaming = false),
+                Modifier.testTag("thought"),
+            )
+            ActivityGroupBlock(
+                ActivityGroupProjector.project(
+                    listOf(
+                        UserMessage("u", 1, "go"),
+                        tool("a", ToolStatus.Success, "ls"),
+                        tool("b", ToolStatus.Success, "git status"),
+                        tool("c", ToolStatus.Success, "pwd"),
+                    ),
+                ).last() as ChatRow.ActivityGroup,
+                emptyMap(),
+                Modifier.testTag("line"),
+            )
+        }
+        fun height(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.height
+        val lineFoldedH = height("line")
+        val thoughtFoldedH = height("thought")
+
+        // Unfold both and check an intermediate frame before settling.
+        rule.onNodeWithText("Completed 3 steps", useUnmergedTree = true).performClick()
+        rule.onNodeWithText("Thought", substring = true, useUnmergedTree = true).performClick()
+        rule.mainClock.advanceTimeBy(80)
+        val lineOpeningH = height("line")
+        val thoughtOpeningH = height("thought")
+        rule.mainClock.advanceTimeBy(600)
+        val lineOpenedH = height("line")
+        val thoughtOpenedH = height("thought")
+
+        assertTrue("activity unfolds smoothly: $lineFoldedH < $lineOpeningH < $lineOpenedH", lineOpeningH > lineFoldedH && lineOpeningH < lineOpenedH)
+        assertTrue("thought unfolds smoothly: $thoughtFoldedH < $thoughtOpeningH < $thoughtOpenedH", thoughtOpeningH > thoughtFoldedH && thoughtOpeningH < thoughtOpenedH)
+        assertTrue("opened, both are cards", !bareAtRight("line") && !bareAtRight("thought"))
+
+        // Fold both back and check an intermediate frame before returning to bare.
+        rule.onNodeWithText("Completed 3 steps", useUnmergedTree = true).performClick()
+        rule.onNodeWithText("Thought", substring = true, useUnmergedTree = true).performClick()
+        rule.mainClock.advanceTimeBy(80)
+        val lineClosingH = height("line")
+        val thoughtClosingH = height("thought")
+        rule.mainClock.advanceTimeBy(600)
+        val lineRefoldedH = height("line")
+        val thoughtRefoldedH = height("thought")
+
+        assertTrue("activity folds smoothly: $lineOpenedH > $lineClosingH > $lineRefoldedH", lineClosingH < lineOpenedH && lineClosingH > lineRefoldedH)
+        assertTrue("thought folds smoothly: $thoughtOpenedH > $thoughtClosingH > $thoughtRefoldedH", thoughtClosingH < thoughtOpenedH && thoughtClosingH > thoughtRefoldedH)
+        assertTrue("folded back to bare", bareAtRight("line") && bareAtRight("thought"))
+    }
+
     @Test fun dotAndCircleShareACentreAtEveryDensity() {
         val phase = mutableFloatStateOf(0f)
         val densities = listOf(2.625f, 2.8125f, 3f)
