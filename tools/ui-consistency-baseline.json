@@ -34,9 +34,6 @@
   "scrim": 2,
   "spacing": 13
  },
- "app/src/main/kotlin/app/pi/studio/agent/CodingCard.kt": {
-  "spacing": 8
- },
  "app/src/main/kotlin/app/pi/studio/agent/CrewScreen.kt": {
   "scrim": 2
  },

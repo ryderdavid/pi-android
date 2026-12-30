@@ -66,7 +66,7 @@ internal fun CodingCard(
         Row(
             Modifier.fillMaxWidth()
                 .then(if (quiet) Modifier.piClickable(role = Role.Button, haptic = PiHaptic.Tick, pressedScale = 1f, onClickLabel = if (unfolded) tr("收起", "Fold") else tr("展开", "Unfold")) { StudioCoding.unfolded = !unfolded } else Modifier)
-                .heightIn(min = 48.dp).padding(horizontal = PiSpacing.cardPadding, vertical = 10.dp).testTag("coding-head"),
+                .heightIn(min = PiSpacing.tapTarget).padding(horizontal = PiSpacing.cardPadding, vertical = PiSpacing.inner).testTag("coding-head"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
         ) {
             Text(tr("编程会话", "Coding sessions"), Modifier.weight(1f).semantics { heading() }, style = PiType.rowTitle, color = MaterialTheme.colorScheme.onSurface)
@@ -91,7 +91,7 @@ internal fun CodingCard(
         else Text(
             tr("已完成：", "Done: ") + done.joinToString(tr("、", ", ")) { it.name },
             Modifier.fillMaxWidth().piClickable(role = Role.Button, haptic = PiHaptic.Tick, pressedScale = 1f, onClickLabel = tr("展开", "Unfold")) { StudioCoding.doneShown = true }
-                .heightIn(min = 48.dp).padding(horizontal = PiSpacing.cardPadding, vertical = 14.dp).testTag("coding-done"),
+                .heightIn(min = PiSpacing.tapTarget).padding(horizontal = PiSpacing.cardPadding, vertical = PiSpacing.pageHorizontal).testTag("coding-done"),
             style = PiType.body, color = palette.muted,
         )
     }
@@ -103,9 +103,9 @@ internal fun CodingCard(
 private fun WaitingRow(row: CodingRow, open: List<String>, toggle: (String) -> Unit, onActions: ((CodingRow) -> Unit)?, onOpen: (CodingRow, String) -> Unit) {
     val palette = PiTheme.palette
     val trying = row.id + "/try"; val more = row.id + "/more"
-    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).testTag("coding-row:" + row.id)) {
+    Column(Modifier.fillMaxWidth().padding(bottom = PiSpacing.inner).testTag("coding-row:" + row.id)) {
         RowHead(row, onActions) { toggle(more) }
-        Column(Modifier.padding(horizontal = PiSpacing.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(horizontal = PiSpacing.cardPadding), verticalArrangement = Arrangement.spacedBy(PiSpacing.inner)) {
             val text = row.text.ifBlank { if (row.status == "stopped") tr("它在完成之前停下了。打开它即可继续。", "It stopped before it was done. Open it to go on.") else "" }
             if (text.isNotBlank()) Text(text, style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
             if (row.command.isNotBlank()) Text(row.command, style = PiTheme.text.monoSmall, color = palette.muted)
@@ -114,7 +114,7 @@ private fun WaitingRow(row: CodingRow, open: List<String>, toggle: (String) -> U
                 if (row.attempt.isNotBlank()) PiTextAction(tr("试什么", "What to try"), { toggle(trying) }, Modifier.roomForText().testTag("coding-try"))
                 PiTextAction(tr("详情", "Details"), { toggle(more) }, Modifier.roomForText().testTag("coding-more"))
             }
-            if (trying in open) Text(row.attempt, Modifier.padding(bottom = 6.dp).testTag("coding-attempt"), style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
+            if (trying in open) Text(row.attempt, Modifier.padding(bottom = PiSpacing.gutter).testTag("coding-attempt"), style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
             if (more in open) Details(row, onOpen, link = row.place != StudioPlaces.SESSION)
         }
     }
@@ -125,7 +125,7 @@ private fun WaitingRow(row: CodingRow, open: List<String>, toggle: (String) -> U
 private fun QuietRow(row: CodingRow, open: List<String>, toggle: (String) -> Unit, onActions: ((CodingRow) -> Unit)?, onOpen: (CodingRow, String) -> Unit) = Column(Modifier.fillMaxWidth().testTag("coding-row:" + row.id)) {
     val more = row.id + "/more"
     RowHead(row, onActions) { toggle(more) }
-    if (more in open) Column(Modifier.padding(horizontal = PiSpacing.cardPadding).padding(bottom = 6.dp)) { Details(row, onOpen, link = true, result = true) }
+    if (more in open) Column(Modifier.padding(horizontal = PiSpacing.cardPadding).padding(bottom = PiSpacing.gutter)) { Details(row, onOpen, link = true, result = true) }
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
@@ -138,7 +138,7 @@ private fun RowHead(row: CodingRow, onActions: ((CodingRow) -> Unit)?, onDetails
             role = Role.Button, onClickLabel = tr("详情", "Details"), onLongClickLabel = tr("会话操作", "Session actions"),
             onLongClick = onActions?.let { act -> { PiTactile.longPress(view); act(row) } },
         ) { PiTactile.tick(view); onDetails() }
-            .heightIn(min = 48.dp).padding(horizontal = PiSpacing.cardPadding, vertical = 8.dp).testTag("coding-name"),
+            .heightIn(min = PiSpacing.tapTarget).padding(horizontal = PiSpacing.cardPadding, vertical = PiSpacing.inline).testTag("coding-name"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
     ) {
         PiIcon(look.icon, size = PiIconSize.Inline, tint = look.tint, contentDescription = null)
@@ -151,7 +151,7 @@ private fun RowHead(row: CodingRow, onActions: ((CodingRow) -> Unit)?, onDetails
 }
 
 @Composable
-private fun Details(row: CodingRow, onOpen: (CodingRow, String) -> Unit, link: Boolean, /** Nothing above says it. */ result: Boolean = false) = Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).testTag("coding-details"), verticalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+private fun Details(row: CodingRow, onOpen: (CodingRow, String) -> Unit, link: Boolean, /** Nothing above says it. */ result: Boolean = false) = Column(Modifier.fillMaxWidth().padding(bottom = PiSpacing.gutter).testTag("coding-details"), verticalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
     @Composable fun part(label: String, text: String) {
         if (text.isNotBlank()) Column {
             Text(label, style = PiType.caption, color = PiTheme.palette.muted)
