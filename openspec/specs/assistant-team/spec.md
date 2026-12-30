@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change assistant-team. Update Purpose after archive.
+The assistant's specialists as the owner meets them: who there is and how he changes them, who is at work, and how he talks with whoever has the word in one shared conversation.
 
 ## Requirements
 
