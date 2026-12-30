@@ -1801,6 +1801,7 @@ internal fun ChatBody(
             // them it starts at the composer's edge, so nothing darkens over the text in view.
             val edgeFeather = if (composerTopPx > with(density) { 8.dp.roundToPx() }) 32.dp else 0.dp
             val belowComposer = with(density) { (dockHeightPx - composerBottomPx).coerceAtLeast(0).toDp() }
+            // ui-check: allow scrim: the lower edge of a chat, whose list is no PiFloatingPage
             PiDockScrim(
                 fade = dockHeightDp - belowComposer + edgeFeather,
                 solid = belowComposer,

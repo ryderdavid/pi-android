@@ -321,6 +321,7 @@ private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onTeam: (()
                 AgentCards { Feed(items, list, Modifier.fillMaxSize(), boxHeight + picker.taken, follow, { follow = it }, top = feedTop(typing || picker.open), reachable, onPi, openRakazo = { openRakazo("chat") }, openComputer, HisFeed, onOpenCrew = openCrew) }
                 // The conversation passes behind the message box and is gone below it. Nothing darkens above it.
                 val under = PiSpacing.composerBottomGap + (if (barred) 0.dp else with(density) { WindowInsets.navigationBars.exclude(WindowInsets.ime).getBottom(density).toDp() })
+                // ui-check: allow scrim: the lower edge of a chat, whose list is no PiFloatingPage
                 PiDockScrim(fade = boxHeight - under, solid = under + picker.taken, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
                 Column(Modifier.align(Alignment.BottomCenter)) {
                     Column(Modifier.onSizeChanged { boxHeight = with(density) { it.height.toDp() } }

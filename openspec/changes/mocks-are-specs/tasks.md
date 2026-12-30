@@ -15,7 +15,7 @@
 
 ## 3. So that it stays
 
-- [ ] 3.1 The guard for fades and rings (D10)
+- [x] 3.1 The guard for fades and rings (D10)
 - [ ] 3.2 The other boards built since 24 December, compared one by one, with a list of differences for the owner
 
 ## 4. Pronouns (D13)
