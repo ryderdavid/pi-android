@@ -41,23 +41,40 @@ internal fun fittingWelcomePieces(
  * Centres the welcome's pieces and shows each one whole or not at all (openspec
  * welcome-never-squashed). A Column hands late children only the height that is left, which
  * flattened the emblem and crushed the folder row whenever the keyboard or attachments were up.
+ *
+ * [notes] stand at the top over the full width and get what the folder row leaves free (openspec
+ * notices-keep-the-welcome D2); the pieces share the rest, [margin] in from the sides.
  */
 @Composable
-internal fun WelcomePieces(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Layout(content, modifier) { measurables, constraints ->
-        val loose = Constraints(maxWidth = constraints.maxWidth)
-        val known = measurables.filter { it.layoutId is WelcomePiece }
+internal fun WelcomePieces(
+    modifier: Modifier = Modifier,
+    margin: Dp = 0.dp,
+    notes: @Composable () -> Unit = {},
+    content: @Composable () -> Unit,
+) {
+    Layout(contents = listOf(notes, content), modifier = modifier) { (noteParts, parts), constraints ->
+        val side = margin.roundToPx()
+        val known = parts.filter { it.layoutId is WelcomePiece }
         val pieces = known.map { it.layoutId as WelcomePiece }
-        val placeables = known.map { it.measure(loose) }
+        val inner = if (constraints.hasBoundedWidth) (constraints.maxWidth - 2 * side).coerceAtLeast(0) else Constraints.Infinity
+        val placeables = known.map { it.measure(Constraints(maxWidth = inner)) }
         val gapPx = { piece: WelcomePiece -> piece.gap.roundToPx() }
-        val shown = fittingWelcomePieces(pieces, placeables.map { it.height }, constraints.maxHeight, gapPx)
+        val folder = pieces.indexOf(WelcomePiece.Folder)
+        val kept = if (folder < 0) 0 else placeables[folder].height + gapPx(WelcomePiece.Folder)
+        val noteRoom = if (constraints.hasBoundedHeight) (constraints.maxHeight - kept).coerceAtLeast(0) else Constraints.Infinity
+        val said = noteParts.map { it.measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = noteRoom)) }
+        // The pieces keep the folder row's gap from the notes, or are left out.
+        val top = (said.maxOfOrNull { it.height } ?: 0).let { if (it == 0) 0 else it + gapPx(WelcomePiece.Folder) }
+        val room = if (constraints.hasBoundedHeight) constraints.maxHeight - top else Constraints.Infinity
+        val shown = fittingWelcomePieces(pieces, placeables.map { it.height }, room, gapPx)
         val content = shown.withIndex().sumOf { (order, i) ->
             placeables[i].height + if (order == 0) 0 else gapPx(pieces[i])
         }
-        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else placeables.maxOfOrNull { it.width } ?: 0
-        val height = if (constraints.hasBoundedHeight) constraints.maxHeight else content
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else (placeables.maxOfOrNull { it.width } ?: 0) + 2 * side
+        val height = if (constraints.hasBoundedHeight) constraints.maxHeight else top + content
         layout(width, height) {
-            var y = (height - content) / 2
+            said.forEach { it.placeRelative(0, 0) }
+            var y = top + (height - top - content) / 2
             shown.forEachIndexed { order, i ->
                 if (order > 0) y += gapPx(pieces[i])
                 placeables[i].placeRelative((width - placeables[i].width) / 2, y)

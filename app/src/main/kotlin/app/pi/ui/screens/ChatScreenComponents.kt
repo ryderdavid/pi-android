@@ -9,16 +9,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
@@ -28,18 +33,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import app.pi.ui.components.PiCarvedMark
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pi.i18n.tr
+import app.pi.protocol.DateSeparator
+import app.pi.protocol.Notice
 import app.pi.protocol.TranscriptItem
 import app.pi.protocol.UserMessage
+import app.pi.ui.blocks.NoticeBlock
 import app.pi.ui.chat.TailFollow
+import app.pi.ui.chat.activity.ChatRow
 import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiSpinner
 import app.pi.ui.components.PiTactile
@@ -178,6 +189,10 @@ private val WELCOME_MARGIN = 28.dp
 @Composable
 internal fun ChatEmptyWelcome(
     modifier: Modifier = Modifier,
+    /** What Pi or an extension said before the conversation began, in the place it has in the chat. */
+    notes: List<Notice> = emptyList(),
+    noteGap: Dp = 0.dp,
+    showTimestamps: Boolean = false,
 ) {
     val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
     val greeting = when (hour) {
@@ -187,7 +202,7 @@ internal fun ChatEmptyWelcome(
         in 18..22 -> tr("晚上好，今天进展如何？", "Good evening — what are we working on?")
         else -> tr("夜深了，需要我协助什么？", "Working late — how can I help?")
     }
-    WelcomePieces(modifier.fillMaxWidth().padding(horizontal = WELCOME_MARGIN)) {
+    WelcomePieces(modifier.fillMaxWidth(), margin = WELCOME_MARGIN, notes = { if (notes.isNotEmpty()) WelcomeNotes(notes, noteGap, showTimestamps) }) {
         PiCarvedMark(bleed = WELCOME_MARGIN, Modifier.welcomePiece(WelcomePiece.Emblem).semantics { contentDescription = "Pi" })
         Text(
             text = greeting,
@@ -203,6 +218,28 @@ internal fun ChatEmptyWelcome(
         )
         app.pi.studio.StudioWelcomeFolder()
     }
+}
+
+/** Scrolls where there is more than fits; the newest is in view. */
+@Composable
+internal fun WelcomeNotes(notes: List<Notice>, gap: Dp, showTimestamps: Boolean) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(notes.last().key, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
+    Column(
+        Modifier.fillMaxWidth().testTag("welcome-notes").verticalScroll(scroll).padding(top = PiSpacing.inline, start = PiSpacing.pageHorizontal, end = PiSpacing.pageHorizontal),
+        verticalArrangement = Arrangement.spacedBy(gap),
+    ) {
+        notes.forEach { note -> key(note.key) { NoticeBlock(note, showTimestamps = showTimestamps) } }
+    }
+}
+
+/**
+ * Whether the empty chat's welcome is still due (openspec notices-keep-the-welcome D1): dates and notes are not
+ * conversation. The working card is drawn in the list, so a note beside a turn that is [working] shows the list.
+ */
+internal fun chatNotStarted(rows: List<ChatRow>, working: Boolean): Boolean {
+    val said = rows.mapNotNull { row -> if (row is ChatRow.Single) row.item.takeIf { it !is DateSeparator } else row }
+    return said.isEmpty() || (!working && said.all { it is Notice })
 }
 
 @Composable

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.pi.protocol.Notice
 import app.pi.ui.theme.PiTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -74,6 +75,34 @@ class WelcomeNeverSquashedTest {
             val there = shown("carved-pi")
             if (height == 500) assertTrue("shown when there is room", there)
             if (there) assertEquals("whole at $height dp", 150f, rule.onNodeWithTag("carved-pi").getUnclippedBoundsInRoot().height.value, 1f)
+        }
+    }
+
+    /** openspec notices-keep-the-welcome: a note that arrives leaves the folder row whole, at any height and however long. */
+    @Test fun notesLeaveTheFolderRowWhole() {
+        var available by mutableStateOf(400.dp)
+        var notes by mutableStateOf(emptyList<Notice>())
+        rule.setContent {
+            PiTheme {
+                Box(Modifier.width(360.dp).height(available)) {
+                    WelcomePieces(Modifier.fillMaxSize(), margin = 28.dp, notes = { if (notes.isNotEmpty()) WelcomeNotes(notes, 8.dp, false) }) {
+                        WelcomePiece.entries.forEach { Box(Modifier.welcomePiece(it).testTag(it.name).size(200.dp, sizes.getValue(it))) }
+                    }
+                }
+            }
+        }
+        val beads = Notice("beads", 0, "Beads is available but not initialized in this project. Run /beads:init to enable tracking.")
+        for (said in listOf(emptyList(), listOf(beads), List(12) { beads.copy(key = "n$it") })) for (height in listOf(400, 200, 130, 90)) {
+            notes = said; available = height.dp
+            rule.waitForIdle()
+            val row = rule.onNodeWithTag("Folder").assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertEquals("whole with ${said.size} notes at $height dp", 64f, row.height.value, 1f)
+            assertTrue("inside $height dp", row.bottom.value <= height + 1f)
+            if (said.isEmpty()) continue
+            val top = rule.onNodeWithTag("welcome-notes").assertIsDisplayed().getUnclippedBoundsInRoot()
+            val next = if (shown("Emblem")) "Emblem" else if (shown("Greeting")) "Greeting" else "Folder"
+            val gap = rule.onNodeWithTag(next).getUnclippedBoundsInRoot().top - top.bottom
+            assertTrue("$next is $gap below ${said.size} notes at $height dp", gap >= 17.dp)
         }
     }
 }

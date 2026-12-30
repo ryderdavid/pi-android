@@ -1396,9 +1396,7 @@ internal fun ChatBody(
         }
     }
     val visibleHeader = state.ext.header?.takeIf { app.pi.ui.extension.HIDE_KEY_HEADER !in hiddenWidgetSet }
-    val emptyTranscript = displayRows.none { row ->
-        row !is ChatRow.Single || row.item !is DateSeparator
-    }
+    val emptyTranscript = remember(displayRows, state.streaming) { chatNotStarted(displayRows, state.streaming) }
     // 滚动折叠输入框（openspec chat-composer-fold-and-margins D1/D2）：仅响应手指主动拖动，
     // 程序化触底跟随绝不误折叠；输入态、补全浮层或空会话自动保持展开。
     val foldThresholdPx = with(density) { 24.dp.toPx() }
@@ -1461,6 +1459,9 @@ internal fun ChatBody(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(top = topChromeHeightDp, bottom = dockHeightDp),
+                    notes = remember(displayRows) { displayRows.mapNotNull { (it as? ChatRow.Single)?.item as? app.pi.protocol.Notice } },
+                    noteGap = prefs.typographyProfile.blockSpacing,
+                    showTimestamps = prefs.showTimestamps,
                 )
             } else {
             val blockSpacing = prefs.typographyProfile.blockSpacing
