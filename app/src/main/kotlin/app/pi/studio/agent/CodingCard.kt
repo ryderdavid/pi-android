@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -108,10 +109,10 @@ private fun WaitingRow(row: CodingRow, open: List<String>, toggle: (String) -> U
             val text = row.text.ifBlank { if (row.status == "stopped") tr("它在完成之前停下了。打开它即可继续。", "It stopped before it was done. Open it to go on.") else "" }
             if (text.isNotBlank()) Text(text, style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
             if (row.command.isNotBlank()) Text(row.command, style = PiTheme.text.monoSmall, color = palette.muted)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
-                PiPrimaryButton(placeLabel(row.place), { onOpen(row, row.place) }, Modifier.heightIn(min = 48.dp).testTag("coding-open"), enabled = StudioPlaces.asking != row.id + "/" + row.place)
-                if (row.attempt.isNotBlank()) PiTextAction(tr("试什么", "What to try"), { toggle(trying) }, Modifier.heightIn(min = 48.dp).testTag("coding-try"))
-                PiTextAction(tr("详情", "Details"), { toggle(more) }, Modifier.heightIn(min = 48.dp).testTag("coding-more"))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline), verticalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding), itemVerticalAlignment = Alignment.CenterVertically) {
+                PiPrimaryButton(placeLabel(row.place), { onOpen(row, row.place) }, Modifier.roomForText().testTag("coding-open"), compact = true, enabled = StudioPlaces.asking != row.id + "/" + row.place)
+                if (row.attempt.isNotBlank()) PiTextAction(tr("试什么", "What to try"), { toggle(trying) }, Modifier.roomForText().testTag("coding-try"))
+                PiTextAction(tr("详情", "Details"), { toggle(more) }, Modifier.roomForText().testTag("coding-more"))
             }
             if (trying in open) Text(row.attempt, Modifier.padding(bottom = 6.dp).testTag("coding-attempt"), style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
             if (more in open) Details(row, onOpen, link = row.place != StudioPlaces.SESSION)
@@ -163,8 +164,12 @@ private fun Details(row: CodingRow, onOpen: (CodingRow, String) -> Unit, link: B
     part(tr("其他未完成", "Also open"), row.left)
     if (row.title != row.name) part(tr("任务", "Task"), row.title)
     part(tr("项目", "Project"), listOf(row.project, row.branch).filter { it.isNotBlank() }.joinToString(" · "))
-    if (link) PiSecondaryButton(placeLabel(StudioPlaces.SESSION), { onOpen(row, StudioPlaces.SESSION) }, Modifier.heightIn(min = 48.dp).testTag("coding-session"))
+    if (link) PiSecondaryButton(placeLabel(StudioPlaces.SESSION), { onOpen(row, StudioPlaces.SESSION) }, Modifier.roomForText().testTag("coding-session"), compact = true)
 }
+
+/** The shared buttons have a fixed height. Large text gets the room it needs; at normal size this changes nothing. */
+@Composable
+private fun Modifier.roomForText() = heightIn(min = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() } + PiSpacing.inline)
 
 private fun placeLabel(kind: String) = when (kind) {
     StudioPlaces.APPROVAL -> tr("查看并批准", "Review and approve")
