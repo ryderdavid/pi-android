@@ -3,6 +3,7 @@ package app.pi.studio.agent
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -28,12 +29,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.pi.studio.builds.BuildChat
+import app.pi.studio.builds.ReadyWork
+import app.pi.ui.screens.BuildTags
+import app.pi.ui.screens.BuildsCard
 import app.pi.ui.theme.PiTheme
+import app.pi.ui.theme.PiThemeStudio
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -70,20 +77,29 @@ class CodingCardTest {
         val image = rule.onNodeWithTag("page").captureToImage().asAndroidBitmap()
         File(dir, "$name-${if (instrumentation.targetContext.resources.configuration.screenWidthDp >= 600) "wide" else "narrow"}.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
+    /** Each is brought into view first: what is scrolled away has no touch area. */
     private fun targets() {
-        for (node in rule.onAllNodes(hasClickAction()).fetchSemanticsNodes()) assertTrue("${node.config} ${node.touchBoundsInRoot}", with(rule.density) { node.touchBoundsInRoot.height >= 47.5.dp.toPx() && node.touchBoundsInRoot.width >= 40.dp.toPx() })
+        val all = rule.onAllNodes(hasClickAction())
+        val last = all.fetchSemanticsNodes().lastIndex
+        for (i in 0..last) {
+            // The one after it too, so that the edge of the screen does not cut it.
+            all[minOf(i + 1, last)].performScrollTo()
+            val touch = all[i].fetchSemanticsNode().touchBoundsInRoot
+            assertTrue("$i $touch", with(rule.density) { touch.height >= 47.5.dp.toPx() && touch.width >= 40.dp.toPx() })
+        }
+        all.onFirst().performScrollTo()
     }
 
     @Test fun whatWaitsSaysSoAndLeadsThere() {
         rows = listOf(approval, attempt, drawings, working, done); show(); keep("light"); targets()
         rule.onNodeWithText("3 need you").assertIsDisplayed(); rule.onNodeWithText("Needs your OK").assertIsDisplayed(); rule.onNodeWithText("Done: Bookmarks").assertExists()
         rule.onNodeWithText("212 unit tests", substring = true).assertDoesNotExist(); rule.onNodeWithText("night-mode", substring = true).assertDoesNotExist(); rule.onNodeWithText("hold the page", substring = true).assertDoesNotExist()
-        rule.onNodeWithText("Review and approve").performClick(); rule.onNodeWithText("Open checklist").performClick(); rule.onNodeWithText("See the drawings").performClick()
+        rule.onNodeWithText("Review and approve").performScrollTo().performClick(); rule.onNodeWithText("Open checklist").performScrollTo().performClick(); rule.onNodeWithText("See the drawings").performScrollTo().performClick()
         assertEquals(listOf("cs-1/approval", "cs-3/checklist", "cs-4/drawings"), opened)
-        rule.onNodeWithText("What to try").performClick(); rule.onNodeWithText("hold the page", substring = true).assertExists()
-        rule.onNodeWithText("Night reading").performClick(); rule.onNodeWithText("212 unit tests", substring = true).assertExists(); rule.onNodeWithText("Reading for more than an hour").assertExists(); rule.onNodeWithText("The checklist of build 11").assertExists()
+        rule.onNodeWithText("What to try").performScrollTo().performClick(); rule.onNodeWithText("hold the page", substring = true).assertExists()
+        rule.onNodeWithText("Night reading").performScrollTo().performClick(); rule.onNodeWithText("212 unit tests", substring = true).assertExists(); rule.onNodeWithText("Reading for more than an hour").assertExists(); rule.onNodeWithText("The checklist of build 11").assertExists()
         keep("light-open"); targets()
-        rule.onAllNodesWithTag("coding-session").onFirst().performClick(); assertEquals("cs-1/session", opened.last())
+        rule.onAllNodesWithTag("coding-session").onFirst().performScrollTo().performClick(); assertEquals("cs-1/session", opened.last())
         // What was unfolded stays so while the card changes where it stands.
         rows = listOf(approval, attempt.copy(waits = false, status = "working", text = "", attempt = "", place = "session"), working, done); rule.waitForIdle()
         rule.onNodeWithText("1 needs you").assertIsDisplayed(); rule.onNodeWithText("Reading for more than an hour").assertExists()
@@ -97,12 +113,31 @@ class CodingCardTest {
         button.performTouchInput { click(Offset(centerX, -5.dp.toPx())) }; assertEquals(listOf("cs-3/checklist"), opened)
     }
 
+    /** Beside the card it has to match, in the theme and at the widths of the owner's phone. */
+    @Test fun itsButtonsAndFrameMatchTheBuildsCard() {
+        rows = listOf(attempt, approval, working, done)
+        val theme = PiThemeStudio.masterPresets.first { it.id == "solarized" }
+        val work = ReadyWork("w", "reader", "Night reading", 0, BuildChat("c", "/s/2026_c.jsonl", "repo:reader"))
+        rule.setContent { PiTheme(dark = true, palette = PiThemeStudio.synthesize(theme.darkCanvas, theme.accentHue, theme.monochrome, theme.mood)) {
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).testTag("page").padding(vertical = 14.dp)) {
+                BuildsCard(emptyList(), emptySet(), false, {}, { _, _ -> }, {}, listOf(work), setOf("w"))
+                CodingCard(rows, Modifier.padding(14.dp)) { _, _ -> }
+            }
+        } }
+        keep("beside-builds")
+        fun height(tag: String) = rule.onAllNodesWithTag(tag).onFirst().fetchSemanticsNode().size.height
+        assertEquals(height(BuildTags.SEND), height("coding-open"))
+        // The corner of the frame: its radius, its line, its ground, and no shadow or shading.
+        fun corner(tag: String) = rule.onNodeWithTag(tag).captureToImage().asAndroidBitmap().let { b -> List(30 * 30) { b.getPixel(it % 30, it / 30) } }
+        assertEquals(corner(BuildTags.CARD), corner("coding-card"))
+    }
+
     @Test fun withNothingWaitingItIsALine() {
         rows = listOf(working, working.copy(id = "cs-9", name = "Voice"), done); show(); keep("quiet"); targets()
         rule.onNodeWithText("2 working").assertIsDisplayed(); rule.onNodeWithText("Voice").assertDoesNotExist()
-        rule.onNodeWithTag("coding-head").performClick(); rule.onNodeWithText("Voice").assertIsDisplayed(); keep("quiet-open"); targets()
-        rule.onNodeWithTag("coding-done").performClick(); rule.onNodeWithText("Bookmarks").performClick(); rule.onNodeWithText("12 passed").assertIsDisplayed(); rule.onNodeWithText("They keep their order now.").assertIsDisplayed()
-        rule.onNodeWithText("Open session").performClick(); assertEquals("cs-8/session", opened.last())
+        rule.onNodeWithTag("coding-head").performScrollTo().performClick(); rule.onNodeWithText("Voice").assertIsDisplayed(); keep("quiet-open"); targets()
+        rule.onNodeWithTag("coding-done").performScrollTo().performClick(); rule.onNodeWithText("Bookmarks").performScrollTo().performClick(); rule.onNodeWithText("12 passed").assertIsDisplayed(); rule.onNodeWithText("They keep their order now.").assertIsDisplayed()
+        rule.onNodeWithText("Open session").performScrollTo().performClick(); assertEquals("cs-8/session", opened.last())
         rule.onNodeWithText("Voice").performTouchInput { longClick() }; assertEquals("cs-9/actions", opened.last())
     }
 
@@ -111,6 +146,6 @@ class CodingCardTest {
         rule.onNodeWithText("Needs your answer").assertExists(); rule.onNodeWithText("git push --force origin HEAD:main").assertExists(); rule.onNodeWithText("It stopped before", substring = true).assertExists(); rule.onNodeWithText("Needs you").assertExists()
     }
 
-    @Test fun dark() { rows = listOf(approval, attempt, drawings, stuck, working, done); show(dark = true); rule.onNodeWithText("Night reading").performClick(); keep("dark") }
+    @Test fun dark() { rows = listOf(approval, attempt, drawings, stuck, working, done); show(dark = true); rule.onNodeWithText("Night reading").performScrollTo().performClick(); keep("dark") }
     @Test fun large() { rows = listOf(approval, attempt, working, done); show(scale = 2f); keep("large"); targets() }
 }

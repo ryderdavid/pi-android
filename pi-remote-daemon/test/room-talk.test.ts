@@ -90,3 +90,29 @@ test('an app that does not know of it talks with the assistant alone, as before'
   const s=await lab(t,false); s.his.push(s.hand(),{text:'Asked.'}); s.theirs.push({text:'In January.'}); await s.says('Roses?'); let v=await s.shown('In January.')
   assert.equal(v.room,undefined); s.his.push({text:'I am still here.'}); await s.says('How far?'); v=await s.shown('I am still here.'); assert.deepEqual(s.texts(v).slice(-2),['> How far?','I am still here.'])
 })
+
+// ---- steps that bind the owner (openspec crew-acts)
+const ORDER={tool:{name:'ask_to_do',args:{kind:'buy',shop:'https://shop.example/roses',item:'Red rose, bare root',most:24.5,currency:'USD'}}}
+const decide=(s:any,m:any,answer:string)=>s.post('answer',{messageId:m.id,runId:m.blocks[0].runId,effectId:m.blocks[0].effectId,answer})
+const asked=(s:any)=>until(async()=>{ const x:any=await s.view(); return x.waiting[0]?.blocks[0].kind==='approval'&&x },'asked')
+test('order it: he approves in the thread, the assistant does it unseen, and the same one tells him how it ended',async t=>{
+  const s=await lab(t); await s.post('room',{to:'maple'}); s.theirs.push(ORDER,{text:'It is on its way.'},{text:'Ordered. It comes on Friday.'})
+  let id=''; s.his.push({get tool(){ id=/step (ca-[0-9a-f]+)/.exec(s.l.requests.at(-1).messages.map(wordsOf).join('\n'))![1]; return {name:'crew',args:{action:'did',id,outcome:'done',text:'Order 4711, arrives Friday.'}} }},{text:'secret chatter'})
+  await s.says('Good, order that rose.'); let v=await asked(s); const m=v.waiting[0]
+  assert.match(m.id,/^cr-/); assert.equal(m.who,'maple'); assert.equal(v.mood,'needs_you'); assert.equal(v.crew.threads[0].state,'needs_owner'); assert.match(m.blocks[0].folded.parts[0].text,/Red rose, bare root[\s\S]*shop\.example\/roses[\s\S]*\$24\.50/); assert.equal(m.blocks[0].folded.note,undefined)
+  const before=s.l.requests.length; assert.ok(!s.l.requests.some((r:any)=>/step ca-/.test(r.messages.map(wordsOf).join('\n'))),'nothing is passed on before his yes')
+  await decide(s,m,'allow'); v=await s.shown('It comes on Friday.')
+  assert.equal(v.room.who,'maple'); assert.ok(s.l.requests.length>before); assert.ok(!s.texts(v).some((x:string)=>/secret chatter|\[step|4711/.test(x)),s.texts(v).join('|'))
+  assert.deepEqual(s.texts(v).slice(-4),['> Good, order that rose.','? Order this? approved','It is on its way.','Ordered. It comes on Friday.'])
+  const told=s.l.requests.filter((r:any)=>/You are Maple/.test(wordsOf(r.messages[0]))).at(-1).messages.map(wordsOf).join('\n'); assert.match(told,/It is done\.[\s\S]*Order 4711/)
+  await delay(1500); assert.equal(s.l.requests.filter((r:any)=>/\[step ca-/.test(wordsOf(r.messages.at(-1)))&&!/You are Maple/.test(wordsOf(r.messages[0]))).length,1,'once')
+})
+test('a no ends it, and a specialist has nothing with which it could do it itself',async t=>{
+  const s=await lab(t); await s.post('room',{to:'maple'}); s.theirs.push(ORDER,{text:'Then not.'}); await s.says('Order that rose?'); const v=await asked(s); await decide(s,v.waiting[0],'deny'); await s.shown('Then not.')
+  await delay(500); assert.ok(!s.l.requests.some((r:any)=>/\[step ca-/.test(r.messages.map(wordsOf).join('\n')))); assert.match(s.l.requests.at(-1).messages.map(wordsOf).join('\n'),/He said no\. Nothing was done/)
+  const tools=s.l.requests.at(-1).tools.map((x:any)=>x.function.name); assert.ok(tools.includes('ask_to_do')); for(const no of ['wallet_pay','wallet_request','outbox','connection','fill_login','browser_navigate','crew'])assert.ok(!tools.includes(no),no)
+})
+test('Stop while he is asked: nothing is done',async t=>{
+  const s=await lab(t); await s.post('room',{to:'maple'}); s.theirs.push(ORDER); await s.says('Order it'); await asked(s); await s.post('stop'); await until(async()=>!(await s.view()).waiting.length,'gone'); await delay(800)
+  assert.ok(!s.l.requests.some((r:any)=>/\[step ca-/.test(r.messages.map(wordsOf).join('\n'))))
+})
