@@ -6,12 +6,13 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { contentText, save, type AssistantSettings } from './assistant.ts'
 import { BRIEF, CREW, TOOLS, prepareMember, printOf, trialDir, readRoster, readTeam, type Member } from './crew-roster.ts'
+import { Acts } from './crew-acts.ts'
 import { CrewView } from './crew-view.ts'
 import { AGENT_COMPONENTS } from './a2ui-catalog.ts'
 import { judgeReply } from './attention.ts'
 import { alike, Refused } from './coding-sessions.ts'
 import { locked } from './library-state.ts'
-import { RakazoError } from './rakazo.ts'
+import { RakazoError, type AgentBlock } from './rakazo.ts'
 import type { AgentView } from './agent-link.ts'
 import type { Session } from './session.ts'
 
@@ -89,6 +90,8 @@ export type CrewHost={
   waits?(record:CrewRecord):boolean
   /** What stands in a side conversation has changed. */
   heard?(id:string):void
+  /** Gives the assistant a step that the owner approved, with a turn that nobody sees (openspec crew-acts D3). False when he cannot take it now. */
+  carry?(message:string,owner:string,step:object):Promise<boolean>
   /** It needs the owner, who may not be looking. */
   needs(record:CrewRecord,member:Member|undefined,text:string):void
   /** What the phone's rows show has changed. */
@@ -111,7 +114,24 @@ export class Crew {
   private swept=0
   private closed=false
   private memo:{at:number,members:Member[]}|undefined
-  constructor(own:AssistantSettings,host:CrewHost,times:Partial<CrewTimes>={}){ this.own=own; this.host=host; this.times={...CREW_TIMES,...times} }
+  constructor(own:AssistantSettings,host:CrewHost,times:Partial<CrewTimes>={}){ this.own=own; this.host=host; this.times={...CREW_TIMES,...times}
+    this.acts=new Acts(own.agentDir,{holds:()=>host.holds(),carry:async(a,message,owner)=>await host.carry?.(message,owner,{id:a.id,...a.wish})??false,ask:(id,block,signal)=>this.askHim(id,block,signal),tell:(a,message)=>this.tellOutcome(a.thread,message)}) }
+  readonly acts:Acts
+  private async askHim(id:string,block:Extract<AgentBlock,{kind:'approval'}>,signal:AbortSignal){
+    const r=this.find(id)
+    this.change(id,()=>({state:'needs_owner',changed:Date.now()}))
+    this.host.needs(r,this.member(r.who),`${block.title} ${block.folded?.summary??''}`.trim())
+    const answer=await this.viewOf(id).ask(block,signal)
+    this.change(id,now=>now.state==='needs_owner'?{state:'running',changed:Date.now()}:null)
+    return answer
+  }
+  /** How a step ended, for the specialist who asked for it. It comes back to the owner like a result. */
+  private async tellOutcome(id:string,message:string){
+    const r=this.find(id)
+    if(await this.away(r))throw later()
+    this.change(id,now=>({state:'running',changed:Date.now(),due:true,news:false,report:'',...(now.state==='running'?{}:{resumed:false})}))
+    await this.hand(id,message,[]).catch(e=>{ this.failed(id,(e as Error).message) })
+  }
 
   members():Member[]{ const now=Date.now(); if(!this.memo||now-this.memo.at>5000)this.memo={at:now,members:readRoster(this.own)}; return this.memo.members }
   /** The owner changed the team. */
@@ -147,17 +167,20 @@ export class Crew {
   }
 
   // ---- what the assistant asks for
-  async call(name:string,args:unknown):Promise<object>{
-    try {
+  call(name:string,args:unknown):Promise<object>{ return this.guarded(()=>this.does(name,args)) }
+  private async does(name:string,args:unknown):Promise<object>{
       switch(name){
         case 'crew.start': return await this.start(startArgs.parse(args))
         case 'crew.reply': { const {id,text:t}=z.object({id:idArg,text:text(8000)}).strict().parse(args); return await this.reply(id,t) }
         case 'crew.status': return this.status(z.object({id:idArg.optional()}).strict().parse(args).id)
         case 'crew.stop': { const {id}=z.object({id:idArg}).strict().parse(args); this.find(id); await this.stop(id,false); return {text:`Stopped ${id}.`} }
+        case 'crew.did': return await this.acts.ended(args)
         case 'crew.open': return {open:this.records().filter(r=>r.state==='running'||r.state==='needs_owner'||(r.state==='finished'&&Date.now()-r.changed<3*3600_000)).slice(-8).map(r=>({id:r.id,who:this.member(r.who)?.name??r.who,title:r.title}))}
       }
       return {error:'The Mac does not know this.'}
-    } catch(e){
+  }
+  private async guarded(work:()=>Promise<object>):Promise<object>{
+    try { return await work() } catch(e){
       if(e instanceof Refused)return {error:e.message}
       if(e instanceof z.ZodError)return {error:e.issues.slice(0,4).map(i=>`${i.path.join('.')||'input'}: ${i.message}`).join('; ')}
       if(e instanceof RakazoError)return {error:e.status?e.message:'It is moving to a newer daemon. Try again in a minute.'}
@@ -283,7 +306,7 @@ export class Crew {
     const session=this.host.create(CREW+id,agentDir,desk,()=>this.ended(id,session))
     this.prints.set(session,print)
     session.onAttention={changed:()=>this.asks(id,session),started:()=>this.began(id),finished:kind=>this.settled(id,session,kind),held:()=>{}}
-    session.onStudio=async(name,args)=>name==='crew.report'?this.reported(id,args):{error:'Not available here.'}
+    session.onStudio=async(name,args,signal)=>name==='crew.report'?this.reported(id,args):name==='crew.act'?this.guarded(()=>this.acts.ask(id,this.member(this.get(id)?.who??'')?.name??'',args,signal)):{error:'Not available here.'}
     this.sessions.set(id,session)
     try {
       const file=r.file&&existsSync(r.file)?r.file:undefined
@@ -352,7 +375,7 @@ export class Crew {
     const asking=session.attention.asking, r=this.get(id)
     if(!r)return
     if(asking&&r.state==='running'){ this.change(id,()=>({state:'needs_owner',changed:Date.now()})); this.host.needs(r,this.member(r.who),asking.title) }
-    else if(!asking&&r.state==='needs_owner'&&session.running)this.change(id,()=>({state:'running',changed:Date.now()}))
+    else if(!asking&&r.state==='needs_owner'&&session.running&&!this.viewOf(id).asking)this.change(id,()=>({state:'running',changed:Date.now()}))
     else this.views.get(id)?.publish()
   }
   private settled(id:string,session:Session,kind:'answer'|'failed'|'done'){
@@ -403,6 +426,7 @@ export class Crew {
   /** Brings back what is new. Called by the daemon that has the assistant, every few seconds and when something ends. */
   async tell(){
     this.beat()
+    if(!this.closed)void this.acts.tick()
     if(this.posting||this.closed||!this.host.holds())return
     this.posting=true
     try {

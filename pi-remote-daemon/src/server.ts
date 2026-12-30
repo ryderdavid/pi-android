@@ -46,7 +46,7 @@ import { ASSISTANT, ownerMessages, readAssistant, Resident } from './assistant.t
 import { Crew } from './crew.ts'
 import { Room } from './room.ts'
 import { RoomTalk } from './room-talk.ts'
-import { CREW, LENT, REPORT, SETTLED } from './crew-roster.ts'
+import { ACT, CREW, LENT, REPORT, SETTLED } from './crew-roster.ts'
 import { Team, told, touched } from './crew-team.ts'
 import { AssistantScreen, isScreenPath, registerScreen } from './assistant-screen.ts'
 
@@ -657,6 +657,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
         return true
       },
       waits:r=>talk.waits(r),
+      carry:(message,owner,step)=>assistantLink.note(ACT,message,{owner:[owner],step},true),
       heard:id=>{ if(talk.room.holder?.thread===id||talk.room.state().spans.some(s=>s.thread===id))assistantLink?.publish() },
       needs:(r,member,text)=>{
         record(()=>putAttention(config.agentDir,{id:chatId(resident!.session?.sessionFile)??ASSISTANT,kind:'answer',at:Date.now(),name:null,text:clip(`${member?.name??r.who}: ${text}`),workspaceId:ASSISTANT,sessionFile:resident!.session?.sessionFile??''}))
