@@ -31,6 +31,10 @@ Nothing new is drawn in a screen file.
 
 **D10. The guard.** `PiEdgeScrim` and `PiDockScrim` outside shared parts fail always, not by count, except where a reason is written beside them. `border(..., CircleShape)` and drawn circles are a new rule, `ring`.
 
+**D11. Mocks work.** A board is approved only for what it can show. It scrolls, reacts to taps and typing, and draws fades, shadows and movement with the values of the shared parts it stands for. The still board `take-over` had no scrolling and no fade, so the fade in the app was invented. Its next revision has both, and is signed off before the app is changed.
+
+**D12. Extended, not redrawn.** A board begins with the screen as it is in the app and names what is new. The rest is not up for invention, in the mock or in the build.
+
 ## Risks
 
 - The mock is a web page and the app is not: text widths differ by the typeface. Boxes of text are compared by their beginning and line, not by width.

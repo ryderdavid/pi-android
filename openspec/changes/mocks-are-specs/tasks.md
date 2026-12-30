@@ -6,6 +6,7 @@
 
 ## 2. The assistant's chat matches the mock
 
+- [ ] 2.0 `take-over` as a mock that works, extended from the app's screen, signed off by the owner (D11, D12)
 - [ ] 2.1 The ring belongs to the figure (D7)
 - [ ] 2.2 The top is `PiFloatingPage` (D8)
 - [ ] 2.3 The line stands above the answer, once (D9)
