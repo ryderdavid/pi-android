@@ -12,4 +12,4 @@
 ## 3. On the Mac
 - [x] 3.1 `tools/card-drawer.sh`: AVD, emulator, install, open (D5). Verify from nothing and with the emulator already running.
 - [x] 3.2 With a throwaway daemon and the emulator: a card in three states arrives as six pictures in under 30 s.
-- [ ] 3.3 The launchd job, after the owner's yes.
+- [x] 3.3 The launchd job `com.pi.card-drawer`, started through Studio Launcher (the owner's yes, 2026-12-30); stopping the emulator once showed that the job brings it back.
