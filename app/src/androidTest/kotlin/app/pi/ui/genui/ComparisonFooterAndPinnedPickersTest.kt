@@ -116,7 +116,7 @@ class ComparisonFooterAndPinnedPickersTest {
         val search = rule.onNode(hasSetTextAction())
         assertTrue("The tiles stand above search", tiles()[0].getUnclippedBoundsInRoot().bottom <= search.getUnclippedBoundsInRoot().top)
 
-        // The tiles fold away while searching; the field keeps the keyboard, also when nothing matches.
+        // Search covers the tiles; the field keeps the keyboard, also when nothing matches.
         search.performClick()
         search.performTextInput("zzz")
         rule.waitForIdle()
@@ -124,6 +124,9 @@ class ComparisonFooterAndPinnedPickersTest {
         rule.onNode(hasSetTextAction()).assertIsFocused()
         rule.onNode(hasSetTextAction()).performTextClearance()
         rule.waitForIdle()
+        tiles().assertCountEquals(0)
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        rule.waitUntil(5_000) { tiles().fetchSemanticsNodes().size == 1 }
         tiles().assertCountEquals(1)[0].assertIsDisplayed()
 
         tiles()[0].performTouchInput { longClick() }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -105,232 +106,229 @@ fun ModelPickerSheet(
         }
         matched.sortedBy { it.rank }
     }
-    val pinnedModels = remember(pinnedKeys, shown, query) {
-        if (query.isNotEmpty()) emptyList()
-        else resolvePinnedModels(pinnedKeys, shown) { modelPinKey(it.provider, it.id) }
-    }
-    // Full height: the sheet must not jump while the tiles fold away and results change.
-    val list = rememberLazyListState()
-    PiSheet(onDismiss = onDismiss, fullHeight = true) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(horizontal = PiSpacing.pageHorizontal),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    tr("选择模型", "Select Model"),
-                    modifier = Modifier.weight(1f),
-                    style = PiType.title,
-                    color = palette.text,
-                )
-                Box(
+    val everything = remember(models) { models.sortedBy { it.rank } }
+    val pinnedModels = remember(pinnedKeys, everything) { resolvePinnedModels(pinnedKeys, everything) { modelPinKey(it.provider, it.id) } }
+    // The same rows in the list and in what search finds.
+    fun LazyListScope.modelRows(shown: List<PiResponses.ModelInfo>, inSearch: Boolean) {
+        val searched = inSearch && query.isNotEmpty()
+        if (shown.isEmpty()) {
+            item(key = "none", contentType = "none") {
+                Column(
                     modifier = Modifier
-                        .size(32.dp)
-                        .piInteractiveSurface(
-                            depth = PiDepth.Flat,
-                            shape = RoundedCornerShape(8.dp),
-                            containerColor = PiSheetChromeMetrics.sheetControlBg,
+                        .fillMaxWidth()
+                        .piSurface(
+                            depth = PiDepth.Card,
+                            shape = RoundedCornerShape(12.dp),
+                            containerColor = PiSheetChromeMetrics.sheetCardBg,
                             borderColor = palette.borderMuted.copy(alpha = 0.55f),
-                            enabled = !busy,
-                            role = Role.Button,
-                            onClickLabel = tr("刷新模型目录", "Refresh models"),
-                            pressedScale = PiMotion.pressScaleStrong,
-                            haptic = PiHaptic.Tick,
-                            onClick = onRefresh,
-                        
-                        ),
-                    contentAlignment = Alignment.Center,
+                        )
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (busy) {
-                        PiSpinner(
-                            size = 15.dp,
-                            strokeWidth = 1.6.dp,
-                            color = palette.accent,
-                        )
-                    } else {
-                        PiIcon(
-                            icon = PiIcons.Refresh,
-                            size = PiIconSize.Control,
-                            tint = palette.muted,
-                            contentDescription = tr("刷新模型目录", "Refresh models"),
-                        )
-                    }
-                }
-                PersistTogglePill(
-                    persistAsDefault = persistAsDefault,
-                    onToggle = { persistAsDefault = !persistAsDefault },
-                )
-            }
-
-            // One list: the tiles scroll away, search stays, and it keeps the keyboard when nothing matches.
-            PiListWithSearch(
-                state = list,
-                query = filter,
-                onQuery = { filter = it },
-                placeholder = tr("按供应商或模型名筛选…", "Filter by provider or model…"),
-                gap = PiSpacing.gutter,
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                hasAbove = pinnedModels.isNotEmpty(),
-                above = {
-                    if (pinnedModels.isNotEmpty()) {
-                        item(key = "pinned", contentType = "pinned") {
-                            PinnedModelTiles(
-                                models = pinnedModels,
-                                nameOf = { shortNames[it] ?: it.name },
-                                inUse = { it.id == current?.id && it.provider == current.provider },
-                                onPick = { onPick(it, persistAsDefault) },
-                                onUnpin = { PinnedModelsStore.unpin(context, it.provider, it.id) },
+                    Text(
+                        if (busy) {
+                            tr("正在读取模型列表…", "Loading models…")
+                        } else if (searched) {
+                            tr("没有匹配「$filter」的可用模型。", "No models matching \"$filter\".")
+                        } else {
+                            tr(
+                                "还没有可用模型。先登录订阅账号或配置 API Key，连接后立即生效，无需重启引擎。",
+                                "No available models yet. Sign in to a subscription or configure an API key — changes take effect immediately.",
                             )
-                        }
-                    }
-                },
-            ) {
-                if (shown.isEmpty()) {
-                    item(key = "none", contentType = "none") {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .piSurface(
-                                    depth = PiDepth.Card,
-                                    shape = RoundedCornerShape(12.dp),
-                                    containerColor = PiSheetChromeMetrics.sheetCardBg,
-                                    borderColor = palette.borderMuted.copy(alpha = 0.55f),
-                                )
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                if (busy) {
-                                    tr("正在读取模型列表…", "Loading models…")
-                                } else if (query.isNotEmpty()) {
-                                    tr("没有匹配「$filter」的可用模型。", "No models matching \"$filter\".")
-                                } else {
-                                    tr(
-                                        "还没有可用模型。先登录订阅账号或配置 API Key，连接后立即生效，无需重启引擎。",
-                                        "No available models yet. Sign in to a subscription or configure an API key — changes take effect immediately.",
-                                    )
-                                },
-                                style = PiTheme.text.prose,
-                                color = palette.muted,
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (onManageProviders != null) {
-                                    SheetActionPill(
-                                        text = tr("连接供应商与订阅", "Connect Providers"),
-                                        primary = true,
-                                        onClick = {
-                                            onDismiss()
-                                            onManageProviders()
-                                        },
-                                    )
-                                }
-                                SheetActionPill(text = tr("刷新列表", "Refresh"), primary = false, onClick = onRefresh)
-                            }
-                        }
-                    }
-                } else {
-                    val groups = shown.groupBy { it.provider.orEmpty() }
-                    groups.forEach { (provider, inGroup) ->
-                        if (groups.size > 1 || pinnedModels.isNotEmpty()) {
-                            item(key = "hdr:$provider", contentType = "provider_hdr") {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 6.dp, bottom = 2.dp, start = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        provider.ifEmpty { tr("其他", "Other") },
-                                        style = PiTheme.text.meta.copy(fontWeight = FontWeight.SemiBold),
-                                        color = palette.muted,
-                                    )
-                                    Text(
-                                        "${inGroup.size}",
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(PiSheetChromeMetrics.sheetControlBg)
-                                            .border(0.5.dp, palette.borderMuted.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
-                                            .padding(horizontal = 6.dp, vertical = 1.dp),
-                                        style = PiTheme.text.monoSmall,
-                                        color = palette.dim,
-                                    )
-                                }
-                            }
-                        }
-                        items(inGroup.size, key = { idx -> "$provider:$idx:${inGroup[idx].id}" }, contentType = { "model_row" }) { idx ->
-                            val model = inGroup[idx]
-                            val pinKey = modelPinKey(model.provider, model.id)
-                            ModelRow(
-                                model = model,
-                                name = shortNames[model] ?: model.name,
-                                selected = model.id == current?.id && model.provider == current.provider,
-                                pinned = pinKey in pinnedSet,
-                                onTogglePin = { PinnedModelsStore.toggle(context, model.provider, model.id) },
-                                onClick = { onPick(model, persistAsDefault) },
-                            )
-                        }
-                    }
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    if (persistAsDefault) {
-                        tr("选中后同步设为新会话默认模型", "Will also be saved as the default for new sessions")
-                    } else {
-                        tr("仅切换当前会话；点右上角可设为默认", "Current session only; tap top-right to save as default")
-                    },
-                    style = PiTheme.text.meta,
-                    color = palette.muted,
-                )
-                if (shown.isNotEmpty() && (onManageProviders != null || onManageScopedModels != null)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (onManageScopedModels != null) {
-                            SheetActionPill(
-                                text = if (scopedModelCount > 0) {
-                                    tr("轮换范围 ($scopedModelCount)", "Scoped ($scopedModelCount)")
-                                } else {
-                                    tr("轮换范围", "Scoped Models")
-                                },
-                                primary = false,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    onDismiss()
-                                    onManageScopedModels()
-                                },
-                            )
-                        }
+                        },
+                        style = PiTheme.text.prose,
+                        color = palette.muted,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (onManageProviders != null) {
                             SheetActionPill(
-                                text = tr("管理供应商", "Providers"),
-                                primary = false,
-                                modifier = Modifier.weight(1f),
+                                text = tr("连接供应商与订阅", "Connect Providers"),
+                                primary = true,
                                 onClick = {
                                     onDismiss()
                                     onManageProviders()
                                 },
                             )
                         }
+                        SheetActionPill(text = tr("刷新列表", "Refresh"), primary = false, onClick = onRefresh)
                     }
                 }
             }
+            return
         }
+        val groups = shown.groupBy { it.provider.orEmpty() }
+        groups.forEach { (provider, inGroup) ->
+            if (groups.size > 1 || pinnedModels.isNotEmpty() || inSearch) {
+                item(key = "hdr:$provider", contentType = "provider_hdr") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp, bottom = 2.dp, start = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            provider.ifEmpty { tr("其他", "Other") },
+                            style = PiTheme.text.meta.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.muted,
+                        )
+                        Text(
+                            "${inGroup.size}",
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(PiSheetChromeMetrics.sheetControlBg)
+                                .border(0.5.dp, palette.borderMuted.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                            style = PiTheme.text.monoSmall,
+                            color = palette.dim,
+                        )
+                    }
+                }
+            }
+            items(inGroup.size, key = { idx -> "$provider:$idx:${inGroup[idx].id}" }, contentType = { "model_row" }) { idx ->
+                val model = inGroup[idx]
+                val pinKey = modelPinKey(model.provider, model.id)
+                ModelRow(
+                    model = model,
+                    name = shortNames[model] ?: model.name,
+                    selected = model.id == current?.id && model.provider == current.provider,
+                    pinned = pinKey in pinnedSet,
+                    onTogglePin = { PinnedModelsStore.toggle(context, model.provider, model.id) },
+                    onClick = { onPick(model, persistAsDefault) },
+                )
+            }
+        }
+    }
+    // Full height: the sheet must not jump while results change.
+    val list = rememberLazyListState()
+    PiSheet(onDismiss = onDismiss, fullHeight = true) {
+        PiListWithSearch(
+            state = list,
+            query = filter,
+            onQuery = { filter = it },
+            placeholder = tr("按供应商或模型名筛选…", "Filter by provider or model…"),
+            gap = PiSpacing.gutter,
+            margin = PiSpacing.pageHorizontal,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            hasAbove = pinnedModels.isNotEmpty(),
+            header = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        tr("选择模型", "Select Model"),
+                        modifier = Modifier.weight(1f),
+                        style = PiType.title,
+                        color = palette.text,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .piInteractiveSurface(
+                                depth = PiDepth.Flat,
+                                shape = RoundedCornerShape(8.dp),
+                                containerColor = PiSheetChromeMetrics.sheetControlBg,
+                                borderColor = palette.borderMuted.copy(alpha = 0.55f),
+                                enabled = !busy,
+                                role = Role.Button,
+                                onClickLabel = tr("刷新模型目录", "Refresh models"),
+                                pressedScale = PiMotion.pressScaleStrong,
+                                haptic = PiHaptic.Tick,
+                                onClick = onRefresh,
+            
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (busy) {
+                            PiSpinner(
+                                size = 15.dp,
+                                strokeWidth = 1.6.dp,
+                                color = palette.accent,
+                            )
+                        } else {
+                            PiIcon(
+                                icon = PiIcons.Refresh,
+                                size = PiIconSize.Control,
+                                tint = palette.muted,
+                                contentDescription = tr("刷新模型目录", "Refresh models"),
+                            )
+                        }
+                    }
+                    PersistTogglePill(
+                        persistAsDefault = persistAsDefault,
+                        onToggle = { persistAsDefault = !persistAsDefault },
+                    )
+                }
+            },
+            footer = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        if (persistAsDefault) {
+                            tr("选中后同步设为新会话默认模型", "Will also be saved as the default for new sessions")
+                        } else {
+                            tr("仅切换当前会话；点右上角可设为默认", "Current session only; tap top-right to save as default")
+                        },
+                        style = PiTheme.text.meta,
+                        color = palette.muted,
+                    )
+                    if (models.isNotEmpty() && (onManageProviders != null || onManageScopedModels != null)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (onManageScopedModels != null) {
+                                SheetActionPill(
+                                    text = if (scopedModelCount > 0) {
+                                        tr("轮换范围 ($scopedModelCount)", "Scoped ($scopedModelCount)")
+                                    } else {
+                                        tr("轮换范围", "Scoped Models")
+                                    },
+                                    primary = false,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        onDismiss()
+                                        onManageScopedModels()
+                                    },
+                                )
+                            }
+                            if (onManageProviders != null) {
+                                SheetActionPill(
+                                    text = tr("管理供应商", "Providers"),
+                                    primary = false,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        onDismiss()
+                                        onManageProviders()
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            above = {
+                if (pinnedModels.isNotEmpty()) {
+                    item(key = "pinned", contentType = "pinned") {
+                        PinnedModelTiles(
+                            models = pinnedModels,
+                            nameOf = { shortNames[it] ?: it.name },
+                            inUse = { it.id == current?.id && it.provider == current.provider },
+                            onPick = { onPick(it, persistAsDefault) },
+                            onUnpin = { PinnedModelsStore.unpin(context, it.provider, it.id) },
+                        )
+                    }
+                }
+            },
+            below = { modelRows(everything, inSearch = false) },
+            found = { modelRows(shown, inSearch = true) },
+        )
     }
 }
 
