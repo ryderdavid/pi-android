@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -45,9 +46,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -119,7 +118,7 @@ private const val DONE_MS = 60_000L
 @Composable
 internal fun AgentTop(
     plate: AgentPlate, name: String, pose: AgentPose, small: Boolean, crew: AgentCrew = AgentStore.crew, /** Who has the word, or null if nobody else can have it. */ room: AgentRoom? = AgentStore.room,
-    onHim: (() -> Unit)?, onOpen: (String) -> Unit, onTeam: (() -> Unit)?,
+    onHim: (() -> Unit)?, onOpen: (String) -> Unit, onTeam: (() -> Unit)?, /** Gives a conversation or somebody the word; empty is the assistant. */ onTurn: (String) -> Unit = AgentStore::turnTo,
 ) = Box {
     val density = LocalDensity.current
     val trouble = plate.tone == AgentPlate.Tone.Trouble
@@ -148,26 +147,24 @@ internal fun AgentTop(
                 else StandingOnPlate(own, stands, trouble && who.isEmpty(), him, who = who.ifEmpty { null })
             }
         }
-        if (onTeam != null) TeamIcon(crew, name, with, room != null, onOpen, onTeam)
+        if (onTeam != null) TeamIcon(crew, name, with, room != null, onOpen, onTeam, onTurn)
     }
 }
 
 /** Everybody who does not stand at the top. Whoever has something for the owner comes out and stands beside it. */
 @Composable
-private fun BoxScope.TeamIcon(crew: AgentCrew, captain: String, with: String, /** A tap can give somebody the word. */ talks: Boolean, onOpen: (String) -> Unit, onTeam: () -> Unit) {
-    val palette = PiTheme.palette
+private fun BoxScope.TeamIcon(crew: AgentCrew, captain: String, with: String, /** A tap can give somebody the word. */ talks: Boolean, onOpen: (String) -> Unit, onTeam: () -> Unit, onTurn: (String) -> Unit) {
     val news = remember(crew, with) { TeamIconRules.news(crew, with, System.currentTimeMillis()) }
     val busy = TeamIconRules.busy(crew, with)
     var open by rememberSaveable { mutableStateOf(false) }
-    val take: (CrewNews) -> Unit = { if (talks) AgentStore.turnTo(it.thread) else onOpen(it.thread) }
+    val take: (CrewNews) -> Unit = { if (talks) onTurn(it.thread) else onOpen(it.thread) }
     fun nameOf(who: String) = if (who.isEmpty()) captain else crew.member(who)?.name.orEmpty()
     fun says(n: CrewNews) = if (n.asks) tr("需要你", "needs you") else tr("有了答案", "has an answer")
 
     if (news.isNotEmpty()) Row(
         Modifier.align(Alignment.TopEnd).padding(end = 50.dp).height(PiSpacing.tapTarget).widthIn(min = PiSpacing.tapTarget).zIndex(1f)
             .piClickable(role = Role.Button, haptic = PiHaptic.Click, indication = null, pressedScale = PiMotion.pressScale) { news.singleOrNull()?.let(take) ?: run { open = true } }
-            .clearAndSetSemantics { role = Role.Button; contentDescription = news.joinToString { nameOf(it.who) + " " + says(it) }; onClick { news.singleOrNull()?.let(take) ?: run { open = true }; true } }
-            .testTag("crew-news"),
+            .testTag("crew-news").semantics { role = Role.Button; contentDescription = news.joinToString { nameOf(it.who) + " " + says(it) } },
         horizontalArrangement = Arrangement.spacedBy(-TeamIconRules.overlap(news.size), Alignment.End), verticalAlignment = Alignment.CenterVertically,
     ) { news.forEachIndexed { i, n -> key(n.who) { Popped(n, Modifier.zIndex((news.size - i).toFloat())) } } }
 
@@ -178,7 +175,7 @@ private fun BoxScope.TeamIcon(crew: AgentCrew, captain: String, with: String, /*
             val n = news.firstOrNull { it.who == who }; val at = busy.firstOrNull { it.who == who }
             val words = n?.let(::says) ?: at?.let { crewWords(it.state, it.activity).replaceFirstChar(Char::lowercase) }
             PiMenuItem(nameOf(who) + if (words == null) "" else " · $words", selected = who == with, tag = "team-menu:" + who.ifEmpty { "assistant" },
-                figure = { Figure(who.ifEmpty { null }, "finished", moves = false, tall = MENU_FIGURE) }) { open = false; if (who != with) n?.let(take) ?: AgentStore.turnTo(who) }
+                figure = { Figure(who.ifEmpty { null }, "finished", moves = false, tall = MENU_FIGURE) }) { open = false; if (who != with) n?.let(take) ?: onTurn(who) }
         } + PiMenuItem(tr("打开团队", "Open the team"), icon = PiIcons.Users, dividerBefore = true, tag = "team-menu:team") { open = false; onTeam() }, PiMenuPlacement.Below, alignEnd = true)
     }
 }
@@ -192,7 +189,8 @@ private fun Popped(n: CrewNews, modifier: Modifier) {
     Box(modifier.graphicsLayer { val t = out.value; alpha = t.coerceIn(0f, 1f); translationX = from * (1 - t); scaleX = 0.3f + 0.7f * t; scaleY = scaleX }.size(POP).testTag("crew-news:" + n.who)) {
         // The page shows between two of them.
         Box(Modifier.align(Alignment.Center).size(POP + 4.dp).clip(CircleShape).background(page))
-        Figure(n.who, if (n.asks) "needs_owner" else "done", moves = false, tall = POP_FIGURE)
+        // His feet reach below the circle. Without this his place would be squeezed into it, and he would stand too high.
+        Box(Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true)) { Figure(n.who, if (n.asks) "needs_owner" else "done", moves = false, tall = POP_FIGURE) }
         if (n.asks) Box(Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-6).dp).size(20.dp).clip(CircleShape).background(page).padding(PiSpacing.tiny).clip(CircleShape).background(palette.warning), contentAlignment = Alignment.Center) {
             Text("!", style = PiType.chipLabel.copy(fontWeight = FontWeight.Bold), color = palette.contrastOn(palette.warning))
         }

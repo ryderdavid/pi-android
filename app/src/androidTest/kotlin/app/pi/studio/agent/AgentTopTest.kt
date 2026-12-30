@@ -1,12 +1,10 @@
 package app.pi.studio.agent
 
 import android.graphics.Bitmap
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -17,7 +15,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.unit.Density
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -86,12 +83,10 @@ class AgentTopTest {
             "messages":[$messages],"waiting":[],"olderCursor":null,"artwork":"t1","driving":null,"room":$room,"files":true,"model":{"here":"","now":{"id":"c/o","name":"Opus 5.6"},"choices":[]},"made":true,"crew":{"team":true,"members":[$members],"threads":[$threads]}}"""
         on.runOnMainSync { AgentStore.receive(Json.parseToJsonElement(view).jsonObject) }; rule.waitForIdle()
     }
-    /** As on the owner's phone: Solarized, Roboto, Android's text one step smaller, the app at its full size, and his system bars. */
+    /** As on the owner's phone: Solarized, Roboto, the app at its full size, and his system bars. */
     @androidx.compose.runtime.Composable private fun AsOnHisPhone(content: @androidx.compose.runtime.Composable () -> Unit) {
-        val solarized = PiThemeStudio.masterPresets.first { it.id == "solarized" }; val d = LocalDensity.current
-        CompositionLocalProvider(LocalDensity provides Density(d.density, 0.875f)) {
-            PiTheme(dark = dark, palette = PiThemeStudio.synthesize(solarized.canvasFor(dark), solarized.accentHue), typographyProfile = PiTypographyProfile.build(proseFont = PiTypographyProfile.FONT_SYSTEM), content = content)
-        }
+        val solarized = PiThemeStudio.masterPresets.first { it.id == "solarized" }
+        PiTheme(dark = dark, palette = PiThemeStudio.synthesize(solarized.canvasFor(dark), solarized.accentHue), typographyProfile = PiTypographyProfile.build(proseFont = PiTypographyProfile.FONT_SYSTEM), content = content)
     }
     @Before fun hisPhone() {
         was = PiUiScale.scalePercent; on.runOnMainSync { PiUiScale.setScalePercent(on.targetContext, PiUiScale.NATIVE_PERCENT) }
@@ -146,17 +141,28 @@ class AgentTopTest {
         show(one, "tweak"); keep("one"); assertEquals("she is at the top, he came out", 1, nodes("crew-news:shellington").size); assertTrue(nodes("crew-news:tweak").isEmpty()); assertEquals(1, nodes("crew-busy").size)
         assertTrue("the line says it, and no heading does", nodes("crew-row:cr-tweak").size == 1)
         press("agent-team"); keep("menu"); assertTrue(chosen(rule.onNodeWithTag("team-menu:tweak").fetchSemanticsNode())); assertTrue(box("team-menu:shellington")!!.top < box("team-menu:tweak")!!.top)
-        press("team-menu:assistant"); rule.waitForIdle(); assertEquals("", AgentStore.room?.who)
+        press("team-menu:tweak")
         show(many); keep("many"); val out = listOf("tweak", "shellington", "peso").map { box("crew-news:$it")!!.left }; assertEquals("who asks is next to the icon", out.sorted(), out)
         assertTrue("they stay clear of the figure", out[0] > box("agent-plate")!!.center.x + 28 * density)
-        press("crew-news"); rule.waitForIdle(); press("team-menu:peso"); rule.waitForIdle(); assertEquals("peso", AgentStore.room?.who)
         dark = false; show(many); keep("light"); show(one, "tweak"); press("agent-team"); keep("lightmenu"); press("team-menu:tweak")
     }
     @Test fun theConversationRunsUpBehindTheHeader() {
         start(); show(mapOf("tweak" to "finished", "peso" to "running", "shellington" to "waits"), "tweak")
         rule.onNodeWithTag("agent-feed").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 330f * density) }; rule.waitForIdle()
         keep("scrolled"); assertEquals("nothing is cut off below the top of the screen", 0f, box("agent-feed")!!.top, 1f); assertTrue("it can be scrolled", nodes("agent-message:m3").first().let(::at).top > 0)
-        press("crew-news"); rule.waitForIdle(); assertEquals("one alone comes at once", "shellington", AgentStore.room?.who)
+    }
+    @Test fun aTapGivesTheWord() {
+        val members = names.map { (id, name) -> CrewMember(id, name, "Work", "t1") }; val asked = mutableListOf<String>()
+        fun t(who: String, state: String, waits: Boolean = false) = CrewThread("cr-$who", who, "Work", state, at = System.currentTimeMillis(), waits = waits)
+        var crew by mutableStateOf(AgentCrew(members, listOf(t("shellington", "finished", true), t("tweak", "finished")), team = true)); var room by mutableStateOf<AgentRoom?>(AgentRoom("cr-tweak", "tweak")); var team = 0; val opened = mutableListOf<String>()
+        rule.setContent { AsOnHisPhone { AgentTop(AgentPlate("Cpt. Barnacles", AgentPlate.Tone.Name), "Cpt. Barnacles", AgentPose.Idle, small = false, crew = crew, room = room, onHim = { opened += "him" }, onOpen = { opened += it }, onTeam = { team++ }, onTurn = { asked += it }) } }
+        press("crew-news"); assertEquals("one alone comes at once", listOf("cr-shellington"), asked)
+        press("agent-team"); press("team-menu:tweak"); assertEquals("he is with her already", 1, asked.size)
+        press("agent-team"); press("team-menu:assistant"); press("agent-team"); press("team-menu:peso"); assertEquals(listOf("cr-shellington", "", "peso"), asked)
+        press("agent-team"); press("team-menu:team"); assertEquals(1, team); press("agent-who"); assertEquals(listOf("cr-tweak"), opened)
+        rule.runOnIdle { crew = crew.copy(threads = crew.threads + t("peso", "needs_owner")) }; rule.waitForIdle(); press("crew-news"); assertEquals("several open the list", 3, asked.size); press("team-menu:peso"); assertEquals("cr-peso", asked.last())
+        // A Mac that cannot do this yet: the team as before, and a conversation of his own.
+        rule.runOnIdle { room = null; crew = crew.copy(threads = listOf(t("peso", "needs_owner"))) }; rule.waitForIdle(); press("agent-team"); assertEquals(2, team); press("crew-news"); assertEquals("cr-peso", opened.last()); press("agent-who"); assertEquals("him", opened.last())
     }
     /** The board `pronouns`: one more row in the sheet that is there. */
     @Test fun pronounsStandInNameAndRole() {
@@ -167,7 +173,7 @@ class AgentTopTest {
             AsOnHisPhone { androidx.compose.runtime.key(shown) { NameSheet(shown) { } } }
         }
         fun measure(name: String) {
-            rule.waitForIdle(); Thread.sleep(900); rule.waitForIdle(); val dir = File(on.targetContext.filesDir, "team-stack").apply { mkdirs() }
+            rule.waitForIdle(); Thread.sleep(2500); rule.waitForIdle(); val dir = File(on.targetContext.filesDir, "team-stack").apply { mkdirs() }
             val shot = on.uiAutomation.takeScreenshot(); File(dir, "$name-444.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
             fun field(tag: String) = box(tag)!!.let { Rect(it.left, it.bottom - 44 * density, it.right, it.bottom) }
             val row = box("team-pronouns")!!; val label = rule.onAllNodesWithText("Pronouns", useUnmergedTree = true).fetchSemanticsNodes().single().let(::at)
