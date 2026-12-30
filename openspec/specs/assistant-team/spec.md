@@ -6,17 +6,6 @@ The assistant's specialists as the owner meets them: who there is and how he cha
 
 ## Requirements
 
-### Requirement: Tabs of the assistant's part
-The system SHALL offer the assistant's chat, his team and the feed as tabs, and SHALL keep the draft and the place in the chat when changing between them.
-
-#### Scenario: Typing
-- **WHEN** the keyboard is open
-- **THEN** the message box stands directly above it and the tabs take no room
-
-#### Scenario: A Mac without a team
-- **WHEN** the Mac has no roster or is older than this
-- **THEN** there is no Team tab
-
 ### Requirement: Changing somebody by saying it
 The system SHALL turn the owner's sentence into a change of the instructions, show what would be removed and added, and save it only after he agrees.
 

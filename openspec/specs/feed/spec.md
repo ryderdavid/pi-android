@@ -7,11 +7,11 @@ TBD - created by archiving change add-feed. Update Purpose after archive.
 ## Requirements
 
 ### Requirement: The feed has its own view
-With a Mac connected that has an assistant, the assistant's part of the app SHALL offer Feed as a tab beside his chat. Sessions SHALL NOT contain the feed or its items.
+With a Mac connected that has an assistant, the app's bar SHALL offer Feed. Sessions SHALL NOT contain the feed or its items.
 
 #### Scenario: Something new
 - **WHEN** items arrived since the owner last opened the feed
-- **THEN** the tab carries a dot until he opens it
+- **THEN** the tab carries a dot on every page until he opens it
 
 #### Scenario: No assistant
 - **WHEN** no Mac with an assistant is connected

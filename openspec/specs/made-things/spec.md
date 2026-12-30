@@ -7,7 +7,7 @@ The gallery of everything the assistant and his specialists made for the owner: 
 ## Requirements
 
 ### Requirement: Everything made is in one place
-The assistant's chat SHALL offer a gallery of the spaces, reports and cards made for the owner, with a preview and a name of at most three words for each. Cards that only ask something MUST NOT be in it.
+The app's bar SHALL offer Artifacts, a gallery of the spaces, reports and cards made for the owner, with a preview and a name of at most three words for each. Cards that only ask something MUST NOT be in it.
 
 #### Scenario: After the conversation was cleared
 - **WHEN** the owner clears the conversation and opens the gallery
