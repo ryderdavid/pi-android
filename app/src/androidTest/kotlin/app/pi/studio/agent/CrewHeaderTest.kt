@@ -36,15 +36,15 @@ class CrewHeaderTest {
     private val on = InstrumentationRegistry.getInstrumentation()
     private var dark by mutableStateOf(true); private var scale by mutableStateOf(1f)
 
-    private fun crew(vararg states: Pair<String, String>, mood: String = "idle", link: String = "live") {
+    private fun crew(vararg states: Pair<String, String>, mood: String = "idle", link: String = "live", room: String = "", more: String = "", waits: String = "") {
         val now = System.currentTimeMillis()
         val names = listOf("shellington" to "Shellington", "peso" to "Peso", "tweak" to "Tweak", "inkling" to "Professor Inkling", "finances" to "Dashi")
         val members = names.joinToString { (id, name) -> """{"id":"$id","name":"$name","role":"Work","artwork":"t1"}""" }
-        val threads = states.reversed().joinToString { (who, state) -> """{"id":"cr-$who","who":"$who","title":"Work of $who","state":"$state","activity":"Reading","at":${now - 1000}}""" }
+        val threads = states.reversed().joinToString { (who, state) -> """{"id":"cr-$who","who":"$who","title":"Work of $who","state":"$state","activity":"Reading","at":${now - 1000}${if (who == waits) ""","waits":true""" else ""}}""" }
         val rows = states.joinToString("") { (who, state) -> """,{"kind":"crew","id":"cr-$who","who":"$who","label":"Work of $who","state":"$state"}""" }
         val view = """{"kind":"agent","engine":"pi","now":$now,"id":"assistant","name":"Cpt. Barnacles","link":"$link","mood":"$mood","version":null,"openUrl":"","activity":null,"writing":"","unread":false,"unprompted":false,"finishedLongAt":null,"stopping":false,
-            "messages":[{"id":"m1","seq":1,"role":"user","at":$now,"blocks":[{"kind":"text","text":"Is Saturday good for the lake, with the telescope?"}]},{"id":"m2","seq":2,"role":"agent","at":$now,"runId":"r","blocks":[{"kind":"text","text":"They are looking into it."}$rows]}],
-            "waiting":[],"olderCursor":null,"artwork":"t1","driving":null,"model":null,"crew":{"team":true,"members":[$members],"threads":[$threads]}}"""
+            "messages":[{"id":"m1","seq":1,"role":"user","at":$now,"blocks":[{"kind":"text","text":"Is Saturday good for the lake, with the telescope?"}]},{"id":"m2","seq":2,"role":"agent","at":$now,"runId":"r","blocks":[{"kind":"text","text":"They are looking into it."}$rows]}$more],
+            "waiting":[],"olderCursor":null,"artwork":"t1","driving":null,"model":null,$room"crew":{"team":true,"members":[$members],"threads":[$threads]}}"""
         on.runOnMainSync { AgentStore.receive(Json.parseToJsonElement(view).jsonObject) }
     }
     private fun start(vararg states: Pair<String, String>) {
@@ -82,6 +82,24 @@ class CrewHeaderTest {
         crew("tweak" to "running", mood = "working"); rule.waitForIdle(); picture("he-works-too")
         crew("tweak" to "running", link = "unreachable"); rule.waitForIdle(); Thread.sleep(500); rule.waitForIdle()
         assertTrue("trouble comes first", !there("tweak")); rule.onNodeWithTag("agent-plate", useUnmergedTree = true).assertExists(); picture("trouble")
+    }
+    /** openspec one-room: who has the word is seen in the row, the thread and the message box. */
+    @Test fun whoeverHasTheWordIsSeenEverywhereAndATapGivesIt() {
+        val now = System.currentTimeMillis()
+        fun said(id: String, seq: Double, role: String, who: String, block: String) = """,{"id":"$id","seq":$seq,"role":"$role","who":"$who","at":$now,"blocks":[$block]}"""
+        fun words(t: String) = """{"kind":"text","text":"$t"}"""
+        val tweak = said("turn:1", 2.60001, "agent", "", """{"kind":"turn","who":"tweak","thread":"cr-tweak","why":"answered"}""") + said("cr-tweak/1", 2.60002, "user", "tweak", words("Does it drain by itself?")) + said("cr-tweak/2", 2.60003, "agent", "tweak", words("Yes, with a hose."))
+        val peso = tweak + said("turn:2", 2.60004, "agent", "", """{"kind":"turn","who":"peso","thread":"cr-peso","why":"took","keep":"cr-tweak"}""") + said("cr-peso/1", 2.60005, "user", "peso", words("And Saturday?")) + said("cr-peso/2", 2.60006, "agent", "peso", words("The lake. Leave at 9."))
+        dark = false; start("tweak" to "finished", "peso" to "finished", "shellington" to "finished")
+        crew("tweak" to "finished", "peso" to "finished", "shellington" to "finished", room = """"room":{"thread":"cr-tweak","who":"tweak"},""", more = tweak, waits = "shellington"); rule.waitForIdle(); picture("word-tweak")
+        rule.onNodeWithTag("writes-to:tweak", useUnmergedTree = true).assertExists(); rule.onNodeWithTag("waits").assertExists(); rule.onNodeWithTag("turn:answered").assertExists()
+        fun chosen(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected)
+        assertEquals(true, chosen("crew-spot:tweak")); assertEquals(false, chosen("agent-who"))
+        // Begun for Tweak: it stays his, although Peso has the word by now.
+        rule.runOnIdle { AgentStore.edit("How lou") }
+        crew("tweak" to "finished", "peso" to "finished", room = """"room":{"thread":"cr-peso","who":"peso"},""", more = peso); rule.waitForIdle(); picture("word-while-writing")
+        rule.onNodeWithTag("writes-to:tweak", useUnmergedTree = true).assertExists(); assertEquals("cr-tweak", AgentStore.room?.thread)
+        rule.runOnIdle { AgentStore.edit("") }; rule.waitForIdle(); rule.onNodeWithTag("writes-to:peso", useUnmergedTree = true).assertExists(); rule.onNodeWithTag("turn:took-action").assertExists(); dark = true; picture("word-peso")
     }
     @Test fun aTapOpensTheConversation() {
         start("tweak" to "running"); rule.onNodeWithTag("crew-spot:tweak").performClick(); rule.waitForIdle(); picture("opened")

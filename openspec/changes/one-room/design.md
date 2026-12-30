@@ -25,3 +25,13 @@
 
 - The model chooses wrongly. That is why staying is the answer to doubt, and why each change is shown with a way back. The owner's corrections are counted, so that the threshold can be set from them.
 - A joined thread is longer to read. The page is read from both files only as far as it is shown.
+
+## How it is built
+
+**D9. Spans.** `assistant/room.json` holds who has the word and spans: a conversation, from when, until when, and why it began. A message of a side conversation belongs to the thread if it was said within a span of it. The report itself is in the assistant's file already and stays there. A side message gets a place between two of the assistant's by its time, so nothing is numbered twice.
+
+**D10. A result that waits is not told yet.** While somebody else has the word, a report stays with the daemon, marked as waiting, and is put into the thread when its turn comes.
+
+**D11. Only for an app that knows it.** The app says so with a header. For another one nobody but the assistant gets the word.
+
+**D12. The recipient travels with the message.** The app sends the name that stood in its box. The daemon asks the small model only when a specialist has the word: the assistant hands work out himself, as before.

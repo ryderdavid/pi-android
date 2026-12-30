@@ -33,7 +33,7 @@ const recordShape=z.object({id:z.string(),who:z.string(),title:z.string(),goal:z
   names:z.array(z.string()).default([])})
 export type CrewRecord=z.infer<typeof recordShape>
 /** One side conversation as the phone's rows show it. */
-export type CrewThread={id:string,who:string,title:string,state:CrewRecord['state'],activity:string|null,at:number}
+export type CrewThread={id:string,who:string,title:string,state:CrewRecord['state'],activity:string|null,at:number,/** It has a result that is not told yet, because somebody else has the word. */ waits?:true}
 export type CrewMember={id:string,name:string,role:string,artwork:string|null,/** It gets no new work. */ off?:true}
 
 const KEEP=200, SHOWN=60, REPORT_CHARS=12_000
@@ -85,6 +85,10 @@ export type CrewHost={
   owner():Promise<string[]>
   /** Puts it into the assistant's chat, and starts a turn there if [go]. False when that is not possible now. */
   post(record:CrewRecord,member:Member|undefined,text:string,go:boolean):Promise<boolean>
+  /** Somebody else has the word, so this result waits (openspec one-room D10). */
+  waits?(record:CrewRecord):boolean
+  /** What stands in a side conversation has changed. */
+  heard?(id:string):void
   /** It needs the owner, who may not be looking. */
   needs(record:CrewRecord,member:Member|undefined,text:string):void
   /** What the phone's rows show has changed. */
@@ -139,7 +143,7 @@ export class Crew {
   summary():{members:CrewMember[],threads:CrewThread[],team:true}{
     const {off}=readTeam(this.own)
     return {team:true,members:this.members().map(m=>({id:m.id,name:m.name,role:m.role,artwork:this.host.artwork(m.id),...(off.includes(m.id)?{off:true as const}:{})})),
-      threads:this.records().slice(-SHOWN).reverse().map(r=>({id:r.id,who:r.who,title:r.title,state:r.state,activity:r.state==='running'?this.views.get(r.id)?.activity??null:null,at:r.changed}))}
+      threads:this.records().slice(-SHOWN).reverse().map(r=>({id:r.id,who:r.who,title:r.title,state:r.state,activity:r.state==='running'?this.views.get(r.id)?.activity??null:null,at:r.changed,...(r.news&&!r.then?{waits:true as const}:{})}))}
   }
 
   // ---- what the assistant asks for
@@ -405,6 +409,7 @@ export class Crew {
       if(Date.now()-this.swept>this.times.graceMs){ this.swept=Date.now(); await this.tidy() }
       for(const r of this.records().filter(r=>r.news)){
         if(this.closed)return
+        if(!r.then&&this.host.waits?.(r))continue
         // Marked first: one that is lost is better than one that comes twice.
         let took=false
         const mine=this.change(r.id,now=>now.news&&now.changed===r.changed?(took=true,{news:false}):null)
@@ -423,10 +428,30 @@ export class Crew {
   private viewOf(id:string){
     let v=this.views.get(id)
     if(!v)this.views.set(id,v=new CrewView(id,{record:()=>this.get(id),member:()=>{ const r=this.get(id), m=r&&this.member(r.who); return m?{id:m.id,name:m.name,role:m.role,artwork:this.host.artwork(m.id)}:null },
-      session:()=>{ const s=this.sessions.get(id); return s&&!s.closed&&!this.opening.has(id)?s:undefined },captain:this.own.name}))
+      session:()=>{ const s=this.sessions.get(id); return s&&!s.closed&&!this.opening.has(id)?s:undefined },captain:this.own.name,heard:()=>this.host.heard?.(id)}))
     return v
   }
   known(id:string){ return !!this.get(id) }
+  /** Its messages as the shared thread shows them, and what goes on in it now. */
+  said(id:string){ return this.viewOf(id).all() }
+  now(id:string){ const v=this.viewOf(id); return {activity:v.activity,writing:v.live,waiting:v.waiting()} }
+  /** The newest conversation of [who] that is not long over, to go on with. */
+  latest(who:string,within=24*3600_000){ return this.records().findLast(r=>r.who===who&&(r.state==='running'||r.state==='needs_owner'||Date.now()-r.changed<within))?.id }
+  canWork(who:string){ return this.working().some(m=>m.id===who) }
+  /** One that the owner begins himself. It has no brief, and nobody waits for it. */
+  begin(who:string,title:string){
+    if(!this.canWork(who))throw new RakazoError(404,'gone')
+    const id='cr-'+randomBytes(3).toString('hex'), now=Date.now()
+    const record:CrewRecord={id,who,title:title.replace(/\s+/g,' ').trim().slice(0,60),goal:title.slice(0,1000),then:'',sessionId:'',at:now,changed:now,state:'finished',due:false,report:'',news:false,held:false,resumed:false,names:[]}
+    locked(this.file,()=>save(this.file,[...this.records(),record].slice(-KEEP)))
+    this.host.changed()
+    return id
+  }
+  /** Something that it should know, without a turn. */
+  async inform(id:string,text:string){
+    const session=await this.session(id)
+    await session.request('sdk.call',{target:'session',method:'sendCustomMessage',params:[{customType:'crew.context',content:text,display:false},{triggerTurn:false}]},this.times.ackMs).catch(()=>{})
+  }
   async view(id:string):Promise<AgentView>{ if(!this.get(id))throw new RakazoError(404,'gone'); return this.viewOf(id).view() }
   watch(id:string,out:(frame:object)=>void){ return this.viewOf(id).watch(out) }
   /** [nonce] is the phone's name for the message: the same name again is the same message. */

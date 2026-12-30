@@ -54,6 +54,7 @@ import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiPrimaryButton
 import app.pi.ui.components.PiSecondaryButton
+import app.pi.ui.components.PiTextAction
 import app.pi.ui.components.PiType
 import app.pi.ui.components.piClickable
 import app.pi.ui.components.piInteractiveSurface
@@ -103,6 +104,7 @@ internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (A
             "question" -> QuestionCard(message, block, busy, onAnswer)
             "approval" -> ApprovalCard(block, busy, onAnswer)
             "note" -> NoteLine(block)
+            "turn" -> TurnLine(block)
             "session" -> CodingLine(message, block)
             "crew" -> CrewRow(block, onOpenCrew)
             "brief" -> BriefCard(block.text)
@@ -297,6 +299,26 @@ private fun UnsupportedRow(block: AgentBlock, onOpenRakazo: (() -> Unit)?) {
         }
         if (onOpenRakazo != null) Icon(PiIcons.OpenInNew, null, Modifier.size(18.dp), tint = if (block.waiting) PiTheme.palette.accent else PiTheme.palette.muted)
     }
+}
+
+/** From here on somebody else speaks (openspec one-room). [who]: empty for the assistant. */
+@Composable
+internal fun SpeakerLine(who: String, words: String, tag: String, action: String? = null, onAction: () -> Unit = {}) {
+    val name = if (who.isEmpty()) LocalAgentTalk.current.name.orEmpty() else AgentStore.crew.member(who)?.name.orEmpty()
+    Row(Modifier.fillMaxWidth().heightIn(min = PiSpacing.tapTarget).padding(horizontal = PiSpacing.tiny).testTag(tag), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+        Figure(who.ifEmpty { null }, "finished", moves = false, tall = 34.dp)
+        Text(androidx.compose.ui.text.buildAnnotatedString {
+            pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)); append(name); pop(); append(" $words")
+        }, Modifier.weight(1f), style = PiType.caption, color = PiTheme.palette.muted)
+        if (action != null) PiTextAction(action, onAction, Modifier.testTag("$tag-action"))
+    }
+}
+@Composable
+private fun TurnLine(block: AgentBlock) {
+    val back = block.keep?.let { to -> AgentStore.crew.thread(to)?.let { AgentStore.crew.member(it.who)?.name } ?: LocalAgentTalk.current.name }
+    SpeakerLine(block.who, when (block.why) {
+        "answered" -> tr("有了答案", "has an answer"); "took" -> tr("接了过去", "took this"); "back" -> tr("回来了", "is back with you"); else -> tr("在和你说话", "is with you")
+    }, "turn:" + block.why, back?.let { tr("留给${CrewRowRules.short(it)}", "Keep with ${CrewRowRules.short(it)}") }, AgentStore::keepWith)
 }
 
 @Composable

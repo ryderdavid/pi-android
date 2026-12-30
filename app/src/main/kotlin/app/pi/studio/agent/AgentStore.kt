@@ -421,8 +421,13 @@ internal object AgentStore {
     /** The field that waited when the owner began to type this draft. A field that opens later is not what it was typed for. */
     private var draftFor: String? = null
 
+    /** Whom the draft is for, from its first letter on, so that nobody else gets it (openspec one-room D5). */
+    var writingTo by mutableStateOf<AgentRoom?>(null); private set
+    /** Who gets what is written now. */
+    val room: AgentRoom? get() = writingTo ?: view?.room
     fun edit(text: String, typed: Boolean = true) {
         if (text == draft) return
+        if (text.isBlank()) writingTo = null else if (draft.isBlank()) writingTo = view?.room
         if (text.isBlank()) draftFor = null else if (draft.isBlank()) draftFor = if (typed) AgentRules.field(view) else null
         // He read it, and writes on.
         if (text.isNotEmpty()) missed = null
@@ -451,11 +456,20 @@ internal object AgentStore {
         val said = text.trim()
         if (said.isEmpty() && files.isEmpty()) return null
         val name = UUID.randomUUID().toString()
-        keep(outbox + AgentOutgoing(name, said, System.currentTimeMillis(), model = model, answers = answers, files = files))
+        keep(outbox + AgentOutgoing(name, said, System.currentTimeMillis(), model = model, answers = answers, files = files, to = room?.thread))
         flush()
         return name
     }
     fun discard(id: String) = keep(outbox.filterNot { it.id == id })
+    /** Gives somebody the word. What was being written goes with the owner. */
+    fun turnTo(to: String) {
+        val link = api ?: return; val him = whom
+        val who = if (to.isEmpty()) "" else crew.thread(to)?.who ?: to
+        view = view?.copy(room = AgentRoom(crew.thread(to)?.id.orEmpty(), who)); if (writingTo != null) writingTo = view?.room
+        scope.launch { attempt("room") { link.agentRoom(to, him) } }
+    }
+    /** The last message was meant for the one before. */
+    fun keepWith() { val link = api ?: return; val him = whom; scope.launch { attempt("keep") { link.agentKeep(him) } } }
 
     private fun prefs() = app?.let { c -> (api?.host ?: lastHost)?.let { c.getSharedPreferences(PREFS + "." + it.replace(':', '_'), Context.MODE_PRIVATE) } }
     private fun restore() {
@@ -507,9 +521,9 @@ internal object AgentStore {
                 // The next word from the Mac tries again. A daemon that does not know files would refuse them for good.
                 if (next.files.isNotEmpty() && !takesFiles) return@launch
                 try {
-                    val (seq, joined) = withContext(Dispatchers.IO) { link.agentSend(next.id, next.text, next.model, to, next.answers, next.files.map { it.id }) }
+                    val (seq, joined, after) = withContext(Dispatchers.IO) { link.agentSend(next.id, next.text, next.model, to, next.answers, next.files.map { it.id }, next.to) }
                     if (joined) missed = next.model
-                    keep(AgentRules.unsent(outbox.map { if (it.id == next.id) it.copy(seq = seq) else it }, history.messages, view?.over.orEmpty()))
+                    keep(AgentRules.unsent(outbox.map { if (it.id == next.id) it.copy(seq = seq, after = after) else it }, history.messages, view?.over.orEmpty()))
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     if ((e as? StudioHttpException)?.status in listOf(400, 413, 422)) {
