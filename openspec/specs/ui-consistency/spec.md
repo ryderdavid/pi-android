@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change share-composer-parts. Update Purpose after archive.
+What every screen shares: its parts, its spacing and shapes, and how content passes behind floating controls.
 
 ## Requirements
 

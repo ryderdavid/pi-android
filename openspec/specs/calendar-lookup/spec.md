@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change calendar-lookup-range. Update Purpose after archive.
+How the owner's calendar is read for the assistant and his specialists: which days, how much of each entry, and what the answer says it covers.
 
 ## Requirements
 
