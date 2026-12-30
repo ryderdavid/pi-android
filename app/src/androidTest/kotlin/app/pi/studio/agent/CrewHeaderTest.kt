@@ -98,7 +98,7 @@ class CrewHeaderTest {
         // Begun for Tweak: it stays his, although Peso has the word by now.
         rule.runOnIdle { AgentStore.edit("How lou") }
         crew("tweak" to "finished", "peso" to "finished", room = """"room":{"thread":"cr-peso","who":"peso"},""", more = peso); rule.waitForIdle(); picture("word-while-writing")
-        rule.onNodeWithTag("writes-to:tweak", useUnmergedTree = true).assertExists(); assertEquals("cr-tweak", AgentStore.room?.thread)
+        rule.onNodeWithTag("writes-to:tweak", useUnmergedTree = true).assertExists(); assertEquals("cr-tweak", AgentStore.room?.thread); assertEquals("the row and the box agree", true, chosen("crew-spot:tweak"))
         rule.runOnIdle { AgentStore.edit("") }; rule.waitForIdle(); rule.onNodeWithTag("writes-to:peso", useUnmergedTree = true).assertExists(); rule.onNodeWithTag("turn:took-action").assertExists(); dark = true; picture("word-peso")
     }
     @Test fun aTapOpensTheConversation() {

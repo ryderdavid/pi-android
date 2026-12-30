@@ -444,12 +444,13 @@ private fun Header(name: String, view: AgentView?, heard: Boolean, small: Boolea
             PiDockScrim(fade = bar + crewHeaderHeight(small) + (if (small) 20.dp else 34.dp) - solid, solid = solid, color = MaterialTheme.colorScheme.background, top = true)
         }
         // With whoever works beside him (openspec crew-in-the-row).
-        if (!page) CrewHeader(plate, name, pose, plate.tone == AgentPlate.Tone.Trouble, rememberCrewSpots(holder = view?.room?.thread.orEmpty()), small,
+        if (!page) CrewHeader(plate, name, pose, plate.tone == AgentPlate.Tone.Trouble, rememberCrewSpots(holder = AgentStore.room?.thread.orEmpty()), small,
             Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = PiSpacing.tiny, bottom = if (small) 20.dp else 34.dp),
-            room = view?.room,
+            // The same one as in the message box, also when somebody else gets the word while he writes.
+            room = AgentStore.room,
             // The first press gives the word, the next one opens what is behind it.
-            onHim = if (view?.room?.thread.isNullOrEmpty()) onPage.takeIf { canOpenPage } else ({ AgentStore.turnTo("") }),
-            onOpen = { if (view?.room == null || view.room.thread == it) onOpenCrew(it) else AgentStore.turnTo(it) }, onTeam = onTeam)
+            onHim = if (AgentStore.room?.thread.isNullOrEmpty()) onPage.takeIf { canOpenPage } else ({ AgentStore.turnTo("") }),
+            onOpen = { if (AgentStore.room == null || AgentStore.room?.thread == it) onOpenCrew(it) else AgentStore.turnTo(it) }, onTeam = onTeam)
         else Row(
             Modifier.fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 2.dp),

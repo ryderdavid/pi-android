@@ -189,10 +189,10 @@ private fun Person(label: String, width: Dp, feet: Dp, small: Boolean, modifier:
     Box(modifier.width(width).piClickable(enabled = click != null, role = Role.Button, haptic = PiHaptic.Click, indication = null, pressedScale = PiMotion.pressScale) { click?.invoke() }
         .clearAndSetSemantics { contentDescription = said; role = Role.Button; selected = chosen; if (click != null) onClick { click(); true } }) {
         Box(Modifier.fillMaxWidth().height(if (small) maxOf(feet, 48.dp) else feet)) {
+            // Around the circle behind it, which all have at the same place, and behind the figure.
+            if (chosen) (if (small) 34.dp else 56.dp).let { tall -> Box(Modifier.align(Alignment.TopCenter).offset(y = feet - tall * 1.165f).size(tall * 1.07f).border(2.5.dp, palette.accent, CircleShape).testTag("has-the-word")) }
             // A figure's margins are wider than its place.
             Box(Modifier.align(Alignment.TopCenter).height(feet).wrapContentSize(Alignment.BottomCenter, unbounded = true)) { figure() }
-            // Around the circle behind it, which all have at the same place.
-            if (chosen) (if (small) 34.dp else 56.dp).let { tall -> Box(Modifier.align(Alignment.TopCenter).offset(y = feet - tall * 1.165f).size(tall * 1.07f).border(2.5.dp, palette.accent, CircleShape).testTag("has-the-word")) }
             if (mark != null) Box(Modifier.align(Alignment.TopCenter).offset(x = if (small) 14.dp else 20.dp, y = feet - (if (small) 34.dp else 58.dp)).size(if (small) 15.dp else 18.dp).clip(CircleShape).background(MaterialTheme.colorScheme.background).padding(1.5.dp).clip(CircleShape).background(mark), contentAlignment = Alignment.Center) {
                 if (done) Icon(PiIcons.Check, null, Modifier.size(if (small) 9.dp else 11.dp), tint = palette.contrastOn(mark)) else Text("!", style = PiType.chipLabel.copy(fontWeight = FontWeight.Bold), color = palette.contrastOn(mark))
             }
