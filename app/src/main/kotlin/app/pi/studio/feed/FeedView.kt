@@ -221,9 +221,9 @@ internal fun FeedCard(
                         Text(tr("$him 正在处理", "$him is on it"), Modifier.weight(1f).padding(start = 6.dp), style = PiType.chipLabel, color = palette.accent, maxLines = 2)
                         PiTextAction(tr("打开对话", "Open chat"), onAgent)
                     }
-                    item.kind == "idea" -> { PiPrimaryButton(tr("开始", "Start"), onStart, compact = true); PiTextAction(tr("讨论", "Discuss"), onDiscuss) }
-                    onSession != null -> PiPrimaryButton(tr("打开对话", "Open the chat"), onSession, compact = true)
-                    item.kind == "update" && item.session == null -> PiPrimaryButton(tr("打开对话", "Open the chat"), onAgent, compact = true)
+                    item.kind == "idea" -> { PiPrimaryButton(tr("开始", "Start"), onStart, compact = true, glow = false); PiTextAction(tr("讨论", "Discuss"), onDiscuss) }
+                    onSession != null -> PiPrimaryButton(tr("打开对话", "Open the chat"), onSession, compact = true, glow = false)
+                    item.kind == "update" && item.session == null -> PiPrimaryButton(tr("打开对话", "Open the chat"), onAgent, compact = true, glow = false)
                     else -> PiTextAction(tr("讨论", "Discuss"), onDiscuss, Modifier.offset(x = (-8).dp))
                 }
                 if (!item.doing) {

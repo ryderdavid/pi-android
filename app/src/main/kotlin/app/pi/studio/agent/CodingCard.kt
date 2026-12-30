@@ -115,7 +115,7 @@ private fun WaitingRow(row: CodingRow, open: List<String>, toggle: (String) -> U
             if (text.isNotBlank()) Text(text, style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
             if (row.command.isNotBlank()) Text(row.command, style = PiTheme.text.monoSmall, color = palette.muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline), verticalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding), itemVerticalAlignment = Alignment.CenterVertically) {
-                PiPrimaryButton(placeLabel(row.place), { onOpen(row, row.place) }, Modifier.roomForText().testTag("coding-open"), compact = true, enabled = StudioPlaces.asking != row.id + "/" + row.place)
+                PiPrimaryButton(placeLabel(row.place), { onOpen(row, row.place) }, Modifier.roomForText().testTag("coding-open"), compact = true, glow = false, enabled = StudioPlaces.asking != row.id + "/" + row.place)
                 if (row.attempt.isNotBlank()) PiTextAction(tr("试什么", "What to try"), { toggle(trying) }, Modifier.roomForText().testTag("coding-try"))
                 PiTextAction(tr("详情", "Details"), { toggle(more) }, Modifier.roomForText().testTag("coding-more"))
             }

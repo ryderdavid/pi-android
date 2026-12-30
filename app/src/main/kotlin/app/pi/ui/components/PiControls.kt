@@ -125,6 +125,8 @@ fun PiPrimaryButton(
     leadingIcon: ImageVector? = null,
     destructive: Boolean = false,
     glossy: Boolean = false,
+    /** False for a button in a list: the surface of the round send button, and nothing drawn outside it. */
+    glow: Boolean = true,
 ) {
     val palette = PiTheme.palette
     val view = LocalView.current
@@ -137,7 +139,8 @@ fun PiPrimaryButton(
             .height(if (compact) STUDIO_BUTTON_HEIGHT_COMPACT else STUDIO_BUTTON_HEIGHT)
             .graphicsLayer { alpha = if (enabled) 1f else 0.42f }
             .then(
-                if (glossy && enabled) Modifier.piAccentGlow(fill, PiTheme.isDark, STUDIO_BUTTON_SHAPE).piAccentSurface(fill, STUDIO_BUTTON_SHAPE)
+                if (!glow) Modifier.piAccentSurface(fill, STUDIO_BUTTON_SHAPE)
+                else if (glossy && enabled) Modifier.piAccentGlow(fill, PiTheme.isDark, STUDIO_BUTTON_SHAPE).piAccentSurface(fill, STUDIO_BUTTON_SHAPE)
                 else Modifier.piSurface(
                     depth = if (enabled) PiDepth.Raised else PiDepth.Flat,
                     shape = STUDIO_BUTTON_SHAPE,

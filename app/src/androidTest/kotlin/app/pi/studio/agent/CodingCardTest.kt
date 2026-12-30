@@ -130,6 +130,14 @@ class CodingCardTest {
         // The corner of the frame: its radius, its line, its ground, and no shadow or shading.
         fun corner(tag: String) = rule.onNodeWithTag(tag).captureToImage().asAndroidBitmap().let { b -> List(30 * 30) { b.getPixel(it % 30, it / 30) } }
         assertEquals(corner(BuildTags.CARD), corner("coding-card"))
+        // Nothing is drawn around the buttons: below them, up to the divider, is the ground of the card.
+        val page = rule.onNodeWithTag("page"); val image = page.captureToImage().asAndroidBitmap(); val origin = page.fetchSemanticsNode().boundsInRoot
+        for (tag in listOf(BuildTags.SEND, "coding-open")) {
+            val b = rule.onAllNodesWithTag(tag).onFirst().fetchSemanticsNode().boundsInRoot.translate(-origin.left, -origin.top)
+            val gap = with(rule.density) { 5.dp.roundToPx() }
+            val below = (1..gap).map { image.getPixel(b.center.x.toInt(), b.bottom.toInt() + it) }.toSet()
+            assertEquals("$tag $below", 1, below.size)
+        }
     }
 
     @Test fun withNothingWaitingItIsALine() {
