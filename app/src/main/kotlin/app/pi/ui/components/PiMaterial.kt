@@ -310,13 +310,24 @@ fun PiDockScrim(fade: Dp, solid: Dp, color: Color, modifier: Modifier = Modifier
 /** How much further than its header a conversation's upper edge reaches. */
 const val CHAT_EDGE_REACH = 1.158f
 
+/** Where the fade of the assistant's chat is as far down as the phone's clock: a tenth of the text shows there. */
+private const val AT_CLOCK = 0.19f
+
 /**
  * The upper edge of every chat, the assistant's and the coding ones (openspec mocks-are-specs D8): the conversation runs up behind
- * the [header], which reaches from the top of the screen to below its parts, and fades gradually. It is never cut off.
+ * the [header], which reaches from the top of the screen to below its parts, and fades gradually. It is never cut off. Below a low
+ * header the fade is steep, and words would stand behind the phone's clock: with the [clock]'s height it begins a little lower,
+ * so that there is as little behind it as in the assistant's chat.
  */
 @Composable
-fun PiChatEdge(header: Dp, color: Color, modifier: Modifier = Modifier) =
-    PiEdgeScrim(isTop = true, color = color, modifier = modifier.fillMaxWidth().height(header * CHAT_EDGE_REACH), soft = true)
+fun PiChatEdge(header: Dp, color: Color, modifier: Modifier = Modifier, clock: Dp = 0.dp) {
+    val reach = header * CHAT_EDGE_REACH
+    val from = ((clock - reach * AT_CLOCK) / (1f - AT_CLOCK)).coerceAtLeast(0.dp)
+    androidx.compose.foundation.layout.Column(modifier.fillMaxWidth()) {
+        if (from > 0.dp) Box(Modifier.fillMaxWidth().height(from).background(color))
+        PiEdgeScrim(isTop = true, color = color, modifier = Modifier.fillMaxWidth().height(reach - from), soft = true)
+    }
+}
 
 /** Subtle recessed well shadow for segmented-control tracks and switch troughs. */
 fun Modifier.piTrackRecess(
