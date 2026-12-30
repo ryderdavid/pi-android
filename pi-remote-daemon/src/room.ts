@@ -71,7 +71,9 @@ export function joined(main:AgentMessage[],spans:Span[],side:(thread:string)=>Ag
     const said=side(s.thread).filter(m=>m.at>=(s.since??s.from)&&(s.to===null||m.at<=s.to))
     if(!said.length&&s.to!==null&&s.why!=='took')continue
     const mark:AgentMessage={id:`turn:${s.from}`,seq:0,role:'agent',at:s.from,blocks:[{kind:'turn',who:s.who,thread:s.thread,why:s.why,...(s.to===null&&s.took?{keep:s.took.back??''}:{})}]}
-    extra.push(mark,...said.map(m=>({...m,id:`${s.thread}/${m.id}`,who:s.who,at:Math.max(m.at,s.from)})))
+    const all=said.map(m=>({...m,id:`${s.thread}/${m.id}`,who:s.who,at:Math.max(m.at,s.from)}))
+    // A message that went to somebody else stands first, and below it who took it.
+    if(s.why==='took'&&all[0]?.role==='user')extra.push(all[0],{...mark,at:all[0].at},...all.slice(1)); else extra.push(mark,...all)
     if(s.to!==null&&spans.at(-1)===s)extra.push({id:`turn:${s.to}`,seq:0,role:'agent',at:s.to,blocks:[{kind:'turn',who:'',thread:'',why:'back'}]})
   }
   const own=[...main].sort((a,b)=>a.seq-b.seq), after=new Map<number,number>()

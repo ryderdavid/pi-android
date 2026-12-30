@@ -59,7 +59,7 @@ test('whoever answers has the word: the next message goes to it, in one thread, 
 test('another subject goes to another one, which knows what was said, and it can be taken back',async t=>{
   const s=await lab(t); s.his.push(s.hand(),{text:'Asked.'}); s.theirs.push({of:'Maple',text:'In January.'}); await s.says('Roses?'); await s.shown('In January.')
   s.theirs.push({of:'Reed',text:'A small one.'}); await s.says('Boat for the lake?'); let v=await s.shown('A small one.')
-  assert.equal(v.room.who,'reed'); assert.deepEqual(s.texts(v).slice(-3),['<took reed keep>','> Boat for the lake?','A small one.'])
+  assert.equal(v.room.who,'reed'); assert.deepEqual(s.texts(v).slice(-3),['> Boat for the lake?','<took reed keep>','A small one.'])
   assert.match(s.l.requests.at(-1).messages.map(wordsOf).join('\n'),/What was said before the owner turned to you[\s\S]*Maple: In January\.[\s\S]*Boat for the lake/)
   s.theirs.push({of:'Maple',text:'No boat fits there.'}); await s.post('room/keep'); v=await s.shown('No boat fits there.')
   assert.equal(v.room.who,'maple'); assert.ok(!s.texts(v).includes('A small one.')); assert.equal(s.texts(v).filter((x:string)=>x==='> Boat for the lake?').length,1)

@@ -28,8 +28,8 @@ test('what was said elsewhere stands in the thread by its time, and only within 
   const side:Record<string,any[]>={t:[said('1',290,'Two fit'),said('2',400,'Does it drain?','user'),said('3',410,'Yes'),said('4',700,'later, unseen')],p:[said('1',520,'Saturday?','user'),said('2',530,'The lake')]}
   const spans:any=[{thread:'t',who:'tweak',from:300,to:500,why:'answered'},{thread:'p',who:'peso',from:500,to:600,why:'took'}]
   const all=joined(main,spans,id=>side[id],false)
-  assert.deepEqual(texts(all),['Find one','Tweak looks','Two fit','<answered tweak>','Does it drain?','Yes','<took peso>','Saturday?','The lake','<back >','Good'])
-  assert.ok(all.every((m,i)=>!i||m.seq>all[i-1].seq)); assert.equal(new Set(all.map(m=>m.id)).size,all.length); assert.equal(all[5].who,'tweak')
+  assert.deepEqual(texts(all),['Find one','Tweak looks','Two fit','<answered tweak>','Does it drain?','Yes','Saturday?','<took peso>','The lake','<back >','Good'])
+  assert.ok(all.every((m,i)=>!i||m.seq>all[i-1].seq)); assert.equal(new Set(all.map(m=>m.id)).size,all.length); assert.equal(all[5].who,'tweak'); assert.equal(all[6].role,'user')
   // Each stands on one page only, with the same place.
   const newer=joined([main[3]],spans,id=>side[id],true), older=joined(main.slice(0,3),spans,id=>side[id],false,900)
   assert.deepEqual([...older,...newer].map(m=>[m.id,m.seq]),all.map(m=>[m.id,m.seq]))

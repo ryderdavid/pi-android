@@ -4,5 +4,5 @@
 - [x] 2 The joined thread and paging (D2)
 - [x] 3 The small model decides, with the way back (D4), tried on invented conversations
 - [x] 4 What the others know (D6)
-- [ ] 5 App: lines, mark, message box (D5, D8), looked at on both displays
+- [x] 5 App: lines, mark, message box (D5, D8), looked at on both displays
 - [ ] 6 After the owner's yes: land, build, roll out, sign-off
