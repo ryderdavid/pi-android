@@ -92,6 +92,8 @@ class AgentTopTest {
         was = PiUiScale.scalePercent; on.runOnMainSync { PiUiScale.setScalePercent(on.targetContext, PiUiScale.NATIVE_PERCENT) }
         rule.runOnUiThread {
             applyPiSystemBars(rule.activity.window, dark = true)
+            // The bare window of a test is white, and would show between two parts.
+            rule.activity.window.decorView.setBackgroundColor(0xFF002B36.toInt())
             val bars = WindowInsetsCompat.Type.systemBars()
             ViewCompat.setOnApplyWindowInsetsListener(rule.activity.findViewById(android.R.id.content)) { _, insets ->
                 WindowInsetsCompat.Builder(insets).setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, (39.5f * density).toInt(), 0, 0)).setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.NONE)

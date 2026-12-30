@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -106,6 +107,18 @@ class FlowingChatTest {
         }
         times.sort(); Log.i("FlowingChat", "on=$on long ${long.length}: composing and laying out ${"%.1f".format(times[120])}ms, 90% ${"%.1f".format(times[216])}ms, 99% ${"%.1f".format(times[237])}ms")
         assertTrue("${times[216]}", times[216] < 40)
+    }
+
+    /** The same upper edge as in the assistant's chat (openspec mocks-are-specs D8). A picture is left for the eye, in the owner's theme. */
+    @Test fun theConversationRunsUpBehindTheBar() {
+        rule.runOnUiThread { vm = PiSessionViewModel(rule.activity.application) }
+        put(reply, false)
+        val solarized = app.pi.ui.theme.PiThemeStudio.masterPresets.first { it.id == "solarized" }
+        rule.setContent { PiTheme(dark = true, palette = app.pi.ui.theme.PiThemeStudio.synthesize(solarized.canvasFor(true), solarized.accentHue), typographyProfile = app.pi.ui.theme.PiTypographyProfile.build(proseFont = "system")) { Box(Modifier.fillMaxSize()) { ChatScreen(PaddingValues(), vm, {}, {}, {}) } } }
+        rule.waitForIdle(); Thread.sleep(2500); rule.waitForIdle()
+        val on = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation(); val wide = on.targetContext.resources.configuration.screenWidthDp
+        java.io.File(java.io.File(on.targetContext.filesDir, "team-stack").apply { mkdirs() }, "coding-$wide.png").outputStream().use { on.uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue("its end is in sight", top("End 14.") != null)
     }
 
     @Test fun scrollingAwayStays() {
