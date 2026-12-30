@@ -173,7 +173,7 @@ internal fun ChangeLine(state: ChangesState, space: PaddingValues, modifier: Mod
                                 val n = ids.size
                                 val ahead = StudioBuilds.line.count { it.project == project }
                                 Text(tr("$project：包括 main 上的所有内容，前面有 $ahead 个构建", "$project · All of main included · $ahead ahead"), Modifier.padding(vertical = PiSpacing.inline), style = PiType.caption, color = PiTheme.palette.muted)
-                                PiPrimaryButton(if (n == 1) tr("构建这一项", "Build this one") else tr("构建这 $n 项", "Build these $n"), { StudioBuilds.send(ids, failed) }, Modifier.testTag(BuildTags.SEND), enabled = !state.stale && ids.none { it in StudioBuilds.sending })
+                                PiPrimaryButton(if (n == 1) tr("构建这一项", "Build this one") else tr("构建这 $n 项", "Build these $n"), { StudioBuilds.send(ids, failed) }, Modifier.testTag(BuildTags.SEND), enabled = !state.stale && ids.none { it in StudioBuilds.sending }, glow = false)
                             }
                             if (expanded && name == "review") rows.groupBy { it.project }.forEach { (project, list) ->
                                 PiTextAction(tr("核对 $project", "Review $project"), {

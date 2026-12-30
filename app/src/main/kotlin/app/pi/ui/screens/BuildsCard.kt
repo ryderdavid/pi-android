@@ -241,7 +241,7 @@ private fun ReadySection(
                 picked.size == 1 -> tr("构建这一项", "Build this one")
                 else -> tr("构建这 ${picked.size} 项", "Build these ${picked.size}")
             },
-            onClick = { onSend(picked.map { it.id }) }, modifier = Modifier.testTag(BuildTags.SEND), enabled = !busy, compact = true,
+            onClick = { onSend(picked.map { it.id }) }, modifier = Modifier.testTag(BuildTags.SEND), enabled = !busy, compact = true, glow = false,
         )
         val place = if (inLine > 0) tr("排在前面 $inLine 个之后", "after the $inLine in line") else tr("马上开始", "right away")
         Text(
@@ -318,6 +318,7 @@ private fun BuildRow(build: Build, number: Int, next: Build?, asking: Boolean, o
                     modifier = Modifier.padding(top = 8.dp).testTag(BuildTags.ASK),
                     enabled = !asking && !build.asked,
                     compact = true,
+                    glow = false,
                 )
             }
         }

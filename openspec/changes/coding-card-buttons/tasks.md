@@ -7,3 +7,6 @@
 ## 3. Frame
 - [x] 3.1 The segments of the lists around it instead of `PiCard`
 - [x] 3.2 Corner compared with the builds card, pixel by pixel, at both widths; pictures looked at
+## 4. Glow
+- [x] 4.1 `glow = false` on the shared button, used on the coding sessions card, Builds and Feed
+- [x] 4.2 Even ground around the button, pixel by pixel; pictures of all three looked at, close up at the divider
