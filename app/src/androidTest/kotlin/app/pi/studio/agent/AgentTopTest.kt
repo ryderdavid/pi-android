@@ -1,6 +1,7 @@
 package app.pi.studio.agent
 
 import android.graphics.Bitmap
+import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -129,6 +130,8 @@ class AgentTopTest {
         // Its words stand 14 and 4 inside of it.
         val plate = box("agent-plate")?.let { Rect(it.left - 14 * density, it.top - 4 * density, it.right + 14 * density, it.bottom + 4 * density) }; val disc = nodes("agent-disc").map(::at).filter { plate != null && it.top < plate.top && kotlin.math.abs(it.center.x - plate.center.x) < 3 * density }.minByOrNull { it.top }
         if (plate != null && disc != null) put("figure-" + (AgentStore.room?.who?.ifEmpty { null } ?: "captain"), Rect(plate.center.x - 95 * density, disc.top, plate.center.x + 95 * density, plate.bottom))
+        // The board gives him 60 from his chevron on; what can be pressed begins at the edge of the screen.
+        box("back-to-assistant")?.let { put("figure-captain", Rect(it.left + 12 * density, it.top, it.right, it.bottom)) }
         put("team", box("agent-team")); put("waiting", box("crew-news")); put("composer", box("agent-box")); 
         // The board has what can be pressed, 48 high; the app draws the button in the middle of that.
         fun pressed(r: Rect?, wide: Boolean = false) = r?.let { val h = 24 * density; if (wide) Rect(it.left, it.center.y - h, it.right, it.center.y + h) else Rect(it.center.x - h, it.center.y - h, it.center.x + h, it.center.y + h) }
@@ -168,6 +171,48 @@ class AgentTopTest {
         rule.runOnIdle { crew = crew.copy(threads = crew.threads + t("peso", "needs_owner")) }; rule.waitForIdle(); press("crew-news"); assertEquals("several open the list", 3, asked.size); press("team-menu:peso"); assertEquals("cr-peso", asked.last())
         // A Mac that cannot do this yet: the team as before, and a conversation of his own.
         rule.runOnIdle { room = null; crew = crew.copy(threads = listOf(t("peso", "needs_owner"))) }; rule.waitForIdle(); press("agent-team"); assertEquals(2, team); press("crew-news"); assertEquals("cr-peso", opened.last()); press("agent-who"); assertEquals("him", opened.last())
+    }
+    /** The board `captain-top-left`, direction c. */
+    @Test fun theAssistantWaitsAtTheTopLeft() {
+        val two = mapOf("tweak" to "finished", "peso" to "needs_owner", "shellington" to "waits")
+        start(); show(emptyMap(), asked = false); assertTrue("he stands in the middle", nodes("back-to-assistant").isEmpty())
+        show(mapOf("tweak" to "finished", "peso" to "running", "shellington" to "waits"), "tweak"); keep("back-one"); assertEquals(1, nodes("back-to-assistant").size)
+        show(two, "tweak"); keep("back-two"); dark = false; keep("back-light")
+    }
+    /** On the way he is one figure: it begins where he stands in the middle, and ends at the top left. */
+    @Test fun heWalksThereAndBack() {
+        val crew = AgentCrew(names.map { (id, name) -> CrewMember(id, name, "Work", "t1") }, listOf(CrewThread("cr-tweak", "tweak", "Work", "finished", at = 1)), team = true)
+        on.runOnMainSync { AgentStore.resetForTest(on.targetContext) }; start(); show(emptyMap(), asked = false)
+        var room by mutableStateOf(AgentRoom()); var small by mutableStateOf(false); var mood by mutableStateOf("idle"); val asked = mutableListOf<String>()
+        rule.runOnUiThread { rule.activity.setContent { AsOnHisPhone { AgentTop(AgentPlate("Cpt. Barnacles", AgentPlate.Tone.Name), "Cpt. Barnacles", AgentPose.Idle, small = small, crew = crew, room = room, onHim = { }, onOpen = { }, onTeam = { }, onTurn = { asked += it; room = AgentRoom() }, own = mood) } } }
+        rule.waitForIdle()
+        /** His circle, or his picture where he has none. The one that walks is the last. */
+        fun middle(tag: String) = nodes(tag).last().boundsInRoot
+        for (typing in listOf(false, true)) {
+            rule.runOnIdle { small = typing }; rule.waitForIdle()
+            val what = if (typing) "agent-character" else "agent-disc"
+            fun find(n: SemanticsNode): SemanticsNode? {
+                if (n.config.getOrNull(SemanticsProperties.TestTag) == what) return n
+                for (c in n.children) find(c)?.let { return it }
+                return null
+            }
+            fun him() = find(nodes("back-to-assistant").single())!!.boundsInRoot
+            val stood = middle(what)
+            rule.mainClock.autoAdvance = false
+            rule.runOnUiThread { room = AgentRoom("cr-tweak", "tweak") }; rule.mainClock.advanceTimeByFrame(); rule.mainClock.advanceTimeByFrame(); rule.mainClock.advanceTimeByFrame()
+            val begins = him(); val xs = mutableListOf(begins.center.x)
+            repeat(30) { rule.mainClock.advanceTimeByFrame(); xs += him().center.x }
+            rule.mainClock.autoAdvance = true; rule.waitForIdle()
+            assertEquals("he begins where he stood", stood.center.x, begins.center.x, 14 * density); assertEquals(stood.center.y, begins.center.y, 3 * density); assertEquals(stood.width, begins.width, 4 * density)
+            assertEquals("and only goes to the left", xs.sortedDescending(), xs); val top = nodes("back-to-assistant").single().boundsInRoot
+            assertEquals(50 * density, him().center.x - top.left, 1.5f * density); if (!typing) assertEquals(44 * density, him().width, 1.5f * density)
+            assertTrue("large enough to press", top.width >= 48 * density && top.height >= 47.5f * density)
+            assertTrue(nodes("assistant-busy").isEmpty()); rule.runOnIdle { mood = "working" }; rule.mainClock.autoAdvance = false; rule.mainClock.advanceTimeBy(100); assertEquals("he works", 1, nodes("assistant-busy").size); rule.runOnUiThread { mood = "idle" }; rule.mainClock.advanceTimeBy(100); rule.mainClock.autoAdvance = true
+            // The ring is not on the board, so there is a picture of it.
+            rule.runOnIdle { mood = "working" }; keep(if (typing) "back-typing" else "back-ring"); rule.runOnIdle { mood = "idle" }
+            press("back-to-assistant"); assertEquals("", asked.last()); rule.waitForIdle(); assertTrue("he is in the middle again", nodes("back-to-assistant").isEmpty())
+            assertEquals(stood.center.x, middle(what).center.x, 1f)
+        }
     }
     /** The board `pronouns`: one more row in the sheet that is there. */
     @Test fun pronounsStandInNameAndRole() {

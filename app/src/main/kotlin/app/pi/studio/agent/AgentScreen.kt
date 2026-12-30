@@ -469,12 +469,12 @@ private fun Header(name: String, view: AgentView?, heard: Boolean, small: Boolea
 
 /** He stands on his plate, so the plate starts a little above his feet. */
 @Composable
-internal fun StandingOnPlate(plate: AgentPlate, pose: AgentPose, dimmed: Boolean, modifier: Modifier = Modifier, who: String? = null, /** A second line on the plate. */ about: String? = null) {
+internal fun StandingOnPlate(plate: AgentPlate, pose: AgentPose, dimmed: Boolean, modifier: Modifier = Modifier, who: String? = null, /** A second line on the plate. */ about: String? = null, /** For him alone, without the plate. */ figure: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         // Everybody's circle and feet are where his are, whatever is drawn below the feet in the artwork.
         val his = AgentArtwork.sprite; val own = who?.let { AgentArtwork.of(it) }
         val lower = if (his == null || own == null) 0.dp else characterHeight() * ((own.body.last + 1f) / own.rules.cell.height - (his.body.last + 1f) / his.rules.cell.height)
-        AgentCharacter(pose, Modifier.offset(y = -lower), dimmed = dimmed, who = who)
+        AgentCharacter(pose, Modifier.offset(y = -lower).then(figure), dimmed = dimmed, who = who)
         val overlap = characterHeight() * 0.055f
         NamePlate(plate, Modifier.layout { measurable, constraints ->
             val placed = measurable.measure(constraints); val up = overlap.roundToPx()
@@ -485,10 +485,10 @@ internal fun StandingOnPlate(plate: AgentPlate, pose: AgentPose, dimmed: Boolean
 
 /** The small header (openspec agent-pill-alignment): he stands in his plate, with his head above it. */
 @Composable
-internal fun AgentPill(plate: AgentPlate, pose: AgentPose, dimmed: Boolean, modifier: Modifier = Modifier, who: String? = null) {
+internal fun AgentPill(plate: AgentPlate, pose: AgentPose, dimmed: Boolean, modifier: Modifier = Modifier, who: String? = null, /** For him alone, without the plate. */ figure: Modifier = Modifier) {
     Layout(modifier = modifier, content = {
         NamePlate(plate, Modifier, height = PILL, start = 48.dp)
-        AgentCharacter(pose, scale = 0.5f, disc = false, dimmed = dimmed, stand = PILL_STAND, who = who)
+        AgentCharacter(pose, figure, scale = 0.5f, disc = false, dimmed = dimmed, stand = PILL_STAND, who = who)
     }) { (name, him), constraints ->
         val pill = name.measure(constraints.copy(minWidth = 0, minHeight = 0))
         val body = him.measure(Constraints())
@@ -506,6 +506,9 @@ internal fun AgentPill(plate: AgentPlate, pose: AgentPose, dimmed: Boolean, modi
 }
 private val PILL = 40.dp
 private val PILL_STAND = 46.dp
+/** Where the feet are below the top of [AgentPill], and the middle of the figure from its left edge. */
+internal val PillFeet = 44.dp
+internal val PillFigure = 24.dp
 
 @Composable
 internal fun NamePlate(plate: AgentPlate, modifier: Modifier, height: Dp = 32.dp, start: Dp = 14.dp, about: String? = null) {
