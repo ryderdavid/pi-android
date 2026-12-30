@@ -1,0 +1,66 @@
+{
+  "screens": [
+    {
+      "board": "team-stack",
+      "revision": 8,
+      "direction": "a",
+      "signedOff": "2026-12-29",
+      "words": "This looks perfect",
+      "test": "app.pi.studio.agent.AgentTopTest#theScreensOfTheBoard",
+      "screens": {
+        "alone": "alone-444",
+        "one": "one-444",
+        "many": "many-444",
+        "menu": "menu-444",
+        "light": "light-444",
+        "lightmenu": "lightmenu-444",
+        "open": "one-870",
+        "openlight": "light-870"
+      },
+      "notMeasured": {
+        "typing": "the emulator has no keyboard of the owner's; AgentPill is unchanged"
+      }
+    },
+    {
+      "board": "pronouns",
+      "revision": 2,
+      "direction": "a",
+      "signedOff": "2026-12-29",
+      "words": "Yes",
+      "test": "app.pi.studio.agent.AgentTopTest#pronounsStandInNameAndRole",
+      "screens": {
+        "open": "sheet-444",
+        "light": "sheetlight-444"
+      },
+      "notMeasured": {
+        "page": "the page as it was"
+      }
+    }
+  ],
+  "conditions": {
+    "cover": "1248x1972 at 450 dpi",
+    "inner": "2447x1848 at 450 dpi",
+    "fontScale": 0.875,
+    "theme": "Solarized",
+    "typeface": "system",
+    "statusBar": 39.5
+  },
+  "different": [
+    {
+      "what": "What stands above the last answer is about 5 lower",
+      "why": "A bubble of text is 5 lower than it was drawn. The app's bubbles were not changed"
+    },
+    {
+      "what": "The pronoun switch is 10 lower in height, and the two fields above it stand 9 to 13 lower",
+      "why": "It is the app's own PiSegmentedControl"
+    },
+    {
+      "what": "The list of the team is 4 narrower",
+      "why": "It is as wide as its words in the app's type"
+    },
+    {
+      "what": "The mark of one who asks is more yellow",
+      "why": "The theme's own warning colour"
+    }
+  ]
+}
