@@ -35,3 +35,5 @@
 **D11. Only for an app that knows it.** The app says so with a header. For another one nobody but the assistant gets the word.
 
 **D12. The recipient travels with the message.** The app sends the name that stood in its box. The daemon asks the small model only when a specialist has the word: the assistant hands work out himself, as before.
+
+**D13. How well the small model decides.** `scripts/check-router.ts` asks the real one 28 invented messages. On 2026-12-29 none went to the wrong specialist, one stayed although it should have moved, and an answer took 125 ms in the middle and 245 ms at most.
