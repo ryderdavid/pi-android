@@ -135,7 +135,7 @@ internal fun CrewRow(block: AgentBlock, onOpen: (String) -> Unit) {
                 Text(name, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), color = scheme.onSurface, maxLines = 1, softWrap = false)
                 Text(block.label, Modifier.weight(1f, fill = false), style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else Column(Modifier.weight(1f, fill = false)) {
-                    Text(block.label, style = PiType.rowTitle, color = scheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(block.label, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), color = scheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(if (state == "running") name + " · " + crewWords(state, thread?.activity) else name, Modifier.testTag("crew-state"), style = PiType.caption,
                         color = if (state == "running") palette.accent else palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -176,7 +176,7 @@ internal fun CodingLine(message: AgentMessage, block: AgentBlock) {
                 Icon(PiIcons.Pi, null, Modifier.size(22.dp), tint = palette.accent)
             }
             Column(Modifier.weight(1f, fill = false)) {
-                Text(title, style = PiType.rowTitle, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(title, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(words, Modifier.testTag("coding-line-state"), style = PiType.caption, color = if (working) palette.accent else palette.muted, maxLines = 1)
             }
             if (row != null && !working) CrewMark(state)
