@@ -45,7 +45,8 @@ async function lab(t:any,{crewTimes={},members=MEMBERS as any,extension=PACKAGE}
   const threads=async()=>(await view()).crew.threads
   const state=(want:string,i=0)=>until(async()=>{ const x=(await threads())[i]; return x?.state===want&&x },want)
   const side=async(id:string)=>(await l.api(`agent/crew/${id}/view`)).json
-  const texts=(v:any)=>v.messages.flatMap((m:any)=>m.blocks.map((b:any)=>b.kind==='crew'?`<${b.report?'from':'to'} ${b.who}: ${b.label}>`:b.kind==='brief'?'BRIEF':b.kind==='approval'?'? '+b.title:(m.role==='user'?'> ':'')+(b.text??b.note??b.notes?.join())))
+  // While he moves to another daemon there is no view for a moment.
+  const texts=(v:any)=>(v?.messages??[]).flatMap((m:any)=>m.blocks.map((b:any)=>b.kind==='crew'?`<${b.report?'from':'to'} ${b.who}: ${b.label}>`:b.kind==='brief'?'BRIEF':b.kind==='approval'?'? '+b.title:(m.role==='user'?'> ':'')+(b.text??b.note??b.notes?.join())))
   const shown=(what:string)=>until(async()=>{ const v=await view(); return texts(v).some((x:string)=>x.includes(what))&&v.mood==='idle'&&v },what)
   const post=(id:string,path:string,body:object={})=>l.api(`agent/crew/${id}/${path}`,body)
   return {l,dir,his,theirs,view,says,start,threads,state,side,texts,shown,post}

@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -73,9 +74,9 @@ internal object CrewRowRules {
     private const val WAITS_MS = 24 * 3600_000L
 
     /** [crew] lists the newest conversation first. In the order in which the work began, so that nobody changes places while they work. */
-    fun spots(crew: AgentCrew, now: Long): List<CrewSpot> = crew.threads.asReversed()
-        .filter { t -> crew.member(t.who) != null && when (t.state) { "running" -> true; "needs_owner" -> now - t.at < WAITS_MS; "finished", "failed" -> now - t.at < FRESH_MS; else -> false } }
-        .groupBy { it.who }.values.map { own -> own.minWith(compareBy<CrewThread> { rank(it.state) }.thenByDescending { it.at }) }
+    fun spots(crew: AgentCrew, now: Long, /** Who has the word stays, however long ago it worked. */ holder: String = ""): List<CrewSpot> = crew.threads.asReversed()
+        .filter { t -> crew.member(t.who) != null && (t.id == holder || t.waits || when (t.state) { "running" -> true; "needs_owner" -> now - t.at < WAITS_MS; "finished", "failed" -> now - t.at < FRESH_MS; else -> false }) }
+        .groupBy { it.who }.values.map { own -> own.minWith(compareBy<CrewThread> { if (it.id == holder) -1 else rank(it.state) }.thenByDescending { it.at }) }
         .map { CrewSpot(it.who, it.id, it.state, it.activity) }.sortedBy { if (it.state == "needs_owner") 0 else 1 }
     private fun rank(state: String) = when (state) { "needs_owner" -> 0; "running" -> 1; "failed" -> 2; else -> 3 }
 
@@ -94,9 +95,9 @@ internal object CrewRowRules {
 
 /** Who is there now. It looks again by itself, because some leave after a while. */
 @Composable
-internal fun rememberCrewSpots(crew: AgentCrew = AgentStore.crew): List<CrewSpot> {
+internal fun rememberCrewSpots(crew: AgentCrew = AgentStore.crew, holder: String = ""): List<CrewSpot> {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val spots = remember(crew, now) { CrewRowRules.spots(crew, maxOf(now, System.currentTimeMillis())) }
+    val spots = remember(crew, now, holder) { CrewRowRules.spots(crew, maxOf(now, System.currentTimeMillis()), holder) }
     LaunchedEffect(crew, spots.isEmpty()) { now = System.currentTimeMillis(); while (spots.isNotEmpty()) { delay(15_000); now = System.currentTimeMillis() } }
     return spots
 }
@@ -112,11 +113,12 @@ private val SMALL_FEET = 45.dp
 @Composable
 internal fun CrewHeader(
     plate: AgentPlate, name: String, pose: AgentPose, dimmed: Boolean, spots: List<CrewSpot>, small: Boolean, modifier: Modifier = Modifier,
-    crew: AgentCrew = AgentStore.crew, onHim: (() -> Unit)?, onOpen: (String) -> Unit, onTeam: (() -> Unit)?,
+    crew: AgentCrew = AgentStore.crew, /** Who has the word, or null if nobody can have it. */ room: AgentRoom? = null, onHim: (() -> Unit)?, onOpen: (String) -> Unit, onTeam: (() -> Unit)?,
 ) = BoxWithConstraints(modifier.fillMaxWidth()) {
     val palette = PiTheme.palette; val density = LocalDensity.current
     val together = spots.isNotEmpty() && plate.tone != AgentPlate.Tone.Trouble
-    val shown = if (together) spots.take(CrewRowRules.MOST) else emptyList()
+    // Whoever has the word is always among those that are seen.
+    val shown = if (!together) emptyList() else spots.take(CrewRowRules.MOST).let { near -> val held = spots.firstOrNull { it.thread == room?.thread }; if (held == null || held in near) near else near.dropLast(1) + held }
     val moves = remember(together, shown.size) { ValueAnimator.areAnimatorsEnabled() }
     val time = if (moves) MOVE_MS else 0
     val sprite = AgentArtwork.sprite
@@ -143,8 +145,8 @@ internal fun CrewHeader(
             enter = if (moves) fadeIn(tween(time)) + scaleIn(tween(time), 0.6f) else fadeIn(snap()), exit = if (moves) fadeOut(tween(time)) + scaleOut(tween(time), 0.6f) else fadeOut(snap())) {
             spot?.let { s ->
                 val label = if (member.name == name) member.role else CrewRowRules.short(member.name)
-                Person(label, step, feet, small, Modifier.testTag("crew-spot:" + s.who), said = "${member.name}, ${crewWords(s.state, s.activity)}", tone = when (s.state) { "needs_owner", "failed" -> palette.warning; else -> null },
-                    mark = when (s.state) { "needs_owner", "failed" -> palette.warning; "finished" -> palette.success; else -> null }, done = s.state == "finished", click = { onOpen(s.thread) }) {
+                Person(label, step, feet, small, Modifier.testTag("crew-spot:" + s.who), said = "${member.name}, ${crewWords(s.state, s.activity)}", chosen = room?.thread == s.thread, tone = when (s.state) { "needs_owner", "failed" -> palette.warning; else -> null },
+                    mark = when (s.state) { "needs_owner", "failed" -> palette.warning; "finished" -> palette.success.takeIf { room?.thread != s.thread }; else -> null }, done = s.state == "finished", click = { onOpen(s.thread) }) {
                     AgentCharacter(if (s.state == "finished") AgentPose.Done else crewPose(s.state), stand = stand, who = s.who)
                 }
             }
@@ -153,7 +155,7 @@ internal fun CrewHeader(
     // Last, so that he is in front while they come from beside him.
     if (small && !together) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { AgentPill(plate, pose, dimmed, Modifier.him(name, onHim)) }
     else if (small || gathered > 0.5f) Box(Modifier.offset(x = his - step / 2)) {
-        Person(CrewRowRules.short(name), step, feet, small, Modifier.testTag("agent-who"), said = "$name, ${plate.text}", strong = true, tone = palette.accent.takeIf { plate.tone == AgentPlate.Tone.Busy }, click = onHim) {
+        Person(CrewRowRules.short(name), step, feet, small, Modifier.testTag("agent-who"), said = "$name, ${plate.text}", strong = true, chosen = room != null && room.thread.isEmpty(), tone = palette.accent.takeIf { plate.tone == AgentPlate.Tone.Busy }, click = onHim) {
             AgentCharacter(pose, dimmed = dimmed, stand = if (small) stand else lerp(own, stand, gathered), scale = 0.85f)
         }
     } else Box(Modifier.offset(x = his - maxWidth / 2).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -180,21 +182,23 @@ private fun Modifier.him(name: String, onHim: (() -> Unit)?) = piClickable(enabl
 
 /** A figure with its feet on [feet], and its name below. The whole of it is pressed. */
 @Composable
-private fun Person(label: String, width: Dp, feet: Dp, small: Boolean, modifier: Modifier, said: String, strong: Boolean = false, tone: Color? = null, mark: Color? = null, done: Boolean = false, click: (() -> Unit)?, figure: @Composable () -> Unit) {
+private fun Person(label: String, width: Dp, feet: Dp, small: Boolean, modifier: Modifier, said: String, strong: Boolean = false, /** It has the word. */ chosen: Boolean = false, tone: Color? = null, mark: Color? = null, done: Boolean = false, click: (() -> Unit)?, figure: @Composable () -> Unit) {
     val palette = PiTheme.palette; val density = LocalDensity.current
     // Names have a fixed place, so they grow only as far as they fit. Who it is can also be seen, and is read out whole.
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.08f))) {
     Box(modifier.width(width).piClickable(enabled = click != null, role = Role.Button, haptic = PiHaptic.Click, indication = null, pressedScale = PiMotion.pressScale) { click?.invoke() }
-        .clearAndSetSemantics { contentDescription = said; role = Role.Button; if (click != null) onClick { click(); true } }) {
+        .clearAndSetSemantics { contentDescription = said; role = Role.Button; selected = chosen; if (click != null) onClick { click(); true } }) {
         Box(Modifier.fillMaxWidth().height(if (small) maxOf(feet, 48.dp) else feet)) {
+            // Around the circle behind it, which all have at the same place, and behind the figure.
+            if (chosen) (if (small) 34.dp else 56.dp).let { tall -> Box(Modifier.align(Alignment.TopCenter).offset(y = feet - tall * 1.165f).size(tall * 1.07f).border(2.5.dp, palette.accent, CircleShape).testTag("has-the-word")) }
             // A figure's margins are wider than its place.
             Box(Modifier.align(Alignment.TopCenter).height(feet).wrapContentSize(Alignment.BottomCenter, unbounded = true)) { figure() }
             if (mark != null) Box(Modifier.align(Alignment.TopCenter).offset(x = if (small) 14.dp else 20.dp, y = feet - (if (small) 34.dp else 58.dp)).size(if (small) 15.dp else 18.dp).clip(CircleShape).background(MaterialTheme.colorScheme.background).padding(1.5.dp).clip(CircleShape).background(mark), contentAlignment = Alignment.Center) {
                 if (done) Icon(PiIcons.Check, null, Modifier.size(if (small) 9.dp else 11.dp), tint = palette.contrastOn(mark)) else Text("!", style = PiType.chipLabel.copy(fontWeight = FontWeight.Bold), color = palette.contrastOn(mark))
             }
         }
-        if (!small) Text(label, Modifier.align(Alignment.TopCenter).padding(top = feet + PiSpacing.small), style = PiType.caption.copy(fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-            color = tone ?: MaterialTheme.colorScheme.onSurface)
+        if (!small) Text(label, Modifier.align(Alignment.TopCenter).padding(top = feet + PiSpacing.small), style = PiType.caption.copy(fontWeight = if (strong || chosen) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+            color = tone ?: palette.accent.takeIf { chosen } ?: MaterialTheme.colorScheme.onSurface)
     }
     }
 }

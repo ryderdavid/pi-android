@@ -13,7 +13,7 @@ type Card={id:string,after:number,at:number,block:AgentBlock}
 
 export class CrewView {
   private readonly id:string
-  private readonly o:{record():CrewRecord|undefined,member():CrewMember|null,session():Session|undefined,captain:string}
+  private readonly o:{record():CrewRecord|undefined,member():CrewMember|null,session():Session|undefined,captain:string,heard?():void}
   private readonly out=new Set<(frame:object)=>void>()
   private messages:AgentMessage[]=[]
   private first=0
@@ -24,6 +24,16 @@ export class CrewView {
   private stopping=false
   private timer:NodeJS.Timeout|undefined
   private reading:Promise<void>|null=null
+  /** All that was read of it so far, for the shared thread (openspec one-room D9). */
+  private readonly kept=new Map<string,AgentMessage>()
+  private whole=false
+  all():AgentMessage[]{
+    if(!this.whole){ this.whole=true; for(const m of readEntries(this.entries() as any,0))if(!this.kept.has(m.id))this.kept.set(m.id,m) }
+    const waiting=this.waiting()
+    return [...[...this.kept.values()].filter(m=>!m.blocks.some(b=>b.kind==='brief')),...waiting].sort((a,b)=>a.seq-b.seq)
+  }
+  get live(){ return this.writing }
+  waiting(){ return this.open().map(this.message) }
   private again=false
   activity:string|null=null
   /** The last thing it said, whole, and why it failed. */
@@ -54,7 +64,7 @@ export class CrewView {
   /** Reads the newest page. Calls that arrive meanwhile share a second read after it. */
   read():Promise<void>{
     if(this.reading){ this.again=true; return this.reading }
-    const work=(async()=>{ do { this.again=false; const p=await this.page(); this.messages=readEntries(p.entries as any,p.first); this.first=p.first; this.end=p.end } while(this.again) })()
+    const work=(async()=>{ do { this.again=false; const p=await this.page(); this.messages=readEntries(p.entries as any,p.first); this.first=p.first; this.end=p.end; for(const m of this.messages)this.kept.set(m.id,m) } while(this.again); this.o.heard?.() })()
     this.reading=work
     const over=()=>{ this.reading=null }
     work.then(over,over)
@@ -66,6 +76,7 @@ export class CrewView {
 
   frame(f:any){
     const {data}=f
+    if(f.t==='evt'&&f.name==='agent')queueMicrotask(()=>this.o.heard?.())
     if(f.t==='req'||f.name==='ui.cancel'||f.name==='session.bound')return this.refresh()
     if(f.t!=='evt'||f.name!=='agent')return
     switch(data?.type){

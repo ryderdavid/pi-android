@@ -8,6 +8,7 @@ import { z } from 'zod'
 import type { Config } from './config.ts'
 import { agentDir, artworkDir, artworkName, readArtwork } from './agent-config.ts'
 import type { Crew } from './crew.ts'
+import type { RoomTalk } from './room-talk.ts'
 import { TeamMoved, TeamRefused, wordsShape, type Team } from './crew-team.ts'
 import { AgentLink, type AgentSummary } from './agent-link.ts'
 import { attachmentId, attachmentsRoot, findAttachment, nameFiles } from './attachments.ts'
@@ -35,7 +36,7 @@ const answerShape=z.object({messageId:key,runId:key,effectId:key.optional(),answ
 const MAX_BUFFERED=8*1024*1024
 
 /** The assistant that is a Pi session (openspec run-assistant-on-pi D12). Where there is one, it answers these calls instead of Rakazo. */
-export type OwnAssistant={link():AssistantLink,screen:AssistantScreen|null,relay:AgentRelay|null,crew():Crew|null,team:Team,made:Made,/** Where a coding session has something. Null: nowhere any more. */ place(id:string,kind:PlaceKind):Promise<Place|null>,/** Lets him and a coding session talk, or not. */ connect(id:string,link:'on'|'paused'|'off'):boolean}
+export type OwnAssistant={link():AssistantLink,screen:AssistantScreen|null,relay:AgentRelay|null,crew():Crew|null,room():RoomTalk|null,team:Team,made:Made,/** Where a coding session has something. Null: nowhere any more. */ place(id:string,kind:PlaceKind):Promise<Place|null>,/** Lets him and a coding session talk, or not. */ connect(id:string,link:'on'|'paused'|'off'):boolean}
 /** [changed] is called when the attention list may have a new answer. */
 export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void,own:OwnAssistant|null=null){
   const dir=agentDir(config)
@@ -48,8 +49,8 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   }
   let last=''
   const out={
-    view:(frame:object)=>{ if(phones.size)send(JSON.stringify(frame)) },
-    live:(frame:object)=>{ if(phones.size)send(JSON.stringify(frame)) },
+    view:(frame:object)=>{ if(phones.size)send(JSON.stringify(own?.room()?.view(frame as any)??frame)) },
+    live:(frame:object)=>{ if(phones.size)send(JSON.stringify(own?.room()?.live(frame)??frame)) },
     /** Something only a phone knows. False when none has his page open. */
     ask:(frame:object)=>{ send(JSON.stringify(frame)); return [...phones].some(p=>p.readyState===p.OPEN) },
     crew:(frame:object)=>{ if(phones.size)send(JSON.stringify({kind:'crew',...frame})) },
@@ -95,8 +96,19 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   }
 
   app.get('/api/v1/agent',async()=>({agent:summary()}))
-  app.get('/api/v1/agent/view',guarded(async()=>agent().view()))
-  app.get('/api/v1/agent/messages',guarded(async req=>agent().older(z.object({before:z.coerce.number().int().min(0).max(1e12)}).parse(req.query).before)))
+  /** An app says that it can show who has the word (openspec one-room D11). */
+  const knows=(req:any)=>{ if(req.headers['x-pi-agent'])own?.room()?.room.knows(req.headers['x-pi-room']==='1') }
+  app.get('/api/v1/agent/view',guarded(async req=>{ knows(req); return own?own.room()?.view(own.link().view())??own.link().view():agent().view() }))
+  app.get('/api/v1/agent/messages',guarded(async req=>{
+    const {before}=z.object({before:z.coerce.number().int().min(0).max(1e12)}).parse(req.query), r=await agent().older(before)
+    return own?.room()?.older(before,r as any)??r
+  }))
+  app.post('/api/v1/agent/room',guarded(async req=>{
+    const {to}=z.object({to:z.string().max(40)}).strict().parse(req.body), room=own?.room()
+    if(!room)throw new RakazoError(404,'gone')
+    await room.tap(to); return {}
+  }))
+  app.post('/api/v1/agent/room/keep',guarded(async()=>{ const r=await own?.room()?.keep(); return r??{} }))
   // Where a button of a card leads (openspec coding-sessions-card D8). Gone is an answer, not an error.
   app.get('/api/v1/agent/place',guarded(async req=>{
     const q=z.object({session:z.string().max(20),kind:z.string().max(20)}).parse(req.query), kind=PLACES.find(k=>k===q.kind)
@@ -109,8 +121,10 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   }))
   app.get('/api/v1/agent/page',guarded(async()=>agent().page()))
   app.post('/api/v1/agent/send',guarded(async req=>{
-    const {id,text,model,answers,files}=z.object({id:nonce,text:z.string().trim().max(50_000),model:key.optional(),answers:key.optional(),files:z.array(attachmentId).max(20).default([])}).strict()
+    const {id,text,model,answers,files,to}=z.object({to:z.string().max(40).optional(),id:nonce,text:z.string().trim().max(50_000),model:key.optional(),answers:key.optional(),files:z.array(attachmentId).max(20).default([])}).strict()
       .refine(m=>m.text||m.files.length).parse(req.body)
+    const elsewhere=await own?.room()?.send({id:'pi-studio-'+id,text,to,plain:!files.length&&!answers})
+    if(elsewhere)return elsewhere
     if(files.length){
       // A field and a command take words only (openspec assistant-attachments D6).
       if(!own||answers||isCommand(text))throw new RakazoError(422,'files')
@@ -125,10 +139,10 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   app.post('/api/v1/agent/model',guarded(async req=>{
     await agent().use(z.object({model:key.nullable()}).strict().parse(req.body).model); return {}
   }))
-  app.post('/api/v1/agent/card',guarded(async req=>agent().cardAnswer(cardShape.parse(req.body))))
+  app.post('/api/v1/agent/card',guarded(async req=>{ const a=cardShape.parse(req.body); return await own?.room()?.cardAnswer(a)?{}:agent().cardAnswer(a) }))
   app.post('/api/v1/agent/card/failed',guarded(async req=>{
     const {id,surfaceId,errors}=failedShape.parse(req.body)
-    return agent().cardFailed(id,surfaceId,errors)
+    return await own?.room()?.cardFailed(id,surfaceId,errors)?{}:agent().cardFailed(id,surfaceId,errors)
   }))
   // What a card loads and saves by itself (openspec assistant-live-cards). The host has the same limits.
   app.post('/api/v1/agent/card/call',guarded(async req=>agent().cardCall(z.object({
@@ -144,7 +158,7 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     const {key,...change}=z.object({key:madeKey,name:z.string().max(40).optional(),pinned:z.boolean().optional(),archived:z.boolean().optional()}).strict().parse(req.body)
     return all.mark(key,change)
   }))
-  app.post('/api/v1/agent/stop',guarded(async()=>{ await agent().stop(); return {} }))
+  app.post('/api/v1/agent/stop',guarded(async()=>{ if(!await own?.room()?.stop())await agent().stop(); return {} }))
   const lease=z.object({leaseId:key.optional()}).strict()
   /** The same calls for whichever computer the agent has. */
   const desk=<T>(work:(req:any,screen:AssistantScreen,reply:any)=>Promise<T>|T,rakazo:(req:any)=>Promise<T>)=>async(req:any,reply:any)=>{
@@ -185,8 +199,7 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     await rakazo.giveScreen(leaseId,answer); return {}
   }))
   app.post('/api/v1/agent/clear',guarded(async()=>{ await agent().clear(); return {} }))
-  app.post('/api/v1/agent/answer',guarded(async req=>agent().answer(
-    answerShape.parse(req.body))))
+  app.post('/api/v1/agent/answer',guarded(async req=>{ const a=answerShape.parse(req.body); return await own?.room()?.answer(a)??agent().answer(a) }))
   app.post('/api/v1/agent/location',guarded(async req=>{
     const {id,value}=z.object({id:key,value:z.record(z.string(),z.unknown()).refine(v=>Buffer.byteLength(JSON.stringify(v))<=16*1024).nullable()}).strict().parse(req.body)
     return {accepted:own?await own.link().located(id,value):false}
@@ -210,7 +223,7 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     if(!art)return reply.code(404).send({error:'no_artwork'})
     return reply.type(art.sheet.endsWith('.webp')?'image/webp':'image/png').header('x-artwork-version',art.version).send(await readFile(art.file))
   })
-  app.get('/ws/v1/agent',{websocket:true},async socket=>{
+  app.get('/ws/v1/agent',{websocket:true},async(socket,req)=>{
     socket.on('error',()=>socket.terminate())
     socket.on('close',()=>phones.delete(socket))
     const there=await elsewhere()
@@ -219,8 +232,8 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     // The owner looks at him: try again even after giving up.
     own?.link().wake()
     if(!own&&!rakazo.configured)return socket.close(4004,'No agent')
-    phones.add(socket)
-    const view=agent().view()
+    phones.add(socket); knows(req)
+    const view=own?own.room()?.view(own.link().view())??own.link().view():agent().view()
     if(view)socket.send(JSON.stringify(view))
   })
   // The team, and the owner's changes to it (openspec assistant-team). What was refused is an answer: the phone shows why.

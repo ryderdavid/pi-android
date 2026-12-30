@@ -20,6 +20,8 @@ export type AgentSummary={engine?:'pi',files?:true,id:string,name:string,link:Li
 export type AgentView={kind:'agent',engine?:'pi',over?:string[],now:number,id:string,name:string,link:LinkState,mood:AgentMood,version:RakazoVersion|null,openUrl:string,
   activity:string|null,writing:string,unread:boolean,unprompted:boolean,finishedLongAt:number|null,stopping:boolean,
   messages:AgentMessage[],waiting:AgentMessage[],olderCursor:number|null,artwork:string|null,
+  /** Who has the word: a conversation and whose it is, both empty for the assistant (openspec one-room). */
+  room?:{thread:string,who:string},
   /** This daemon can clear the conversation (openspec clear-agent-chat). */
   canClear?:true,
   /** This daemon can show his screen (openspec agent-live-view). */

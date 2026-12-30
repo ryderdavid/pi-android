@@ -72,6 +72,8 @@ internal data class AgentBlock(
     val workspaceId: String = "",
     val sessionFile: String = "",
     val note: String = "",
+    /** Somebody else has the word from here on: why, and whether it can be taken back. */
+    val thread: String = "", val why: String = "", val keep: String? = null,
     /** Addresses in [text] that a card may load without a tap. */
     val links: List<String> = emptyList(),
     /** A side conversation (openspec assistant-crew): its id, whose it is, and whether what follows came from there. */
@@ -99,6 +101,8 @@ internal data class AgentMessage(
     val at: Long = 0,
     val runId: String = "",
     val blocks: List<AgentBlock> = emptyList(),
+    /** Set on what a specialist said, or the owner to it, in the shared thread. */
+    val who: String = "",
 ) {
     val mine: Boolean get() = role == "user"
     val waits: Boolean get() = blocks.any { it.pending || it.waiting }
@@ -121,11 +125,13 @@ internal data class AgentMessage(
 /** One of his specialists (openspec assistant-crew). [artwork]: the version of its own character, if it has one. */
 @Serializable internal data class CrewMember(val id: String = "", val name: String = "", val role: String = "", val artwork: String? = null, /** It gets no new work. */ val off: Boolean = false)
 /** A side conversation as a row shows it. [state]: running, needs_owner, finished, failed or stopped. */
-@Serializable internal data class CrewThread(val id: String = "", val who: String = "", val title: String = "", val state: String = "", val activity: String? = null, val at: Long = 0)
+@Serializable internal data class CrewThread(val id: String = "", val who: String = "", val title: String = "", val state: String = "", val activity: String? = null, val at: Long = 0, /** Its result waits until the owner turns to it. */ val waits: Boolean = false)
 @Serializable internal data class AgentCrew(val members: List<CrewMember> = emptyList(), val threads: List<CrewThread> = emptyList(), /** The owner can change the team from here. */ val team: Boolean = false) {
     fun member(id: String) = members.firstOrNull { it.id == id }
     fun thread(id: String) = threads.firstOrNull { it.id == id }
 }
+/** The conversation that has the word, and whose it is. Both empty: the assistant. */
+@Serializable internal data class AgentRoom(val thread: String = "", val who: String = "")
 /** Set on the view of a side conversation. */
 @Serializable internal data class CrewAbout(val id: String = "", val who: String = "", val title: String = "", val state: String = "", val role: String = "", val captain: String = "")
 
@@ -162,6 +168,8 @@ internal data class AgentView(
     /** Null from a Mac without them. */
     val crew: AgentCrew? = null,
     val thread: CrewAbout? = null,
+    /** Who has the word (openspec one-room). Null from a Mac that does not know of it. */
+    val room: AgentRoom? = null,
 ) {
     /** He is a Pi session on the Mac: nothing of him is in Rakazo. */
     val onPi: Boolean get() = engine == "pi"
@@ -208,6 +216,10 @@ internal data class AgentOutgoing(
     val files: List<AgentFile> = emptyList(),
     /** Where the conversation showed it before the Mac has answered for it (openspec show-sent-message-once). It may still be turned down. */
     val place: Long? = null,
+    /** Who stood in the message box: a side conversation, or the assistant if empty. */
+    val to: String? = null,
+    /** A specialist has it, and it stands in the thread from here on. */
+    val after: Double? = null,
 )
 
 /** One attached file. [id] is the Mac's name for it. */
