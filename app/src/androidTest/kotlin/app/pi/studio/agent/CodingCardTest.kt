@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -69,7 +71,7 @@ class CodingCardTest {
         File(dir, "$name-${if (instrumentation.targetContext.resources.configuration.screenWidthDp >= 600) "wide" else "narrow"}.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
     private fun targets() {
-        for (node in rule.onAllNodes(hasClickAction()).fetchSemanticsNodes()) assertTrue("${node.config} ${node.touchBoundsInRoot}", with(rule.density) { node.size.height >= 47.5.dp.toPx() && node.size.width >= 40.dp.toPx() })
+        for (node in rule.onAllNodes(hasClickAction()).fetchSemanticsNodes()) assertTrue("${node.config} ${node.touchBoundsInRoot}", with(rule.density) { node.touchBoundsInRoot.height >= 47.5.dp.toPx() && node.touchBoundsInRoot.width >= 40.dp.toPx() })
     }
 
     @Test fun whatWaitsSaysSoAndLeadsThere() {
@@ -85,6 +87,14 @@ class CodingCardTest {
         // What was unfolded stays so while the card changes where it stands.
         rows = listOf(approval, attempt.copy(waits = false, status = "working", text = "", attempt = "", place = "session"), working, done); rule.waitForIdle()
         rule.onNodeWithText("1 needs you").assertIsDisplayed(); rule.onNodeWithText("Reading for more than an hour").assertExists()
+    }
+
+    /** Drawn as small as in Feed; a finger that lands just above still presses it. */
+    @Test fun aSmallButtonTakesATapBesideIt() {
+        rows = listOf(attempt); show()
+        val button = rule.onNodeWithTag("coding-open")
+        assertEquals(34f, with(rule.density) { button.fetchSemanticsNode().size.height.toDp().value }, 0.5f)
+        button.performTouchInput { click(Offset(centerX, -5.dp.toPx())) }; assertEquals(listOf("cs-3/checklist"), opened)
     }
 
     @Test fun withNothingWaitingItIsALine() {

@@ -1,0 +1,12 @@
+## ADDED Requirements
+
+### Requirement: Buttons as light as elsewhere
+Buttons in the coding sessions card SHALL have the size of those in Feed and the builds card. Their touch area SHALL be at least 48 dp high, and their text SHALL NOT be cut when the text size is large.
+
+#### Scenario: Tap beside the drawn button
+- **WHEN** the owner taps just above the drawn edge of a button
+- **THEN** the button is pressed
+
+#### Scenario: Large text
+- **WHEN** the text size is doubled
+- **THEN** the button grows with its text
