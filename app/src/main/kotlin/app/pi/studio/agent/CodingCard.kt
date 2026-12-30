@@ -3,6 +3,7 @@ package app.pi.studio.agent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -29,10 +30,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
-import app.pi.ui.components.PiCard
-import app.pi.ui.components.PiDivider
+import app.pi.ui.components.PiCardGroupPosition
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
@@ -43,6 +42,8 @@ import app.pi.ui.components.PiTactile
 import app.pi.ui.components.PiTextAction
 import app.pi.ui.components.PiType
 import app.pi.ui.components.piClickable
+import app.pi.ui.screens.slimGroupColors
+import app.pi.ui.screens.slimGroupSegment
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 
@@ -62,9 +63,16 @@ internal fun CodingCard(
     var open by rememberSaveable { mutableStateOf(listOf<String>()) }
     val toggle = { key: String -> open = if (key in open) open - key else open + key }
     val quiet = waiting.isEmpty()
-    PiCard(modifier.fillMaxWidth().testTag("coding-card")) {
+    // The frame of the lists around it: each part draws its share (openspec coding-card-buttons D4).
+    val folded = quiet && !unfolded
+    val shown = if (folded) waiting else waiting + others + (if (StudioCoding.doneShown) done else emptyList())
+    val doneLine = !folded && !StudioCoding.doneShown && done.isNotEmpty()
+    val parts = 1 + shown.size + (if (doneLine) 1 else 0)
+    val colors = slimGroupColors()
+    fun part(index: Int) = Modifier.fillMaxWidth().slimGroupSegment(PiCardGroupPosition.of(index, parts), colors.container, colors.border, colors.divider)
+    Column(modifier.fillMaxWidth().testTag("coding-card")) {
         Row(
-            Modifier.fillMaxWidth()
+            part(0)
                 .then(if (quiet) Modifier.piClickable(role = Role.Button, haptic = PiHaptic.Tick, pressedScale = 1f, onClickLabel = if (unfolded) tr("收起", "Fold") else tr("展开", "Unfold")) { StudioCoding.unfolded = !unfolded } else Modifier)
                 .heightIn(min = PiSpacing.tapTarget).padding(horizontal = PiSpacing.cardPadding, vertical = PiSpacing.inner).testTag("coding-head"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
@@ -82,15 +90,12 @@ internal fun CodingCard(
             )
             if (quiet) PiIcon(if (unfolded) PiIcons.ExpandLess else PiIcons.ExpandMore, size = PiIconSize.Inline, tint = palette.muted, contentDescription = null)
         }
-        for (row in waiting) { PiDivider(); WaitingRow(row, open, toggle, onActions, onOpen) }
-        if (quiet && !unfolded) return@PiCard
-        for (row in others) { PiDivider(); QuietRow(row, open, toggle, onActions, onOpen) }
-        if (done.isEmpty()) return@PiCard
-        PiDivider()
-        if (StudioCoding.doneShown) for (row in done) QuietRow(row, open, toggle, onActions, onOpen)
-        else Text(
+        shown.forEachIndexed { index, row ->
+            Box(part(index + 1)) { if (index < waiting.size) WaitingRow(row, open, toggle, onActions, onOpen) else QuietRow(row, open, toggle, onActions, onOpen) }
+        }
+        if (doneLine) Text(
             tr("已完成：", "Done: ") + done.joinToString(tr("、", ", ")) { it.name },
-            Modifier.fillMaxWidth().piClickable(role = Role.Button, haptic = PiHaptic.Tick, pressedScale = 1f, onClickLabel = tr("展开", "Unfold")) { StudioCoding.doneShown = true }
+            part(parts - 1).piClickable(role = Role.Button, haptic = PiHaptic.Tick, pressedScale = 1f, onClickLabel = tr("展开", "Unfold")) { StudioCoding.doneShown = true }
                 .heightIn(min = PiSpacing.tapTarget).padding(horizontal = PiSpacing.cardPadding, vertical = PiSpacing.pageHorizontal).testTag("coding-done"),
             style = PiType.body, color = palette.muted,
         )

@@ -114,7 +114,7 @@ class CodingCardTest {
     }
 
     /** Beside the card it has to match, in the theme and at the widths of the owner's phone. */
-    @Test fun itsButtonsMatchTheBuildsCard() {
+    @Test fun itsButtonsAndFrameMatchTheBuildsCard() {
         rows = listOf(attempt, approval, working, done)
         val theme = PiThemeStudio.masterPresets.first { it.id == "solarized" }
         val work = ReadyWork("w", "reader", "Night reading", 0, BuildChat("c", "/s/2026_c.jsonl", "repo:reader"))
@@ -127,6 +127,9 @@ class CodingCardTest {
         keep("beside-builds")
         fun height(tag: String) = rule.onAllNodesWithTag(tag).onFirst().fetchSemanticsNode().size.height
         assertEquals(height(BuildTags.SEND), height("coding-open"))
+        // The corner of the frame: its radius, its line, its ground, and no shadow or shading.
+        fun corner(tag: String) = rule.onNodeWithTag(tag).captureToImage().asAndroidBitmap().let { b -> List(30 * 30) { b.getPixel(it % 30, it / 30) } }
+        assertEquals(corner(BuildTags.CARD), corner("coding-card"))
     }
 
     @Test fun withNothingWaitingItIsALine() {
