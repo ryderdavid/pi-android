@@ -30,7 +30,8 @@ async function lab(t:any,{crewTimes={},members=MEMBERS as any,extension=PACKAGE}
   for(const m of MEMBERS)await writeFile(join(dir,m.id+'.md'),`You love ${m.role}.`,{mode:0o600})
   await writeFile(join(l.assistantDir,'access.json'),'{}',{mode:0o600})
   // He was started before there was a crew.
-  process.kill(await until(()=>l.assistantPid(),'pid'),'SIGKILL')
+  // The process of the test before may still be ending: only when one is left is it this one's (pia-65wm).
+  process.kill(await until(()=>{ const all=l.assistantPids(); return all.length===1?all[0]:0 },'one process'),'SIGKILL')
   const his:any[]=[], theirs:any[]=[]
   // Two processes start in any order, so an answer can say whose it is.
   l.scripts((r:any)=>{
