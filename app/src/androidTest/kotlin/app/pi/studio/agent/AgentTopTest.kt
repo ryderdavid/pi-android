@@ -94,7 +94,7 @@ class AgentTopTest {
         }
     }
     @Before fun hisPhone() {
-        was = PiUiScale.scalePercent; on.runOnMainSync { PiUiScale.scalePercent = PiUiScale.NATIVE_PERCENT }
+        was = PiUiScale.scalePercent; on.runOnMainSync { PiUiScale.setScalePercent(on.targetContext, PiUiScale.NATIVE_PERCENT) }
         rule.runOnUiThread {
             applyPiSystemBars(rule.activity.window, dark = true)
             val bars = WindowInsetsCompat.Type.systemBars()
@@ -104,7 +104,7 @@ class AgentTopTest {
             }
         }
     }
-    @After fun back() = on.runOnMainSync { PiUiScale.scalePercent = was }
+    @After fun back() = on.runOnMainSync { PiUiScale.setScalePercent(on.targetContext, was) }
     private var was = PiUiScale.NATIVE_PERCENT
     private fun press(tag: String) { rule.onNodeWithTag(tag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle() }
     private fun start() {
