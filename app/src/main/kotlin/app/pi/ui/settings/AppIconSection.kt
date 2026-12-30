@@ -36,15 +36,15 @@ internal fun AppIconSection(chosen: String, onChoose: (String) -> Unit) = Column
             Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
                 Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.tiny)) {
                     Text(tr("主屏幕", "Home Screen"), style = PiType.rowTitle, color = MaterialTheme.colorScheme.onSurface)
-                    val follows = tr("离开 Pi 后，主屏幕会更新。", "The home screen follows when you leave Pi.")
+                    val follows = tr("离开应用后，主屏幕会更新。", "The home screen follows when you leave the app.")
                     Text(
-                        if (chosen == AppIcons.OCTO) tr("Octo-Agents 使用你的主题配色。", "Octo-Agents takes the colours of your theme. ") + follows else follows,
+                        if (chosen == AppIcons.OCTO) tr("OctoAgents 使用你的主题配色。", "OctoAgents takes the colours of your theme. ") + follows else follows,
                         style = PiTheme.text.meta, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
                     IconTile(AppIcons.PI, "Pi", tr("始终钴蓝", "Cobalt, always"), chosen, onChoose, Modifier.weight(1f))
-                    IconTile(AppIcons.OCTO, "Octo-Agents", tr("随主题配色", "In your theme"), chosen, onChoose, Modifier.weight(1f))
+                    IconTile(AppIcons.OCTO, "OctoAgents", tr("随主题配色", "In your theme"), chosen, onChoose, Modifier.weight(1f))
                 }
             }
         }

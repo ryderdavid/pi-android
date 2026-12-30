@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.pi.i18n.PiLocale
 import app.pi.i18n.tr
 import app.pi.protocol.Notice
 import app.pi.remote.StudioApi
@@ -230,7 +231,7 @@ private fun ChangeRow(c: Change, state: ChangesState, position: PiCardGroupPosit
         Column(Modifier.weight(1f).testTag("change-${c.id}").piClickable { state.document = null; state.selected = c.id }.heightIn(min = 52.dp).padding(start = if (ready == null) 13.dp else 0.dp, end = PiSpacing.cardPadding, top = PiSpacing.inner, bottom = PiSpacing.inner)) {
             Row(horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
                 Text(c.title, Modifier.weight(1f), style = PiType.body.copy(fontWeight = FontWeight.SemiBold), color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (c.at > 0) Text(relativeTime(c.at), style = PiType.caption, color = palette.muted)
+                if (c.at > 0) Text(slimAgeLabel(System.currentTimeMillis() - c.at, PiLocale.isZh), style = PiType.caption, color = palette.muted)
             }
             Text(listOfNotNull(c.project, caption).joinToString(" · "), style = PiType.caption, color = palette.muted)
             if (build != null && build.lacks.isEmpty() && (c.order ?: 0) > 0) Text(tr("已包含前面的构建", "Contains the build ahead"), style = PiType.caption, color = palette.muted)

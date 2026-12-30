@@ -168,6 +168,7 @@ internal object StudioBuilds {
         ticked = ticked intersect ready.mapTo(HashSet()) { it.id }
     }
 
+    @androidx.annotation.VisibleForTesting fun showForTest(work: List<ReadyWork>) { ready = work; ticked = work.map { it.id }.toSet() }
     fun tick(id: String) { ticked = if (id in ticked) ticked - id else ticked + id }
 
     fun send(ids: List<String>, onFailed: () -> Unit) {

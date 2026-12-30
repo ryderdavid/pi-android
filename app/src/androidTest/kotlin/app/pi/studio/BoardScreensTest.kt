@@ -41,6 +41,9 @@ import app.pi.remote.Workspace
 import app.pi.session.SessionSummary
 import app.pi.studio.agent.AgentStore
 import app.pi.studio.agent.InTabs
+import app.pi.studio.builds.BuildChat
+import app.pi.studio.builds.ReadyWork
+import app.pi.studio.builds.StudioBuilds
 import app.pi.studio.changes.Change
 import app.pi.studio.changes.ChangePage
 import app.pi.studio.changes.ChangesState
@@ -161,7 +164,7 @@ class BoardScreensTest {
             else AppearanceScreen(settings, File(on.targetContext.filesDir, "none"), fresh, WindowInsets.systemBars.asPaddingValues(), emptyList(), null, { fresh++ }, {})
         } } }
         keep("emptydark"); rule.runOnIdle { dark = false }; keep("empty"); rule.runOnIdle { page = 1 }; rule.waitForIdle()
-        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
+        rule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(2)
         rule.onNodeWithTag("app-icon-octo").performClick(); rule.onNodeWithTag("app-icon-octo").assertIsSelected(); rule.onNodeWithTag("app-icon-pi").assertIsNotSelected()
         assertEquals("octo", (settings.read(AppIcons.SETTING) as JsonPrimitive).content)
         keep("icon"); rule.runOnIdle { dark = true }; keep("icondark")
@@ -178,9 +181,11 @@ class BoardScreensTest {
             c("elements", "Elements the assistant makes for itself", "pi-android", "work", 0, done = 4, total = 15), c("flats", "Ask questions about an analysis", "flats-evaluator", "work", 3 * hour, done = 14, total = 16),
             c("hand", "Hand work to several helpers at once", "pi-studio-extensions", "planned", 120 * hour), c("old", "Export a chat as a page", "pi-android", "planned", 380 * hour, folded = "quiet"),
         )
+        fun ready(id: String) = ReadyWork(id, "pi-android", id, 0, BuildChat("c-$id", "/s/2026_c-$id.jsonl", "repo:pi-android"))
+        on.runOnMainSync { StudioBuilds.showForTest(listOf(ready("r1"), ready("r2"))) }
         state.page = ChangePage(needs = 8, total = items.size, items = items, closedToday = 2, counts = mapOf("installed" to 8))
         rule.setContent { Solarized { AppTabFrame(AppTab.Coding, {}) { PiFloatingPage(top = { Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(PiSpacing.topBarHeight)); ChangesFilters(state) }) { space -> ChangeLine(state, space, Modifier, {}, { _, _ -> }) } } } }
-        keep("changes")
+        keep("changes"); on.runOnMainSync { StudioBuilds.showForTest(emptyList()) }
         rule.onNodeWithTag("changes-closed-today", useUnmergedTree = true).performClick(); rule.runOnIdle { assertEquals("closed", state.filter.scope) }
     }
     @Test fun theChecklist() {

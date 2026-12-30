@@ -7,6 +7,7 @@ The owner made an app icon with an octopus, "Octo-Agents", and wants to choose i
 - Settings, Appearance has a section "App Icon" under the themes: Pi, or Octo-Agents.
 - Octo-Agents is drawn with the surface, edge and shadow of the app's buttons in the colours of the theme. By day a light octopus stands on the accent colour; at night an octopus in the accent colour glows on the dark button.
 - The home screen follows when the owner leaves the app.
+- The app is called OctoAgents (the owner, 30 December 2026). Its ID, its signature and everything under the hood stay, so it installs over the one that is there.
 
 ## Capabilities
 

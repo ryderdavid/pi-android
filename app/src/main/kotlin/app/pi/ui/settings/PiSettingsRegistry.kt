@@ -780,12 +780,12 @@ private fun buildSettings(zh: Boolean): List<PiSetting> {
         PiSetting(
             key = AppIcons.SETTING,
             title = t("应用图标", "App Icon"),
-            description = t("主屏幕上的图标。Octo-Agents 随主题配色，离开 Pi 后更新。", "The icon on the home screen. Octo-Agents takes the colours of your theme and follows when you leave Pi."),
+            description = t("主屏幕上的图标。OctoAgents 随主题配色，离开应用后更新。", "The icon on the home screen. OctoAgents takes the colours of your theme and follows when you leave the app."),
             kind = PiRowKind.Value,
             group = G_APPEARANCE,
             section = t("外观", "Appearance"),
             defaultValue = str(AppIcons.PI),
-            options = choices(AppIcons.PI to "Pi", AppIcons.OCTO to "Octo-Agents"),
+            options = choices(AppIcons.PI to "Pi", AppIcons.OCTO to "OctoAgents"),
             emptyListLabel = emptyDefault,
         ),
         PiSetting(

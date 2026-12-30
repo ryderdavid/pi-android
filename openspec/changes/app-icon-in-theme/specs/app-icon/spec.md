@@ -24,3 +24,10 @@ Switching the icon SHALL NOT close the app, end a turn or break notifications, s
 #### Scenario: While Pi works
 - **WHEN** the owner leaves the app during a turn and the icon changes
 - **THEN** the turn goes on, and the new icon opens the same chat
+
+### Requirement: The app is called OctoAgents
+The phone SHALL show the app as "OctoAgents". Its application ID SHALL stay `pi.mac`.
+
+#### Scenario: An update
+- **WHEN** this version is installed over an earlier one
+- **THEN** the name changes, and chats and settings are still there
