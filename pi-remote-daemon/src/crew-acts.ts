@@ -1,7 +1,7 @@
 // Steps that bind the owner, asked for by a specialist (openspec crew-acts): what is asked is shown to him with every value,
 // kept with his answer, and carried out once by the assistant's process, which alone has the wallet, the outbox and logins.
 import { randomBytes } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { load, save } from './assistant.ts'
@@ -30,6 +30,8 @@ export type Act=z.infer<typeof record>
 const KEEP=200
 /** After this long without a word nobody knows how it ended. */
 export const PATIENCE_MS=30*60_000
+/** Link gives him half an hour of its own to answer, and the order comes after that. */
+const patience=(w:Wish)=>PATIENCE_MS*(w.kind==='buy'?2.5:1)
 
 const money=(n:number,currency:string)=>new Intl.NumberFormat('en-US',{style:'currency',currency}).format(n)
 const time=(t:string)=>new Date(t.includes('T')?t:t+'T12:00').toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric',...(t.includes('T')?{hour:'numeric',minute:'2-digit'}:{})})
@@ -57,6 +59,12 @@ export function question(a:Act):Extract<AgentBlock,{kind:'approval'}>{
     ...(a.wish.kind==='send'?{body:a.wish.text}:{}),folded,approveLabel:YES[a.wish.kind],denyLabel:'No',state:'pending'}
 }
 
+/** What the assistant can do at all: mail and the calendar are switched on in his access.json (pi-access), buying in the wallet. */
+export function switchedOn(dir:string,kind:Wish['kind']):boolean{
+  if(kind!=='send'&&kind!=='calendar')return true
+  try { const a=JSON.parse(readFileSync(join(dir,'access.json'),'utf8')); return kind==='send'?a?.mail?.send===true:!!a?.calendar } catch { return false }
+}
+
 export type ActsHost={
   /** Asks the owner in that conversation. Null when nobody answers in time, or it was stopped. */
   ask(thread:string,block:Extract<AgentBlock,{kind:'approval'}>,signal:AbortSignal):Promise<'allow'|'deny'|null>
@@ -69,10 +77,11 @@ export type ActsHost={
 }
 export class Acts {
   private readonly file:string
+  private readonly dir:string
   private readonly host:ActsHost
   private readonly now:()=>number
   private busy=false
-  constructor(dir:string,host:ActsHost,now=Date.now){ this.file=join(dir,'assistant','crew-acts.json'); this.host=host; this.now=now }
+  constructor(dir:string,host:ActsHost,now=Date.now){ this.dir=dir; this.file=join(dir,'assistant','crew-acts.json'); this.host=host; this.now=now }
   all():Act[]{ return load(this.file,z.array(record) as z.ZodType<Act[]>,[]) }
   get(id:string){ return this.all().find(a=>a.id===id) }
   /** Changes one if it is still in one of [from]. That is what makes a step happen once. */
@@ -85,6 +94,7 @@ export class Acts {
   }
   async ask(thread:string,name:string,args:unknown,signal:AbortSignal):Promise<{text:string}>{
     const {foreign,...rest}=(args&&typeof args==='object'?args:{}) as Record<string,unknown>, w=wish.parse(rest)
+    if(!switchedOn(this.dir,w.kind))throw new Refused(w.kind==='send'?'Sending mail is not switched on, so he was not asked. Give him the text to send himself.':'Adding to his calendar is not switched on, so he was not asked. Give him the details to enter himself.')
     if(UNSEEN.test(Object.values(w).join('').replaceAll('\n','')))throw new Refused('It contains invisible characters, which the owner could not see. Write it without them.')
     // He sees how long it is, and the calendar gets nothing that he did not see.
     if(w.kind==='calendar'&&(!w.end||w.end.includes('T')!==w.start.includes('T')))throw new Refused('Say when it ends, written like the beginning. For whole days that is the last day.')
@@ -122,7 +132,7 @@ export class Acts {
           // Marked before it is handed over: one that is lost is better than one that is done twice.
           const mine=this.move(a.id,['approved'],{state:'at_work'})
           if(mine&&!await this.host.carry(mine,this.brief(mine),approvedWords(mine.wish)).catch(()=>false))this.move(a.id,['at_work'],{state:'approved'})
-        } else if(a.state==='at_work'&&this.now()-a.changed>PATIENCE_MS)this.move(a.id,['at_work'],{state:'unsure',text:'Nothing was heard of it for half an hour.',told:false})
+        } else if(a.state==='at_work'&&this.now()-a.changed>patience(a.wish))this.move(a.id,['at_work'],{state:'unsure',text:'Nothing was heard of it for a long time.',told:false})
       }
       for(const a of this.all())if(!a.told&&['done','not_done','differs','unsure'].includes(a.state)&&this.move(a.id,[a.state],{told:true}))
         await this.host.tell(a,this.result(a)).catch(()=>{ this.move(a.id,[a.state],{told:false}) })

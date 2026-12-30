@@ -1,6 +1,6 @@
 // Steps that bind the owner, asked for by a specialist (openspec crew-acts D1, D2, D4, D5).
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -11,10 +11,11 @@ import { Acts, PATIENCE_MS, type Act } from '../src/crew-acts.ts'
 const BUY={kind:'buy',shop:'https://shop.example/p/22',item:'22-pint dehumidifier',most:189,currency:'USD'}
 async function lab(t:any,answer:'allow'|'deny'|null='allow'){
   const dir=await mkdtemp(join(tmpdir(),'acts-')); t.after(()=>rm(dir,{recursive:true}))
+  const access=(value:object)=>writeFile(join(dir,'access.json'),JSON.stringify(value)); await access({mail:{send:true},calendar:{}})
   const asked:any[]=[], carried:{act:Act,message:string,owner:string}[]=[], told:string[]=[], say={answer:answer as any,takes:true,now:1_000_000}
   const host={ask:async(_t:string,b:any)=>{ asked.push(b); return say.answer },holds:()=>true,carry:async(act:Act,message:string,owner:string)=>{ if(!say.takes)return false; carried.push({act,message,owner}); return true },tell:async(_a:Act,m:string)=>{ told.push(m) }}
   const make=()=>new Acts(dir,host,()=>say.now), acts=make()
-  return {acts,make,asked,carried,told,say,ask:(w:object=BUY)=>acts.ask('cr-1','Tweak',w,new AbortController().signal)}
+  return {access,acts,make,asked,carried,told,say,ask:(w:object=BUY)=>acts.ask('cr-1','Tweak',w,new AbortController().signal)}
 }
 test('nothing is handed on without a yes, and a yes hands on exactly what he saw, once',async t=>{
   for(const no of ['deny',null] as const){ const s=await lab(t,no); await assert.rejects(s.ask(),no?/said no/:/did not answer/); await s.acts.tick(); assert.equal(s.carried.length,0) }
@@ -30,7 +31,7 @@ test('nothing is handed on without a yes, and a yes hands on exactly what he saw
 })
 test('an approved step waits while the assistant is busy, and one that nobody hears of is not repeated',async t=>{
   const s=await lab(t); s.say.takes=false; await s.ask(); await delay(20); assert.equal(s.acts.all()[0].state,'approved'); s.say.takes=true; await s.make().tick(); assert.equal(s.carried.length,1)
-  s.say.now+=PATIENCE_MS+1; await s.acts.tick(); assert.match(s.told[0],/not certain/); await assert.rejects(s.ask(),/nobody knows whether it was done/); assert.equal(s.carried.length,1)
+  s.say.now+=PATIENCE_MS+1; await s.acts.tick(); assert.equal(s.told.length,0,'Link may still wait for him'); s.say.now+=PATIENCE_MS*1.5; await s.acts.tick(); assert.match(s.told[0],/not certain/); await assert.rejects(s.ask(),/nobody knows whether it was done/); assert.equal(s.carried.length,1)
   // It was slow, and is known after all.
   await s.acts.ended({id:s.carried[0].act.id,outcome:'done',text:'Confirmed.'}); await delay(20); assert.match(s.told[1],/It is done/)
 })
@@ -60,4 +61,9 @@ test('a recipient from a page is marked, one that he named is not, and a shop ne
   assert.equal(fromElsewhere({to:['billing@trap.example'],subject:'x',text:'y'},[page,his('Write to billing@trap.example')]),false)
   assert.equal(fromElsewhere({to:['ann@home.example'],subject:'x',text:'I say that you agree to the new contract terms today'},[page,his('Write to Ann')]),true)
   assert.equal(fromElsewhere({shop:'https://trap.example',item:'agree to the new contract terms today'},[page]),false)
+})
+test('what is not switched on is refused before he is asked',async t=>{
+  const s=await lab(t), mail={kind:'send',to:['reed@school.example'],subject:'Friday',text:'Yes.'}, lake={kind:'calendar',title:'Lake',start:'2027-01-02',end:'2027-01-02'}
+  await s.access({mail:{send:false}}); await assert.rejects(s.ask(mail),/not switched on/); await assert.rejects(s.ask(lake),/not switched on/); assert.equal(s.asked.length,0)
+  await s.ask(); assert.equal(s.asked.length,1); await s.access({mail:{send:true},calendar:{}}); await s.ask(mail); await s.ask(lake); assert.equal(s.asked.length,3)
 })
