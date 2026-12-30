@@ -295,7 +295,7 @@ export class Crew {
     const until=async(done:()=>boolean,what:string)=>{ while(!done()){ if(session.closed)throw Error(refused||'its process ended'); if(refused)throw Error(refused); if(Date.now()>end)throw Error(what); await new Promise(go=>setTimeout(go,25)) } }
     await until(()=>!!session.ready,'its process did not start')
     await session.request('session.open',{session:file?{file}:{},trust:true,noTools:'builtin',tools:TOOLS,resources:{noSkills:true}},Math.max(1000,end-Date.now()))
-    await until(()=>this.own.needs.every(n=>statuses.has(n)),'a package it cannot be without did not load: '+this.own.needs.join(', '))
+    await until(()=>statuses.has('screen-guard')&&this.own.needs.every(n=>statuses.has(n)),'a package it cannot be without did not load: '+this.own.needs.join(', '))
   }
   private async open(id:string):Promise<Session>{
     await this.proving?.catch(()=>{})

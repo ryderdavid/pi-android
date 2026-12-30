@@ -303,6 +303,8 @@ private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onTeam: (()
     val computer = if (computerOpen) AgentStore.computer() else null
     // Small again each time he starts to use his screen (openspec live-view-in-chat D4).
     var liveUnfolded by rememberSaveable { mutableStateOf(false) }
+    // Keep the owner's choice through short pauses, rotation and returning from full screen.
+    var minimizedTurn by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(view?.driving == null) { if (view != null && view.driving == null) liveUnfolded = false }
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val low = LocalConfiguration.current.screenHeightDp < 480
@@ -321,7 +323,9 @@ private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onTeam: (()
     // The states are read here, while the bar is drawn.
     val oneColumn by rememberUpdatedState(!wide); val canPick by rememberUpdatedState(model != null)
     FillsTheScreen { (crewOpen != null && oneColumn) || (computerOpen && AgentStore.computer() != null) || (picker.open && canPick) }
-    val live = if (view?.screen == true && view.driving != null && !showPage && !aside && !computerOpen && !covered) AgentStore.computer() else null
+    val driving = view?.driving?.takeIf { view.screen && !showPage && !aside && !computerOpen && !covered }
+    val minimized = driving != null && driving == minimizedTurn
+    val live = if (driving != null && !minimized) AgentStore.computer() else null
     val openComputer: (() -> Unit)? = if (view?.screen == true) ({ computerOpen = true }) else null
 
     // Voice does not go on where its Stop cannot be reached.
@@ -343,7 +347,11 @@ private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onTeam: (()
                 Column(Modifier.align(Alignment.BottomCenter)) {
                     Column(Modifier.onSizeChanged { boxHeight = with(density) { it.height.toDp() } }
                         .then(if (picker.open && model != null) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (minimized) RoundButton(PiIcons.Monitor, tr("恢复电脑画面", "Restore computer preview"), tag = "agent-live-restore") {
+                            minimizedTurn = null
+                        }
                         if (live != null) AgentLiveStrip(live, name, working = view?.mood == "working", unfolded = liveUnfolded && !typing && !low,
+                            onMinimize = { liveUnfolded = false; minimizedTurn = driving },
                             // There is no room to unfold it on a phone on its side.
                             onFold = { when { low -> computerOpen = true; typing -> { focus.clearFocus(); liveUnfolded = true }; else -> liveUnfolded = !liveUnfolded } }, onOpen = { computerOpen = true }, Modifier.padding(horizontal = PiSpacing.composerPageMargin))
                         VoiceStrip(view, history.messages, voice, hidden = showPage || computerOpen || covered || aside) { follow = true }

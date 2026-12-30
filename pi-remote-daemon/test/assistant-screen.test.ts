@@ -106,6 +106,7 @@ test('closing his screen leaves his request for help open; Done and Skip answer 
     assert.equal((await lab.api('agent/computer/give', { leaseId, answer: { reason, runId: card.runId } })).status, 200)
     await until(async () => JSON.stringify((await view()).messages).includes(heard) && (await view()).mood !== 'working', heard)
     assert.equal((await view()).waiting.length, 0)
+    assert.equal((await view()).driving, null, 'no trailing preview after the turn')
   }
 })
 

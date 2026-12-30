@@ -132,7 +132,7 @@ private fun Picture(computer: AgentComputer, glance: Boolean = false) {
  * a touch on it opens the full screen. While there is no picture the row is not there either.
  */
 @Composable
-internal fun AgentLiveStrip(computer: AgentComputer, name: String, working: Boolean, unfolded: Boolean, onFold: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AgentLiveStrip(computer: AgentComputer, name: String, working: Boolean, unfolded: Boolean, onMinimize: () -> Unit, onFold: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val activity = LocalActivity.current
     DisposableEffect(computer) { computer.open(glance = true); onDispose { if (activity?.isChangingConfigurations != true) computer.close() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { computer.away() }
@@ -155,9 +155,15 @@ internal fun AgentLiveStrip(computer: AgentComputer, name: String, working: Bool
         content = {
             Row(
                 Modifier.fillMaxWidth().piClickable(role = Role.Button, onClickLabel = fold, haptic = PiHaptic.Tick, onClick = onFold)
-                    .heightIn(min = 48.dp).padding(horizontal = 12.dp).testTag("agent-live-row"),
+                    .heightIn(min = 48.dp).padding(end = 12.dp).testTag("agent-live-row"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val minimize = tr("最小化电脑画面", "Minimize computer preview")
+                Box(Modifier.size(48.dp).testTag("agent-live-minimize")
+                    .piClickable(role = Role.Button, haptic = PiHaptic.Tick, onClick = onMinimize)
+                    .semantics { contentDescription = minimize }, contentAlignment = Alignment.Center) {
+                    PiIcon(PiIcons.Remove, size = PiIconSize.Control, tint = palette.text)
+                }
                 if (working) ActivityStatusEmblem(isRunning = true, activeTone = palette.accent, pulse = rememberActivityPulse())
                 else PiIcon(PiIcons.Monitor, Modifier.padding(horizontal = 2.dp), size = PiIconSize.Control, tint = palette.muted)
                 Text(if (working) tr("正在使用他的电脑", "Using his computer") else tr("他的画面", "His screen"), Modifier.weight(1f).padding(start = 9.dp, end = if (unfolded) 9.dp else THUMB + 18.dp),

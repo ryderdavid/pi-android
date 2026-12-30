@@ -112,6 +112,15 @@ class AgentLiveStripTest {
         rule.waitUntil(5_000) { height() < 60f }; picture("typing")
         rule.onNodeWithTag("agent-live-row").performClick(); rule.waitUntil(5_000) { height() > 200f }
 
+        rule.onNodeWithTag("agent-live-minimize").performClick()
+        goes("agent-live"); appears("agent-live-restore")
+        view(null); goes("agent-live-restore")
+        view("run1", mood = "working"); appears("agent-live-restore")
+        rule.onNodeWithTag("agent-live-restore").performClick()
+        appears("agent-live"); live()
+        assertTrue("restored folded", height() < 60f)
+        rule.onNodeWithTag("agent-live-minimize").performClick()
+        appears("agent-live-restore")
         view(null); goes("agent-live"); view("run2", mood = "working"); appears("agent-live"); rule.waitForIdle()
         assertTrue("small again the next time", height() < 60f)
         assertEquals("never woken or taken by a glance", 0, calls.count { it == "/take" || it == "/wake" })

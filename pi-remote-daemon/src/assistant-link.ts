@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { RakazoError, interruptionHours, type AgentBlock, type AgentMessage, type PageRow } from './rakazo.ts'
-import { DRIVE_LINGER_MS, LONG_WORK_MS, clip, waits, words, type AgentAttention, type AgentLive, type AgentMood, type AgentSummary, type AgentView, type LinkState } from './agent-link.ts'
+import { ScreenActivity } from './screen-activity.ts'
+import { LONG_WORK_MS, clip, waits, words, type AgentAttention, type AgentLive, type AgentMood, type AgentSummary, type AgentView, type LinkState } from './agent-link.ts'
 import { answerText, errorText, mendCards, readAnswer, type CardAnswer, type CardCall, type CardResult } from './agent-cards.ts'
 import { modelKey, short, splitKey, type AgentModel, type ModelChoice } from './agent-model.ts'
 import { readPrivate } from './agent-config.ts'
@@ -183,8 +184,7 @@ export class AssistantLink {
   /** The work that goes on began with the owner's own message. */
   byOwner=false
   private finishedLongAt:number|null=null
-  private drove:{runId:string,at:number}|null=null
-  private driveTimer:NodeJS.Timeout|undefined
+  private readonly screenActivity:ScreenActivity
   private liveTimer:NodeJS.Timeout|undefined
   /** Messages of the owner that the page read last contains. */
   private shown=new Set<string>()
@@ -199,6 +199,7 @@ export class AssistantLink {
 
   constructor(resident:Resident,o:AssistantLink['o']){
     this.resident=resident; this.o=o
+    this.screenActivity=new ScreenActivity(()=>this.publish(),o.lingerMs)
     this.recall()
   }
   /** Another daemon may have had him, and answered or asked something, since these were read. */
@@ -215,7 +216,7 @@ export class AssistantLink {
     this.tell(`Not taken: "${clip([text,...files.map(f=>f.name)].filter(Boolean).join(', '),160)}" (${why})`,true)
     void this.alone(()=>this.settle()).catch(()=>{})
   }
-  close(){ for(const {decide} of [...this.asked.values()])decide(null); clearTimeout(this.driveTimer); clearTimeout(this.liveTimer) }
+  close(){ for(const {decide} of [...this.asked.values()])decide(null); this.screenActivity.reset(); clearTimeout(this.liveTimer) }
   get screen(){ return this.o.screen }
   /** His packages can show him files (openspec assistant-attachments D4). */
   get takesFiles(){ if(this.resident.state==='ready')this.files=this.resident.has('files'); return this.files }
@@ -307,7 +308,7 @@ export class AssistantLink {
     this.was=state
     if(state==='ready'&&!first)return this.publish()
     if(state==='ready')void this.alone(()=>this.begin()).catch(e=>{ if(!(e instanceof RakazoError))console.warn('assistant model:',(e as Error).message.slice(0,200)) }).then(()=>this.refresh())
-    else { this.writing=''; this.activity=null; this.publish() }
+    else { this.screenActivity.reset(); this.writing=''; this.activity=null; this.publish() }
   }
   /** Every frame of his process. */
   frame(f:{t?:string,id?:string,name?:string,data?:any,method?:string,params?:any}){
@@ -328,7 +329,7 @@ export class AssistantLink {
       else this.routine?.take(m)
     }
     switch(data?.type){
-      case 'agent_start': this.began=Date.now(); this.finishedLongAt=null; this.writing=''; this.activity=null; this.publish(); break
+      case 'agent_start': this.screenActivity.reset(); this.began=Date.now(); this.finishedLongAt=null; this.writing=''; this.activity=null; this.publish(); break
       case 'message_start': if(data.message?.role==='assistant')this.writing=''; break
       case 'message_update': {
         const u=data.assistantMessageEvent
@@ -338,10 +339,11 @@ export class AssistantLink {
       case 'message_end': if(data.message?.role!=='assistant')this.refresh(); else void this.read().then(()=>{ this.writing=''; this.speak() },()=>{}); break
       case 'tool_execution_start':
         this.activity=doing(String(data.toolName)); this.speak()
-        if(drives(String(data.toolName)))this.drive()
+        if(this.o.screen&&drives(String(data.toolName)))this.screenActivity.start(data.toolCallId??data.toolName)
         break
-      case 'tool_execution_end': this.activity=null; this.speak(); break
+      case 'tool_execution_end': this.screenActivity.end(data.toolCallId??data.toolName); this.activity=null; this.speak(); break
       case 'agent_settled': {
+        this.screenActivity.reset()
         if(this.began&&Date.now()-this.began>=LONG_WORK_MS&&!this.stopping&&!this.routine?.quiet)this.finishedLongAt=Date.now()
         this.began=0; this.stopping=false; this.writing=''; this.activity=null
         void this.alone(()=>this.settle()).catch(()=>{}).then(()=>this.refresh())
@@ -389,19 +391,6 @@ export class AssistantLink {
   tell(text:string,failed=false){
     this.said=[...this.said,{id:'said:'+randomUUID(),after:this.page_?.last??this.base-1,at:Date.now(),text:text.slice(0,8000),failed}].slice(-30)
     this.publish()
-  }
-  private drive(){
-    const run=this.page_?.messages.at(-1)?.runId||'run'
-    this.drove={runId:run,at:Date.now()}; this.publish()
-  }
-  private driving():string|null{
-    clearTimeout(this.driveTimer)
-    if(!this.drove||!this.o.screen)return null
-    const left=this.drove.at+(this.o.lingerMs??DRIVE_LINGER_MS)-Date.now()
-    if(this.resident.session?.running||this.open().some(c=>c.block.kind==='unsupported'))return this.drove.runId
-    if(left<=0)return null
-    this.driveTimer=setTimeout(()=>this.publish(),left+50).unref()
-    return this.drove.runId
   }
 
   // -------------------------------------------------------------- his questions
@@ -613,7 +602,7 @@ export class AssistantLink {
     // It would arrive in the new conversation.
     if(this.halting)throw later()
     await this.resident.clear()
-    this.cards=[]; this.keep(); this.said=[]; this.finishedLongAt=null; this.drove=null; this.page_=null
+    this.cards=[]; this.keep(); this.said=[]; this.finishedLongAt=null; this.screenActivity.reset(); this.page_=null
     this.seenAll()
     await this.read()
   }) }
@@ -722,7 +711,7 @@ export class AssistantLink {
     return {kind:'agent',engine:'pi',now:Date.now(),id:ASSISTANT,name:this.resident.settings.name,link:this.link(),mood:this.mood(),version:null,openUrl:'',
       activity:this.activity,writing:this.writing,unread,unprompted:unread&&this.unprompted(),finishedLongAt:this.finishedLongAt,stopping:this.stopping,
       messages:this.withExtras(page,true),waiting:this.open().map(this.message),olderCursor:page.more?page.first:null,over:this.resident.unsaid.map(n=>n.replace(/^pi-studio-/,'')),artwork:this.o.artwork(),canClear:true,made:true,
-      ...(this.o.screen?{screen:true as const}:{}),...(this.takesFiles?{files:true as const}:{}),driving:this.driving(),model:this.model(),...(this.o.crewed?{crew:this.o.crewed()}:{})}
+      ...(this.o.screen?{screen:true as const}:{}),...(this.takesFiles?{files:true as const}:{}),driving:this.screenActivity.current,model:this.model(),...(this.o.crewed?{crew:this.o.crewed()}:{})}
   }
   publish(){
     const view=this.view()
