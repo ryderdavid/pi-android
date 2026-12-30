@@ -3,8 +3,10 @@
 
 /** What a coding session writes to him (openspec quiet-coding-handoffs D2). The owner reads it in the coding chat. */
 export const TALK='coding.message'
+/** A step that the owner approved elsewhere: its specialist tells him how it ended. Named in crew-roster.ts as well. */
+const ACT='crew.act'
 /** The run that [m] begins, if it is one that may be left out. */
-export const quietRun=(m:any):QuietRun|null=>m?.customType==='routine'?new QuietRun():m?.customType===TALK?new QuietRun(true):null
+export const quietRun=(m:any):QuietRun|null=>m?.customType==='routine'?new QuietRun():m?.customType===TALK||m?.customType===ACT?new QuietRun(true):null
 
 export class QuietRun {
   private readonly hidden:boolean

@@ -23,7 +23,7 @@ import { confirmGate, parseConfirmList } from './confirm-gate.ts'
 import { registerArchiveChat } from './archive-chat.ts'
 import { registerCodingSessions } from './coding-tools.ts'
 import { registerGuard } from './coding-guard.ts'
-import { registerCrew, registerReport } from './crew-tools.ts'
+import { registerAskToDo, registerCrew, registerReport } from './crew-tools.ts'
 import { registerWriter } from './crew-writer.ts'
 import { registerRoom } from './room-tools.ts'
 import { studioCall } from './studio-call.ts'
@@ -133,6 +133,7 @@ export default function idea(pi) {
   // openspec assistant-fixes-himself: what he may ask of the daemon, and the rules of the sessions he opened.
   if (crew()) {
     registerReport(pi, studioCall(pi))
+    registerAskToDo(pi, studioCall(pi))
     registerOpenNote(pi)
   } else if (assistant()) {
     registerCrew(pi, studioCall(pi))

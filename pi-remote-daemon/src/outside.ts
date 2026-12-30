@@ -15,7 +15,7 @@ export function repeats(text:string,sources:Iterable<string>):boolean{
 }
 
 /** His own tools: what they return was made here. */
-const OWN=new Set(['coding_session','self_update','routine','outbox','space','feed','activity','sign_off','remember','tool_search'])
+const OWN=new Set(['coding_session','self_update','routine','outbox','space','feed','activity','sign_off','remember','tool_search','ask_to_do'])
 const textOf=(content:any):string=>typeof content==='string'?content:Array.isArray(content)?content.map(c=>c?.type==='text'?String(c.text):'').join('\n'):''
 /** Everything that tools brought into a conversation, and what woke him with it. */
 export function* outsideTexts(branch:any[]){

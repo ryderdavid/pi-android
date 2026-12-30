@@ -17,3 +17,9 @@
 **D7. The approval counts as his words in the assistant's process**, with exactly the values that he saw and nothing else. The second check there compares each step with them, so another shop or recipient still asks.
 
 **D8. A question that a restart cut off is no answer.** It ends after half an hour as unanswered. An approved step that was not handed on yet goes on; one that was handed on is never handed on again.
+
+**D9. What is marked as from outside.** A recipient that stands in a page or mail and not in his words, and wording taken over from one. An article and its shop always come from a page, so they are not marked: they stand in the question themselves.
+
+**D10. An answered question stays in the thread**, so that he sees what he agreed to.
+
+**D11. Order of the release.** The assistant's packages are installed first: without the new `pi-assistant` every step of an approved purchase would ask him again.
