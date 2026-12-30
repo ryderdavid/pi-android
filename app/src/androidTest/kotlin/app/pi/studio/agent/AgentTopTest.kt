@@ -7,25 +7,38 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.pi.studio.team.NameSheet
+import app.pi.studio.team.TeamMember
+import app.pi.studio.team.TeamState
+import app.pi.studio.team.TeamStore
 import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.PiThemeStudio
+import app.pi.ui.theme.PiTypographyProfile
+import app.pi.ui.theme.PiUiScale
+import app.pi.ui.theme.applyPiSystemBars
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,7 +65,7 @@ class AgentTopTest {
         val now = System.currentTimeMillis(); val then = now - 5 * 3600_000L
         val members = names.joinToString { (id, name) -> """{"id":"$id","name":"$name","role":"Work","artwork":"t1","pronouns":"${if (id == "tweak") "she" else "he"}"}""" }
         fun state(s: String) = if (s == "waits") "finished" else s
-        val threads = names.filter { it.first in states }.asReversed().joinToString { (id, _) -> """{"id":"cr-$id","who":"$id","title":"${jobs[id]}","state":"${state(states.getValue(id))}","activity":"calendar","at":${now - 90_000}${if (states[id] == "waits") ""","waits":true""" else ""}}""" }
+        val threads = names.filter { it.first in states }.asReversed().joinToString { (id, _) -> """{"id":"cr-$id","who":"$id","title":"${jobs[id]}","state":"${state(states.getValue(id))}","activity":"Reading the calendar","at":${now - 90_000}${if (states[id] == "waits") ""","waits":true""" else ""}}""" }
         fun text(t: String) = """{"kind":"text","text":"$t"}"""
         fun row(id: String, more: String = "") = """{"kind":"crew","id":"cr-$id","who":"$id","label":"${jobs[id]}","state":"${state(states[id] ?: "finished")}"$more}"""
         var seq = 0
@@ -70,19 +83,38 @@ class AgentTopTest {
         }.joinToString()
         val room = if (with.isEmpty()) """{"thread":"","who":""}""" else """{"thread":"cr-$with","who":"$with"}"""
         val view = """{"kind":"agent","engine":"pi","now":$now,"id":"assistant","name":"Cpt. Barnacles","link":"live","mood":"idle","version":null,"openUrl":"","activity":null,"writing":"","unread":false,"unprompted":false,"finishedLongAt":null,"stopping":false,
-            "messages":[$messages],"waiting":[],"olderCursor":null,"artwork":"t1","driving":null,"room":$room,"model":{"here":"Local","choices":[]},"crew":{"team":true,"members":[$members],"threads":[$threads]}}"""
+            "messages":[$messages],"waiting":[],"olderCursor":null,"artwork":"t1","driving":null,"room":$room,"files":true,"model":{"here":"","now":{"id":"c/o","name":"Opus 5.6"},"choices":[]},"made":true,"crew":{"team":true,"members":[$members],"threads":[$threads]}}"""
         on.runOnMainSync { AgentStore.receive(Json.parseToJsonElement(view).jsonObject) }; rule.waitForIdle()
     }
-    private fun start() {
-        on.runOnMainSync { AgentStore.resetForTest(on.targetContext) }
-        rule.setContent {
-            // As on the owner's phone: Solarized, and Android's text one step smaller.
-            val solarized = PiThemeStudio.masterPresets.first { it.id == "solarized" }; val d = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(d.density, 0.875f)) { PiTheme(dark = dark, palette = PiThemeStudio.synthesize(solarized.canvasFor(dark), solarized.accentHue)) { InTabs() } }
+    /** As on the owner's phone: Solarized, Roboto, Android's text one step smaller, the app at its full size, and his system bars. */
+    @androidx.compose.runtime.Composable private fun AsOnHisPhone(content: @androidx.compose.runtime.Composable () -> Unit) {
+        val solarized = PiThemeStudio.masterPresets.first { it.id == "solarized" }; val d = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(d.density, 0.875f)) {
+            PiTheme(dark = dark, palette = PiThemeStudio.synthesize(solarized.canvasFor(dark), solarized.accentHue), typographyProfile = PiTypographyProfile.build(proseFont = PiTypographyProfile.FONT_SYSTEM), content = content)
         }
     }
+    @Before fun hisPhone() {
+        was = PiUiScale.scalePercent; on.runOnMainSync { PiUiScale.scalePercent = PiUiScale.NATIVE_PERCENT }
+        rule.runOnUiThread {
+            applyPiSystemBars(rule.activity.window, dark = true)
+            val bars = WindowInsetsCompat.Type.systemBars()
+            ViewCompat.setOnApplyWindowInsetsListener(rule.activity.findViewById(android.R.id.content)) { _, insets ->
+                WindowInsetsCompat.Builder(insets).setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, (39.5f * density).toInt(), 0, 0)).setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.NONE)
+                    .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, if (insets.getInsets(bars).bottom > 0) (47 * density).toInt() else 0)).build()
+            }
+        }
+    }
+    @After fun back() = on.runOnMainSync { PiUiScale.scalePercent = was }
+    private var was = PiUiScale.NATIVE_PERCENT
+    private fun press(tag: String) { rule.onNodeWithTag(tag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle() }
+    private fun start() {
+        on.runOnMainSync { AgentStore.resetForTest(on.targetContext) }
+        rule.setContent { AsOnHisPhone { InTabs() } }
+    }
     private fun nodes(tag: String) = rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes()
-    private fun box(tag: String): Rect? = nodes(tag).firstOrNull()?.boundsInWindow
+    /** On the screen, because a menu and a sheet are windows of their own. */
+    private fun at(n: SemanticsNode) = n.positionOnScreen.let { Rect(it.x, it.y, it.x + n.size.width, it.y + n.size.height) }
+    private fun box(tag: String): Rect? = nodes(tag).firstOrNull()?.let(::at)
     private val density get() = on.targetContext.resources.displayMetrics.density
 
     private fun keep(name: String) {
@@ -93,11 +125,15 @@ class AgentTopTest {
         fun put(id: String, r: Rect?) { if (r != null) parts[id] = r }
         put("chat", feed)
         // The board draws a line over the whole width of the conversation.
-        for (n in nodes("agent-message:m4")) for ((who, _) in names) box("crew-row:cr-$who")?.let { put("line-$who", Rect(n.boundsInWindow.left, it.top, n.boundsInWindow.right, it.bottom)) }
+        for (n in nodes("agent-message:m4")) for ((who, _) in names) box("crew-row:cr-$who")?.let { put("line-$who", Rect(at(n).left, it.top, at(n).right, it.bottom)) }
         put("now-tweak", box("turn:answered"))
-        val plate = box("agent-plate"); val disc = nodes("agent-disc").map { it.boundsInWindow }.filter { plate != null && it.top < plate.top && kotlin.math.abs(it.center.x - plate.center.x) < 3 * density }.minByOrNull { it.top }
+        // Its words stand 14 and 4 inside of it.
+        val plate = box("agent-plate")?.let { Rect(it.left - 14 * density, it.top - 4 * density, it.right + 14 * density, it.bottom + 4 * density) }; val disc = nodes("agent-disc").map(::at).filter { plate != null && it.top < plate.top && kotlin.math.abs(it.center.x - plate.center.x) < 3 * density }.minByOrNull { it.top }
         if (plate != null && disc != null) put("figure-" + (AgentStore.room?.who?.ifEmpty { null } ?: "captain"), Rect(plate.center.x - 95 * density, disc.top, plate.center.x + 95 * density, plate.bottom))
-        put("team", box("agent-team")); put("waiting", box("crew-news")); put("composer", box("agent-box")); put("message", box("agent-input")); put("send", box("agent-send") ?: box("voice-talk"))
+        put("team", box("agent-team")); put("waiting", box("crew-news")); put("composer", box("agent-box")); 
+        // The board has what can be pressed, 48 high; the app draws the button in the middle of that.
+        fun pressed(r: Rect?, wide: Boolean = false) = r?.let { val h = 24 * density; if (wide) Rect(it.left, it.center.y - h, it.right, it.center.y + h) else Rect(it.center.x - h, it.center.y - h, it.center.x + h, it.center.y + h) }
+        put("message", pressed(box("agent-input"), wide = true)); put("send", pressed(box("agent-send") ?: box("voice-talk")))
         for ((who, id) in listOf("assistant" to "menu-captain", "team" to "menu-team") + names.map { it.first to "menu-" + it.first }) put(id, box("team-menu:$who"))
         put("plate", plate); put("disc", disc)
         File(dir, "$name-$wide.json").writeText("""{"width":${shot.width / density},"height":${shot.height / density},"parts":[""" + parts.entries.joinToString(",") { (id, r) -> """{"id":"$id","x":${r.left / density},"y":${r.top / density},"w":${r.width / density},"h":${r.height / density}}""" } + "]}")
@@ -109,17 +145,38 @@ class AgentTopTest {
         start(); show(emptyMap(), asked = false); keep("alone"); assertTrue(nodes("crew-news").isEmpty())
         show(one, "tweak"); keep("one"); assertEquals("she is at the top, he came out", 1, nodes("crew-news:shellington").size); assertTrue(nodes("crew-news:tweak").isEmpty()); assertEquals(1, nodes("crew-busy").size)
         assertTrue("the line says it, and no heading does", nodes("crew-row:cr-tweak").size == 1)
-        rule.onNodeWithTag("agent-team").performClick(); keep("menu"); assertTrue(chosen(rule.onNodeWithTag("team-menu:tweak").fetchSemanticsNode())); assertTrue(box("team-menu:shellington")!!.top < box("team-menu:tweak")!!.top)
-        rule.onNodeWithTag("team-menu:assistant").performClick(); rule.waitForIdle(); assertEquals("", AgentStore.room?.who)
+        press("agent-team"); keep("menu"); assertTrue(chosen(rule.onNodeWithTag("team-menu:tweak").fetchSemanticsNode())); assertTrue(box("team-menu:shellington")!!.top < box("team-menu:tweak")!!.top)
+        press("team-menu:assistant"); rule.waitForIdle(); assertEquals("", AgentStore.room?.who)
         show(many); keep("many"); val out = listOf("tweak", "shellington", "peso").map { box("crew-news:$it")!!.left }; assertEquals("who asks is next to the icon", out.sorted(), out)
         assertTrue("they stay clear of the figure", out[0] > box("agent-plate")!!.center.x + 28 * density)
-        rule.onNodeWithTag("crew-news").performClick(); rule.waitForIdle(); rule.onNodeWithTag("team-menu:peso").performClick(); rule.waitForIdle(); assertEquals("peso", AgentStore.room?.who)
-        dark = false; show(many); keep("light"); show(one, "tweak"); rule.onNodeWithTag("agent-team").performClick(); keep("lightmenu"); rule.onNodeWithTag("team-menu:tweak").performClick()
+        press("crew-news"); rule.waitForIdle(); press("team-menu:peso"); rule.waitForIdle(); assertEquals("peso", AgentStore.room?.who)
+        dark = false; show(many); keep("light"); show(one, "tweak"); press("agent-team"); keep("lightmenu"); press("team-menu:tweak")
     }
     @Test fun theConversationRunsUpBehindTheHeader() {
         start(); show(mapOf("tweak" to "finished", "peso" to "running", "shellington" to "waits"), "tweak")
-        rule.onNodeWithTag("agent-feed").performTouchInput { swipeDown(startY = height * 0.4f, endY = height * 0.75f, durationMillis = 400) }
-        keep("scrolled"); assertEquals("nothing is cut off below the top of the screen", 0f, box("agent-feed")!!.top, 1f)
-        rule.onNodeWithTag("crew-news").performClick(); rule.waitForIdle(); assertEquals("one alone comes at once", "shellington", AgentStore.room?.who)
+        rule.onNodeWithTag("agent-feed").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 330f * density) }; rule.waitForIdle()
+        keep("scrolled"); assertEquals("nothing is cut off below the top of the screen", 0f, box("agent-feed")!!.top, 1f); assertTrue("it can be scrolled", nodes("agent-message:m3").first().let(::at).top > 0)
+        press("crew-news"); rule.waitForIdle(); assertEquals("one alone comes at once", "shellington", AgentStore.room?.who)
+    }
+    /** The board `pronouns`: one more row in the sheet that is there. */
+    @Test fun pronounsStandInNameAndRole() {
+        val she = TeamMember(id = "tweak", name = "Tweak", role = "House and workshop", `when` = "Repairs", text = "Measures first.", base = "b", artwork = "t1", pronouns = "she")
+        on.runOnMainSync { AgentStore.resetForTest(on.targetContext); TeamStore.showForTest(TeamState(members = listOf(she))) }
+        var shown by mutableStateOf(she)
+        rule.setContent {
+            AsOnHisPhone { androidx.compose.runtime.key(shown) { NameSheet(shown) { } } }
+        }
+        fun measure(name: String) {
+            rule.waitForIdle(); Thread.sleep(900); rule.waitForIdle(); val dir = File(on.targetContext.filesDir, "team-stack").apply { mkdirs() }
+            val shot = on.uiAutomation.takeScreenshot(); File(dir, "$name-444.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            fun field(tag: String) = box(tag)!!.let { Rect(it.left, it.bottom - 44 * density, it.right, it.bottom) }
+            val row = box("team-pronouns")!!; val label = rule.onAllNodesWithText("Pronouns", useUnmergedTree = true).fetchSemanticsNodes().single().let(::at)
+            val parts = mapOf("name" to field("team-name"), "role" to field("team-role"), "pronouns" to Rect(row.left, label.top, row.right, row.bottom), "save" to box("team-save")!!)
+            File(dir, "$name-444.json").writeText("""{"width":${shot.width / density},"parts":[""" + parts.entries.joinToString(",") { (id, r) -> """{"id":"$id","x":${r.left / density},"y":${r.top / density},"w":${r.width / density},"h":${r.height / density}}""" } + "]}")
+        }
+        measure("sheet"); fun saves() = rule.onNodeWithTag("team-save").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Disabled) == null
+        assertTrue("nothing is changed yet", !saves()); rule.onNodeWithText("They / them").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle(); assertTrue(saves()); rule.onNodeWithText("She / her").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle(); assertTrue(!saves())
+        dark = false; measure("sheetlight")
+        rule.runOnIdle { shown = she.copy(pronouns = null) }; rule.waitForIdle(); assertTrue("a Mac that cannot keep it", nodes("team-pronouns").isEmpty())
     }
 }

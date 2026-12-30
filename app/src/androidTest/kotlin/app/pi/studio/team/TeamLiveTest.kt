@@ -78,7 +78,7 @@ class TeamLiveTest {
     private fun back() { instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK); rule.waitForIdle() }
     /** The last one, which the message box covers until the page is at its end. */
     private fun switch() { rule.onNodeWithTag("team-on").performScrollTo(); rule.onNodeWithTag("team-chosen").performTouchInput { swipeUp(startY = height * 0.6f, endY = height * 0.1f) }; rule.waitForIdle(); rule.onNodeWithTag("team-on").performClick() }
-    private fun team() { rule.onNodeWithTag("agent-team").performClick(); until("the row") { there("team-row") } }
+    private fun team() { rule.onNodeWithTag("agent-team").performClick(); until("the list") { there("team-menu:team") }; rule.onNodeWithTag("team-menu:team").performClick(); until("the row") { there("team-row") } }
     private val first get() = TeamStore.state!!.members[0]
 
     @Test fun someoneIsChangedAndBackAgain() {

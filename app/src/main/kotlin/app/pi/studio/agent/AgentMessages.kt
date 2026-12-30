@@ -93,7 +93,8 @@ internal fun AgentMessageView(message: AgentMessage, busy: Boolean, onAnswer: (A
     onOpenComputer: (() -> Unit)? = null, onPi: Boolean = false, onOpenCrew: (String) -> Unit = {}, /** The line above says already from whom this is. */ named: Boolean = false) {
     Column(
         Modifier.fillMaxWidth().testTag("agent-message:" + message.id),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        // Who has the work stands close below his words.
+        verticalArrangement = Arrangement.spacedBy(if (message.blocks.any { (it.kind == "crew" && !it.report) || it.kind == "session" }) PiSpacing.small else PiSpacing.gutter),
         horizontalAlignment = if (message.mine) Alignment.End else Alignment.Start,
     ) {
         val files = message.blocks.filter { it.kind == "file" && it.file.isNotEmpty() }
@@ -308,7 +309,7 @@ private fun UnsupportedRow(block: AgentBlock, onOpenRakazo: (() -> Unit)?) {
 internal fun SpeakerLine(who: String, words: String, tag: String, action: String? = null, onAction: () -> Unit = {}) {
     val name = if (who.isEmpty()) LocalAgentTalk.current.name.orEmpty() else AgentStore.crew.member(who)?.name.orEmpty()
     Row(Modifier.fillMaxWidth().testTag(tag), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
-        Figure(who.ifEmpty { null }, "finished", moves = false, tall = FigureSize.Line)
+        Figure(who.ifEmpty { null }, if (who.isEmpty()) "finished" else "done", moves = false, tall = FigureSize.Line)
         Text(androidx.compose.ui.text.buildAnnotatedString {
             pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)); append(name); pop(); append(" $words")
         }, Modifier.weight(1f), style = PiType.caption, color = PiTheme.palette.muted)

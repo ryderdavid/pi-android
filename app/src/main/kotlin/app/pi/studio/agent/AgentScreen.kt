@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -469,7 +470,10 @@ private fun Header(name: String, view: AgentView?, heard: Boolean, small: Boolea
 @Composable
 internal fun StandingOnPlate(plate: AgentPlate, pose: AgentPose, dimmed: Boolean, modifier: Modifier = Modifier, who: String? = null, /** A second line on the plate. */ about: String? = null) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        AgentCharacter(pose, dimmed = dimmed, who = who)
+        // Everybody's circle and feet are where his are, whatever is drawn below the feet in the artwork.
+        val his = AgentArtwork.sprite; val own = who?.let { AgentArtwork.of(it) }
+        val lower = if (his == null || own == null) 0.dp else characterHeight() * ((own.body.last + 1f) / own.rules.cell.height - (his.body.last + 1f) / his.rules.cell.height)
+        AgentCharacter(pose, Modifier.offset(y = -lower), dimmed = dimmed, who = who)
         val overlap = characterHeight() * 0.055f
         NamePlate(plate, Modifier.layout { measurable, constraints ->
             val placed = measurable.measure(constraints); val up = overlap.roundToPx()

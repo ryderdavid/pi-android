@@ -35,7 +35,7 @@ async function lab(t:any,{crewTimes={},members=MEMBERS as any,extension=PACKAGE}
   // Two processes start in any order, so an answer can say whose it is.
   l.scripts((r:any)=>{
     if(!r.messages.some((m:any)=>wordsOf(m).includes('Work from Assistant')))return his.shift()??{text:'done'}
-    const i=theirs.findIndex(x=>!x.of||wordsOf(r.messages[0]).includes(`You are ${x.of},`))
+    const i=theirs.findIndex(x=>!x.of||wordsOf(r.messages[0]).includes(`You are ${x.of} (`))
     return i<0?{text:'done'}:theirs.splice(i,1)[0]
   })
   const view=async()=>(await l.api('agent/view')).json
