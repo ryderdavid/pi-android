@@ -5,12 +5,8 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { contentText, save, type AssistantSettings } from './assistant.ts'
-<<<<<<< HEAD
 import { BRIEF, CREW, TOOLS, prepareMember, pronounsOf, printOf, trialDir, readRoster, readTeam, type Member } from './crew-roster.ts'
-=======
-import { BRIEF, CREW, TOOLS, prepareMember, printOf, trialDir, readRoster, readTeam, type Member } from './crew-roster.ts'
 import { Acts } from './crew-acts.ts'
->>>>>>> origin/main
 import { CrewView } from './crew-view.ts'
 import { AGENT_COMPONENTS } from './a2ui-catalog.ts'
 import { judgeReply } from './attention.ts'
