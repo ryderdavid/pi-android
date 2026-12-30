@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 import app.pi.ui.theme.PiTheme
 
 /**
- * The icon grammar: **six sizes, one tint rule, one hit-target rule.**
+ * The icon grammar: **five sizes, one tint rule, one hit-target rule.**
  *
  * Icons were the last thing in the UI that still chose its own numbers. A row's
  * leading icon was 17dp in settings, 18dp in the workspace and 20dp in the chat
@@ -30,7 +30,6 @@ import app.pi.ui.theme.PiTheme
  * | [PiIconSize.Row]    | 20dp  | 22dp | a list row's leading icon                  |
  * | [PiIconSize.Tile]   | 22dp  | 24dp | top bar, icon tiles, sheet headers         |
  * | [PiIconSize.Hero]   | 28dp  | 32dp | empty-state anchors, onboarding            |
- * | [PiIconSize.Mark]   | 36dp  | 40dp | a logo that is what its tile is about      |
  *
  * The **box** is what aligns: an icon is drawn inside a fixed box so that a row of
  * mixed icons shares one baseline and one optical centre, instead of each glyph
@@ -54,7 +53,6 @@ enum class PiIconSize(val box: Dp, val glyph: Dp) {
     Row(box = 22.dp, glyph = 20.dp),
     Tile(box = 24.dp, glyph = 22.dp),
     Hero(box = 32.dp, glyph = 28.dp),
-    Mark(box = 40.dp, glyph = 36.dp),
 }
 
 /** The semantic tone an icon can carry, or `null` for plain ink. */
@@ -69,7 +67,7 @@ fun piIconTint(
 }
 
 /**
- * One icon, at one of the six sizes.
+ * One icon, at one of the five sizes.
  *
  * The glyph is drawn at the tier's size and **nothing else is added**: no wrapper
  * box, no padding, no extra layout node. An icon that sits in a row is measured by
