@@ -88,6 +88,8 @@ class AgentTopTest {
         val solarized = PiThemeStudio.masterPresets.first { it.id == "solarized" }
         PiTheme(dark = dark, palette = PiThemeStudio.synthesize(solarized.canvasFor(dark), solarized.accentHue), typographyProfile = PiTypographyProfile.build(proseFont = PiTypographyProfile.FONT_SYSTEM), content = content)
     }
+    /** `-e phone owner`: an emulator with the size of the owner's phone also gets the height of its bars. Any other phone is taken as it is. */
+    private val his = InstrumentationRegistry.getArguments().getString("phone") == "owner"
     @Before fun hisPhone() {
         was = PiUiScale.scalePercent; on.runOnMainSync { PiUiScale.setScalePercent(on.targetContext, PiUiScale.NATIVE_PERCENT) }
         rule.runOnUiThread {
@@ -95,7 +97,7 @@ class AgentTopTest {
             // The bare window of a test is white, and would show between two parts.
             rule.activity.window.decorView.setBackgroundColor(0xFF002B36.toInt())
             val bars = WindowInsetsCompat.Type.systemBars()
-            ViewCompat.setOnApplyWindowInsetsListener(rule.activity.findViewById(android.R.id.content)) { _, insets ->
+            if (his) ViewCompat.setOnApplyWindowInsetsListener(rule.activity.findViewById(android.R.id.content)) { _, insets ->
                 WindowInsetsCompat.Builder(insets).setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, (39.5f * density).toInt(), 0, 0)).setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.NONE)
                     .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, if (insets.getInsets(bars).bottom > 0) (47 * density).toInt() else 0)).build()
             }
@@ -133,7 +135,8 @@ class AgentTopTest {
         put("message", pressed(box("agent-input"), wide = true)); put("send", pressed(box("agent-send") ?: box("voice-talk")))
         for ((who, id) in listOf("assistant" to "menu-captain", "team" to "menu-team") + names.map { it.first to "menu-" + it.first }) put(id, box("team-menu:$who"))
         put("plate", plate); put("disc", disc)
-        File(dir, "$name-$wide.json").writeText("""{"width":${shot.width / density},"height":${shot.height / density},"parts":[""" + parts.entries.joinToString(",") { (id, r) -> """{"id":"$id","x":${r.left / density},"y":${r.top / density},"w":${r.width / density},"h":${r.height / density}}""" } + "]}")
+        val bars = androidx.core.view.ViewCompat.getRootWindowInsets(rule.activity.window.decorView)!!.getInsets(WindowInsetsCompat.Type.systemBars())
+        File(dir, "$name-$wide.json").writeText("""{"width":${shot.width / density},"height":${shot.height / density},"top":${if (his) 39.5f else bars.top / density},"bottom":${if (his) 47f else bars.bottom / density},"fontScale":${on.targetContext.resources.configuration.fontScale},"parts":[""" + parts.entries.joinToString(",") { (id, r) -> """{"id":"$id","x":${r.left / density},"y":${r.top / density},"w":${r.width / density},"h":${r.height / density}}""" } + "]}")
     }
     private fun chosen(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.Selected) == true
 
@@ -175,12 +178,12 @@ class AgentTopTest {
             AsOnHisPhone { androidx.compose.runtime.key(shown) { NameSheet(shown) { } } }
         }
         fun measure(name: String) {
-            rule.waitForIdle(); Thread.sleep(2500); rule.waitForIdle(); val dir = File(on.targetContext.filesDir, "team-stack").apply { mkdirs() }
-            val shot = on.uiAutomation.takeScreenshot(); File(dir, "$name-444.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            rule.waitForIdle(); Thread.sleep(2500); rule.waitForIdle(); val wide = on.targetContext.resources.configuration.screenWidthDp; val dir = File(on.targetContext.filesDir, "team-stack").apply { mkdirs() }
+            val shot = on.uiAutomation.takeScreenshot(); File(dir, "$name-$wide.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
             fun field(tag: String) = box(tag)!!.let { Rect(it.left, it.bottom - 44 * density, it.right, it.bottom) }
             val row = box("team-pronouns")!!; val label = rule.onAllNodesWithText("Pronouns", useUnmergedTree = true).fetchSemanticsNodes().single().let(::at)
             val parts = mapOf("name" to field("team-name"), "role" to field("team-role"), "pronouns" to Rect(row.left, label.top, row.right, row.bottom), "save" to box("team-save")!!)
-            File(dir, "$name-444.json").writeText("""{"width":${shot.width / density},"parts":[""" + parts.entries.joinToString(",") { (id, r) -> """{"id":"$id","x":${r.left / density},"y":${r.top / density},"w":${r.width / density},"h":${r.height / density}}""" } + "]}")
+            File(dir, "$name-$wide.json").writeText("""{"width":${shot.width / density},"parts":[""" + parts.entries.joinToString(",") { (id, r) -> """{"id":"$id","x":${r.left / density},"y":${r.top / density},"w":${r.width / density},"h":${r.height / density}}""" } + "]}")
         }
         measure("sheet"); fun saves() = rule.onNodeWithTag("team-save").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Disabled) == null
         assertTrue("nothing is changed yet", !saves()); rule.onNodeWithText("They / them").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle(); assertTrue(saves()); rule.onNodeWithText("She / her").performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle(); assertTrue(!saves())

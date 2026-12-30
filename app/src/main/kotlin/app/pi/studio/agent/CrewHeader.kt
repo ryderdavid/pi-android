@@ -94,15 +94,24 @@ internal object TeamIconRules {
         return there.sortedBy { who -> val n = news.firstOrNull { it.who == who }; when { n?.asks == true -> 0; n != null -> 1; who == with -> 2; who.isEmpty() -> 3; who in busy -> 4; else -> 5 } }
     }
 
-    /** How far each covers the one before: however many there are, they never reach the middle. */
-    fun overlap(many: Int): Dp = if (many < 2) 0.dp else maxOf(10.dp, POP - 80.dp / (many - 1))
+    /**
+     * How far each covers the one before. However many there are and however narrow the screen or the pane is, they stay clear of
+     * the figure in the middle of [width].
+     */
+    fun overlap(many: Int, width: Dp): Dp = if (many < 2) 0.dp else {
+        val room = width / 2 - FIGURE_HALF - POP_END - PiSpacing.inline
+        POP - minOf(POP - 10.dp, ((room - POP) / (many - 1)).coerceAtLeast(6.dp))
+    }
 
     private val TITLE = Regex("""^(?:Cpt|Capt|Captain|Prof|Professor|Dr|Mr|Mrs|Ms)\.?\s+(?=\S)""", RegexOption.IGNORE_CASE)
     fun short(name: String) = name.trim().replace(TITLE, "")
 }
 
-/** The circle of one who comes out of the icon. */
+/** The circle of one who comes out of the icon, and where the last of them ends. */
 private val POP = 36.dp
+private val POP_END = 50.dp
+/** Half of the circle behind the figure in the middle. */
+private val FIGURE_HALF = 28.dp
 /** [Figure]'s circle is as wide as its place, which is 42 for a figure of 44. */
 private val POP_FIGURE = POP * (44f / 42f)
 private val MENU_FIGURE = PiSpacing.menuFigure * (44f / 42f)
@@ -124,9 +133,9 @@ internal fun AgentTop(
     val trouble = plate.tone == AgentPlate.Tone.Trouble
     // If he cannot be reached, that comes first, and it is his plate that says so.
     val with = room?.who?.takeIf { !trouble && crew.member(it) != null }.orEmpty()
-    var tall by remember { mutableStateOf(0.dp) }
+    var tall by remember { mutableStateOf(0.dp) }; var width by remember { mutableStateOf(0.dp) }
     PiChatEdge(tall, MaterialTheme.colorScheme.background)
-    Box(Modifier.fillMaxWidth().onSizeChanged { tall = with(density) { it.height.toDp() } }.windowInsetsPadding(WindowInsets.statusBars).padding(top = PiSpacing.tiny, bottom = if (small) 20.dp else 34.dp)) {
+    Box(Modifier.fillMaxWidth().onSizeChanged { tall = with(density) { it.height.toDp() }; width = with(density) { it.width.toDp() } }.windowInsetsPadding(WindowInsets.statusBars).padding(top = PiSpacing.tiny, bottom = if (small) 20.dp else 34.dp)) {
         val moves = remember(with) { ValueAnimator.areAnimatorsEnabled() }
         val away = with(density) { IntOffset(158.dp.roundToPx(), -(18.dp.roundToPx())) }
         // Whoever comes steps out of the icon, and whoever goes returns to it.
@@ -147,13 +156,13 @@ internal fun AgentTop(
                 else StandingOnPlate(own, stands, trouble && who.isEmpty(), him, who = who.ifEmpty { null })
             }
         }
-        if (onTeam != null) TeamIcon(crew, name, with, room != null, onOpen, onTeam, onTurn)
+        if (onTeam != null) TeamIcon(crew, name, with, width, room != null, onOpen, onTeam, onTurn)
     }
 }
 
 /** Everybody who does not stand at the top. Whoever has something for the owner comes out and stands beside it. */
 @Composable
-private fun BoxScope.TeamIcon(crew: AgentCrew, captain: String, with: String, /** A tap can give somebody the word. */ talks: Boolean, onOpen: (String) -> Unit, onTeam: () -> Unit, onTurn: (String) -> Unit) {
+private fun BoxScope.TeamIcon(crew: AgentCrew, captain: String, with: String, /** Of the header. */ width: Dp, /** A tap can give somebody the word. */ talks: Boolean, onOpen: (String) -> Unit, onTeam: () -> Unit, onTurn: (String) -> Unit) {
     val news = remember(crew, with) { TeamIconRules.news(crew, with, System.currentTimeMillis()) }
     val busy = TeamIconRules.busy(crew, with)
     var open by rememberSaveable { mutableStateOf(false) }
@@ -162,10 +171,10 @@ private fun BoxScope.TeamIcon(crew: AgentCrew, captain: String, with: String, /*
     fun says(n: CrewNews) = if (n.asks) tr("需要你", "needs you") else tr("有了答案", "has an answer")
 
     if (news.isNotEmpty()) Row(
-        Modifier.align(Alignment.TopEnd).padding(end = 50.dp).height(PiSpacing.tapTarget).widthIn(min = PiSpacing.tapTarget).zIndex(1f)
+        Modifier.align(Alignment.TopEnd).padding(end = POP_END).height(PiSpacing.tapTarget).widthIn(min = PiSpacing.tapTarget).zIndex(1f)
             .piClickable(role = Role.Button, haptic = PiHaptic.Click, indication = null, pressedScale = PiMotion.pressScale) { news.singleOrNull()?.let(take) ?: run { open = true } }
             .testTag("crew-news").semantics { role = Role.Button; contentDescription = news.joinToString { nameOf(it.who) + " " + says(it) } },
-        horizontalArrangement = Arrangement.spacedBy(-TeamIconRules.overlap(news.size), Alignment.End), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(-TeamIconRules.overlap(news.size, width), Alignment.End), verticalAlignment = Alignment.CenterVertically,
     ) { news.forEachIndexed { i, n -> key(n.who) { Popped(n, Modifier.zIndex((news.size - i).toFloat())) } } }
 
     Box(Modifier.align(Alignment.TopEnd).padding(end = PiSpacing.cardPadding)) {
