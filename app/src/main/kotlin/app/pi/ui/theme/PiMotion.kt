@@ -1,5 +1,7 @@
 package app.pi.ui.theme
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -7,7 +9,12 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
 
 /**
  * The app's one motion vocabulary.
@@ -93,6 +100,26 @@ object PiMotion {
     fun <T> tweenQuick(): FiniteAnimationSpec<T> = tween(durationQuick, easing = emphasized)
     fun <T> tweenStandard(): FiniteAnimationSpec<T> = tween(durationStandard, easing = emphasized)
     fun <T> tweenSlow(): FiniteAnimationSpec<T> = tween(durationSlow, easing = emphasized)
+
+    // -------------------------------------------------------------- disclosure
+
+    /** Card or inline block unfolding vertically from its header. */
+    fun expandFold(): EnterTransition =
+        expandVertically(
+            animationSpec = standard(),
+            expandFrom = Alignment.Top,
+        ) + fadeIn(
+            animationSpec = tween(durationQuick, easing = decelerate),
+        )
+
+    /** Card or inline block folding vertically back into its header. */
+    fun collapseFold(): ExitTransition =
+        shrinkVertically(
+            animationSpec = standard(),
+            shrinkTowards = Alignment.Top,
+        ) + fadeOut(
+            animationSpec = tween(durationFast, easing = accelerate),
+        )
 
     // -------------------------------------------------------------- press scales
 

@@ -1,5 +1,6 @@
 package app.pi.ui.chat.activity
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -123,6 +124,11 @@ fun ActivityGroupBlock(
         animationSpec = PiMotion.tweenQuick(),
         label = "activity-chevron",
     )
+    val cardChromeAlpha by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = PiMotion.tweenQuick(),
+        label = "activity-card-chrome",
+    )
 
     val hasError = summary.failedCount > 0
     val activeTone = if (summary.activeStepKind == ActiveStepKind.Thinking) {
@@ -182,16 +188,18 @@ fun ActivityGroupBlock(
 
     BlockColumn(modifier) {
         Column(modifier = Modifier.fillMaxWidth()) {
+            val showCardChrome = cardChromeAlpha > 0f
             Column(
-                modifier = if (expanded) {
+                modifier = if (showCardChrome) {
                     Modifier
                         .fillMaxWidth()
                         .piSurface(
                             depth = PiDepth.Flat,
                             shape = ACTIVITY_CARD_SHAPE,
                             containerColor = containerBg,
-                            borderColor = borderColor,
+                            borderColor = borderColor.copy(alpha = borderColor.alpha * cardChromeAlpha),
                             borderWidth = if (summary.isRunning) 0.85.dp else PiSpacing.hairlineThin,
+                            surfaceAlpha = cardChromeAlpha,
                         )
                 } else {
                     // Rounds the press, nothing else.
@@ -201,7 +209,7 @@ fun ActivityGroupBlock(
                 // Header zone: toggleContent so expanding/collapsing holds viewport
                 // anchor & tail-follow rock-steady with zero jump.
                 Column(
-                    modifier = (if (expanded) Modifier.fillMaxWidth() else Modifier)
+                    modifier = (if (expanded || showCardChrome) Modifier.fillMaxWidth() else Modifier)
                         .toggleContent(
                             expanded = expanded,
                             onToggle = {
@@ -270,28 +278,31 @@ fun ActivityGroupBlock(
                             )
                         }
 
-                        // Running live progress dot trail: constant 1-line height, zero layout jump.
-                        if (summary.isRunning && !expanded && hasSecondRow) {
-                            Spacer(Modifier.height(7.dp))
-                            // As tall as the settled card's chip row, so the card keeps its
-                            // height when the run finishes.
-                            Box(Modifier.heightIn(min = SECOND_ROW_HEIGHT), contentAlignment = Alignment.CenterStart) {
-                                RunningStepTrail(
-                                    items = group.items,
-                                    pulse = pulse,
-                                    modifier = Modifier.padding(start = 29.dp),
-                                )
-                            }
-                        }
-
-                        // Settled semantic breakdown chips: scannable at a glance without ellipsis.
-                        if (isMultiBreakdown && !expanded) {
-                            Spacer(Modifier.height(7.dp))
-                            Box(Modifier.heightIn(min = SECOND_ROW_HEIGHT), contentAlignment = Alignment.CenterStart) {
-                                ActivityBreakdownStrip(
-                                    summary = summary,
-                                    modifier = Modifier.padding(start = 29.dp),
-                                )
+                        // Running live progress dot trail / settled semantic breakdown chips.
+                        AnimatedVisibility(
+                            visible = !expanded && ((summary.isRunning && hasSecondRow) || isMultiBreakdown),
+                            enter = PiMotion.expandFold(),
+                            exit = PiMotion.collapseFold(),
+                            label = "activity-summary-row",
+                        ) {
+                            Column {
+                                Spacer(Modifier.height(7.dp))
+                                // As tall as the settled card's chip row, so the card keeps its
+                                // height when the run finishes.
+                                Box(Modifier.heightIn(min = SECOND_ROW_HEIGHT), contentAlignment = Alignment.CenterStart) {
+                                    if (summary.isRunning && hasSecondRow) {
+                                        RunningStepTrail(
+                                            items = group.items,
+                                            pulse = pulse,
+                                            modifier = Modifier.padding(start = 29.dp),
+                                        )
+                                    } else if (isMultiBreakdown) {
+                                        ActivityBreakdownStrip(
+                                            summary = summary,
+                                            modifier = Modifier.padding(start = 29.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -300,109 +311,116 @@ fun ActivityGroupBlock(
                 }
 
                 // Unified expanded timeline inside the exact same card shell.
-                if (expanded) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(PiSpacing.hairlineThin)
-                            .background(dividerColor),
-                    )
-
-
-                    val railColor = palette.borderMuted.copy(alpha = 0.58f)
-                    val lastIdx = group.items.lastIndex
-                    CompositionLocalProvider(LocalInActivitySpine provides true) {
-                        Column(
+                AnimatedVisibility(
+                    visible = expanded,
+                    enter = PiMotion.expandFold(),
+                    exit = PiMotion.collapseFold(),
+                    label = "activity-timeline",
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 9.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            group.items.forEachIndexed { idx, child ->
-                                val nodeColor = stepNodeColor(child)
-                                val isLiveNode = (child is ThinkingBlock && child.streaming) ||
-                                    (child is ToolCall && child.status == ToolStatus.Pending)
-                                val isErrorNode = child is ToolCall && child.status == ToolStatus.Error && !toolBlocked(child.output)
-                                val dotTopDp = if (child is ThinkingBlock) 9.dp else 13.dp
-                                val hasAbove = idx > 0
-                                val hasBelow = idx < lastIdx
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .drawBehind {
-                                            if (!hasAbove && !hasBelow) return@drawBehind
-                                            val x = SPINE_RAIL_X.toPx()
-                                            val stroke = 1.dp.toPx()
-                                            val dotTop = dotTopDp.toPx()
-                                            val dotBottom = (dotTopDp + 6.dp).toPx()
-                                            val halo = 2.5.dp.toPx()
-                                            if (hasAbove) {
-                                                drawLine(
-                                                    color = railColor,
-                                                    start = Offset(x, -5.dp.toPx()),
-                                                    end = Offset(x, (dotTop - halo).coerceAtLeast(0f)),
-                                                    strokeWidth = stroke,
-                                                )
-                                            }
-                                            if (hasBelow) {
-                                                val startY = dotBottom + halo
-                                                if (size.height > startY) {
+                                .height(PiSpacing.hairlineThin)
+                                .background(dividerColor),
+                        )
+
+
+                        val railColor = palette.borderMuted.copy(alpha = 0.58f)
+                        val lastIdx = group.items.lastIndex
+                        CompositionLocalProvider(LocalInActivitySpine provides true) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                group.items.forEachIndexed { idx, child ->
+                                    val nodeColor = stepNodeColor(child)
+                                    val isLiveNode = (child is ThinkingBlock && child.streaming) ||
+                                        (child is ToolCall && child.status == ToolStatus.Pending)
+                                    val isErrorNode = child is ToolCall && child.status == ToolStatus.Error && !toolBlocked(child.output)
+                                    val dotTopDp = if (child is ThinkingBlock) 9.dp else 13.dp
+                                    val hasAbove = idx > 0
+                                    val hasBelow = idx < lastIdx
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .drawBehind {
+                                                if (!hasAbove && !hasBelow) return@drawBehind
+                                                val x = SPINE_RAIL_X.toPx()
+                                                val stroke = 1.dp.toPx()
+                                                val dotTop = dotTopDp.toPx()
+                                                val dotBottom = (dotTopDp + 6.dp).toPx()
+                                                val halo = 2.5.dp.toPx()
+                                                if (hasAbove) {
                                                     drawLine(
                                                         color = railColor,
-                                                        start = Offset(x, startY),
-                                                        end = Offset(x, size.height),
+                                                        start = Offset(x, -5.dp.toPx()),
+                                                        end = Offset(x, (dotTop - halo).coerceAtLeast(0f)),
                                                         strokeWidth = stroke,
                                                     )
                                                 }
-                                            }
-                                        },
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .padding(start = 1.dp, top = dotTopDp - 3.dp)
-                                            .size(12.dp),
-                                        contentAlignment = Alignment.Center,
+                                                if (hasBelow) {
+                                                    val startY = dotBottom + halo
+                                                    if (size.height > startY) {
+                                                        drawLine(
+                                                            color = railColor,
+                                                            start = Offset(x, startY),
+                                                            end = Offset(x, size.height),
+                                                            strokeWidth = stroke,
+                                                        )
+                                                    }
+                                                }
+                                            },
                                     ) {
-                                        if (isLiveNode || isErrorNode) {
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(start = 1.dp, top = dotTopDp - 3.dp)
+                                                .size(12.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (isLiveNode || isErrorNode) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(12.dp)
+                                                        .graphicsLayer {
+                                                            alpha = if (isLiveNode) {
+                                                                0.16f + (pulse?.value ?: 0.5f) * 0.22f
+                                                            } else {
+                                                                0.18f
+                                                            }
+                                                        }
+                                                        .clip(CircleShape)
+                                                        .background(nodeColor),
+                                                )
+                                            }
                                             Box(
                                                 modifier = Modifier
-                                                    .size(12.dp)
-                                                    .graphicsLayer {
-                                                        alpha = if (isLiveNode) {
-                                                            0.16f + (pulse?.value ?: 0.5f) * 0.22f
-                                                        } else {
-                                                            0.18f
-                                                        }
-                                                    }
+                                                    .size(6.dp)
                                                     .clip(CircleShape)
                                                     .background(nodeColor),
                                             )
                                         }
                                         Box(
                                             modifier = Modifier
-                                                .size(6.dp)
-                                                .clip(CircleShape)
-                                                .background(nodeColor),
-                                        )
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = SPINE_CONTENT_INDENT),
-                                    ) {
-                                        BlockRenderer(
-                                            item = child,
-                                            hideThinking = hideThinking,
-                                            thinkingDefaultExpanded = false,
-                                            toolsDefaultExpanded = false,
-                                            showBilledCost = showBilledCost,
-                                            showTimestamps = showTimestamps,
-                                            onBranchClick = onBranchClick,
-                                            onForkFromMessage = onForkFromMessage,
-                                            onImageClick = onImageClick,
-                                            nowMs = if (child is ToolCall && child.status == ToolStatus.Pending) nowMs else null,
-                                            pairedDiff = (child as? ToolCall)?.let { pairedDiffByCallId[it.toolCallId] },
-                                        )
+                                                .fillMaxWidth()
+                                                .padding(start = SPINE_CONTENT_INDENT),
+                                        ) {
+                                            BlockRenderer(
+                                                item = child,
+                                                hideThinking = hideThinking,
+                                                thinkingDefaultExpanded = false,
+                                                toolsDefaultExpanded = false,
+                                                showBilledCost = showBilledCost,
+                                                showTimestamps = showTimestamps,
+                                                onBranchClick = onBranchClick,
+                                                onForkFromMessage = onForkFromMessage,
+                                                onImageClick = onImageClick,
+                                                nowMs = if (child is ToolCall && child.status == ToolStatus.Pending) nowMs else null,
+                                                pairedDiff = (child as? ToolCall)?.let { pairedDiffByCallId[it.toolCallId] },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -412,15 +430,22 @@ fun ActivityGroupBlock(
             }
 
             // Surface screenshots / returned tool images even while the process trace is collapsed.
-            if (!expanded && summary.images.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = !expanded && summary.images.isNotEmpty(),
+                enter = PiMotion.expandFold(),
+                exit = PiMotion.collapseFold(),
+                label = "activity-images",
+            ) {
                 val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
                 val stripMaxWidthDp = (screenWidthDp.dp - PiSpacing.pageHorizontal * 2).coerceAtLeast(160.dp)
-                Spacer(Modifier.height(6.dp))
-                CompactActivityImageStrip(
-                    images = summary.images,
-                    maxWidthDp = stripMaxWidthDp,
-                    onImageClick = onImageClick,
-                )
+                Column {
+                    Spacer(Modifier.height(6.dp))
+                    CompactActivityImageStrip(
+                        images = summary.images,
+                        maxWidthDp = stripMaxWidthDp,
+                        onImageClick = onImageClick,
+                    )
+                }
             }
         }
     }
