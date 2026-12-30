@@ -220,7 +220,7 @@
  },
  "app/src/main/kotlin/app/pi/ui/chat/ChatSheets.kt": {
   "corner": 12,
-  "spacing": 26
+  "spacing": 25
  },
  "app/src/main/kotlin/app/pi/ui/chat/ChatStatsAndContextSheets.kt": {
   "text-size": 1,

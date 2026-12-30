@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "title": "Model picker: search slides to the top",
+  "brief": "For the owner choosing a model on his Fold8 cover screen with many pinned favorites. When he taps the search field in the chat's model picker, the field slides all the way to the top of the sheet and covers the title and every favorite tile. Only search and the models to choose from are visible, above the keyboard. Nothing overlaps. Everything else is the picker as built.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/chat/ChatSheets.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiListSearch.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiTextField.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiSheet.kt",
+    "app/src/main/kotlin/app/pi/ui/theme/PiMotion.kt",
+    "app/src/main/kotlin/app/pi/ui/models/PinnedModelTiles.kt",
+    "design/boards/pinned-tile-logos/b/theme.css"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Search covers everything",
+      "idea": "Tap search: it slides up over the title and favorites, with the models right below it."
+    }
+  ],
+  "screens": [
+    {
+      "id": "open",
+      "title": "1. The picker: tap search",
+      "device": {
+        "width": 447,
+        "height": 707
+      }
+    },
+    {
+      "id": "tapped",
+      "title": "2. Search tapped",
+      "device": {
+        "width": 447,
+        "height": 707
+      }
+    },
+    {
+      "id": "typed",
+      "title": "3. Typing",
+      "device": {
+        "width": 447,
+        "height": 707
+      }
+    },
+    {
+      "id": "results",
+      "title": "4. Keyboard put away",
+      "device": {
+        "width": 447,
+        "height": 707
+      }
+    },
+    {
+      "id": "none",
+      "title": "5. Nothing matches",
+      "device": {
+        "width": 447,
+        "height": 707
+      }
+    },
+    {
+      "id": "narrow",
+      "title": "6. Narrow phone, dark",
+      "device": {
+        "width": 360,
+        "height": 707
+      }
+    }
+  ],
+  "tweaks": []
+}
