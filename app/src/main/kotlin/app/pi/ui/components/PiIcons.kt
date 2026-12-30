@@ -5,6 +5,8 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import com.composables.icons.lucide.ZoomIn
+import com.composables.icons.lucide.ZoomOut
 import com.composables.icons.lucide.Activity
 import com.composables.icons.lucide.Archive
 import com.composables.icons.lucide.ArchiveRestore
@@ -201,6 +203,8 @@ object PiIcons {
     val Add: ImageVector get() = Lucide.Plus
     val Remove: ImageVector get() = Lucide.Minus
     val Search: ImageVector get() = Lucide.Search
+    val ZoomIn: ImageVector get() = Lucide.ZoomIn
+    val ZoomOut: ImageVector get() = Lucide.ZoomOut
     val Refresh: ImageVector get() = Lucide.RefreshCw
     val Replay: ImageVector get() = Lucide.RotateCcw
     val RestartAlt: ImageVector get() = Lucide.Power

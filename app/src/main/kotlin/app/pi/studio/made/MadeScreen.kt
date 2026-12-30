@@ -240,7 +240,7 @@ private fun Picker(label: String, chosen: Boolean, choices: List<Triple<String, 
     var open by remember { mutableStateOf(false) }
     Box {
         PiChip(label, { open = true }, Modifier.testTag(tag), selected = chosen, trailingIcon = PiIcons.ExpandMore)
-        PiMenu(open, { open = false }, choices.map { (name, on, pick) -> PiMenuItem(name, symbol = if (on) "✓" else "", onSelect = pick) }, PiMenuPlacement.Below)
+        PiMenu(open, { open = false }, choices.map { (name, on, pick) -> PiMenuItem(name, selected = on, onSelect = pick) }, PiMenuPlacement.Below)
     }
 }
 

@@ -1,0 +1,282 @@
+package app.pi.ui.components
+
+import android.animation.ValueAnimator
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import app.pi.ui.theme.PiMotion
+import app.pi.ui.theme.PiShapes
+import app.pi.ui.theme.PiSpacing
+import app.pi.ui.theme.PiTheme
+import app.pi.ui.theme.ProvidePiUiScale
+
+/** Where a [PiMenu] opens relative to its anchor. */
+enum class PiMenuPlacement { Above, Below }
+
+/** One row of a [PiMenu]. [onSelect] is last, so that a row can be written `PiMenuItem("…") { … }`. */
+data class PiMenuItem(
+    val label: String,
+    /** Before the label. Only rows with one keep room for it. */
+    val icon: ImageVector? = null,
+    /** The current choice, or a switch that is on. */
+    val selected: Boolean = false,
+    /** Deletes or takes away something. */
+    val destructive: Boolean = false,
+    /** Draw a line above this row. */
+    val dividerBefore: Boolean = false,
+    val enabled: Boolean = true,
+    val onSelect: () -> Unit,
+)
+
+/**
+ * The app's small menu (openspec shared-menu). Its anchor is the layout it is written in: it stands clear of all of it,
+ * on the side of [placement] unless only the other one has room. A menu longer than the room scrolls, and opens
+ * with the selected row in view.
+ */
+@Composable
+fun PiMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    items: List<PiMenuItem>,
+    placement: PiMenuPlacement,
+    modifier: Modifier = Modifier,
+    alignEnd: Boolean = false,
+) {
+    if (!expanded || items.isEmpty()) return
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+    }
+    val density = LocalDensity.current
+    val safe = WindowInsets.safeDrawing
+    val top = safe.getTop(density)
+    val bottom = safe.getBottom(density)
+    val place = remember(placement, alignEnd, top, bottom, density) {
+        with(density) { BesideAnchor(placement, alignEnd, PiSpacing.blockGap.roundToPx(), top, bottom) }
+    }
+    val scroll = rememberScrollState()
+    var chosen by remember { mutableStateOf<IntRange?>(null) }
+    val margin = with(density) { PiSpacing.tapTarget.roundToPx() }
+    LaunchedEffect(chosen, scroll.viewportSize, scroll.maxValue) {
+        val row = chosen ?: return@LaunchedEffect
+        if (scroll.viewportSize == 0 || scroll.maxValue == Int.MAX_VALUE) return@LaunchedEffect
+        scroll.scrollTo(scrollToShow(row.first, row.last, scroll.value, scroll.viewportSize, scroll.maxValue, margin))
+    }
+    val room = if (place.room == Int.MAX_VALUE) Dp.Unspecified else with(density) { place.room.toDp() }
+    PiPopoverAt(
+        place, onDismiss, maxHeight = room, scroll = scroll,
+        modifier = modifier.widthIn(PiSpacing.menuMinWidth, PiSpacing.menuMaxWidth).width(IntrinsicSize.Max),
+    ) {
+        items.forEach { item ->
+            if (item.dividerBefore) HorizontalDivider(
+                Modifier.padding(horizontal = PiSpacing.unit, vertical = PiSpacing.gutter),
+                // The outline colours are made for the page and vanish on this lighter surface in the dark.
+                thickness = PiSpacing.hairlineThin, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
+            )
+            PiMenuRow(
+                item, onDismiss,
+                if (item.selected) Modifier.onPlaced { val y = it.positionInParent().y.toInt(); chosen = y..(y + it.size.height) } else Modifier,
+            )
+        }
+    }
+}
+
+/** The floating surface of a [PiMenu], for other content. [below]: from the top of its anchor. */
+@Composable
+fun PiPopover(
+    onDismiss: () -> Unit,
+    below: Dp,
+    modifier: Modifier = Modifier,
+    alignEnd: Boolean = false,
+    maxHeight: Dp = Dp.Unspecified,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val offset = with(LocalDensity.current) { below.roundToPx() }
+    val place = remember(offset, alignEnd) {
+        object : PopupPositionProvider {
+            override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
+                IntOffset(if (alignEnd) anchorBounds.right - popupContentSize.width else anchorBounds.left, anchorBounds.top + offset)
+        }
+    }
+    PiPopoverAt(place, onDismiss, modifier, maxHeight, rememberScrollState(), content)
+}
+
+/** Next to its anchor and inside the window. [room] is the height on the side it stands on, once that is known. */
+internal class BesideAnchor(
+    private val placement: PiMenuPlacement,
+    private val alignEnd: Boolean,
+    private val gap: Int,
+    private val top: Int,
+    private val bottom: Int,
+) : PopupPositionProvider {
+    var room by mutableIntStateOf(Int.MAX_VALUE)
+        private set
+
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        val over = (anchorBounds.top - top - 2 * gap).coerceAtLeast(0)
+        val under = (windowSize.height - bottom - anchorBounds.bottom - 2 * gap).coerceAtLeast(0)
+        val wanted = if (placement == PiMenuPlacement.Above) over else under
+        val turned = popupContentSize.height > wanted && maxOf(over, under) > wanted
+        val above = (placement == PiMenuPlacement.Above) != turned
+        room = if (above) over else under
+        val height = minOf(popupContentSize.height, room)
+        val x = if (alignEnd) anchorBounds.right - popupContentSize.width else anchorBounds.left
+        return IntOffset(
+            x.coerceIn(gap, maxOf(gap, windowSize.width - popupContentSize.width - gap)),
+            if (above) anchorBounds.top - gap - height else anchorBounds.bottom + gap,
+        )
+    }
+}
+
+@Composable
+private fun PiPopoverAt(
+    place: PopupPositionProvider,
+    onDismiss: () -> Unit,
+    modifier: Modifier,
+    maxHeight: Dp,
+    scroll: ScrollState,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    Popup(popupPositionProvider = place, onDismissRequest = { currentOnDismiss() }, properties = PopupProperties(focusable = true)) {
+        ProvidePiUiScale {
+            val animEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+            // Start visibly above 0f and snap to 1f in finally so a focusable Popup window
+            // can never stay invisible while trapping taps or focus.
+            val enterAlpha = remember { Animatable(if (animEnabled) 0.2f else 1f) }
+            LaunchedEffect(Unit) {
+                if (animEnabled) {
+                    try {
+                        enterAlpha.animateTo(1f, PiMotion.snap())
+                    } finally {
+                        enterAlpha.snapTo(1f)
+                    }
+                }
+            }
+            Column(
+                modifier = modifier
+                    .graphicsLayer {
+                        alpha = enterAlpha.value
+                        val scale = 0.96f + 0.04f * enterAlpha.value
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .heightIn(max = maxHeight)
+                    .piSurface(depth = PiDepth.Floating, shape = PiShapes.menu, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .piScrollEdgeFadeVertical(scroll)
+                    .verticalScroll(scroll)
+                    .padding(vertical = PiSpacing.gutter),
+                content = content,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PiMenuRow(item: PiMenuItem, onDismiss: () -> Unit, modifier: Modifier) {
+    val palette = PiTheme.palette
+    val view = LocalView.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val ground = MaterialTheme.colorScheme.surfaceContainerHigh
+    val ink = when {
+        item.destructive -> palette.error
+        item.selected -> palette.accent
+        else -> palette.text
+    }
+    val quiet = if (item.destructive || item.selected) ink else palette.muted
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = PiSpacing.gutter)
+            .graphicsLayer { alpha = if (item.enabled) 1f else 0.45f }
+            .clip(PiShapes.menuRow)
+            .background(
+                when {
+                    pressed && item.enabled -> MaterialTheme.colorScheme.surfaceContainerHighest
+                    // As strong as a selected PiChip.
+                    item.selected -> palette.accent.copy(alpha = if (PiTheme.isDark) 0.18f else 0.13f).compositeOver(ground)
+                    else -> Color.Transparent
+                },
+            )
+            .clickable(enabled = item.enabled, interactionSource = interaction, indication = null, role = Role.Button) {
+                PiTactile.tick(view)
+                onDismiss()
+                item.onSelect()
+            }
+            .semantics { if (item.selected) selected = true }
+            .heightIn(min = PiSpacing.tapTarget)
+            .padding(horizontal = PiSpacing.cardPadding, vertical = PiSpacing.gutter),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding),
+    ) {
+        if (item.icon != null) PiIcon(item.icon, size = PiIconSize.Control, tint = quiet)
+        Text(
+            text = item.label,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (item.selected) FontWeight.Medium else null,
+            color = ink,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (item.selected) PiIcon(PiIcons.Check, size = PiIconSize.Control, tint = ink)
+    }
+}

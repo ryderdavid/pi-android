@@ -117,6 +117,10 @@ object PiSpacing {
     /** The smallest thing to tap, and a row of such things. */
     val tapTarget = 48.dp
 
+    /** A menu is as wide as its longest row, between these. */
+    val menuMinWidth = 200.dp
+    val menuMaxWidth = 300.dp
+
     /** 转录回到底部按钮：视觉圆 36，点击框 48。 */
     val scrollArrowVisual = 36.dp
     val scrollArrowTap = tapTarget
@@ -240,6 +244,10 @@ object PiShapes {
 
     /** §2.3 embedded-block row (`:127`) and thumbnail row (`:133`). */
     val cardInner = RoundedCornerShape(12.dp)
+
+    /** A menu, and a row in it: the corner of the menu less the gutter between them. */
+    val menu = card
+    val menuRow = RoundedCornerShape(10.dp)
 
     /** §2.3 input row (`:128`): the capsule form. */
     val input = RoundedCornerShape(24.dp)

@@ -285,33 +285,27 @@ private fun TerminalTabHeader(
                     placement = PiMenuPlacement.Below,
                     items = buildList {
                         add(
-                            PiMenuItem(tr("粘贴剪贴板", "Paste clipboard")) {
+                            PiMenuItem(tr("粘贴剪贴板", "Paste clipboard"), icon = PiIcons.Paste) {
                                 menuOpen = false
                                 PiTerminalManager.pasteToActive(context)
                             },
                         )
                         add(
-                            PiMenuItem(tr("复制当前屏幕", "Copy visible screen")) {
+                            PiMenuItem(tr("复制当前屏幕", "Copy visible screen"), icon = PiIcons.Copy) {
                                 menuOpen = false
                                 PiTerminalManager.copyVisibleScreen(context)
                             },
                         )
                         add(
-                            PiMenuItem(tr("放大字号 (${(fontSizeSp + 1f).coerceAtMost(TerminalPreferences.MAX_FONT_SP).toInt()}sp)", "Zoom in (${(fontSizeSp + 1f).coerceAtMost(TerminalPreferences.MAX_FONT_SP).toInt()}sp)")) {
+                            PiMenuItem(tr("放大字号 (${(fontSizeSp + 1f).coerceAtMost(TerminalPreferences.MAX_FONT_SP).toInt()}sp)", "Zoom in (${(fontSizeSp + 1f).coerceAtMost(TerminalPreferences.MAX_FONT_SP).toInt()}sp)"), icon = PiIcons.ZoomIn, dividerBefore = true) {
                                 menuOpen = false
                                 PiTerminalManager.setFontSize(context, fontSizeSp + 1f, showToast = true)
                             },
                         )
                         add(
-                            PiMenuItem(tr("缩小字号 (${(fontSizeSp - 1f).coerceAtLeast(TerminalPreferences.MIN_FONT_SP).toInt()}sp)", "Zoom out (${(fontSizeSp - 1f).coerceAtLeast(TerminalPreferences.MIN_FONT_SP).toInt()}sp)")) {
+                            PiMenuItem(tr("缩小字号 (${(fontSizeSp - 1f).coerceAtLeast(TerminalPreferences.MIN_FONT_SP).toInt()}sp)", "Zoom out (${(fontSizeSp - 1f).coerceAtLeast(TerminalPreferences.MIN_FONT_SP).toInt()}sp)"), icon = PiIcons.ZoomOut) {
                                 menuOpen = false
                                 PiTerminalManager.setFontSize(context, fontSizeSp - 1f, showToast = true)
-                            },
-                        )
-                        add(
-                            PiMenuItem(tr("清屏", "Clear screen")) {
-                                menuOpen = false
-                                PiTerminalManager.clearActiveScreen()
                             },
                         )
                         add(
@@ -321,6 +315,7 @@ private fun TerminalTabHeader(
                                 } else {
                                     tr("弹出软键盘", "Show keyboard")
                                 },
+                                icon = PiIcons.Keyboard,
                             ) {
                                 menuOpen = false
                                 toggleSoftKeyboard(context, viewHolder.view, fromMenu = true)
@@ -328,11 +323,7 @@ private fun TerminalTabHeader(
                         )
                         add(
                             PiMenuItem(
-                                if (keepScreenOn) {
-                                    tr("关闭屏幕常亮 ✓", "Keep screen on ✓")
-                                } else {
-                                    tr("保持屏幕常亮", "Keep screen on")
-                                },
+                                tr("保持屏幕常亮", "Keep screen on"), icon = PiIcons.LightMode, selected = keepScreenOn,
                             ) {
                                 menuOpen = false
                                 PiTerminalManager.keepScreenOn = !keepScreenOn
@@ -345,9 +336,15 @@ private fun TerminalTabHeader(
                                 )
                             },
                         )
+                        add(
+                            PiMenuItem(tr("清屏", "Clear screen"), icon = PiIcons.Cleaning, dividerBefore = true) {
+                                menuOpen = false
+                                PiTerminalManager.clearActiveScreen()
+                            },
+                        )
                         if (activeTab != null) {
                             add(
-                                PiMenuItem(tr("重启当前终端", "Restart current tab")) {
+                                PiMenuItem(tr("重启当前终端", "Restart current tab"), icon = PiIcons.Replay) {
                                     menuOpen = false
                                     PiTerminalManager.restartTab(context, activeTab.id)
                                 },
