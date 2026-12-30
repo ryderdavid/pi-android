@@ -14,4 +14,4 @@
 ## 3. Together
 
 - [x] 3.1 Guards and all tests; land
-- [ ] 3.2 Release after the owner's yes, and sign-off
+- [x] 3.2 Release after the owner's yes, and sign-off
