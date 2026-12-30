@@ -260,7 +260,7 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   app.get('/api/v1/agent/team',team(()=>{}))
   app.post('/api/v1/agent/team/settings',team((t,req)=>t.settings(z.object({suggest:z.boolean().optional(),atOnce:z.int().min(1).max(8).optional()}).strict().parse(req.body))))
   app.post('/api/v1/agent/team/set',team((t,req)=>{
-    const {id,...to}=z.object({id:memberId,on:z.boolean().optional(),model:key.nullable().optional()}).strict().parse(req.body)
+    const {id,...to}=z.object({id:memberId,on:z.boolean().optional(),model:key.nullable().optional(),pronouns:z.enum(['he','she','they']).optional()}).strict().parse(req.body)
     if(to.model&&!own!.link().models().some(m=>m.id===to.model))throw new TeamRefused('This model cannot be used.')
     t.set(id,to)
   }))
@@ -272,8 +272,8 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
   app.post('/api/v1/agent/team/remove',team((t,req)=>t.remove(z.object({id:memberId}).strict().parse(req.body).id)))
   app.post('/api/v1/agent/team/forget',team((t,req)=>{ const {id,...note}=z.object({id:memberId,at:z.string().max(40),fact:z.string().max(2000)}).strict().parse(req.body); t.forget(id,note) }))
   app.post('/api/v1/agent/team/add',team((t,req)=>{
-    const {look,...w}=z.object({look:memberId.nullable(),name:words.name,role:words.role,when:words.when,text:z.string().max(20_000)}).strict().parse(req.body)
-    return {added:t.add(look,w)}
+    const {look,pronouns,...w}=z.object({look:memberId.nullable(),pronouns:z.enum(['he','she','they']).optional(),name:words.name,role:words.role,when:words.when,text:z.string().max(20_000)}).strict().parse(req.body)
+    return {added:t.add(look,w,pronouns)}
   }))
   /** His model writes. Nothing is saved: the phone shows it, and saves it as above when the owner agrees. */
   app.post('/api/v1/agent/team/write',team(async(t,req)=>{

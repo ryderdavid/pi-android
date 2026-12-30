@@ -8,7 +8,8 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { test } from 'node:test'
-import { readRoster, readTeam } from '../src/crew-roster.ts'
+import { prepareMember, printOf, readRoster, readTeam } from '../src/crew-roster.ts'
+import { registerCrew } from '../src/crew-tools.ts'
 import { applied, Team, TeamMoved, TeamRefused, told } from '../src/crew-team.ts'
 import { fitted, write } from '../src/crew-writer.ts'
 import { studio } from './studio-harness.ts'
@@ -60,6 +61,18 @@ test('off, model, suggestions and how many at once: what he is told follows, and
   await writeFile(join(b.dir,'crew','team.json'),'{'); assert.deepEqual(readTeam(b.own),{suggest:true,atOnce:4,off:[]})
 })
 
+test('pronouns: he until the owner says otherwise, told to him and to everybody, and the roster keeps its shape',async t=>{
+  const b=await bench(t), all=()=>readRoster(b.own), said=(raw:string)=>JSON.parse(raw).map((m:any)=>[m.id,m.pronouns])
+  assert.equal(b.one().pronouns,'he'); const first=printOf(b.own,all()[1],all())
+  b.team.set('maple',{pronouns:'she'}); assert.equal(b.one().pronouns,'she'); assert.equal(b.one('reed').pronouns,'he'); assert.deepEqual(readRoster(b.own),MEMBERS)
+  assert.deepEqual(said(told(b.own,'a/b').PI_STUDIO_CREW_ROSTER),[['maple','she'],['reed','he']])
+  assert.notEqual(printOf(b.own,all()[1],all()),first,'the others hear of it with their next job')
+  const words=async(i:number)=>readFile(join(prepareMember(b.own,all()[i],all()).agentDir,'AGENTS.md'),'utf8')
+  assert.match(await words(0),/You are Maple \(she\/her\)/); assert.match(await words(1),/Maple \(she\/her; Gardens\)/)
+  b.team.set('maple',{on:false}); assert.equal(b.one().pronouns,'she'); b.team.settings({atOnce:2}); assert.equal(b.one().pronouns,'she')
+  let tool:any; registerCrew({registerTool:(x:any)=>{ tool=x },on(){}},async()=>({}),[{...MEMBERS[0],pronouns:'she'},MEMBERS[1]] as any,'off')
+  assert.match(tool.description,/- maple: Maple \(she\/her\), Gardens/); assert.match(tool.description,/- reed: Reed \(he\/him\)/)
+})
 test('somebody new takes a free character, and one that goes leaves everything where it can be found',async t=>{
   const b=await bench(t), w={name:'Willow',role:'Trips',when:'Trips and routes.',text:TEXT}
   assert.deepEqual(b.team.view().looks.map(l=>l.id),['willow'])

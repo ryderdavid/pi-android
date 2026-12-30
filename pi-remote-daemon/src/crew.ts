@@ -5,7 +5,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { contentText, save, type AssistantSettings } from './assistant.ts'
-import { BRIEF, CREW, TOOLS, prepareMember, printOf, trialDir, readRoster, readTeam, type Member } from './crew-roster.ts'
+import { BRIEF, CREW, TOOLS, prepareMember, pronounsOf, printOf, trialDir, readRoster, readTeam, type Member } from './crew-roster.ts'
 import { CrewView } from './crew-view.ts'
 import { AGENT_COMPONENTS } from './a2ui-catalog.ts'
 import { judgeReply } from './attention.ts'
@@ -142,7 +142,7 @@ export class Crew {
   // ---- what the phone shows
   summary():{members:CrewMember[],threads:CrewThread[],team:true}{
     const {off}=readTeam(this.own)
-    return {team:true,members:this.members().map(m=>({id:m.id,name:m.name,role:m.role,artwork:this.host.artwork(m.id),...(off.includes(m.id)?{off:true as const}:{})})),
+    return {team:true,members:this.members().map(m=>({id:m.id,name:m.name,role:m.role,pronouns:pronounsOf(this.own,m.id),artwork:this.host.artwork(m.id),...(off.includes(m.id)?{off:true as const}:{})})),
       threads:this.records().slice(-SHOWN).reverse().map(r=>({id:r.id,who:r.who,title:r.title,state:r.state,activity:r.state==='running'?this.views.get(r.id)?.activity??null:null,at:r.changed,...(r.news&&!r.then?{waits:true as const}:{})}))}
   }
 

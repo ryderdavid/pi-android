@@ -1,13 +1,13 @@
 // The tools of the crew (openspec assistant-crew D4 to D6): the assistant's, to hand work over, and the specialist's, to
 // report. Both only pass the request to the daemon.
-import { HINT, type Member } from './crew-roster.ts'
+import { HINT, SPOKEN, type Told } from './crew-roster.ts'
 import { suggest } from './crew-router.ts'
 
 type Call=(name:string,args:object,signal?:AbortSignal)=>Promise<any>
 const say=(r:any)=>{ if(r?.error)throw Error(r.error); return {content:[{type:'text' as const,text:String(r.text)}],details:{}} }
 
 /** Who there is, given by the daemon when it starts his process. */
-export function rosterIn(raw=process.env.PI_STUDIO_CREW_ROSTER):Member[]{ try { return raw?JSON.parse(raw):[] } catch { return [] } }
+export function rosterIn(raw=process.env.PI_STUDIO_CREW_ROSTER):Told[]{ try { return raw?JSON.parse(raw):[] } catch { return [] } }
 
 export function registerCrew(pi:any,call:Call,members=rosterIn(),router=process.env.PI_STUDIO_CREW_ROUTER??'off'){
   if(!members.length)return
@@ -15,8 +15,8 @@ export function registerCrew(pi:any,call:Call,members=rosterIn(),router=process.
   pi.registerTool({
     name:'crew',label:'Crew',
     description:'Hands a piece of work to one of your specialists. It gets a conversation of its own, which the owner can open, and works while you go on. '+
-      'start returns at once; what the specialist found comes back here by itself. reply adds something to a conversation or answers its question. status lists them or shows one. stop ends one.\n'+
-      members.map(m=>`- ${m.id}: ${m.name}, ${m.role}. ${m.when}`).join('\n'),
+      'Speak of each with the pronouns that stand behind the name. start returns at once; what the specialist found comes back here by itself. reply adds something to a conversation or answers its question. status lists them or shows one. stop ends one.\n'+
+      members.map(m=>`- ${m.id}: ${m.name} (${SPOKEN[m.pronouns??'he']}), ${m.role}. ${m.when}`).join('\n'),
     promptSnippet:'Hand work to a specialist, who reports back here',
     promptGuidelines:[
       'You coordinate. When the owner brings up something that needs looking up, comparing, planning or thinking through, and it belongs to a specialist, start it with crew instead of doing it yourself, without asking first. Then tell him in one short sentence who has it, and end your turn. Do not say what they will find.',

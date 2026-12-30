@@ -45,7 +45,7 @@ export class RoomTalk {
   /** This result has to wait: the owner is with somebody else. */
   waits(r:CrewRecord){ const h=this.room.holder; return !!h&&h.thread!==r.id }
   /** It was put into the assistant's chat, and the owner has it before him. */
-  answered(r:CrewRecord){ if(!this.room.holder)this.room.give(r.id,r.who,'answered') }
+  answered(r:CrewRecord){ if(!this.room.holder)this.room.give(r.id,r.who,'answered',undefined,undefined,r.state==='needs_owner') }
   /** The owner pressed somebody. Empty: the assistant. */
   async tap(to:string){
     const crew=this.o.crew()
@@ -53,7 +53,7 @@ export class RoomTalk {
     if(!crew)throw new RakazoError(404,'gone')
     const id=crew.known(to)?to:crew.latest(to)??crew.begin(to,`With ${this.name(to)}`), r=crew.get(id)!
     // A result that waited is shown now, where the owner is.
-    this.room.give(id,r.who,'tapped',undefined,r.news?this.side(id).findLast(m=>m.role==='agent'&&m.blocks.some(b=>b.kind==='text'))?.at:undefined)
+    this.room.give(id,r.who,'tapped',undefined,r.news?this.side(id).findLast(m=>m.role==='agent'&&m.blocks.some(b=>b.kind==='text'))?.at:undefined,!!r.news&&r.state==='needs_owner')
     // What waited for its turn comes now, unless it is in the thread by itself.
     void crew.tell()
   }

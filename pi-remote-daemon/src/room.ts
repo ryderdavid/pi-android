@@ -9,7 +9,7 @@ import type { AgentMessage } from './rakazo.ts'
 
 export const WHY=['answered','took','tapped'] as const
 export type Why=typeof WHY[number]
-const span=z.object({thread:z.string(),who:z.string(),from:z.number(),to:z.number().nullable(),/** What was said there from here on is shown at the beginning: a result that waited. */ since:z.number().optional(),why:z.enum(WHY),
+const span=z.object({thread:z.string(),who:z.string(),from:z.number(),to:z.number().nullable(),/** What was said there from here on is shown at the beginning: a result that waited. */ since:z.number().optional(),why:z.enum(WHY),/** What came is a question. */ asks:z.boolean().optional(),
   /** The message that brought it here and whom it was written to, while it can be taken back. */
   /** The assistant knows what came of it. */
   told:z.boolean().optional(),
@@ -38,12 +38,12 @@ export class Room {
   /** The conversation that has the word. Null: the assistant. */
   get holder():(Span)|null{ const s=this.state(), last=s.spans.at(-1); return s.knows&&last&&last.to===null?last:null }
   private closed(spans:Span[]){ const at=this.now(); return spans.map(x=>x.to===null?{...x,to:at}:x) }
-  give(thread:string,who:string,why:Why,took?:Span['took'],since?:number){
+  give(thread:string,who:string,why:Why,took?:Span['took'],since?:number,asks=false){
     this.put(s=>{
       if(!s.knows)return null
       const last=s.spans.at(-1), at=this.now()
       if(last?.to===null&&last.thread===thread)return {...s,at}
-      return {...s,at,spans:[...this.closed(s.spans),{thread,who,from:at,to:null,why,...(took?{took}:{}),...(since?{since}:{})}]}
+      return {...s,at,spans:[...this.closed(s.spans),{thread,who,from:at,to:null,why,...(took?{took}:{}),...(since?{since}:{}),...(asks?{asks}:{})}]}
     })
   }
   /** The assistant has it again. */
@@ -66,14 +66,18 @@ export class Room {
  * [main] on, or from the beginning if there is no [more], and before [until], where the next page begins.
  */
 export function joined(main:AgentMessage[],spans:Span[],side:(thread:string)=>AgentMessage[],more:boolean,until=Infinity):AgentMessage[]{
-  const first=more?main[0]?.at??Infinity:0, extra:AgentMessage[]=[]
+  const first=more?main[0]?.at??Infinity:0, extra:AgentMessage[]=[], above:AgentMessage[]=[]
   for(const s of spans){
     const said=side(s.thread).filter(m=>m.at>=(s.since??s.from)&&(s.to===null||m.at<=s.to))
     if(!said.length&&s.to!==null&&s.why!=='took')continue
-    const mark:AgentMessage={id:`turn:${s.from}`,seq:0,role:'agent',at:s.from,blocks:[{kind:'turn',who:s.who,thread:s.thread,why:s.why,...(s.to===null&&s.took?{keep:s.took.back??''}:{})}]}
+    // The result itself stands in [main]. The line says from whom it is, so it stands above it, on the same page (openspec mocks-are-specs D9).
+    const report=s.why==='answered'?main.findLast(m=>m.at<=s.from&&m.blocks.some(b=>b.kind==='crew'&&b.report&&b.id===s.thread)):undefined
+    const why=s.asks?'asks' as const:s.since!==undefined?'answered' as const:s.why
+    const mark:AgentMessage={id:`turn:${s.from}`,seq:0,role:'agent',at:s.from,blocks:[{kind:'turn',who:s.who,thread:s.thread,why,...(s.to===null&&s.took?{keep:s.took.back??''}:{})}]}
     const all=said.map(m=>({...m,id:`${s.thread}/${m.id}`,who:s.who,at:Math.max(m.at,s.from)}))
     // A message that went to somebody else stands first, and below it who took it.
-    if(s.why==='took'&&all[0]?.role==='user')extra.push(all[0],{...mark,at:all[0].at},...all.slice(1)); else extra.push(mark,...all)
+    if(report){ above.push({...mark,at:report.at,seq:report.seq-0.3}); extra.push(...all) }
+    else if(s.why==='took'&&all[0]?.role==='user')extra.push(all[0],{...mark,at:all[0].at},...all.slice(1)); else extra.push(mark,...all)
     if(s.to!==null&&spans.at(-1)===s)extra.push({id:`turn:${s.to}`,seq:0,role:'agent',at:s.to,blocks:[{kind:'turn',who:'',thread:'',why:'back'}]})
   }
   const own=[...main].sort((a,b)=>a.seq-b.seq), after=new Map<number,number>()
@@ -83,7 +87,7 @@ export function joined(main:AgentMessage[],spans:Span[],side:(thread:string)=>Ag
     const n=(after.get(base)??0)+1; after.set(base,n)
     return {...m,seq:base+0.6+n*0.00001}
   })
-  return [...main,...placed].sort((a,b)=>a.seq-b.seq)
+  return [...main,...above,...placed].sort((a,b)=>a.seq-b.seq)
 }
 
 /** What was said last, for whoever gets the word next. Not the owner's words to him, and never an instruction. */
