@@ -97,7 +97,7 @@ internal fun AgentComputerLayer(computer: AgentComputer, request: ComputerReques
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), if (low) Arrangement.spacedBy(10.dp) else Arrangement.SpaceBetween, Alignment.CenterVertically) {
             RoundButton(PiIcons.Close, tr("关闭画面", "Close the screen"), onClick = onClose)
-            NamePlate(plate(computer), if (low) Modifier else Modifier.weight(1f, fill = false).padding(horizontal = 8.dp))
+            NamePlate(plate(computer), if (low) Modifier else Modifier.weight(1f, fill = false).padding(horizontal = 8.dp), outlined = true)
             if (low) {
                 Note(computer, request, lines = 2, Modifier.weight(1f))
                 PiSheetActionBar(Modifier.weight(1f)) { Actions(computer, request, onClose) }

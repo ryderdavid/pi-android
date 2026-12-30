@@ -1,0 +1,3 @@
+- [x] 1.1 The words and the width of the plate move from step to step
+- [x] 1.2 No outline while he works
+- [x] 2.1 Test on the emulator

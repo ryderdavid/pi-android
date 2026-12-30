@@ -20,10 +20,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
@@ -93,6 +95,39 @@ class AgentPlacesTest {
             assertEquals("feet on the edge", plate.bottom.value + 4f, (his.last() + 1) / density, 1f)
             assertTrue("head above it", plate.top.value - 4f - his.first() / density in 5f..9f)
         }
+    }
+
+    /** openspec smooth-agent-steps. */
+    @Test fun thePlateMovesFromStepToStep() {
+        var plate by mutableStateOf(AgentPlate("Reading", AgentPlate.Tone.Name))
+        rule.setContent {
+            PiTheme(dark = true) {
+                Box(Modifier.width(360.dp).testTag("page").background(MaterialTheme.colorScheme.background).padding(24.dp)) { NamePlate(plate, Modifier.testTag("whole")) }
+            }
+        }
+        fun shot(name: String) = rule.onNodeWithTag("page").captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false).also { image ->
+            File(File(context.filesDir, "agent-dock").apply { mkdirs() }, "plate-$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        fun width() = rule.onNodeWithTag("whole", useUnmergedTree = true).getBoundsInRoot().let { (it.right - it.left).value }
+        /** The colours across the left edge of the plate, at half its height. */
+        fun edge(image: Bitmap): List<Int> { val d = rule.density.density; return ((20 * d).toInt()..(30 * d).toInt()).map { image.getPixel(it, (40 * d).toInt()) } }
+        val named = edge(shot("name"))
+        rule.runOnIdle { plate = AgentPlate("Reading", AgentPlate.Tone.Busy) }; rule.waitForIdle()
+        assertEquals("no outline while he works", named, edge(shot("busy")))
+
+        val short = width()
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { plate = AgentPlate("Searching the web for telescopes", AgentPlate.Tone.Busy) }
+        val on = mutableListOf(short)
+        repeat(40) { i -> rule.mainClock.advanceTimeByFrame(); on += width(); if (i in setOf(3, 6, 9, 13)) shot("between-$i") }
+        rule.mainClock.autoAdvance = true; rule.waitForIdle()
+        val long = width()
+        assertTrue("it grows", long > short + 40)
+        assertEquals("never back on the way", on.sorted(), on)
+        assertTrue("it moves and does not jump: $on", on.count { it > short + 1 && it < long - 1 } >= 5)
+        rule.onAllNodesWithText("Reading", useUnmergedTree = true).assertCountEquals(0)
+        rule.onAllNodesWithText("Searching the web for telescopes", useUnmergedTree = true).assertCountEquals(1)
+        shot("after")
     }
 
     private companion object { const val VERSION = "docktestfigure" }

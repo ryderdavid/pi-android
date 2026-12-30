@@ -10,11 +10,17 @@ import app.pi.ui.components.PiFilterRow
 import app.pi.ui.components.PiFloatingPage
 import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -521,18 +527,27 @@ private val PILL_STAND = 46.dp
 internal val PillFeet = 44.dp
 internal val PillFigure = 24.dp
 
+/** What he is called or what he is doing. [outlined]: its edge has the accent colour too, for a place where no figure shows by its movement that something goes on. */
 @Composable
-internal fun NamePlate(plate: AgentPlate, modifier: Modifier, height: Dp = 32.dp, start: Dp = 14.dp, about: String? = null) {
+internal fun NamePlate(plate: AgentPlate, modifier: Modifier, height: Dp = 32.dp, start: Dp = 14.dp, about: String? = null, outlined: Boolean = false) {
     val palette = PiTheme.palette
-    val busy = plate.tone == AgentPlate.Tone.Busy
     Box(
-        modifier.piFloatingCapsule(shape = PiShapes.chip, lifted = true, borderColor = palette.accent.takeIf { busy })
+        modifier.piFloatingCapsule(shape = PiShapes.chip, lifted = true, borderColor = palette.accent.takeIf { outlined && plate.tone == AgentPlate.Tone.Busy })
             .heightIn(min = height).padding(start = start, end = if (start > 14.dp) 18.dp else 14.dp, top = 4.dp, bottom = 4.dp).testTag("agent-plate").semantics { liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(plate.text, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = when (plate.tone) { AgentPlate.Tone.Busy -> palette.accent; AgentPlate.Tone.Trouble -> palette.warning; else -> MaterialTheme.colorScheme.onSurface })
+            // From step to step (openspec smooth-agent-steps). The new words wait until the old ones are nearly gone. The capsule clips what is wider than it on the way.
+            AnimatedContent(plate, contentAlignment = Alignment.Center, contentKey = { it.text }, label = "agent-plate", transitionSpec = {
+                (fadeIn(tween(PiMotion.durationStandard, delayMillis = PiMotion.durationFast * 2 / 3)) + slideInVertically(tween(PiMotion.durationSlow, easing = PiMotion.emphasized)) { it / 2 }) togetherWith
+                    (fadeOut(tween(PiMotion.durationFast)) + slideOutVertically(tween(PiMotion.durationSlow, easing = PiMotion.emphasized)) { -it / 2 }) using
+                    SizeTransform(clip = false) { _, _ -> tween(PiMotion.durationSlow, easing = PiMotion.emphasized) }
+            }) { said ->
+                val color by animateColorAsState(when (said.tone) { AgentPlate.Tone.Busy -> palette.accent; AgentPlate.Tone.Trouble -> palette.warning; else -> MaterialTheme.colorScheme.onSurface }, PiMotion.tweenQuick(), label = "agent-plate-color")
+                // What leaves is not read out again.
+                val leaves = transition.targetState == EnterExitState.PostExit
+                Text(said.text, if (leaves) Modifier.clearAndSetSemantics { } else Modifier, style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, color = color)
+            }
             if (about != null) Text(about, Modifier.testTag("agent-plate-about"), style = PiType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis, color = palette.muted)
         }
     }
