@@ -21,4 +21,4 @@ Chosen by the owner on 29 December 2026: "One shared thread" on the board `take-
 
 - `pi-remote-daemon`: the word and its rules, the joined thread, sending to whoever has it; `crew-router.ts` decides instead of advising
 - App: the feed and the message box of the assistant's chat. A specialist's own page stays for reading and is no longer needed to answer.
-- Not in this change: buying, sending and booking by a specialist. Until the owner decides on that, the assistant does it and then gives the word back.
+- Buying, sending and booking for a specialist is `crew-acts`. Until then the assistant does it and gives the word back.

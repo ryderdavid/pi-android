@@ -1,0 +1,13 @@
+## Decisions
+
+**D1. The specialist asks, one pair of hands acts.** The wallet, the browser with his logins, the outbox and the calendar stay with the assistant's process, which exists once. A specialist gets one tool, `ask_to_do`, and no key, card, login or browser. So there is still one record of each purchase, and nothing is paid twice.
+
+**D2. What is asked is what is done.** The request has fixed fields: for buying the shop's address, the article, the number and the highest total with its currency; for sending the recipient, the subject and the text; for the calendar and a booking the title, the time and the place. The owner sees all of them. The daemon keeps them with his answer, and passes on exactly these.
+
+**D3. The assistant carries it out unseen.** He gets the approved request as a quiet turn and uses his usual tools. If something differs, such as a higher total, another shop or another recipient, he does not go on, and the owner is asked again in the thread. His own gates stay: Link asks for each card, and the outbox shows the text it sends. Where such a gate would show the same thing again, only one question is left for the owner, and it is the gate's.
+
+**D4. What comes from outside is marked.** If a value of the request stands in a mail, page or file and not in the owner's words, the question says so. A page can never give the yes.
+
+**D5. Once.** A request has an id and one of these states: asked, refused, approved, at work, done, not certain. After a cut it is looked up and not repeated. "Not certain" is said as it is.
+
+**D6. Begin with buying, and with a purchase that is stopped before the button.** The wallet is signed in to Link, but nothing has been bought with it yet, by anybody. The first real order is made together with the owner.
