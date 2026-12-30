@@ -100,7 +100,6 @@ import app.pi.ui.components.PiComposerSendButton
 import app.pi.ui.components.PiComposerShell
 import app.pi.ui.components.PiComposerStopButton
 import app.pi.ui.components.PiDockScrim
-import app.pi.ui.components.PiEdgeScrim
 import app.pi.ui.components.PiHaptic
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
@@ -335,7 +334,7 @@ private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onTeam: (()
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(top = headerHeight() + 6.dp).padding(horizontal = 14.dp))
             }
-            if (!aside) Header(name, view, heard, small = !showPage && (typing || picker.open), showPage, canOpenPage = !wide, onPage = { pageOpen = !pageOpen }, onRakazo = if (onPi) null else ({ openRakazo("chat") }), onTeam = openTeam)
+            if (!aside) Header(name, view, heard, small = !showPage && (typing || picker.open), showPage, canOpenPage = !wide, onPage = { pageOpen = !pageOpen }, onRakazo = if (onPi) null else ({ openRakazo("chat") }), onTeam = openTeam, onOpenCrew = openCrew)
             // What it showed stays while it leaves.
             var last by remember { mutableStateOf(crewOpen) }
             SideEffect { if (crewOpen != null) last = crewOpen }
@@ -427,31 +426,36 @@ internal fun Feed(items: List<AgentItem>, state: LazyListState, modifier: Modifi
 }
 
 @Composable
-private fun Header(name: String, view: AgentView?, heard: Boolean, small: Boolean, page: Boolean, canOpenPage: Boolean, onPage: () -> Unit, onRakazo: (() -> Unit)?, onTeam: (() -> Unit)?) {
+private fun Header(name: String, view: AgentView?, heard: Boolean, small: Boolean, page: Boolean, canOpenPage: Boolean, onPage: () -> Unit, onRakazo: (() -> Unit)?, onTeam: (() -> Unit)?, onOpenCrew: (String) -> Unit) {
     val plate = AgentRules.plate(name, view, heard)
     val pose = AgentRules.pose(view, heard, AgentStore.summary?.attention)
     Box {
         // The conversation passes beneath him; his page starts below him.
-        if (!page) PiEdgeScrim(isTop = true, color = MaterialTheme.colorScheme.background, modifier = Modifier.matchParentSize())
-        Row(
+        if (!page) {
+            val bar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + PiSpacing.tiny
+            // Names stand there without a plate, so nothing may show through as far down as they reach.
+            val solid = if (small) 0.dp else bar + characterHeight() * 0.97f + 22.dp * LocalDensity.current.fontScale
+            PiDockScrim(fade = bar + crewHeaderHeight(small) + (if (small) 20.dp else 34.dp) - solid, solid = solid, color = MaterialTheme.colorScheme.background, top = true)
+        }
+        // With whoever works beside him (openspec crew-in-the-row).
+        if (!page) CrewHeader(plate, name, pose, plate.tone == AgentPlate.Tone.Trouble, rememberCrewSpots(), small,
+            Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = PiSpacing.tiny, bottom = if (small) 20.dp else 34.dp),
+            onHim = onPage.takeIf { canOpenPage }, onOpen = onOpenCrew, onTeam = onTeam)
+        else Row(
             Modifier.fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = if (page) 0.dp else if (small) 20.dp else 34.dp),
+                .windowInsetsPadding(WindowInsets.statusBars).padding(start = 14.dp, end = 14.dp, top = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top,
         ) {
-            if (page) RoundButton(PiIcons.Close, tr("返回对话", "Back to chat"), onClick = onPage)
-            else Spacer(Modifier.size(48.dp))
+            RoundButton(PiIcons.Close, tr("返回对话", "Back to chat"), onClick = onPage)
             val who = Modifier.weight(1f).padding(horizontal = 4.dp)
             // No press tint: it would show as a box around him. He moves a little instead.
             val press = Modifier.piClickable(enabled = canOpenPage, role = Role.Button, haptic = PiHaptic.Click, indication = null, pressedScale = PiMotion.pressScale,
-                onClickLabel = if (page) tr("返回对话", "Back to chat") else tr("打开${name}的页面", "Open $name’s page"), onClick = onPage).testTag("agent-who")
+                onClickLabel = tr("返回对话", "Back to chat"), onClick = onPage).testTag("agent-who")
             val dimmed = plate.tone == AgentPlate.Tone.Trouble
-            if (small) Box(who, contentAlignment = Alignment.TopCenter) {
-                AgentPill(plate, pose, dimmed, press)
-            } else Box(who, contentAlignment = Alignment.TopCenter) {
+            Box(who, contentAlignment = Alignment.TopCenter) {
                 StandingOnPlate(plate, pose, dimmed, press)
             }
-            if (page && onRakazo != null) RoundButton(PiIcons.OpenInNew, tr("打开 Rakazo", "Open Rakazo"), onClick = onRakazo)
-            else if (!page && onTeam != null) RoundButton(PiIcons.Users, tr("团队", "Team"), tag = "agent-team", onClick = onTeam)
+            if (onRakazo != null) RoundButton(PiIcons.OpenInNew, tr("打开 Rakazo", "Open Rakazo"), onClick = onRakazo)
             else Spacer(Modifier.size(48.dp))
         }
     }

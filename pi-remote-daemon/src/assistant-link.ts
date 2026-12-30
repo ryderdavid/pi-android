@@ -108,7 +108,7 @@ export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>nul
       return
     }
     if(m?.role==='toolResult'&&m.toolName==='crew'){
-      const id=/^Started \[crew (cr-[0-9a-f]+)\]/.exec(contentText(m.content))?.[1], row=id?crew(id):null
+      const id=/^(?:Started|Passed on to) \[crew (cr-[0-9a-f]+)\]/.exec(contentText(m.content))?.[1], row=id?crew(id):null
       if(row)handed.push({id:e.id,seq,role:'agent',at:Number(m.timestamp)||0,...(run?{runId:run}:{}),blocks:[row]})
       return
     }

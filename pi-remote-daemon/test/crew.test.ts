@@ -352,3 +352,11 @@ test('of a long report words are left out, never a part of a card',()=>{
   const out=clipReport(`${'a'.repeat(90)}\n${card}\n${'b'.repeat(90)}`,100); assert.ok(out.includes(card)); assert.ok(out.includes('a'.repeat(90))); assert.doesNotMatch(out,/b{20}/); assert.match(out,/The rest/)
   assert.doesNotMatch(clipReport(`x\n${card}`,100,50),/a2ui/)
 })
+
+test('work passed on to an open conversation has a line of its own, under his words (pia-tcij)',async t=>{
+  const s=await lab(t); s.his.push(s.start(),{text:'Asked.'}); s.theirs.push({text:'In January.'}); await s.says('Roses?'); await s.shown('In January.')
+  const {id}=(await s.threads())[0]
+  s.his.push({tool:{name:'crew',args:{action:'reply',id,text:'How far?'}}},{text:'I asked her that too.'}); s.theirs.push({text:'By a third.'})
+  await s.says('And how far?'); const v=await s.shown('By a third.')
+  assert.deepEqual(s.texts(v).slice(-5),['> And how far?','I asked her that too.','<to maple: Roses in winter>','<from maple: Roses in winter>','By a third.'])
+})
