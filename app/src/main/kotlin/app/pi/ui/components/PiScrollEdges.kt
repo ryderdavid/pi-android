@@ -45,16 +45,17 @@ private fun ScrollState.beyond(end: Boolean): Int = if (maxValue == Int.MAX_VALU
 
 /**
  * Fades content out at each side where it goes on. Goes before `horizontalScroll(state)`, or on a box around it.
+ * [start] false: only at the end, for a row that begins at the edge of the screen.
  * [clear]: room at the edge with nothing in it, for a sign; the fade then comes gradually with the first [clear] scrolled.
  */
-fun Modifier.piScrollEdgeFade(state: ScrollState, clear: Dp = 0.dp): Modifier = this
+fun Modifier.piScrollEdgeFade(state: ScrollState, clear: Dp = 0.dp, start: Boolean = true): Modifier = this
     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
     .drawWithContent {
         drawContent()
         val empty = clear.toPx()
         val fade = empty + FADE.toPx().coerceAtMost(size.width * 0.25f)
         if (fade <= 1f) return@drawWithContent
-        for (end in listOf(false, true)) {
+        for (end in if (start) listOf(false, true) else listOf(true)) {
             val beyond = state.beyond(end)
             if (beyond <= 0) continue
             val gone = Color.Black.copy(alpha = if (empty > 0f) 1f - (beyond / empty).coerceAtMost(1f) else 0f)

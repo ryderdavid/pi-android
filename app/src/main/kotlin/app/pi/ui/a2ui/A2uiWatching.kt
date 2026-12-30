@@ -37,6 +37,7 @@ import app.pi.i18n.tr
 import app.pi.protocol.HookMessage
 import app.pi.protocol.a2ui.A2uiOutbound
 import app.pi.ui.components.PiCard
+import app.pi.ui.components.PiChatMark
 import app.pi.ui.components.PiFigure
 import app.pi.ui.components.PiPhotoTag
 import app.pi.ui.components.PiPrimaryButton
@@ -267,5 +268,5 @@ private fun JsonArray?.orEmpty(): List<JsonElement> = this ?: emptyList()
 @Composable
 internal fun A2uiRoutineMark(item: HookMessage, modifier: Modifier = Modifier) {
     val title = item.details.str("title") ?: tr("定时查看", "Scheduled check")
-    Text(if (item.ts > 0) "${clockAt(item.ts)} · $title" else title, modifier.fillMaxWidth().padding(vertical = PiSpacing.small).testTag("routine-mark"), style = PiType.caption, color = PiTheme.palette.muted, textAlign = TextAlign.Center)
+    PiChatMark(if (item.ts > 0) "${clockAt(item.ts)} · $title" else title, modifier.testTag("routine-mark"))
 }

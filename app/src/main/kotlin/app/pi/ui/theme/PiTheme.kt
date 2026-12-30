@@ -130,6 +130,9 @@ object PiSpacing {
     /** 顶部悬浮胶囊与底部悬浮工作台共用的渐隐羽化带长度（上下镜像对称）。Pages take it from `PiFloatingPage`. */
     val composerGradientFade = 22.dp
 
+    /** How far above what stands on a message box its fade begins. */
+    val dockFadeReach = 32.dp
+
     /** 工具行圆形热区；30 统一 `/`、回形针、⋮、引导 / 后续和环。 */
     val composerToolSize = 36.dp
 

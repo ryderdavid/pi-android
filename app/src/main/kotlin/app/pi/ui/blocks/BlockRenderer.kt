@@ -187,7 +187,9 @@ fun BlockRenderer(
         } else {
             // A message of `pi-goal-loop` (openspec goal-card); one it does not know stays an extension card.
             val goal = androidx.compose.runtime.remember(item) { app.pi.studio.goal.GoalRules.message(item) }
-            if (goal != null) app.pi.studio.goal.GoalCard(item, goal, modifier)
+            val job = androidx.compose.runtime.remember(item) { app.pi.studio.jobs.JobsRules.ended(item) }
+            if (job != null) app.pi.studio.jobs.JobMark(item, job, modifier)
+            else if (goal != null) app.pi.studio.goal.GoalCard(item, goal, modifier)
             else HookMessageBlock(item, modifier, defaultExpanded = toolsDefaultExpanded)
         }
 

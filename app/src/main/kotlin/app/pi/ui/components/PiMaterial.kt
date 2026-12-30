@@ -296,14 +296,18 @@ fun Modifier.piUpwardShadow(shape: Shape, isDark: Boolean): Modifier = this.drop
 )
 
 /**
- * What hides a conversation behind a message box: it fades out over the [fade] behind the box, and nothing
- * shows through in the [solid] rest below it (openspec agent-text-behind-composer).
+ * What hides a conversation or a list behind a message box (openspec one-job-line D4): it fades as softly as behind a header, and
+ * nothing shows in the [under] below the box. [dock] is the height of all that stays there. With something above the box, the fade
+ * begins above that and has ended after [above], where the first thing as wide as the page begins.
  */
 @Composable
-fun PiDockScrim(fade: Dp, solid: Dp, color: Color, modifier: Modifier = Modifier) {
+fun PiDockScrim(dock: Dp, under: Dp, color: Color, modifier: Modifier = Modifier, above: Dp = 0.dp) {
+    val raised = above > PiSpacing.inline
+    val reach = if (raised) PiSpacing.dockFadeReach else 0.dp
+    val fade = (if (raised) above + reach else dock - under).coerceAtLeast(0.dp)
     androidx.compose.foundation.layout.Column(modifier.fillMaxWidth()) {
-        PiEdgeScrim(isTop = false, color = color, modifier = Modifier.fillMaxWidth().height(fade.coerceAtLeast(0.dp)))
-        Box(Modifier.fillMaxWidth().height(solid.coerceAtLeast(0.dp)).background(color))
+        PiEdgeScrim(isTop = false, color = color, modifier = Modifier.fillMaxWidth().height(fade))
+        Box(Modifier.fillMaxWidth().height((dock + reach - fade).coerceAtLeast(0.dp)).background(color))
     }
 }
 
@@ -666,6 +670,9 @@ fun Modifier.piClickable(
 }
 
 
+/** How much covers the content, from the screen's edge (0) to where nothing does (1). */
+private val SOFT_EDGE = listOf(0f to 1f, 0.10f to 0.98f, 0.24f to 0.85f, 0.42f to 0.635f, 0.56f to 0.46f, 0.68f to 0.29f, 0.79f to 0.14f, 0.89f to 0.05f, 0.96f to 0.01f, 1f to 0f)
+
 /**
  * Zero-blur, zero-offscreen 120Hz edge fade scrim for top and bottom chat chrome.
  *
@@ -680,24 +687,15 @@ fun PiEdgeScrim(
     isTop: Boolean,
     color: Color,
     modifier: Modifier = Modifier,
-    /** For a conversation that runs up behind its header: it fades over the whole height. See [PiChatEdge]. */
+    /** For a conversation that runs up behind its header: it fades over the whole height, as every lower edge does. See [PiChatEdge]. */
     soft: Boolean = false,
 ) {
     val brush = remember(isTop, color, soft) {
-        if (soft) {
-            Brush.verticalGradient(
-                0.00f to color,
-                0.10f to color.copy(alpha = 0.98f),
-                0.24f to color.copy(alpha = 0.85f),
-                0.42f to color.copy(alpha = 0.635f),
-                0.56f to color.copy(alpha = 0.46f),
-                0.68f to color.copy(alpha = 0.29f),
-                0.79f to color.copy(alpha = 0.14f),
-                0.89f to color.copy(alpha = 0.05f),
-                0.96f to color.copy(alpha = 0.01f),
-                1.00f to color.copy(alpha = 0.00f),
-            )
-        } else if (isTop) {
+        if (soft || !isTop) {
+            // The same steps up and down, so that both ends of a conversation look alike.
+            val steps = SOFT_EDGE.map { (at, alpha) -> (if (isTop) at else 1f - at) to color.copy(alpha = color.alpha * alpha) }
+            Brush.verticalGradient(*(if (isTop) steps else steps.asReversed()).toTypedArray())
+        } else {
             Brush.verticalGradient(
                 0.00f to color,
                 0.24f to color.copy(alpha = 0.985f),
@@ -708,18 +706,6 @@ fun PiEdgeScrim(
                 0.89f to color.copy(alpha = 0.21f),
                 0.96f to color.copy(alpha = 0.06f),
                 1.00f to color.copy(alpha = 0.00f),
-            )
-        } else {
-            Brush.verticalGradient(
-                0.00f to color.copy(alpha = 0.00f),
-                0.05f to color.copy(alpha = 0.06f),
-                0.13f to color.copy(alpha = 0.21f),
-                0.23f to color.copy(alpha = 0.44f),
-                0.35f to color.copy(alpha = 0.69f),
-                0.48f to color.copy(alpha = 0.87f),
-                0.62f to color.copy(alpha = 0.965f),
-                0.76f to color,
-                1.00f to color,
             )
         }
     }

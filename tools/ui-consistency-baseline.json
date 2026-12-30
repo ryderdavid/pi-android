@@ -432,9 +432,8 @@
   "spacing": 8
  },
  "app/src/main/kotlin/app/pi/ui/screens/ChatAttachments.kt": {
-  "colour": 1,
-  "corner": 6,
-  "spacing": 10
+  "corner": 4,
+  "spacing": 7
  },
  "app/src/main/kotlin/app/pi/ui/screens/ChatComposer.kt": {
   "text-size": 1,
@@ -442,10 +441,10 @@
   "spacing": 22
  },
  "app/src/main/kotlin/app/pi/ui/screens/ChatDockCards.kt": {
-  "spacing": 11
+  "spacing": 5
  },
  "app/src/main/kotlin/app/pi/ui/screens/ChatScreen.kt": {
-  "spacing": 10
+  "spacing": 9
  },
  "app/src/main/kotlin/app/pi/ui/screens/ChatScreenComponents.kt": {
   "corner": 2,

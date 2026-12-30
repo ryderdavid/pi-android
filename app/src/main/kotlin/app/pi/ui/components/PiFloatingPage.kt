@@ -21,7 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.HorizontalAlignmentLine
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pi.ui.theme.PiSpacing
@@ -67,7 +70,7 @@ internal fun PiFloatingPage(
                     Box(Modifier.fillMaxWidth().height(headHeight - shown).background(color))
                     PiEdgeScrim(isTop = true, color = color, modifier = Modifier.fillMaxWidth().height(shown + clear))
                 }
-                if (foot != null) PiDockScrim(fade = footHeight - under, solid = under, color = color, modifier = Modifier.align(Alignment.BottomCenter))
+                if (foot != null) PiDockScrim(dock = footHeight, under = under, color = color, modifier = Modifier.align(Alignment.BottomCenter), above = foot[DockBox].let { if (it == AlignmentLine.Unspecified) 0.dp else it.toDp() })
             }
         }.single().measure(constraints)
         layout(constraints.maxWidth, constraints.maxHeight) {
@@ -76,14 +79,12 @@ internal fun PiFloatingPage(
     }
 }
 
-/** Words and files above a dock's box. The list passes behind the box, but not behind these. */
-@Composable
-internal fun PiDockWords(shown: Boolean, content: @Composable () -> Unit) {
-    val color = MaterialTheme.colorScheme.background
-    Column {
-        if (shown) PiEdgeScrim(isTop = false, color = color, modifier = Modifier.fillMaxWidth().height(20.dp))
-        Box(Modifier.background(color)) { content() }
-    }
+private val DockBox = HorizontalAlignmentLine(::minOf)
+
+/** Marks the box of a dock. What the dock has above it, such as images, stands on the fade. */
+internal fun Modifier.piDockBox(): Modifier = layout { measurable, constraints ->
+    val box = measurable.measure(constraints)
+    layout(box.width, box.height, mapOf(DockBox to 0)) { box.place(0, 0) }
 }
 
 /** The filters of a page: chips from edge to edge, the first and the last with the page's margin. */

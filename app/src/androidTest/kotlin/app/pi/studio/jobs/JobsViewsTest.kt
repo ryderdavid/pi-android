@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -53,13 +54,24 @@ class JobsViewsTest {
     private fun read(vararg l: String) = JobsRules.read(l.toList())!!
 
     @Test fun theLineInEveryState() {
-        var opened = ""
+        val opened = ArrayList<JobsPlace>()
         show {
-            JobsCard(read("▸ Testing the offline list · 2:20", "   2/4 building the test app"), { opened = it })
-            JobsCard(read("▸ Installing build 145 · 0:18", "   Performing Streamed Install", "▸ Merging the photo fix · 0:52", "   4/4 checks with the latest main"), { })
+            JobsCard(read("▸ Testing the offline list · 2:20", "   2/4 building the test app"), { opened += it })
+            JobsCard(read("▸ Installing build 145 · 0:18", "   Performing Streamed Install", "✗ Merging the photo fix · failed (exit 1), 0:52", "✓ Reading the log · is done, 0:07"), { opened += it })
             JobsCard(read("✗ Preparing · failed (exit 1), 0:42"), { }); JobsCard(read("✓ Tests on both displays · is done, 3:07"), { })
         }
-        shoot("line"); rule.onNodeWithText("Testing the offline list").performClick(); rule.mainClock.advanceTimeBy(100); assertEquals("Testing the offline list", opened)
+        shoot("line"); rule.onNodeWithText("Testing the offline list").performClick(); rule.mainClock.advanceTimeBy(100); assertEquals("Testing the offline list", (opened.single() as JobsPlace.One).title)
+        // Only one of three has a line, and the others are behind the number.
+        rule.onNodeWithText("Merging the photo fix").assertDoesNotExist(); rule.onNodeWithText("+2").performClick(); rule.mainClock.advanceTimeBy(100); assertEquals(JobsPlace.Recent, opened.last())
+    }
+    @Test fun theRecentOnesAndBack() {
+        var place by mutableStateOf<JobsPlace?>(JobsPlace.Recent); val asked = ArrayList<String>()
+        val jobs = listOf(JobInfo("j-1", "Merging", 0, 1, end = JobEnd(1, 52_000, "failed (exit 1)"), output = listOf("exit 1")), JobInfo("j-2", "Installing", 60_000, 700_000))
+        show { JobsSheet(place, emptyList(), { name, id -> asked += "$name $id"; JobsAnswer(90_000, if (id == null) jobs else jobs.filter { it.id == id }) }) { place = null } }
+        rule.mainClock.advanceTimeBy(1000); rule.onNodeWithText("Failed after 0:52").assertExists()
+        rule.onNodeWithTag("recent-1", useUnmergedTree = true).performClick(); rule.mainClock.advanceTimeBy(1000)
+        rule.onNodeWithTag("job-output").assertExists(); assertEquals(true, "jobsSeen j-1" in asked)
+        rule.onNodeWithContentDescription("Back").performClick(); rule.mainClock.advanceTimeBy(1000); rule.onNodeWithTag("recent-0", useUnmergedTree = true).assertExists()
     }
     @Test fun theStepsTheOutputAndStop() {
         val steps = listOf(JobStep(1, 4, "Tests on the Mac", 0), JobStep(2, 4, "building the test app", 41_000)); var stopped = ""
