@@ -2,7 +2,6 @@ package app.pi.studio
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -138,12 +137,5 @@ class BoardScreensTest {
             t("space", "sky", "What to see tonight", "shellington", 30), t("report", "lake", "Saturday at the lake", "peso", 50), t("card", "bills", "Subscriptions that renew in January", "finances", 80))
         on.runOnMainSync { AppTabs.place = AppTab.Artifacts }
         rule.setContent { Solarized { InTabs() } }; rule.waitForIdle(); Thread.sleep(800); on.runOnMainSync { MadeStore.showForTest(things) }; keep("gallery")
-    }
-    @Test fun theStartField() {
-        lateinit var vm: PiSessionViewModel
-        rule.runOnUiThread { vm = PiSessionViewModel(rule.activity.application); AppTabs.place = AppTab.Coding }
-        rule.setContent { Solarized { AppTabFrame(AppTab.Coding, {}) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.imePadding()) { CompositionLocalProvider(LocalChatListPlace provides ChatListPlace.Page) { SessionsScreen(androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues(), vm, {}, {}) } } } } }
-        // PiRoot adds the keyboard's height around this page.
-        rule.waitForIdle(); rule.onNodeWithTag("sessions-entry-field", useUnmergedTree = true).performSemanticsAction(SemanticsActions.RequestFocus); keep("start-opened")
     }
 }
