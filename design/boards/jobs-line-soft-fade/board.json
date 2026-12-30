@@ -46,8 +46,16 @@
       }
     },
     {
+      "id": "job-mark",
+      "title": "4. A job ended, in the chat",
+      "device": {
+        "width": 444,
+        "height": 702
+      }
+    },
+    {
       "id": "images",
-      "title": "4. Images attached",
+      "title": "5. Images attached",
       "device": {
         "width": 444,
         "height": 702
@@ -55,7 +63,7 @@
     },
     {
       "id": "images-dark",
-      "title": "5. Images attached, dark",
+      "title": "6. Images attached, dark",
       "device": {
         "width": 444,
         "height": 702
@@ -63,7 +71,7 @@
     },
     {
       "id": "images-narrow",
-      "title": "6. Narrow phone",
+      "title": "7. Narrow phone, images scroll",
       "device": {
         "width": 360,
         "height": 780

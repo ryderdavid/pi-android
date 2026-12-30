@@ -2,6 +2,7 @@
 <div class="scroll" data-id="conversation"><div class="talk">
 <p>I found why the project picker disappeared: a note that arrives in a new chat counted as its first message.</p><div class="me">Good. Does the plus still work?</div>
 <ul><li>The picker stays until <b>you</b> send something.</li><li>Notes from other chats no longer count.</li><li>The + button stays hidden until the chat has its first message, as before.</li></ul>
+<button class="mark" data-job="0">13:49 · Replaying your recording on the emulator, failed</button><p>The first replay stopped because the test looked for the picker too early. I fixed the test and ran it again.</p><button class="mark" data-job="1">13:52 · Replaying your recording once more, done</button>
 <p>I replayed your recording on an emulator set to your phone's screen size: the note arrives, the space shrinks as it does with the keyboard, then a message is sent. The picker behaved correctly at each step. I haven't tested it with a live connection to your Mac, so that's what to try on your phone.</p>
 <p>This is the only change on <code>main</code> since build 151, so nothing else would come along with it.</p>
 <div class="ask" data-id="question"><b>Build this and install it on your Fold8?</b><div><button data-as-is="answers the question">Yes</button><button data-as-is="answers the question">No</button></div></div>
@@ -19,7 +20,7 @@ const $=(q)=>document.querySelector(q),scr=$('.scr'),card=$('.jobs'),line=$('.jo
 const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const old=[{t:'Replaying your recording on the emulator',s:20,end:'no',st:[['Installing the test app',12],['Replaying the recording',8]],o:'1/2 installing the test app\n2/2 replaying the recording\nExpected the picker to be shown\nexit 1'},{t:'Replaying your recording once more',s:25,end:'ok',st:[['Installing the test app',11],['Replaying the recording',14]],o:'1/2 installing the test app\n2/2 replaying the recording\nOK (1 test)'},{t:'Last run with the gap under the note',s:35,end:'ok',st:[],o:'OK (3 tests)'}];
 const names=['Taking the latest main','Building the app','Signing it','Checking the signature'],out=['1/4 taking the latest main','2/4 building the app','3/4 signing it','4/4 checking the signature'];
-let jobs=start==='failed'?[old[1],old[2],{...old[0],t:'Building version 152',s:94,st:[['Taking the latest main',4],['Building the app',90]],o:'1/4 taking the latest main\n2/4 building the app\nCompilation error in JobsViews.kt\nexit 1'}]:[...old,{t:'Building version 152',s:64,step:2,of:4}];
+let jobs=start==='note'?[{t:'Comparing Gemini prompts on short phrases',s:25,end:'no',st:[['Reading the key',25]],o:'1/2 reading the key\n1Password did not answer within 25 seconds\nexit 1'}]:start==='failed'?[old[1],old[2],{...old[0],t:'Building version 152',s:94,st:[['Taking the latest main',4],['Building the app',90]],o:'1/4 taking the latest main\n2/4 building the app\nCompilation error in JobsViews.kt\nexit 1'}]:[...old,{t:'Building version 152',s:64,step:2,of:4}];
 let page=null;
 const icon=j=>j.end?'<span class="g '+j.end+'">'+I[j.end==='ok'?'check':'warn']+'</span>':'<span class="g"><svg class="ring" viewBox="0 0 26 26"><circle cx="13" cy="13" r="10.5"/><circle class="on" cx="13" cy="13" r="10.5" stroke-dasharray="'+(66*(j.step-1)/j.of)+' 66"/></svg></span>';
 const says=j=>j.end==='ok'?'Done, took '+clock(j.s):j.end?(j.stop?'Stopped after ':'Failed after ')+clock(j.s):'Step '+j.step+' of '+j.of+', '+names[j.step-1].toLowerCase();
@@ -33,10 +34,11 @@ b.innerHTML=st.map(([n,t],k)=>{const last=k===st.length-1,c=!last||j.end==='ok'?
 const open=p=>{sheet(p);scr.classList.add('up')},close=()=>{scr.classList.remove('up');page=null};
 line.onclick=()=>open({j:jobs.findLast(j=>!j.end)||jobs.at(-1)});more.onclick=()=>open('list');$('.veil').onclick=$('.cl').onclick=close;$('.bk').onclick=()=>sheet('list');
 $('.sb').onclick=e=>{const r=e.target.closest('[data-n]');if(r)return sheet({j:jobs[+r.dataset.n],from:1});if(e.target.closest('.stop')){const j=page.j;j.end='no';j.stop=1;j.st=[['Taking the latest main',4],['Building the app',j.s-4]];draw()}};
+$('.talk').onclick=e=>{const m=e.target.closest('.mark');if(m)open({j:start==='note'?jobs[0]:start==='failed'?old[m.dataset.job]||jobs.at(-1):jobs[m.dataset.job]})};
 const feed=$('.scroll'),go=y=>feed.scrollTo({top:y,behavior:'smooth'});$('[data-id=to-top]').onclick=()=>go(0);$('[data-id=to-end]').onclick=()=>go(9e9);
 const above=()=>{const a=$('.box').offsetTop,p=$('.part');p.style.setProperty('--above',a+'px');p.style.setProperty('--box',p.offsetHeight-a+'px')};
 const fit=()=>{above();const h=$('.dock').offsetHeight;$('.talk').style.paddingBottom=h+22+'px';$('.jump').style.bottom=h+10+'px'};
 $('.one input').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){const d=document.createElement('div');d.className='me';d.textContent=e.target.value;$('.talk').append(d);e.target.value='';go(9e9)}};
-draw();fit();new ResizeObserver(fit).observe($('.dock'));feed.scrollTop=start==='list'?120:172;if(start==='list')open('list');
-setInterval(()=>{const j=jobs.find(j=>!j.end);if(!j)return;j.s++;if(j.s===72)j.step=3;if(j.s===81)j.step=4;if(j.s===88){j.end='ok';j.st=[['Taking the latest main',4],['Building the app',68],['Signing it',9],['Checking the signature',7]];j.o=out.join('\n')+'\nSigned: Pi Studio 152'}draw()},1000);
+draw();fit();new ResizeObserver(fit).observe($('.dock'));feed.scrollTop=start==='note'?9e9:start==='list'?230:300;if(start==='list')open('list');
+setInterval(()=>{const j=jobs.find(j=>!j.end);if(!j)return;j.s++;if(j.s===72)j.step=3;if(j.s===81)j.step=4;if(j.s===88){j.end='ok';j.st=[['Taking the latest main',4],['Building the app',68],['Signing it',9],['Checking the signature',7]];j.o=out.join('\n')+'\nSigned: Pi Studio 152';$('.talk').insertAdjacentHTML('beforeend','<button class="mark" data-job="3">13:58 · Building version 152, done</button><p>Version 152 is built and signed. I’m installing it now.</p>')}draw()},1000);
 })()</script>
