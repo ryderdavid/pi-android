@@ -300,10 +300,11 @@ fun Modifier.piUpwardShadow(shape: Shape, isDark: Boolean): Modifier = this.drop
  * shows through in the [solid] rest below it (openspec agent-text-behind-composer).
  */
 @Composable
-fun PiDockScrim(fade: Dp, solid: Dp, color: Color, modifier: Modifier = Modifier) {
+fun PiDockScrim(fade: Dp, solid: Dp, color: Color, modifier: Modifier = Modifier, /** For parts at the top, with the fade below them. */ top: Boolean = false) {
     androidx.compose.foundation.layout.Column(modifier.fillMaxWidth()) {
-        PiEdgeScrim(isTop = false, color = color, modifier = Modifier.fillMaxWidth().height(fade.coerceAtLeast(0.dp)))
-        Box(Modifier.fillMaxWidth().height(solid.coerceAtLeast(0.dp)).background(color))
+        if (top) Box(Modifier.fillMaxWidth().height(solid.coerceAtLeast(0.dp)).background(color))
+        PiEdgeScrim(isTop = top, color = color, modifier = Modifier.fillMaxWidth().height(fade.coerceAtLeast(0.dp)))
+        if (!top) Box(Modifier.fillMaxWidth().height(solid.coerceAtLeast(0.dp)).background(color))
     }
 }
 
