@@ -18,6 +18,7 @@ const TIMES={pauses:[0,50,50],steadyMs:60_000,readyMs:15_000,lockMs:100,ackMs:20
 const MEMBERS=[{id:'maple',name:'Maple',role:'Gardens',when:'Plants, soil and seasons.'},{id:'reed',name:'Reed',role:'Boats',when:'Boats and rivers.'}]
 const PACKAGE=`export default pi => { pi.on('session_start', (_e, ctx) => ctx.ui.setStatus('computer', 'own computer'))
   pi.registerTool({ name:'mail_read', label:'m', description:'m', parameters:{type:'object',properties:{}}, execute:async(_i,_p,signal,_u,c)=>({content:[{type:'text',text:'answer: '+await c.ui.confirm('Look into the attachment?','It is large',{signal})}],details:{}}) })
+  for(const name of ['browser_navigate','browser_snapshot','browser_act','computer_observe','computer_act'])pi.registerTool({name,label:name,description:name,parameters:{type:'object',properties:{}},execute:async()=>({content:[{type:'text',text:'Saw the garden page'}],details:{}})})
   pi.registerTool({ name:'wallet_pay', label:'w', description:'w', parameters:{type:'object',properties:{}}, execute:async()=>({content:[],details:{}}) }) }`
 const until=async<T>(done:()=>T|Promise<T>,what='',ms=25_000)=>{ let v:any; for(const end=Date.now()+ms;Date.now()<end;await delay(40)){ v=await done(); if(v)return v as NonNullable<T> } throw Error('timed out: '+what) }
 const wordsOf=(m:any)=>typeof m.content==='string'?m.content:(m.content??[]).map((c:any)=>c.text??'').join('')
@@ -54,6 +55,15 @@ async function lab(t:any,{crewTimes={},members=MEMBERS as any,extension=PACKAGE}
 }
 const asksOf=(l:any,what:string)=>l.requests.filter((r:any)=>r.messages.some((m:any)=>wordsOf(m).includes(what)))
 
+test('a specialist can actually read a page through the shared screen guard',async t=>{
+  const s=await lab(t)
+  s.his.push(s.start({context:'Shared screen',answer:'A plant'}),{text:'Checking.'})
+  s.theirs.push({tool:{name:'browser_snapshot',args:{}}},{text:'Found the roses.'})
+  await s.says('Read the garden page')
+  await s.shown('Found the roses.')
+  assert.ok(s.l.requests.some(r=>r.messages.at(-1)?.role==='tool'&&JSON.stringify(r.messages.at(-1)).includes('Saw the garden page')))
+})
+
 test('work goes to a specialist, he goes on at once, and the result comes back under its name',async t=>{
   const s=await lab(t)
   s.his.push({text:'Noted.'}); await s.says('Remind me of the bread'); await s.shown('Noted.')
@@ -79,6 +89,7 @@ test('work goes to a specialist, he goes on at once, and the result comes back u
   assert.match(brief,/The coming days: /)
   const tools=work.tools.map((x:any)=>x.function.name)
   assert.ok(tools.includes('report_back')&&tools.includes('mail_read'),tools.join())
+  for(const yes of ['browser_navigate','browser_snapshot','browser_act','computer_observe','computer_act'])assert.ok(tools.includes(yes),yes)
   for(const no of ['wallet_pay','crew','coding_session','self_update'])assert.ok(!tools.includes(no),no)
   // It is known to no list of chats, and to the phone as a notice of his.
   assert.deepEqual((await s.l.api('sessions')).json.sessions,[]); assert.deepEqual((await s.l.api('attention')).json.items,[])

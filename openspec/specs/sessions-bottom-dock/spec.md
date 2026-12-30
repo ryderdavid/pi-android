@@ -17,7 +17,7 @@ Moving search SHALL preserve the current query pipeline, editing and composition
 - **THEN** the usual count, row action, menu or return behavior occurs and editing gestures in the search field do not accidentally close the drawer.
 
 ### Requirement: List controls in the top bar
-In the list view the top bar SHALL have, from left to right, the overflow menu, search, view and new session, the last being the chat header's own control. New session SHALL request exactly one session and return to the chat.
+In the list view the top bar SHALL have search as its only control. While searching, the bar SHALL be the search field, with the view menu beside it. Tree SHALL be reached from the menu of the open chat, and pulling the list down SHALL read it again.
 
 #### Scenario: Search
 - **WHEN** the owner taps search
@@ -28,7 +28,7 @@ In the list view the top bar SHALL have, from left to right, the overflow menu, 
 - **THEN** the list's search, view and new session controls are not shown
 
 ### Requirement: View menu
-The view control SHALL offer Recent or By project, This project only and Named only, and with By project the order of projects and of the chats within them. Filters that are on SHALL be visible above the list and removable there.
+The view control SHALL offer by activity or By project, Named only, the paths of the files and importing a chat, and with By project the order of projects and of the chats within them. Named only SHALL be visible above the list and removable there.
 
 #### Scenario: Filter
 - **WHEN** the owner turns on Named only and closes the menu
@@ -44,3 +44,17 @@ On the Mac, the start bar SHALL name Scratch unless the owner picked a project i
 #### Scenario: Filtered
 - **WHEN** the list shows only one project
 - **THEN** the bar names that project
+
+### Requirement: The list goes by what is happening
+Unless the owner chose By project, the list SHALL show in this order the chats that need him, pinned ones, those at work, and the others by their last change. Each row SHALL name its project and say what is going on where that is known. Chats untouched for a week SHALL be behind one line at the end.
+
+#### Scenario: One project
+- **WHEN** the owner taps a project above the list
+- **THEN** only its chats are shown, older ones too, and a new chat starts there
+
+### Requirement: A new chat starts from the list
+The list SHALL have an entry field at the bottom that names the project a new chat starts in and lets the owner choose another. Sending SHALL open one new chat with that message. Beside an open chat a round button SHALL stand in its place.
+
+#### Scenario: Say it
+- **WHEN** the owner writes into the field and sends
+- **THEN** a new chat in that project is open with his message, and no other chat got it

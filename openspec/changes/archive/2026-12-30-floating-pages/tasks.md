@@ -3,4 +3,4 @@
 - [x] 1.3 Team, Feed, Artifacts
 - [x] 1.4 The guard
 - [x] 1.5 Looked at beside the chat: scrolled, at rest, typing, folded, unfolded, dark, light, large text
-- [ ] 1.6 Release after the owner's yes, and sign-off
+- [x] 1.6 Release after the owner's yes, and sign-off

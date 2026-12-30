@@ -43,11 +43,11 @@ The system SHALL NOT teach the agent a card that looks like permission for an ac
 - **THEN** he is told to use Rakazo's approval, and no card replaces it
 
 ### Requirement: Small header in line
-While the keyboard is open, the agent's chat SHALL show him and his name in one pill that is level with the Sessions button, with his feet on the pill's lower edge and his head above its upper edge.
+While the keyboard is open, the agent's chat SHALL show him and his name in one pill that is level with the button beside it, with his feet on the pill's lower edge and his head above its upper edge.
 
 #### Scenario: Writing to him
 - **WHEN** the owner opens the keyboard in the agent's chat
-- **THEN** the pill and the Sessions button have the same centre line, and he stands in the pill
+- **THEN** the pill and the button beside it have the same centre line, and he stands in the pill
 
 ### Requirement: Conversation behind the message box
 The agent's conversation SHALL pass behind the message box at full strength up to its edge, and its newest message SHALL rest above the box, with the keyboard open or closed and however tall the box is.
@@ -59,40 +59,6 @@ The agent's conversation SHALL pass behind the message box at full strength up t
 #### Scenario: Newest message
 - **WHEN** the conversation is at its end and the box grows or the keyboard opens
 - **THEN** the whole newest message stays visible above the box
-
-### Requirement: Agent pill in Sessions
-The system SHALL show a configured agent in a floating pill at the bottom of the Sessions list, with the width, corners, height and place of the message box in his chat and with his head above its edge, and SHALL open his chat from anywhere on it. There SHALL be no pill when no agent is configured or while searching.
-
-#### Scenario: Nothing new
-- **WHEN** the owner opens Sessions
-- **THEN** the pill shows his name, his latest message in one line and its time
-
-#### Scenario: Working
-- **WHEN** he is working
-- **THEN** the pill says what he is doing
-
-#### Scenario: Needs the owner
-- **WHEN** he asks something or fails
-- **THEN** the pill shows the status and what he said
-
-#### Scenario: Out of reach
-- **WHEN** the Mac or Rakazo cannot be reached for more than a moment
-- **THEN** he loses his colour and the pill says what is wrong
-
-#### Scenario: Last session
-- **WHEN** the owner scrolls to the end of the list
-- **THEN** the last row is fully visible above the pill
-
-### Requirement: The pill becomes the message box
-While the Sessions drawer moves over the agent's chat, the pill SHALL stay in place and turn into the message box as the drawer leaves, and back as it arrives, following a finger as well as a tap. The character SHALL NOT travel across the screen.
-
-#### Scenario: Tap
-- **WHEN** the owner taps the pill
-- **THEN** the drawer slides away while the pill stays and becomes the message box
-
-#### Scenario: Swipe back
-- **WHEN** the owner pulls the drawer in part way over his chat and lets it go back
-- **THEN** the message box begins to turn into the pill and returns, with any draft unchanged
 
 ### Requirement: The agent's words can be copied
 A long press on a message in the agent chat SHALL open the same copy and selection sheet as in any other chat, without the actions that belong to a Pi session. Buttons and cards MUST keep working as before.
