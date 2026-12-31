@@ -42,6 +42,8 @@ import { CodingSessions, nameOf, type PlaceKind } from './coding-sessions.ts'
 import { TALK } from './quiet-run.ts'
 import { codingRows, entryOf, type CodingRow } from './coding-card.ts'
 import { SelfUpdate } from './self-update.ts'
+import { lastWords, findArgs, loadArgs, type ChatView } from './chat-cards.ts'
+import { chatFilesOf, findChats, wordsOf } from './chat-find.ts'
 import { ASSISTANT, ownerMessages, readAssistant, Resident } from './assistant.ts'
 import { Crew } from './crew.ts'
 import { Room } from './room.ts'
@@ -492,7 +494,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       const name=linking(()=>bindWorker(config.agentDir,session.id,file))
       if(name)void session.request('session.name',{name}).catch(()=>{})
     }
-    session.onStudio=async(name,args,signal)=>session.workspace===ASSISTANT?(name==='phone.draw'?{call:(_:string,given:unknown,stop:AbortSignal)=>assistantLink.draw(given,stop)}:name.startsWith('self.')?himself:name.startsWith('crew.')?crew:codings)?.call(name,args,signal)??{error:'Not available.'}
+    session.onStudio=async(name,args,signal)=>name==='chats.load'||name==='chats.find'?chatCards(name,args,signal):session.workspace===ASSISTANT?(name==='phone.draw'?{call:(_:string,given:unknown,stop:AbortSignal)=>assistantLink.draw(given,stop)}:name.startsWith('self.')?himself:name.startsWith('crew.')?crew:codings)?.call(name,args,signal)??{error:'Not available.'}
       :name==='report_back'&&codings?codings.report(session,args):name==='message_assistant'&&codings?codings.tell(session,args):{error:'Not available in this chat.'}
     session.onOwner=()=>codings?.spoke(session)
     session.onAttention={
@@ -772,29 +774,58 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     return {sessions:[...own,...older.filter(o=>!sessions.has(o.sessionId))].filter(s=>all||(s.workspaceId!==ASSISTANT&&!s.workspaceId.startsWith(CREW)))}
   })
   // The chats of a handoff (openspec link-handoff-chats D4): where the open chat came from, and which chats work for it.
-  app.get('/api/v1/sessions/:id/handoffs',async req=>{
-    const {id}=z.object({id:z.string().min(1).max(255)}).parse(req.params)
-    const all=[...[...sessions.values()].filter(s=>!s.closed).map(s=>live(s)),
-      ...((previous?await previous.list():null)??[]).filter(o=>!sessions.has(o.sessionId))]
-    const here=all.find(s=>s.sessionId===id)
-    if(!here||here.workspaceId===ASSISTANT)throw fail(404)
-    const links=here.sessionFile?linking(()=>readLinks(config.agentDir))??[]:[]
-    const same=(a:string|null,b:string|null)=>!!a&&!!b&&chatId(a)===chatId(b)
-    const waiting=new Set((await attentionItems()).filter(i=>i.kind!=='done').map(i=>i.id))
-    const chat=async({workspaceId,file}:{workspaceId:string,file:string|null})=>{
+  const sameChat=(a:string|null,b:string|null)=>!!a&&!!b&&chatId(a)===chatId(b)
+  /** Reads what a chat is called and how it is doing, for the links of a handoff and for cards (openspec chat-cards D3). [all]: the live ones. */
+  const chatReader=async(all:LiveSession[])=>{
+    const items=await attentionItems()
+    return async({workspaceId,file}:{workspaceId:string,file:string|null}):Promise<Omit<ChatView,'id'|'note'>|null>=>{
       if(!file)return null
-      const open=all.find(s=>same(s.sessionFile,file)), path=await locateChat(config.agentDir,file)
+      const open=all.find(s=>sameChat(s.sessionFile,file)), path=await locateChat(config.agentDir,file)
       const saved=await stat(path).catch(()=>null)
       // A worker that never got a message is not on disk: once its process has ended there is nothing to open.
       if(!saved&&!open)return null
-      const head=saved?await readHeader(path):null
+      const head=saved?await readHeader(path):null, item=items.find(i=>i.id===chatId(file))
       return {file:path,workspaceId,cwd:head?.header.cwd??await workspace(config,workspaceId).catch(()=>''),
         name:open?.sessionName??(saved?await savedName(path):null),firstMessage:saved?await firstMessage(path)??'':'',
-        activeAt:saved?.mtimeMs??Date.now(),workedAt:saved?.mtimeMs??Date.now(),
-        state:open?.running?'working':open?.asking||waiting.has(chatId(file)??'')?'waiting':saved?'idle':'new'}
+        activeAt:Math.round(saved?.mtimeMs??Date.now()),workedAt:Math.round(saved?.mtimeMs??Date.now()),
+        state:open?.running?'working':open?.asking||item&&item.kind!=='done'?'waiting':saved?'idle':'new',
+        ...(item?{attention:{kind:item.kind,...(item.hold?{left:item.hold.count}:{})}}:{})}
     }
-    const from=links.findLast(l=>same(l.worker.file,here.sessionFile))
-    const workers=await Promise.all(links.filter(l=>same(l.source.file,here.sessionFile)).map(async l=>{
+  }
+  const liveChats=async()=>[...[...sessions.values()].filter(s=>!s.closed).map(s=>live(s)),
+    ...((previous?await previous.list():null)??[]).filter(o=>!sessions.has(o.sessionId))]
+  /** The chats of a card. What is not one of the owner's coding chats is null, as if it did not exist. */
+  const chatViews=async(files:{id:string,file:string|null}[])=>{
+    const all=await liveChats(), read=await chatReader(all), items=await attentionItems()
+    return Promise.all(files.map(async({id,file}):Promise<ChatView|null>=>{
+      const open=all.find(s=>chatId(s.sessionFile)===id)
+      if(open&&(open.workspaceId===ASSISTANT||open.workspaceId.startsWith(CREW)))return null
+      const at=file??open?.sessionFile??null
+      if(!at)return null
+      const cwd=open?null:(await readHeader(await locateChat(config.agentDir,at)))?.header.cwd
+      const view=await read({workspaceId:open?.workspaceId??await workspaceOf(cwd)??'',file:at})
+      return view&&{...view,id,note:items.find(i=>i.id===id)?.text||await lastWords(view.file)}
+    }))
+  }
+  const cardRoots=[...chatRoots,legacyScratchDir(config.agentDir)]
+  const chatCards=async(name:string,args:unknown,signal:AbortSignal):Promise<object>=>{
+    if(name==='chats.load'){
+      const {ids}=loadArgs.parse(args), files=await chatFilesOf(cardRoots,ids)
+      return {chats:(await chatViews(ids.map(id=>({id,file:files.get(id)??null})))).map((c,i)=>c??{id:ids[i],gone:true})}
+    }
+    const {query,limit}=findArgs.parse(args), found=await findChats({roots:cardRoots,words:wordsOf(query),limit:limit+1},signal)
+    const views=await chatViews(found)
+    return {chats:views.flatMap((c,i)=>c?[{...c,project:c.workspaceId===SCRATCH?'Scratch':basename(c.cwd),text:found[i].text,by:found[i].by}]:[])}
+  }
+  app.get('/api/v1/sessions/:id/handoffs',async req=>{
+    const {id}=z.object({id:z.string().min(1).max(255)}).parse(req.params)
+    const all=await liveChats()
+    const here=all.find(s=>s.sessionId===id)
+    if(!here||here.workspaceId===ASSISTANT)throw fail(404)
+    const links=here.sessionFile?linking(()=>readLinks(config.agentDir))??[]:[]
+    const chat=await chatReader(all)
+    const from=links.findLast(l=>sameChat(l.worker.file,here.sessionFile))
+    const workers=await Promise.all(links.filter(l=>sameChat(l.source.file,here.sessionFile)).map(async l=>{
       const worker=await chat(l.worker)
       return worker&&{...worker,name:worker.name??l.title,change:l.change,brief:l.brief}
     }))

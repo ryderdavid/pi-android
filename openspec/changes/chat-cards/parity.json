@@ -1,0 +1,23 @@
+{
+  "screens": [
+    {
+      "board": "chat-cards",
+      "revision": 2,
+      "direction": "a",
+      "signedOff": "2026-12-30",
+      "words": "Yes, for the assistant too",
+      "test": "app.pi.ui.a2ui.ChatsCardTest#theCardsOfTheBoard",
+      "screens": {
+        "one": "card-one-444",
+        "many": "card-many-444",
+        "gone": "card-gone-444",
+        "dark": "card-dark-444",
+        "narrow": "card-many-360"
+      },
+      "notMeasured": {
+        "opened": "the chat page as it was; opening and Back are walked in ChatJumpLiveTest",
+        "around": "only the card is drawn, at the board's margin"
+      }
+    }
+  ]
+}

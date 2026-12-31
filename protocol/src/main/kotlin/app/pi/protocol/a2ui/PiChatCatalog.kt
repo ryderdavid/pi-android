@@ -129,6 +129,8 @@ object PiChatCatalog {
         Spec("TimeTrack", 40, phase = 8),
         Spec("Draw", 40, phase = 8),
         Spec("Link", 48, children = mapOf("child" to ChildKind.Single), phase = 8),
+        // Other chats of the owner, written by find_chat of the Mac service (openspec chat-cards). It reads their state there.
+        Spec("Chats", 92, live = true, functions = listOf("chatsLoad"), phase = 9),
     )
 
     private val byName: Map<String, Spec> = CUSTOM.associateBy { it.name }

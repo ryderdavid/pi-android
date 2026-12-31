@@ -86,6 +86,7 @@ internal object StudioPlaces {
     internal fun show(place: StudioPlace, comesBack: Boolean = true) {
         val chat = sessionRecordKey(place.sessionFile)
         forget()
+        app.pi.studio.chat.ChatJumps.forget()
         if (comesBack) { stood = standing?.invoke(); from = chat }
         arriving = place.takeIf { it.kind == DRAWINGS || it.kind == CHECKLIST }
         StudioAttention.opening = ChatAttention(chat, AttentionKind.Done, System.currentTimeMillis(), place.label, "", place.workspaceId, place.sessionFile)
@@ -128,6 +129,7 @@ internal fun StudioPlacesEffects(session: PiSessionViewModel, chatShown: Boolean
     val from = StudioPlaces.from
     // While the chat is still opening there is nothing else on screen that Back could mean.
     BackHandler(enabled = chatShown && from != null && (shown == null || shown == from || StudioAttention.opening != null)) { StudioPlaces.goBack() }
+    app.pi.studio.chat.ChatJumpEffects(chatShown, shown)
     val changeChat = ChangeNavigation.from
     BackHandler(enabled = chatShown && changeChat != null && changeChat == shown) {
         ChangeNavigation.returning = ChangeNavigation.saved

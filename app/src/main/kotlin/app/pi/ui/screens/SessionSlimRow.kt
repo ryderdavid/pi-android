@@ -89,8 +89,8 @@ internal sealed interface SlimRowChip {
     data class Fork(val label: String) : SlimRowChip
 }
 
-/** The row's trailing control: `…` opens the session's actions, `×` unpins (Pinned only). */
-internal enum class SlimRowTrailing { More, Unpin }
+/** The row's trailing control: `…` opens the session's actions, `×` unpins (Pinned only). Open is no control: the arrow of a row on a card (openspec chat-cards). */
+internal enum class SlimRowTrailing { More, Unpin, Open }
 
 /** The project a row belongs to, as its chip shows it. */
 internal data class SlimRowProject(val label: String, val scratch: Boolean = false, val unavailable: Boolean = false)
@@ -253,7 +253,8 @@ internal fun SlimSessionRow(
     chips: List<SlimRowChip>,
     trailing: SlimRowTrailing,
     onOpen: () -> Unit,
-    onLongPress: () -> Unit,
+    /** Null: there is nothing but opening it. */
+    onLongPress: (() -> Unit)?,
     onTrailing: () -> Unit,
     modifier: Modifier = Modifier,
     position: PiCardGroupPosition = PiCardGroupPosition.Single,
@@ -284,7 +285,7 @@ internal fun SlimSessionRow(
             )
             .combinedClickable(
                 onClickLabel = tr("打开会话", "Open session"),
-                onLongClickLabel = tr("会话操作", "Session actions"),
+                onLongClickLabel = if (onLongPress != null) tr("会话操作", "Session actions") else null,
                 onClick = onOpen,
                 onLongClick = onLongPress,
             )
@@ -315,7 +316,7 @@ internal fun SlimSessionRow(
                         style = PiType.rowTitle.copy(
                             fontSize = 14.sp,
                             lineHeight = 20.sp,
-                            fontWeight = if (active || named || chips.any { it is SlimRowChip.Attention }) FontWeight.SemiBold else FontWeight.Medium,
+                            fontWeight = if (active || named || trailing == SlimRowTrailing.Open || chips.any { it is SlimRowChip.Attention }) FontWeight.SemiBold else FontWeight.Medium,
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -391,7 +392,12 @@ internal fun SlimSessionRow(
                 )
             }
         }
-        Box(contentAlignment = Alignment.Center) {
+        if (trailing == SlimRowTrailing.Open) {
+            // The whole row opens it, so the arrow is only a sign.
+            Box(Modifier.size(32.dp).testTag(SlimRowTags.OPEN), contentAlignment = Alignment.Center) {
+                PiIcon(icon = PiIcons.ChevronRight, size = PiIconSize.Inline, tint = palette.muted, contentDescription = null)
+            }
+        } else Box(contentAlignment = Alignment.Center) {
             val unpin = trailing == SlimRowTrailing.Unpin
             Box(
                 modifier = Modifier
@@ -455,6 +461,7 @@ internal object SlimRowTags {
     const val ATTENTION = "slim-row-attention"
     const val MORE = "slim-row-more"
     const val UNPIN = "slim-row-unpin"
+    const val OPEN = "slim-row-open"
 }
 
 /** Long labels (project, fork) give way so the other chips and the count stay visible. */

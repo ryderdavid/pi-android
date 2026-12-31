@@ -3,6 +3,7 @@
 //
 //   node scripts/crew-lab.ts [port]        LAB_CREW=<folder with crew.json, <id>.md and artwork/> shows that crew instead
 //   LAB_CHATS=1   saved coding chats in three projects, new and old, for the list in Coding (openspec app-tabs D6)
+//   LAB_CARDS=1   the chats of the board chat-cards: "where is <words>" finds one and shows its card (openspec chat-cards)
 //   LAB_REPORTS=<folder with <id>.md>   "show <id>" brings back that text as the report of that specialist
 //
 // In his chat: "night" → one specialist works for a while and reports with a card · "both" → two at once, and he goes on with
@@ -57,6 +58,9 @@ l.scripts((r:any)=>{
   }
   const what=said(users.at(-1)??{})
   if(what.includes('Do it now.'))return {text:'Both are in: go on Saturday, and take the small one with you. Shall I put it on your calendar?'}
+  // Any chat finds another one, and answers with its card.
+  if(/^where /i.test(what))return last.role==='tool'?{text:'Here it is.\n\n'+(/```a2ui[\s\S]*?```/.exec(said(last))?.[0]??said(last))}:{tool:{name:'find_chat',args:{query:what.replace(/^where (is|was|are)/i,'')}}}
+  if(/^carry on/i.test(what))return {text:'It is on main now, and all checks passed.',slowMs:9000}
   const shown=/^show ([a-z0-9-]+)/.exec(what)?.[1]
   if(shown&&last.role!=='tool')return start(roster.findIndex(m=>m.id===shown),'A kept report','SHOW '+shown)
   if(last.role==='tool'&&!(/both/i.test(what)&&calls<2))return {text:/both/i.test(what)?'Two of the crew are on it.':`${roster[/ask|allow/i.test(what)?1%roster.length:0].name} is looking at that.`}
@@ -77,6 +81,7 @@ if(process.env.LAB_CHATS){
       message(1,{role:'assistant',api:'openai-completions',provider:'lab',model:'s',usage:{input:1,output:1,cacheRead:0,cacheWrite:0,totalTokens:2,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}},stopReason:'stop',content:[{type:'text',text:'Done.'}]})].map(x=>JSON.stringify(x)+'\n').join(''))
   }
 }
+if(process.env.LAB_CARDS)(await import('./cards-seed.ts')).seedCards(l as any)
 process.kill(l.assistantPid(),'SIGKILL')
 console.log(JSON.stringify({base:l.base,token:l.config.bearerToken}))
 for(const signal of ['SIGINT','SIGTERM'] as const)process.once(signal,async()=>{ for(const f of ends)await f(); process.exit(0) })
