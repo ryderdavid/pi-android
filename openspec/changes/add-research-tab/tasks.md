@@ -16,6 +16,7 @@
 - [ ] 2.6 The app asks for a new chat with `fresh`, so that it gets the spare; time from tap to ready with and without it
 
 ## 3. The tab and its page
+- [x] 3.0 What the list, the levels and the tab are made of (`ResearchLogic.kt`), and the calls to the Mac
 - [ ] 3.1 Tab, icon, dot; list with conclusions; message box; header and menu
 - [ ] 3.2 Compared with board revision 7: home, typing, working, answer, light, narrow
 

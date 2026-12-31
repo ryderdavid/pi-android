@@ -276,6 +276,13 @@ class StudioApi internal constructor(
         return FolderSelection(entries.single { it.id == reply.text("id") }, entries)
     }
 
+    /** What the last answer of each of these chats says, by chat (openspec add-research-tab D8). */
+    fun conclusions(ids: List<String>): Map<String, String> = execute(request("api","v1","research","conclusions")
+        .post(buildJsonObject { put("ids", kotlinx.serialization.json.JsonArray(ids.take(200).map { kotlinx.serialization.json.JsonPrimitive(it) })) }.toString().toRequestBody("application/json".toMediaType())))
+        .getValue("conclusions").jsonObject.mapValues { it.value.jsonPrimitive.content }
+    /** `{services}` of a live research session (openspec add-research-tab D7). */
+    fun levels(session: String): JsonObject = execute(request("api","v1","sessions",session,"levels"))
+
     fun workspaces() = execute(request("api","v1","workspaces")).workspaceRows()
     private fun JsonObject.workspaceRows() = getValue("workspaces").jsonArray.map {
         val row = it.jsonObject
@@ -284,9 +291,10 @@ class StudioApi internal constructor(
     }
     fun session(workspace: String, existing: String? = null): String = open(workspace, existing).id
     /** Opens [existing] on the daemon, or a new session, and reports how far its host has got. */
-    fun open(workspace: String, existing: String? = null): StudioSession {
+    fun open(workspace: String, existing: String? = null, /** A new conversation that may be open already (openspec add-research-tab D11). Only for a Mac that knows Research. */ fresh: Boolean = false): StudioSession {
         val body = buildJsonObject {
             put("workspaceId",workspace)
+            if (fresh) put("fresh",true)
             existing?.let { put("sessionId",it) }
         }.toString().toRequestBody("application/json".toMediaType())
         val reply = execute(request("api","v1","sessions").post(body))

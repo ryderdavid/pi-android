@@ -127,7 +127,7 @@ internal fun PiSessionViewModel.openFreshStudioSession(
             val saved = loadStudioProfile(getApplication())
             val profile = saved?.let { StudioProfile(it.endpoint, it.token, workspaceId) }
             val id = profile?.let {
-                runCatching { withContext(Dispatchers.IO) { it.api().open(workspaceId, existing = null).id } }.getOrNull()
+                runCatching { withContext(Dispatchers.IO) { it.api().open(workspaceId, existing = null, fresh = place == app.pi.di.SessionPlace.Research).id } }.getOrNull()
             }
             if (!awaitSwitchable(generation)) return@launch
             if (profile == null || id == null) { fail(couldNotOpen); return@launch }
