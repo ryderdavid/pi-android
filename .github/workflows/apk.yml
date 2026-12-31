@@ -149,7 +149,7 @@ jobs:
             -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
             -Dorg.gradle.parallel=true \
             -Dorg.gradle.workers.max=4 \
-            -Pkotlin.daemon.jvmargs=-Xmx2g \
+            -Pkotlin.daemon.jvmargs=-Xmx4g \
             -Pkotlin.incremental=true \
             --console=plain 2>&1 | tee /tmp/assemble.log
       - name: Report Kotlin errors as annotations
@@ -201,7 +201,8 @@ jobs:
       - name: Verify runtime payloads are stored uncompressed
         run: |
           set -euo pipefail
-          apk="$(ls app/build/outputs/apk/release/*.apk | head -1)"
+          apks=(app/build/outputs/apk/release/*.apk)
+          apk="${apks[0]}"
           apk_bytes="$(stat -c %s "$apk")"
           if ! unzip -l "$apk" | grep -qE 'lib/arm64-v8a/libtawcroot\.so'; then
             echo "::error::$apk has no lib/arm64-v8a/libtawcroot.so"
