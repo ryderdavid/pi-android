@@ -13,7 +13,8 @@
   "design/goldens/research/home.dark.1.webp",
   "design/goldens/research/home.light.1.webp",
   "design/goldens/research/answer.dark.1.webp",
-  "design/goldens/research/answer.light.1.webp"
+  "design/goldens/research/answer.light.1.webp",
+  "app/src/main/kotlin/app/pi/studio/board/BoardViewer.kt"
  ],
  "directions": [
   {
@@ -25,6 +26,16 @@
    "id": "b",
    "name": "Finest",
    "idea": "The same tooth close to the smallest that the phone can show: more a feel than a pattern."
+  },
+  {
+   "id": "c",
+   "name": "Dot paper",
+   "idea": "The dots from behind your design boards, with the same size, spacing and colour."
+  },
+  {
+   "id": "d",
+   "name": "Dot paper, pressed in",
+   "idea": "The same grid, but each dot is a tiny dimple in the ceramic, with a shaded and a lit side."
   }
  ],
  "screens": [
@@ -89,7 +100,7 @@
   },
   {
    "id": "fine",
-   "label": "Coarseness",
+   "label": "Coarseness / dot spacing",
    "var": "--fine",
    "min": 0.6,
    "max": 2,

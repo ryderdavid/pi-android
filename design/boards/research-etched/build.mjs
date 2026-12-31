@@ -19,7 +19,7 @@ const page=(start,cls,kind)=>`<main class="scr ${cls}" data-id="screen" data-sta
 <script>
 const I=${JSON.stringify(I)};
 ${src('app.js')}
-${src('etch.js').replace('TOOTHOF',kind)}
+${src('etch.js').replace('KINDOF',JSON.stringify(kind))}
 </script>
 `
 const HARD=[[0,1],[.24,.985],[.42,.93],[.56,.82],[.68,.65],[.79,.43],[.89,.21],[.96,.06],[1,0]],SOFT=[[0,1],[.10,.98],[.24,.85],[.42,.635],[.56,.46],[.68,.29],[.79,.14],[.89,.05],[.96,.01],[1,0]]
@@ -30,6 +30,6 @@ const FADES=`/* PiFloatingPage and PiChatEdge: same places and steps as today, t
 #list .scroll${mask(top,foot)}
 #chat .scroll${mask(chat,foot)}
 .railed #list .scroll${mask(top,fade('top','var(--nb)','var(--fade)',SOFT))}`
-for(const [d,kind] of [['a',.22],['b',.14]]){
-W(new URL(`./${d}/theme.css`,import.meta.url),src('app.css')+'\n'+src('etch.css')+'\n'+FADES+'\n')
+for(const [d,kind] of [['a',['matte',.22]],['b',['matte',.14]],['c',['dots',1]],['d',['dimples',1]]]){
+W(new URL(`./${d}/theme.css`,import.meta.url),src('app.css')+'\n'+src('etch.css')+'\n'+FADES+'\n'+({dots:'.etch{opacity:var(--etch)}\n',dimples:'.etch{opacity:calc(var(--etch)*.8)}\n'}[kind[0]]||''))
 for(const [f,[start,c]] of Object.entries({home:['home','dark'],light:['home','light'],answer:['answer','dark'],answerlight:['answer','light'],unfolded:['before','dark duo railed'],narrow:['answer','dark']}))W(new URL(`./${d}/${f}.html`,import.meta.url),page(start,c,kind))}
