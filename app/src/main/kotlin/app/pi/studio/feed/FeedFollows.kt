@@ -76,7 +76,7 @@ internal fun FeedFollowsSheet(state: FeedState, onDismiss: () -> Unit) = PiSheet
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(tr("关注的内容", "What it follows"), Modifier.semantics { heading() }, style = PiType.screenTitle, color = PiTheme.palette.text)
-        if (state.adaptive) PiTextAction(tr("关于你", "About you"), { about = true }, Modifier.testTag("feed-about"))
+        if (state.adaptive) PiTextAction(tr("关于你", "About you"), { about = true }, Modifier.offset(x = (-8).dp).testTag("feed-about"))
         FeedStore.problem?.let { Text(it, style = PiType.caption, color = PiTheme.palette.warning) }
         var words by remember(state.brief) { mutableStateOf(state.brief) }
         PiTextField(words, { words = it.take(1_000) }, Modifier.testTag("feed-brief"), label = tr("用你自己的话", "In your words"), singleLine = false, maxLines = 6)

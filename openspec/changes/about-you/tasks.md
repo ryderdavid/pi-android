@@ -4,4 +4,4 @@
 
 ## 2. Owner settings
 - [x] 2.1 Extend both settings surfaces with shared review and controls, plus feed diagnostics; test with synthetic fixtures.
-- [ ] 2.2 Check bilingual and UI guards, compare affected screens, exercise on A35.
+- [x] 2.2 Check bilingual and UI guards, compare affected screens, exercise on A35.
