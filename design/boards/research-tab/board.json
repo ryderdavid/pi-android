@@ -1,118 +1,137 @@
 {
-  "version": 1,
-  "title": "Research, a fifth tab",
-  "brief": "For the owner, on his foldable, one-handed: the one place to look something up. It opens ready for a question, with earlier answers above. Coding and assistant controls are out of sight but not taken away: it can still run code and use MCPs. Thinking is one choice of four levels inside ChatGPT, Claude or Gemini. Built from the shared tab bar, start bar, message box, list rows, menu and sources sheet that the app already has. Practice data.",
-  "fidelity": "recreation",
-  "basis": [
-    "app/src/main/kotlin/app/pi/ui/navigation/AppTabs.kt",
-    "app/src/main/kotlin/app/pi/ui/components/PiTabBar.kt",
-    "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt",
-    "app/src/main/kotlin/app/pi/ui/components/PiMenu.kt",
-    "app/src/main/kotlin/app/pi/ui/screens/StartBar.kt",
-    "app/src/main/kotlin/app/pi/ui/screens/SessionSlimRow.kt",
-    "design/goldens/coding/sessions.dark.1.webp",
-    "design/goldens/chat/conversation.dark.1.webp",
-    "design/goldens/chat/sources.dark.1.webp"
-  ],
-  "directions": [
-    {
-      "id": "a",
-      "name": "Research",
-      "idea": "The page is the question: earlier answers above, one message box below, and one pill for how hard to think."
-    }
-  ],
-  "screens": [
-    {
-      "id": "home",
-      "title": "1. As it opens (try it from here)",
-      "device": {
-        "width": 445,
-        "height": 1038
-      }
-    },
-    {
-      "id": "typing",
-      "title": "2. Asking",
-      "device": {
-        "width": 445,
-        "height": 1038
-      }
-    },
-    {
-      "id": "level",
-      "title": "3. How hard to think",
-      "device": {
-        "width": 445,
-        "height": 1038
-      }
-    },
-    {
-      "id": "working",
-      "title": "4. Looking it up",
-      "device": {
-        "width": 445,
-        "height": 1038
-      }
-    },
-    {
-      "id": "answer",
-      "title": "5. The answer",
-      "device": {
-        "width": 445,
-        "height": 1038
-      }
-    },
-    {
-      "id": "limit",
-      "title": "6. A service is at its limit",
-      "device": {
-        "width": 445,
-        "height": 1038
-      }
-    },
-    {
-      "id": "unfolded",
-      "title": "7. Unfolded",
-      "device": {
-        "width": 870,
-        "height": 780
-      }
-    },
-    {
-      "id": "light",
-      "title": "8. Light theme",
-      "device": {
-        "width": 445,
-        "height": 1038
-      }
-    },
-    {
-      "id": "narrow",
-      "title": "9. On a narrow phone",
-      "device": {
-        "width": 360,
-        "height": 780
-      }
-    }
-  ],
-  "tweaks": [
-    {
-      "id": "read",
-      "label": "Answer text",
-      "var": "--read",
-      "min": 15,
-      "max": 20,
-      "step": 0.5,
-      "unit": "px"
-    },
-    {
-      "id": "row",
-      "label": "Row height",
-      "var": "--row",
-      "min": 52,
-      "max": 72,
-      "step": 2,
-      "unit": "px"
-    }
-  ]
+ "version": 1,
+ "title": "Research, a fifth tab",
+ "brief": "For the owner, on his foldable, one-handed: the one place to look something up. It opens ready for a question, with earlier answers above. Coding and assistant controls are out of sight but not taken away: it can still run code and use MCPs. Thinking is one choice of four levels inside ChatGPT, Claude or Gemini. Built from the shared tab bar, start bar, message box, list rows, menu and sources sheet that the app already has. Practice data.",
+ "fidelity": "recreation",
+ "basis": [
+  "app/src/main/kotlin/app/pi/studio/chat/StudioCanvasPane.kt",
+  "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt",
+  "app/src/main/kotlin/app/pi/ui/components/PiMenu.kt",
+  "app/src/main/kotlin/app/pi/ui/components/PiTabBar.kt",
+  "app/src/main/kotlin/app/pi/ui/navigation/AppTabs.kt",
+  "app/src/main/kotlin/app/pi/ui/screens/SessionSlimRow.kt",
+  "app/src/main/kotlin/app/pi/ui/screens/StartBar.kt",
+  "app/src/main/kotlin/app/pi/ui/theme/PiWindowClass.kt",
+  "design/goldens/chat/conversation.dark.1.webp",
+  "design/goldens/chat/sources.dark.1.webp",
+  "design/goldens/coding/sessions.dark.1.webp",
+  "design/goldens/unfolded/coding.dark.1.webp"
+ ],
+ "directions": [
+  {
+   "id": "a",
+   "name": "Research",
+   "idea": "The page is the question: earlier answers above, one message box below, and one pill for how hard to think."
+  }
+ ],
+ "screens": [
+  {
+   "id": "home",
+   "title": "1. As it opens (try it from here)",
+   "device": {
+    "width": 445,
+    "height": 1038
+   }
+  },
+  {
+   "id": "typing",
+   "title": "2. Asking",
+   "device": {
+    "width": 445,
+    "height": 1038
+   }
+  },
+  {
+   "id": "level",
+   "title": "3. How hard to think",
+   "device": {
+    "width": 445,
+    "height": 1038
+   }
+  },
+  {
+   "id": "working",
+   "title": "4. Looking it up",
+   "device": {
+    "width": 445,
+    "height": 1038
+   }
+  },
+  {
+   "id": "answer",
+   "title": "5. The answer",
+   "device": {
+    "width": 445,
+    "height": 1038
+   }
+  },
+  {
+   "id": "limit",
+   "title": "6. A service is at its limit",
+   "device": {
+    "width": 445,
+    "height": 1038
+   }
+  },
+  {
+   "id": "unfolded",
+   "title": "7. Unfolded: list and answer (drag the handle)",
+   "device": {
+    "width": 870,
+    "height": 657
+   }
+  },
+  {
+   "id": "wide",
+   "title": "8. Unfolded: the answer alone",
+   "device": {
+    "width": 870,
+    "height": 657
+   }
+  },
+  {
+   "id": "upright",
+   "title": "9. Unfolded, held upright",
+   "device": {
+    "width": 657,
+    "height": 870
+   }
+  },
+  {
+   "id": "light",
+   "title": "10. Light theme",
+   "device": {
+    "width": 445,
+    "height": 1038
+   }
+  },
+  {
+   "id": "narrow",
+   "title": "11. On a narrow phone",
+   "device": {
+    "width": 360,
+    "height": 780
+   }
+  }
+ ],
+ "tweaks": [
+  {
+   "id": "read",
+   "label": "Answer text",
+   "var": "--read",
+   "min": 15,
+   "max": 20,
+   "step": 0.5,
+   "unit": "px"
+  },
+  {
+   "id": "row",
+   "label": "Row height",
+   "var": "--row",
+   "min": 52,
+   "max": 72,
+   "step": 2,
+   "unit": "px"
+  }
+ ]
 }

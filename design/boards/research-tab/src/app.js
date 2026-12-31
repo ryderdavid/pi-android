@@ -32,7 +32,9 @@ scr.style.setProperty('--box',cmp.offsetHeight+'px');scr.style.setProperty('--fo
 ta.oninput=box;ta.onfocus=()=>{forced=false;box()};ta.onblur=()=>{forced=false;box()};
 ta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
 // ---- thinking
-function think(open=!$('.think')){$('.think')?.remove();$('.veil')?.remove();$('.lvl').setAttribute('aria-expanded',open);if(!open)return;
+// as PiMenu does: the keyboard goes while the menu is open, and comes back after it
+let wrote=false;
+function think(open=!$('.think')){$('.think')?.remove();$('.veil')?.remove();if(open&&(forced||document.activeElement===ta)){wrote=true;forced=false;ta.blur();box()}$('.lvl').setAttribute('aria-expanded',open);if(!open){if(wrote){wrote=false;ta.focus()}return}
 const m=MAKERS[fam];scr.insertAdjacentHTML('beforeend',`<div class="veil"></div><div class="menu think" data-id="think-menu" role="menu"><div class="seg" role="radiogroup" data-id="services">${MAKERS.map((x,i)=>`<button role="radio" data-fam="${i}" data-id="service-${x[1]}" aria-checked="${i===fam}">${I[x[1]]}${x[0]}</button>`).join('')}</div>${LEVELS.map((l,i)=>`<button class="mi" role="menuitemradio" data-lvl="${i}" data-id="level-${i+1}" aria-checked="${i===lvl}"><span><b>${l[0]}</b><small>${l[1]}</small></span><em>${m[2][i]}</em></button>`).join('')}<hr><button class="mi s" data-id="other-models" data-as-is="opens the list of all models, as in Coding"><span><b>Other models</b></span>${I.right}</button></div>`)}
 // ---- talk
 const talk=$('#talk'),end=()=>{const s=$('#chat .scroll');s.scrollTo({top:s.scrollHeight,behavior:'smooth'})};
@@ -50,18 +52,19 @@ timers.push(setTimeout(()=>{busy=0;$('span',look).textContent=`${readOf(rows)} �
 function send(){const q=ta.value.trim();if(!q){if(busy){stop();const s=$('.spin');if(s){s.parentNode.querySelector('span').textContent='Stopped';s.outerHTML=I.globe}box()}return}
 if(view==='home'){talk.innerHTML='';cur=q;$('.ttl span').textContent=q;show('chat')}ta.value='';ta.blur();add(`<div class="me" data-id="question">${esc(q)}</div>`);
 if(/heat|garage|water/i.test(q))run(HEAT,HEATREAD,fam,lvl);else run(`<p><b>This is a practice answer.</b> The mock knows one real one: ask about the water heater in the garage.</p><p>In the app the answer starts with the conclusion, then says what it rests on, with a number for each source.${c(1)}</p>`,HEATREAD.slice(0,2),fam,lvl)}
-function open(t){stop();cur=t;const r=allRows().find(x=>x[0]===t);$('.ttl span').textContent=t;if(/^Heat pump/.test(t))whole('Do heat pump water heaters work in a garage that gets cold?',HEAT,HEATREAD);else if(r&&r[2])whole(t,`<p>${esc(r[2])}</p>`,HEATREAD.slice(0,2));else{talk.innerHTML='<div class="me" data-id="question">Which dishwasher is quiet enough for an open kitchen? Read real measurements, not only the makers.</div>';busy=1;add(lookHtml('Digging, 14 pages so far · Claude, Deepest',0));add(readHtml(HEATREAD.slice(0,1).map(()=>['lab.example','Measured noise, 32 dishwashers']).concat([['forum.example','The hum at night'],['maker.example','Data sheet']]),1))}
+function open(t){closeSources();stop();cur=t;const r=allRows().find(x=>x[0]===t);$('.ttl span').textContent=t;if(/^Heat pump/.test(t))whole('Do heat pump water heaters work in a garage that gets cold?',HEAT,HEATREAD);else if(r&&r[2])whole(t,`<p>${esc(r[2])}</p>`,HEATREAD.slice(0,2));else{talk.innerHTML='<div class="me" data-id="question">Which dishwasher is quiet enough for an open kitchen? Read real measurements, not only the makers.</div>';busy=1;add(lookHtml('Digging, 14 pages so far · Claude, Deepest',0));add(readHtml(HEATREAD.slice(0,1).map(()=>['lab.example','Measured noise, 32 dishwashers']).concat([['forum.example','The hum at night'],['maker.example','Data sheet']]),1))}
 show('chat');$('#chat .scroll').scrollTop=0}
-function home(f){if(!duo||view!=='home')stop();cur=null;show('home');if(f)ta.focus()}
-function sources(n){scr.insertAdjacentHTML('beforeend',`<div class="scrim"></div><div class="sheet" data-id="sources"><h2>Sources<i>${SOURCES.length}</i></h2><p>What this answer rests on.</p>${SOURCES.map((s,i)=>`<button class="src${i+1===n?' lit':''}" data-id="source-${i+1}" data-as-is="opens the page or the note, as today"><i>${I[s[0]]}</i><span><b>${i+1}. ${s[1]}</b><code>${s[2]}</code>${s[3]}</span>${I.out}</button>`).join('')}</div>`)}
+function home(f){closeSources();if(!duo||view!=='home')stop();cur=null;show('home');if(f)ta.focus()}
+function closeSources(){$('.sheet')?.remove();$('.scrim')?.remove();scr.style.setProperty('--rp','0px')}
+function sources(n){closeSources();const room=scr.clientWidth-rail()-lw,pane=duo&&room>=640;scr.insertAdjacentHTML('beforeend',`${pane?'':'<div class="scrim"></div>'}<div class="sheet${pane?' pane':''}" data-id="sources"><h2>Sources<i>${SOURCES.length}</i><button class="x" data-id="close-sources" aria-label="Close">${I.x}</button></h2><p>What this answer rests on.</p>${SOURCES.map((s,i)=>`<button class="src${i+1===n?' lit':''}" data-id="source-${i+1}" data-as-is="opens the page or the note, as today"><i>${I[s[0]]}</i><span><b>${i+1}. ${s[1]}</b><code>${s[2]}</code>${s[3]}</span>${I.out}</button>`).join('')}</div>`);if(pane)scr.style.setProperty('--rp',Math.min(420,Math.max(320,room-390))+12+'px')}
 function toast(t,undo){$('.toast')?.remove();scr.insertAdjacentHTML('beforeend',`<div class="toast" role="status">${t}${undo?'<button data-undo>Undo</button>':''}</div>`);const x=$('.toast');if(undo)$('[data-undo]').onclick=()=>{undo();x.remove()};setTimeout(()=>x.remove(),3500)}
 let pinned=false;
 function dots(){scr.insertAdjacentHTML('beforeend',`<div class="veil"></div><div class="menu dots" data-id="chat-menu" role="menu"><button class="mi s" data-do="pin">${I.pin}<span>${pinned?'Unpin':'Pin to top'}</span></button><button class="mi s" data-as-is="renames, as today">${I.edit}<span>Rename</span></button><button class="mi s" data-id="save-note" data-do="note">${I.note}<span>Save to notes</span></button><button class="mi s" data-id="to-coding" data-as-is="asks for the project and goes on there, as Move to project does today">${I.pi}<span>Continue in Coding</span></button><button class="mi s" data-do="arch">${I.archive}<span>Archive</span></button><hr><button class="mi s" data-id="all-tools" data-as-is="opens the menu that every chat has today">${I.tune}<span>All chat tools</span>${I.right}</button></div>`)}
-const shut=()=>{$('.veil')?.remove();$('.menu')?.remove();$('.lvl').setAttribute('aria-expanded',false)};
-// the box keeps the keyboard while a level is chosen
+const shut=()=>{if($('.think'))return think(false);$('.veil')?.remove();$('.menu')?.remove();$('.lvl').setAttribute('aria-expanded',false)};
+// a press on these does not take the text field's focus
 scr.addEventListener('pointerdown',e=>{if(e.target.closest('.lvl,.think,.veil,.send,.clip'))e.preventDefault()});scr.addEventListener('mousedown',e=>{if(e.target.closest('.lvl,.think,.veil,.send,.clip'))e.preventDefault()});
 scr.addEventListener('click',e=>{const b=e.target.closest('button,.veil,.scrim');if(!b)return;const d=b.dataset;
-if(b.matches('.veil'))shut();else if(b.matches('.scrim')){b.remove();$('.sheet').remove()}
+if(b.matches('.veil'))shut();else if(b.matches('.scrim,.x'))closeSources();else if(b.id==='panel')split(lw?0:last)
 else if(d.row)open(d.row);else if(b.matches('.lvl'))think();else if(d.fam!==undefined){fam=+d.fam;box();think(true)}else if(d.lvl!==undefined){lvl=+d.lvl;box();setTimeout(()=>think(false),140);b.parentNode.querySelectorAll('.mi').forEach(m=>m.setAttribute('aria-checked',m===b))}
 else if(b.matches('.send'))send();else if(b.matches('.ttl')){if(!duo)home()}else if(b.id==='new')home(true);else if(b.id==='dots')dots();
 else if(b.matches('.look')){const r=b.nextElementSibling,o=r.hidden;r.hidden=!o;b.setAttribute('aria-expanded',o)}
@@ -72,10 +75,20 @@ else if(d.ask!==undefined){shut();fam=+d.ask;const lim=$('.lim');if(lim){lim.rem
 else if(d.again!==undefined)toast('Still at its limit until 2:00 PM');
 else if(d.do){shut();if(d.do==='pin'){pinned=!pinned;toast(pinned?'Pinned to the top':'Unpinned')}if(d.do==='note')toast('Saved to your notes');if(d.do==='arch'){const t=cur;gone.add(t);home();toast('Archived',()=>{gone.delete(t);list()})}}
 else if(d.tab==='research'){if(view==='home')ta.focus();else home()}});
+// ---- list and answer beside each other, or the answer alone
+const rail=()=>scr.classList.contains('railed')?80:0,most=()=>scr.clientWidth-rail()-320,normal=()=>Math.min(most(),scr.clientWidth-rail()>=840?380:320);
+let lw=0,last=0;
+function split(w){lw=w;if(w>=280)last=w;scr.style.setProperty('--lw',w+'px');scr.classList.toggle('full',!w);const g=$('.grip'),b=$('#panel');g.setAttribute('aria-valuenow',Math.round(w));b.setAttribute('aria-label',w?'Hide the list':'Show the list');b.setAttribute('aria-expanded',!!w);if($('.sheet.pane')&&scr.clientWidth-rail()-w<640)closeSources()}
+if(duo){const g=$('.grip');let from=null;const rest=()=>split(lw<190?0:Math.max(280,Math.min(most(),lw)));
+g.addEventListener('pointerdown',e=>{e.preventDefault();from=[e.clientX,lw];g.setPointerCapture(e.pointerId);scr.classList.add('drag')});
+g.addEventListener('pointermove',e=>{if(from)split(Math.max(0,Math.min(most(),from[1]+e.clientX-from[0])))});
+for(const t of['pointerup','pointercancel'])g.addEventListener(t,()=>{if(!from)return;from=null;scr.classList.remove('drag');rest()});
+g.addEventListener('keydown',e=>{const d={ArrowLeft:-40,ArrowRight:40}[e.key];if(!d)return;e.preventDefault();split(d<0?(lw-40<280?0:lw-40):Math.min(most(),lw?lw+40:280))});
+scr.style.transition='none';split(normal());if(start==='wide')split(0);requestAnimationFrame(()=>requestAnimationFrame(()=>scr.style.transition=''))}
 // ---- where this screen begins
 const title='Heat pump water heater in a cold garage';
 show('home');
-if(['answer','unfolded','light'].includes(start))open(title);
+if(['answer','unfolded','wide','upright','light'].includes(start))open(title);
 if(start==='typing'){ta.value='Do heat pump water heaters work in a garage that gets cold in January? Check my notes too.';box()}
 if(start==='level'||start==='narrow')think(true);
 if(start==='working'){cur=title;$('.ttl span').textContent=title;talk.innerHTML='<div class="me" data-id="question">Do heat pump water heaters work in a garage that gets cold in January? Check my notes too.</div>';busy=1;const l=add(lookHtml('Reading 3 of 5 · other-maker.example',0));l.setAttribute('aria-expanded',true);add(readHtml(HEATREAD.slice(0,3)));show('chat');timers.push(setTimeout(()=>{},0))}
