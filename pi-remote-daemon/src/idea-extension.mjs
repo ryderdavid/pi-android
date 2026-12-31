@@ -164,7 +164,9 @@ export default function idea(pi) {
     registerSelfUpdate(pi, studioCall(pi))
     registerDrawing(pi, studioCall(pi))
     // openspec add-feed D3: pi-feed looks by itself, with the same read-only search. Never mail.
+    const recent = studioCall(pi)
     pi.events.on('feed:sources', ({ reply }) => {
+      for (const source of ['research', 'conversations']) reply(source, async (_, signal) => (await recent('about.recent', {source}, signal)).items ?? [])
       for (const source of ['notes', 'calendar', ...(webSetting === 'off' ? [] : ['web'])]) reply(source, async (query, signal) => (await search({ source, query }, signal, webSetting)).items)
     })
     registerOpenNote(pi)

@@ -185,14 +185,14 @@ internal data class AgentView(
 
 internal data class AgentPage(
     val waiting: List<AgentMessage>, val checkIns: List<AgentCheckIn>?, val work: List<AgentWork>?, val notes: List<AgentNote>?,
-    val files: AgentFiles?, val computer: String?, val approvals: String?, val hours: AgentHours?, val version: AgentVersion?,
+    val files: AgentFiles?, val computer: String?, val approvals: String?, val hours: AgentHours?, val version: AgentVersion?, val about: Boolean = false,
 ) {
     companion object {
         fun parse(o: JsonObject) = AgentPage(
             waiting = o["waiting"]?.let { read<List<AgentMessage>>(it) }.orEmpty(),
             checkIns = o.row("checkIns"), work = o.row("work"), notes = o.row("notes"), files = o.row("files"),
             computer = (o["computer"] as? JsonPrimitive)?.contentOrNull, approvals = o.row("approvals"), hours = o.row("hours"),
-            version = o["version"]?.let { read<AgentVersion>(it) },
+            version = o["version"]?.let { read<AgentVersion>(it) }, about = (o["about"] as? JsonPrimitive)?.content == "true",
         )
         private inline fun <reified T> read(e: JsonElement): T? = runCatching { AgentJson.decodeFromJsonElement<T>(e) }.getOrNull()
         private inline fun <reified T> JsonObject.row(key: String): T? = (this[key] as? JsonObject)?.get("value")?.let { read<T>(it) }

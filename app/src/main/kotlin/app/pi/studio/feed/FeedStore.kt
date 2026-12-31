@@ -74,6 +74,7 @@ internal object FeedStore {
     }
     fun read(name: String, on: Boolean) = call("feedPrefs", "read" to JsonPrimitive(name), "to" to JsonPrimitive(on))
     fun remove(id: String) = call("feedPrefs", "remove" to JsonPrimitive(id))
+    fun suggest(name: String, accept: Boolean) = call("feedPrefs", "suggestion" to JsonPrimitive(name), "to" to JsonPrimitive(accept))
     fun add(name: String) = call("feedPrefs", "add" to JsonPrimitive(name))
     fun brief(text: String) = call("feedPrefs", "brief" to JsonPrimitive(text))
     fun switch(on: Boolean) { state = state?.copy(on = on); call("feedPrefs", "on" to JsonPrimitive(on)) }

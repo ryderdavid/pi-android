@@ -50,6 +50,9 @@ private class SceneContext(base: Context) : ContextWrapper(base) {
 
 /** Trusted preview code only. State is data, never a class name or source code. */
 private val scenes = mapOf<String, @Composable (JsonObject) -> Unit>(
+    "about-you" to { state ->
+        app.pi.studio.agent.AboutContent(app.pi.studio.agent.AgentJson.decodeFromJsonElement(app.pi.studio.agent.AboutState.serializer(), state), false, null, {}) {}
+    },
     "welcome" to { ChatEmptyWelcome(Modifier.fillMaxSize()) },
     "engraving" to { PiCarvedMark() },
     "message" to { state ->

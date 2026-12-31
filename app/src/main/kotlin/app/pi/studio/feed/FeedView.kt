@@ -177,6 +177,12 @@ internal fun feedLine(): FeedLine? {
         problem != null -> FeedLine(problem, true)
         state.working != null -> FeedLine(tr("正在查找新内容", "Looking for something new"), false)
         !state.on -> FeedLine(tr("信息流已关闭", "The feed is off"), false)
+        state.adaptive && state.suggestions.isNotEmpty() -> FeedLine(tr("有新的搜索词待审核", "New searches to review"), false)
+        state.adaptive && state.outcome?.count == 0 -> FeedLine(when (state.outcome.reason) {
+            "limit" -> tr("已达到上限", "Feed limit reached")
+            "topics" -> tr("请先批准搜索词", "Waiting for approved search words")
+            else -> tr("已检查，没有新内容", "Checked · nothing new")
+        }, false)
         else -> state.filled?.let(FeedRules::millis)?.let { at -> FeedLine(if (now - at < 60_000) tr("刚刚更新", "Updated now") else tr("${FeedRules.ago(at, now)}前更新", "Updated ${FeedRules.ago(at, now)} ago"), false) }
     }
 }
@@ -245,7 +251,7 @@ private fun FeedFirstDay(state: FeedState, topInset: androidx.compose.ui.unit.Dp
     ) {
         Column(Modifier.widthIn(max = app.pi.ui.components.PiMeasure.prose), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(tr("你想看到这些内容吗？", "Is this what you want to hear about?"), Modifier.semantics { heading() }, style = PiType.screenTitle, color = PiTheme.palette.text)
-            Text(tr("来自你的项目、笔记和日历。不合适的可以关掉。", "Taken from your projects, notes and calendar. Turn off what doesn’t fit."), style = PiType.body, color = PiTheme.palette.muted)
+            Text(if (state.adaptive) tr("打开你允许公开搜索的主题。", "Turn on the topics you want searched publicly.") else tr("来自你的项目、笔记和日历。不合适的可以关掉。", "Taken from your projects, notes and calendar. Turn off what doesn’t fit."), style = PiType.body, color = PiTheme.palette.muted)
             if (looking) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PiSpinner()
                 Text(tr("正在了解你关注什么", "Finding out what you follow"), style = PiType.body, color = PiTheme.palette.muted)
@@ -257,7 +263,7 @@ private fun FeedFirstDay(state: FeedState, topInset: androidx.compose.ui.unit.Dp
             FeedInterests(state)
             PiPrimaryButton(
                 tr("现在开始", "Fill it now"), FeedStore::fill, Modifier.fillMaxWidth().testTag("feed-fill"),
-                enabled = !looking && state.interests.any { it.on },
+                enabled = !looking && (state.canDiscover || state.interests.any { it.on }),
             )
             Text(tr("在后台进行，你可以离开。", "It fills in the background. You can leave."), style = PiType.caption, color = PiTheme.palette.muted)
         }
