@@ -272,6 +272,7 @@ internal fun ChatBody(
     // 拆文件之前这个值在 `ChatScreen` 里读；`ChatBody` 现在自己读，否则 2010 行附近那三个
     // `remember(renderRev)` 引用的就是不存在的东西（0.1.7.1 之后的编译红）。
     val renderRev by session.renderRev.collectAsStateWithLifecycle()
+    val chrome = LocalChatChrome.current
     // `draft` and `attachments` are the **ViewModel's** state, not this composable's:
     // `session.composerDraft` ([ComposerDraft]). Nothing about them reaches the Bundle.
     //
@@ -1437,7 +1438,7 @@ internal fun ChatBody(
     val foldThresholdPx = with(density) { 24.dp.toPx() }
     val foldController = remember(sessionKey, foldThresholdPx) { ComposerFoldController(foldThresholdPx) }
     val paletteOpen = mentionPrefix != null || argContext != null || draft.trimStart().startsWith("/")
-    val canFoldComposer by rememberUpdatedState(!imeVisible && !paletteOpen && !emptyTranscript)
+    val canFoldComposer by rememberUpdatedState(chrome == null && !imeVisible && !paletteOpen && !emptyTranscript)
     LaunchedEffect(sessionKey) {
         foldController.expand()
         composerFolded = false
@@ -1490,7 +1491,9 @@ internal fun ChatBody(
                     app.pi.ui.components.PiSpinner(size = 26.dp)
                 }
             } else if (emptyTranscript) {
-                ChatEmptyWelcome(
+                if (chrome != null) Box(Modifier.fillMaxSize().padding(top = topChromeHeightDp, bottom = dockHeightDp).padding(horizontal = PiSpacing.pageHorizontal), contentAlignment = Alignment.Center) {
+                    Text(chrome.greeting, style = PiType.sectionTitle, color = MaterialTheme.colorScheme.onSurface, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                } else ChatEmptyWelcome(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(top = topChromeHeightDp, bottom = dockHeightDp),
@@ -1989,9 +1992,10 @@ internal fun ChatBody(
                     showNewSession = !emptyTranscript,
                     studio = with(app.pi.studio.chat.StudioContinueEntry) { session.paired() },
                     sessionKeys = stableSessionKeys,
+                    menu = chrome?.menu,
                 )
                 // The assistant's connection to this chat (openspec quiet-coding-handoffs D5).
-                if (!searchOpen) app.pi.studio.agent.AssistantLinkLine(state.meta.sessionFile?.let { app.pi.studio.library.sessionRecordKey(it) }.takeIf { state.fresh == null },
+                if (!searchOpen && chrome == null) app.pi.studio.agent.AssistantLinkLine(state.meta.sessionFile?.let { app.pi.studio.library.sessionRecordKey(it) }.takeIf { state.fresh == null },
                     Modifier.padding(horizontal = PiSpacing.pageHorizontal, vertical = PiSpacing.small))
 
                 androidx.compose.animation.AnimatedVisibility(
@@ -2173,7 +2177,7 @@ internal fun ChatBody(
                     }
                 }
                 // The collapsed live bench on a wide screen, and the narrow screen's sheet (openspec add-live-bench D10).
-                app.pi.studio.bench.LiveBenchStrip(session, typing = imeVisible)
+                if (chrome == null) app.pi.studio.bench.LiveBenchStrip(session, typing = imeVisible)
                 ChatDockStatusAndWidgets(
                     state = state,
                     session = session,
@@ -2549,7 +2553,10 @@ internal fun ChatBody(
                             }
                         },
                     ) {
-                    Composer(
+                    if (chrome != null) chrome.box(ChatBox(
+                        text = draft, onText = stableOnDraftChange, ready = draft.isNotBlank() || hasAnyStaged, working = state.streaming, focusRevision = composerFocusRev,
+                        onAttach = stableOnPickAttachment, onSend = if (state.streaming) stableOnSteer else stableOnSend, onStop = stableOnStop, onModels = stableOnOpenModel,
+                    )) else Composer(
                         draft = draft,
                         onPickAttachment = stableOnPickAttachment,
                         contextUsage = state.stats?.contextUsage,
@@ -2652,7 +2659,7 @@ internal fun ChatBody(
                 // The chats of a handoff lead to each other here (openspec link-handoff-chats D5).
                 val handoffLinks = app.pi.studio.chat.LocalHandoffLinks.current?.value?.takeIf { it.any }
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = !imeVisible && (showFooterStatuses || benchInStrip || handoffLinks != null),
+                    visible = chrome == null && !imeVisible && (showFooterStatuses || benchInStrip || handoffLinks != null),
                     enter = androidx.compose.animation.expandVertically(tween(150)) + fadeIn(tween(130)),
                     exit = androidx.compose.animation.shrinkVertically(tween(130)) + fadeOut(tween(110)),
                 ) {

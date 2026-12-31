@@ -1,0 +1,102 @@
+package app.pi.studio.research
+
+import android.graphics.Bitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.pi.MainActivity
+import app.pi.protocol.AssistantText
+import app.pi.protocol.UserMessage
+import app.pi.studio.SCRATCH_WORKSPACE
+import app.pi.studio.chat.engineLive
+import app.pi.studio.chat.studioTransport
+import app.pi.ui.PiSessionViewModel
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The Research tab in the whole app (openspec add-research-tab), against `scripts/idea-lab.ts`. Opt-in (`-e ideaLab yes`),
+ * paired as for `FreshChatLiveTest`. Pictures are left as research-*.png, to compare with the board research-tab.
+ */
+@RunWith(AndroidJUnit4::class)
+class ResearchLiveTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private lateinit var coding: PiSessionViewModel
+    private lateinit var research: PiSessionViewModel
+
+    // Under a test the app draws only when its clock is moved.
+    private fun frames(ms: Long) { rule.mainClock.advanceTimeBy(ms); Thread.sleep(ms) }
+    private fun shot(name: String) {
+        repeat(12) { frames(100) }
+        File(instrumentation.targetContext.filesDir, "research-$name.png").outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+    private fun there(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    private fun until(what: String, seconds: Int = 40, done: () -> Boolean) {
+        val end = System.currentTimeMillis() + seconds * 1000
+        while (System.currentTimeMillis() < end) { if (runCatching(done).getOrDefault(false)) return; frames(100) }
+        shot("failed"); throw AssertionError("timed out: $what; offered ${app.pi.ui.navigation.AppTabs.offered}, services ${ResearchStore.services.size}, choice ${ResearchStore.choice}, state ${if (::research.isInitialized) research.state.value.boot else null}")
+    }
+    private fun tap(tag: String) { rule.onAllNodesWithTag(tag).onFirst().performClick(); repeat(4) { frames(100) } }
+    private fun PiSessionViewModel.said() = state.value.transcript.filterIsInstance<UserMessage>().map { it.text }
+    private fun ask(text: String) {
+        rule.onNodeWithTag("research-field").performTextInput(text); repeat(3) { frames(100) }
+        tap("research-send")
+        until("answered: $text") { research.state.value.let { s -> s.fresh == null && !s.streaming && s.transcript.lastOrNull { it is AssistantText || it is UserMessage } is AssistantText } }
+    }
+
+    @Test fun askReadAndComeBack() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("ideaLab") == "yes")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { coding = ViewModelProvider(it)[PiSessionViewModel::class.java] }
+            until("coding is attached", 60) { coding.state.value.engineLive() }
+            until("the Mac has Research") { there("tab:research") }
+            tap("tab:research")
+            scenario.onActivity { a -> research = ViewModelProvider(a)["research", PiSessionViewModel::class.java] }
+            until("research is attached", 60) { research.state.value.engineLive() }
+            until("the levels") { ResearchStore.services.size == 3 }
+            shot("1-home-empty")
+            tap("research-level"); until("the levels are open") { there("research-levels") }; shot("3-level")
+            instrumentation.uiAutomation.executeShellCommand("input keyevent BACK").close(); until("closed") { !there("research-levels") }
+
+            ask("How long does opened olive oil keep?")
+            until("in the chat") { there("chat-title") }; shot("5-answer")
+            val first = research.state.value.meta.sessionId
+            assertEquals(SCRATCH_WORKSPACE, research.studioTransport()?.workspace)
+            assertNotEquals("coding is where it was", SCRATCH_WORKSPACE, coding.studioTransport()?.workspace)
+            ask("And in the fridge?")
+            assertEquals("a follow-up stays in the conversation", first, research.state.value.meta.sessionId)
+            assertEquals(2, research.said().size)
+
+            tap("chat-more"); until("its menu") { there("chat-more-menu") }; shot("7-menu")
+            instrumentation.uiAutomation.executeShellCommand("input keyevent BACK").close(); until("closed") { !there("chat-more-menu") }
+            tap("tab:research"); until("the list, tapped again") { !there("chat-title") }
+            until("its conclusion") { ResearchStore.conclusions.isNotEmpty() && there("research-conclusion") }
+            ask("Sync or backup?")
+            assertNotEquals("a question of its own", first, research.state.value.meta.sessionId)
+            assertEquals(listOf("Sync or backup?"), research.said())
+            tap("tab:coding"); until("coding") { selected("coding") }
+            tap("tab:research"); until("the same question") { there("chat-title") }
+            assertEquals(listOf("Sync or backup?"), research.said())
+            tap("tab:research"); until("the list") { !there("chat-title") }; shot("1-home")
+            tap("tab:research"); frames(800); shot("2-asking")
+            assertTrue(rule.onAllNodesWithTag("slim-row").fetchSemanticsNodes().size >= 2)
+        }
+    }
+    private fun selected(tab: String) = rule.onNodeWithTag("tab:$tab").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) == true
+}

@@ -416,6 +416,8 @@ fun PiSeg(
     fillWidth: Boolean = false,
     /** Views with something new: a dot beside the name, which is also said aloud. */
     dotIndices: Set<Int> = emptySet(),
+    /** Before each name, in its colour. */
+    figure: (@Composable (Int, Color) -> Unit)? = null,
 ) {
     val view = LocalView.current
     val isDark = PiTheme.isDark
@@ -542,15 +544,18 @@ fun PiSeg(
                                 .background(PiTheme.palette.accent).semantics { contentDescription = said },
                         )
                     }
-                    Text(
-                        text = label,
-                        style = PiType.chipLabel.copy(
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        ),
-                        color = fg,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.gutter)) {
+                        figure?.invoke(index, fg)
+                        Text(
+                            text = label,
+                            style = PiType.chipLabel.copy(
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                            color = fg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

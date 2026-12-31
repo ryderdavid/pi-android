@@ -13,6 +13,7 @@ import app.pi.studio.agent.AgentStore
 import app.pi.studio.agent.StudioCoding
 import app.pi.studio.builds.StudioBuilds
 import app.pi.studio.library.SessionLibrarySync
+import app.pi.studio.research.ResearchStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -54,6 +55,7 @@ internal object StudioAttention {
         AgentStore.connect(context, next)
         StudioBuilds.connect(next)
         StudioCoding.connect(next)
+        ResearchStore.connect(context, next)
         if (next == null) {
             watch?.close(); watch = null; api = null; items = emptyList(); received = true
             return publish()

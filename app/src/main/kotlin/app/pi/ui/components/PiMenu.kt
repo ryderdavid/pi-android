@@ -85,6 +85,10 @@ data class PiMenuItem(
     /** In the place of [icon], such as somebody's picture. The rows of a menu with one keep [PiSpacing.menuFigure] for it. */
     val figure: (@Composable () -> Unit)? = null,
     val tag: String? = null,
+    /** A line under the label that says what it does. */
+    val about: String? = null,
+    /** At the end of the row, in the place of the check. */
+    val aside: String? = null,
     val onSelect: () -> Unit,
 )
 
@@ -142,6 +146,26 @@ fun PiMenu(
             )
         }
     }
+}
+
+/** A [PiMenu] with content of its own beside its rows: it stands beside the layout it is written in, and the keyboard goes while it is open. */
+@Composable
+internal fun PiMenuPanel(
+    onDismiss: () -> Unit,
+    placement: PiMenuPlacement,
+    modifier: Modifier = Modifier,
+    alignEnd: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { focusManager.clearFocus(force = true); keyboardController?.hide() }
+    val density = LocalDensity.current
+    val safe = WindowInsets.safeDrawing
+    val top = safe.getTop(density); val bottom = safe.getBottom(density)
+    val place = remember(placement, alignEnd, top, bottom, density) { with(density) { BesideAnchor(placement, alignEnd, PiSpacing.blockGap.roundToPx(), top, bottom) } }
+    val room = if (place.room == Int.MAX_VALUE) Dp.Unspecified else with(density) { place.room.toDp() }
+    PiPopoverAt(place, onDismiss, modifier, room, rememberScrollState(), content)
 }
 
 /** The floating surface of a [PiMenu], for other content. [below]: from the top of its anchor. */
@@ -236,7 +260,7 @@ private fun PiPopoverAt(
 }
 
 @Composable
-private fun PiMenuRow(item: PiMenuItem, onDismiss: () -> Unit, /** Some row of this menu has one. */ figures: Boolean, modifier: Modifier) {
+internal fun PiMenuRow(item: PiMenuItem, onDismiss: () -> Unit, /** Some row of this menu has one. */ figures: Boolean = false, modifier: Modifier = Modifier) {
     val palette = PiTheme.palette
     val view = LocalView.current
     val interaction = remember { MutableInteractionSource() }
@@ -277,15 +301,18 @@ private fun PiMenuRow(item: PiMenuItem, onDismiss: () -> Unit, /** Some row of t
         if (figures) Box(Modifier.width(PiSpacing.menuFigure), contentAlignment = Alignment.Center) {
             item.figure?.invoke() ?: item.icon?.let { PiIcon(it, size = PiIconSize.Control, tint = quiet) }
         } else if (item.icon != null) PiIcon(item.icon, size = PiIconSize.Control, tint = quiet)
-        Text(
-            text = item.label,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (item.selected) FontWeight.Medium else null,
-            color = ink,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (item.selected) PiIcon(PiIcons.Check, size = PiIconSize.Control, tint = ink)
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = item.label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (item.selected || item.about != null) FontWeight.Medium else null,
+                color = ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (item.about != null) Text(item.about, style = PiType.caption, color = palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (item.aside != null) Text(item.aside, style = PiType.caption, color = palette.muted, maxLines = 1)
+        else if (item.selected) PiIcon(PiIcons.Check, size = PiIconSize.Control, tint = ink)
     }
 }

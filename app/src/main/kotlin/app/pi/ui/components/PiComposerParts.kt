@@ -447,7 +447,7 @@ internal fun PiComposerAttachButton(label: String, onClick: () -> Unit, modifier
  * the caller makes it (openspec start-bar D3).
  */
 @Composable
-internal fun PiQuietPill(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, ring: () -> Float = { 0f }, onClick: () -> Unit) {
+internal fun PiQuietPill(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, ring: () -> Float = { 0f }, /** Before the text. */ leading: (@Composable () -> Unit)? = null, /** Says that it opens something, where there is room for it. */ arrow: Boolean = enabled, onClick: () -> Unit) {
     val palette = PiTheme.palette
     val ground = if (PiTheme.isDark) Color.White else Color.Black
     val line = palette.muted
@@ -459,10 +459,11 @@ internal fun PiQuietPill(text: String, modifier: Modifier = Modifier, enabled: B
             if (r > 0f) drawRoundRect(line, Offset(pen / 2, pen / 2), Size(size.width - pen, size.height - pen), CornerRadius(size.height / 2), Stroke(pen), alpha = 0.32f * r)
         }.then(if (enabled) Modifier.piClickable(role = Role.Button, haptic = PiHaptic.Tick, pressedScale = PiMotion.pressScale, onClick = onClick) else Modifier)
             .graphicsLayer { alpha = (1f - ring() * 2f).coerceIn(0f, 1f) }
-            .padding(start = 11.dp, end = if (enabled) 8.dp else 11.dp),
+            .padding(start = 11.dp, end = if (arrow) 8.dp else 11.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        leading?.invoke()
         Text(text, Modifier.weight(1f, fill = false), style = PiType.chipLabel, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (enabled) PiIcon(PiIcons.ChevronDown, size = PiIconSize.Inline, tint = palette.muted)
+        if (arrow) PiIcon(PiIcons.ChevronDown, size = PiIconSize.Inline, tint = palette.muted)
     }
 }

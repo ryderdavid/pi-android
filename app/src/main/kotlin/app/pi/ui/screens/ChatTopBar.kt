@@ -113,6 +113,8 @@ internal fun ChatTopBar(
      * a null pin key hides the Pin / Unarchive rows (an unsaved new session).
      */
     sessionKeys: () -> ChatSessionKeys = { ChatSessionKeys(null, null) },
+    /** In the place of the tools: one button with these rows, and only the title (openspec add-research-tab). */
+    menu: ((all: () -> Unit) -> List<app.pi.ui.components.PiMenuItem>)? = null,
 ) {
     var commandCenterOpen by remember { mutableStateOf(false) }
     // A swipe up from the composer opens the same sheet as the ⋯ button.
@@ -202,7 +204,7 @@ internal fun ChatTopBar(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (!subtitleText.isNullOrBlank()) {
+                        if (!subtitleText.isNullOrBlank() && menu == null) {
                             Text(
                                 text = subtitleText,
                                 style = PiType.label,
@@ -218,7 +220,13 @@ internal fun ChatTopBar(
 
         // 右侧聚合精工工具胶囊：主操作（新建会话）为一枚墨色实心圆钮，
         // 终端 / 项目文件 / 查找退为无底次要图标，`⋯` 命令中心由发丝分隔线单独成组。
-        FloatingTopCapsule(scrolled = scrolled) {
+        if (menu != null) {
+            var menuOpen by remember { mutableStateOf(false) }
+            Box {
+                app.pi.studio.agent.RoundButton(PiIcons.MoreHorizontal, tr("更多操作", "More actions"), tag = "chat-more") { hideIme(); menuOpen = true }
+                app.pi.ui.components.PiMenu(menuOpen, { menuOpen = false }, menu { commandCenterOpen = true }, app.pi.ui.components.PiMenuPlacement.Below, Modifier.testTag("chat-more-menu"), alignEnd = true)
+            }
+        } else FloatingTopCapsule(scrolled = scrolled) {
             Row(
                 modifier = Modifier
                     .heightIn(min = 42.dp)

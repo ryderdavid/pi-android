@@ -1934,7 +1934,7 @@ internal fun ArchiveUndoBar(undo: ArchiveUndo, onDone: () -> Unit, modifier: Mod
  * icon, the counts and a chevron. Only rendered when something is archived.
  */
 @Composable
-private fun ArchivedFooterRow(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ArchivedFooterRow(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val palette = PiTheme.palette
     Row(
         modifier = modifier

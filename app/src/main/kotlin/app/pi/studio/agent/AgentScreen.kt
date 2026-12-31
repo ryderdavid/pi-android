@@ -185,11 +185,11 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onExit
     DisposableEffect(Unit) { AgentStore.enter(); onDispose { AgentStore.leave() } }
     val tab = AppTabs.place
     holder.SaveableStateProvider(tab.name) {
-        BackHandler(enabled = !covered) { if (tab == AppTab.Agents) onExit() else AppTabs.place = AppTab.Agents }
+        BackHandler(enabled = !covered) { if (tab == AppTab.Agents || AppTab.Agents !in AppTabs.offered) onExit() else AppTabs.place = AppTab.Agents }
         if (tab == AppTab.Agents) Agents(contentPadding, covered) else {
             // Back from what was opened here ends here. His chat does this itself.
             remember { StudioPlaces.takeReturn() }
-            if (tab == AppTab.Artifacts) MadeScreen(covered, onShowInChat = { AppTabs.seek = it; AppTabs.place = AppTab.Agents }) else FeedTab(opener())
+            if (tab == AppTab.Research) app.pi.studio.research.ResearchScreen(contentPadding, covered) else if (tab == AppTab.Artifacts) MadeScreen(covered, onShowInChat = { AppTabs.seek = it; AppTabs.place = AppTab.Agents }) else FeedTab(opener())
         }
     }
 }

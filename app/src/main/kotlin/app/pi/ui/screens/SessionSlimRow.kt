@@ -267,6 +267,8 @@ internal fun SlimSessionRow(
     note: String? = null,
     /** The spec and bead the chat is on (openspec show-session-work). */
     work: ChatWork? = null,
+    /** One line in the place of the chips and the count, such as the answer of a question (openspec add-research-tab). */
+    line: (@Composable () -> Unit)? = null,
     trailingMenu: @Composable () -> Unit = {},
 ) {
     val palette = PiTheme.palette
@@ -349,7 +351,7 @@ internal fun SlimSessionRow(
                     softWrap = false,
                 )
             }
-            Row(
+            if (line != null) line() else Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

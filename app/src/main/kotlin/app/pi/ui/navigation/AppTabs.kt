@@ -34,6 +34,7 @@ import app.pi.studio.attention.AttentionRules
 import app.pi.studio.attention.StudioAttention
 import app.pi.studio.feed.FeedStore
 import app.pi.studio.made.MadeStore
+import app.pi.studio.research.ResearchStore
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiTab
 import app.pi.ui.components.PiTabBar
@@ -44,7 +45,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** The places of the app (openspec app-tabs). */
-internal enum class AppTab { Agents, Artifacts, Feed, Coding }
+internal enum class AppTab { Agents, Artifacts, Research, Feed, Coding }
 
 /** Which of them there are and where the owner is. Main thread only. */
 internal object AppTabs {
@@ -67,8 +68,9 @@ internal object AppTabs {
             // What is not known yet is taken to be there.
             val here = AgentStore.view?.onPi ?: AgentStore.summary?.onPi ?: true
             if (here && (AgentStore.view == null || MadeStore.offered)) add(AppTab.Artifacts)
-            if (here) add(AppTab.Feed)
         }
+        if (ResearchStore.offered) add(AppTab.Research)
+        if (assistant && (AgentStore.view?.onPi ?: AgentStore.summary?.onPi ?: true)) add(AppTab.Feed)
         add(AppTab.Coding)
     }
 
@@ -83,6 +85,7 @@ internal object AppTabs {
 
     fun start(context: Context) {
         val p = prefs(context)
+        ResearchStore.start(context)
         had = p.getBoolean("assistant", false); name = p.getString("name", "").orEmpty(); artwork = p.getString("artwork", null)
         if (had) AgentStore.prepare(context)
     }
@@ -153,6 +156,7 @@ internal fun AppTabFrame(tab: AppTab, onTab: (AppTab) -> Unit, hidden: Boolean =
                 when (t) {
                     AppTab.Agents -> PiTab("agents", tr("助手", "Agents"), PiIcons.Octopus, dot = tab != t && asks)
                     AppTab.Artifacts -> PiTab("artifacts", tr("作品", "Artifacts"), PiIcons.LayoutGrid)
+                    AppTab.Research -> PiTab("research", tr("研究", "Research"), PiIcons.BookOpen, dot = tab != t && ResearchStore.fresh)
                     AppTab.Feed -> PiTab("feed", tr("信息流", "Feed"), PiIcons.Newspaper, dot = tab != t && FeedStore.fresh)
                     AppTab.Coding -> PiTab("coding", tr("编程", "Coding"), PiIcons.Pi, dot = tab != t && waits)
                 }
