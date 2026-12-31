@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -294,7 +296,7 @@ fun ActivityGroupBlock(
                                         RunningStepTrail(
                                             items = group.items,
                                             pulse = pulse,
-                                            modifier = Modifier.padding(start = 29.dp),
+                                            modifier = Modifier.offset(y = -TRAIL_LIFT).padding(start = 29.dp),
                                         )
                                     } else if (isMultiBreakdown) {
                                         ActivityBreakdownStrip(
@@ -538,6 +540,9 @@ internal fun ActivityStatusEmblem(
 /** Height shared by the running dot trail and the settled chip row. */
 private val SECOND_ROW_HEIGHT = 22.dp
 
+/** How far the dots stand above the middle of that row, so that they belong to the line (openspec step-dots-closer). */
+private val TRAIL_LIFT = 8.dp
+
 @Composable
 private fun RunningStepTrail(
     items: List<TranscriptItem>,
@@ -548,7 +553,7 @@ private fun RunningStepTrail(
     val overflow = (items.size - MAX_TRAIL_DOTS).coerceAtLeast(0)
     val visible = if (overflow > 0) items.takeLast(MAX_TRAIL_DOTS) else items
     Row(
-        modifier = modifier,
+        modifier = modifier.testTag("step-dots"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
