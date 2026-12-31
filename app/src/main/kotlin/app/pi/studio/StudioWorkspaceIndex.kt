@@ -34,6 +34,8 @@ internal class StudioWorkspaceIndex(workspaces: List<Workspace>) {
     fun workspaceFor(cwd: String, scratchFile: Boolean = false): String? =
         if (scratchFile) SCRATCH_WORKSPACE else byPath[WorkspaceChoice.canonicalSessionCwd(cwd)]?.id
 
+    fun pathFor(id: String): String? = byPath.values.firstOrNull { it.id == id }?.path
+
     /** Group saved paths with the current checkout without changing the session record. */
     fun currentPath(cwd: String): String? = byPath[WorkspaceChoice.canonicalSessionCwd(cwd)]?.path
 

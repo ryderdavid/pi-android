@@ -316,15 +316,21 @@ private fun ResearchChat(session: PiSessionViewModel, contentPadding: PaddingVal
                 val services = ResearchStore.services
                 ResearchBox(box, tr("继续追问", "Ask a follow-up"), services, latestNow, latestFacts.modelName ?: latestFacts.model, onLevel = { s, l -> session.think(s, l) })
             },
-            steps = { items, running, before, latest, all ->
+            steps = { items, running, before, latest, next, live, all ->
                 // A change of model stands in the conversation only once it is read again, so who answers is noted meanwhile.
                 val key = items.first().key
                 val by = if (latest && key !in answered) (latestNow?.let { (s, l) -> s.name + tr("，", ", ") + levelName(l) } ?: latestFacts.modelName)?.also { answered[key] = it } else answered[key] ?: answeredBy(before, items)
-                ReadingLine(readingLine(researchReading(items), running, by), items, running, all)
+                val plate = remember(items) { researchPlate(items) }
+                Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.blockGap)) {
+                    // Under the short answer there is only the picture that is on its way: what was read stands above it.
+                    if (plate?.alone != true) ReadingLine(readingLine(researchReading(items), running, by), items, running, all)
+                    if (plate != null) PlateSteps(plate, next, live)
+                }
             },
             failure = { error, last -> researchLimit(error.message + " " + error.detail.orEmpty(), error.ts)?.let { limit -> { LimitCard(session, limit, latestNow, last) } } },
             after = { copy -> AfterAnswer(session, latestNow, copy) },
             lead = split?.let { { ListButton(it) } },
+            voice = { latestNow?.first?.name },
         )
     }
     CompositionLocalProvider(LocalChatChrome provides chrome, LocalChatListPlace provides if (split != null) ChatListPlace.Beside else ChatListPlace.Page) {
@@ -406,6 +412,26 @@ private fun ReadingLine(says: String, items: List<app.pi.protocol.TranscriptItem
         }
     }
 }
+/** The place of the picture while it is painted (openspec research-pages D6), until the page that shows it is being written. */
+@Composable
+private fun PlateSteps(plate: ResearchPlate, next: app.pi.protocol.TranscriptItem?, live: Boolean) {
+    val store = app.pi.ui.a2ui.LocalA2uiStore.current
+    val answer = next as? app.pi.protocol.AssistantText
+    when (plate.step) {
+        // The answer may still show it another way, and then nothing has to be said.
+        "none" -> if (plate.refused && answer != null && !answer.streaming && "```" !in answer.text) Row(Modifier.padding(top = PiSpacing.blockGap).testTag("plate-none"), horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+            PiIcon(PiIcons.Paintbrush, Modifier.padding(top = PiSpacing.tiny), size = PiIconSize.Inline, tint = PiTheme.palette.muted)
+            Text(tr("没有图画通过检查，所以这个回答只用文字。", "No picture held up to the check, so this answer stays in words."), style = PiType.body, color = PiTheme.palette.muted)
+        }
+        "ready" -> if (live && next == null && plate.file != null && store != null) app.pi.ui.a2ui.PlateCard(remember(store) { store() }, plate.file, tr("正在添加标注", "Adding the labels"), Modifier.padding(top = PiSpacing.blockGap), plate.shape)
+        else -> if (live && next == null && plate.waits) app.pi.ui.genui.GenPendingCard(null, Modifier.padding(top = PiSpacing.blockGap).testTag("plate-waiting"), label = when (plate.step) {
+            "checking" -> tr("正在检查", "Checking them"); "again" -> tr("再修正一次", "One more correction"); "states" -> tr("正在绘制另一种状态", "Painting its other state")
+            else -> tr("正在绘制三个版本", "Painting three versions")
+        }, room = PLATE_ROOM)
+    }
+}
+private val PLATE_ROOM = 184.dp
+
 private val READ_START = PiSpacing.controlGlyph + PiSpacing.inline
 
 private fun readingLine(read: ResearchReading, running: Boolean, by: String?): String {

@@ -1,0 +1,1355 @@
+[
+  {
+    "id": "daemon",
+    "title": "Resume interrupted jobs",
+    "project": "studio-service",
+    "branch": "resume-jobs",
+    "name": "resume-studio-jobs",
+    "stage": "installed",
+    "lane": "delivered",
+    "tests": "passed",
+    "chatCount": 2,
+    "issueCount": 2,
+    "docCount": 3,
+    "checks": 2,
+    "required": [
+      "destination:Mac service"
+    ],
+    "verified": [
+      "destination:Mac service"
+    ],
+    "installed": true,
+    "left": [
+      "check"
+    ],
+    "chats": [
+      {
+        "file": "/s/daemon-0.jsonl",
+        "name": "Resume jobs after reconnecting",
+        "workspaceId": "repo:studio-service",
+        "cwd": "/Users/you/Code/studio-service"
+      },
+      {
+        "file": "/s/daemon-1.jsonl",
+        "name": "Keep the last log line",
+        "workspaceId": "repo:studio-service",
+        "cwd": "/Users/you/Code/studio-service"
+      }
+    ],
+    "issues": [
+      {
+        "id": "svc-dae1",
+        "title": "Restore the job",
+        "status": "closed"
+      },
+      {
+        "id": "svc-dae2",
+        "title": "Keep the log position",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [
+      {
+        "label": "The active process reports r218. A reconnect check passed on the Mac Studio.",
+        "target": "destination:Mac service",
+        "at": 1798700400000,
+        "observation": "verified",
+        "expected": "r218"
+      }
+    ],
+    "requests": [
+      {
+        "file": "/s/daemon-0.jsonl",
+        "key": "daemon-0",
+        "surface": "test-kanban-daemon",
+        "check": "c0",
+        "text": "The job is still running",
+        "advice": "Leave a running job and come back to it.",
+        "release": "Mac service · r218"
+      },
+      {
+        "file": "/s/daemon-0.jsonl",
+        "key": "daemon-1",
+        "surface": "test-kanban-daemon",
+        "check": "c1",
+        "text": "The log picks up where it left off",
+        "advice": "Check that the last line isn’t repeated.",
+        "release": "Mac service · r218"
+      }
+    ]
+  },
+  {
+    "id": "web",
+    "title": "Share an observing log",
+    "project": "NightLog",
+    "branch": "share-log",
+    "name": "share-observing-log",
+    "stage": "installed",
+    "lane": "delivered",
+    "tests": "passed",
+    "chatCount": 1,
+    "issueCount": 2,
+    "docCount": 3,
+    "checks": 2,
+    "required": [
+      "destination:Production site"
+    ],
+    "verified": [
+      "destination:Production site"
+    ],
+    "installed": true,
+    "left": [
+      "check"
+    ],
+    "chats": [
+      {
+        "file": "/s/web-0.jsonl",
+        "name": "Read-only web links",
+        "workspaceId": "repo:NightLog",
+        "cwd": "/Users/you/Code/NightLog"
+      }
+    ],
+    "issues": [
+      {
+        "id": "nl-web1",
+        "title": "Publish a log",
+        "status": "closed"
+      },
+      {
+        "id": "nl-web2",
+        "title": "Check the shared view",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [
+      {
+        "label": "The public site serves web-42. A read-only link opened successfully in production.",
+        "target": "destination:Production site",
+        "at": 1798700400000,
+        "observation": "verified",
+        "expected": "web-42"
+      }
+    ],
+    "requests": [
+      {
+        "file": "/s/web-0.jsonl",
+        "key": "web-0",
+        "surface": "test-kanban-web",
+        "check": "c0",
+        "text": "The link opens without a login",
+        "advice": "Try the link in a private window.",
+        "release": "Production site · web-42"
+      },
+      {
+        "file": "/s/web-0.jsonl",
+        "key": "web-1",
+        "surface": "test-kanban-web",
+        "check": "c1",
+        "text": "Private notes stay hidden",
+        "advice": "Compare the shared page with your log.",
+        "release": "Production site · web-42"
+      }
+    ]
+  },
+  {
+    "id": "search",
+    "title": "Search works offline",
+    "project": "reader",
+    "branch": "offline-search",
+    "name": "search-saved-highlights",
+    "stage": "installed",
+    "lane": "delivered",
+    "tests": "passed",
+    "chatCount": 2,
+    "issueCount": 3,
+    "docCount": 3,
+    "checks": 3,
+    "required": [
+      "destination:TestFlight"
+    ],
+    "verified": [
+      "destination:TestFlight"
+    ],
+    "installed": true,
+    "left": [
+      "check"
+    ],
+    "chats": [
+      {
+        "file": "/s/search-0.jsonl",
+        "name": "Find highlights offline",
+        "workspaceId": "repo:reader",
+        "cwd": "/Users/you/Code/reader"
+      },
+      {
+        "file": "/s/search-1.jsonl",
+        "name": "Jump to a saved passage",
+        "workspaceId": "repo:reader",
+        "cwd": "/Users/you/Code/reader"
+      }
+    ],
+    "issues": [
+      {
+        "id": "rd-sea1",
+        "title": "Index saved highlights",
+        "status": "closed"
+      },
+      {
+        "id": "rd-sea2",
+        "title": "Find a highlight offline",
+        "status": "open"
+      },
+      {
+        "id": "rd-sea3",
+        "title": "Open the correct passage",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [
+      {
+        "label": "Build 149 is available to the requested group of testers.",
+        "target": "destination:TestFlight",
+        "at": 1798700400000,
+        "observation": "verified",
+        "expected": "iOS 149"
+      }
+    ],
+    "requests": [
+      {
+        "file": "/s/search-0.jsonl",
+        "key": "search-0",
+        "surface": "test-kanban-search",
+        "check": "c0",
+        "text": "Find a saved highlight",
+        "advice": "Switch off Wi-Fi and mobile data, then search for a phrase.",
+        "release": "TestFlight · iOS 149"
+      },
+      {
+        "file": "/s/search-0.jsonl",
+        "key": "search-1",
+        "surface": "test-kanban-search",
+        "check": "c1",
+        "text": "Open the right page",
+        "advice": "Tap a result and check where you land.",
+        "release": "TestFlight · iOS 149"
+      },
+      {
+        "file": "/s/search-0.jsonl",
+        "key": "search-2",
+        "surface": "test-kanban-search",
+        "check": "c2",
+        "text": "Keep your place",
+        "advice": "Go back. The same results should still be there.",
+        "release": "TestFlight · iOS 149"
+      }
+    ]
+  },
+  {
+    "id": "recent",
+    "title": "Recent coding sessions",
+    "project": "pi-android",
+    "branch": "recent-sessions",
+    "name": "open-recent-sessions",
+    "stage": "installed",
+    "lane": "delivered",
+    "tests": "passed",
+    "chatCount": 1,
+    "issueCount": 1,
+    "docCount": 3,
+    "checks": 1,
+    "required": [
+      "destination:Fold8"
+    ],
+    "verified": [
+      "destination:Fold8"
+    ],
+    "installed": true,
+    "left": [
+      "check"
+    ],
+    "chats": [
+      {
+        "file": "/s/recent-0.jsonl",
+        "name": "Recent chats from any tab",
+        "workspaceId": "repo:pi-android",
+        "cwd": "/Users/you/Code/pi-android"
+      }
+    ],
+    "issues": [
+      {
+        "id": "pia-rec1",
+        "title": "Show recent sessions",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [
+      {
+        "label": "The installed app on the requested device reports version 157.",
+        "target": "destination:Fold8",
+        "at": 1798700400000,
+        "observation": "verified",
+        "expected": "Android 157"
+      }
+    ],
+    "requests": [
+      {
+        "file": "/s/recent-0.jsonl",
+        "key": "recent-0",
+        "surface": "test-kanban-recent",
+        "check": "c0",
+        "text": "Open a recent chat",
+        "advice": "Hold Coding and choose a chat.",
+        "release": "Fold8 · Android 157"
+      }
+    ]
+  },
+  {
+    "id": "retry",
+    "title": "Retry a stalled transfer",
+    "project": "studio-service",
+    "branch": "retry-transfer",
+    "name": "retry-file-transfers",
+    "stage": "installed",
+    "lane": "delivered",
+    "tests": "passed",
+    "chatCount": 1,
+    "issueCount": 1,
+    "docCount": 3,
+    "checks": 0,
+    "required": [
+      "destination:Mac service"
+    ],
+    "verified": [
+      "destination:Mac service"
+    ],
+    "installed": true,
+    "left": [
+      "check"
+    ],
+    "canRequest": true,
+    "chats": [
+      {
+        "file": "/s/retry-0.jsonl",
+        "name": "Resume a transfer",
+        "workspaceId": "repo:studio-service",
+        "cwd": "/Users/you/Code/studio-service"
+      }
+    ],
+    "issues": [
+      {
+        "id": "svc-ret1",
+        "title": "Retry once",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [
+      {
+        "label": "The latest service on the Mac includes the transfer fix.",
+        "target": "destination:Mac service",
+        "at": 1798700400000,
+        "observation": "verified",
+        "expected": "r218"
+      }
+    ],
+    "requests": []
+  },
+  {
+    "id": "voice",
+    "title": "Quieter dictation",
+    "project": "VoiceBar",
+    "branch": "quiet-dictation",
+    "name": "reduce-dictation-load",
+    "stage": "installed",
+    "lane": "delivered",
+    "tests": "passed",
+    "chatCount": 1,
+    "issueCount": 2,
+    "docCount": 3,
+    "checks": 1,
+    "required": [
+      "destination:Mac app"
+    ],
+    "verified": [
+      "destination:Mac app"
+    ],
+    "installed": true,
+    "left": [
+      "check"
+    ],
+    "chats": [
+      {
+        "file": "/s/voice-0.jsonl",
+        "name": "Less fan noise while dictating",
+        "workspaceId": "repo:VoiceBar",
+        "cwd": "/Users/you/Code/VoiceBar"
+      }
+    ],
+    "issues": [
+      {
+        "id": "vb-voi1",
+        "title": "Pause between phrases",
+        "status": "closed"
+      },
+      {
+        "id": "vb-voi2",
+        "title": "Check the first word after a pause",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [
+      {
+        "label": "The running menu bar app reports 1.10.160.",
+        "target": "destination:Mac app",
+        "at": 1798700400000,
+        "observation": "verified",
+        "expected": "1.10.160"
+      }
+    ],
+    "requests": [
+      {
+        "file": "/s/voice-0.jsonl",
+        "key": "voice-0",
+        "surface": "test-kanban-voice",
+        "check": "c0",
+        "text": "The fan stays quiet",
+        "advice": "Dictate for a minute.",
+        "release": "Mac app · 1.10.160"
+      }
+    ]
+  },
+  {
+    "id": "export",
+    "title": "Export highlights",
+    "project": "reader",
+    "branch": "export-notes",
+    "name": "export-book-notes",
+    "stage": "main",
+    "lane": "work",
+    "tests": "running",
+    "chatCount": 1,
+    "issueCount": 2,
+    "docCount": 3,
+    "checks": 0,
+    "required": [
+      "destination:TestFlight"
+    ],
+    "verified": [],
+    "installed": false,
+    "left": [
+      "delivery"
+    ],
+    "chats": [
+      {
+        "file": "/s/export-0.jsonl",
+        "name": "Reading notes",
+        "workspaceId": "repo:reader",
+        "cwd": "/Users/you/Code/reader"
+      }
+    ],
+    "issues": [
+      {
+        "id": "rd-exp1",
+        "title": "Export to Markdown",
+        "status": "closed"
+      },
+      {
+        "id": "rd-exp2",
+        "title": "Check the saved file",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [
+      {
+        "label": "The beta group still has 149. Uploading a build does not make it available to testers.",
+        "target": "destination:TestFlight",
+        "at": 1798700400000,
+        "observation": "unverified",
+        "expected": "iOS 150"
+      }
+    ],
+    "requests": [
+      {
+        "file": "/s/export-0.jsonl",
+        "key": "export-0",
+        "surface": "test-kanban-export",
+        "check": "c0",
+        "text": "The file has your highlights",
+        "advice": "Export a book and open the saved Markdown file.",
+        "release": "TestFlight · iOS 150"
+      }
+    ],
+    "follow": "Check whether the requested beta group can download 150."
+  },
+  {
+    "id": "fold",
+    "title": "Fold long replies",
+    "project": "pi-android",
+    "branch": "fold-long-replies",
+    "name": "folded-answers",
+    "stage": "work",
+    "lane": "work",
+    "tests": "unknown",
+    "chatCount": 2,
+    "issueCount": 3,
+    "docCount": 3,
+    "checks": 0,
+    "required": [],
+    "verified": [],
+    "installed": false,
+    "left": [
+      "delivery"
+    ],
+    "chats": [
+      {
+        "file": "/s/fold-0.jsonl",
+        "name": "Keep answers short",
+        "workspaceId": "repo:pi-android",
+        "cwd": "/Users/you/Code/pi-android"
+      },
+      {
+        "file": "/s/fold-1.jsonl",
+        "name": "Preserve scroll position",
+        "workspaceId": "repo:pi-android",
+        "cwd": "/Users/you/Code/pi-android"
+      }
+    ],
+    "issues": [
+      {
+        "id": "pia-fol1",
+        "title": "Add the fold control",
+        "status": "open"
+      },
+      {
+        "id": "pia-fol2",
+        "title": "Keep the reading position",
+        "status": "open"
+      },
+      {
+        "id": "pia-fol3",
+        "title": "Remember expanded replies",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [],
+    "requests": []
+  },
+  {
+    "id": "mic",
+    "title": "Remember the last mic",
+    "project": "VoiceBar",
+    "branch": "remember-mic",
+    "name": "remember-input-device",
+    "stage": "work",
+    "lane": "work",
+    "tests": "failed",
+    "chatCount": 1,
+    "issueCount": 2,
+    "docCount": 3,
+    "checks": 0,
+    "required": [],
+    "verified": [],
+    "installed": false,
+    "left": [
+      "delivery"
+    ],
+    "chats": [
+      {
+        "file": "/s/mic-0.jsonl",
+        "name": "Choose a microphone",
+        "workspaceId": "repo:VoiceBar",
+        "cwd": "/Users/you/Code/VoiceBar"
+      }
+    ],
+    "issues": [
+      {
+        "id": "vb-mic1",
+        "title": "Restore microphone choice",
+        "status": "open"
+      },
+      {
+        "id": "vb-mic2",
+        "title": "Handle a missing device",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [],
+    "requests": []
+  },
+  {
+    "id": "compare",
+    "title": "Compare two flat frames side by side",
+    "project": "flats-evaluator",
+    "branch": "compare-reference-frame-with-recent-capture",
+    "name": "compare-flat-frames",
+    "stage": "work",
+    "lane": "work",
+    "tests": "unknown",
+    "chatCount": 2,
+    "issueCount": 4,
+    "docCount": 3,
+    "checks": 0,
+    "required": [],
+    "verified": [],
+    "installed": false,
+    "left": [
+      "delivery"
+    ],
+    "chats": [
+      {
+        "file": "/s/compare-0.jsonl",
+        "name": "Which flat should I keep?",
+        "workspaceId": "repo:flats-evaluator",
+        "cwd": "/Users/you/Code/flats-evaluator"
+      },
+      {
+        "file": "/s/compare-1.jsonl",
+        "name": "Match image scale",
+        "workspaceId": "repo:flats-evaluator",
+        "cwd": "/Users/you/Code/flats-evaluator"
+      }
+    ],
+    "issues": [
+      {
+        "id": "fe-com1",
+        "title": "Choose a reference",
+        "status": "open"
+      },
+      {
+        "id": "fe-com2",
+        "title": "Lock the stretch",
+        "status": "open"
+      },
+      {
+        "id": "fe-com3",
+        "title": "Link the zoom",
+        "status": "open"
+      },
+      {
+        "id": "fe-com4",
+        "title": "Check on a narrow display",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [],
+    "requests": []
+  },
+  {
+    "id": "quote",
+    "title": "Quote part of a reply",
+    "project": "pi-android",
+    "branch": "reply-quotes",
+    "name": "quote-in-composer",
+    "stage": "work",
+    "lane": "work",
+    "tests": "unknown",
+    "chatCount": 1,
+    "issueCount": 2,
+    "docCount": 3,
+    "checks": 0,
+    "required": [],
+    "verified": [],
+    "installed": false,
+    "left": [
+      "delivery"
+    ],
+    "chats": [
+      {
+        "file": "/s/quote-0.jsonl",
+        "name": "Reply to a selection",
+        "workspaceId": "repo:pi-android",
+        "cwd": "/Users/you/Code/pi-android"
+      }
+    ],
+    "issues": [
+      {
+        "id": "pia-quo1",
+        "title": "Carry over selected text",
+        "status": "open"
+      },
+      {
+        "id": "pia-quo2",
+        "title": "Keep the draft",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [],
+    "requests": []
+  },
+  {
+    "id": "paths",
+    "title": "Show the folder in search",
+    "project": "pi-android",
+    "branch": "folder-paths",
+    "name": "show-search-paths",
+    "stage": "work",
+    "lane": "work",
+    "tests": "unknown",
+    "chatCount": 1,
+    "issueCount": 1,
+    "docCount": 3,
+    "checks": 0,
+    "required": [],
+    "verified": [],
+    "installed": false,
+    "left": [
+      "delivery"
+    ],
+    "chats": [
+      {
+        "file": "/s/paths-0.jsonl",
+        "name": "Search result labels",
+        "workspaceId": "repo:pi-android",
+        "cwd": "/Users/you/Code/pi-android"
+      }
+    ],
+    "issues": [
+      {
+        "id": "pia-pat1",
+        "title": "Add the folder name",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [],
+    "requests": []
+  },
+  {
+    "id": "read",
+    "title": "Save a reading position",
+    "project": "reader",
+    "branch": "book-position",
+    "name": "restore-book-position",
+    "stage": "work",
+    "lane": "work",
+    "tests": "unknown",
+    "chatCount": 1,
+    "issueCount": 2,
+    "docCount": 3,
+    "checks": 0,
+    "required": [],
+    "verified": [],
+    "installed": false,
+    "left": [
+      "delivery"
+    ],
+    "chats": [
+      {
+        "file": "/s/read-0.jsonl",
+        "name": "Read with larger type",
+        "workspaceId": "repo:reader",
+        "cwd": "/Users/you/Code/reader"
+      }
+    ],
+    "issues": [
+      {
+        "id": "rd-rea1",
+        "title": "Keep the visible paragraph",
+        "status": "open"
+      },
+      {
+        "id": "rd-rea2",
+        "title": "Restore after reflow",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [],
+    "requests": []
+  },
+  {
+    "id": "sync",
+    "title": "Sync field notes",
+    "project": "field-notes",
+    "branch": "sync-notes",
+    "name": "sync-field-notes",
+    "stage": "main",
+    "lane": "pending",
+    "tests": "passed",
+    "chatCount": 2,
+    "issueCount": 2,
+    "docCount": 3,
+    "checks": 0,
+    "required": [
+      "destination:Production site",
+      "destination:App Store"
+    ],
+    "verified": [
+      "destination:Production site"
+    ],
+    "installed": false,
+    "left": [
+      "delivery"
+    ],
+    "chats": [
+      {
+        "file": "/s/sync-0.jsonl",
+        "name": "Sync on the web",
+        "workspaceId": "repo:field-notes",
+        "cwd": "/Users/you/Code/field-notes"
+      },
+      {
+        "file": "/s/sync-1.jsonl",
+        "name": "Release to iOS",
+        "workspaceId": "repo:field-notes",
+        "cwd": "/Users/you/Code/field-notes"
+      }
+    ],
+    "issues": [
+      {
+        "id": "fn-syn1",
+        "title": "Deploy the editor",
+        "status": "closed"
+      },
+      {
+        "id": "fn-syn2",
+        "title": "Release to the App Store",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [
+      {
+        "label": "The live editor reports web-53 and passed a sync check.",
+        "target": "destination:Production site",
+        "at": 1798700400000,
+        "observation": "verified",
+        "expected": "web-53"
+      },
+      {
+        "label": "2.4 is in TestFlight only. Customers can still download only 2.3.",
+        "target": "destination:App Store",
+        "at": 1798700400000,
+        "observation": "unverified",
+        "expected": "iOS 2.4"
+      }
+    ],
+    "requests": [
+      {
+        "file": "/s/sync-0.jsonl",
+        "key": "sync-0",
+        "surface": "test-kanban-sync",
+        "check": "c0",
+        "text": "A new note reaches the phone",
+        "advice": "Add a note on the web and check the app.",
+        "release": "Production site · web-53 / App Store · iOS 2.4"
+      }
+    ],
+    "reason": "1 of 2 · App Store pending",
+    "follow": "Wait for 2.4 to reach the App Store. The beta is not the requested release."
+  },
+  {
+    "id": "backup",
+    "title": "Back up observing logs",
+    "project": "photo-tools",
+    "branch": "backup-logs",
+    "name": "schedule-log-backup",
+    "stage": "main",
+    "lane": "pending",
+    "tests": "passed",
+    "chatCount": 1,
+    "issueCount": 2,
+    "docCount": 3,
+    "checks": 0,
+    "required": [
+      "destination:Mac schedule"
+    ],
+    "verified": [],
+    "installed": false,
+    "left": [
+      "delivery"
+    ],
+    "chats": [
+      {
+        "file": "/s/backup-0.jsonl",
+        "name": "Schedule a backup",
+        "workspaceId": "repo:photo-tools",
+        "cwd": "/Users/you/Code/photo-tools"
+      }
+    ],
+    "issues": [
+      {
+        "id": "pt-bac1",
+        "title": "Install the script",
+        "status": "closed"
+      },
+      {
+        "id": "pt-bac2",
+        "title": "Verify the first backup",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [
+      {
+        "label": "The v3 job is scheduled. The result of the first run is not known yet.",
+        "target": "destination:Mac schedule",
+        "at": 1798700400000,
+        "observation": "unverified",
+        "expected": "v3"
+      }
+    ],
+    "requests": [],
+    "reason": "First run unverified",
+    "follow": "Check the run log for a successful backup made by v3.",
+    "noCheck": true
+  },
+  {
+    "id": "map",
+    "title": "Show a dark sky map",
+    "project": "NightLog",
+    "branch": "sky-map",
+    "name": "publish-sky-map",
+    "stage": "main",
+    "lane": "pending",
+    "tests": "passed",
+    "chatCount": 1,
+    "issueCount": 1,
+    "docCount": 3,
+    "checks": 0,
+    "required": [
+      "destination:Production site"
+    ],
+    "verified": [],
+    "installed": false,
+    "left": [
+      "delivery"
+    ],
+    "chats": [
+      {
+        "file": "/s/map-0.jsonl",
+        "name": "Publish the sky map",
+        "workspaceId": "repo:NightLog",
+        "cwd": "/Users/you/Code/NightLog"
+      }
+    ],
+    "issues": [
+      {
+        "id": "nl-map1",
+        "title": "Check the live site",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [
+      {
+        "label": "Staging serves web-43. The production site still serves web-42.",
+        "target": "destination:Production site",
+        "at": 1798700400000,
+        "observation": "unverified",
+        "expected": "web-43"
+      }
+    ],
+    "requests": [],
+    "reason": "Staging only",
+    "follow": "Release web-43 to production and check the public site."
+  },
+  {
+    "id": "model",
+    "title": "Find a model by name",
+    "project": "pi-android",
+    "branch": "model-search",
+    "name": "model-search-to-top",
+    "stage": "main",
+    "lane": "pending",
+    "tests": "passed",
+    "chatCount": 1,
+    "issueCount": 2,
+    "docCount": 3,
+    "checks": 0,
+    "required": [
+      "destination:Fold8"
+    ],
+    "verified": [],
+    "installed": false,
+    "left": [
+      "delivery"
+    ],
+    "ready": "kanban-ready",
+    "chats": [
+      {
+        "file": "/s/model-0.jsonl",
+        "name": "Search the model list",
+        "workspaceId": "repo:pi-android",
+        "cwd": "/Users/you/Code/pi-android"
+      }
+    ],
+    "issues": [
+      {
+        "id": "pia-mod1",
+        "title": "Search by label",
+        "status": "closed"
+      },
+      {
+        "id": "pia-mod2",
+        "title": "Keep the field visible",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [
+      {
+        "label": "The phone still reports 157. Building the new APK alone won’t update it.",
+        "target": "destination:Fold8",
+        "at": 1798700400000,
+        "observation": "unverified",
+        "expected": "Android 158"
+      }
+    ],
+    "requests": [
+      {
+        "file": "/s/model-0.jsonl",
+        "key": "model-0",
+        "surface": "test-kanban-model",
+        "check": "c0",
+        "text": "Search by name",
+        "advice": "Open the picker and type a model name.",
+        "release": "Fold8 · Android 158"
+      }
+    ]
+  },
+  {
+    "id": "restore",
+    "title": "Reconnect to a terminal",
+    "project": "studio-service",
+    "branch": "resume-terminal",
+    "name": "restore-terminal",
+    "stage": "main",
+    "lane": "pending",
+    "tests": "passed",
+    "chatCount": 1,
+    "issueCount": 1,
+    "docCount": 3,
+    "checks": 0,
+    "required": [
+      "destination:Mac service"
+    ],
+    "verified": [],
+    "installed": false,
+    "left": [
+      "delivery"
+    ],
+    "chats": [
+      {
+        "file": "/s/restore-0.jsonl",
+        "name": "Keep terminal state",
+        "workspaceId": "repo:studio-service",
+        "cwd": "/Users/you/Code/studio-service"
+      }
+    ],
+    "issues": [
+      {
+        "id": "svc-res1",
+        "title": "Verify reconnection",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [
+      {
+        "label": "The Mac rolled back to r218 after the new service failed its startup check.",
+        "target": "destination:Mac service",
+        "at": 1798700400000,
+        "observation": "rolled-back",
+        "expected": "r219"
+      }
+    ],
+    "requests": [],
+    "reason": "Rolled back",
+    "follow": "Fix the startup issue and verify the active service again."
+  },
+  {
+    "id": "rename",
+    "title": "Rename image folders",
+    "project": "photo-tools",
+    "branch": "folder-names",
+    "name": "rename-image-folders",
+    "stage": "main",
+    "lane": "pending",
+    "tests": "passed",
+    "chatCount": 1,
+    "issueCount": 1,
+    "docCount": 3,
+    "checks": 0,
+    "required": [],
+    "verified": [],
+    "installed": false,
+    "left": [
+      "delivery"
+    ],
+    "chats": [
+      {
+        "file": "/s/rename-0.jsonl",
+        "name": "Folder naming rules",
+        "workspaceId": "repo:photo-tools",
+        "cwd": "/Users/you/Code/photo-tools"
+      }
+    ],
+    "issues": [
+      {
+        "id": "pt-ren1",
+        "title": "Confirm where this runs",
+        "status": "open"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [],
+    "requests": [],
+    "reason": "Destination unknown",
+    "follow": "The plan doesn’t say whether to hand over the script or run it on the Mac. Confirm that before calling it delivered."
+  },
+  {
+    "id": "clean",
+    "title": "Rotate nightly logs",
+    "project": "photo-tools",
+    "branch": "rotate-logs",
+    "name": "rotate-nightly-logs",
+    "stage": "closed",
+    "lane": "closed",
+    "tests": "passed",
+    "chatCount": 1,
+    "issueCount": 2,
+    "docCount": 3,
+    "checks": 0,
+    "required": [
+      "destination:Mac schedule"
+    ],
+    "verified": [
+      "destination:Mac schedule"
+    ],
+    "installed": true,
+    "left": [],
+    "chats": [
+      {
+        "file": "/s/clean-0.jsonl",
+        "name": "Nightly log rotation",
+        "workspaceId": "repo:photo-tools",
+        "cwd": "/Users/you/Code/photo-tools"
+      }
+    ],
+    "issues": [
+      {
+        "id": "pt-cle1",
+        "title": "Schedule the script",
+        "status": "closed"
+      },
+      {
+        "id": "pt-cle2",
+        "title": "Check the rotation",
+        "status": "closed"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [
+      {
+        "label": "The 02:00 job ran v2 successfully. The seven expected log files remain.",
+        "target": "destination:Mac schedule",
+        "at": 1798700400000,
+        "observation": "verified",
+        "expected": "v2"
+      }
+    ],
+    "requests": [],
+    "noCheck": true
+  },
+  {
+    "id": "audit",
+    "title": "Record service restarts",
+    "project": "studio-service",
+    "branch": "restart-log",
+    "name": "log-service-restarts",
+    "stage": "closed",
+    "lane": "closed",
+    "tests": "passed",
+    "chatCount": 1,
+    "issueCount": 1,
+    "docCount": 3,
+    "checks": 0,
+    "required": [
+      "destination:Mac service"
+    ],
+    "verified": [
+      "destination:Mac service"
+    ],
+    "installed": true,
+    "left": [],
+    "chats": [
+      {
+        "file": "/s/audit-0.jsonl",
+        "name": "Service restart log",
+        "workspaceId": "repo:studio-service",
+        "cwd": "/Users/you/Code/studio-service"
+      }
+    ],
+    "issues": [
+      {
+        "id": "svc-aud1",
+        "title": "Verify one entry",
+        "status": "closed"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [
+      {
+        "label": "The live process reports r218 and wrote its startup record.",
+        "target": "destination:Mac service",
+        "at": 1798700400000,
+        "observation": "verified",
+        "expected": "r218"
+      }
+    ],
+    "requests": [],
+    "noCheck": true
+  },
+  {
+    "id": "draft",
+    "title": "Keep a draft when switching chats",
+    "project": "pi-android",
+    "branch": "keep-draft",
+    "name": "save-chat-drafts",
+    "stage": "closed",
+    "lane": "closed",
+    "tests": "passed",
+    "chatCount": 1,
+    "issueCount": 2,
+    "docCount": 3,
+    "checks": 0,
+    "required": [
+      "destination:Fold8"
+    ],
+    "verified": [
+      "destination:Fold8"
+    ],
+    "installed": true,
+    "left": [],
+    "chats": [
+      {
+        "file": "/s/draft-0.jsonl",
+        "name": "One draft per chat",
+        "workspaceId": "repo:pi-android",
+        "cwd": "/Users/you/Code/pi-android"
+      }
+    ],
+    "issues": [
+      {
+        "id": "pia-dra1",
+        "title": "Keep each draft separate",
+        "status": "closed"
+      },
+      {
+        "id": "pia-dra2",
+        "title": "Restore the cursor",
+        "status": "closed"
+      }
+    ],
+    "docs": [
+      "proposal.md",
+      "design.md",
+      "tasks.md"
+    ],
+    "events": [
+      {
+        "label": "The installed release includes the draft fix.",
+        "target": "destination:Fold8",
+        "at": 1798700400000,
+        "observation": "verified",
+        "expected": "Android 157"
+      }
+    ],
+    "requests": []
+  }
+]

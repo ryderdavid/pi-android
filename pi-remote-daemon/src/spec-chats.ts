@@ -17,7 +17,7 @@ type Work={changes:string[],issues:string[],
   /** Issues it claimed. [unnamed]: it claimed some through a variable, so only the output names them. */
   claimed?:string[],unnamed?:boolean}
 export type Checklist={title:string,status:string,surface?:string,projects:{dir:string,change?:string}[],items:{id:string,label:string,try?:string,issues:string[],state:string}[]}
-type Known={leaf?:string,parents?:Map<string,string|null>,checks?:Map<string,Checklist>,/** Answers by the entry they are in: the surface they are for. */ answers?:Map<string,string>,offset:number,cwd:string|null,startedAt:number,held:Map<string,number>,name:string|null,firstMessage:string|null,
+type Known={landed?:Map<string,string>,leaf?:string,parents?:Map<string,string|null>,checks?:Map<string,Checklist>,/** Answers by the entry they are in: the surface they are for. */ answers?:Map<string,string>,offset:number,cwd:string|null,startedAt:number,held:Map<string,number>,name:string|null,firstMessage:string|null,
   changes:Map<string,number>,/** How often it worked on each change. */ times:Map<string,number>,claims:Map<string,{ids:string[],at:number}>,pending:Map<string,Work&{at:number}>}
 
 const PER_CHANGE=8
@@ -83,7 +83,7 @@ function take(k:Known,text:string){
     }
   }
   // Most lines are text and output. Only the few that can matter are parsed.
-  const result=k.pending.size>0&&text.includes('"toolResult"')
+  const result=(k.pending.size>0||text.includes('"land"'))&&text.includes('"toolResult"')
   const call=text.includes('"toolCall"')&&(text.includes('openspec/changes/')||/\bbd\s/.test(text))
   const user=k.firstMessage===null&&text.includes('"role":"user"')
   if(!result&&!call&&!user&&!text.includes('"session_info"'))return
@@ -94,6 +94,11 @@ function take(k:Known,text:string){
   if(m.role==='user'){
     if(k.firstMessage===null)k.firstMessage=line(typeof m.content==='string'?m.content:(m.content??[]).find((c:any)=>c?.type==='text')?.text)
   }else if(m.role==='toolResult'){
+    // Only a successful land result with actual checks, never prose, status or a no-op.
+    const d=m.details
+    if(m.toolName==='land'&&!m.isError&&d?.commits>0&&Array.isArray(d.checks)&&d.checks.length&&
+      typeof d.commit==='string'&&/^[a-f0-9]{40,64}$/.test(d.commit)&&typeof d.branch==='string')
+      (k.landed??=new Map()).set(d.commit,d.branch)
     const work=k.pending.get(m.toolCallId)
     if(!work)return
     k.pending.delete(m.toolCallId)
@@ -234,7 +239,7 @@ export function changeConversations(roots:string[],folders:Map<string,string>){
       }
     }
     const chat:SpecChat={file,activeAt,workedAt:activeAt,name:k.name,firstMessage:k.firstMessage,cwd:k.cwd!,workspaceId:folders.get(k.cwd!)!}
-    return {chat,check,answered:!!check&&answered!==undefined&&answered===check.surface,started:k.startedAt,work:(changes:PlanChange[])=>workedOn(k,ownerIn(changes))}
+    return {chat,landed:k.landed,check,answered:!!check&&answered!==undefined&&answered===check.surface,started:k.startedAt,work:(changes:PlanChange[])=>workedOn(k,ownerIn(changes))}
   }))
 }
 

@@ -27,6 +27,24 @@ export async function startedWith(files:string[],now=new Date()):Promise<string>
   return [now.toDateString(),...marks].join('|')
 }
 
+/** Whether an answer has a page that Research wrote (openspec research-pages). */
+export const PAGE=/^ {0,3}(`{3,})page[^\n]*\n[\s\S]*?^ {0,3}\1\s*$/gm
+export const hasPage=(text:string)=>{ PAGE.lastIndex=0; return PAGE.test(text) }
+type Said={role?:string,content?:unknown}
+const saidIn=(m:Said)=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content:[]).filter((c:any)=>c?.type==='text').map((c:any)=>c.text).join('\n')
+/**
+ * The last answer. One with a painted plate comes in two parts: the short answer is said before the plate is there
+ * (openspec research-pages D6), and the last message begins with the page.
+ */
+export function answerOf(messages:Said[]):{text:string,at:number}|null{
+  const at=messages.findLastIndex(m=>m.role==='assistant'&&saidIn(m).trim())
+  if(at<0)return null
+  const last=saidIn(messages[at]).trim()
+  if(!/^ {0,3}`{3,}page/.test(last))return {text:last,at}
+  const asked=messages.slice(0,at).findLastIndex(m=>m.role==='user'), before=messages.slice(asked+1,at).findLast(m=>m.role==='assistant'&&saidIn(m).trim())
+  return {text:before?saidIn(before).trim()+'\n\n'+last:last,at}
+}
+
 /** The answer of a chat in one line: the first sentence of its last reply, or two when the first says little (D8). */
 export function conclusion(reply:string):string{
   const text=reply.replace(/^(`{3,})[\s\S]*?^\1\s*$/gm,'\n').replace(/<!--[\s\S]*?-->/g,'').replace(/\[\d+\](?!\()/g,'')

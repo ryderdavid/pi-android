@@ -145,6 +145,34 @@ class ResearchLiveTest {
         }
     }
 
+    /** openspec research-pages: the short answer that the Mac puts in, the page, its picture from the Mac, and the same when the chat is opened again. */
+    @Test fun pageFromTheMac() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("ideaLab") == "yes")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { coding = ViewModelProvider(it)[PiSessionViewModel::class.java] }
+            until("coding is attached", 60) { coding.state.value.engineLive() }; until("the Mac has Research") { there("tab:research") }
+            tap("tab:research"); scenario.onActivity { a -> research = ViewModelProvider(a)["research", PiSessionViewModel::class.java] }
+            until("research is attached", 60) { research.state.value.engineLive() && ResearchStore.services.size == 3 }
+            fun texts() = research.state.value.transcript.filterIsInstance<AssistantText>().map { it.text }
+            fun shown() {
+                until("the page runs", 30) { research.a2ui.spaceApps.all.values.any { it.ready && it.web?.isAttachedToWindow == true } }
+                val web = research.a2ui.spaceApps.all.values.first { it.ready }.web!!; var wide = "0"
+                until("its picture came from the Mac", 20) { rule.runOnUiThread { web.evaluateJavascript("document.querySelector('img').naturalWidth") { wide = it } }; wide.toIntOrNull()?.let { it > 100 } == true }
+            }
+            ask("How do geckos walk up glass?"); shown(); shot("page-live")
+            assertEquals("the short answer, then the page: " + texts().map { it.take(60) }, listOf(true, false), texts().map { it.startsWith("Geckos walk up glass on toe pads covered in millions") && "```page" !in it })
+            assertTrue(texts()[1].trimStart().startsWith("```page"))
+            val chat = research.state.value.meta.sessionId
+            tap("tab:research"); until("the list") { !there("chat-title") }
+            rule.runOnUiThread { research.a2ui.spaceApps.all.clear(); app.pi.ui.a2ui.A2uiSpacePictures.clear() }
+            ask("Sync or backup?"); assertNotEquals(chat, research.state.value.meta.sessionId)
+            tap("tab:research"); until("the list again") { !there("chat-title") }
+            until("the first question stands in it") { rule.onAllNodes(androidx.compose.ui.test.hasText("geckos", substring = true, ignoreCase = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }; shot("page-list")
+            rule.onAllNodes(androidx.compose.ui.test.hasText("geckos", substring = true, ignoreCase = true)).onFirst().performClick()
+            until("the old chat") { research.state.value.meta.sessionId == chat && texts().size == 2 }; shown(); shot("page-again")
+        }
+    }
+
     /** The numbers in an answer lead to its sources. */
     private fun tapSource(): Boolean {
         val cited = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("has a source number") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.getLinkAnnotations(0, t.length).any { (it.item as? androidx.compose.ui.text.LinkAnnotation.Clickable)?.tag == "cite:2" } } == true }, useUnmergedTree = true)

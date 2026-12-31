@@ -122,4 +122,19 @@ class ResearchLogicTest {
         assertEquals(listOf("claude deep"), who("chatgpt", "deep"))
         assertEquals("nothing chosen: the ordinary one", 2, who(null, null).size)
     }
+
+    @Test fun `the picture that an answer waits for`() {
+        val read = tool("fetch_content", """{"url":"https://a.example/x"}"""); val order = tool("paint", """{"name":"trout"}""", details = """{"plate":"trout","step":"painting","shape":"3:4"}""")
+        assertNull("ordered is not waited for", researchPlate(listOf(order, read)))
+        val begun = tool("plate", """{"name":"trout"}""", ToolStatus.Pending)
+        researchPlate(listOf(order, begun))!!.let { assertTrue(it.waits); assertFalse("he sees what was read", it.alone); assertEquals("painting", it.step) }
+        researchPlate(listOf(begun.copy(liveDetails = json("""{"step":"again","shape":"3:4"}"""))))!!.let { assertEquals("again", it.step); assertEquals(.75f, it.shape, .001f); assertTrue(it.alone) }
+        val early = tool("plate", """{"name":"trout"}""", details = """{"step":"checking","shape":"4:3"}""")
+        assertFalse("sent back for the short answer: nothing is waited for", researchPlate(listOf(order, early))!!.waits)
+        val ready = tool("plate", """{"name":"trout"}""", details = """{"step":"ready","shape":"4:3","picture":{"file":"trout-0a1b2c3d.jpg","width":1200,"height":675}}""")
+        researchPlate(listOf(early, ready))!!.let { assertEquals("trout-0a1b2c3d.jpg", it.file); assertEquals("as it was painted, not as ordered", 1200f / 675f, it.shape, .001f) }
+        assertTrue(researchPlate(listOf(tool("plate", "{}", details = """{"step":"none","reason":"refused"}""")))!!.refused)
+        assertFalse(researchPlate(listOf(tool("plate", "{}", details = """{"step":"none","reason":"limit"}""")))!!.refused)
+        assertNull("a tool that failed", researchPlate(listOf(tool("plate", "{}", ToolStatus.Error))))
+    }
 }

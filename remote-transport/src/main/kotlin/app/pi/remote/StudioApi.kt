@@ -233,12 +233,16 @@ class StudioApi internal constructor(
     fun specChats(workspace: String): JsonObject = execute(request("api","v1","workspaces",workspace,"spec-chats"))
     /** `{chats}`: the change and bead each chat is on, by conversation file. 404 from a daemon without the route. */
     fun changes(scope: String, project: String, query: String, offset: Int): JsonObject =
-        execute(request("api","v1","changes",query=mapOf("scope" to scope,"project" to project,"q" to query.take(200),"offset" to offset.toString())))
+        execute(request("api","v1","changes",query=mapOf("board" to "1","scope" to scope,"project" to project,"q" to query.take(200),"offset" to offset.toString())))
     fun change(id: String, offset: Int = 0): JsonObject =
         execute(request("api","v1","changes",id,query=mapOf("offset" to offset.toString())))
     /** The owner's answer to a checklist of a change (openspec answer-checks-in-changes). 409: it is not open like that any more. 404: an older Mac. */
     fun answerChange(id: String, answer: JsonObject) {
         execute(request("api","v1","changes",id,"answer").post(answer.toString().toRequestBody("application/json".toMediaType())),
+            http.newBuilder().readTimeout(75, TimeUnit.SECONDS).build())
+    }
+    fun requestChecklist(id: String) {
+        execute(request("api","v1","changes",id,"checklist").post("{}".toRequestBody("application/json".toMediaType())),
             http.newBuilder().readTimeout(75, TimeUnit.SECONDS).build())
     }
     fun changeDocument(id: String, doc: String): JsonObject =

@@ -16,18 +16,37 @@ class ChangeRulesTest {
         assertTrue(ChangeRules.fresh(setOf("new"), page.requests))
     }
 
-    @Test fun searchRevealsQuietWorkAndQueuedIsNotSigned() {
-        val row = Change("abc", "demo", "Demo", "test", "main", folded = "quiet")
-        assertEquals("quiet", ChangeRules.group(row, Filter()))
-        assertEquals("main", ChangeRules.group(row, Filter(query = "demo")))
-        assertEquals("main", ChangeRules.group(row, Filter(scope = "needs")))
-        assertEquals("queue", ChangeRules.group(row.copy(queue = "building"), Filter()))
-        assertFalse(row.built)
-        assertFalse(row.installed)
+    @Test fun onlyVerifiedMatchingDeliveryOffersInlineApproval() {
+        val c = Change("x", "task", "Task", "reader", "installed", lane = "delivered", tests = "passed",
+            required = listOf("destination:Web", "daemon"), verified = listOf("destination:Web", "daemon"),
+            installed = true, left = listOf("check"), checks = 2)
+        assertTrue(c.needsReview)
+        assertTrue(c.copy(checks = 0, canRequest = true).needsReview)
+        assertFalse(c.copy(checks = 0).needsReview)
+        assertFalse(c.copy(verified = listOf("daemon")).needsReview)
+        assertFalse(c.copy(tests = "unknown").needsReview)
+        assertFalse(c.copy(lane = "pending").needsReview)
+        assertFalse(c.copy(fixing = true).needsReview)
+        assertFalse(c.copy(left = listOf("unknown", "check")).needsReview)
+        assertFalse(c.copy(lane = "closed").needsReview)
+    }
+
+    @Test fun filtersCanRevealWithoutLosingFoldsAndTheLastColumnStaysOpen() {
+        val state = ChangesState("demo")
+        assertEquals(setOf("closed"), state.folded)
+        assertEquals(emptySet<String>(), ChangeRules.folded(listOf("closed"), state.folded))
+        state.toggle("pending", ChangeRules.lanes)
+        state.toggle("work", ChangeRules.lanes)
+        state.toggle("delivered", ChangeRules.lanes)
+        assertEquals(listOf("delivered"), ChangeRules.lanes - state.folded)
+        state.toggle("work", ChangeRules.lanes)
+        assertEquals(setOf("pending", "closed"), state.folded)
+        state.choose(Filter("closed"))
+        assertEquals(setOf("pending", "closed"), state.folded)
     }
 
     @Test fun returnRestoresSelectionAndPagingAndBackClosesDocumentFirst() {
-        val source = ChangeReturn("demo", Filter("closed", "pi", "plans"), "one", 6, 24, setOf("main"), 2)
+        val source = ChangeReturn("demo", Filter("closed", "pi", "plans"), "one", ChangeRules.lanes.associateWith { Position(6, 24) }, setOf("one"), 2, setOf("closed"), "pending", "sessions", true)
         val state = ChangesState("demo", source)
         assertEquals(source, state.save())
         state.document = "tasks.md"

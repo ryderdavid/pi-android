@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.pi.remote.StudioApi
+import app.pi.studio.attention.AttentionKind
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -13,10 +14,7 @@ internal object StudioCoding {
     /** Those that wait for the owner first. Empty with a Mac from before this. */
     var rows by mutableStateOf<List<CodingRow>>(emptyList())
         private set
-    /** The owner unfolded the card while nothing waited. */
-    var unfolded by mutableStateOf(false)
-    /** The owner unfolded its line of finished ones. */
-    var doneShown by mutableStateOf(false)
+    val byChat by androidx.compose.runtime.derivedStateOf { rows.filter { it.chat.isNotBlank() }.associateBy { it.chat } }
     private var host: String? = null
 
     fun connect(next: StudioApi?) {
@@ -30,12 +28,10 @@ internal object StudioCoding {
     fun parse(list: JsonObject): List<CodingRow> = (list["coding"] as? JsonArray).orEmpty()
         .mapNotNull { runCatching { AgentJson.decodeFromJsonElement<CodingRow>(it) }.getOrNull() }.filter { it.id.isNotEmpty() }
 
-    /** The chats whose row on the card is in sight, so that the list need not name them again. */
-    fun inSight(rows: List<CodingRow>, unfolded: Boolean, doneShown: Boolean): Set<String> {
-        val open = unfolded || rows.any { it.waits }
-        return rows.filter { it.waits || open && (it.status != "done" || doneShown) }.mapTo(HashSet()) { it.chat }
+    fun inline(attention: AttentionKind?, coding: CodingRow?): AttentionKind? = when {
+        attention?.needsOwner == true -> attention
+        coding?.waits == true -> AttentionKind.Answer
+        coding?.status == "failed" -> AttentionKind.Failed
+        else -> attention
     }
-
-    /** [project]: the folder of a project, or null for all. */
-    fun of(rows: List<CodingRow>, project: String?): List<CodingRow> = if (project == null) rows else rows.filter { it.project == project.trimEnd('/').substringAfterLast('/') }
 }

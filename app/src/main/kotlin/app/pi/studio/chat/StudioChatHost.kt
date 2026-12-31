@@ -331,9 +331,10 @@ private fun rememberSpaceTalk(session: PiSessionViewModel, host: StudioGenUiHost
             ui.streaming to said?.let { app.pi.ui.a2ui.SpaceSaid(it.key, it.text) }
         }.distinctUntilChanged().flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(initialValue = null)
-    return remember(session, host) {
+    val chrome = app.pi.ui.screens.LocalChatChrome.current
+    return remember(session, host, chrome) {
         object : app.pi.ui.a2ui.A2uiSpaceTalk {
-            override val name = "Pi"
+            override val name get() = chrome?.voice?.invoke() ?: "Pi"
             override val ready get() = host.canReply && state.value != null
             override val busy get() = state.value?.first == true
             override val last get() = state.value?.second

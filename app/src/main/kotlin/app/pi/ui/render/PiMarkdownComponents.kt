@@ -2269,6 +2269,11 @@ private fun PiCodeSurface(
         app.pi.ui.a2ui.A2uiFence(body = code, closed = settled)
         return
     }
+    // A page that Research wrote for this answer (openspec research-pages D1).
+    if (normalized?.lowercase() == app.pi.ui.a2ui.A2uiPage.FENCE && app.pi.ui.screens.LocalChatChrome.current != null) {
+        app.pi.ui.a2ui.PageFence(body = code, closed = settled)
+        return
+    }
     val mermaidMode = rememberPiMermaidMode()
     if (normalized?.lowercase() == MERMAID_LANGUAGE && mermaidMode != PiMermaidMode.Off) {
         val mermaidSettled = if (mermaidMode == PiMermaidMode.Final) !LocalPiMarkdownStreaming.current else settled

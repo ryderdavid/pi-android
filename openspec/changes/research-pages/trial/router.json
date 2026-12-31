@@ -1,0 +1,7 @@
+{"instructions":"A research assistant answers this question on a phone. Which kind of picture, if any, would let the person SEE the answer? Judge what the answer is about, not how the question is worded. Choose words whenever a picture would only decorate.",
+"criteria":{
+"words":"No picture. A plain fact, a definition, advice, wording, etiquette, law, opinion, feelings, a short list, a rule or steps that are clear in words.",
+"values":"The answer is made of numbers, dates, times or categories to compare: a chart, a calendar, a timeline, a table or a small calculator with sliders shows it.",
+"drawn":"The answer is about something with clear geometry that can be drawn exactly with lines and shapes and made to move: machines, devices, tools, buildings, vehicles, instruments, physics, chemistry with molecules or crystals, light, sound, forces, orbits, weather processes, sports pitches, maps of a layout, software screens, how a process or system flows.",
+"painted":"The answer needs a living or organic form whose shape matters and which nobody can build from simple shapes: the inside of a human or animal body, organs, tissue, a posture or movement of a body, how a plant, animal or fungus is built inside or works, a cut through living things.",
+"photo":"The person wants to know what a real existing thing looks like or how to recognise it or tell it from another: a species, a symptom on the skin, a place, a building, an artwork or its technique, a style, a dish, a garment, a product, a material or stain."}}

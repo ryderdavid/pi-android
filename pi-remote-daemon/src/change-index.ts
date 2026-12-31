@@ -17,7 +17,7 @@ const slug=/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/
 export const key=(...parts:string[])=>createHash('sha256').update(parts.join('\0')).digest('hex').slice(0,24)
 export type Repo={name:string,path:string,folders:Map<string,string>}
 export type Change={id:string,project:string,name:string,title:string,dir?:string,archive?:string,plan:PlanChange,issues:Raw[],boardUnknown:boolean,
-  left:number,at:number,planned?:number,landed?:number,commit?:string,branch?:string,files?:number,ahead?:number,archived?:number,
+  integration?:string[],left:number,at:number,planned?:number,landed?:number,commit?:string,branch?:string,files?:number,ahead?:number,archived?:number,
   targets:Set<string>,events:Receipt[],docs:string[],partial?:boolean}
 export function blank(project:string,name:string,title:string):Change{
   return {id:key(project,name),project,name,title,plan:linkChange(name,'',[]),issues:[],boardUnknown:false,left:0,at:0,targets:new Set(),events:[],docs:[]}
@@ -95,11 +95,18 @@ function related(rows:Change[],paths:string[],subject:string){
 }
 async function commits(repo:Repo,main:string,rows:Change[],events:Receipt[]){
   // Walk once, not once per change. Never infer release inclusion from dates or build numbers.
-  const log=await git(repo.path,'log','-3000','--no-merges','--format=%x01%H%x02%ct%x02%s','--name-only',main,'--')
+  const log=await git(repo.path,'log','-3000','--topo-order','--format=%x01%H%x02%ct%x02%P%x02%s','--name-only',main,'--')
+  // land merges current main into the checked branch. Only its first parent
+  // is that branch; do not attribute the result to unrelated work on main.
+  const integrated=new Map<string,string[]>()
   const latest=new Map<string,Map<string,string>>(), packages=new Map<string,Set<string>>(), touched=new Set<string>()
   const generation=new Map(rows.filter(c=>!c.archive).map(c=>[c.name,c]))
   for(const block of log.split('\x01').slice(1)){
-    const [head,...rest]=block.split('\n'), [sha,time,subject]=head.split('\x02'), paths=rest.filter(Boolean), at=Number(time)*1000
+    const [head,...rest]=block.split('\n'), [sha,time,parents,subject]=head.split('\x02'), paths=rest.filter(Boolean), at=Number(time)*1000
+    if(parents.includes(' ')){
+      if(/^Take in the latest (main|master)$/.test(subject))integrated.set(parents.split(' ')[0],[sha,...integrated.get(sha)??[]])
+      continue
+    }
     for(const c of rows)if(c.archive&&paths.includes('openspec/changes/archive/'+c.archive+'/proposal.md')){
       if(main.startsWith('refs/remotes/'))c.archived=at
       generation.set(c.name,c)
@@ -110,7 +117,7 @@ async function commits(repo:Repo,main:string,rows:Change[],events:Receipt[]){
       if(paths.includes('openspec/changes/'+c.name+'/proposal.md'))c.planned=at
       const code=paths.filter(p=>!ASIDE.test(p))
       if(!code.length||/^Build \d+\b/.test(subject))continue
-      if(!c.commit){c.commit=sha;c.landed=at}
+      if(!c.commit){c.commit=sha;c.landed=at;c.integration=integrated.get(sha)}
       if(repo.name==='pi-android'){
         // Newest first. A daemon-only follow-up does not change the APK (and vice versa).
         const heads=latest.get(c.id)??new Map<string,string>()
@@ -147,7 +154,9 @@ async function commits(repo:Repo,main:string,rows:Change[],events:Receipt[]){
         const names=packages.get(c.id)
         if(!names?.size||![...names].every(n=>n&&event.activePackages!.includes(n)))continue
       }
-      if((event.target==='direct'||event.target==='none')&&event.changes&&!explicit)continue
+      if((event.target==='direct'||event.target==='none'||event.target==='tests'||event.target.startsWith('destination:'))&&event.changes&&!explicit)continue
+      if(event.target.startsWith('destination:')&&!explicit)continue
+      if(event.target==='tests'&&event.commit!==c.commit&&!c.integration?.includes(event.commit))continue
       const heads=latest.get(c.id),target=event.target==='build'?'phone':event.target
       if(heads?.size&&(target==='phone'||target==='daemon')&&!heads.has(target)&&!explicit)continue
       const commit=heads?.get(target)??c.commit

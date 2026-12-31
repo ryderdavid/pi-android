@@ -206,7 +206,7 @@ internal class CalmPace(text: String = "", shown: Int = 0) {
         private const val MAX_STEP_MS = 50.0
         private const val AWAY_MS = 1000.0
         private const val REST = 2500
-        private val CARDS = setOf("pi-ui", "a2ui", "mermaid")
+        private val CARDS = setOf("pi-ui", "a2ui", "mermaid", "page")
         private val WIDE = 0x2E80..0x9FFF
         private val JOINS = setOf(0x200D, 0xFE0F, 0x20E3)
     }

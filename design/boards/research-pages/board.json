@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "title": "Research pages: how they appear, and full screen",
+  "brief": "For the owner, on his foldable. Two parts of the new Research pages that he has not seen: the answer comes first and the picture follows when it is ready, and a page opens on the whole screen. Everything around it is the app as it is: Research screen, waiting card, card header icons, and the signed-off full screen of the small apps (space-screen-glass). The page itself is one that Research made by itself.",
+  "fidelity": "recreation",
+  "basis": [
+    "design/boards/research-tab/a/theme.css",
+    "design/boards/space-screen-glass/a/theme.css",
+    "app/src/main/kotlin/app/pi/ui/genui/GenUiFence.kt",
+    "app/src/main/kotlin/app/pi/ui/a2ui/A2uiSpace.kt",
+    "app/src/main/kotlin/app/pi/ui/a2ui/A2uiSpaceScreen.kt"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Answer first",
+      "idea": "You read at once, the picture grows in under the words, and one tap gives it the whole screen"
+    }
+  ],
+  "screens": [
+    {
+      "id": "ask",
+      "title": "1. Press send (runs 5 times faster than real)",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "painting",
+      "title": "2. You read, it paints",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "plate",
+      "title": "3. The picture is there, the labels follow",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "done",
+      "title": "4. Finished (tap the arrows for full screen)",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "full",
+      "title": "5. Full screen (scroll, tap, write)",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "full-wide",
+      "title": "6. Full screen, unfolded",
+      "device": {
+        "width": 870,
+        "height": 657
+      }
+    },
+    {
+      "id": "none",
+      "title": "7. No picture was good enough",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "dark",
+      "title": "8. In the dark theme",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    }
+  ],
+  "tweaks": []
+}

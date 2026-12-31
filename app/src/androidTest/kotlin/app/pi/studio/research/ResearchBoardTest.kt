@@ -11,7 +11,10 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.pi.goldens.ResearchPractice
@@ -90,7 +93,7 @@ class ResearchBoardTest {
         rule.runOnUiThread { applyPiSystemBars(rule.activity.window, dark = dark) }
         rule.setContent { OwnersTheme(dark) { AppTabFrame(AppTab.Research, {}) { ResearchPage(vm, WindowInsets.statusBars.asPaddingValues(), false) } } }; rule.waitForIdle()
     }
-    private val names = mapOf("slim-row" to (1..11).map { "row-$it" }) + listOf("research-field" to "text", "research-box" to "message-box", "research-attach" to "attach", "research-level" to "level", "research-send" to "send", "chat-title" to "title", "chat-more" to "menu",
+    private val names = mapOf("slim-row" to (1..11).map { "row-$it" }) + listOf("space-page" to "page", "research-field" to "text", "research-box" to "message-box", "research-attach" to "attach", "research-level" to "level", "research-send" to "send", "chat-title" to "title", "chat-more" to "menu",
         "pi-tab-bar" to "tabs", "pi-tab-rail" to "tabs", "pane-handle" to "handle", "research-list-button" to "toggle-list", "research-deeper" to "deeper", "research-second" to "second", "research-copy" to "copy", "research-limit" to "at-limit", "research-limit-ask-chatgpt" to "ask-chatgpt",
         "research-limit-ask-gemini" to "ask-gemini", "research-limit-again" to "try-again", "research-older" to "older", "research-reading" to "looked", "research-reads" to "read", "research-after" to "after", "research-other-models" to "other-models", "research-search-open" to "search", "research-levels" to "think-menu").associate { (a, b) -> a to listOf(b) } +
         listOf("agents", "artifacts", "research", "feed", "coding").associate { "tab:$it" to listOf("tab-$it") }
@@ -134,4 +137,38 @@ class ResearchBoardTest {
     @Test fun before870() { home(); show(); keep("before") }
     @Test fun read360() { put(3, false, listOf(short) + read + answer); show(); keep("read") }
     @Test fun upright657() { put(3, false, listOf(short) + read + answer); show(); keep("upright") }
+
+    // The board research-pages: a page in the answer, with the board's own page and pictures.
+    private val seal = listOf(UserMessage("s0", now, "How do seals hold their breath underwater for so long?")) + (1..5).map { page(it, "seals$it.example") }
+    private val sealShort = AssistantText("s1", now, "Seals don’t rely on a lungful of air: they store oxygen in their blood and muscles, then spend it very slowly.")
+    private fun asset(name: String) = on.context.assets.open("page/$name").use { it.readBytes() }
+    private fun plate(done: Boolean, step: String, more: String = "") = Json.parseToJsonElement("""{"plate":"seal","step":"$step","shape":"4:3"$more}""").let { said ->
+        ToolCall("s2", now, "s2", "plate", null, if (done) ToolStatus.Success else ToolStatus.Pending, details = said.takeIf { done }, liveDetails = said.takeIf { !done }) }
+    private val sealReady = plate(true, "ready", ""","picture":{"file":"seal-diving.jpg","width":1200,"height":675}""")
+    private val sealRest = """
+        |<!--more-->
+        |
+        |**The blood.** Seals have a very large blood volume, about a fifth of body weight at the highest estimate for Weddell seals[5]. A human has roughly 7% (from memory). Much of the red cell supply waits in the spleen. In a study of five Weddell seals, the spleen shrank to about 71% of its resting length and thickness around dives, and the share of red cells in the blood rose from 44% to 55%[4]. The 44% was measured under anaesthesia, so it is not a perfect resting value.
+        |
+        |**Past 20 minutes.** Some tissues switch to working without oxygen and build up lactic acid, which the seal has to clear afterwards. Most natural dives stay short enough to avoid this[3].
+        |
+        |**Saving effort.** Seals also glide much of the way down instead of swimming, as their lungs collapse and they become less buoyant. This is from memory.
+        |
+        |**About the picture.** It is a painted, simplified cutaway: the spine is barely shown and the liver is too small. The lung and spleen changes show the direction of the effect, not exact sizes.
+        """.trimMargin()
+    private fun sealPage() = AssistantText("s3", now, "```page\n" + asset("seal.html").decodeToString() + "\n```\n" + sealRest)
+    private fun pages(working: Boolean, vararg more: TranscriptItem, dark: Boolean = false) {
+        for (f in listOf("seal-diving.jpg", "seal-diving-deep-dive.jpg")) app.pi.ui.a2ui.A2uiSpacePictures.put(f, asset(f))
+        rule.runOnUiThread { ResearchStore.services.first { it.id == "claude" }.let { c -> ResearchStore.choose(c, c.levels.first { it.id == "standard" }) } }
+        put(3, working, seal + sealShort + more); titled(); show(dark); Thread.sleep(2500); rule.waitForIdle()
+    }
+    private fun titled() = rule.runOnUiThread { vm._state.value = vm._state.value.let { it.copy(meta = it.meta.copy(sessionName = "Seals\u2019 breath-holding")) } }
+    /** Where the answer ends, as he finds it, and where it begins, as the board shows it. */
+    private fun both(name: String) { keep("$name-end"); val list = rule.onAllNodes(hasScrollToIndexAction()).onLast(); repeat(4) { list.performTouchInput { swipe(Offset(width * .5f, height * .35f), Offset(width * .5f, height * .7f), 250) }; rule.waitForIdle() }; Thread.sleep(1500); keep(name) }
+    @Test fun pagePainting444() { pages(true, plate(false, "checking")); both("page-painting") }
+    @Test fun pagePlate444() { pages(true, sealReady); both("page-plate") }
+    @Test fun pageDone444() { pages(false, sealReady, sealPage()); both("page-done") }
+    @Test fun pageDark444() { pages(false, sealReady, sealPage(), dark = true); both("page-dark") }
+    @Test fun pageNone444() { pages(false, plate(true, "none", ""","reason":"refused"""")); rule.runOnUiThread { ResearchPractice.put(vm, 3, false, seal + sealShort + plate(true, "none", ""","reason":"refused"""") + AssistantText("s3", now, sealRest)) }; titled(); both("page-none") }
+    @Test fun pageFull() { pages(false, sealReady, sealPage()); rule.onNodeWithTag("page-expand", useUnmergedTree = true).performClick(); Thread.sleep(2500); keep("page-full") }
 }

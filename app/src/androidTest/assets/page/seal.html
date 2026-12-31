@@ -1,0 +1,41 @@
+<style>
+.plate{position:relative}.plate img{display:block;width:100%}.plate img.d{position:absolute;left:0;top:0;transition:opacity .9s}
+.plate svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tag{position:absolute;transform:translate(-50%,-50%);padding:2px 8px;border:0;border-radius:12px;background:var(--raised);color:var(--text);font:600 12px inherit;font-family:inherit;white-space:nowrap;min-height:0}
+.tag::after{content:"";position:absolute;inset:-11px -4px}
+.tag[aria-pressed=true]{background:var(--accent);color:var(--on)}
+.row{display:grid;grid-template-columns:52px 1fr 30px;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+.bar{display:flex;height:22px}.bar i{display:block;height:100%}
+.key{display:flex;gap:14px;font-size:12px}.key b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+</style>
+<div class="art"><div class="plate" style="background:#f3ecd9">
+<img src="pictures/seal-diving.jpg" alt="Seal cut open lengthwise"><img class="d" id="deep" src="pictures/seal-diving-deep-dive.jpg" alt="The same seal in a dive, lungs flat and spleen small">
+<svg viewBox="0 0 100 100" preserveAspectRatio="none" stroke="#3a3128" stroke-width="1" fill="none"><path vector-effect="non-scaling-stroke" d="M13 13L19.3 38M36 13L39 47M70 13L60 38M34 87L40 57.5M63 87L52.5 51.5"/></svg>
+<button class="tag" data-k="brain" style="left:12%;top:12%">Brain</button>
+<button class="tag" data-k="lungs" style="left:36%;top:12%">Lungs</button>
+<button class="tag" data-k="muscle" style="left:74%;top:12%">Dark muscle</button>
+<button class="tag" data-k="heart" style="left:32%;top:88%">Heart</button>
+<button class="tag" data-k="spleen" style="left:65%;top:88%">Spleen</button>
+</div></div>
+<div class="body">
+<div class="seg"><button id="s0" aria-pressed="false">At the surface</button><button id="s1" aria-pressed="true">Diving</button></div>
+<div><h3 id="head"></h3><p class="soft" id="why"></p></div>
+<div><h3>Oxygen carried per kg of body</h3>
+<div class="key"><span><b style="background:var(--sky)"></b>lungs</span><span><b style="background:var(--red)"></b>blood</span><span><b style="background:var(--amber)"></b>muscle</span></div>
+<div id="bars"></div><p class="soft">mL of oxygen per kg. Estimates, for a human and a Weddell seal.</p></div>
+</div>
+<script>
+const $=i=>document.getElementById(i);let dive=1,part=null;
+const T={brain:["Brain: first in line","In a dive, blood goes mainly to the brain and heart. Many other tissues get much less."],
+lungs:["Lungs: deliberately little air","Weddell seals tend to breathe out before diving. At depth the pressure collapses the lungs, pushing air away from where it enters the blood."],
+heart:["Heart: it slows down","In Weddell seals it falls to about 60% of the pre-dive rate, and about 50% on very long dives."],
+spleen:["Spleen: a reserve tank of red cells","It holds oxygen-carrying red cells at rest and squeezes them into the blood for the dive."],
+muscle:["Muscle: its own supply","It is packed with myoglobin, which holds oxygen and makes the meat very dark. The swimming muscles can live off this store."]};
+function show(){const s=part?T[part]:dive?["Diving: lungs flat, spleen squeezed","The oxygen travels in blood and muscle, the heart slows, and blood is rationed. Tap a part."]:["At the surface: loading up","The seal breathes hard, refills blood and muscle, and the spleen takes red cells back. Tap a part."];
+$('head').textContent=s[0];$('why').textContent=s[1];$('deep').style.opacity=dive;$('s0').setAttribute('aria-pressed',!dive);$('s1').setAttribute('aria-pressed',!!dive);
+document.querySelectorAll('.tag').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===part))}
+$('s0').onclick=()=>{dive=0;part=null;show()};$('s1').onclick=()=>{dive=1;part=null;show()};
+document.querySelectorAll('.tag').forEach(b=>b.onclick=()=>{part=part===b.dataset.k?null:b.dataset.k;show()});
+$('bars').innerHTML=[["Human",24,[42,44,14]],["Seal",87,[5,66,29]]].map(([n,t,p])=>`<div class="row"><span>${n}</span><div class="bar">${p.map((v,i)=>`<i style="width:${v*t/87}%;background:var(--${['sky','red','amber'][i]})"></i>`).join('')}</div><b class="num">${t}</b></div>`).join('');
+show();
+</script>

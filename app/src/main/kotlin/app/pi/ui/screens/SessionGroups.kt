@@ -34,8 +34,6 @@ internal object SessionGroupCollapse {
     var collapsed by mutableStateOf(emptySet<String>())
     /** The owner folded the top Pinned sessions section. */
     var pinnedCollapsed by mutableStateOf(false)
-    /** The owner folded the Needs attention section. */
-    var attentionCollapsed by mutableStateOf(false)
     /** The owner folded the Builds card. */
     var buildsCollapsed by mutableStateOf(false)
     /** The owner unfolded it while nothing was in line (openspec keep-builds-card D5). */

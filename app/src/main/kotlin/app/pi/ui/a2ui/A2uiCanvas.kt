@@ -118,7 +118,7 @@ internal object A2uiCanvas {
 }
 
 /** The theme colours a canvas starts from, as CSS hex. */
-internal data class CanvasColors(val background: String, val text: String, val dark: Boolean)
+internal data class CanvasColors(val background: String, val text: String, val dark: Boolean, /** More of the theme, as CSS variables, for a page that Research wrote. */ val vars: String = "")
 
 internal fun cssHex(argb: Int): String = "#%06X".format(argb and 0xFFFFFF)
 

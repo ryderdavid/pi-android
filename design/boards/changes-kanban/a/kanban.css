@@ -1,10 +1,10 @@
 /* Stage columns take the place of ChangeLine and the unused second pane. */
 .scr{--lane:var(--row-bg);--paper:#223f4b;--linkbg:#1b3642;--stroke:color-mix(in srgb,var(--muted) 21%,transparent);--rule:color-mix(in srgb,var(--muted) 16%,transparent);--shadow:0 1px 2px #00111938;--shade:#061b24;--between:12px;--inner:8px;--extra:0px;--pad-top:calc(var(--top) + var(--touch) + var(--extra));--label:12px;--lineheight:1.28;--tiny:6px;--circle:50%;--touch:48px;--item-gap:6px;--r-lane:19px;--r-card:13px;--notch:4px;--k-height:0px}
 .scr.light{--paper:#fffdf6;--linkbg:#f7f3e7;--shade:#604c25;--shadow:0 1px 2px #604c2510;--stroke:#ded9c9;--rule:#e6e0ce}
-.scr:has(.searchbox){--extra:52px}
+.scr:has(.searchbox:not([hidden])){--extra:52px}
 .lane h2 .navbtn{display:grid;place-items:center;pointer-events:auto;color:var(--muted);width:var(--touch);height:var(--touch);border-radius:50%;flex:none}
-.lane h2 .navbtn svg{width:19px;height:19px}.lane h2 .navbtn:first-of-type{margin-left:auto}.lane h2 .navbtn:last-child{margin-right:-9px}.lane h2 .navbtn+.navbtn{margin-left:-4px}
-.lane h2{white-space:nowrap}.lane h2 .navbtn[hidden]+.navbtn{margin-left:auto}
+.lane h2 .navbtn svg{width:19px;height:19px}.lane h2 .navbtn:first-of-type{margin-left:auto}.lane h2 .navbtn[data-nav=next]{margin-right:-9px}.lane h2 .navbtn+.navbtn{margin-left:-4px}
+.lane h2{white-space:nowrap}.stage-label{white-space:normal;text-wrap:balance;line-height:18px}.lane h2 .navbtn[hidden]+.navbtn{margin-left:auto}
 .lane .stack.fits{overflow:visible;mask:none}
 .sheet.fits{overflow:visible}
 .try textarea{resize:none;color:var(--text);border-color:color-mix(in srgb,var(--muted) 55%,transparent)}
@@ -63,10 +63,44 @@ input,textarea{min-width:0;box-sizing:border-box;font:400 var(--body)/1.42 Rob,s
 @keyframes wash{from{opacity:0}}@keyframes slide{from{transform:translateY(45%);opacity:.2}}
 @container lane (max-width:332px){.links button{padding-inline:8px;gap:4px}.links{gap:5px}.links svg{display:none}}
 @container lane (max-width:285px){.ticket{--pad:10px}.links{gap:4px}.links button,.links button:last-child{padding-inline:6px;gap:4px}.links button:last-child svg{display:none}.links button:not(:last-child){min-width:50px}.try>div:first-child{flex-basis:100%}.summary{padding-top:11px}.meta{font-size:12px}}
-@container lane (max-width:234px){.links .long{display:none}.links .short,.links button:not(:last-child) svg{display:inline}.links button,.links button:last-child{padding-inline:5px;flex:auto}.links button:not(:last-child){min-width:44px}.links button:last-child{font-size:11px}.meta{flex-wrap:wrap;gap:1px}.branch{width:100%}.summary{padding-bottom:4px}}
+@container lane (max-width:220px){
+ .lane h2{font-size:var(--body);gap:5px;padding-inline:10px}
+ .stack{--inner:6px}.ticket{--pad:8px}
+ .links .long{display:none}.links .short{display:inline}
+ .links{gap:3px}.links button,.links button:last-child,.links button:not(:last-child){padding-inline:2px;flex:1;min-width:48px}
+ .meta{flex-wrap:wrap;gap:1px}.meta .project{max-width:100%}.branch{width:100%}.summary{padding-bottom:2px}
+ .action{gap:4px;font-size:var(--meta)}.action>span:last-of-type:not(:first-child){text-align:right;line-height:16px}
+ .action>span:first-child:not(:only-of-type){flex-shrink:0}.action.explain{line-height:17px}
+ .try{padding:6px 8px}.review small,.build small{font-size:12px}.review .primary,.build .primary{padding-inline:8px}
+}
+@container lane (max-width:295px){.lane h2{gap:4px;padding-inline:10px}.lane h2 .navbtn+.navbtn{margin-left:0}}
+@container lane (max-width:265px){.lane h2{font-size:14px}.lane h2 .navbtn:first-of-type{margin-left:auto}.lane h2 .navbtn[hidden]+.navbtn{margin-left:auto}}
 @media(min-width:570px){.board .lane:not(:only-child){--width:calc((100% - var(--between))/2)}}
 @media(min-width:680px) and (orientation:landscape){.board{--soft:linear-gradient(to top,transparent var(--nb),#00000005 calc(var(--nb) + 2px),#00000026 calc(var(--nb) + 5px),#0000005d calc(var(--nb) + 9px),#0000008a calc(var(--nb) + 12px),#000000b5 calc(var(--nb) + 15px),#000000db calc(var(--nb) + 17px),#000000f2 calc(var(--nb) + 20px),#000 calc(var(--nb) + 22px));mask-image:var(--soft)}.stack{padding-bottom:calc(var(--nb) + var(--fade) + 10px)}.status{bottom:calc(var(--nb) + 12px)}}
 @media(min-width:815px){.board .lane:not(:only-child){--width:calc((100% - 2 * var(--between))/3)}.board:has(>.lane:nth-child(2):last-child) .lane{--width:calc((100% - var(--between))/2)}}
-@media(min-width:1100px){.board:has(>.lane:nth-child(4)) .lane{--width:calc((100% - 3 * var(--between))/4)}}
+/* Main display: PiPaneHandle-like rails stay in stage order; the whole heading is a target. */
+.board.foldable{--bar-width:40px;cursor:default}
+.foldable .lane{flex:1 0 178px}
+.foldable h2{position:relative}
+.foldable h2:has(.fold-toggle:not([hidden])){padding-right:calc(var(--inner) + 22px)}
+.fold-toggle{display:flex;align-items:center;justify-content:flex-end;position:absolute;inset:0;padding-right:var(--inner);pointer-events:auto;border-radius:var(--r-lane);color:var(--muted)}
+.fold-toggle svg{width:18px;height:18px}
+.fold-toggle:active:not(:disabled){background:color-mix(in srgb,var(--press) 48%,transparent)}
+@media(hover:hover){.fold-toggle:hover{color:var(--accent);background:color-mix(in srgb,var(--accent) 5%,transparent)}}
+.foldable .folded{flex:0 0 var(--bar-width)}
+.foldable .folded:before{height:100%}
+.foldable .folded h2:has(.fold-toggle){flex:1;flex-direction:column;gap:12px;padding:var(--touch) 0 0;font-size:var(--head)}
+.folded .stage-label{writing-mode:vertical-rl;white-space:nowrap;order:1;letter-spacing:.01em}
+.folded .fold-toggle{align-items:flex-start;justify-content:center;padding:15px 0 0;inset-inline:calc((var(--bar-width) - var(--touch))/2)}
+.folded .fold-toggle svg{color:var(--accent)}
+@container lane (max-width:198px){
+ .foldable .lane:not(.folded) h2:has(.fold-toggle:not([hidden])){padding:0 23px 0 8px;gap:3px}
+ .fold-toggle{padding-right:5px}
+ .fold-toggle svg{width:16px;height:16px}
+}
+@container lane (min-width:221px) and (max-width:255px){
+ .links button,.links button:last-child,.links button:not(:last-child){flex:auto;padding-inline:3px;min-width:var(--touch)}
+ .links{gap:4px}
+}
 @media(pointer:fine){.board{cursor:grab}.board.drag,.drag *{cursor:grabbing}.board.drag{user-select:none;scroll-snap-type:none}}
 @media(max-height:540px){.scr.editing .filters{display:none}.scr.editing{--pad-top:calc(var(--st) + 56px + var(--extra))}}

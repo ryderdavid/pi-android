@@ -1,0 +1,51 @@
+/* SessionsScreen: PiFloatingPage + DrawerSessionRow / SessionSlimRow and StartBar. */
+.scr.in-sessions{--session-bottom:var(--bottom);--dock:62px;--list-room:calc(100% - var(--rail));--s-plain:var(--menu);--list-line:var(--outline)}
+.scr.light.in-sessions{--s-plain:var(--ctl2)}
+.scr.in-sessions>header{width:var(--list-room)}
+.library{position:absolute;left:var(--rail);width:var(--list-room);inset-block:0 var(--session-bottom);overflow:hidden}
+.sessionlist{position:absolute;inset:var(--top) 0 0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding:70px var(--margin) calc(var(--dock) + var(--fade));scroll-padding-block:70px calc(var(--dock) + var(--fade));overflow-anchor:none}
+/* PiMaterial.HARD_EDGE over the filter controls + PiSpacing.composerGradientFade.
+   SOFT_EDGE_UP over the dock and 22px above its box. */
+.sessionlist:before,.sessionlist:after{content:'';position:fixed;pointer-events:none;left:var(--rail);width:var(--list-room);z-index:1}
+.sessionlist:before{top:var(--top);height:70px;background:linear-gradient(var(--page),color-mix(in srgb,var(--page) 98.5%,transparent) 24%,color-mix(in srgb,var(--page) 93%,transparent) 42%,color-mix(in srgb,var(--page) 82%,transparent) 56%,color-mix(in srgb,var(--page) 65%,transparent) 68%,color-mix(in srgb,var(--page) 43%,transparent) 79%,color-mix(in srgb,var(--page) 21%,transparent) 89%,color-mix(in srgb,var(--page) 6%,transparent) 96%,transparent)}
+.sessionlist:after{bottom:var(--session-bottom);height:calc(var(--dock) + var(--fade));background:linear-gradient(to top,var(--page) 8px,color-mix(in srgb,var(--page) 98%,transparent) 10%,color-mix(in srgb,var(--page) 85%,transparent) 24%,color-mix(in srgb,var(--page) 63.5%,transparent) 42%,color-mix(in srgb,var(--page) 46%,transparent) 56%,color-mix(in srgb,var(--page) 29%,transparent) 68%,color-mix(in srgb,var(--page) 14%,transparent) 79%,color-mix(in srgb,var(--page) 5%,transparent) 89%,color-mix(in srgb,var(--page) 1%,transparent) 96%,transparent)}
+.in-sessions .filters .f button{min-width:36px}
+.sessionlist h2{padding:10px 4px 8px;font-size:var(--meta);line-height:16px;color:var(--muted);font-weight:600}
+.sessiongroup{border-radius:var(--r);background:var(--row-bg);overflow:hidden;box-shadow:inset 0 0 0 .6px var(--list-line);margin-bottom:8px}
+.slim{min-height:56px;display:flex;align-items:center;padding-right:1px}.slim+.slim{box-shadow:inset 0 .6px 0 var(--rule)}.slim .row{flex:1;min-width:0;padding:8px 0 8px 12px;display:grid;gap:4px;font-size:var(--body);min-height:56px;align-content:center}
+.slim .line,.slim .bits,.sproject,.smark,.older{display:flex;align-items:center;min-width:0;gap:5px}.slim .line{line-height:18px}.slim b,.sproject span,.place span,.slim time,.session-top b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.slim .line svg{width:14px;height:14px;color:var(--muted)}.slim time{margin-left:auto;flex:none;color:var(--muted);font-weight:400;font-size:var(--meta);font-variant-numeric:tabular-nums}
+.slim .dots svg path{stroke-width:3}.slim .dots{height:var(--touch);width:42px;flex:none;display:grid;place-items:center;color:var(--muted);border-radius:var(--small)}.dots svg{width:16px;height:16px}
+.sproject,.smark{color:var(--muted);background:var(--s-plain);border-radius:6px;font-size:12px;line-height:14px;padding:1.5px 6px;gap:3.5px;max-width:100%}.sproject svg{width:13px;height:13px}.smark{font-weight:600;flex:none;color:var(--onacc);background:var(--accent)}.smark.working{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}.smark.working:before{content:'';border-radius:50%;background:var(--ok);width:5.5px;height:5.5px}
+.older{gap:10px;padding:0 5px 0 10px;font-size:var(--body);font-weight:600;color:var(--muted);min-height:var(--touch);width:100%}.older svg{width:16px;height:16px}.older svg:last-child{margin-left:auto}
+.startbar{position:absolute;bottom:8px;left:12px;right:12px;display:flex;align-items:center;gap:8px;min-height:54px;border-radius:27px;padding:7px 8px 7px 16px;z-index:2;background:linear-gradient(var(--box1),var(--box2));box-shadow:inset 0 0 0 .8px var(--rim),0 -4px 16px #121a2414}
+.startbar .start-in{font-size:16px;flex-shrink:1;white-space:nowrap;color:var(--hint);font-weight:400;min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:28px}
+.place{display:flex;align-items:center;justify-content:center;gap:4px;min-width:72px;max-width:130px;border-radius:16px;padding:0 10px;font-size:13px;font-weight:600;height:28px;background:var(--pill)}.place svg{width:14px;height:14px;color:var(--muted)}
+.sendbtn{display:grid;place-items:center;flex:none;margin-left:auto;width:40px;height:40px;border-radius:50%;background:var(--orb);color:var(--onacc)}.sendbtn:disabled{background:color-mix(in srgb,var(--muted) 12%,transparent);color:var(--muted);opacity:.65;box-shadow:inset 0 0 0 .6px var(--stroke)}.sendbtn svg{width:20px;height:20px}
+.sessionlist.fits{overflow:hidden}.slim .bits{overflow:hidden}
+.in-sessions.finding{--dock:0px}.finding .top,.reading>header,.in-sessions.finding .startbar,.in-sessions.reading .startbar,.in-sessions.reading .sessionlist{display:none}
+.in-sessions .search-sessions{display:flex;align-items:center;gap:2px;padding-inline:4px;height:56px}
+.search-sessions input{height:42px;flex:1;font-size:16px;border-radius:14px;background:var(--row-bg)}
+.in-sessions .sessionlist .row{color:var(--text);border-radius:0}
+.library [data-id=new-wide]{display:none}
+.thread{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;background:var(--page);padding:var(--st) 12px 8px;gap:10px}
+.session-top,.thread-tools,.tools{display:flex;gap:12px;align-items:center;color:var(--muted)}.session-top{min-height:56px;gap:8px}
+.thread-label,.thread-tools{min-height:44px;display:flex;justify-content:center;border-radius:23px;background:linear-gradient(var(--ctl1),var(--ctl2));box-shadow:var(--sheetshadow);padding:0 12px;min-width:0}
+.thread-label{flex-direction:column;margin-right:auto;line-height:17px}.thread-label b{display:block;color:var(--text)}.thread-label small{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thread-tools{flex:none;gap:14px}.thread-tools svg{width:17px;height:17px}.session-top .sendbtn{margin-left:0}
+.conversation{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;overflow-wrap:anywhere;font-size:16px;line-height:1.5;padding:10px 4px}
+.conversation.earlier{mask-image:linear-gradient(transparent,#000 22px)}.conversation>*{flex:none}
+.mytext{align-self:flex-end;max-width:88%;border-radius:18px;padding:8px 14px;background:var(--me)}
+.conversation p{margin:0}.reply,.startbar.composing{display:flex;flex-direction:column;align-items:stretch;padding:10px 12px 8px;gap:6px;background:linear-gradient(var(--box1),var(--box2));box-shadow:inset 0 0 0 .8px var(--rim),0 -4px 16px #121a2414;border-radius:24px}
+.tools{min-height:40px}.tools:first-child{min-height:28px;justify-content:space-between}.model{display:inline-flex;align-items:center;width:max-content;height:28px;border-radius:14px;padding:0 10px;background:var(--pill);font-weight:500;font-size:12px;color:var(--text)}
+.scr .library textarea{margin:0;resize:none;flex:none;width:100%;min-height:40px;height:46px;padding:0 3px;background:transparent;border:none;font-size:16px}
+.in-sessions.writing{--dock:162px}.in-sessions.writing .startbar{display:flex;flex-direction:column}.in-sessions.editing{--session-bottom:var(--bottom)}
+@media(max-width:410px){.thread-tools{display:none}.place{max-width:110px}}
+@media(min-width:760px) and (orientation:landscape){
+ .scr.in-sessions{--list-room:320px;--session-bottom:var(--nb);--dock:54px}.scr.in-sessions .library{width:calc(100% - var(--rail))}
+ .in-sessions .sessionlist{right:auto;width:var(--list-room);border-right:.5px solid var(--rule)}
+ .in-sessions .startbar:not(.composing),.thread [data-id=session-back]{display:none}.thread{left:var(--list-room)}
+ .in-sessions:not(.writing):not(.finding) .library [data-id=new-wide]{position:absolute;display:grid;z-index:2;left:calc(var(--list-room) - 54px);bottom:12px}
+ .in-sessions .startbar.composing{right:auto;width:calc(var(--list-room) - 24px);z-index:3}
+ .in-sessions .slim.chosen{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+ .in-sessions .slim.chosen .line:before{content:'';border-radius:50%;width:7px;height:7px;flex:none;background:var(--accent)}
+}
