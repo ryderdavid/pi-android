@@ -82,7 +82,10 @@ class TwoSessionsLiveTest {
                 research.until("attached") { it.engineLive() && it.meta.sessionId != null }
                 work(scenario)
             }
-        } finally { StudioSettings(context).macKnowsResearch = false }
+        } finally {
+            // Written before the process ends: a Coding that still believes in Research refuses Scratch, also in other tests.
+            context.getSharedPreferences("studio.v1", android.content.Context.MODE_PRIVATE).edit().remove("research").commit()
+        }
     }
 
     @Test fun eachHasItsOwnChatAndItsOwnTurn() = both {

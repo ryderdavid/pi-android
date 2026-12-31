@@ -25,7 +25,7 @@
 - [ ] 5.2 Save to notes, Continue in Coding
 
 ## 6. Scratch goes
-- [ ] 6.1 Its chats in Research only; links and notices lead there
+- [ ] 6.1 Its chats in Research only; links and notices lead there. Until then Coding answers "Couldn't start a new session" when it is asked for Scratch while Research is there
 - [ ] 6.2 A coding chat always has a project; every fallback to Scratch asks for one
 
 ## 7. Rail
