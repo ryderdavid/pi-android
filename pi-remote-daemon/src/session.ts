@@ -1,3 +1,4 @@
+import {researchArgs} from './research.ts'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { LiveTests } from './live-tests.ts'
 import { randomUUID, createHash } from 'node:crypto'
@@ -165,7 +166,7 @@ export class Session {
     if(sessionDir)extra.push('--session-dir',sessionDir)
     const crew=workspace.startsWith(CREW), assistant=workspace===ASSISTANT||crew
     for(const dir of listed)extra.push('--extra-session-dir',dir)
-    if(workspace===SCRATCH)this.id='sess_knowledge_'+randomUUID()
+    if(workspace===SCRATCH){ this.id='sess_knowledge_'+randomUUID(); extra.push(...researchArgs()) }
     const piDir=piInstall(config).dir
     const child = this.child = spawn(process.execPath,[bundle,...extra,'--studio-workspace','--cwd',cwd,'--pi-dir',piDir,
       '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:piDir,

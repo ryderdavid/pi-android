@@ -4,6 +4,7 @@
  *
  *   node main.mjs --cwd <工作区> --agent-dir <agentDir> --pi-dir <引擎包目录> [--session-dir <dir>]
  *                 [--extra-session-dir <dir>]... [--extension <path>]... [--android-extensions]
+ *                 [--without-package <name>]... [--without-skill <name>]... [--own-instructions]   (focus.mjs)
  *
  * 启动顺序（改之前先读 docs/sdk-host/architecture.md §启动）：
  *   1. 接管 stdout            —— 之后任何 console.log 都去 stderr，协议流不会被污染
@@ -69,6 +70,9 @@ const cfg = {
   piDir: arg("pi-dir", undefined),
   extensions: multi("extension"),
   androidExtensions: process.argv.includes("--android-extensions"),
+  withoutPackages: multi("without-package"),
+  withoutSkills: multi("without-skill"),
+  ownInstructions: process.argv.includes("--own-instructions"),
 };
 
 // SDK 的默认会话目录只看这个环境变量：显式给的 --agent-dir 必须压过继承来的值，否则会话会写进别的 agent 目录。

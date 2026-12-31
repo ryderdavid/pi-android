@@ -6,7 +6,8 @@
 - [ ] 1.5 The Mac lost and back with both open, once there is a page to see it on
 
 ## 2. Tuned for looking things up (daemon)
-- [ ] 2.1 The mark of a research session, the packages and rules it leaves out, its instructions
+- [x] 2.1a What a research session leaves out: packages, skills, coding instructions (`research.test.ts`)
+- [ ] 2.1b Its own instructions: answer first, how far to look, say what is not settled
 - [ ] 2.2 Services and levels, resolved against the models that are there; what the daemon tells the app it knows
 - [ ] 2.3 The conclusion of each chat for the list
 - [ ] 2.4 One spare session, taken by a new question and replaced; gone first when there is no room; renewed when what it was started with changes

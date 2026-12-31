@@ -14,6 +14,7 @@
  * 后续替换由命令发起，命令本来就是异步应答，直接等。
  */
 
+import { focusOptions, withoutPackages } from "./focus.mjs";
 import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { loadSdk, sdkVia } from "./sdk.mjs";
@@ -390,7 +391,7 @@ export class Controller {
 
     const factory = async ({ cwd: targetCwd, sessionManager, sessionStartEvent }) => {
       const trusted = this.#projectTrusted(targetCwd);
-      const settingsManager = sdk.SettingsManager.create(targetCwd, agentDir, { projectTrusted: trusted.value });
+      const settingsManager = withoutPackages(sdk.SettingsManager.create(targetCwd, agentDir, { projectTrusted: trusted.value }), this.cfg.withoutPackages ?? []);
       this.#applyProxyEnvFromSettings(settingsManager);
       const services = await sdk.createAgentSessionServices({
         cwd: targetCwd,
@@ -413,6 +414,7 @@ export class Controller {
           noPromptTemplates: resources.noPromptTemplates,
           noThemes: resources.noThemes,
           noContextFiles: resources.noContextFiles,
+          ...focusOptions(this.cfg, targetCwd),
           // Pi 1.6.0 (#11264)：捕获资源加载器自动安装 npm/git 包时的子进程输出并禁用交互提示，
           // 防止 git/npm 写坏协议 stdout 或在无终端环境下挂死。
           packageCommandOutput: "capture",
