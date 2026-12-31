@@ -81,6 +81,12 @@ class ResearchLiveTest {
 
             ask("Do heat pump water heaters work in a garage that gets cold?")
             until("in the chat") { there("chat-title") }; shot("5-answer")
+            // The numbers in the answer are buttons that lead to the sources.
+            val cited = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("has a source number") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.getLinkAnnotations(0, t.length).any { (it.item as? androidx.compose.ui.text.LinkAnnotation.Clickable)?.tag == "cite:2" } } == true }, useUnmergedTree = true)
+            assertTrue("the numbers are buttons", cited.fetchSemanticsNodes().isNotEmpty())
+            rule.runOnUiThread { cited.fetchSemanticsNodes().first().config[SemanticsProperties.Text].first().let { t -> (t.getLinkAnnotations(0, t.length).first { (it.item as? androidx.compose.ui.text.LinkAnnotation.Clickable)?.tag == "cite:2" }.item as androidx.compose.ui.text.LinkAnnotation.Clickable).let { it.linkInteractionListener!!.onClick(it) } } }
+            repeat(8) { frames(100) }; shot("4-sources")
+            instrumentation.uiAutomation.executeShellCommand("input keyevent BACK").close(); repeat(8) { frames(100) }
             val first = research.state.value.meta.sessionId
             assertEquals(SCRATCH_WORKSPACE, research.studioTransport()?.workspace)
             assertNotEquals("coding is where it was", SCRATCH_WORKSPACE, coding.studioTransport()?.workspace)

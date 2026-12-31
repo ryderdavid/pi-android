@@ -69,6 +69,11 @@ internal val LocalPiInlineMathTable = staticCompositionLocalOf<PiInlineMath.Extr
 private const val INLINE_CODE_PILL_TAG = "pi_inline_code_pill"
 private const val INLINE_CODE_KIND_CODE = "code"
 private const val INLINE_CODE_KIND_KBD = "kbd"
+private const val INLINE_KIND_CITE = "cite"
+private val CITATION = Regex("\\[(\\d{1,3})]")
+
+/** Opens source number n of the conversation. Where it is given, the bare `[n]` of an answer is a small button (openspec add-research-tab). */
+internal val LocalCitations = androidx.compose.runtime.staticCompositionLocalOf<((Int) -> Unit)?> { null }
 private const val LINK_UNDERLINE_TAG = "pi_link_underline"
 private const val STREAMING_CARET_SLOT_ID = "pi_streaming_caret"
 private const val INLINE_MATH_BATCH_MS = 240L
@@ -219,6 +224,8 @@ internal fun PiInlineMarkdownText(
 
     val bodyFontSizeSp = resolvedStyle.fontSize.value.takeIf { it.isFinite() && it > 0f } ?: 16f
 
+    val onCite by androidx.compose.runtime.rememberUpdatedState(LocalCitations.current)
+    val cites = LocalCitations.current != null
     val buildResult = remember(
         rawSlice,
         nodeType,
@@ -232,6 +239,7 @@ internal fun PiInlineMarkdownText(
         skipLeadingPrefixChars,
         trimLeadingWhitespace,
         streaming,
+        cites,
     ) {
         val ctx = InlineBuildContext(
             content = content,
@@ -246,6 +254,8 @@ internal fun PiInlineMarkdownText(
             streaming = streaming,
             skipRemaining = skipLeadingPrefixChars,
             trimLeading = trimLeadingWhitespace,
+            onCite = if (cites) ({ n -> onCite?.invoke(n) }) else null,
+            citeColor = palette.accent,
         )
         val built = buildAnnotatedString {
             appendInlineChildren(node, ctx)
@@ -507,6 +517,7 @@ internal fun PiInlineMarkdownText(
                         val startLine = layout.getLineForOffset(start)
                         val endLine = layout.getLineForOffset(end - 1)
                         val isKbd = ann.item == INLINE_CODE_KIND_KBD
+                        val isCite = ann.item == INLINE_KIND_CITE
 
                         for (line in startLine..endLine) {
                             val segStart = if (line == startLine) start else layout.getLineStart(line)
@@ -534,12 +545,12 @@ internal fun PiInlineMarkdownText(
                             val pillSize = Size(w, h)
                             val radius = if (isKbd) kbdRadius else codeRadius
                             drawRoundRect(
-                                color = pillBg,
+                                color = if (isCite) palette.selectedBg else pillBg,
                                 topLeft = topLeft,
                                 size = pillSize,
                                 cornerRadius = radius,
                             )
-                            drawRoundRect(
+                            if (!isCite) drawRoundRect(
                                 color = if (isKbd) kbdBorder else codeBorder,
                                 topLeft = topLeft,
                                 size = pillSize,
@@ -656,6 +667,8 @@ private class InlineBuildContext(
     val htmlTagStack: ArrayList<HtmlTagEntry> = ArrayList(),
     var activeHtmlLinkUrl: String? = null,
     var hasStreamingCaret: Boolean = false,
+    val onCite: ((Int) -> Unit)? = null,
+    val citeColor: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
 )
 
 private fun AnnotatedString.Builder.appendInlineChildren(
@@ -678,6 +691,18 @@ private fun AnnotatedString.Builder.appendInlineChildren(
     }
     if (textRun.isNotEmpty()) {
         appendProcessedText(textRun.toString(), ctx)
+    }
+}
+
+private fun AnnotatedString.Builder.appendCitation(n: Int, ctx: InlineBuildContext) {
+    if (consumePrefixSkip("[$n]", ctx).isEmpty()) return
+    val open = ctx.onCite ?: return
+    val code = ctx.typography.inlineCode
+    withLink(LinkAnnotation.Clickable("cite:$n", linkInteractionListener = { open(n) })) {
+        pushStringAnnotation(INLINE_CODE_PILL_TAG, INLINE_KIND_CITE)
+        // The space inside makes it as wide as it is high, and easier to hit.
+        withStyle(SpanStyle(fontFamily = code.fontFamily ?: PiMonoFamily, fontSize = code.fontSize, fontWeight = FontWeight.Medium, color = ctx.citeColor)) { append("\u2005$n\u2005") }
+        pop()
     }
 }
 
@@ -781,7 +806,8 @@ private fun AnnotatedString.Builder.appendInlineNode(
             val textNode = child.children.firstOrNull { it.type == MarkdownElementTypes.LINK_TEXT } ?: labelNode
             val dest = resolveReferenceDestination(ctx.content, labelNode, textNode, ctx.referenceLinks)
             // Without a definition it is no link but text, brackets included, such as the number of a source.
-            if (dest.isNullOrBlank()) appendInlineChildren(child, ctx) else appendLinkNode(dest, textNode, ctx)
+            val cited = if (dest.isNullOrBlank() && ctx.onCite != null) CITATION.matchEntire(safeSlice(ctx.content, child))?.groupValues?.get(1)?.toIntOrNull() else null
+            if (cited != null) appendCitation(cited, ctx) else if (dest.isNullOrBlank()) appendInlineChildren(child, ctx) else appendLinkNode(dest, textNode, ctx)
         }
 
         MarkdownElementTypes.IMAGE -> {

@@ -78,7 +78,11 @@ internal class StudioCanvasState {
     /** Opened from the assistant's chat, and closes to it unless he wrote something here. */
     var boardFromAgent = false
 
-    fun showSources(list: List<GenSource>) {
+    /** The one whose number was tapped. */
+    var lit by mutableStateOf<Int?>(null)
+
+    fun showSources(list: List<GenSource>, tapped: Int? = null) {
+        lit = tapped
         expanded = null
         brief = null
         source = null
@@ -209,6 +213,8 @@ internal fun webUrl(source: GenSource): String? {
 @Composable
 internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable () -> Unit) {
     // Only the one boolean is observed, so streaming tokens never recompose this wrapper.
+    // Research shows the numbers of an answer as buttons that lead to its list of sources.
+    val researches = app.pi.ui.screens.LocalChatChrome.current != null
     val replyable = remember(session) {
         combine(session.state, session.host.session) { ui, engine -> ui.engineLive() && engine != null }
             .distinctUntilChanged()
@@ -236,6 +242,9 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
     val links = rememberHandoffLinks(session, engine?.process as? app.pi.remote.RemoteTailscaleTransport)
     val latestLinks = rememberUpdatedState(links)
     val host = remember(session, canvas) { StudioGenUiHost(session, canvas, replyable, uriHandler, wide, moveTargets, answered, latestLinks) }
+    val cite: ((Int) -> Unit)? = remember(session, canvas, researches) {
+        if (researches) { n -> StudioSourceScan.conversationSources(session.state.value.transcript).let { if (it.isNotEmpty()) canvas.showSources(it, n) } } else null
+    }
     // One form per brief, shared by sheet and pane so a fold mid-form loses nothing.
     val brief = canvas.brief
     val handoff = remember(brief) { brief?.let { StudioHandoffState(it) } }
@@ -261,6 +270,7 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
         LocalLiveBenchPlaces provides places,
         LocalHandoffLinks provides links,
         app.pi.ui.a2ui.LocalA2uiStore provides a2uiHandle,
+        app.pi.ui.render.LocalCitations provides cite,
     ) {
         // The chat keeps one place in the tree whether or not the pane is beside it, so its
         // scroll position, draft and focus survive the pane opening and the device folding.

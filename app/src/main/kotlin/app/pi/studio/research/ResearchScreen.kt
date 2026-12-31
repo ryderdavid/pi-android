@@ -50,6 +50,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -274,6 +277,7 @@ private fun ResearchList(session: PiSessionViewModel, facts: ResearchFacts, ask:
             if (searching) {
                 val field = remember { FocusRequester() }
                 LaunchedEffect(Unit) { runCatching { field.requestFocus() } }
+                Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
                 PiTopBar(floating = true, onBack = ::endSearch, navigationContentDescription = tr("关闭搜索", "Close search"), titleContent = {
                     SessionSearchField(list.query.query, list.loading && found, session::setSessionQuery, null, Modifier.weight(1f).focusRequester(field).testTag("research-search"), hint = tr("搜索问过的问题", "Search earlier questions"))
                 })

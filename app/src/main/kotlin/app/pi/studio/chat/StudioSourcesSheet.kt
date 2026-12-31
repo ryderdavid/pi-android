@@ -133,6 +133,7 @@ internal fun StudioSourcesContent(
 @Composable
 private fun SourcesList(sources: List<GenSource>, withHeading: Boolean, onOpen: (GenSource) -> Unit) {
     val palette = PiTheme.palette
+    val lit = LocalStudioCanvas.current?.lit
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (withHeading) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -163,7 +164,7 @@ private fun SourcesList(sources: List<GenSource>, withHeading: Boolean, onOpen: 
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(PiCardGroupMetrics.itemGap)) {
             sources.forEachIndexed { index, source ->
-                SourceRow(source, PiCardGroupPosition.of(index, sources.size), onClick = { onOpen(source) })
+                SourceRow(source, PiCardGroupPosition.of(index, sources.size), lit = source.n == lit, onClick = { onOpen(source) })
             }
         }
     }
@@ -171,7 +172,7 @@ private fun SourcesList(sources: List<GenSource>, withHeading: Boolean, onOpen: 
 }
 
 @Composable
-private fun SourceRow(source: GenSource, position: PiCardGroupPosition, onClick: () -> Unit) {
+private fun SourceRow(source: GenSource, position: PiCardGroupPosition, lit: Boolean, onClick: () -> Unit) {
     val palette = PiTheme.palette
     val web = webUrl(source) != null
     PiCardGroupRow(
@@ -180,7 +181,7 @@ private fun SourceRow(source: GenSource, position: PiCardGroupPosition, onClick:
             contentDescription = "${source.n}. ${source.title}, ${sourceKindLabel(source.kind)}"
         },
         onClick = onClick,
-        containerColor = PiSheetChromeMetrics.sheetCardBg,
+        containerColor = if (lit) palette.selectedBg else PiSheetChromeMetrics.sheetCardBg,
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp),
