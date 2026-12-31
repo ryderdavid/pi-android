@@ -187,6 +187,7 @@ class StudioApi internal constructor(
     /** The owner's answer to a card. Once however often it is repeated with the same `id`. */
     fun agentCard(answer: JsonObject, whom: String? = null) { agentPost("card", answer, whom) }
     /** What a card loads or saves by itself (openspec assistant-live-cards): `{value}`, or `{error, code}` when it was refused. 404 from an older Mac. */
+    fun agentAbout(body: JsonObject, whom: String): JsonObject = agentPost("about", body, whom)
     fun agentCardCall(call: JsonObject, whom: String? = null): JsonObject = agentPost("card/call", call, whom, http.newBuilder().readTimeout(65, TimeUnit.SECONDS).build())
     /** Asks him to send a card again that could not be drawn. */
     fun agentCardFailed(report: JsonObject, whom: String? = null) { agentPost("card/failed", report, whom) }

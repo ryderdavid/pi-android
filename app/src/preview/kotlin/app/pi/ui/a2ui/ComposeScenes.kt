@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -19,6 +20,8 @@ import app.pi.protocol.UserMessage
 import app.pi.ui.blocks.UserMessageBlock
 import app.pi.ui.components.PiCarvedMark
 import app.pi.ui.screens.ChatEmptyWelcome
+import app.pi.ui.genui.GenUiFence
+import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 import kotlinx.serialization.json.*
 
@@ -47,11 +50,16 @@ private class SceneContext(base: Context) : ContextWrapper(base) {
 
 /** Trusted preview code only. State is data, never a class name or source code. */
 private val scenes = mapOf<String, @Composable (JsonObject) -> Unit>(
+    "about-you" to { state ->
+        app.pi.studio.agent.AboutContent(app.pi.studio.agent.AgentJson.decodeFromJsonElement(app.pi.studio.agent.AboutState.serializer(), state), false, null, {}) {}
+    },
     "welcome" to { ChatEmptyWelcome(Modifier.fillMaxSize()) },
     "engraving" to { PiCarvedMark() },
     "message" to { state ->
         UserMessageBlock(UserMessage("preview", 0L, state["text"]?.jsonPrimitive?.content ?: "Hello"))
     },
+    // One pi-ui block, as an answer shows it. A card of a2ui parts is drawn by the card mode.
+    "pi-ui" to { state -> Box(Modifier.padding(PiSpacing.blockGap)) { GenUiFence(state.getValue("body").jsonPrimitive.content, closed = true) } },
 )
 
 internal class ComposeScene(private val request: JsonObject) {

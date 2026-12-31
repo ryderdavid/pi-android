@@ -1,7 +1,8 @@
 // What a research session is told (openspec add-research-tab D6, D12). The parts about drawing are the assistant's and the
 // coding chats' own, so that a change there is one here too.
-import { COMPOSE, everydayCards } from './agent-cards.ts'
+import { everydayCards } from './agent-cards.ts'
 import { GRAMMAR, POLICY, RESEARCH, WEB_OFF, YES_NO, moveSection } from './idea-prompt.mjs'
+import { LOOK, PARTS, SEE } from './research-views.ts'
 
 /** The assistant's cards that serve looking things up. The others act for the owner, and he keeps those. */
 export const RESEARCH_CARDS = ['Places', 'DayOut', 'Trip', 'BuyCheck', 'Deadline']
@@ -13,6 +14,7 @@ This is where the owner looks things up and thinks them through, on his phone. H
 - Match the length to the question. A fact gets a sentence or two.
 - Keep apart what a source says, what you conclude, and what you only remember. If something is not settled, or you could not find it, say so plainly in the answer and not at its end.
 - Give the date of anything that changes, such as prices, versions, rules and opening times, and prefer the newest reliable source. Read a page before you rest a claim on it: a line in a search result is not a source.
+${LOOK}
 - When his own notes, mail or calendar can answer or sharpen it, look there too, and say what came from there.
 - You can run code, read files and use every connected service. Do so when it makes the answer better, such as for a calculation, a table or a chart of real data, and do not speak of it unless it matters.
 - A follow-up belongs to the question before it. When he asks for a deeper look or a second opinion, do not repeat what stands there: say what holds, what changes and what is new. A second opinion is your own: check the earlier answer against sources before you agree with it.
@@ -21,7 +23,7 @@ This is where the owner looks things up and thinks them through, on his phone. H
 
 const DRAWING = `# How it looks
 
-Answers are drawn as native cards where a shape helps: two or more numbers, a comparison, a scale, a sequence, a place, a thing with a look. Choose the form that shows the point: comparison for things side by side, chart for amounts, Timeline for dates, flow or Mermaid for how something works, Places for a map, and a real picture for what is recognised by its look.`
+Answers are drawn natively: with the cards below, or with a view you compose for this one answer. What to draw, and when not to, is decided at the end, under What he should see.`
 
 const ALONE = `There is no designer and there are no specialists in this chat, whatever a rule above says of them: when no card or saved element fits, compose a live view for this answer yourself.`
 
@@ -48,6 +50,6 @@ export function introduce(options) {
 export function researchPrompt({ depth = '', surfaces = '', own = '', web = 'off', projects = null } = {}) {
   return [WORK, depth && `## How far to look this time\n${depth}`, web === 'off' ? `${RESEARCH}\n${WEB_OFF}` : RESEARCH, DRAWING, POLICY,
     `## Yes or no\n${YES_NO}`, GRAMMAR, surfaces.trim(), `## Cards for everyday matters\n${everydayCards(RESEARCH_CARDS)}`,
-    `## A view made for one answer\n${COMPOSE}`, own && `${own.trim()}\n\n${ALONE}`, projects?.length ? moveSection(projects) : '']
+    `## A view made for one answer\n${PARTS}`, own && `${own.trim()}\n\n${ALONE}`, SEE, projects?.length ? moveSection(projects) : '']
     .filter(Boolean).join('\n\n')
 }

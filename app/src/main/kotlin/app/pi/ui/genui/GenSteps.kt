@@ -36,6 +36,8 @@ import app.pi.i18n.tr
 import app.pi.ui.components.PiCard
 import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiIcons
+import app.pi.ui.components.StepLabelCenter
+import app.pi.ui.components.stepLabel
 import app.pi.ui.components.PiPrimaryButton
 import app.pi.ui.components.PiSecondaryButton
 import app.pi.ui.components.PiTactile
@@ -69,13 +71,12 @@ internal fun GenStepsBlock(block: GenBlock.Steps, modifier: Modifier) {
                         imageVector = icon,
                         contentDescription = label,
                         tint = tint,
-                        modifier = Modifier
-                            .padding(top = PiSpacing.tiny)
-                            .size(GenGlyphSize),
+                        modifier = Modifier.alignBy { it.measuredHeight / 2 }.size(GenGlyphSize),
                     )
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).alignBy(StepLabelCenter)) {
                         Text(
                             text = item.label,
+                            modifier = Modifier.stepLabel(),
                             style = PiType.body.copy(
                                 fontWeight = if (item.state == GenBlock.Steps.State.Active) FontWeight.SemiBold else FontWeight.Normal,
                             ),

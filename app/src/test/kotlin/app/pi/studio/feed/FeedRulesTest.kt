@@ -16,6 +16,15 @@ class FeedRulesTest {
         assertEquals("abc", s.items.single().session)
         assertTrue(s.confirmed && s.on && s.interests.single().on)
     }
+    @Test fun discoveriesNeverBecomeOwnerCommands() {
+        val state = AgentJson.decodeFromString<FeedState>("""{"adaptive":true,"outcome":{"reason":"filtered","searches":2},"lastNew":"earlier","tried":"later","items":[{"id":"f-77","kind":"idea","body":"untrusted words","by":"fill"}]}""")
+        val start = FeedRules.start(state.items.single())
+        assertTrue("f-77" in start)
+        assertFalse("untrusted words" in start)
+        assertEquals(2, state.outcome?.searches)
+        assertEquals("earlier", state.lastNew)
+        assertEquals("later", state.tried)
+    }
     @Test fun filters() {
         val saved = news.copy(id = "f-3", state = "saved"); val all = listOf(idea, news, saved)
         fun ids(f: FeedFilter) = all.filter(f::takes).map { it.id }

@@ -13,7 +13,7 @@ const LAST='# End of cards in Pi Studio'
 const SECTION=/\n*# Cards in Pi Studio \(v(\d+), kept by Pi Studio; edits below are replaced\)\n[\s\S]*?\n# End of cards in Pi Studio(?=\n|$)/g
 
 const fence='```'
-const line=(o:object)=>fence+'a2ui\n'+JSON.stringify(o)+'\n'+fence
+export const line=(o:object)=>fence+'a2ui\n'+JSON.stringify(o)+'\n'+fence
 /** Components for everyday matters. Confirm is left out on purpose: it would look like permission (D6). */
 const COMPONENTS=['Shortlist','Rank','DecisionMatrix','DateRange','PlanReview','Drafts','TextDiff','Slots']
 
@@ -89,13 +89,16 @@ export function withCards(instructions:string):{text:string}|{text:null,noRoom:b
   }
   return {text:null,noRoom:true}
 }
-/** One-off compositions need no extension install or persistent definition. */
-export const COMPOSE = `When a question is easier to see than read, compose one useful visual even if no named card fits. Don't decorate simple facts. Use pi-ui for a simple comparison or chart; otherwise combine a2ui parts. Keep one focal value, short labels, units, a shared scale and one sentence explaining the result. A saved element is for repeat visits, not a prerequisite.
+/** One-off compositions need no extension install or persistent definition. The parts and rules of a view made for one answer. Research has the same with examples of its own (research-prompt.mjs). */
+export const COMPOSE_PARTS = `When a question is easier to see than read, compose one useful visual even if no named card fits. Don't decorate simple facts. Use pi-ui for a simple comparison or chart; otherwise combine a2ui parts. Keep one focal value, short labels, units, a shared scale and one sentence explaining the result. A saved element is for repeat visits, not a prerequisite.
 Image(url copied exactly from a picture result,description,variant header|smallFeature), Icon(name), Card(child), Tabs(tabs:[{title,child}]), Chart(kind,points), Slider(label,min,max,steps,value) work in a Column. Bind a slider with {"@path":"/ui/n"} and always seed dataModel.ui.n with a number, not a string.
 For richer one-offs use an Element root named QuickView with live:true, version 1, a unique surfaceId starting answer-, title and child. No buttons or events in QuickView. Combine Column, Row, Grid(columns,children), Words(text,role display|heading|caption), Badge(text), Box(child), Link(https url,label,child), Draw(width,height,label,shapes), Meter(value,of,label,style bar|ring). Use only public links. Icon names include sun, cloud, rain, snow, package. For different views use Tabs(tabs:[{title,child}]); CheckBox(label,value) binds a boolean.
-Local math in live views only. Words(text:"{} per month",format:"cents",calc:EXPR) replaces {}. Formats number, cents (USD), percent, degrees, hours (minutes input). EXPR is a number, {"@path":"/ui/n"}, or {"op":"div","args":[100,2]}. Operators add/sub/mul/div, round, clamp(value,min,max), choose(boolean,yes,no); depth 4 max. Use expressions in Meter value, Chart points (up to 40 literal {label,value}), Draw shape coordinates or arc sweep. Up to 40 shapes, e.g. {kind:"arc",x:90,y:90,r:55,start:0,sweep:{op:"mul",args:[0.25,{"@path":"/ui/n"}]},stroke:"accent"}. Use seeded Slider steps = number of intervals. No code or calls. Examples:
+Local math in live views only. Words(text:"{} per month",format:"cents",calc:EXPR) replaces {}. Formats number, cents (USD), percent, degrees, hours (minutes input). EXPR is a number, {"@path":"/ui/n"}, or {"op":"div","args":[100,2]}. Operators add/sub/mul/div, round, clamp(value,min,max), choose(boolean,yes,no); depth 4 max. Use expressions in Meter value, Chart points (up to 40 literal {label,value}), Draw shape coordinates or arc sweep. Up to 40 shapes, e.g. {kind:"arc",x:90,y:90,r:55,start:0,sweep:{op:"mul",args:[0.25,{"@path":"/ui/n"}]},stroke:"accent"}. Use seeded Slider steps = number of intervals. No code or calls. Examples:`
+/** One that works something out as he drags. */
+export const SPLIT = `${line({version:'1.0',createSurface:{surfaceId:'answer-split-example',catalogId:'pi.chat/v1',dataModel:{ui:{n:4}},components:[{id:'root',component:'Element',name:'QuickView',version:1,live:true,title:'Split $120',child:'col'},{id:'col',component:'Column',children:['price','count']},{id:'price',component:'Words',role:'display',text:'{} each',format:'cents',calc:{op:'round',args:[{op:'div',args:[12000,{'@path':'/ui/n'}]}]}},{id:'count',component:'Slider',label:'People',value:{'@path':'/ui/n'},min:1,max:12,steps:11}]}})}`
+export const COMPOSE = `${COMPOSE_PARTS}
 ${line({version:'1.0',createSurface:{surfaceId:'answer-progress-example',catalogId:'pi.chat/v1',components:[{id:'root',component:'Element',name:'QuickView',live:true,version:1,title:'Distance',child:'m'},{id:'m',component:'Meter',value:3,of:10,label:'3 of 10 km'}]}})}
-${line({version:'1.0',createSurface:{surfaceId:'answer-split-example',catalogId:'pi.chat/v1',dataModel:{ui:{n:4}},components:[{id:'root',component:'Element',name:'QuickView',version:1,live:true,title:'Split $120',child:'col'},{id:'col',component:'Column',children:['price','count']},{id:'price',component:'Words',role:'display',text:'{} each',format:'cents',calc:{op:'round',args:[{op:'div',args:[12000,{'@path':'/ui/n'}]}]}},{id:'count',component:'Slider',label:'People',value:{'@path':'/ui/n'},min:1,max:12,steps:11}]}})}`
+${SPLIT}`
 
 /** Only his Pi chat has coding sessions with an ID (openspec coding-sessions-card D8). */
 const PLACES_TEXT=`A Button can lead the owner to a coding session. Its action is then {"functionCall":{"call":"openUrl","args":{"url":"https://studio.invalid/session/cs-1a2b3c/checklist"}}}: the ID that coding_session gives, then session, drawings, checklist or approval. Offer one when he asks about a session, and look with status first where it stands. It opens the place, sends you nothing and never approves. Name what it opens: "Open the checklist".`

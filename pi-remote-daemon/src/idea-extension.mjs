@@ -32,6 +32,7 @@ import { registerRoom } from './room-tools.ts'
 import { studioCall } from './studio-call.ts'
 import { levelOf } from './research-levels.ts'
 import { introduce, researchPrompt } from './research-prompt.mjs'
+import { mendViews } from './research-views.ts'
 import { registerDrawing } from './element-draw.ts'
 import { registerOpenNote, registerSelfUpdate } from './self-tools.ts'
 
@@ -130,6 +131,12 @@ export default function idea(pi) {
   // Research (openspec add-research-tab): one set of instructions, always on. The level is read when a run starts, so it can change in a conversation.
   let model
   if (inScratch) pi.on('before_agent_start', (event, ctx) => { model = ctx.model; introduce(event.systemPromptOptions) })
+  // A slip in a view would cost the whole card. It is put right before the answer is kept and before the app draws it for good.
+  if (inScratch) pi.on('message_end', ({ message }) => {
+    if (message.role !== 'assistant' || !Array.isArray(message.content)) return
+    const content = message.content.map(c => { const text = c.type === 'text' ? mendViews(c.text) : c.text; return text === c.text ? c : { ...c, text } })
+    if (content.some((c, i) => c !== message.content[i])) return { message: { ...message, content } }
+  })
   const research = () => researchPrompt({ depth: levelOf(model?.provider, model?.id, pi.getThinkingLevel()).depth, surfaces: surfaceText(),
     own: process.env.PI_RESEARCH_CARDS ? ownCards(process.env.PI_RESEARCH_CARDS) : '', web: webSetting, projects: projectNames() })
 
@@ -157,7 +164,9 @@ export default function idea(pi) {
     registerSelfUpdate(pi, studioCall(pi))
     registerDrawing(pi, studioCall(pi))
     // openspec add-feed D3: pi-feed looks by itself, with the same read-only search. Never mail.
+    const recent = studioCall(pi)
     pi.events.on('feed:sources', ({ reply }) => {
+      for (const source of ['research', 'conversations']) reply(source, async (_, signal) => (await recent('about.recent', {source}, signal)).items ?? [])
       for (const source of ['notes', 'calendar', ...(webSetting === 'off' ? [] : ['web'])]) reply(source, async (query, signal) => (await search({ source, query }, signal, webSetting)).items)
     })
     registerOpenNote(pi)

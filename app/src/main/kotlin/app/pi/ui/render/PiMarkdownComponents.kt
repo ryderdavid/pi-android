@@ -70,7 +70,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import kotlin.math.roundToInt
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -1261,24 +1263,10 @@ private fun PiListItemRow(
         MarkdownElementTypes.ATX_6 -> typography.h6
         else -> typography.paragraph
     }
-    val textMeasurer = rememberTextMeasurer()
-    // Measure the real first-line baseline and line box for the active prose/heading font so
-    // vector bullets and task checkboxes sit at the true optical center of CJK + Latin glyphs
-    // (Android's default proportional line-height puts ~75% of extra leading above the baseline,
-    // which previously placed naive `0.5f * lineHeight` bullets noticeably above the text center).
-    val firstLineMetrics = remember(firstChildStyle, density, textMeasurer) {
-        val layout = textMeasurer.measure(
-            text = "中Ag",
-            style = firstChildStyle,
-            maxLines = 1,
-        )
-        val lineH = (layout.getLineBottom(0) - layout.getLineTop(0)).coerceAtLeast(1f)
-        val fontSizePx = with(density) {
-            (firstChildStyle.fontSize.value.takeIf { it.isFinite() && it > 0f } ?: 15f).sp.toPx()
-        }
-        val opticalCenterY = (layout.firstBaseline - fontSizePx * 0.35f)
-            .coerceIn(lineH * 0.28f, lineH * 0.78f)
-        lineH to opticalCenterY
+    // The body exposes the actual first baseline, including the active font's trimmed
+    // leading. A mixed-script probe can pick a taller fallback font than the label.
+    val em = with(density) {
+        (firstChildStyle.fontSize.value.takeIf { it.isFinite() && it > 0f } ?: 15f).sp.toPx()
     }
 
     Row(
@@ -1288,11 +1276,8 @@ private fun PiListItemRow(
         // Leading marker: checkbox (optically centered to first line), right-aligned numeral, or depth bullet
         if (checkboxNode != null) {
             val checked = piTaskCheckboxChecked(safeSlice(content, checkboxNode))
-            val checkboxTopDp = with(density) {
-                (firstLineMetrics.second - TASK_CHECKBOX_SIZE.toPx() / 2f).coerceAtLeast(0f).toDp()
-            }
             Box(
-                modifier = Modifier.padding(top = checkboxTopDp, end = TASK_CHECKBOX_END_PADDING),
+                modifier = Modifier.alignBy { it.measuredHeight / 2 }.padding(end = TASK_CHECKBOX_END_PADDING),
                 contentAlignment = Alignment.Center,
             ) {
                 PiTaskCheckboxGraphic(checked = checked)
@@ -1311,16 +1296,15 @@ private fun PiListItemRow(
                     .padding(end = 6.dp),
             )
         } else {
-            val markerHeightDp = with(density) { firstLineMetrics.first.toDp() }
-            val opticalCenterPx = firstLineMetrics.second
             val bulletColor = typography.bullet.color
             Canvas(
                 modifier = Modifier
                     .width(18.dp)
-                    .height(markerHeightDp),
+                    .height(8.dp)
+                    .alignBy { it.measuredHeight / 2 },
             ) {
                 val cx = 6.dp.toPx()
-                val cy = opticalCenterPx.coerceIn(0f, size.height)
+                val cy = size.height / 2f
                 when (depth % 3) {
                     0 -> drawCircle(
                         color = bulletColor,
@@ -1346,7 +1330,13 @@ private fun PiListItemRow(
             }
         }
 
-        Column(modifier = Modifier.weight(1f)) {
+        val body = Modifier.weight(1f)
+        val alignedBody = if (ordered && checkboxNode == null) body else body.alignBy {
+            val baseline = it[FirstBaseline]
+            if (baseline == AlignmentLine.Unspecified) (em * 0.5f).roundToInt()
+            else (baseline - em * 0.35f).roundToInt()
+        }
+        Column(modifier = alignedBody) {
             PiMarkdownBlockSequence(
                 content = content,
                 children = bodyChildren,
