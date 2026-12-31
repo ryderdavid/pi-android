@@ -7,7 +7,8 @@ import { studio, systemOf } from './studio-harness.ts'
 import { WITHOUT_PACKAGES, conclusion } from '../src/research.ts'
 import { Spare } from '../src/research-spare.ts'
 import { levelOf, levelsFor } from '../src/research-levels.ts'
-import { assistantCards } from '../src/agent-cards.ts'
+import { COMPOSE, assistantCards } from '../src/agent-cards.ts'
+import { LOOK, SEE } from '../src/research-views.ts'
 // @ts-expect-error: a plain .mjs module, loaded as-is
 import { RESEARCH_CARDS, researchPrompt } from '../src/research-prompt.mjs'
 // @ts-expect-error: a plain .mjs module, loaded as-is
@@ -101,6 +102,25 @@ test('Research draws from the same instructions as the assistant, without what a
   assert.match(text, /QuickView with live:true/); assert.match(text, /PHOTOS PLEASE[\s\S]*no designer/)
   assert.doesNotMatch(researchPrompt({}), /designer/)
   assert.equal((text.match(/```/g) ?? []).length % 2, 0, 'every fence is closed')
+})
+
+test('it learns from the pictures it reads, and decides last what he should see', () => {
+  const text: string = researchPrompt({ web: 'local', own: '# Your own rules about cards\n- PHOTOS PLEASE' })
+  assert.ok(text.indexOf(LOOK) > 0 && text.indexOf(LOOK) < text.indexOf('# How it looks'), 'with how to work')
+  assert.ok(text.indexOf(SEE) > text.indexOf('PHOTOS PLEASE'), 'after every rule about cards')
+  assert.ok(!assistantCards().includes(SEE.slice(0, 60)) && assistantCards().includes(COMPOSE), 'the assistant is told what he was told')
+})
+
+test('the views it copies the making from can be drawn', () => {
+  const views = [...SEE.matchAll(/^```a2ui\n(.+)\n```$/gm)].map(m => JSON.parse(m[1]).createSurface)
+  assert.equal(views.length, 2)
+  for (const { components } of views) {
+    const ids = components.map((c: any) => c.id), used = components.flatMap((c: any) => [c.child, ...(c.children ?? [])].filter(Boolean))
+    assert.equal(new Set(ids).size, ids.length); assert.deepEqual([...used].sort(), ids.filter((id: string) => id !== 'root').sort(), 'each part has its place')
+    // The limits of the app (A2uiElements.kt).
+    for (const s of components.flatMap((c: any) => c.shapes ?? [])) assert.ok(!s.d || s.d.length <= 1000 && /^[MmLlHhVvCcSsQqTtAaZz0-9 .,+-]*$/.test(s.d))
+    for (const c of components) if (c.component === 'Draw') assert.ok(c.width <= 336 && c.height <= 360 && c.shapes.length <= 40 && c.label)
+  }
 })
 
 test('a session follows the level in a conversation, and tells the app what there is', async t => {

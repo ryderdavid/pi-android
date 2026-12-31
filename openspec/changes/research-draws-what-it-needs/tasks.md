@@ -1,0 +1,10 @@
+## 1. Teach it (pia-ks3y)
+- [x] 1.1 Ask nine questions with the live instructions, in practice sessions
+- [x] 1.2 Write the instructions with drawable examples; the assistant's text stays as it is
+- [ ] 1.3 Ask the same questions again, look at every picture, and correct the text
+- [x] 1.4 Tests: the text is in the prompt, its examples can be drawn, the assistant's text is unchanged
+- [ ] 1.5 Show the owner before and after
+
+## 2. After his yes
+- [ ] 2.1 Roll out the Mac's service
+- [ ] 2.2 He tries his own questions
