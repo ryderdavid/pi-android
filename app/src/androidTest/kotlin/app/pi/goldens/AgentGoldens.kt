@@ -1,5 +1,8 @@
 package app.pi.goldens
 
+import app.pi.studio.agent.AboutContent
+import app.pi.studio.agent.AboutState
+import app.pi.studio.agent.ProfileClaim
 import app.pi.studio.agent.AgentModel
 import app.pi.studio.agent.AgentModelChoice
 import app.pi.studio.agent.AgentModelSheet
@@ -21,7 +24,7 @@ import app.pi.ui.navigation.AppTab
 import app.pi.ui.navigation.AppTabs
 
 private fun Stage.tab(tab: AppTab, view: () -> Unit) = onMain { AgentStore.resetForTest(context); view(); AppTabs.place = tab }
-private fun agentsTab(id: String, title: String, view: () -> Unit, pages: Boolean = false, then: Stage.() -> Unit = {}) = Golden("agents/$id", title, pages, { tab(AppTab.Agents) { view(); poke(AgentStore, "page", HIS_PAGE) } }, then) { InTabs() }
+private fun agentsTab(id: String, title: String, view: () -> Unit, pages: Boolean = false, then: Stage.() -> Unit = {}) = Golden("agents/$id", title, pages, { tab(AppTab.Agents) { view(); poke(AgentStore, "page", HIS_PAGE.copy(about = true)) } }, then) { InTabs() }
 
 private val WORKING = mapOf("tilly" to "finished", "pavo" to "running", "silverbrook" to "running")
 private val ROLES = mapOf("silverbrook" to "Astronomy and science", "pavo" to "Family and outings", "tilly" to "House and workshop", "iverlyn" to "Research and briefings", "fableton" to "Finances")
@@ -57,6 +60,11 @@ internal fun agents() = listOf(
     agentsTab("assistant-page", "The assistant's page", { assistant() }, pages = true) { press("agent-who") },
     agentsTab("assistant-check-ins", "When the assistant looks by himself", { assistant() }) { press("agent-who"); press("Next check-in") },
     agentsTab("assistant-notes", "What the assistant knows", { assistant() }) { press("agent-who"); press("What he knows") },
+    Golden("agents/about-you", "About you", true) { AboutContent(AboutState(model = "Studio/Orion", available = true), false, null, {}) {} },
+    Golden("agents/about-review", "Review an import", true) {
+        val claim = ProfileClaim("example", "Likes mechanical design", "interest", "inferred", "unknown", "low", "recent")
+        AboutContent(AboutState(status = "review", count = 1, claims = listOf(claim)), false, null, {}) {}
+    },
     Golden("agents/assistant-model", "What the assistant thinks with", false) { AgentModelSheet(AgentModel(now = AgentModelChoice("studio/orion-large", "Orion Large", "Studio"), choices = listOf(AgentModelChoice("studio/orion-large", "Orion Large", "Studio"), AgentModelChoice("lyra/lyra-pro", "Lyra Pro", "Lyra"))), false, {}, {}) },
     teamPage("team", "Team"),
     teamPage("team-new", "Team: someone new") { press("team-add") },
@@ -109,6 +117,6 @@ internal fun feed() = listOf(
     feedPage("empty", "Feed: nothing new", { stream().copy(items = emptyList()) }),
     feedPage("trouble", "Feed: the last update did not work", { stream().copy(error = "The search did not answer") }),
     feedPage("first-day", "Feed: the first day", { FeedState(interests = INTERESTS) }, pages = true),
-    feedPage("follows", "Feed: what it follows", ::stream, pages = true) { press("What it follows") },
+    feedPage("follows", "Feed: what it follows", { stream().copy(adaptive = true) }, pages = true) { press("What it follows") },
     feedPage("undo", "Feed: taken out, with undo", ::stream) { press("Not for me") },
 )

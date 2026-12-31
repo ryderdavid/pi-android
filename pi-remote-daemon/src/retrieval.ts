@@ -99,8 +99,8 @@ export async function perplexity(query:string,signal?:AbortSignal,file=join(home
     throw new SearchSays((spent?'The Perplexity account for the web search has no credit left.':'Perplexity does not accept the key for the web search.')+' The owner has to look at that; search another way for now, such as in a browser.')
   }
   if(!answer.ok)throw Error('Source request failed')
-  const {results}=z.object({results:z.array(z.object({title:z.unknown().optional(),url:z.unknown().optional(),snippet:z.unknown().optional()}))}).parse(await answer.json())
-  return {source:'perplexity' as const,items:results.slice(0,5).flatMap(r=>tidy(r.title,r.url,r.snippet))}
+  const {results}=z.object({results:z.array(z.object({title:z.unknown().optional(),url:z.unknown().optional(),snippet:z.unknown().optional(),date:z.string().nullish()}))}).parse(await answer.json())
+  return {source:'perplexity' as const,items:results.slice(0,5).flatMap(r=>tidy(r.title,r.url,r.date && /^\d{4}-\d\d-\d\d/.test(r.date)?r.date.slice(0,10)+' '+String(r.snippet??''):r.snippet))}
 }
 /** Exa and Perplexity count requests over a short time, so the next one often goes through. */
 export async function patiently<T>(work:()=>Promise<T>,signal?:AbortSignal,pauses=[1500,4000]):Promise<T>{

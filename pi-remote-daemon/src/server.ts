@@ -55,6 +55,7 @@ import { Crew } from './crew.ts'
 import { Room } from './room.ts'
 import { RoomTalk } from './room-talk.ts'
 import { ACT, CREW, LENT, REPORT, SETTLED } from './crew-roster.ts'
+import { AboutYou } from './about-you.ts'
 import { Team, told, touched } from './crew-team.ts'
 import { AssistantScreen, isScreenPath, registerScreen } from './assistant-screen.ts'
 
@@ -469,6 +470,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     } catch { sent='' } finally { telling=false }
   }
   const ownAssistant=readAssistant(agentDir(config))
+  const about=ownAssistant?new AboutYou(join(ownAssistant.agentDir,'about')):undefined
   const screen=ownAssistant?.screen?new AssistantScreen(ownAssistant.screen,ownAssistant.agentDir):null
   if(screen)registerScreen(app,screen)
   let crew:Crew|null=null
@@ -487,7 +489,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   const made=new Made({dir:()=>resident!.settings.agentDir,name:()=>resident!.settings.name,file:()=>resident!.session?.sessionFile,members:()=>crew?.members()??[],threads:()=>crew?.records()??[]})
   const talk:RoomTalk=new RoomTalk({room:new Room(ownAssistant?.agentDir??agentDir(config),()=>assistantLink?.publish()),link:()=>assistantLink,crew:()=>crew,name:ownAssistant?.name??''})
   const team=ownAssistant?new Team(ownAssistant,agentDir(config),()=>crew?.refresh()):null!
-  const ownAgent=registerAgent(app,config,()=>void tell(),ownAssistant&&{screen,link:()=>assistantLink,crew:()=>crew,room:()=>crew&&assistantLink?talk:null,team,made,place:async(id:string,kind:PlaceKind)=>await codings?.place(id,kind,file=>locateChat(config.agentDir,file))??null,connect:(id:string,link:'on'|'paused'|'off')=>{ const done=codings?.connect(id,link)??false; void tell(); return done },get relay(){ return relay }})
+  const ownAgent=registerAgent(app,config,()=>void tell(),ownAssistant&&{about,aboutReady:()=>!!resident?.has('about'),screen,link:()=>assistantLink,crew:()=>crew,room:()=>crew&&assistantLink?talk:null,team,made,place:async(id:string,kind:PlaceKind)=>await codings?.place(id,kind,file=>locateChat(config.agentDir,file))??null,connect:(id:string,link:'on'|'paused'|'off')=>{ const done=codings?.connect(id,link)??false; void tell(); return done },get relay(){ return relay }})
   // Another daemon writes the same record, and only the previous daemon knows its own questions.
   let stamp='', ticks=0
   const attentionTimer=setInterval(()=>{
@@ -508,9 +510,12 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       const name=linking(()=>bindWorker(config.agentDir,session.id,file))
       if(name)void session.request('session.name',{name}).catch(()=>{})
     }
-    session.onStudio=async(name,args,signal)=>name==='chats.load'||name==='chats.find'?chatCards(name,args,signal):session.workspace===ASSISTANT?(name==='phone.draw'?{call:(_:string,given:unknown,stop:AbortSignal)=>assistantLink.draw(given,stop)}:name.startsWith('self.')?himself:name.startsWith('crew.')?crew:codings)?.call(name,args,signal)??{error:'Not available.'}
+    session.onStudio=async(name,args,signal)=>name==='about.recent'&&session.workspace===ASSISTANT?{items:about?.read((args as any)?.source)??[]}:name==='chats.load'||name==='chats.find'?chatCards(name,args,signal):session.workspace===ASSISTANT?(name==='phone.draw'?{call:(_:string,given:unknown,stop:AbortSignal)=>assistantLink.draw(given,stop)}:name.startsWith('self.')?himself:name.startsWith('crew.')?crew:codings)?.call(name,args,signal)??{error:'Not available.'}
       :name==='report_back'&&codings?codings.report(session,args):name==='message_assistant'&&codings?codings.tell(session,args):{error:'Not available in this chat.'}
-    session.onOwner=()=>codings?.spoke(session)
+    session.onOwner=message=>{
+      codings?.spoke(session)
+      if(session.workspace!==ASSISTANT&&!session.workspace.startsWith(CREW))about?.note(session.workspace===SCRATCH?'research':'conversations',message)
+    }
     session.onAttention={
       changed:()=>{ codings?.asks(session); void tell() },
       started:()=>{
@@ -626,7 +631,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       const session:Session=new Session({...config,agentDir:own.agentDir,sessionRoot:undefined},ASSISTANT,own.desk,()=>{
         if(sessions.get(id)===session)sessions.delete(id)
         resident!.ended(session)
-      },metrics,[],toldHim=told(own,config.crewRouter))
+      },metrics,[],{... (toldHim=told(own,config.crewRouter)),PI_ABOUT_ROOT:own.agentDir})
       session.id=id
       session.keeper={client:f=>resident!.client(f),hostFrame:f=>{ resident!.hostFrame(f); assistantLink.frame(f) }}
       follow(session)
@@ -663,7 +668,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const drawn=new Map<string,{at:number,version:string|null}>()
     crew=new Crew(ownAssistant!,{
       holds:()=>resident.holds,
-      create:(workspaceId,dir,desk,onEnd,env={})=>new Session({...config,agentDir:dir,sessionRoot:undefined},workspaceId,desk,onEnd,metrics,[],{...LENT(ownAssistant!),...env}),
+      create:(workspaceId,dir,desk,onEnd,env={})=>new Session({...config,agentDir:dir,sessionRoot:undefined},workspaceId,desk,onEnd,metrics,[],{...LENT(ownAssistant!),...env,PI_ABOUT_ROOT:ownAssistant!.agentDir}),
       draw:(args,signal)=>assistantLink.draw(args,signal),
       elsewhere:async()=>previous?(await previous.list())?.map(s=>s.sessionId)??null:[],
       owner:async()=>{

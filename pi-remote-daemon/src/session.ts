@@ -147,7 +147,7 @@ export class Session {
   /** A conversation is open in the host. Set by the server. */
   onBound: ((file:string)=>void)|undefined
   /** The owner has written in this chat himself. */
-  onOwner: (()=>void)|undefined
+  onOwner: ((message?:unknown)=>void)|undefined
   onAttention: {changed():void,started():void,finished(kind:FinishedKind,text:string):void,held():void}|undefined
   constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void, metrics?:IdeaMetricsTracker,
     /** Other folders whose chats the phone's list shows. */ listed=extraSessionDirsFor(config), env:Record<string,string>={}) {
@@ -337,7 +337,9 @@ export class Session {
           if (this.child.stdin.writableLength > 8*1024*1024) return socket.close(1013,'Host busy')
           this.lastActivity = Date.now()
           this.attention.client(frame)
-          if (frame.cmd === 'chat.send') this.onOwner?.()
+          // Only the dedicated owner route may forward the settings function.
+          if (frame.cmd === 'a2ui.call' && frame.args?.name === 'ownerProfile') throw Error()
+          if (frame.cmd === 'chat.send') this.onOwner?.(frame.args?.images?.length || frame.args?.behavior === 'followUp' ? undefined : frame.args?.message)
           if (this.keeper) {
             const refused = this.keeper.client(frame)
             if (refused) return this.emit('pi_frame',JSON.stringify(refused))

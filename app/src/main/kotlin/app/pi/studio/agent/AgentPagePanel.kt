@@ -73,6 +73,7 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
     val whom = AgentStore.whom
     var detail by rememberSaveable(whom) { mutableStateOf<Detail?>(null) }
     var clearing by rememberSaveable(whom) { mutableStateOf(false) }
+    var about by rememberSaveable(whom) { mutableStateOf(false) }
     var choosing by rememberSaveable(whom) { mutableStateOf(false) }
     Column(modifier.verticalScroll(rememberScrollState()).testTag("agent-page"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (message in waiting) NeedRow(message) { onOpenCard(message) }
@@ -93,6 +94,7 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
             PageRow(PiIcons.FileText, tr("他知道的事", "What he knows"), page?.notes?.size?.let {
                 if (it == 0) tr("还没有", "Nothing yet") else tr("$it 条笔记", if (it == 1) "1 note" else "$it notes")
             } ?: none, "notes") { detail = Detail.Notes }
+            if (onPi && page?.about == true) PageRow(PiIcons.EditNote, tr("关于你", "About you"), tr("导入和管理", "Import and manage"), "about") { about = true }
             if (!onPi) PageRow(PiIcons.Folder, tr("他做的文件", "Files he made"), page?.files?.let {
                 val n = it.count.toString() + if (it.more) "+" else ""
                 if (it.count == 0) tr("还没有", "None yet") else tr("$n 个文件", if (it.count == 1) "1 file" else "$n files")
@@ -130,6 +132,7 @@ internal fun AgentPagePanel(waiting: List<AgentMessage>, wide: Boolean, onOpenCa
         )
         if (wide && !onPi) PageRow(PiIcons.OpenInNew, tr("其余都在 Rakazo 中", "Everything else in Rakazo"), "", "rakazo", quiet = true) { onOpenRakazo("chat") }
     }
+    if (about && onPi) AboutYouSheet { about = false }
     if (clearing) ClearDialog(view?.name.orEmpty(), onPi, onDismiss = { clearing = false }) { clearing = false; onCleared() }
     if (choosing) view?.model?.let { m -> AgentModelSheet(m, AgentStore.modelFailed, onDismiss = { choosing = false }) { AgentStore.useModel(it) { choosing = false } } }
     when (detail) {

@@ -16,6 +16,7 @@ import { AgentLink, type AgentSummary } from './agent-link.ts'
 import { attachmentId, attachmentsRoot, findAttachment, nameFiles } from './attachments.ts'
 import type { AgentRelay } from './agent-relay.ts'
 import { isCommand } from './assistant.ts'
+import type { AboutYou } from './about-you.ts'
 import type { AssistantLink } from './assistant-link.ts'
 import { drawn } from './element-draw.ts'
 import { Made } from './made.ts'
@@ -38,7 +39,7 @@ const answerShape=z.object({messageId:key,runId:key,effectId:key.optional(),answ
 const MAX_BUFFERED=8*1024*1024
 
 /** The assistant that is a Pi session (openspec run-assistant-on-pi D12). Where there is one, it answers these calls instead of Rakazo. */
-export type OwnAssistant={link():AssistantLink,screen:AssistantScreen|null,relay:AgentRelay|null,crew():Crew|null,room():RoomTalk|null,team:Team,made:Made,/** Where a coding session has something. Null: nowhere any more. */ place(id:string,kind:PlaceKind):Promise<Place|null>,/** Lets him and a coding session talk, or not. */ connect(id:string,link:'on'|'paused'|'off'):boolean}
+export type OwnAssistant={about?:AboutYou,aboutReady?():boolean,link():AssistantLink,screen:AssistantScreen|null,relay:AgentRelay|null,crew():Crew|null,room():RoomTalk|null,team:Team,made:Made,/** Where a coding session has something. Null: nowhere any more. */ place(id:string,kind:PlaceKind):Promise<Place|null>,/** Lets him and a coding session talk, or not. */ connect(id:string,link:'on'|'paused'|'off'):boolean}
 /** [changed] is called when the attention list may have a new answer. */
 export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void,own:OwnAssistant|null=null){
   const dir=agentDir(config)
@@ -130,7 +131,10 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     if(!own?.connect(session,link))throw new RakazoError(404,'session')
     return {done:true}
   }))
-  app.get('/api/v1/agent/page',guarded(async()=>agent().page()))
+  app.get('/api/v1/agent/page',guarded(async()=>{
+    const page=await agent().page()
+    return own?.aboutReady?.()?{...page,about:true}:page
+  }))
   app.post('/api/v1/agent/send',guarded(async req=>{
     const {id,text,model,answers,files,to}=z.object({to:z.string().max(40).optional(),id:nonce,text:z.string().trim().max(50_000),model:key.optional(),answers:key.optional(),files:z.array(attachmentId).max(20).default([])}).strict()
       .refine(m=>m.text||m.files.length).parse(req.body)
@@ -145,7 +149,9 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
       if(found.some(f=>!f))throw new RakazoError(422,'files')
       return own.link().send('pi-studio-'+id,nameFiles(text,found.flatMap(f=>f??[])),model)
     }
-    return own?own.link().send('pi-studio-'+id,text,model,answers):rakazo.send('pi-studio-'+id,text,model)
+    const result=await (own?own.link().send('pi-studio-'+id,text,model,answers):rakazo.send('pi-studio-'+id,text,model))
+    if(!answers&&!to)own?.about?.note('conversations',text)
+    return result
   }))
   app.post('/api/v1/agent/model',guarded(async req=>{
     await agent().use(z.object({model:key.nullable()}).strict().parse(req.body).model); return {}
@@ -155,9 +161,13 @@ export function registerAgent(app:FastifyInstance,config:Config,changed:()=>void
     const {id,surfaceId,errors}=failedShape.parse(req.body)
     return await own?.room()?.cardFailed(id,surfaceId,errors)?{}:agent().cardFailed(id,surfaceId,errors)
   }))
+  app.post('/api/v1/agent/about',{bodyLimit:7*1024*1024},guarded(async req=>{
+    if(!own?.about||!own.aboutReady?.())throw fail(404,'gone')
+    return own.about.call(own.link(),req.body)
+  }))
   // What a card loads and saves by itself (openspec assistant-live-cards). The host has the same limits.
   app.post('/api/v1/agent/card/call',guarded(async req=>agent().cardCall(z.object({
-    surfaceId:z.string().min(1).max(256),callId:z.string().min(1).max(256),name:z.string().min(1).max(128),
+    surfaceId:z.string().min(1).max(256),callId:z.string().min(1).max(256),name:z.string().min(1).max(128).refine(n=>n.trim()!=='ownerProfile'),
     args:z.record(z.string(),z.unknown()).refine(a=>Buffer.byteLength(JSON.stringify(a))<=4*1024),
   }).strict().parse(req.body))))
   // What he made for the owner (openspec made-things-gallery D4). Only the assistant on this Mac has it.
