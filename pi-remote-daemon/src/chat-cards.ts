@@ -13,6 +13,7 @@ export type ChatView={id:string,file:string,workspaceId:string|null,cwd:string,n
   state:'working'|'waiting'|'idle'|'new',attention?:{kind:string,left?:number|null},note?:string}
 
 const TAIL=512*1024
+const LONG_TAIL=3*1024*1024
 const notes=new Map<string,{stamp:string,note:string}>()
 /** The last thing Pi said in a chat, in one line of plain text. */
 export const lastWords=async(file:string):Promise<string>=>judgeReply(await lastReply(file)).text
@@ -26,16 +27,27 @@ export async function lastReply(file:string):Promise<string>{
   const handle=await open(file).catch(()=>null)
   if(!handle)return note
   try {
-    const from=Math.max(0,s.size-TAIL), {buffer,bytesRead}=await handle.read(Buffer.alloc(s.size-from),0,s.size-from,from)
+    // A page that Research painted has its short answer in front of it, and the painted plate stands between them (openspec research-pages D6).
+    let page=''
+    for(const tail of [TAIL,LONG_TAIL]){
+    const from=Math.max(0,s.size-tail), {buffer,bytesRead}=await handle.read(Buffer.alloc(s.size-from),0,s.size-from,from)
     const lines=buffer.toString('utf8',0,bytesRead).split('\n')
     if(from)lines.shift()
+    page=''
+    let found=false
     for(const line of lines.reverse()){
+      if(page&&line.slice(0,600).includes('"role":"user"')){ note=page; found=true; break }
       if(!line.slice(0,600).includes('"role":"assistant"'))continue
       let content:any
       try { content=JSON.parse(line).message?.content } catch { continue }
       const text=(Array.isArray(content)?content:[]).filter((c:any)=>c?.type==='text').map((c:any)=>c.text).join('\n')
-      if(judgeReply(text).text){ note=text; break }
+      if(!judgeReply(text).text)continue
+      if(!page&&/^\s*`{3,}page/.test(text)){ page=text; continue }
+      note=page?text.trim()+'\n\n'+page:text; found=true; break
     }
+    if(found||!page||!from)break
+    }
+    if(page&&note===(known?.note??''))note=page
   } catch {} finally { await handle.close() }
   if(notes.size>=200)notes.clear()
   notes.set(file,{stamp,note})

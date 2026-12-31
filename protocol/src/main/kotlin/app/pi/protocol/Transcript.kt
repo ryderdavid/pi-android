@@ -1128,6 +1128,8 @@ class TranscriptReducer(
      * which sits before the tool card, so the transcript would read
      * "First part. Second part." followed by the tool — not pi's order.
      */
+    /** Where the rows of the assistant message that is being written begin. -1: none was seen to begin. */
+    private var messageStart = -1
     private val textIndexByContentIndex = mutableMapOf<Int, Int>()
     /** Rows of text blocks that `text_end` closed, until their message ends and may still replace them. */
     private val closedTextIndexByContentIndex = mutableMapOf<Int, Int>()
@@ -1279,6 +1281,7 @@ class TranscriptReducer(
                 textIndexByContentIndex.clear()
                 closedTextIndexByContentIndex.clear()
                 thinkingIndexByContentIndex.clear()
+                messageStart = items.size
                 if (flushed >= 0) TranscriptChange.Updated(flushed) else TranscriptChange.None
             } else {
                 TranscriptChange.None
@@ -1296,7 +1299,9 @@ class TranscriptReducer(
             // The message is over; the **turn** is not (see [finishStreaming]).
             val settled = finishStreaming(endsTurn = false)
             val replaced = takeFinalText(rows, event.texts)
-            val finished = if (replaced >= 0) TranscriptChange.Updated(replaced) else settled
+            val added = if (rows.isEmpty() && event.role == "assistant" && event.stopReason !in TURN_FAILURE_REASONS) addUnstreamedText(event.texts) else -1
+            if (event.role == "assistant") messageStart = -1
+            val finished = if (added >= 0) TranscriptChange.Updated(added) else if (replaced >= 0) TranscriptChange.Updated(replaced) else settled
             event.usage?.let { usage ->
                 lastUsage = usage
                 // The turn's own accounting takes only the assistant's **settled**
@@ -2648,14 +2653,16 @@ class TranscriptReducer(
         return delta
     }
 
-    private fun shiftIndices(delta: Int) {
+    /** Rows from [from] on have moved by [delta]. */
+    private fun shiftIndices(delta: Int, from: Int = 0) {
         if (delta == 0) return
+        fun moved(index: Int) = if (index >= from) index + delta else index
         fun shiftMap(map: MutableMap<*, Int>) {
             @Suppress("UNCHECKED_CAST")
             val typed = map as MutableMap<Any?, Int>
             for (k in typed.keys.toList()) {
                 val old = typed[k] ?: continue
-                typed[k] = old + delta
+                typed[k] = moved(old)
             }
         }
         shiftMap(toolIndexByCallId)
@@ -2664,16 +2671,17 @@ class TranscriptReducer(
         shiftMap(closedTextIndexByContentIndex)
         shiftMap(thinkingIndexByContentIndex)
         shiftMap(settledThinkingIndexByContentIndex)
-        runningCompactionIndex = runningCompactionIndex?.let { it + delta }
-        summarizationNoticeIndex = summarizationNoticeIndex?.let { it + delta }
-        suppressedToolUpdate = suppressedToolUpdate?.let { it + delta }
+        runningCompactionIndex = runningCompactionIndex?.let(::moved)
+        summarizationNoticeIndex = summarizationNoticeIndex?.let(::moved)
+        suppressedToolUpdate = suppressedToolUpdate?.let(::moved)
+        if (messageStart >= 0) messageStart = moved(messageStart)
         if (suppressedMessageIndices.isNotEmpty()) {
-            val shifted = suppressedMessageIndices.map { it + delta }
+            val shifted = suppressedMessageIndices.map(::moved)
             suppressedMessageIndices.clear()
             suppressedMessageIndices.addAll(shifted)
         }
         if (pendingUserEchoes.isNotEmpty()) {
-            val shifted = pendingUserEchoes.map { it.copy(start = it.start + delta) }
+            val shifted = pendingUserEchoes.map { it.copy(start = moved(it.start)) }
             pendingUserEchoes.clear()
             pendingUserEchoes.addAll(shifted)
         }
@@ -3062,6 +3070,18 @@ class TranscriptReducer(
         return touched
     }
 
+    /**
+     * Text that an extension put into a message when it ended (openspec research-pages D6): nothing of it was streamed, so it has
+     * no row yet. It gets one before the message's first tool, where a reopened chat has it too. Returns its place, or -1.
+     */
+    private fun addUnstreamedText(texts: Map<Int, String>): Int {
+        val text = texts.toSortedMap().values.filter { it.isNotBlank() }.joinToString("\n\n").ifEmpty { return -1 }
+        val at = messageStart.takeIf { it >= 0 }?.let { from -> (from until items.size).firstOrNull { items[it] is ToolCall } } ?: return -1
+        items.add(at, AssistantText(key = nextKey("assistant"), ts = now(), text = text))
+        shiftIndices(1, from = at)
+        return at
+    }
+
     private fun finishStreaming(endsTurn: Boolean): TranscriptChange {
         if (endsTurn) streaming = false
         // Flush any throttled assistant text/thinking tail BEFORE clearing content-index maps.
@@ -3154,6 +3174,7 @@ class TranscriptReducer(
         suppressedToolUpdate = null
         pendingToolOutput.clear()
         lastUsage = null
+        messageStart = -1
         turnUsage = null
         currentDay = null
         streaming = false

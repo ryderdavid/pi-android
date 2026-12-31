@@ -26,7 +26,7 @@ internal object FoldedText {
     private val MORE = Regex(""" {0,3}<!--\s*more\s*-->\s*""", RegexOption.IGNORE_CASE)
     private val END = Regex(""" {0,3}<!--\s*/more\s*-->\s*""", RegexOption.IGNORE_CASE)
     private val FENCE = Regex(""" {0,3}(`{3,}|~{3,})\s*(\S*).*""")
-    private val CARDS = setOf("pi-ui", "a2ui", "mermaid")
+    private val CARDS = setOf("pi-ui", "a2ui", "mermaid", "page")
 
     fun marked(text: String) = text.contains("<!--") && text.contains("more", ignoreCase = true)
 
@@ -61,7 +61,8 @@ internal object FoldedText {
         val lines = text.split('\n')
         walk(lines) { i, isCard, more, end ->
             when {
-                more -> if (seen || writing) folding = true
+                // With nothing before the mark, the words it follows stand in the message above.
+                more -> if (seen || writing || out.isEmpty() && shown.all(String::isBlank)) folding = true
                 end -> if (folding) flush()
                 else -> {
                     if (isCard) { if (folding) flush(); seen = true }

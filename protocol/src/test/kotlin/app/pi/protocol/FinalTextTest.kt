@@ -53,4 +53,17 @@ class FinalTextTest {
         done("""[{"type":"text","text":"Next CARD"}]""")
         assertEquals(listOf("Half", "Next CARD"), texts)
     }
+
+    @Test fun `text that was put in at the end stands before the tool, and the tool still gets its result`() {
+        fun tool(id: String, at: Int) = on("""{"type":"message_update","assistantMessageEvent":{"type":"toolcall_start","contentIndex":$at,"id":"$id","toolName":"plate"}}""")
+        on("""{"type":"message_start","message":{"role":"assistant"}}""")
+        tool("t0", 0); done("""[{"type":"toolCall","id":"t0","name":"read","arguments":{}}]""", "toolUse")
+        on("""{"type":"message_start","message":{"role":"assistant"}}""")
+        tool("t1", 0)
+        done("""[{"type":"text","text":"Short."},{"type":"toolCall","id":"t1","name":"plate","arguments":{}}]""", "toolUse")
+        assertEquals(listOf("t0", "Short.", "t1"), r.transcript.map { (it as? AssistantText)?.text ?: (it as ToolCall).toolCallId })
+        for (id in listOf("t1", "t0")) on("""{"type":"tool_execution_end","toolCallId":"$id","toolName":"x","result":{"content":[{"type":"text","text":"of $id"}]}}""")
+        assertEquals(listOf("t0" to "of t0", "t1" to "of t1"), r.transcript.filterIsInstance<ToolCall>().map { it.toolCallId to it.output })
+        done("""[{"type":"text","text":"Short."}]"""); assertEquals("once", listOf("Short."), texts)
+    }
 }

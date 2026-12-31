@@ -116,7 +116,7 @@ internal object A2uiSpace {
      * What the page tells the card (openspec spaces-in-the-timeline D3, D4, D6): how tall it is, where the field with
      * the keyboard is, and that what is under the finger needs the drag. A field stays in view while the page grows.
      */
-    private const val LAYOUT = "const B=window.PiSpaceBridge;if(B)addEventListener('DOMContentLoaded',()=>{const b=document.body;let last=-1;" +
+    internal const val LAYOUT = "const B=window.PiSpaceBridge;if(B)addEventListener('DOMContentLoaded',()=>{const b=document.body;let last=-1;" +
         "const typing=()=>{const e=document.activeElement;return e&&(e.isContentEditable||e.tagName==='TEXTAREA'||e.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|reset|range|color|file|image)${'$'}/.test(e.type))?e:null};" +
         "const field=()=>{const e=typing(),r=e&&e.getBoundingClientRect();r?B.field(r.top,r.bottom):B.field(0,0)};" +
         "const size=()=>{const h=Math.ceil(b.getBoundingClientRect().bottom+scrollY-(parseFloat(getComputedStyle(document.documentElement).paddingTop)||0)+(parseFloat(getComputedStyle(b).marginBottom)||0));if(h!==last){last=h;B.height(h)}};" +
@@ -126,7 +126,7 @@ internal object A2uiSpace {
         "new ResizeObserver(()=>{size();keep()}).observe(b);addEventListener('resize',keep);size();ground();addEventListener('click',()=>setTimeout(ground));" +
         "addEventListener('focusin',()=>setTimeout(field));addEventListener('focusout',()=>setTimeout(field));" +
         "addEventListener('touchstart',v=>{for(let e=v.target;e instanceof Element;e=e.parentElement){const c=getComputedStyle(e);" +
-        "if(c.touchAction==='none')return B.hold(true);if(e.type==='range'||e!==b&&e!==document.documentElement&&e.scrollWidth>e.clientWidth+1&&/auto|scroll/.test(c.overflowX))return B.hold(false)}},{passive:true,capture:true})});"
+        "if(c.touchAction==='none')return B.hold(true);if(e.type==='range'||e!==b&&e!==document.documentElement&&e.scrollWidth>e.clientWidth+1&&/auto|scroll/.test(c.overflowX)||c.touchAction==='pan-y')return B.hold(false)}},{passive:true,capture:true})});"
 
     /** The page with `pi.space`: the change shows at once, and goes to the app. The paths work as in pi-spaces' ops.ts. */
     fun document(id: String, html: String, data: JsonElement, colors: CanvasColors, version: Int = 0): String =
@@ -235,7 +235,8 @@ internal fun SpaceNotYet(app: A2uiSpaceApp, modifier: Modifier, waiting: @Compos
 internal fun SpacePage(app: A2uiSpaceApp, inChat: Boolean, modifier: Modifier) {
     val palette = PiTheme.palette
     val surface = palette.cardBg
-    val colors = remember(surface, palette.text) { CanvasColors(cssHex(surface.toArgb()), cssHex(palette.text.toArgb()), surface.luminance() < 0.5f) }
+    val vars = if (app.page != null) A2uiPage.themeVars() else ""
+    val colors = remember(surface, palette.text, vars) { CanvasColors(cssHex(surface.toArgb()), cssHex(palette.text.toArgb()), surface.luminance() < 0.5f, vars) }
     val frames = remember(app) { arrayOfNulls<FrameLayout>(1) }
     // A list keeps rows that left the screen for later use, so the view's own release would come too late.
     DisposableEffect(app) { onDispose { frames[0]?.let(app::detach) } }
@@ -253,6 +254,23 @@ internal fun SpacePage(app: A2uiSpaceApp, inChat: Boolean, modifier: Modifier) {
  */
 @Composable
 private fun SpaceInChat(app: A2uiSpaceApp, surfaceId: String, connected: Boolean, cover: JsonObject?, summary: String?) {
+    val most = (LocalConfiguration.current.screenHeightDp * 0.62f).coerceIn(280f, 640f)
+    PageInChat(app, surfaceId, connected, most, ground = hex(cover.str("color"))) { place ->
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
+            if (cover != null) SpaceCover(app.space, cover, surfaceId)
+            else if (summary != null) Text(summary, Modifier.padding(horizontal = 28.dp), style = PiType.body, color = PiTheme.palette.muted, textAlign = TextAlign.Center)
+            if (app.host != null && app.host !== place) PiSecondaryButton(tr("在这里使用", "Use here"), { app.take(place) }, Modifier.testTag("space-here"))
+            else if (cover == null) PiSpinner(size = 24.dp)
+        }
+    }
+}
+
+/** [app] in a row of the chat, at most [most] high. [waiting]: what stands there until the page does. */
+@Composable
+internal fun PageInChat(
+    app: A2uiSpaceApp, surfaceId: String, connected: Boolean, most: Float, ground: Color? = null, first: Float = most,
+    waiting: @Composable (A2uiSpacePlace) -> Unit,
+) {
     val palette = PiTheme.palette
     val density = LocalDensity.current
     val place = remember(app) { A2uiSpacePlace() }
@@ -269,10 +287,9 @@ private fun SpaceInChat(app: A2uiSpaceApp, surfaceId: String, connected: Boolean
 
     // CSS px are the screen's own dp, which the app's text size does not change.
     val unit = LocalContext.current.resources.displayMetrics.density
-    val most = (LocalConfiguration.current.screenHeightDp * 0.62f).coerceIn(280f, 640f)
     var last by rememberSaveable(surfaceId) { mutableIntStateOf(0) }
     app.height?.let { SideEffect { last = it } }
-    val tall = (app.height ?: last.takeIf { it > 0 })?.toFloat()?.coerceIn(120f, most) ?: most
+    val tall = (app.height ?: last.takeIf { it > 0 })?.toFloat()?.coerceIn(120f, most) ?: first
     val here = app.host === place && rests && app.html != null && !app.broken
 
     val bring = remember { BringIntoViewRequester() }
@@ -302,14 +319,7 @@ private fun SpaceInChat(app: A2uiSpaceApp, surfaceId: String, connected: Boolean
             .bringIntoViewRequester(bring).scrollable(scrolling, Orientation.Vertical).testTag("space-in-chat"),
     ) {
         if (here) SpacePage(app, inChat = true, Modifier.fillMaxSize())
-        if (!here || !app.ready) SpaceNotYet(app, Modifier.fillMaxSize().background(hex(cover.str("color")) ?: palette.cardBg)) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
-                if (cover != null) SpaceCover(app.space, cover, surfaceId)
-                else if (summary != null) Text(summary, Modifier.padding(horizontal = 28.dp), style = PiType.body, color = palette.muted, textAlign = TextAlign.Center)
-                if (app.host != null && app.host !== place) PiSecondaryButton(tr("在这里使用", "Use here"), { app.take(place) }, Modifier.testTag("space-here"))
-                else if (cover == null) PiSpinner(size = 24.dp)
-            }
-        }
+        if (!here || !app.ready) SpaceNotYet(app, Modifier.fillMaxSize().background(ground ?: palette.cardBg)) { waiting(place) }
     }
 }
 

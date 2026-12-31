@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.ui.components.PiIcons
@@ -99,6 +100,7 @@ internal fun genPendingLabel(type: String?): String = when (type) {
     "sources" -> tr("正在整理来源…", "Gathering sources…")
     "move" -> tr("正在准备…", "Preparing…")
     "board" -> tr("正在打开设计板…", "Opening the design board…")
+    "page" -> tr("正在绘制图示…", "Drawing it…")
     else -> tr("正在绘制…", "Drawing…")
 }
 
@@ -107,9 +109,8 @@ internal fun genPendingLabel(type: String?): String = when (type) {
  * shimmer bars. Its height is fixed, so the row does not jump while the fence streams.
  */
 @Composable
-internal fun GenPendingCard(type: String?, modifier: Modifier = Modifier) {
+internal fun GenPendingCard(type: String?, modifier: Modifier = Modifier, label: String = genPendingLabel(type), /** Of what will stand here, in one piece instead of three bars. */ room: Dp? = null) {
     val palette = PiTheme.palette
-    val label = genPendingLabel(type)
     val pulse = if (remember { ValueAnimator.areAnimatorsEnabled() }) {
         rememberInfiniteTransition(label = "gen-pending").animateFloat(
             initialValue = 0.35f,
@@ -140,7 +141,8 @@ internal fun GenPendingCard(type: String?, modifier: Modifier = Modifier) {
             )
         },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        if (room != null) PiSkeletonBlock(Modifier.fillMaxWidth().height(room), PiShapes.cardInner, phase)
+        else Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             PiSkeletonBlock(Modifier.fillMaxWidth(0.7f).height(GenBoneHeight), PiShapes.tag, phase)
             PiSkeletonBlock(Modifier.fillMaxWidth().height(GenBoneHeight), PiShapes.tag, phase)
             PiSkeletonBlock(Modifier.fillMaxWidth(0.86f).height(GenBoneHeight), PiShapes.tag, phase)

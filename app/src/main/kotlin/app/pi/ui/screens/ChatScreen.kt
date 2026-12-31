@@ -804,6 +804,10 @@ internal fun ChatBody(
     if (state.streaming) androidx.compose.runtime.SideEffect { cameHere = true }
     val latestCameHere by rememberUpdatedState(cameHere || state.streaming)
     val tail = rememberSaveable(sessionKey, saver = TailFollowSaver) { TailFollow() }
+    val handed = remember(listState) { app.pi.ui.chat.HandedScroll() }
+    LaunchedEffect(handed) { handed.run() }
+    /** By his finger or a flick, wherever it began. */
+    fun listMoves() = listState.isScrollInProgress || handed.active
     var following by remember { mutableStateOf(tail.following) }
     // Anchor the unread counter to the *last visible display row key* the reader actually saw
     // at the bottom. Prepending older history pages at the top leaves this key at the tail,
@@ -844,7 +848,7 @@ internal fun ChatBody(
                 val begins = answerBegins(latestDisplayRows) ?: return@snapshotFlow false
                 val row = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == begins }
                 // Offsets count from the top padding, which is the header.
-                topPx > 0 && !listState.isScrollInProgress && listState.canScrollBackward && (row == null && listState.firstVisibleItemIndex > begins || row != null && row.offset <= 0 && row.size > 0)
+                topPx > 0 && !listMoves() && listState.canScrollBackward && (row == null && listState.firstVisibleItemIndex > begins || row != null && row.offset <= 0 && row.size > 0)
             }.distinctUntilChanged().collect { reached ->
                 if (!reached || !following || !latestCameHere || question() == stopped[0]) return@collect
                 val begins = answerBegins(latestDisplayRows) ?: return@collect
@@ -883,7 +887,7 @@ internal fun ChatBody(
         snapshotFlow {
             val info = listState.layoutInfo
             val last = info.visibleItemsInfo.lastOrNull()
-            val scrollingNow = listState.isScrollInProgress
+            val scrollingNow = listMoves()
             val atBottomNow = !listState.canScrollForward
             // 仅在用户手指真正拖动（scrollingNow）时订阅首行坐标：
             // `requestScrollToItem` 会同步写入 `firstVisibleItemScrollOffset`（未等 layoutInfo 重测），
@@ -921,7 +925,7 @@ internal fun ChatBody(
                         lastVisibleSizePx = last?.size ?: 0,
                         viewportEndOffsetPx = info.viewportEndOffset,
                         bottomContentPaddingPx = info.afterContentPadding.takeIf { it > 0 } ?: listBottomPadPx,
-                        isScrollInProgress = listState.isScrollInProgress,
+                        isScrollInProgress = listMoves(),
                         atBottom = !listState.canScrollForward,
                     ),
                 ),
@@ -929,7 +933,7 @@ internal fun ChatBody(
             following = decision.following
             if (wasFollowing && !decision.following) markSeenTail()
             val pin = decision.pin
-            if (pin != null && !listState.isScrollInProgress) {
+            if (pin != null && !listMoves()) {
                 // By a new line the list glides; its true place is set at once (openspec calm-streaming-text).
                 glide.onPin(
                     movedPx = if (pin.index == listState.firstVisibleItemIndex) pin.offsetPx - listState.firstVisibleItemScrollOffset else 0,
@@ -947,7 +951,7 @@ internal fun ChatBody(
     }
 
     LaunchedEffect(listState) {
-        snapshotFlow { listState.isScrollInProgress }.collect { inProgress ->
+        snapshotFlow { listMoves() }.collect { inProgress ->
             scrolling = inProgress
             if (inProgress) glide.stop()
             if (inProgress && following) markSeenTail()
@@ -998,7 +1002,7 @@ internal fun ChatBody(
             anchorSettled.value = true
             return@LaunchedEffect
         }
-        if (listState.isScrollInProgress || following) {
+        if (listMoves() || following) {
             anchorSettled.value = true
             return@LaunchedEffect
         }
@@ -1174,7 +1178,7 @@ internal fun ChatBody(
         val key = arrivedAt ?: return@LaunchedEffect
         repeat(12) {
             kotlinx.coroutines.delay(120)
-            if (listState.isScrollInProgress) { arrivedAt = null; return@LaunchedEffect }
+            if (listMoves()) { arrivedAt = null; return@LaunchedEffect }
             val at = anchorRows.indexOfFirst { it.key == key }
             if (at >= 0 && listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == at }?.offset != -arrivedOffset) reveal(at, arrivedOffset)
         }
@@ -1491,9 +1495,10 @@ internal fun ChatBody(
     LaunchedEffect(composerFolded) {
         if (!composerFolded) foldController.expand()
     }
-    val composerFoldNestedScroll = remember(foldController) {
+    val composerFoldNestedScroll = remember(foldController, handed) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y != 0f && !listState.isScrollInProgress) handed.moved()
                 if (source == NestedScrollSource.UserInput && available.y != 0f) {
                     if (foldController.onUserScroll(available.y, canFoldComposer)) {
                         composerFolded = true
@@ -1628,7 +1633,7 @@ internal fun ChatBody(
                         deltaHeightPx != 0 &&
                         blockBottomInWindowPx <= visibleTopPx &&
                         !latestFollowing &&
-                        !listState.isScrollInProgress
+                        !listMoves()
                     ) {
                         val (baseIndex, baseOffset) = androidx.compose.runtime.snapshots.Snapshot
                             .withoutReadObservation {
@@ -1828,7 +1833,7 @@ internal fun ChatBody(
                                     val first = row.items.first().key
                                     Box(rowModifier) {
                                         chrome.steps(row.items, row.summary.isRunning, state.transcript.asSequence().takeWhile { it.key != first }.filterIsInstance<app.pi.protocol.ModelChange>().lastOrNull(),
-                                            displayRows.drop(index + 1).none { (it as? ChatRow.Single)?.item is UserMessage }) { steps(Modifier, true) }
+                                            displayRows.drop(index + 1).none { (it as? ChatRow.Single)?.item is UserMessage }, displayRows.getOrNull(index + 1)?.firstItem, state.streaming) { steps(Modifier, true) }
                                     }
                                 }
                             }

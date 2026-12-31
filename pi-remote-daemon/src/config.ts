@@ -34,6 +34,8 @@ export const schema = z.object({
   // exa: the public Exa MCP; the model's query text leaves the Mac. Default off.
   // perplexity: Perplexity's Search API with the owner's key, which web-search-key.json says where to find in 1Password.
   chatWebSearch:z.enum(['off','local','exa','perplexity']).default('off'),
+  /** Painted plates in Research (openspec research-pages D12): dollars for a day, and how many versions at once. */
+  researchPainting:z.object({perDay:z.number().min(0).max(100).optional(),versions:z.number().int().min(1).max(4).optional()}).strict().optional(),
   // The decision model (provider/model) that chooses Idea mode for each message (auto-idea-mode). The message and
   // the end of the previous reply go to its provider. off: only goal runs switch the mode.
   ideaClassifier:z.union([z.literal('off'),z.string().max(200).regex(/^[a-z0-9-]+\/\S+$/)]).default(DEFAULT_CLASSIFIER),

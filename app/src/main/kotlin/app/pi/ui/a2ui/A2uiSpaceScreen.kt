@@ -125,7 +125,7 @@ internal sealed interface SpaceNote {
 }
 
 /** What the box sends: the agent doesn't see what is on the screen. */
-internal fun spaceMessage(text: String, title: String, space: String) = text.trim() + "\n\n" + tr("（关于小应用“$title”，space $space）", "(About the app “$title”, space $space)")
+internal fun spaceMessage(text: String, title: String, space: String) = text.trim() + "\n\n" + if (A2uiPage.isKey(space)) tr("（关于你回答里的页面）", "(About the page in your answer)") else tr("（关于小应用“$title”，space $space）", "(About the app “$title”, space $space)")
 
 /**
  * The space of [store] on the whole screen, with nothing but a few glass controls over it (openspec space-screen-glass).

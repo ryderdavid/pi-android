@@ -44,6 +44,8 @@ internal class A2uiSpaceApps(
 
     internal val all = HashMap<String, A2uiSpaceApp>()
     fun of(space: String): A2uiSpaceApp = all.getOrPut(space) { A2uiSpaceApp(space, scope, saves, picture, now, call) }
+    /** A page that stands in an answer (openspec research-pages D2). It is known by what is in it, so the same answer has the same page in every place. */
+    fun page(html: String): A2uiSpaceApp = A2uiPage.key(html).let { key -> all.getOrPut(key) { A2uiSpaceApp(key, scope, saves, picture, now, call, page = html) } }
 }
 
 /** Somewhere a space can be shown: a card, or the full screen. */
@@ -58,18 +60,22 @@ internal class A2uiSpaceApp(
     val space: String, private val scope: CoroutineScope, private val saves: A2uiSpaceSaves,
     private val picture: suspend (String, String) -> ByteArray?, private val now: () -> Long,
     private val call: suspend (String, JsonObject) -> A2uiSessionStore.CallOutcome,
+    /** The text of a page that needs nothing from the Mac but its pictures. Null: a space. */
+    val page: String? = null,
 ) {
     val saving = saves.of(space)
 
     // ------------------------------------------------------------------ page and data (D7)
 
-    var html by mutableStateOf<String?>(null); private set
+    var html by mutableStateOf(page); private set
     var data: JsonElement = JsonNull; private set
     /** Grows when the page has to be loaded again. */
     var version by mutableIntStateOf(0); private set
     var problem by mutableStateOf<String?>(null); private set
     private var rev = 0
     private var askedAt = 0L
+    /** A picture of the page did not come, so it is worth another try once there is a connection. */
+    @Volatile private var missed = false
     private var job: Job? = null
 
     /** The owner changed something in the page of [from]. */
@@ -90,6 +96,7 @@ internal class A2uiSpaceApp(
 
     /** Asks the Mac for the present state, unless it was asked a moment ago. */
     fun refresh(force: Boolean = false) {
+        if (page != null) { if (missed) { missed = false; version++ }; return }
         if (job?.isActive == true || (!force && html != null && now() - askedAt < FRESH_MS)) return
         askedAt = now()
         job = scope.launch { load() }
@@ -233,7 +240,7 @@ internal class A2uiSpaceApp(
             if (VIEWPORT.containsMatchIn(page)) height = Int.MAX_VALUE else if (height == Int.MAX_VALUE) height = null
             view.visibility = View.INVISIBLE
             view.setBackgroundColor(android.graphics.Color.parseColor(colors.background))
-            view.loadDataWithBaseURL(A2uiSpace.ORIGIN, A2uiSpace.document(space, page, data, colors, shown), "text/html", "utf-8", null)
+            view.loadDataWithBaseURL(A2uiSpace.ORIGIN, if (this.page != null) A2uiPage.document(page, colors, A2uiPage.kit(frame.context)) else A2uiSpace.document(space, page, data, colors, shown), "text/html", "utf-8", null)
         }
     }
 
@@ -288,7 +295,7 @@ internal class A2uiSpaceApp(
             },
             onLoaded = ::appeared,
             onFailed = { main.post(::failed) },
-            pictures = { file -> runBlocking { withTimeoutOrNull(20_000) { picture(space, file) } } },
+            pictures = { file -> runBlocking { withTimeoutOrNull(20_000) { picture(space, file) } }.also { if (it == null) missed = true } },
             keepsTouch = { !inChat },
         ).also { view ->
             view.onMoved = { onMoved(it) }
