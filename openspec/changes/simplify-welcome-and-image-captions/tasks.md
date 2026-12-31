@@ -1,3 +1,3 @@
 - [x] 1. Remove side rules while preserving mark geometry.
 - [x] 2. Share caption parsing and check live image-only, mixed and literal text.
-- [ ] 3. Verify welcome on the A35.
+- [x] 3. Verify welcome on the A35.
