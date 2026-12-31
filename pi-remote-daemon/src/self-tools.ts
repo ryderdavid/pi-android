@@ -44,7 +44,7 @@ export function openNote(vault:string,ref:string,from=0){
   return `${NOTE}\n${inside}\n\n${part}${left>0?`\n\n[${left} more characters. Go on with from ${from+PART}.]`:''}`
 }
 /** The vault that the search looks through. */
-const vaultOf=()=>JSON.parse(readFileSync(join(homedir(),'.config/obsidian-tailnet/discovery.json'),'utf8')).canonical_vault as string
+export const vaultOf=()=>JSON.parse(readFileSync(join(homedir(),'.config/obsidian-tailnet/discovery.json'),'utf8')).canonical_vault as string
 export function registerOpenNote(pi:any,vault=vaultOf){
   pi.registerTool({
     name:'knowledge_open',label:'Open note',

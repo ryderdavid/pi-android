@@ -14,7 +14,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.pi.studio.agent.RoundButton
+import app.pi.remote.StudioHttpException
+import app.pi.studio.chat.StudioMoveRequests
 import app.pi.studio.chat.holdForFiles
+import app.pi.studio.chat.openStudioConversation
 import app.pi.ui.PiTopBar
 import app.pi.ui.blocks.PiImageViewer
 import app.pi.ui.chat.ModelPickerSheet
@@ -39,7 +42,10 @@ import app.pi.ui.screens.SessionActionRow
 import app.pi.ui.screens.SessionSearchField
 import app.pi.ui.screens.copiedPicture
 import app.pi.ui.screens.takeAttachments
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -101,6 +107,11 @@ import app.pi.protocol.ThinkingBlock
 import app.pi.protocol.TranscriptItem
 import app.pi.studio.LocalEngineHost
 import app.pi.studio.SCRATCH_WORKSPACE
+import app.pi.studio.StudioProfile
+import app.pi.studio.StudioSettings
+import app.pi.studio.chat.engineLive
+import app.pi.studio.chat.inStudioScratch
+import app.pi.studio.isCodeWorkspace
 import app.pi.studio.agent.OnTabAgain
 import app.pi.studio.agent.PlaceHeader
 import app.pi.studio.chat.openFreshStudioSession
@@ -139,11 +150,13 @@ import app.pi.ui.screens.rememberLiveRunningFiles
 import app.pi.ui.screens.rememberStudioWorkspaceIndex
 import app.pi.ui.screens.slimAgeLabel
 import app.pi.ui.startChatWith
+import app.pi.ui.switchStudio
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** Research's own session (openspec add-research-tab D1). It lives as long as the activity, whichever tab is open. */
@@ -178,7 +191,8 @@ internal fun ResearchScreen(contentPadding: PaddingValues, covered: Boolean) {
             // After a cold start the Mac is still being connected, and this runs again when it is.
             if (opening == null || facts.live == null) return@LaunchedEffect
             ResearchStore.opening = null
-            session.openSessionRow(opening.row(session.sessionLibrary.hostFileOf(opening.sessionFile) ?: java.io.File(opening.sessionFile)), SCRATCH_WORKSPACE, shown == opening.id) { open = true }
+            val key = sessionRecordKey(opening.file.path)
+            session.openSessionRow(opening.copy(file = session.sessionLibrary.hostFileOf(opening.file.path) ?: opening.file), SCRATCH_WORKSPACE, shown == key) { open = true }
         }
 
         // What the session asks for: its own chat opens here, everything else is where it always was.
@@ -223,6 +237,8 @@ private fun ResearchChat(session: PiSessionViewModel, contentPadding: PaddingVal
                 listOfNotNull(
                     session.activeSessionPinKey()?.let { own -> PiMenuItem(if (pinned) tr("取消置顶", "Unpin") else tr("置顶", "Pin to top"), icon = if (pinned) PiIcons.PinOff else PiIcons.Pin, tag = "research-pin") { PinnedSessionsStore.toggle(context, own) } },
                     PiMenuItem(tr("重命名", "Rename"), icon = PiIcons.Edit, tag = "research-rename") { renaming = true },
+                    PiMenuItem(tr("保存到笔记", "Save to notes"), icon = PiIcons.EditNote, tag = "research-note") { session.saveToNotes() },
+                    PiMenuItem(tr("在编程中继续", "Continue in Coding"), icon = PiIcons.Pi, tag = "research-to-coding") { StudioMoveRequests.open() },
                     PiMenuItem(tr("归档", "Archive"), icon = PiIcons.Archive, tag = "research-archive") { session.archiveOpenChat() },
                     PiMenuItem(tr("所有对话工具", "All chat tools"), icon = PiIcons.Tune, dividerBefore = true, tag = "research-all-tools") { all() },
                 )
@@ -243,6 +259,45 @@ private fun ResearchChat(session: PiSessionViewModel, contentPadding: PaddingVal
     }
     CompositionLocalProvider(LocalChatChrome provides chrome, LocalChatListPlace provides ChatListPlace.Page) {
         ChatScreen(contentPadding = contentPadding, session = session, onOpenSessions = onBack, onOpenWorkspace = { session.requestNav(app.pi.ui.NavRequest.Settings) }, onOpenSettings = { session.requestNav(app.pi.ui.NavRequest.Settings) })
+    }
+}
+
+/** What Research asks of [coding], wherever the owner is. */
+@Composable
+internal fun ResearchInCoding(coding: PiSessionViewModel) {
+    LaunchedEffect(ResearchStore.offered) { if (ResearchStore.offered) coding.leaveScratch() }
+    val continued = ResearchStore.continued
+    LaunchedEffect(continued) {
+        val (workspace, file) = continued ?: return@LaunchedEffect
+        ResearchStore.continued = null
+        // It asks for the page of its chat itself, which leads to Coding.
+        coding.openStudioConversation(workspace, null, file)
+    }
+}
+
+/**
+ * Coding may still be in Scratch when the Mac turns out to have Research, as on the day of the update or right after pairing.
+ * It goes to the last project, or the first one there is, and nobody is led anywhere by it.
+ */
+private suspend fun PiSessionViewModel.leaveScratch() {
+    state.first { it.engineLive() }
+    if (!inStudioScratch()) return
+    val target = withContext(Dispatchers.IO) {
+        val settings = StudioSettings(getApplication())
+        runCatching { settings.load() }.getOrNull()?.let { now ->
+            (settings.codeStartWorkspace ?: runCatching { now.api().workspaces().firstOrNull { isCodeWorkspace(it.id) }?.id }.getOrNull())?.let { StudioProfile(now.endpoint, now.token, it) }
+        }
+    } ?: return
+    switchStudio(target) { }
+}
+
+/** The last answer as a page in his notes. Again: the same page, brought up to date. */
+internal fun PiSessionViewModel.saveToNotes() {
+    val link = studioTransport() ?: return
+    viewModelScope.launch {
+        val saved = withContext(Dispatchers.IO) { runCatching { link.api.saveNote(link.sessionId) } }
+        saved.getOrNull()?.let { notifyUser(tr("已保存到笔记：$it", "Saved to your notes: $it")) } ?: notifyUser(
+            if ((saved.exceptionOrNull() as? StudioHttpException)?.status == 422) tr("还没有可以保存的回答。", "There is no answer to save yet.") else tr("无法保存到笔记。", "Couldn't save to your notes."), warning = true)
     }
 }
 
@@ -308,7 +363,7 @@ private fun LimitCard(session: PiSessionViewModel, limit: ResearchLimit, now: Pa
     val who = remember { now?.first }
     val at = remember { now?.second }
     val name = who?.name ?: tr("这个服务", "This service")
-    PiCard(Modifier.fillMaxWidth().testTag("research-limit")) {
+    PiCard(Modifier.fillMaxWidth().testTag("research-limit"), contentPadding = PaddingValues(start = PiSpacing.pageHorizontal, end = PiSpacing.pageHorizontal, top = PiSpacing.cardPadding, bottom = if (last) PiSpacing.small else PiSpacing.cardPadding)) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
                 PiIcon(PiIcons.Error, size = PiIconSize.Control, tint = PiTheme.palette.warning)

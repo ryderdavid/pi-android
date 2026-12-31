@@ -61,6 +61,9 @@ internal fun ChatAttentionEffects(
     }
     DisposableEffect(Unit) { onDispose { StudioAttention.looking(null, false) } }
 
+    // From a notice, a card or a link, wherever it is.
+    val toResearch = ResearchStore.opening
+    LaunchedEffect(toResearch) { if (toResearch != null) onOpenResearch() }
     val opening = StudioAttention.opening
     LaunchedEffect(opening) {
         val wanted = opening ?: return@LaunchedEffect
@@ -71,9 +74,8 @@ internal fun ChatAttentionEffects(
             return@LaunchedEffect
         }
         if (ResearchStore.owns(wanted.workspaceId)) {
-            ResearchStore.opening = wanted
+            ResearchStore.opening = wanted.row(File(wanted.sessionFile))
             StudioAttention.opening = null
-            onOpenResearch()
             return@LaunchedEffect
         }
         onOpenChat()

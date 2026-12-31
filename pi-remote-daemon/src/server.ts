@@ -27,6 +27,8 @@ import { piInstall } from './pi-install.ts'
 import { levelsFor } from './research-levels.ts'
 import { conclusion, startedWith } from './research.ts'
 import { Spare } from './research-spare.ts'
+import { lastAnswer, saveNote } from './research-note.ts'
+import { vaultOf } from './self-tools.ts'
 import { Session, SCRATCH, extraSessionDirsFor, sessionDirFor, defaultSessionDir, legacyScratchDir } from './session.ts'
 import { applyStorage, locateChat, previewStorage, readHeader, undoStorage, type StorageHost } from './session-storage.ts'
 import { IdeaMetricsTracker } from './idea-metrics.ts'
@@ -793,6 +795,17 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       sessions.set(session.id,session)
     }
     return {sessionId:session.id,active:true,headSeq:session.replay.head}
+  })
+  /** The last answer as a page in the owner's notes. Only his tap comes here. */
+  app.post<{Params:{id:string}}>('/api/v1/sessions/:id/note',async(req,reply)=>{
+    const session=requireSession(req.params.id)
+    if(session.workspace!==SCRATCH)throw fail(409)
+    const state=await session.request('session.snapshot',{messages:true}) as {sessionId?:string,sessionName?:string|null,messages?:any[]}
+    const last=lastAnswer(state.messages??[])
+    if(!last||!state.sessionId)throw fail(422)
+    let vault:string
+    try { vault=config.notesVault??vaultOf() } catch { return reply.code(503).send({error:'The notes cannot be reached'}) }
+    return {path:await saveNote(vault,{id:state.sessionId,title:state.sessionName||last.question.split('\n')[0].slice(0,120),...last})}
   })
   /** What the last answer of each chat says, for the list of Research (openspec add-research-tab D8). */
   app.post('/api/v1/research/conclusions',async req=>{

@@ -192,3 +192,23 @@ test('the list says what each answer was, and nothing of a chat that is not ther
   const got = await s.api('research/conclusions', { ids: [id, '01a2a000-0000-7000-8000-0000000000ff'] })
   assert.deepEqual(got.json, { conclusions: { [id]: 'done. It keeps for three months.' } })
 })
+
+test('an answer is saved as one page of the vault, readable without the app', async t => {
+  const vault = join((await import('node:os')).tmpdir(), 'vault-' + process.pid); await mkdir(join(vault, 'Resources', 'Research'), { recursive: true })
+  t.after(() => import('node:fs/promises').then(f => f.rm(vault, { recursive: true, force: true })))
+  const his = join(vault, 'Resources/Research/2026-12-31 - Oil?.md'.replace('?', '')); await writeFile(his, 'HIS OWN PAGE')
+  const sources = '```pi-ui\n' + JSON.stringify({ type: 'sources', items: [{ n: 1, title: 'Oil', kind: 'web', ref: 'https://oil.example', excerpt: 'Three months' }, { n: 2, title: 'Pantry', kind: 'notes', ref: 'House/Pantry.md' }] }) + '\n```'
+  const s = await studio(t, { config: { notesVault: vault } }); s.says('**Three months.** [1]\n\n' + sources + '\n\n```a2ui\n{"x":1}\n```')
+  const chat = await s.open('knowledge')
+  assert.equal((await s.api('sessions/' + chat.id + '/note', {})).status, 422, 'nothing to save yet')
+  await chat.turn('Oil?')
+  const saved = await s.api('sessions/' + chat.id + '/note', {}); assert.equal(saved.status, 200)
+  const page = await readFile(join(vault, saved.json.path), 'utf8')
+  assert.match(saved.json.path, /^Resources\/Research\/\d{4}-\d\d-\d\d - Oil( 2)?\.md$/)
+  assert.match(page, /\n# Oil\?\n\n> Oil\?\n\n/); assert.match(page, /## Sources\n\n1\. \[Oil\]\(https:\/\/oil\.example\) – Three months\n2\. \[\[House\/Pantry\|Pantry\]\]/); assert.doesNotMatch(page, /pi-ui|a2ui/)
+  await chat.turn('Go deeper.')
+  const again = await s.api('sessions/' + chat.id + '/note', {}); assert.equal(again.json.path, saved.json.path, 'the same page')
+  assert.match(await readFile(join(vault, saved.json.path), 'utf8'), /> Oil\?\n/, 'under the real question')
+  assert.equal(await readFile(his, 'utf8'), 'HIS OWN PAGE')
+  assert.equal((await s.api('sessions/' + (await s.open('repo:demo')).id + '/note', {})).status, 409)
+})

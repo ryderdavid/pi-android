@@ -190,6 +190,8 @@ internal fun PiSessionViewModel.openSessionRow(
     isActive: Boolean,
     onOpened: () -> Unit,
 ) {
+    // Its chats open in their own place, wherever the way to them was.
+    if (place == app.pi.di.SessionPlace.Coding && app.pi.studio.research.ResearchStore.owns(targetWorkspace)) { app.pi.studio.research.ResearchStore.opening = summary; return }
     // The conversation on screen, with nothing else being opened over it.
     if (isActive && state.value.fresh == null) return onOpened()
     val transport = studioTransport()

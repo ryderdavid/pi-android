@@ -37,7 +37,7 @@ internal fun visibleSessionGroups(groups: List<SessionGroup>, project: String?):
 
 /** Where a chat can start from the list. Scratch is there also when a filter leaves none of its chats (openspec start-bar-scratch). */
 internal fun startPlaces(projects: List<SessionGroup>, groups: List<SessionGroup>, picked: SessionGroup?, index: StudioWorkspaceIndex?): List<SessionGroup> =
-    (projects + groups + listOfNotNull(picked) + withStudioWorkspaces(emptyList(), index, withEmptyScratch = true)).distinctBy(::projectKeyOf)
+    (projects + groups + listOfNotNull(picked) + withStudioWorkspaces(emptyList(), index, withEmptyScratch = true)).distinctBy(::projectKeyOf).filterNot { it.scratch && app.pi.studio.research.ResearchStore.offered }
 
 /** What the owner picked in the bar, else the project he filtered the list to, else Scratch. Without a Mac there is no Scratch: then the open chat's project. */
 internal fun startPlace(places: List<SessionGroup>, picked: SessionGroup?, filter: String?): SessionGroup? =

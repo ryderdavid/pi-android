@@ -45,6 +45,8 @@ export const schema = z.object({
   chatConfirmTools:z.array(z.string().min(1).max(128)).max(64).default([...DEFAULT_CONFIRM_TOOLS]),
   allowedTailscaleUsers:z.array(z.string().min(1)).default([]),
   maxConcurrentSessions:z.int().min(1).max(32).default(8),
+  // The Obsidian vault that "Save to notes" writes to. Default: the one that the search of notes reads.
+  notesVault:absolutePath.optional(),
   // How long an unused research session is kept ready (openspec add-research-tab D11). 0: none is.
   researchSpareMs:z.int().min(0).max(86400000).default(2*3600000),
   // OpenSpec CLI for continue handoffs: a binary or an openspec.js run with this Node. Default: the pinned

@@ -8,7 +8,7 @@ import androidx.core.content.edit
 import app.pi.remote.StudioApi
 import app.pi.studio.SCRATCH_WORKSPACE
 import app.pi.studio.StudioSettings
-import app.pi.studio.attention.ChatAttention
+import app.pi.session.SessionSummary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,8 +37,10 @@ internal object ResearchStore {
     var conclusions by mutableStateOf<Map<String, String>>(emptyMap()); private set
     /** The chat of Research he is looking at, or null. */
     var looking by mutableStateOf<String?>(null)
-    /** A chat that a notice leads to. */
-    var opening by mutableStateOf<ChatAttention?>(null)
+    /** A chat of Research that something elsewhere leads to, such as a notice or a card. */
+    var opening by mutableStateOf<SessionSummary?>(null)
+    /** A question that goes on in a project: the workspace, and the copy of the chat there. */
+    var continued by mutableStateOf<Pair<String, String>?>(null)
 
     /** Whether a chat of this workspace is Research's. Without Research, Scratch is Coding's as before. */
     fun owns(workspace: String?) = offered && workspace == SCRATCH_WORKSPACE

@@ -280,6 +280,8 @@ class StudioApi internal constructor(
     fun conclusions(ids: List<String>): Map<String, String> = execute(request("api","v1","research","conclusions")
         .post(buildJsonObject { put("ids", kotlinx.serialization.json.JsonArray(ids.take(200).map { kotlinx.serialization.json.JsonPrimitive(it) })) }.toString().toRequestBody("application/json".toMediaType())))
         .getValue("conclusions").jsonObject.mapValues { it.value.jsonPrimitive.content }
+    /** Saves the last answer to the owner's notes and returns where. 422: there is none yet. 503: the notes cannot be reached. */
+    fun saveNote(session: String): String = execute(request("api","v1","sessions",session,"note").post("{}".toRequestBody("application/json".toMediaType()))).text("path")
     /** `{services}` of a live research session (openspec add-research-tab D7). */
     fun levels(session: String): JsonObject = execute(request("api","v1","sessions",session,"levels"))
 

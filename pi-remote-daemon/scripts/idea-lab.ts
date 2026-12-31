@@ -33,7 +33,7 @@ process.env.PI_OFFLINE = '1'
 const port = Number(process.argv[2] ?? 4199)
 const root = await realpath(await mkdtemp(join(tmpdir(), 'pi-idea-lab-')))
 const code = join(root, 'code'), agentDir = join(root, 'agent'), scratch = join(code, 'Notes', 'Scratch')
-for (const d of [join(code, 'reader'), join(code, 'pi-android'), join(scratch, '.pi'), agentDir, join(root, 'knowledge')]) await mkdir(d, { recursive: true })
+for (const d of [join(root, 'vault', 'Resources'), join(code, 'reader'), join(code, 'pi-android'), join(scratch, '.pi'), agentDir, join(root, 'knowledge')]) await mkdir(d, { recursive: true })
 
 const fence = '```'
 
@@ -408,7 +408,7 @@ if (process.env.LAB_PACKAGES) {
     } catch {}
   }, 500).unref()
 }
-const config = schema.parse({ codeRoot: code, agentDir, knowledgeRoot: join(root, 'knowledge'), attachmentsRoot: join(root, 'attachments'), port, watchedProjects: [], adoptSessions: false, bearerToken: randomBytes(32).toString('hex'), ...(process.env.LAB_OPENSPEC ? { openspecCli: process.env.LAB_OPENSPEC } : {}) })
+const config = schema.parse({ notesVault: join(root, 'vault'), codeRoot: code, agentDir, knowledgeRoot: join(root, 'knowledge'), attachmentsRoot: join(root, 'attachments'), port, watchedProjects: [], adoptSessions: false, bearerToken: randomBytes(32).toString('hex'), ...(process.env.LAB_OPENSPEC ? { openspecCli: process.env.LAB_OPENSPEC } : {}) })
 // One "For you" briefing, which opens in Scratch.
 await new Heartbeat(config).publish('repo', 'lab-briefing', 'reader: search proposal changed', 'The offline search proposal gained two tasks.', join(code, 'reader'), 'What changed in the reader search proposal?')
 const agentFiles = join(root, 'agent-files')

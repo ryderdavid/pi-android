@@ -128,7 +128,12 @@ class ResearchLiveTest {
             until("the limit") { there("research-limit") }; shot("6-limit")
             tap("research-limit-ask-chatgpt"); until("ChatGPT answers") { research.state.value.let { s -> !s.streaming && s.transcript.lastOrNull() is AssistantText } }
             assertEquals("chatgpt standard", level()); assertEquals("allowance once or twice, never typed", "What is left of my allowance?", research.said().last()); shot("6-elsewhere")
-            tap("tab:coding"); until("coding") { selected("coding") }
+            tap("chat-more"); until("its menu") { there("research-note") }; tap("research-note"); until("it is saved") { research.state.value.notices.any { "Resources/Research" in it.message } || shows("Resources/Research") }; shot("7-saved")
+            // It goes on in a project, and the question stays.
+            tap("chat-more"); until("its menu") { there("research-to-coding") }; tap("research-to-coding"); until("the projects") { shows("Continue in Coding") && shows("reader") }; shot("7-to-coding")
+            rule.onAllNodes(androidx.compose.ui.test.hasText("reader")).onFirst().performClick()
+            until("in the project", 60) { selected("coding") && coding.studioTransport()?.workspace == "repo:reader" && coding.said().lastOrNull() == "What is left of my allowance?" }
+            assertEquals(SCRATCH_WORKSPACE, research.studioTransport()?.workspace); shot("7-in-coding")
             tap("tab:research"); until("the same question") { there("chat-title") }
             assertEquals("What is left of my allowance?", research.said().last())
             tap("tab:research"); until("the list") { !there("chat-title") }; shot("1-home-after")

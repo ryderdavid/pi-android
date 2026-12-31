@@ -67,7 +67,7 @@ internal fun studioScratch(): Boolean = activeStudio()?.workspace == SCRATCH_WOR
 
 /** A workspace as the owner reads it: "Scratch", or the project's folder. */
 internal fun projectLabel(workspace: String): String =
-    if (workspace == SCRATCH_WORKSPACE) tr("Scratch 草稿区", "Scratch")
+    if (workspace == SCRATCH_WORKSPACE) if (app.pi.studio.research.ResearchStore.offered) tr("研究", "Research") else tr("Scratch 草稿区", "Scratch")
     else workspace.removePrefix("repo:").removePrefix("worktree:").replace(":", " / ")
 
 /** The header line for a conversation in [workspace] on the computer. */
@@ -129,7 +129,8 @@ internal fun StudioWelcomeFolder() {
     }
     DraftProjectRow(current, branch,
         onPick = { picking = true },
-        onClear = { finish(SCRATCH_WORKSPACE) },
+        // Where Research is there, a coding chat always has a project (openspec add-research-tab).
+        onClear = if (app.pi.studio.research.ResearchStore.offered) null else ({ finish(SCRATCH_WORKSPACE) }),
         modifier = Modifier.welcomePiece(WelcomePiece.Folder),
     )
     if (picking) {
@@ -137,7 +138,7 @@ internal fun StudioWelcomeFolder() {
         val known = knownDraftProjects(current, PinnedFoldersStore.keys,
             listOfNotNull(settings.defaultCodeWorkspace) + settings.recentCodeWorkspaces)
         DraftProjectSheet(current, known, load = {
-            withContext(Dispatchers.IO) { checkNotNull(settings.load()).api().workspaces() }
+            withContext(Dispatchers.IO) { checkNotNull(settings.load()).api().workspaces() }.filterNot { app.pi.studio.research.ResearchStore.owns(it.id) }
         }, onSelect = { finish(it) }, onDismiss = { finish(null) })
     }
 }
@@ -147,7 +148,7 @@ internal fun DraftProjectRow(
     current: String?,
     branch: String?,
     onPick: () -> Unit,
-    onClear: () -> Unit,
+    onClear: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val palette = PiTheme.palette
@@ -174,7 +175,7 @@ internal fun DraftProjectRow(
                 Text(detail, style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             PiIcon(PiIcons.ChevronDown, size = PiIconSize.Inline, tint = palette.muted)
-            if (selected) PiIconSquareButton(PiIcons.Close, tr("清除项目", "Clear project"), onClear,
+            if (selected && onClear != null) PiIconSquareButton(PiIcons.Close, tr("清除项目", "Clear project"), onClear,
                 size = 48.dp, tint = palette.muted)
         }
     }

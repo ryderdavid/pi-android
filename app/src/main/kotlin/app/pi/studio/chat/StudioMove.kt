@@ -77,7 +77,8 @@ internal fun PiSessionViewModel.moveStudioConversation(workspaceId: String) {
             return@launch
         }
         android.util.Log.i("PiStudio", "moved conversation to a project")
-        openStudioConversation(workspaceId, null, file)
+        // From Research it goes on in Coding, and the question stays where it is.
+        if (place == app.pi.di.SessionPlace.Research) app.pi.studio.research.ResearchStore.continued = workspaceId to file else openStudioConversation(workspaceId, null, file)
     }
 }
 
@@ -132,9 +133,11 @@ internal fun StudioMoveSheet(session: PiSessionViewModel, targets: StudioMoveTar
                 .padding(bottom = 22.dp),
             verticalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding),
         ) {
-            Text(tr("移到项目", "Move to project"), style = PiType.title, color = palette.text)
+            val researches = session.place == app.pi.di.SessionPlace.Research
+            Text(if (researches) tr("在编程中继续", "Continue in Coding") else tr("移到项目", "Move to project"), style = PiType.title, color = palette.text)
             Text(
-                tr("把这段对话复制到所选项目里，在那里继续。原对话保留在 Scratch。",
+                if (researches) tr("把这段对话复制到所选项目里，在那里继续。原问题保留在研究中。", "Copies this conversation into the project you pick and continues it there. The question stays in Research.")
+                else tr("把这段对话复制到所选项目里，在那里继续。原对话保留在 Scratch。",
                     "Copies this conversation into the project you pick and continues it there. The original stays in Scratch."),
                 style = PiType.caption,
                 color = palette.muted,

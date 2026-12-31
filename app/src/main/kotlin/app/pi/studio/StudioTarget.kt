@@ -197,7 +197,8 @@ internal fun StudioTargetDialog(onDismiss: () -> Unit) {
                     placeholder = if (stored?.endpoint == origin) tr("已保存密钥", "Saved token") else "",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     visualTransformation = PasswordVisualTransformation())
-                if (!(active && vm.inStudioScratch())) PiPrimaryButton(tr("连接并打开 Scratch", "Connect and open Scratch"), { connect(true) },
+                // Where Research is there, it has its own tab, and Coding opens a project from its list.
+                if (!(active && (vm.inStudioScratch() || app.pi.studio.research.ResearchStore.offered))) PiPrimaryButton(tr("连接并打开 Scratch", "Connect and open Scratch"), { connect(true) },
                     Modifier.fillMaxWidth(), enabled = canConnect, leadingIcon = PiIcons.Lightbulb)
                 PiSecondaryButton(tr("选择文件夹", "Choose a folder"), { connect(false) },
                     Modifier.fillMaxWidth(), enabled = canConnect, leadingIcon = PiIcons.Folder)

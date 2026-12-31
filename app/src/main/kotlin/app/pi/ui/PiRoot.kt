@@ -686,6 +686,7 @@ fun PiRoot() {
     // the local engine.
     val session: PiSessionViewModel = viewModel()
     LaunchedEffect(Unit) { session.boot() }
+    app.pi.studio.research.ResearchInCoding(session)
     // The assistant is gone for good: there is only Coding.
     LaunchedEffect(tabbed, current) { if (!tabbed && current == PiRoute.Agent) { session.closeOverlay(); backStack.popToRoot(PiRoute.Chat) } }
     // Coding begins with the list.

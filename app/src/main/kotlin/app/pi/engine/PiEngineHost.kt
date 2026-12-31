@@ -930,7 +930,12 @@ class PiEngineHost(
         val t0 = android.os.SystemClock.elapsedRealtime()
         fun mark(step: String) = android.util.Log.i("PiStudio", "boot " + step + " +" + (android.os.SystemClock.elapsedRealtime() - t0) + "ms")
         return try {
-            val profile = requireNotNull(settings.load())
+            val profile = requireNotNull(settings.load()).let { saved ->
+                // Scratch is Research's, and no project was used yet: the first one there is, so that both never hold one session.
+                if (pinned != null || !settings.macKnowsResearch || saved.workspace != app.pi.studio.SCRATCH_WORKSPACE) saved
+                else runCatching { saved.api().workspaces().firstOrNull { app.pi.studio.isCodeWorkspace(it.id) } }.getOrNull()
+                    ?.let { app.pi.studio.StudioProfile(saved.endpoint, saved.token, it.id).also(settings::selectRemote) } ?: saved
+            }
             check(fresh == null || (fresh.endpoint == profile.endpoint && fresh.workspace == profile.workspace))
             val engine = connectStudio(profile, settings, fresh?.id, ::mark)
             activeStudioKey = studioKey(profile)
