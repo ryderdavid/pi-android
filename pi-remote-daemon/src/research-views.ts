@@ -19,7 +19,7 @@ function cells() {
       // Neighbours of one shade are one piece, which keeps the path short.
       d: [...row.matchAll(new RegExp(value + '+', 'g'))].map(m => `M${m.index * 12} 0h${m[0].length * 12 - 1}v20h-${m[0].length * 12 - 1}z`).join('') })) }))
   return view('answer-street-noise', 'When the street is loud', [...parts, { id: 'hours', component: 'Row', children: ['gap', 'h0', 'h1', 'h2', 'h3'] }, { id: 'gap', component: 'Draw', width: 40, height: 8, label: ' ', shapes: [] },
-    ...['12 AM', '6 AM', '12 PM', '6 PM'].map((t, i) => words('h' + i, t, { ...quiet, weight: 1 }))])
+    ...['12 AM', '6 AM', '12 PM', '6 PM'].map((t, i) => words('h' + i, t, { ...quiet, weight: 6 }))])
 }
 
 /** Sizes, drawn to scale beside something he knows. 24 units are one metre. */
@@ -45,20 +45,20 @@ This decides between everything above. Before you write the answer, ask yourself
    - values over two things, such as day and hour: cells, shaded by value, so that the good stretch shows as a patch
    - things that last, overlap or have to fit together: bars on one shared line of time
    - what rises, falls or runs out: a curve, with the moment or the limit that matters marked on it
-   - a number that is only good or bad against limits: its place on a scale with the zones drawn
+   - a number that means something only against limits, also when he asks whether his own is high, normal or enough: its place on a scale with the zones drawn
    - sizes, distances, positions, how something is built: a drawing to scale, beside something he knows
    - how something works: the thing itself drawn in its stages, with what moves in the accent colour
    - what depends on a number of his: the same view with a slider
    - what is known by its look: a real picture
    Often the answer lies in reading two or three of these together. Then put them under each other on the same axis, in one view.
 3. A table is for looking up single values and for things that differ in words. If he has to read every cell to find the answer, it is not drawn yet. The same goes for a list of steps that is really a line of time, and for a column of verdicts such as good, maybe and poor.
-4. Draw with your own checked values, not with those of a picture you only glanced at. Leave out what does not change the answer. Give each colour one meaning and show it in a key, a small patch with its word. Never name a colour, because his theme decides it. Put units and a few marks on the axis, and let the answer itself have the accent colour. Where sources disagree or nobody knows, show that too and do not draw it as certain.
-5. A ready chart of one row of numbers is enough when that row is the whole answer. When what decides is something else too, such as where, when, how sure or above which limit, it leaves out the answer: draw that.
+4. Draw with your own checked values, not with those of a picture you only glanced at. Leave out what does not change the answer. Give each colour one meaning and show it in a key, a small patch with its word. Never name a colour, because his theme decides it. Put units and a few marks on the axis, and let the answer itself have the accent colour. Where sources disagree or nobody knows, show that too and do not draw it as certain. Before you send it, hold every length, place and shade against its number: a drawing that says something else than its own figures is worse than none.
+5. A ready chart of one row of numbers is enough when that row is the whole answer. When what decides is something else too, such as where, when, how sure or above which limit, it leaves out the answer: draw that. Advice and things to do belong in the text and never take the place of the view.
 6. One good view, then the answer in a sentence or two under it. The rest goes behind More as before.
 
 A single fact, a yes or no, a definition or a short list to look things up in stays as it is: words, or a plain table. Never draw to decorate.
 
-How to draw it: a card is 336 wide on his phone. Draw has no letters, so names and marks of an axis are Words beside or under it: a Row with Words of weight 1 before a Draw of 288, which leaves room for five letters (Mon 4, not Tonight), or a caption above a Draw of 336. From faint to strong the paints are track, line, muted, text, and accent for what matters; success, warning and error only for good, careful and bad. Cells of one shade are one path, "M0 0h11v20h-11z" for each, at most 1000 characters. More than a handful of shapes: let one piece of code work out the values and print the finished paths, in the same step as the last numbers you need, and copy them. Do not work on the look for several rounds. TimeTrack(from, to, hours true, label, blocks:[{start,end,state sure|unsure}]) draws the hours of one day by itself. Two views to copy the making from, not the subject:
+How to draw it: a card is 336 wide on his phone. Draw has no letters, so names and marks of an axis are Words beside or under it: a Row with Words of weight 1 before a Draw of 288, which leaves room for five letters (Mon 4, not Tonight), or a caption above a Draw of 336. Marks must stand where they belong: the row of marks is exactly as wide as the Draw above it, so it begins with the same gap (a Draw of 40 without shapes beside one of 288, nothing beside one of 336). Each mark is a Words at the left edge of its stretch, and its weight is the length of that stretch: 12 AM, 6 AM, 12 PM and 6 PM under a whole day have 6, 6, 6 and 6, and 7 PM, 11 PM and 3 AM under a night until 6 AM have 4, 4 and 3. From faint to strong the paints are track, line, muted, text, and accent for what matters; success, warning and error only for good, careful and bad. Cells of one shade are one path, "M0 0h11v20h-11z" for each, at most 1000 characters. More than a handful of shapes: let one piece of code work out the values and print the finished paths, in the same step as the last numbers you need, and copy them. Do not work on the look for several rounds. TimeTrack(from, to, hours true, label, blocks:[{start,end,state sure|unsure}]) draws the hours of one day by itself. Two views to copy the making from, not the subject:
 ${cells()}
 ${scale()}`
 
