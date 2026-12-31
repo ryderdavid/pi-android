@@ -78,6 +78,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -1367,6 +1368,10 @@ private fun UnifiedDeliveryCapsule(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // While a chat works this is the Send button for a screen reader, and for another app that looks
+        // for one (openspec steer-is-send). Its contents are left out of that tree, so the button itself has the name.
+        // It stands after the click, which it would clear otherwise.
+        val send = tr("发送", "Send")
         Row(
             modifier = Modifier
                 .heightIn(min = 36.dp)
@@ -1383,6 +1388,7 @@ private fun UnifiedDeliveryCapsule(
                     haptic = PiHaptic.None,
                     onClick = onSteer,
                 )
+                .clearAndSetSemantics { contentDescription = send }
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
