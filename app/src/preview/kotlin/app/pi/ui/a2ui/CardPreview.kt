@@ -28,6 +28,23 @@ private class Renderer {
     fun start() { sdk.setup(); sdk.prepare() }
     fun stop() = sdk.teardown()
 
+    fun scene(request: JsonObject): BufferedImage {
+        val scene = ComposeScene(request)
+        val view = ComposeView(sdk.context).apply {
+            layoutParams = LayoutParams(scene.widthPx, scene.heightPx)
+            setContent { scene.Draw() }
+        }
+        var frame: BufferedImage? = null
+        capture = { image ->
+            check(view.width == scene.widthPx && view.height == scene.heightPx)
+            frame = image.getSubimage(0, 0, view.width, view.height)
+        }
+        try {
+            sdk.snapshot(view, offsetMillis = scene.time)
+            return checkNotNull(frame)
+        } finally { capture = null; view.disposeComposition() }
+    }
+
     fun draw(request: JsonObject) = runBlocking {
         ElementStudio.render(request.getValue("surface").jsonObject, request) { body, look, state ->
             val width = (look.width * ElementStudio.SCALE).toInt()
@@ -62,15 +79,34 @@ private class Renderer {
 }
 
 // Reserve stdout for framed replies. The daemon owns the pipe and the idle timer.
-fun main() {
+fun main(args: Array<String>) {
+    val scenes = args.contentEquals(arrayOf("--scenes"))
+    require(args.isEmpty() || scenes)
     val replies = System.out
     System.setOut(System.err)
     val renderer = Renderer()
     renderer.start()
     try {
         System.`in`.bufferedReader().forEachLine { line ->
-            val result = renderer.draw(Json.parseToJsonElement(line).jsonObject)
-            replies.println("PI_CARD:$result")
+            if (scenes) {
+                val result = try {
+                    val image = renderer.scene(Json.parseToJsonElement(line).jsonObject)
+                    val bytes = ByteArrayOutputStream()
+                    check(ImageIO.write(image, "png", bytes))
+                    buildJsonObject {
+                        put("width", image.width)
+                        put("height", image.height)
+                        put("type", "image/png")
+                        put("base64", Base64.getEncoder().encodeToString(bytes.toByteArray()))
+                    }
+                } catch (e: Exception) {
+                    buildJsonObject { put("error", e.message ?: e.javaClass.simpleName) }
+                }
+                replies.println("PI_SCENE:$result")
+            } else {
+                val result = renderer.draw(Json.parseToJsonElement(line).jsonObject)
+                replies.println("PI_CARD:$result")
+            }
             replies.flush()
         }
     } finally { renderer.stop() }
@@ -86,6 +122,16 @@ class CardPreviewTest {
             val pictures = renderer.draw(request).getValue("pictures").jsonArray
             check(pictures.map { it.jsonObject.getValue("width").jsonPrimitive.int } == listOf(768,768,768,1440))
             check(pictures.map { it.jsonObject["base64"] }.distinct().size == 4)
+            fun scene(json: String) = renderer.scene(Json.parseToJsonElement(json).jsonObject)
+            check(runCatching { scene("""{"scene":"java.lang.Runtime"}""") }.exceptionOrNull() is IllegalArgumentException)
+            check(runCatching { scene("""{"scene":"message","width":9999}""") }.exceptionOrNull() is IllegalArgumentException)
+            val welcome = scene("""{"scene":"welcome","width":360,"height":500}""")
+            check(welcome.width == 720 && welcome.height == 1000)
+            fun colors(image: BufferedImage) = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
+            check(colors(welcome).any { it != welcome.getRGB(0, 0) })
+            val first = colors(scene("""{"scene":"message","height":120,"dark":false,"state":{"text":"One"}}"""))
+            val second = colors(scene("""{"scene":"message","height":120,"dark":false,"state":{"text":"Another"}}"""))
+            check(!first.contentEquals(second))
         } finally { renderer.stop() }
     }
 }

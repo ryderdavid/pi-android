@@ -1,0 +1,3 @@
+- [x] 1. Add a compiled scene registry and local request mode.
+- [x] 2. Provide a command and document fixtures and limitations.
+- [x] 3. Exercise real scenes and card compatibility.
