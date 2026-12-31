@@ -60,8 +60,11 @@ class TwoSessionsLiveTest {
     private fun PiSessionViewModel.tool() = state.value.transcript.filterIsInstance<ToolCall>().singleOrNull()
     private fun PiSessionViewModel.at() = main { studioTransport()?.workspace }
     private fun PiSessionViewModel.freshChat(workspace: String) {
+        val before = state.value.meta.sessionId
         main { openFreshStudioSession(workspace) }
-        until("a new chat") { it.fresh == null && it.engineLive() && it.transcript.isEmpty() }
+        // The day and the model stand in it already; no message does.
+        until("a new chat") { s -> s.fresh == null && s.engineLive() && s.meta.sessionId.let { it != null && it != before } &&
+            s.transcript.none { it is UserMessage || it is AssistantText || it is ToolCall } }
     }
 
     private fun both(work: (ActivityScenario<MainActivity>) -> Unit) {
@@ -127,7 +130,7 @@ class TwoSessionsLiveTest {
         assertEquals(SCRATCH_WORKSPACE, research.at())
         main { research.send("still here") }
         research.until("answered") { s -> !s.streaming && s.transcript.any { it is AssistantText } }
-        assertTrue("one connection each", main { coding.host.studioConnections().none { it.workspaceId == SCRATCH_WORKSPACE } })
+        assertTrue("one connection each", main { coding.host.studioConnections().none { it.workspace == SCRATCH_WORKSPACE } })
         coding.freshChat("repo:pi-android")
     }
 

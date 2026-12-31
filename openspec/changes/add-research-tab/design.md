@@ -17,7 +17,7 @@ Spec for everything visible: board `design/boards/research-tab`, revision 7, dir
 ## Decisions
 **D1. A second session, not a switch.** Research has its own `PiSessionViewModel` (key `research`) on its own `PiAppContainer`, so transcript, scroll, draft and a running turn are separate from Coding's. Switching the one session between workspaces would keep the turn on the Mac but lose what is on the phone. A light chat like `AgentStore` would mean a second implementation of transcript, cards, attachments and retry.
 
-**D2. Its place is pinned.** The research `PiEngineHost` always opens the workspace `knowledge` with the saved pairing. It never writes the pairing's workspace, never starts an engine on the phone, and never parks or preloads another. The coding host never opens or preloads `knowledge`: the Mac drops the older of two sockets to one session.
+**D2. Its place is pinned.** The research `PiEngineHost` always opens the workspace `knowledge` with the saved pairing. It never writes the pairing's workspace, never starts an engine on the phone, and never preloads another. The coding host never opens or preloads `knowledge`: the Mac drops the older of two sockets to one session.
 
 **D3. What is one per app stays one.** The foreground service lives while either session needs it; its Stop reaches both. `PiEngineHost`'s process lock stays shared. `activeStudio()` and what reads the container directly take the session of the page they are on, from a composition local, and Coding's by default.
 

@@ -1,8 +1,9 @@
 ## 1. A connection of its own
-- [ ] 1.1 `PiEngineHost` with a pinned workspace: pairing only, no engine on the phone, no parking or preloading
-- [ ] 1.2 A second `PiAppContainer` and `PiSessionViewModel`; service, Stop and `activeStudio()` for two sessions
-- [ ] 1.3 Coding never opens or preloads `knowledge` where Research is there
-- [ ] 1.4 Tests: both work at once, one stopped, the Mac lost and back
+- [x] 1.1 `PiEngineHost` with a pinned workspace: pairing only, no engine on the phone, no parking or preloading
+- [x] 1.2 A second `PiAppContainer` and `PiSessionViewModel`; service, Stop and `activeStudio()` for two sessions
+- [x] 1.3 Coding never opens or preloads `knowledge` where Research is there (without any project known yet: 6.2)
+- [x] 1.4 Tests: both work at once, one stopped, the service for two (`TwoSessionsLiveTest`)
+- [ ] 1.5 The Mac lost and back with both open, once there is a page to see it on
 
 ## 2. Tuned for looking things up (daemon)
 - [ ] 2.1 The mark of a research session, the packages and rules it leaves out, its instructions
