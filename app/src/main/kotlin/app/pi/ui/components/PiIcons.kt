@@ -76,6 +76,7 @@ import com.composables.icons.lucide.Hourglass
 import com.composables.icons.lucide.House
 import com.composables.icons.lucide.Image
 import com.composables.icons.lucide.ImageOff
+import com.composables.icons.lucide.Paintbrush
 import com.composables.icons.lucide.Images
 import com.composables.icons.lucide.Info
 import com.composables.icons.lucide.Key
@@ -301,6 +302,7 @@ object PiIcons {
 
     // ----------------------------------------------------------------- media --
     val Image: ImageVector get() = Lucide.Image
+    val Paintbrush: ImageVector get() = Lucide.Paintbrush
     val ImageOff: ImageVector get() = Lucide.ImageOff
     val Gallery: ImageVector get() = Lucide.Images
     val Movie: ImageVector get() = Lucide.Film

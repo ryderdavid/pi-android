@@ -20,6 +20,7 @@ class FoldedTextTest {
     @Test fun `without a card or a mark everything is shown`() {
         for (t in listOf("Plain words.", "$card\nShort.", "", "Read <b>more</b> <!-- a note -->")) assertEquals(listOf(Part(t)), FoldedText.parts(t))
         assertEquals(listOf(Part("Short.\nLong.")), FoldedText.parts("Short.\n<!--more-->\nLong."))
+        assertEquals("the short answer stands in the message above", listOf(Part("", "Long.\nLonger.")), FoldedText.parts("\n<!--more-->\nLong.\nLonger."))
         assertEquals("nothing to add", listOf(Part("$card\nShort.")), FoldedText.parts("$card\nShort.\n<!--more-->\n"))
         assertEquals("the mark comes before the card", listOf(Part("Short.\nLong.\n$card")), FoldedText.parts("Short.\n<!--more-->\nLong.\n$card"))
     }

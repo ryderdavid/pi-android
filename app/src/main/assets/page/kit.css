@@ -17,3 +17,5 @@ input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px
 .slide{display:grid;grid-template-columns:1fr auto;align-items:baseline;font-weight:500}.slide output{font-size:17px;font-weight:600}.slide input{grid-column:1/-1;margin:-4px 0 -8px}
 .box{padding:11px 13px;border-radius:12px;background:var(--well)}
 .plate{position:relative;overflow:hidden;--text:#1e3238;--soft:#52686f;--raised:#fffdf6;--line:rgba(120,110,80,.45);color:#1e3238}.plate img{display:block;width:100%}.plate svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.tag{position:absolute;transform:translate(-50%,-50%);padding:3px 10px;border-radius:13px;background:var(--raised);color:var(--text);box-shadow:0 2px 7px rgba(40,30,10,.18);font-size:13px;line-height:18px;font-weight:600;white-space:nowrap}
+/* room for both: on a wide window the words stand beside the picture */
+@media (min-width:720px){body:has(>.art+.body,>.plate+.body){display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:center;gap:0 12px}body>.art,body>.plate{border-radius:16px}body>.body{max-width:460px}}

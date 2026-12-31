@@ -182,4 +182,16 @@ class SpaceAppTest {
         val pace = app.pi.ui.components.PiGlassPace
         assertTrue(pace.tooSlow(List(48) { 30f })); assertTrue(!pace.tooSlow(List(20) { 90f })); assertTrue(!pace.tooSlow(List(40) { 9f } + List(20) { 80f }))
     }
+
+    @Test fun `a page in an answer asks the Mac for nothing, and is the same page in every place`() = live {
+        val mac = Mac(); val apps = apps(mac); val html = """<img src="pictures/trout-0a1b2c3d.jpg"><p>1</p>"""
+        val app = apps.page(html)
+        app.refresh(); app.refresh(force = true); delay(20)
+        assertEquals(html, app.html); assertEquals(0, app.version); assertTrue(mac.calls.isEmpty())
+        assertSame(app, apps.page(html)); assertSame("the full screen finds it by its name", app, apps.of(app.space))
+        assertTrue(A2uiPage.isKey(app.space)); assertTrue(!A2uiPage.isKey("page-1")); assertTrue(apps.page("$html ") !== app)
+        assertEquals(listOf("trout-0a1b2c3d.jpg"), A2uiPage.pictures(html + html)); assertEquals("still being written", emptyList<String>(), A2uiPage.pictures("<img src=\"pictures/trout-0a1b"))
+        val doc = A2uiPage.document(html, CanvasColors("#000000", "#ffffff", true, "--ground:#010203"), "<style>:root{--ground:#fff}</style>")
+        assertTrue(doc.contains("class=\"dark\"")); assertTrue("the theme stands after the kit", doc.indexOf("--ground:#010203") > doc.indexOf("--ground:#fff"))
+    }
 }

@@ -197,11 +197,14 @@ internal object A2uiSpacePictures {
     }
 
     fun clear() = cache.evictAll()
+    /** For a screen that is tried without a Mac. */
+    @androidx.annotation.VisibleForTesting fun put(page: String, bytes: ByteArray) { cache.put("page/$page", bytes) }
 
     suspend fun load(store: A2uiSessionStore?, surfaceId: String, space: String, file: String): ByteArray? {
-        val key = "$space/$file"
+        val page = A2uiPage.isKey(space)
+        val key = if (page) "page/$file" else "$space/$file"
         cache.get(key)?.let { return it }
-        val out = store?.call(surfaceId, UUID.randomUUID().toString(), "spacePicture", JsonObject(mapOf("id" to JsonPrimitive(space), "file" to JsonPrimitive(file))))
+        val out = store?.call(surfaceId, UUID.randomUUID().toString(), if (page) "pagePicture" else "spacePicture", JsonObject(if (page) mapOf("file" to JsonPrimitive(file)) else mapOf("id" to JsonPrimitive(space), "file" to JsonPrimitive(file))))
         val bytes = ((out as? A2uiSessionStore.CallOutcome.Value)?.value.str("base64"))?.let { runCatching { Base64.decode(it, Base64.DEFAULT) }.getOrNull() } ?: return null
         cache.put(key, bytes)
         return bytes
