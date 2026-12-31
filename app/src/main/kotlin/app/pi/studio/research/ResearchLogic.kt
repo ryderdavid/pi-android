@@ -9,6 +9,7 @@ import app.pi.studio.library.sessionRecordKey
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -98,25 +99,39 @@ internal fun chosen(services: List<ResearchService>, choice: ResearchChoice?): P
 internal fun deeper(service: ResearchService, level: ResearchLevel): ResearchLevel? =
     service.levels.drop(service.levels.indexOfFirst { it.id == level.id } + 1).firstOrNull { it.model != null }
 
-/** A page or a note that was read: what it is called, if that is known, and where it is. */
-internal data class ResearchRead(val title: String?, val place: String)
+/** What a script handed to a tool: Pi keeps it as text. */
+private fun inputOf(call: JsonObject): JsonObject? = when (val input = call["args"] ?: call["arguments"] ?: call["input"]) {
+    is JsonObject -> input
+    is JsonPrimitive -> runCatching { Json.parseToJsonElement(input.content) as? JsonObject }.getOrNull()
+    else -> null
+}
 
-/** What was read, in that order and each once. The page tool tells the title of a single page when it has read it. */
+/** The name of a file is taken from its address, where some letters are written as %C2%BA. */
+private fun readableName(title: String): String = if ('%' !in title) title else runCatching { java.net.URLDecoder.decode(title.replace("+", "%2B"), "UTF-8") }.getOrDefault(title)
+
+/** A page or a note that was read: what it is called, if that is known, and where it is. */
+internal data class ResearchRead(val title: String?, val place: String, val note: Boolean = false)
+
+/** What was read, in that order and each once; a page that could not be opened is none. The page tool tells the title of a single page when it has read it. */
 internal fun researchReads(items: List<TranscriptItem>): List<ResearchRead> {
     val found = LinkedHashMap<String, ResearchRead>()
     fun JsonObject.text(vararg names: String) = names.firstNotNullOfOrNull { (this[it] as? JsonPrimitive)?.takeIf { p -> p.isString }?.contentOrNull?.takeIf(String::isNotBlank) }
-    fun take(name: String, args: JsonObject?, title: String?) {
+    fun take(name: String, args: JsonObject?, title: String?, output: String = "", failed: Boolean = false) {
         val tool = name.substringAfterLast('.').lowercase()
         val urls = (listOfNotNull(args?.text("url")) + (args?.get("urls") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }).distinct()
-        for (url in urls) if (found[url]?.title == null) found[url] = ResearchRead(title.takeIf { urls.size == 1 && it != url }, url.substringAfter("://").substringBefore('/').removePrefix("www."))
+        // Of several it lists each one, and those that did not open by their address.
+        for (url in urls) if (!failed && "- $url: Error" !in output && found[url]?.title == null) found[url] = ResearchRead(title?.takeIf { urls.size == 1 && it != url }?.let(::readableName), url.substringAfter("://").substringBefore('/').removePrefix("www."))
         if (urls.isEmpty() && (tool == "knowledge_open" || tool == "notes" || tool == "read" && args?.text("path", "file_path")?.endsWith(".md") == true))
-            args?.text("ref", "path", "file_path", "id")?.let { ref -> found[ref] = ResearchRead(ref.substringAfterLast('/').removeSuffix(".md"), ref) }
+            args?.text("ref", "path", "file_path", "id")?.let { ref -> found[ref] = ResearchRead(ref.substringAfterLast('/').removeSuffix(".md"), ref, note = true) }
     }
     for (item in items) if (item is ToolCall) {
         val said = (item.details ?: item.liveDetails) as? JsonObject
         val inner = said?.get("calls") as? JsonArray
-        if (inner != null) inner.filterIsInstance<JsonObject>().forEach { c -> c.text("name", "tool")?.let { take(it, (c["args"] ?: c["arguments"] ?: c["input"]) as? JsonObject, null) } }
-        else take(item.toolName, item.args as? JsonObject, said?.text("title"))
+        if (inner != null) inner.filterIsInstance<JsonObject>().forEach { c -> c.text("name", "tool")?.let { take(it, inputOf(c), null) } }
+        else take(item.toolName, item.args, said?.text("title"), item.output, item.isError || item.status == ToolStatus.Error)
+        // Several pages are fetched at once and then looked at one by one, which tells their names.
+        val url = said?.text("url"); val title = said?.text("title")
+        if (url != null && title != null && found[url]?.title == null) found[url]?.let { found[url] = it.copy(title = readableName(title)) }
     }
     return found.values.toList()
 }
@@ -132,7 +147,7 @@ internal sealed interface ResearchDoing {
 }
 
 internal fun researchReading(items: List<TranscriptItem>): ResearchReading {
-    val pages = LinkedHashSet<String>(); val notes = LinkedHashSet<String>(); var searches = 0; var calculated = false
+    val read = researchReads(items); var searches = 0; var calculated = false
     var doing: ResearchDoing? = null
     fun JsonObject.text(vararg names: String) = names.firstNotNullOfOrNull { (this[it] as? JsonPrimitive)?.takeIf { p -> p.isString }?.contentOrNull?.takeIf(String::isNotBlank) }
     fun take(name: String, args: JsonObject?): ResearchDoing? {
@@ -140,9 +155,9 @@ internal fun researchReading(items: List<TranscriptItem>): ResearchReading {
         val urls = listOfNotNull(args?.text("url")) + (args?.get("urls") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
         return when {
             "search" in tool && urls.isEmpty() && "content" !in tool -> { searches++; ResearchDoing.Search(args?.text("source") ?: if ("mail" in tool) "mail" else "web") }
-            urls.isNotEmpty() -> { pages += urls; ResearchDoing.Page(urls.last().substringAfter("://").substringBefore('/').removePrefix("www.")) }
+            urls.isNotEmpty() -> ResearchDoing.Page(urls.last().substringAfter("://").substringBefore('/').removePrefix("www."))
             tool == "knowledge_open" || tool == "notes" || tool == "read" && args?.text("path", "file_path")?.endsWith(".md") == true ->
-                args?.text("ref", "path", "file_path", "id")?.let { notes += it; ResearchDoing.Search("notes") }
+                args?.text("ref", "path", "file_path", "id")?.let { ResearchDoing.Search("notes") }
             tool == "bash" -> { calculated = true; ResearchDoing.Calculating }
             else -> null
         }
@@ -151,13 +166,13 @@ internal fun researchReading(items: List<TranscriptItem>): ResearchReading {
         is ToolCall -> {
             // A script calls tools of its own, which are the ones that count.
             val inner = ((item.details ?: item.liveDetails) as? JsonObject)?.get("calls") as? JsonArray
-            val last = if (inner != null) inner.filterIsInstance<JsonObject>().mapNotNull { c -> c.text("name", "tool")?.let { take(it, (c["args"] ?: c["arguments"] ?: c["input"]) as? JsonObject) } }.lastOrNull() else take(item.toolName, item.args)
+            val last = if (inner != null) inner.filterIsInstance<JsonObject>().mapNotNull { c -> c.text("name", "tool")?.let { take(it, inputOf(c)) } }.lastOrNull() else take(item.toolName, item.args)
             if (item.status == ToolStatus.Pending) doing = last ?: ResearchDoing.Thinking
         }
         is ThinkingBlock -> if (item.streaming) doing = ResearchDoing.Thinking
         else -> Unit
     }
-    return ResearchReading(pages.size, notes.size, searches, calculated, doing)
+    return ResearchReading(read.count { !it.note }, read.count { it.note }, searches, calculated, doing)
 }
 
 /** A service that does not answer because its allowance is used up. [again]: when it does, if it said so. */

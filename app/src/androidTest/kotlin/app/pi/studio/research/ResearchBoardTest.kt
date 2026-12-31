@@ -39,6 +39,15 @@ import app.pi.ui.theme.applyPiSystemBars
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.put
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performScrollToIndex
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -129,6 +138,27 @@ Your own note says that the garage was down to 34 °F one morning in January. [3
 ```pi-ui
 {"type":"sources","items":[{"n":1,"title":"Heat pump water heaters","kind":"web","ref":"https://energy.example/water/heat-pump","excerpt":"Works between 40 and 90 °F, with 1,000 cubic feet of air around it."},{"n":2,"title":"Installation manual, 50 gallon","kind":"web","ref":"https://maker.example/50g/manual.pdf","excerpt":"Below its lowest air temperature it changes to the electric elements."},{"n":3,"title":"Garage","kind":"notes","ref":"House/Garage.md","excerpt":"Your note from March: 34 °F on the coldest morning in January."}]}
 ```""")
+
+    /** Real answers, to look at: files/research-ask/<name>.json, a session's messages. Left out without them. */
+    @Test fun realAnswers() {
+        val files = File(on.targetContext.filesDir, "research-ask").listFiles { f -> f.name.endsWith(".json") }.orEmpty().sortedBy { it.name }; org.junit.Assume.assumeTrue(files.isNotEmpty())
+        fun JsonObject.of(name: String) = (this[name] as? JsonPrimitive)?.content
+        put(4, false, emptyList(), open = false); show()
+        for (file in files) {
+            val said = Json.parseToJsonElement(file.readText()).jsonObject; val messages = said["messages"]!!.jsonArray.map { it.jsonObject }
+            val results = messages.filter { it.of("role") == "toolResult" }.associateBy { it.of("toolCallId") }
+            val items = messages.flatMapIndexed { i, m -> ((m["content"] as? JsonArray)?.map { it.jsonObject } ?: listOf(buildJsonObject { put("type", "text"); put("text", m.of("content").orEmpty()) })).mapIndexedNotNull { j, c -> when {
+                m.of("role") == "user" && c.of("type") == "text" -> UserMessage("u$i-$j", now, said.of("question")!!)
+                m.of("role") == "assistant" && c.of("type") == "text" && !c.of("text").isNullOrBlank() -> AssistantText("a$i-$j", now, c.of("text")!!)
+                m.of("role") == "assistant" && c.of("type") == "toolCall" -> ToolCall("t$i-$j", now, c.of("id")!!, c.of("name")!!, c["arguments"] as? JsonObject, ToolStatus.Success, details = results[c.of("id")]?.get("details"),
+                    output = (results[c.of("id")]?.get("content") as? JsonArray).orEmpty().joinToString("") { it.jsonObject.of("text").orEmpty() })
+                else -> null } } }
+            put(4, false, items); Thread.sleep(6000); rule.waitForIdle()
+            val name = file.nameWithoutExtension; val list = rule.onAllNodes(hasScrollToIndexAction()).onLast()
+            // Without pulling the list past its end: a test's clock stands still, and the stretch would never end.
+            keep("real-$name-end"); list.performScrollToIndex(1); keep("real-$name-top"); tap("research-reading"); keep("real-$name-read")
+        }
+    }
 
     private fun home() = put(2, true, listOf(UserMessage("u0", now, rows[2].title)) + (1..14).map { page(it, "shop$it.example") }, open = false)
     @Test fun home445() { home(); show(); keep("home") }

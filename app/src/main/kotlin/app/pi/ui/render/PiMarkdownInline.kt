@@ -71,6 +71,9 @@ private const val INLINE_CODE_KIND_CODE = "code"
 private const val INLINE_CODE_KIND_KBD = "kbd"
 private const val INLINE_KIND_CITE = "cite"
 private val CITATION = Regex("\\[(\\d{1,3})]")
+/** One number or several in a row, such as [1][2], which Markdown takes for one link. */
+internal fun citationsIn(text: String): List<Int> = if (!CITATIONS.matches(text)) emptyList() else CITATION.findAll(text).map { it.groupValues[1].toInt() }.toList()
+private val CITATIONS = Regex("(?:\\[\\d{1,3}]\\s*)+")
 
 /** Opens source number n of the conversation. Where it is given, the bare `[n]` of an answer is a small button (openspec add-research-tab). */
 internal val LocalCitations = androidx.compose.runtime.staticCompositionLocalOf<((Int) -> Unit)?> { null }
@@ -806,8 +809,8 @@ private fun AnnotatedString.Builder.appendInlineNode(
             val textNode = child.children.firstOrNull { it.type == MarkdownElementTypes.LINK_TEXT } ?: labelNode
             val dest = resolveReferenceDestination(ctx.content, labelNode, textNode, ctx.referenceLinks)
             // Without a definition it is no link but text, brackets included, such as the number of a source.
-            val cited = if (dest.isNullOrBlank() && ctx.onCite != null) CITATION.matchEntire(safeSlice(ctx.content, child))?.groupValues?.get(1)?.toIntOrNull() else null
-            if (cited != null) appendCitation(cited, ctx) else if (dest.isNullOrBlank()) appendInlineChildren(child, ctx) else appendLinkNode(dest, textNode, ctx)
+            val cited = if (dest.isNullOrBlank() && ctx.onCite != null) citationsIn(safeSlice(ctx.content, child)) else emptyList()
+            if (cited.isNotEmpty()) cited.forEachIndexed { i, n -> if (i > 0) append('\u200A'); appendCitation(n, ctx) } else if (dest.isNullOrBlank()) appendInlineChildren(child, ctx) else appendLinkNode(dest, textNode, ctx)
         }
 
         MarkdownElementTypes.IMAGE -> {

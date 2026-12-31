@@ -84,9 +84,27 @@ class ResearchLogicTest {
     }
 
     @Test fun `what was read is listed once each, by its title where one is known`() {
-        assertEquals(listOf(ResearchRead("Heat pumps", "a.example"), ResearchRead(null, "b.example"), ResearchRead("Garage", "House/Garage.md")), researchReads(listOf(
+        assertEquals(listOf(ResearchRead("Heat pumps", "a.example"), ResearchRead(null, "b.example"), ResearchRead("Garage", "House/Garage.md", note = true)), researchReads(listOf(
             tool("web_search", """{"query":"x"}"""), tool("fetch_content", """{"urls":["https://www.a.example/1","https://b.example/2"]}""", details = """{"title":"Two pages"}"""),
             tool("fetch_content", """{"url":"https://www.a.example/1"}""", details = """{"title":"Heat pumps"}"""), tool("knowledge_open", """{"ref":"House/Garage.md"}"""))))
+    }
+
+    @Test fun `pages read by a script count, and names come from the step that looks into a page`() {
+        val script = tool("codemode", "{}", details = """{"calls":[{"name":"fetch_content","args":"{\"urls\":[\"https://a.example/1\",\"https://b.example/2.pdf\"]}"}]}""")
+        val looks = listOf(tool("get_search_content", "{}", details = """{"url":"https://a.example/1","title":"Eclipses"}"""), tool("get_search_content", """{"x":1}""", details = """{"url":"https://b.example/2.pdf","title":"Doc n%C2%BA 1"}"""))
+        assertEquals(2, researchReading(listOf(script)).pages)
+        assertEquals(listOf(ResearchRead("Eclipses", "a.example"), ResearchRead("Doc nº 1", "b.example")), researchReads(listOf(script) + looks))
+    }
+
+    @Test fun `a page that did not open was not read`() {
+        val several = tool("fetch_content", """{"urls":["https://a.example/1","https://b.example/2"]}""").copy(output = "## Fetched URLs\n\n- Eclipses (200 chars)\n- https://b.example/2: Error - HTTP 403: Forbidden\n")
+        val one = tool("fetch_content", """{"url":"https://c.example/3"}""", ToolStatus.Error)
+        assertEquals(listOf("a.example"), researchReads(listOf(several, one)).map { it.place }); assertEquals(1, researchReading(listOf(several, one)).pages)
+    }
+
+    @Test fun `numbers of sources in a row are each their own`() {
+        assertEquals(listOf(1, 2, 13), app.pi.ui.render.citationsIn("[1][2][13]")); assertEquals(listOf(4), app.pi.ui.render.citationsIn("[4]"))
+        for (other in listOf("[a][1]", "[1](x)", "[2021]", "")) assertTrue(other, app.pi.ui.render.citationsIn(other).isEmpty())
     }
 
     @Test fun `a limit is told from other errors, with the time if it was said`() {
