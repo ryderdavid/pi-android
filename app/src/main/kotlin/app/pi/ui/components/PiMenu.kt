@@ -67,8 +67,8 @@ import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.ProvidePiUiScale
 
-/** Where a [PiMenu] opens relative to its anchor. */
-enum class PiMenuPlacement { Above, Below }
+/** Where a [PiMenu] opens relative to its anchor. [Side]: to the right of it, for the tabs at the side; it begins as high as they do and moves up until it fits. */
+enum class PiMenuPlacement { Above, Below, Side }
 
 /** One row of a [PiMenu]. [onSelect] is last, so that a row can be written `PiMenuItem("…") { … }`. */
 data class PiMenuItem(
@@ -202,6 +202,11 @@ internal class BesideAnchor(
         private set
 
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        if (placement == PiMenuPlacement.Side) {
+            room = (windowSize.height - top - bottom - 2 * gap).coerceAtLeast(0)
+            val low = maxOf(top + gap, windowSize.height - bottom - gap - minOf(popupContentSize.height, room))
+            return IntOffset((anchorBounds.right + gap).coerceAtMost(maxOf(gap, windowSize.width - popupContentSize.width - gap)), anchorBounds.top.coerceIn(top + gap, low))
+        }
         val over = (anchorBounds.top - top - 2 * gap).coerceAtLeast(0)
         val under = (windowSize.height - bottom - anchorBounds.bottom - 2 * gap).coerceAtLeast(0)
         val wanted = if (placement == PiMenuPlacement.Above) over else under

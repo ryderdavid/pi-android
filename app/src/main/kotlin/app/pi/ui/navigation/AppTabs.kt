@@ -145,6 +145,10 @@ internal fun FillsTheScreen(now: () -> Boolean = { true }) {
 internal fun tabsAtSide(widthDp: Int, heightDp: Int, smallestDp: Int): Boolean =
     smallestDp >= 600 && widthDp > heightDp && widthDp - PiTabRailWidth.value.toInt() >= 600
 
+/** For what is drawn with the tabs themselves, such as the menu of one. Beside them a page has less room, and [LocalTabsAtSide]. */
+@Composable
+internal fun tabsStandAtSide(): Boolean = LocalConfiguration.current.let { tabsAtSide(it.screenWidthDp, it.screenHeightDp, it.smallestScreenWidthDp) }
+
 /**
  * The app above its bar (D1), or beside it. The keyboard covers the bar: what is in [content] keeps clear of whichever of them is higher.
  * [hidden]: something of the app's own fills the screen.
@@ -155,8 +159,9 @@ internal fun AppTabFrame(tab: AppTab, onTab: (AppTab) -> Unit, hidden: Boolean =
     content: @Composable () -> Unit) {
     val offered = AppTabs.offered
     val window = LocalConfiguration.current
+    val wide = tabsStandAtSide()
     val stands = offered.size > 1 && !hidden && !AppTabs.filled
-    val side = stands && tabsAtSide(window.screenWidthDp, window.screenHeightDp, window.smallestScreenWidthDp)
+    val side = stands && wide
     val taken = if (stands && !side) tabBarSpace() else 0.dp
     val left = if (side) PiTabRailWidth else 0.dp
     // What is beside the tabs measures itself by the screen, so it is told its own room.

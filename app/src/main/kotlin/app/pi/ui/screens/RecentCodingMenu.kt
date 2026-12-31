@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pi.i18n.PiLocale
 import app.pi.i18n.tr
+import app.pi.ui.navigation.tabsStandAtSide
 import app.pi.runtime.WorkspaceStore
 import app.pi.session.SessionListQuery
 import app.pi.session.SessionSummary
@@ -75,7 +76,7 @@ private fun RecentCodingPanel(
 ) {
     val palette = PiTheme.palette
     val now = remember { System.currentTimeMillis() }
-    PiMenuPanel(dismiss, PiMenuPlacement.Above, Modifier.width(PiSpacing.menuMaxWidth).testTag("recent-menu"), alignEnd = true) {
+    PiMenuPanel(dismiss, if (tabsStandAtSide()) PiMenuPlacement.Side else PiMenuPlacement.Above, Modifier.width(PiSpacing.menuMaxWidth).testTag("recent-menu"), alignEnd = true) {
         Text(tr("最近的会话", "Recent sessions"), style = PiType.label.copy(lineHeightStyle = menuLineHeight), color = palette.muted,
             modifier = Modifier.fillMaxWidth().padding(horizontal = PiSpacing.gutter + PiSpacing.cardPadding)
                 .padding(top = PiSpacing.inline, bottom = if (rows.isEmpty()) PiSpacing.tiny else PiSpacing.gutter).testTag("heading"))

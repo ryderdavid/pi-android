@@ -21,6 +21,7 @@ import app.pi.ui.theme.PiUiScale
 import app.pi.ui.theme.applyPiSystemBars
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -83,6 +84,7 @@ class RecentCodingTest {
         show(true)
         rule.onNodeWithTag("session-0").assertIsSelected()
         rule.onNodeWithTag("session-4").assertIsDisplayed()
+        if (context.resources.configuration.screenWidthDp >= 840) assertTrue("beside the tabs", rule.onNodeWithTag("recent-menu").fetchSemanticsNode().positionOnScreen.x > rule.onNodeWithTag("tab:coding").fetchSemanticsNode().let { it.positionOnScreen.x + it.size.width })
         rule.onNodeWithText("An old one").assertDoesNotExist()
         keepBoardPicture(rule, rule.activity.window.decorView, "coding-recent", mapOf("tab:coding" to listOf("coding"), "pi-tab-bar" to listOf("tabs")))
         rule.onNodeWithTag("session-0").performClick()

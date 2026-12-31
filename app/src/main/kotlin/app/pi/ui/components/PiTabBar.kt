@@ -96,7 +96,7 @@ private val RAIL_FADE = 40.dp
 internal fun PiTabRail(tabs: List<PiTab>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val clock = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val ground = MaterialTheme.colorScheme.surfaceContainer
-    Box(modifier.width(PiTabRailWidth).fillMaxHeight().testTag("pi-tab-rail")) {
+    Box(modifier.width(PiTabRailWidth).fillMaxHeight().background(MaterialTheme.colorScheme.background).testTag("pi-tab-rail")) {
         Column(Modifier.fillMaxSize().padding(top = clock)) {
             PiEdgeScrim(isTop = false, color = ground, modifier = Modifier.fillMaxWidth().height(RAIL_FADE))
             Box(Modifier.fillMaxWidth().weight(1f).background(ground))
