@@ -1,0 +1,50 @@
+# Design
+
+Spec for everything visible: board `design/boards/research-tab`, revision 7, direction a, approved by the owner on 2026-12-30 with all eight steps.
+
+## Component inventory
+| Part | From |
+|---|---|
+| Tabs, and the rail | `PiTabBar`: same marks, words, colours and dot. New: its vertical form |
+| Page with floating header and fades | `PiFloatingPage`, `RoundButton`, `PiTopBar` |
+| Earlier answers | `SessionSlimRow` with a line for the conclusion in the place of the chips |
+| Message box | `PiComposerShell` and `PiComposerParts`, as in `StartBar` |
+| Thinking menu | `PiPopover`, `PiSeg`, rows as `PiMenu`; the keyboard goes while it is open |
+| Transcript, sources, attachments | `ChatScreen`'s own parts, `StudioSourcesSheet`, `StudioCanvasPane` |
+| List and answer | `PiPanes`, `piListPaneWidth`, `PiPaneDivider`. New: `PiPaneHandle` |
+| New icon | Lucide PanelLeft and BookOpen in `PiIcons` |
+
+## Decisions
+**D1. A second session, not a switch.** Research has its own `PiSessionViewModel` (key `research`) on its own `PiAppContainer`, so transcript, scroll, draft and a running turn are separate from Coding's. Switching the one session between workspaces would keep the turn on the Mac but lose what is on the phone. A light chat like `AgentStore` would mean a second implementation of transcript, cards, attachments and retry.
+
+**D2. Its place is pinned.** The research `PiEngineHost` always opens the workspace `knowledge` with the saved pairing. It never writes the pairing's workspace, never starts an engine on the phone, and never parks or preloads another. The coding host never opens or preloads `knowledge`: the Mac drops the older of two sockets to one session.
+
+**D3. What is one per app stays one.** The foreground service lives while either session needs it; its Stop reaches both. `PiEngineHost`'s process lock stays shared. `activeStudio()` and what reads the container directly take the session of the page they are on, from a composition local, and Coding's by default.
+
+**D4. When it is there.** Only with a paired Mac whose daemon says it knows Research. Otherwise there are the tabs of today, and Scratch as today. It connects when it is first opened, not at the start of the app (cold start gates).
+
+**D5. Scratch's id stays `knowledge`.** So its folder, its chats and older clients go on working, and nothing is moved. What fell back to Scratch in Coding asks for a project instead.
+
+**D6. What a research session loads.** The daemon starts it with a mark of its own. Packages for specs, tasks, goals, handoffs, releases and jobs are not loaded, nor are the coding `AGENTS.md` files; the extension that brings knowledge, cards and location is. The list is in the daemon, by package name, so that a new package is left in until someone puts it on the list.
+
+**D7. Levels are data.** The daemon sends three services with four levels each: name, one line, provider, model, effort, and how far to search. Model names are resolved against the models that are there; a level whose model is missing says so and is not replaced silently. Gemini goes through the API key (`google`), as the owner asked, never through the Ultra sign-in.
+
+| | Quick | Standard | Deep | Deepest |
+|---|---|---|---|---|
+| ChatGPT | Sol, low | Sol, medium | Astra, medium | Astra, high |
+| Claude | Sonnet, low | Sonnet, medium | Opus, medium | Opus, high |
+| Gemini | Hydrogen, low | Neon, medium | Carbon, medium | Carbon, high |
+
+**D8. The conclusion in the list** is the first sentence of the last answer, taken by the daemon from the session file. No model is asked for it.
+
+**D9. Rail.** On a two-pane window that is wider than high. Otherwise the bar stays below, its tabs no further apart than on the folded phone and in the middle. It applies to all tabs at once: they share the frame.
+
+**D10. Handle.** List 280 dp up to where the answer has 320; let go below 190 it is hidden. The width is remembered. Text is at most 640 wide. Sources stand beside the answer where that leaves both room.
+
+## Risks
+- Two sessions and code that assumed one. D3 is the first piece of work, with tests for both working at once, stopping one, and losing the Mac.
+- Memory: the second session exists only after Research was opened, and its caches are in `PiMemoryTrimmer`.
+- Coding with no project known yet has nothing to attach to. It shows the list and asks for one.
+
+## Order
+D1 to D5 first and alone, behind D4: until the daemon says that it knows Research nothing changes for the owner, so each part can land when it is green.

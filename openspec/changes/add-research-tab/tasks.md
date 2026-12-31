@@ -1,0 +1,35 @@
+## 1. A connection of its own
+- [ ] 1.1 `PiEngineHost` with a pinned workspace: pairing only, no engine on the phone, no parking or preloading
+- [ ] 1.2 A second `PiAppContainer` and `PiSessionViewModel`; service, Stop and `activeStudio()` for two sessions
+- [ ] 1.3 Coding never opens or preloads `knowledge` where Research is there
+- [ ] 1.4 Tests: both work at once, one stopped, the Mac lost and back
+
+## 2. Tuned for looking things up (daemon)
+- [ ] 2.1 The mark of a research session, the packages and rules it leaves out, its instructions
+- [ ] 2.2 Services and levels, resolved against the models that are there; what the daemon tells the app it knows
+- [ ] 2.3 The conclusion of each chat for the list
+
+## 3. The tab and its page
+- [ ] 3.1 Tab, icon, dot; list with conclusions; message box; header and menu
+- [ ] 3.2 Compared with board revision 7: home, typing, working, answer, light, narrow
+
+## 4. Levels
+- [ ] 4.1 Pill and menu; the choice is kept and can change in a conversation
+- [ ] 4.2 The limit card; compared with level, limit
+
+## 5. Answers
+- [ ] 5.1 Reading line, sources, Go deeper, Second opinion
+- [ ] 5.2 Save to notes, Continue in Coding
+
+## 6. Scratch goes
+- [ ] 6.1 Its chats in Research only; links and notices lead there
+- [ ] 6.2 A coding chat always has a project; every fallback to Scratch asks for one
+
+## 7. Rail
+- [ ] 7.1 `PiTabBar` as a rail; tabs centred below on other windows; all tabs checked unfolded and upright
+
+## 8. Handle
+- [ ] 8.1 `PiPaneHandle`, the button, remembered width, text width, sources beside; compared with unfolded, wide, upright
+
+## 9. Finish
+- [ ] 9.1 Goldens entries, affected tests on the final code, land; then ask before any build or rollout
