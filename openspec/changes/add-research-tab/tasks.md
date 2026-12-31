@@ -8,6 +8,7 @@
 - [ ] 2.1 The mark of a research session, the packages and rules it leaves out, its instructions
 - [ ] 2.2 Services and levels, resolved against the models that are there; what the daemon tells the app it knows
 - [ ] 2.3 The conclusion of each chat for the list
+- [ ] 2.4 One spare session, taken by a new question and replaced; gone first when there is no room; renewed when what it was started with changes
 
 ## 3. The tab and its page
 - [ ] 3.1 Tab, icon, dot; list with conclusions; message box; header and menu

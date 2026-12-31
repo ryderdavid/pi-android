@@ -54,6 +54,21 @@ A research session SHALL have web, notes, mail, calendar, MCP servers and runnin
 - **WHEN** a question needs a calculation
 - **THEN** the session can run code for it
 
+### Requirement: A new question does not wait for a session
+The Mac SHALL keep one unused research session ready and SHALL start the next one when it is taken. It SHALL NOT appear in any list before it is used.
+
+#### Scenario: Two questions in a row
+- **WHEN** the owner asks a new question and then another new one
+- **THEN** each has a conversation of its own, and neither has anything of the other
+
+#### Scenario: Something changed meanwhile
+- **WHEN** settings, packages or instructions changed after the spare was started
+- **THEN** the next question gets a session that has the change
+
+#### Scenario: No room
+- **WHEN** the Mac needs room for another chat
+- **THEN** the spare goes before any chat of the owner
+
 ### Requirement: The room of list and answer can be changed
 On a window with room for both, a handle SHALL change the width of the list and hide it. A button SHALL do the same. The width SHALL be remembered.
 

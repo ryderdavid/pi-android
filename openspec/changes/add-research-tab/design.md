@@ -41,6 +41,8 @@ Spec for everything visible: board `design/boards/research-tab`, revision 7, dir
 
 **D10. Handle.** List 280 dp up to where the answer has 320; let go below 190 it is hidden. The width is remembered. Text is at most 640 wide. Sources stand beside the answer where that leaves both room.
 
+**D11. One spare for Research, none for Coding** (owner, 2026-12-30). The daemon keeps one research session started and empty. A new question gets it, and the next one is started. A session is bound to its folder, packages and instructions, so a spare cannot serve both; in Research it always fits, in Coding only for one project. Measured on the Mac: a new session is ready in 0.7 to 0.8 s (1.2 s the first time) and holds about 250 MB. The spare is in no list and has no file until it is used, does not count as a chat, is the first to go when there is no room, and is replaced when settings, packages, instructions or the day change. The model and effort are set when it is taken.
+
 ## Risks
 - Two sessions and code that assumed one. D3 is the first piece of work, with tests for both working at once, stopping one, and losing the Mac.
 - Memory: the second session exists only after Research was opened, and its caches are in `PiMemoryTrimmer`.
