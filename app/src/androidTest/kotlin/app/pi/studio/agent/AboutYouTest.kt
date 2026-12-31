@@ -39,7 +39,8 @@ class AboutYouTest {
     @Test fun addWithoutImport() {
         show(AboutState())
         rule.onNodeWithText(tr("自己添加", "Add in your own words")).performScrollTo().performClick()
-        rule.onNodeWithTag("about-words").performScrollTo().performTextInput("A new preference")
+        rule.onNodeWithTag("about-words").performScrollTo()
+        rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("about-words"))).performTextInput("A new preference")
         rule.onNodeWithText(tr("保存", "Save")).performScrollTo().performClick()
         rule.runOnIdle { assertEquals(JsonPrimitive("A new preference"), calls.single()["text"]) }
     }
