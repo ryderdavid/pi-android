@@ -36,6 +36,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import app.pi.ui.theme.PiPaneDivider
 import app.pi.i18n.tr
 import app.pi.ui.theme.PiTheme
 
@@ -50,31 +60,56 @@ private val MARK_HEIGHT = 32.dp
 @Composable
 internal fun piTabBarHeight(): Dp = 7.dp + MARK_HEIGHT + 2.dp + with(LocalDensity.current) { PiType.label.lineHeight.toDp() } + 5.dp
 
+/** On a wide window the tabs stand no further apart than on the folded phone, in the middle (openspec add-research-tab D9). */
+private val BAR_WIDEST = 445.dp
+
+/** How wide the tabs are when they stand at the side. */
+internal val PiTabRailWidth = 80.dp
+private val RAIL_TAB = 58.dp
+
 /** The tabs at the bottom of one part of the app (openspec assistant-team D6). It reaches to the edge of the screen. */
 @Composable
 internal fun PiTabBar(tabs: List<PiTab>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).testTag("pi-tab-bar"), horizontalAlignment = Alignment.CenterHorizontally) {
+        PiDivider()
+        Row(Modifier.windowInsetsPadding(WindowInsets.navigationBars).widthIn(max = BAR_WIDEST).fillMaxWidth().height(piTabBarHeight() - 1.dp).selectableGroup()) {
+            tabs.forEachIndexed { index, tab -> TabOf(tab, index == selected, { onSelect(index) }, Modifier.weight(1f).fillMaxHeight(), PiSpacing.gutter) }
+        }
+    }
+}
+
+/** The same tabs at the left of an unfolded phone. */
+@Composable
+internal fun PiTabRail(tabs: List<PiTab>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.width(PiTabRailWidth).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer).testTag("pi-tab-rail")) {
+        Column(
+            Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.navigationBars).only(WindowInsetsSides.Vertical))
+                // With large text on a low window there may be more than fits.
+                .verticalScroll(rememberScrollState()).padding(vertical = PiSpacing.inline).selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(PiSpacing.small),
+        ) {
+            tabs.forEachIndexed { index, tab -> TabOf(tab, index == selected, { onSelect(index) }, Modifier.fillMaxWidth().heightIn(min = RAIL_TAB), PiSpacing.small) }
+        }
+        PiPaneDivider()
+    }
+}
+
+@Composable
+private fun TabOf(tab: PiTab, on: Boolean, onSelect: () -> Unit, modifier: Modifier, top: Dp) {
     val palette = PiTheme.palette; val scheme = MaterialTheme.colorScheme
     val view = LocalView.current
-    Column(modifier.fillMaxWidth().background(scheme.surfaceContainer).testTag("pi-tab-bar")) {
-        PiDivider()
-        Row(Modifier.windowInsetsPadding(WindowInsets.navigationBars).fillMaxWidth().height(piTabBarHeight() - 1.dp).selectableGroup()) {
-            tabs.forEachIndexed { index, tab ->
-                val on = index == selected
-                val news = tr("有新内容", "Something new")
-                Column(
-                    Modifier.weight(1f).fillMaxHeight()
-                        .selectable(on, role = Role.Tab) { if (!on) PiTactile.click(view); onSelect(index) }
-                        .semantics { if (tab.dot) stateDescription = news }.padding(top = PiSpacing.gutter).testTag("tab:" + tab.tag),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PiSpacing.tiny),
-                ) {
-                    Box(Modifier.size(MARK_WIDTH, MARK_HEIGHT).clip(CircleShape).background(if (on) palette.accent.copy(alpha = if (PiTheme.isDark) 0.22f else 0.14f) else scheme.surfaceContainer), contentAlignment = Alignment.Center) {
-                        tab.figure?.invoke()
-                        tab.icon?.let { PiIcon(it, size = PiIconSize.Tile, tint = if (on) palette.accent else palette.muted) }
-                        if (tab.dot) Box(Modifier.align(Alignment.TopCenter).offset(x = 15.dp, y = 5.dp).size(8.dp).clip(CircleShape).background(palette.accent).testTag("tab-dot:" + tab.tag))
-                    }
-                    Text(tab.label, style = PiType.label.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = if (on) palette.accent else palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
+    val news = tr("有新内容", "Something new")
+    Column(
+        modifier
+            .selectable(on, role = Role.Tab) { if (!on) PiTactile.click(view); onSelect() }
+            .semantics { if (tab.dot) stateDescription = news }.padding(top = top).testTag("tab:" + tab.tag),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PiSpacing.tiny),
+    ) {
+        Box(Modifier.size(MARK_WIDTH, MARK_HEIGHT).clip(CircleShape).background(if (on) palette.accent.copy(alpha = if (PiTheme.isDark) 0.22f else 0.14f) else scheme.surfaceContainer), contentAlignment = Alignment.Center) {
+            tab.figure?.invoke()
+            tab.icon?.let { PiIcon(it, size = PiIconSize.Tile, tint = if (on) palette.accent else palette.muted) }
+            if (tab.dot) Box(Modifier.align(Alignment.TopCenter).offset(x = 15.dp, y = 5.dp).size(8.dp).clip(CircleShape).background(palette.accent).testTag("tab-dot:" + tab.tag))
         }
+        Text(tab.label, style = PiType.label.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = if (on) palette.accent else palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -25,12 +25,12 @@
 - [ ] 4.2 The limit card; compared with level, limit
 
 ## 5. Answers
-- [ ] 5.1 Reading line, sources, Go deeper, Second opinion
-- [ ] 5.2 Save to notes, Continue in Coding
+- [x] 5.1 Reading line, sources, Go deeper, Second opinion
+- [x] 5.2 Save to notes, Continue in Coding
 
 ## 6. Scratch goes
-- [ ] 6.1 Its chats in Research only; links and notices lead there. Until then Coding answers "Couldn't start a new session" when it is asked for Scratch while Research is there
-- [ ] 6.2 A coding chat always has a project; every fallback to Scratch asks for one
+- [x] 6.1 Its chats in Research only; links and notices lead there.
+- [x] 6.2 A coding chat always has a project; every fallback to Scratch asks for one
 
 ## 7. Rail
 - [ ] 7.1 `PiTabBar` as a rail; tabs centred below on other windows; all tabs checked unfolded and upright

@@ -128,7 +128,7 @@ class ResearchLiveTest {
             until("the limit") { there("research-limit") }; shot("6-limit")
             tap("research-limit-ask-chatgpt"); until("ChatGPT answers") { research.state.value.let { s -> !s.streaming && s.transcript.lastOrNull() is AssistantText } }
             assertEquals("chatgpt standard", level()); assertEquals("allowance once or twice, never typed", "What is left of my allowance?", research.said().last()); shot("6-elsewhere")
-            tap("chat-more"); until("its menu") { there("research-note") }; tap("research-note"); until("it is saved") { research.state.value.notices.any { "Resources/Research" in it.message } || shows("Resources/Research") }; shot("7-saved")
+            tap("chat-more"); until("its menu") { there("research-note") }; tap("research-note"); until("it is saved") { shows("Saved to your notes: Resources/Research") }; shot("7-saved")
             // It goes on in a project, and the question stays.
             tap("chat-more"); until("its menu") { there("research-to-coding") }; tap("research-to-coding"); until("the projects") { shows("Continue in Coding") && shows("reader") }; shot("7-to-coding")
             rule.onAllNodes(androidx.compose.ui.test.hasText("reader")).onFirst().performClick()
@@ -144,6 +144,29 @@ class ResearchLiveTest {
             tap("tab:research"); frames(800); shot("2-asking")
             assertTrue(rule.onAllNodesWithTag("slim-row").fetchSemanticsNodes().size >= 2)
         }
+    }
+
+    /** On the inner screen of a Fold, 870 by 657 dp: the tabs at the side, and below when it is held upright. */
+    @Test fun unfolded() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("ideaLab") == "yes")
+        fun sh(command: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+        fun box(tag: String) = rule.onAllNodesWithTag(tag).onFirst().fetchSemanticsNode().boundsInRoot
+        try {
+            sh("wm density 320"); sh("wm size 1740x1314"); Thread.sleep(1500)
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { coding = ViewModelProvider(it)[PiSessionViewModel::class.java] }
+                until("coding is attached", 60) { coding.state.value.engineLive() }
+                until("the tabs at the side") { there("pi-tab-rail") && there("tab:research") }
+                assertTrue("one above the other", box("tab:research").bottom <= box("tab:coding").top)
+                assertEquals(160f, box("pi-tab-rail").width, 1f); shot("u1-coding")
+                tap("tab:research"); until("research", 60) { selected("research") && ResearchStore.services.size == 3 && rule.onAllNodesWithTag("slim-row").fetchSemanticsNodes().size >= 5 }
+                assertTrue("beside the tabs", box("slim-row").left >= 160f); shot("u2-research")
+                sh("wm size 1314x1740"); until("the tabs below") { there("pi-tab-bar") && !there("pi-tab-rail") }
+                val first = box("tab:research"); val last = box("tab:coding")
+                assertTrue("no further apart than folded", last.right - first.left <= 891f)
+                assertEquals("in the middle", 1314f / 2, (first.left + last.right) / 2, 3f); shot("u3-upright")
+            }
+        } finally { sh("wm size reset"); sh("wm density reset") }
     }
     private fun selected(tab: String) = rule.onNodeWithTag("tab:$tab").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) == true
 }

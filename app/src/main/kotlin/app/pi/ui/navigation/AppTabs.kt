@@ -1,6 +1,7 @@
 package app.pi.ui.navigation
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,6 +24,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -38,6 +41,8 @@ import app.pi.studio.research.ResearchStore
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiTab
 import app.pi.ui.components.PiTabBar
+import app.pi.ui.components.PiTabRail
+import app.pi.ui.components.PiTabRailWidth
 import app.pi.ui.components.piTabBarHeight
 import app.pi.studio.StudioSettings
 import kotlinx.coroutines.Dispatchers
@@ -134,26 +139,34 @@ internal fun FillsTheScreen(now: () -> Boolean = { true }) {
     DisposableEffect(Unit) { val leave = AppTabs.fill { latest() }; onDispose { leave() } }
 }
 
+/** Unfolded and wider than high, with two panes left beside them, the tabs stand at the side (openspec add-research-tab D9). */
+internal fun tabsAtSide(widthDp: Int, heightDp: Int, smallestDp: Int): Boolean =
+    smallestDp >= 600 && widthDp > heightDp && widthDp - PiTabRailWidth.value.toInt() >= 600
+
 /**
- * The app above its bar (D1). The keyboard covers the bar: what is in [content] keeps clear of whichever of them is higher.
+ * The app above its bar (D1), or beside it. The keyboard covers the bar: what is in [content] keeps clear of whichever of them is higher.
  * [hidden]: something of the app's own fills the screen.
  */
 @Composable
 internal fun AppTabFrame(tab: AppTab, onTab: (AppTab) -> Unit, hidden: Boolean = false, content: @Composable () -> Unit) {
     val offered = AppTabs.offered
+    val window = LocalConfiguration.current
     val stands = offered.size > 1 && !hidden && !AppTabs.filled
-    val taken = if (stands) tabBarSpace() else 0.dp
+    val side = stands && tabsAtSide(window.screenWidthDp, window.screenHeightDp, window.smallestScreenWidthDp)
+    val taken = if (stands && !side) tabBarSpace() else 0.dp
+    val left = if (side) PiTabRailWidth else 0.dp
+    // What is beside the tabs measures itself by the screen, so it is told its own room.
+    val room = remember(window, side) { if (!side) window else Configuration(window).apply { screenWidthDp = window.screenWidthDp - PiTabRailWidth.value.toInt() } }
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().padding(bottom = taken).consumeWindowInsets(PaddingValues(bottom = taken))) {
-            CompositionLocalProvider(LocalTabBar provides stands, content = content)
+        Box(Modifier.fillMaxSize().padding(start = left, bottom = taken).consumeWindowInsets(PaddingValues(start = left, bottom = taken))) {
+            CompositionLocalProvider(LocalTabBar provides (stands && !side), LocalConfiguration provides room, content = content)
         }
         if (stands) {
             val agent = AgentStore.summary
             val asks = agent != null && (agent.unread || agent.attention != null)
-            // His own wishes are at Agents.
             // His own wishes and the answers of Research are at their own places.
             val waits = StudioAttention.shown.any { it.id != agent?.id?.let(AttentionRules::agentKey) && !ResearchStore.owns(it.workspaceId) } || StudioCoding.rows.any { it.waits }
-            PiTabBar(offered.map { t ->
+            val tabs = offered.map { t ->
                 when (t) {
                     AppTab.Agents -> PiTab("agents", tr("助手", "Agents"), PiIcons.Octopus, dot = tab != t && asks)
                     AppTab.Artifacts -> PiTab("artifacts", tr("作品", "Artifacts"), PiIcons.LayoutGrid)
@@ -161,7 +174,9 @@ internal fun AppTabFrame(tab: AppTab, onTab: (AppTab) -> Unit, hidden: Boolean =
                     AppTab.Feed -> PiTab("feed", tr("信息流", "Feed"), PiIcons.Newspaper, dot = tab != t && FeedStore.fresh)
                     AppTab.Coding -> PiTab("coding", tr("编程", "Coding"), PiIcons.Pi, dot = tab != t && waits)
                 }
-            }, offered.indexOf(tab), { onTab(offered[it]) }, Modifier.align(Alignment.BottomCenter))
+            }
+            if (side) PiTabRail(tabs, offered.indexOf(tab), { onTab(offered[it]) }, Modifier.align(Alignment.CenterStart))
+            else PiTabBar(tabs, offered.indexOf(tab), { onTab(offered[it]) }, Modifier.align(Alignment.BottomCenter))
         }
     }
 }

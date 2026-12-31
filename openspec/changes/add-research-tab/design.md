@@ -39,7 +39,7 @@ Spec for everything visible: board `design/boards/research-tab`, revision 7, dir
 
 **D8. The conclusion in the list** is the first sentence of the last answer, taken by the daemon from the session file. `POST /api/v1/research/conclusions` gives them for the chats the app lists. No model is asked for it.
 
-**D9. Rail.** On a two-pane window that is wider than high. Otherwise the bar stays below, its tabs no further apart than on the folded phone and in the middle. It applies to all tabs at once: they share the frame.
+**D9. Rail.** On a two-pane window that is wider than high (unfolded only: a folded phone on its side keeps the bar, and two panes must be left beside the rail). Otherwise the bar stays below, its tabs no further apart than on the folded phone and in the middle. It applies to all tabs at once: they share the frame.
 
 **D10. Handle.** List 280 dp up to where the answer has 320; let go below 190 it is hidden. The width is remembered. Text is at most 640 wide. Sources stand beside the answer where that leaves both room.
 

@@ -215,6 +215,8 @@ internal fun ResearchScreen(contentPadding: PaddingValues, covered: Boolean) {
         AnimatedVisibility(open, enter = slideInHorizontally(PiMotion.standard()) { it / 5 } + fadeIn(PiMotion.quick()), exit = slideOutHorizontally(PiMotion.standard()) { it / 5 } + fadeOut(PiMotion.quick())) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { ResearchChat(session, contentPadding, facts, onBack = { open = false }) }
         }
+        // What this session says and asks. The app's own host belongs to Coding's.
+        if (!covered) app.pi.ui.extension.ExtensionUiHost(session, snackbarBottomPadding = contentPadding.calculateBottomPadding() + PiSpacing.inline)
     }
 }
 
@@ -363,16 +365,17 @@ private fun LimitCard(session: PiSessionViewModel, limit: ResearchLimit, now: Pa
     val who = remember { now?.first }
     val at = remember { now?.second }
     val name = who?.name ?: tr("这个服务", "This service")
-    PiCard(Modifier.fillMaxWidth().testTag("research-limit"), contentPadding = PaddingValues(start = PiSpacing.pageHorizontal, end = PiSpacing.pageHorizontal, top = PiSpacing.cardPadding, bottom = if (last) PiSpacing.small else PiSpacing.cardPadding)) {
+    PiCard(Modifier.fillMaxWidth().testTag("research-limit"), contentPadding = PaddingValues(top = PiSpacing.cardPadding, bottom = if (last) PiSpacing.small else PiSpacing.cardPadding)) {
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+            Row(Modifier.padding(horizontal = PiSpacing.pageHorizontal), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
                 PiIcon(PiIcons.Error, size = PiIconSize.Control, tint = PiTheme.palette.warning)
                 Text(tr("$name 的用量已到上限", "$name is at its limit"), style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), color = PiTheme.palette.text)
             }
             val again = limit.again?.let { android.text.format.DateUtils.formatDateTime(LocalContext.current, it, android.text.format.DateUtils.FORMAT_SHOW_TIME or if (android.text.format.DateUtils.isToday(it)) 0 else android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY) }
             val kept = tr("你的问题还在。", "Your question is kept.")
-            Text(if (again == null) kept else tr("$again 后可以再次回答。", "It can answer again at $again. ") + kept, Modifier.padding(top = PiSpacing.tiny), style = PiType.caption, color = PiTheme.palette.muted)
-            if (last) FlowRow(Modifier.offset(x = -PiSpacing.inline), horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+            Text(if (again == null) kept else tr("$again 后可以再次回答。", "It can answer again at $again. ") + kept, Modifier.padding(start = PiSpacing.pageHorizontal, end = PiSpacing.pageHorizontal, top = PiSpacing.tiny), style = PiType.caption, color = PiTheme.palette.muted)
+            // The words of the first one begin under the text above.
+            if (last) FlowRow(Modifier.padding(horizontal = PiSpacing.gutter), horizontalArrangement = Arrangement.spacedBy(PiSpacing.small)) {
                 val tall = Modifier.heightIn(min = PiSpacing.tapTarget)
                 for ((s, l) in elsewhere(ResearchStore.services, who?.id, at?.id)) PiTextAction(tr("问 ${s.name}", "Ask ${s.name}"), { session.think(s, l) { retryLastPrompt() } }, tall.testTag("research-limit-ask-" + s.id), leadingIcon = PiProviderIcons.of(s.maker()))
                 PiTextAction(tr("再试一次", "Try again"), session::retryLastPrompt, tall.testTag("research-limit-again"), tone = PiTheme.palette.muted)
