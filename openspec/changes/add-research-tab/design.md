@@ -35,6 +35,8 @@ Spec for everything visible: board `design/boards/research-tab`, revision 7, dir
 | Claude | Sonnet, low | Sonnet, medium | Opus, medium | Opus, high |
 | Gemini | Hydrogen, low | Neon, medium | Carbon, medium | Carbon, high |
 
+`GET /api/v1/sessions/:id/levels` gives them for a live research session. The newest version of each family is taken, so a new model needs no new app. The level also says how far to look: the session finds it from its model and effort when a run starts, so it can change in a conversation. Idea mode does not switch in Research; its instructions are always the same, and Pi's opening line as a coding assistant and its developer documentation are replaced.
+
 **D8. The conclusion in the list** is the first sentence of the last answer, taken by the daemon from the session file. No model is asked for it.
 
 **D9. Rail.** On a two-pane window that is wider than high. Otherwise the bar stays below, its tabs no further apart than on the folded phone and in the middle. It applies to all tabs at once: they share the frame.

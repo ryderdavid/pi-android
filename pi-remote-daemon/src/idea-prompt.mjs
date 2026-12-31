@@ -11,7 +11,7 @@ export const FOLD = `When a card answers the question, put the card first. Under
 const LIMITS = 'Limits: 12 columns, 40 rows, 24 options, 200 points, 40 nodes, 60 elements.'
 // The Mac applies the same rules (handoff-spec.ts changeName, resolveRepository).
 const BRIEF_IDS = 'repo (exact project folder name, not a path), change (kebab-case, at most 48 characters)'
-const WEB_OFF = 'Web search is switched off. Say so if asked; mark answers from memory unverified.'
+export const WEB_OFF = 'Web search is switched off. Say so if asked; mark answers from memory unverified.'
 
 // The two surfaces a coding run needs (openspec auto-idea-mode). Contracts: PiChatCatalog and a2ui-catalog.ts.
 const CODING_SURFACES = `Two a2ui surfaces take an answer. One JSON line per a2ui fence, at most one surface per message. Put lists in dataModel and bind them, as here:
@@ -39,7 +39,7 @@ ${fence}
 - A question about one fact is not a progress report.`
 
 // Taught with the bulb on and off; the app draws exactly this shape as two buttons (openspec yes-no-card).
-const YES_NO = `Yes/no questions: whenever your final message asks the owner something that yes or no answers, end it with this card, even if the message is one sentence. That includes offers ("want me to…?", "should I…?"). The owner taps instead of typing; one tap sends the answer:
+export const YES_NO = `Yes/no questions: whenever your final message asks the owner something that yes or no answers, end it with this card, even if the message is one sentence. That includes offers ("want me to…?", "should I…?"). The owner taps instead of typing; one tap sends the answer:
 ${fence}pi-ui
 {"type":"choice","title":"Push this to main?","options":[{"label":"Yes"},{"label":"No"}]}
 ${fence}
@@ -92,7 +92,8 @@ const SCRATCH = `Scratch is where the owner comes to think. Lean eagerly toward 
 
 const PROJECT = `In a project, do the requested work. Keep tool work, code edits, diffs, commands, and logs plain. Use rich blocks and interactive surfaces whenever they clarify a decision, plan, or structure: compare approaches with comparison or DecisionMatrix, offer a choice, invite edits with PlanReview, map architecture with flow, chart benchmarks, or sketch a UI.`
 
-const POLICY = `Say the answer in prose as well as in a card. ${PLAIN} Never put code in a UI block or draw a block that only repeats the prose beside it. If the owner ignores two surfaces in a row or asks for plain text, back off and stay plain until asked to draw again.
+/** When to draw and when not. */
+export const POLICY = `Say the answer in prose as well as in a card. ${PLAIN} Never put code in a UI block or draw a block that only repeats the prose beside it. If the owner ignores two surfaces in a row or asks for plain text, back off and stay plain until asked to draw again.
 ${FOLD}`
 
 const EXAMPLES = `## Worked answers
@@ -114,7 +115,7 @@ ${fence}
 Definition (plain text, no card):
 A draft is a saved copy of an unfinished message. Nobody else receives it until you send it.`
 
-const GRAMMAR = `## pi-ui reference
+export const GRAMMAR = `## pi-ui reference
 Use a pi-ui fence containing exactly one JSON object with "type" set to the block name. Every block may have a title. Strings are plain text: no markdown or HTML. Required fields are marked *. ${LIMITS} "sources" fields are lists of [n] numbers.
 - comparison: columns*, rows* (each row is one flat array: the row label first, then one cell per column), recommended (zero-based column index), note, sources. A cell "2/3" draws rating dots; "yes"/"no" draw a check or cross.
 - steps: items* [{label, state: done|active|todo, detail}].
@@ -137,7 +138,7 @@ When a question touches the owner's notes, mail, calendar or the web, call knowl
 Cite every claim that rests on a result with [n] markers, numbered in order of first use across the answer. Finish a researched answer with one sources block listing each cited result: n, title, kind (the result's kind), ref (its citation), and a short excerpt.`
 
 /** The move offer, taught only in Scratch, with the projects the Mac has right now. */
-function moveSection(projects) {
+export function moveSection(projects) {
   const names = projects.slice(0, 60).join(', ')
   return `## Moving to a project
 This conversation is in Scratch, the folder for things that belong to no project. The owner's projects are: ${names}.

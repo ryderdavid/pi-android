@@ -24,6 +24,7 @@ import { promisify } from 'node:util'
 import { z } from 'zod'
 import type { Config } from './config.ts'
 import { piInstall } from './pi-install.ts'
+import { levelsFor } from './research-levels.ts'
 import { Session, SCRATCH, extraSessionDirsFor, sessionDirFor, defaultSessionDir, legacyScratchDir } from './session.ts'
 import { applyStorage, locateChat, previewStorage, readHeader, undoStorage, type StorageHost } from './session-storage.ts'
 import { IdeaMetricsTracker } from './idea-metrics.ts'
@@ -185,7 +186,13 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   })
   app.addHook('preClose',async()=>{for(const session of sessions.values())session.stop()})
   app.get('/api/v1/health',async()=>({status:'ok',version:'1.0.0',piVersion:piVersion(),uptime:process.uptime(),sessions:sessions.size,
-    ideaMetrics:metrics.snapshot(),capabilities:{handoff:['new_change','continue_change'],brief:1,library:1,plan:1,attention:1,agent:1}}))
+    ideaMetrics:metrics.snapshot(),capabilities:{handoff:['new_change','continue_change'],brief:1,library:1,plan:1,attention:1,agent:1,research:1}}))
+  /** Services and levels of Research, with the models this session can use right now (openspec add-research-tab D7). */
+  app.get<{Params:{id:string}}>('/api/v1/sessions/:id/levels',async req=>{
+    const session=requireSession(req.params.id)
+    if(session.workspace!==SCRATCH)throw fail(409)
+    return {services:levelsFor(((await session.request('model.list',{},10000)) as any).models??[])}
+  })
   // Archived and pinned chats (openspec archive-on-mac). Folders under a former code root are stored under the current one.
   const currentFolder=async(cwd:string)=>{
     for(const d of await readdir(config.codeRoot,{withFileTypes:true}).catch(()=>[]))

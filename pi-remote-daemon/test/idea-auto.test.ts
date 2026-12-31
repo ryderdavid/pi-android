@@ -116,16 +116,18 @@ test('a goal set by an extension in the same host switches the run it starts', {
   }`)
   const settings = JSON.parse(await readFile(join(s.agentDir, 'settings.json'), 'utf8'))
   await writeFile(join(s.agentDir, 'settings.json'), JSON.stringify({ ...settings, extensions: [file] }))
-  const scratch = await s.open('knowledge')
-  assert.equal(scratch.idea(), 'on')
-  const from = scratch.frames.length
-  await scratch.call('session.prompt', { message: '/goal x' })
-  await scratch.wait(f => f.name === 'agent' && f.data?.type === 'agent_settled', from)
-  assert.equal(scratch.idea(), 'off')
+  // Research has no goals and no modes (openspec add-research-tab D6).
+  const demo = await s.open('repo:demo')
+  await demo.turn('full: think it through')
+  assert.equal(demo.idea(), 'on')
+  const from = demo.frames.length
+  await demo.call('session.prompt', { message: '/goal x' })
+  await demo.wait(f => f.name === 'agent' && f.data?.type === 'agent_settled', from)
+  assert.equal(demo.idea(), 'off')
   assert.doesNotMatch(systemOf(s.requests.at(-1)), /# Idea mode/)
-  await scratch.turn('full: during the goal')
-  assert.equal(scratch.idea(), 'off')
-  assert.equal(s.decisions.length, 0)
+  await demo.turn('full: during the goal')
+  assert.equal(demo.idea(), 'off')
+  assert.equal(s.decisions.length, 1, 'none for the goal')
 })
 
 test('a move keeps an automatic mode automatic and a pinned one pinned', { timeout: 120000 }, async t => {
@@ -141,8 +143,10 @@ test('a move keeps an automatic mode automatic and a pinned one pinned', { timeo
   await scratch.turn('plain: hello')
   assert.deepEqual(await move(scratch.id), [{ on: true, auto: true }])
   await scratch.turn('coding: go')
-  assert.deepEqual(await move(scratch.id), [{ on: false, auto: true }])
-  await scratch.call('session.prompt', { message: '/idea on' })
+  assert.deepEqual(await move(scratch.id), [{ on: true, auto: true }], 'Research always draws; the project chooses for itself')
+  assert.equal(s.decisions.length, 0, 'and asks no decision model')
+  // There is no bulb in Research. Who types the command still means it.
+  await scratch.call('session.prompt', { message: '/idea off' })
   await scratch.turn('hello')
-  assert.deepEqual(await move(scratch.id), [{ on: false, auto: true }, { on: true }])
+  assert.deepEqual(await move(scratch.id), [{ on: false }])
 })

@@ -30,6 +30,8 @@ import { registerSharedScreen } from './shared-screen.ts'
 import { registerWriter } from './crew-writer.ts'
 import { registerRoom } from './room-tools.ts'
 import { studioCall } from './studio-call.ts'
+import { levelOf } from './research-levels.ts'
+import { introduce, researchPrompt } from './research-prompt.mjs'
 import { registerDrawing } from './element-draw.ts'
 import { registerOpenNote, registerSelfUpdate } from './self-tools.ts'
 
@@ -125,11 +127,17 @@ export default function idea(pi) {
   // As registerArchiveChat: no agent directory, no archive_chat to offer.
   const archive = Boolean(process.env.PI_CODING_AGENT_DIR) && !assistant()
 
-  registerIdeaMode(pi, {
-    defaultOn: inScratch || assistant(),
+  // Research (openspec add-research-tab): one set of instructions, always on. The level is read when a run starts, so it can change in a conversation.
+  let model
+  if (inScratch) pi.on('before_agent_start', (event, ctx) => { model = ctx.model; introduce(event.systemPromptOptions) })
+  const research = () => researchPrompt({ depth: levelOf(model?.provider, model?.id, pi.getThinkingLevel()).depth, surfaces: surfaceText(),
+    own: process.env.PI_RESEARCH_CARDS ? ownCards(process.env.PI_RESEARCH_CARDS) : '', web: webSetting, projects: projectNames() })
+
+  registerIdeaMode(pi, inScratch ? { defaultOn: true, prompt: research, baselinePrompt: research } : {
+    defaultOn: assistant(),
     auto: autoIdea(process.env.PI_STUDIO_IDEA_CLASSIFIER ?? 'off'),
-    prompt: () => assistant() ? assistantCards() + ownCards() + '\n\n' + RESEARCH : ideaPrompt({ surfaces: surfaceText(), research: true, archive, web: webSetting, scratch: inScratch, projects: inScratch ? projectNames() : null }),
-    baselinePrompt: () => baselinePrompt({ research: true, archive, web: webSetting, scratch: inScratch, projects: inScratch ? projectNames() : null }),
+    prompt: () => assistant() ? assistantCards() + ownCards() + '\n\n' + RESEARCH : ideaPrompt({ surfaces: surfaceText(), research: true, archive, web: webSetting }),
+    baselinePrompt: () => baselinePrompt({ research: true, archive, web: webSetting }),
   })
   registerLocationTool(pi)
   if (archive) registerArchiveChat(pi)
