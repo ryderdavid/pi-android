@@ -2,6 +2,10 @@ package app.pi.ui.components
 
 import app.pi.ui.theme.PiSpacing
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.semantics.selected
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,7 +55,9 @@ import app.pi.ui.theme.PiTheme
 
 /** One tab: an [icon], or a [figure] of its own. [dot]: something new is there. */
 @Immutable
-internal class PiTab(val tag: String, val label: String, val icon: ImageVector? = null, val dot: Boolean = false, val figure: (@Composable () -> Unit)? = null)
+internal class PiTab(val tag: String, val label: String, val icon: ImageVector? = null, val dot: Boolean = false, val figure: (@Composable () -> Unit)? = null,
+    val menuLabel: String? = null, val menu: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
+)
 
 private val MARK_WIDTH = 60.dp
 private val MARK_HEIGHT = 32.dp
@@ -99,13 +105,22 @@ private fun TabOf(tab: PiTab, on: Boolean, onSelect: () -> Unit, modifier: Modif
     val palette = PiTheme.palette; val scheme = MaterialTheme.colorScheme
     val view = LocalView.current
     val news = tr("有新内容", "Something new")
+    val click = { if (!on) PiTactile.click(view); onSelect() }
+    val menu = tab.menu
+    val open = remember(tab.tag) { mutableStateOf(false) }
+    val target = if (menu == null) modifier.selectable(on, role = Role.Tab, onClick = click)
+        else modifier.combinedClickable(
+            role = Role.Tab, onLongClickLabel = tab.menuLabel,
+            onLongClick = { open.value = true }, onClick = click,
+        ).semantics { selected = on }
     Column(
-        modifier
-            .selectable(on, role = Role.Tab) { if (!on) PiTactile.click(view); onSelect() }
-            .semantics { if (tab.dot) stateDescription = news }.padding(top = top).testTag("tab:" + tab.tag),
+        target
+            .semantics { if (tab.dot) stateDescription = news }.testTag("tab:" + tab.tag),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PiSpacing.tiny),
     ) {
-        Box(Modifier.size(MARK_WIDTH, MARK_HEIGHT).clip(CircleShape).background(if (on) palette.accent.copy(alpha = if (PiTheme.isDark) 0.22f else 0.14f) else scheme.surfaceContainer), contentAlignment = Alignment.Center) {
+        if (open.value && menu != null) menu { open.value = false }
+        // Keep the popup anchored to the whole tab, not the inset icon.
+        Box(Modifier.padding(top = top).size(MARK_WIDTH, MARK_HEIGHT).clip(CircleShape).background(if (on) palette.accent.copy(alpha = if (PiTheme.isDark) 0.22f else 0.14f) else scheme.surfaceContainer), contentAlignment = Alignment.Center) {
             tab.figure?.invoke()
             tab.icon?.let { PiIcon(it, size = PiIconSize.Tile, tint = if (on) palette.accent else palette.muted) }
             if (tab.dot) Box(Modifier.align(Alignment.TopCenter).offset(x = 15.dp, y = 5.dp).size(8.dp).clip(CircleShape).background(palette.accent).testTag("tab-dot:" + tab.tag))

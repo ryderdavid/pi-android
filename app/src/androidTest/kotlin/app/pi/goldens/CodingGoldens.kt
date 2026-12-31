@@ -94,6 +94,18 @@ private fun picker(id: String, title: String, vararg into: String, then: Stage.(
 }
 
 internal fun coding() = listOf(
+    Golden("coding/recent", "Recent sessions from the Coding tab", false, {
+        onMain {
+            AgentStore.resetForTest(context); assistant(); AppTabs.place = AppTab.Coding
+            newChat(); vm.put(TALK)
+            val chats = rows("/Users/you/Code").map { if (it.id == "a") it.copy(id = "s1", isCurrent = true) else it }
+            vm._sessionList.value = vm._sessionList.value.copy(rows = chats, total = chats.size, loading = false)
+        }
+    }, { holdLabel("Recent sessions") }) {
+        AppTabFrame(AppTab.Coding, {}, codingMenu = { dismiss ->
+            app.pi.ui.screens.RecentCodingMenu(vm, true, dismiss) {}
+        }) { app.pi.ui.screens.ChatScreen(belowPage(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()), vm, {}, {}, {}) }
+    },
     list("sessions", "Sessions"),
     list("sessions-search", "Sessions: search") { press("sessions-search-open") },
     list("sessions-older", "Sessions: older than a week") { press("sessions-older") },

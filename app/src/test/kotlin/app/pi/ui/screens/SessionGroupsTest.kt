@@ -69,6 +69,19 @@ class SessionGroupsTest {
     )
 
     /** openspec standard-session-storage D3: a moved Scratch chat lies in `sessions/--<folder>--/`. */
+    @Test fun recentCodingIgnoresFolderOrderAndDuplicatesAndSkipsResearchAndUnavailableProjects() {
+        val chats = (1..7).map { row("/reader", "chat-$it", it.toLong()) }
+        val groups = listOf(
+            SessionGroup("/reader", "reader", chats + chats.last(), true),
+            SessionGroup("/other", "other", listOf(row("/other", "other", 8)), false),
+            SessionGroup("/gone", "gone", listOf(row("/gone", "gone", 9)), false, available = false),
+            SessionGroup("/scratch", "scratch", listOf(row("/scratch", "research", 10)), false, scratch = true),
+        )
+        assertEquals(listOf(8L, 7L, 6L, 5L, 4L), recentCodingRows(groups, true).map { it.summary.lastActivityAt })
+        assertEquals("scratch", recentCodingRows(groups, false).first().group.label)
+        assertTrue(recentCodingRows(emptyList(), false).isEmpty())
+    }
+
     @Test fun scratchChatsInStandardFoldersStayInScratch() {
         val idx = StudioWorkspaceIndex(
             listOf(Workspace(SCRATCH_WORKSPACE, "Scratch", scratchCwd, aliases = listOf(legacyKnowledgeCwd))) + projects,

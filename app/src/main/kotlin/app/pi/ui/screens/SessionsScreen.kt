@@ -486,22 +486,7 @@ fun SessionsScreen(
 
     fun openSummary(summary: SessionSummary, isActive: Boolean, groupCurrent: Boolean) {
         PiTactile.click(hostView)
-        val index = studioIndex
-        val scratchRow = app.pi.studio.isScratchSessionFile(summary.file)
-        val sameWorkspace = groupCurrent && (scratchRow == (studio?.workspace == app.pi.studio.SCRATCH_WORKSPACE))
-        if (studio != null && index == null && !sameWorkspace && !scratchRow) {
-            return session.pushNotice(
-                tr("正在读取电脑上的项目，请稍后再试。", "Still loading the projects on your computer. Try again in a moment."),
-                app.pi.protocol.Notice.Tone.Warning,
-            )
-        }
-        val target = when {
-            studio == null -> null
-            scratchRow -> app.pi.studio.SCRATCH_WORKSPACE
-            sameWorkspace -> studio.workspace
-            else -> index?.workspaceFor(summary.cwd, scratchFile = false)
-        }
-        session.openSessionRow(summary, target, isActive, onOpenChat)
+        session.openDrawerSession(summary, isActive, groupCurrent, studio, studioIndex, onOpenChat)
     }
 
     val tree = list.query.sort == SessionSort.Threaded && list.query.query.isBlank()
@@ -1394,6 +1379,27 @@ fun SessionsScreen(
             }
         }
     }
+}
+
+internal fun PiSessionViewModel.openDrawerSession(
+    summary: SessionSummary, isActive: Boolean, groupCurrent: Boolean,
+    studio: app.pi.remote.RemoteTailscaleTransport?, index: app.pi.studio.StudioWorkspaceIndex?, onOpenChat: () -> Unit,
+) {
+    val scratchRow = app.pi.studio.isScratchSessionFile(summary.file)
+    val sameWorkspace = groupCurrent && (scratchRow == (studio?.workspace == app.pi.studio.SCRATCH_WORKSPACE))
+    if (studio != null && index == null && !sameWorkspace && !scratchRow) {
+        return pushNotice(
+            tr("正在读取电脑上的项目，请稍后再试。", "Still loading the projects on your computer. Try again in a moment."),
+            app.pi.protocol.Notice.Tone.Warning,
+        )
+    }
+    val target = when {
+        studio == null -> null
+        scratchRow -> app.pi.studio.SCRATCH_WORKSPACE
+        sameWorkspace -> studio.workspace
+        else -> index?.workspaceFor(summary.cwd, scratchFile = false)
+    }
+    openSessionRow(summary, target, isActive, onOpenChat)
 }
 
 internal fun sessionTitleOf(summary: SessionSummary): String =

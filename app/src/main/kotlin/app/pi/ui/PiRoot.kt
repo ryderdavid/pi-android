@@ -912,7 +912,9 @@ fun PiRoot() {
     Scaffold(
         modifier = if (tabbed || ownIme || suppressStaleImePadding) Modifier else Modifier.imePadding(),
     ) { whole ->
-        AppTabFrame(tab, toTab, hidden = overlayState?.slot == OverlaySlot.Terminal) {
+        AppTabFrame(tab, toTab, hidden = overlayState?.slot == OverlaySlot.Terminal, codingMenu = { dismiss ->
+            app.pi.ui.screens.RecentCodingMenu(session, current == PiRoute.Chat && overlayState == null, dismiss, openChatFromOverlay)
+        }) {
         val padding = if (LocalTabBar.current) PaddingValues(top = whole.calculateTopPadding()) else whole
         // Above the bar, which the keyboard covers.
         Box(Modifier.fillMaxSize().then(if (!tabbed || ownIme || suppressStaleImePadding) Modifier else Modifier.imePadding())) {

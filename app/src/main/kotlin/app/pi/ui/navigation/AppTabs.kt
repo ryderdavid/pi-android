@@ -150,7 +150,9 @@ internal fun tabsAtSide(widthDp: Int, heightDp: Int, smallestDp: Int): Boolean =
  * [hidden]: something of the app's own fills the screen.
  */
 @Composable
-internal fun AppTabFrame(tab: AppTab, onTab: (AppTab) -> Unit, hidden: Boolean = false, content: @Composable () -> Unit) {
+internal fun AppTabFrame(tab: AppTab, onTab: (AppTab) -> Unit, hidden: Boolean = false,
+    codingMenu: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
+    content: @Composable () -> Unit) {
     val offered = AppTabs.offered
     val window = LocalConfiguration.current
     val stands = offered.size > 1 && !hidden && !AppTabs.filled
@@ -174,7 +176,8 @@ internal fun AppTabFrame(tab: AppTab, onTab: (AppTab) -> Unit, hidden: Boolean =
                     AppTab.Artifacts -> PiTab("artifacts", tr("作品", "Artifacts"), PiIcons.LayoutGrid)
                     AppTab.Research -> PiTab("research", tr("研究", "Research"), PiIcons.BookOpen, dot = tab != t && StudioAttention.shown.any { ResearchStore.owns(it.workspaceId) })
                     AppTab.Feed -> PiTab("feed", tr("信息流", "Feed"), PiIcons.Newspaper, dot = tab != t && FeedStore.fresh)
-                    AppTab.Coding -> PiTab("coding", tr("编程", "Coding"), PiIcons.Pi, dot = tab != t && waits)
+                    AppTab.Coding -> PiTab("coding", tr("编程", "Coding"), PiIcons.Pi, dot = tab != t && waits,
+                        menuLabel = tr("最近的会话", "Recent sessions"), menu = codingMenu)
                 }
             }
             if (side) PiTabRail(tabs, offered.indexOf(tab), { onTab(offered[it]) }, Modifier.align(Alignment.CenterStart))

@@ -1,0 +1,67 @@
+<main data-id="screen"><div class="status" data-id="status"></div><section class="page" data-id="page" data-as-is="Existing tab content"><div></div></section><section class="chat"><article data-id="messages"></article><header data-id="session-header"><button aria-label="Sessions">←</button><div><span></span><small></small></div></header><aside class="tools" data-as-is="Session tools"></aside><form class="compose" data-id="composer"><input required aria-label="Message pi" placeholder="Message pi"><button aria-label="Send"></button></form></section><nav data-id="tabs"></nav><div class="veil" hidden><section class="menu" role="dialog" aria-labelledby="heading" data-id="recent-menu"><div class="scroll"><h2 id="heading" data-id="heading">Recent sessions</h2><div id="items"></div></div></section></div></main>
+<script>
+const mode='empty', light=['away','empty'].includes(mode), $=s=>document.querySelector(s),main=$('main'),nav=$('nav'),article=$('article'),input=$('input')
+main.classList.toggle('light',light)
+let sessions=[
+['Offline search finds highlights','reader','2m','Can I search on a flight?','The index is on the phone, so it works without a connection.'],
+['Keyboard lags on the first letter','keyboard','6m','Why does the first key take longer?','The dictionary loads on the first keystroke. I moved that work to the moment the keyboard opens.'],
+[mode==='narrow'?'Pictures open at full size when I tap a thumbnail in the article':'Pictures open at full size','reader','1h','Can I zoom in on a picture?','Tap a thumbnail to open the original, then pinch to zoom.'],
+['Fewer stories, better ones','observatory','3h','Can we hide duplicate stories?','Stories with the same source link now appear once. The newest copy stays in the feed.'],
+['Notes open without the ending','notes','1d','Where did the last paragraph go?','The preview stopped at the character limit. The full note is intact.']
+].map(([title,project,time,q,a],id)=>({id,title,project,time,q,a,log:[],draft:''}))
+if(mode==='empty')sessions=[]
+let current=sessions[0],tab=mode==='away'||!current?1:3,listing=false
+const names=['Agents','Artifacts','Feed','Coding'], shots=['agents-assistant-page','artifacts-gallery','feed-saved','chat-conversation']
+nav.innerHTML=names.map(n=>'<button data-id="'+n.toLowerCase()+'" aria-label="'+n+'"></button>').join('')
+function add(t,me=false){let p=document.createElement('p');p.textContent=t;if(me)p.className='me';article.append(p)}
+function draw(){
+let chat=tab===3&&!listing&&current
+main.style.setProperty('--shot','url(../assets/'+shots[tab]+'-'+(light?'light':'dark')+'-1.webp)')
+$('.page').hidden=!!chat;$('.chat').hidden=!chat
+$('.page').innerHTML='<div></div>'
+if(!chat){
+if(tab===3){$('.page').innerHTML='<section class="list"><h3>Sessions</h3>'+(sessions.length?'':'No sessions yet')+'</section>';sessions.forEach(s=>{let b=document.createElement('button');b.innerHTML=s.title+'<small>'+s.project+'</small>';b.onclick=()=>choose(s);$('.list').append(b)})}
+return}
+$('header span').textContent=current.title;$('header small').textContent=current.project+' · Computer'
+article.innerHTML='';input.value=current.draft
+add(current.q,true);add(current.a)
+if(!current.id)article.insertAdjacentHTML('beforeend','<p>1. Articles, with their titles<br>2. Your highlights<br>3. Notes, even the long ones</p><table><tr><th>What</th><th>Entries</th><th>Time</th></tr><tr><td>Articles</td><td>1,204</td><td>80 ms</td></tr><tr><td>Highlights</td><td>3,100</td><td>240 ms</td></tr></table><blockquote>A highlight is found by its own words and by those around it.</blockquote><pre>kotlin             2 lines\n\nfun search(q: String): List&lt;Hit&gt; =\n  index.find(q).sortedByDescending {</pre><p>The rest is in SearchIndex.kt. See <u>the plan</u> for what comes next.</p>')
+current.log.forEach((t,i)=>add(t,i%2===0));article.scrollTop=article.scrollHeight
+}
+$('header button').onclick=()=>{listing=true;draw()}
+input.oninput=()=>current.draft=input.value
+$('form').onsubmit=e=>{e.preventDefault();if(input.value.trim()){current.log.push(input.value,'I’ll check that in '+current.project+'.');current.draft='';draw()}}
+function choose(s){current=s;sessions=[s,...sessions.filter(v=>v!==s)];s.time='Now';tab=3;listing=false;draw()}
+Array.from(nav.children).forEach((b,i)=>b.onclick=()=>{tab=i;draw()})
+draw()
+const veil=$('.veil'),menu=$('.menu'),sc=$('.scroll'),coding=nav.lastElementChild
+main.classList.toggle('large',mode==='narrow')
+function fade(){sc.style.setProperty('--up',Math.max(0,1-sc.scrollTop/36));sc.style.setProperty('--down',Math.max(0,1-(sc.scrollHeight-sc.clientHeight-sc.scrollTop)/36))}
+sc.onscroll=fade;new ResizeObserver(fade).observe(sc)
+function closeMenu(){veil.hidden=true;coding.setAttribute('aria-expanded','false');coding.focus({preventScroll:true})}
+function show(initial=false){
+input.blur()
+$('#items').innerHTML=sessions.length?'':'<p class="empty" data-id="empty">No coding sessions yet.</p>'
+sessions.forEach(s=>{
+let b=document.createElement('button')
+b.className='item';b.dataset.id='session-'+s.id
+let selected=tab===3&&!listing&&current===s
+b.setAttribute('aria-current',selected)
+b.innerHTML='<span><strong>'+s.title+'</strong><small><svg viewBox="0 0 24 24"><path d="M3 18V5h7l2 3h8v4M3 19l3-8h16l-3 8Z"/></svg>'+s.project+'</small></span>'+(selected?'<svg aria-label="Current session" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg>':'')+'<time>'+s.time+'</time>'
+b.onclick=()=>{closeMenu();if(!selected)choose(s)}
+$('#items').append(b)
+})
+menu.classList.toggle('enter',!initial);veil.hidden=false;coding.setAttribute('aria-expanded','true');sc.scrollTop=0;fade()
+}
+veil.onclick=e=>{if(e.target===veil)closeMenu()}
+let timer,held=false,x,y
+function cancel(){clearTimeout(timer);coding.classList.remove('holding')}
+coding.setAttribute('aria-haspopup','dialog')
+coding.onpointerdown=e=>{held=false;cancel();coding.classList.add('holding');x=e.clientX;y=e.clientY;coding.setPointerCapture(e.pointerId);timer=setTimeout(()=>{held=true;cancel();show()},500)}
+coding.onpointermove=e=>{if(coding.hasPointerCapture(e.pointerId)&&Math.hypot(e.clientX-x,e.clientY-y)>12){held=true;cancel()}}
+coding.onpointerup=coding.onpointercancel=cancel
+coding.oncontextmenu=e=>{e.preventDefault();if(veil.hidden){cancel();held=true;show()}}
+coding.onclick=e=>{if(held&&e.detail){held=false;return}tab=3;draw()}
+document.onkeydown=e=>{if(e.key==='Escape')closeMenu();if(e.key==='F10'&&e.shiftKey){e.preventDefault();show()}}
+show(true)
+</script>

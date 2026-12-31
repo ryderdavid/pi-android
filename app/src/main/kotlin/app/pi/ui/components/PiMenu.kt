@@ -264,8 +264,16 @@ private fun PiPopoverAt(
 /** A row that also says what it is about and what stands behind it. */
 private val TWO_LINES = 52.dp
 
+/** Keep the full label and body line boxes in project rows, including at larger font scales. */
+internal val menuLineHeight = androidx.compose.ui.text.style.LineHeightStyle(
+    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.None,
+)
+
 @Composable
-internal fun PiMenuRow(item: PiMenuItem, onDismiss: () -> Unit, /** Some row of this menu has one. */ figures: Boolean = false, modifier: Modifier = Modifier) {
+internal fun PiMenuRow(item: PiMenuItem, onDismiss: () -> Unit, /** Some row of this menu has one. */ figures: Boolean = false, modifier: Modifier = Modifier,
+    project: String? = null,
+) {
     val palette = PiTheme.palette
     val view = LocalView.current
     val interaction = remember { MutableInteractionSource() }
@@ -297,11 +305,11 @@ internal fun PiMenuRow(item: PiMenuItem, onDismiss: () -> Unit, /** Some row of 
                 item.onSelect()
             }
             .then(if (item.tag != null) Modifier.testTag(item.tag) else Modifier)
-            .semantics { if (item.selected) selected = true }
-            .heightIn(min = if (item.about != null && item.aside != null) TWO_LINES else PiSpacing.tapTarget)
+            .semantics { if (project != null || item.selected) selected = item.selected }
+            .heightIn(min = if (project != null) PiSpacing.tapTarget + PiSpacing.inline else if (item.about != null && item.aside != null) TWO_LINES else PiSpacing.tapTarget)
             .padding(horizontal = PiSpacing.cardPadding, vertical = PiSpacing.gutter),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding),
+        horizontalArrangement = Arrangement.spacedBy(if (project != null) PiSpacing.inline else PiSpacing.cardPadding),
     ) {
         if (figures) Box(Modifier.width(PiSpacing.menuFigure), contentAlignment = Alignment.Center) {
             item.figure?.invoke() ?: item.icon?.let { PiIcon(it, size = PiIconSize.Control, tint = quiet) }
@@ -309,16 +317,24 @@ internal fun PiMenuRow(item: PiMenuItem, onDismiss: () -> Unit, /** Some row of 
         Column(Modifier.weight(1f)) {
             Text(
                 text = item.label,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (item.selected || item.about != null) FontWeight.Medium else null,
-                color = ink,
+                style = if (project != null) PiType.body.copy(lineHeightStyle = menuLineHeight) else MaterialTheme.typography.bodyMedium,
+                fontWeight = if (project != null || item.selected || item.about != null) FontWeight.Medium else null,
+                color = if (project != null) palette.text else ink,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (project != null) Row(
+                Modifier.padding(top = PiSpacing.tiny), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(PiSpacing.small),
+            ) {
+                PiIcon(PiIcons.Folder, size = PiIconSize.Inline, tint = palette.muted)
+                Text(project, style = PiType.label.copy(lineHeightStyle = menuLineHeight, fontWeight = FontWeight.Normal), color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             if (item.about != null) Text(item.about, style = PiType.caption, color = palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+        if (project != null && item.selected) PiIcon(PiIcons.Check, size = PiIconSize.Inline, tint = ink)
         if (item.leads) PiIcon(PiIcons.ChevronRight, size = PiIconSize.Control, tint = quiet)
-        else if (item.aside != null) Text(item.aside, style = PiType.caption, color = palette.muted, maxLines = 1)
+        else if (item.aside != null) Text(item.aside, style = if (project != null) PiType.label else PiType.caption, color = palette.muted, maxLines = 1)
         else if (item.selected) PiIcon(PiIcons.Check, size = PiIconSize.Control, tint = ink)
     }
 }
