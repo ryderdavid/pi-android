@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Research lies on dot paper
-An open question of Research and the empty page where one begins SHALL show the dots of the design canvas, in the theme's own tones. The list of earlier questions SHALL be plain, folded and unfolded. Cards, buttons, the message box and the tabs SHALL stay smooth, and no other place SHALL show the dots because of it.
+An open question of Research and the empty page where one begins SHALL show the dots of the design canvas, in the theme's own tones. The list of earlier questions SHALL show them too where it has the screen to itself, and SHALL be plain where it stands beside the chat. Cards, buttons, the message box and the tabs SHALL stay smooth, and no other place SHALL show the dots because of it.
 
 #### Scenario: Scrolling
 - **WHEN** the owner scrolls an answer
@@ -13,7 +13,7 @@ An open question of Research and the empty page where one begins SHALL show the 
 
 #### Scenario: Folded
 - **WHEN** the owner looks at the list and opens a question
-- **THEN** the list is plain and the question lies on dot paper
+- **THEN** both lie on dot paper
 
 #### Scenario: Another theme
 - **WHEN** the owner changes the theme

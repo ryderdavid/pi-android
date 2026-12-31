@@ -244,10 +244,10 @@ internal fun ResearchPage(session: PiSessionViewModel, contentPadding: PaddingVa
         val ofList = remember(window, beside, listRoom) { if (!beside) window else Configuration(window).apply { screenWidthDp = maxOf(listRoom, PANE_LIST_LEAST.toInt()) } }
         val ofChat = remember(window, beside, listRoom) { if (!beside) window else Configuration(window).apply { screenWidthDp = room - listRoom } }
         PiSplitPanes(split, room.toFloat(), usual, under = if (LocalTabBar.current) tabBarSpace() else 0.dp, list = {
-            // The dots belong to the chat, open or empty. The list to pick one from is plain (openspec research-page-touches).
+            // Folded, all of Research lies on dot paper. Beside the chat the list is plain, so that the dots are the chat's (openspec research-page-touches).
             // Under an open chat it is only drawn, for the movement: nobody finds or taps anything there.
             Box(if (if (beside) kept.hidden else open) Modifier.fillMaxSize().clearAndSetSemantics { } else Modifier.fillMaxSize()) {
-                CompositionLocalProvider(LocalConfiguration provides ofList, LocalDotPaper provides false) { ResearchList(session, facts, ask, beside, covered = covered || open && !beside, shown = shown.takeIf { beside }, onOpen = { open = true }) }
+                CompositionLocalProvider(LocalConfiguration provides ofList, LocalDotPaper provides !beside) { ResearchList(session, facts, ask, beside, covered = covered || open && !beside, shown = shown.takeIf { beside }, onOpen = { open = true }) }
             }
         }, detail = {
             CompositionLocalProvider(LocalConfiguration provides ofChat) {

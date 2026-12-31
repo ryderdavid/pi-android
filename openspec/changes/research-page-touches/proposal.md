@@ -4,7 +4,7 @@ On build 157 the owner asked to show the dot paper of Research "only on the actu
 
 ## What Changes
 
-- The list of earlier questions has the plain page, folded and unfolded.
+- Beside a chat, on the unfolded phone, the list of earlier questions has the plain page. Folded it keeps the dots (the owner, on build 158: "uniform on the fold screen only").
 - Unfolded, the ground of the tabs and its line fade out below the status bar, on every page.
 - An open question and the empty page where a new one begins keep the dots.
 
