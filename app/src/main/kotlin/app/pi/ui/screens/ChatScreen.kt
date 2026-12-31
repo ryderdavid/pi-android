@@ -935,12 +935,13 @@ internal fun ChatBody(
             reArmTail()
         }
     }
-    fun reveal(row: Int) {
+    /** [offset]: how far of the row is above the top edge; less than nothing leaves room for the rows before it. */
+    fun reveal(row: Int, offset: Int = 0) {
         if (row in displayRows.indices) {
             anchorKey = displayRows[row].key
             anchorFallbackKey = displayRows.getOrNull(row + 1)?.key
-            anchorOffset = 0
-            listState.requestScrollToItem(row, 0)
+            anchorOffset = offset
+            listState.requestScrollToItem(row, offset)
         }
     }
 
@@ -1075,10 +1076,11 @@ internal fun ChatBody(
     }
 
     var arrivedAt by remember(sessionKey) { mutableStateOf<String?>(null) }
+    var arrivedOffset by remember(sessionKey) { mutableIntStateOf(0) }
     // From the assistant's chat to the checklist here (openspec coding-sessions-card D8).
     app.pi.studio.agent.StudioPlaceArrival(session, app.pi.studio.agent.StudioPlaces.CHECKLIST, displayRows) { place ->
         val at = displayRows.indexOfLast { row -> ((row as? ChatRow.Single)?.item as? app.pi.protocol.AssistantText)?.text?.let { "\"SignOff\"" in it && (place.surface == null || "\"surfaceId\":\"${place.surface}\"" in it) } == true }
-        if (at >= 0) { pauseTail(); reveal(at); arrivedAt = displayRows[at].key }
+        if (at >= 0) { pauseTail(); reveal(at); arrivedOffset = 0; arrivedAt = displayRows[at].key }
         at >= 0
     }
     // It can be further back than what is loaded (openspec answer-checks-in-changes D6).
@@ -1094,6 +1096,38 @@ internal fun ChatBody(
             session.pushNotice(if (history.stop != null) tr("没能读取更早的消息，找不到清单。", "Earlier messages couldn't be loaded, so the checklist wasn't found.") else tr("这个会话里没有这份清单。", "The checklist isn't in this chat."), app.pi.protocol.Notice.Tone.Warning)
         }
     }
+    // From a card here to another chat, and back to the card (openspec chat-cards D4).
+    fun rowOf(surface: String) = displayRows.indexOfLast { row -> ((row as? ChatRow.Single)?.item as? app.pi.protocol.AssistantText)?.text?.contains("\"surfaceId\":\"$surface\"") == true }
+    val stand by rememberUpdatedState { surface: String ->
+        val file = state.meta.sessionFile
+        val workspace = (session.host.session.value?.process as? app.pi.remote.RemoteTailscaleTransport)?.workspace
+        if (file == null || workspace == null) null
+        else {
+            val at = rowOf(surface)
+            val shown = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == at }
+            app.pi.studio.agent.StudioPlace(app.pi.studio.agent.StudioPlaces.SESSION, state.meta.sessionName.orEmpty(), workspace, file) to
+                shown?.let { app.pi.studio.chat.ChatJumps.Spot(surface, -it.offset, displayRows.lastIndex - at, following) }
+        }
+    }
+    DisposableEffect(Unit) {
+        val ask = { surface: String -> stand(surface) }
+        app.pi.studio.chat.ChatJumps.standing = ask
+        onDispose { if (app.pi.studio.chat.ChatJumps.standing === ask) app.pi.studio.chat.ChatJumps.standing = null }
+    }
+    val back = app.pi.studio.chat.ChatJumps.returning?.takeIf { state.fresh == null && app.pi.studio.attention.StudioAttention.opening == null && it.origin == state.meta.sessionFile?.let { f -> app.pi.studio.library.sessionRecordKey(f) } }
+    LaunchedEffect(back, displayRows, earlierHistory) {
+        val spot = (back ?: return@LaunchedEffect).spot
+        val at = spot?.let { rowOf(it.surface) } ?: -1
+        if (at >= 0) {
+            // At the end with nothing new he is where he was, and goes on following.
+            if (!spot!!.follow || displayRows.lastIndex - at != spot.rowsAfter) { pauseTail(); reveal(at, spot.offset); arrivedOffset = spot.offset; arrivedAt = displayRows[at].key }
+            app.pi.studio.chat.ChatJumps.returning = null
+        } else if (spot == null) app.pi.studio.chat.ChatJumps.returning = null
+        else if (earlierHistory?.loading != true) {
+            delay(if (earlierHistory?.hasEarlier == true) 300 else 2_000)
+            if (earlierHistory?.hasEarlier == true) session.expandEarlierHistory() else app.pi.studio.chat.ChatJumps.returning = null
+        }
+    }
     // The rows above it grow while they are first drawn, and would push it away. The owner's own scrolling ends this.
     LaunchedEffect(arrivedAt) {
         val key = arrivedAt ?: return@LaunchedEffect
@@ -1101,7 +1135,7 @@ internal fun ChatBody(
             kotlinx.coroutines.delay(120)
             if (listState.isScrollInProgress) { arrivedAt = null; return@LaunchedEffect }
             val at = anchorRows.indexOfFirst { it.key == key }
-            if (at >= 0 && (listState.firstVisibleItemIndex != at || listState.firstVisibleItemScrollOffset != 0)) reveal(at)
+            if (at >= 0 && listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == at }?.offset != -arrivedOffset) reveal(at, arrivedOffset)
         }
         arrivedAt = null
     }
