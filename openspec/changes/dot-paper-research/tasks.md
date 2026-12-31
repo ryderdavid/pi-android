@@ -6,4 +6,4 @@
 - [x] 2.1 A test of the grid and of the fades over it
 - [x] 2.2 `design_board` compare: folded, narrow, light, unfolded. The dots are where the mock has them; the other differences were there before, because the mock began from the first Research board
 - [x] 2.3 Goldens against studio-156: Research differs by the dots, Coding and the chat not at all; `BoardViewerTest` passes
-- [ ] 2.4 After the release: record the goldens of Research, unfolded/research and unfolded/research-alone
+- [x] 2.4 After the release: recorded the goldens of Research, unfolded/research and unfolded/research-alone
