@@ -55,6 +55,8 @@ import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
+import app.pi.ui.components.StepLabelCenter
+import app.pi.ui.components.stepLabel
 import app.pi.ui.components.PiSecondaryButton
 import app.pi.ui.components.PiShare
 import app.pi.ui.components.PiSheet
@@ -304,13 +306,14 @@ internal fun ColumnScope.JobPage(title: String, job: JobInfo?, now: Long, line: 
 private const val FEW = 6
 
 @Composable
-private fun Step(text: String, time: String, done: Boolean, failed: Boolean) {
+internal fun Step(text: String, time: String, done: Boolean, failed: Boolean) {
     val palette = PiTheme.palette
     Row(Modifier.fillMaxWidth().padding(vertical = PiSpacing.gutter), horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding)) {
         val tone = if (failed) palette.warning else palette.success
-        if (done || failed) Box(Modifier.size(20.dp).clip(CircleShape).background(tone), contentAlignment = Alignment.Center) { PiIcon(if (failed) PiIcons.Close else PiIcons.Check, size = PiIconSize.Inline, tint = palette.contrastOn(tone)) }
-        else Box(Modifier.size(20.dp).border(PiSpacing.gutter, palette.accent, CircleShape))
-        Text(text, Modifier.weight(1f), style = PiType.body.copy(fontWeight = if (done) FontWeight.Normal else FontWeight.SemiBold), color = palette.text)
-        Text(time, style = PiType.monoSmall.copy(fontFeatureSettings = "tnum"), color = palette.muted)
+        val marker = Modifier.alignBy { it.measuredHeight / 2 }.size(20.dp).testTag("job-step-marker")
+        if (done || failed) Box(marker.clip(CircleShape).background(tone), contentAlignment = Alignment.Center) { PiIcon(if (failed) PiIcons.Close else PiIcons.Check, size = PiIconSize.Inline, tint = palette.contrastOn(tone)) }
+        else Box(marker.border(PiSpacing.gutter, palette.accent, CircleShape))
+        Text(text, Modifier.weight(1f).alignBy(StepLabelCenter).stepLabel(), style = PiType.body.copy(fontWeight = if (done) FontWeight.Normal else FontWeight.SemiBold), color = palette.text)
+        Text(time, Modifier.alignBy { it.measuredHeight / 2 }, style = PiType.monoSmall.copy(fontFeatureSettings = "tnum"), color = palette.muted)
     }
 }
