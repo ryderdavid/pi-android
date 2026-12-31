@@ -3,6 +3,9 @@ package app.pi.studio.research
 import android.graphics.Bitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
@@ -62,6 +65,7 @@ class ResearchLiveTest {
 
     @Test fun askReadAndComeBack() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("ideaLab") == "yes")
+        instrumentation.targetContext.filesDir.listFiles { f -> f.name.startsWith("research-") }?.forEach { it.delete() }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { coding = ViewModelProvider(it)[PiSessionViewModel::class.java] }
             until("coding is attached", 60) { coding.state.value.engineLive() }
@@ -70,11 +74,12 @@ class ResearchLiveTest {
             scenario.onActivity { a -> research = ViewModelProvider(a)["research", PiSessionViewModel::class.java] }
             until("research is attached", 60) { research.state.value.engineLive() }
             until("the levels") { ResearchStore.services.size == 3 }
-            shot("1-home-empty")
+            until("the earlier questions and their conclusions") { rule.onAllNodesWithTag("slim-row").fetchSemanticsNodes().size >= 5 && ResearchStore.conclusions.size >= 5 }
+            shot("1-home")
             tap("research-level"); until("the levels are open") { there("research-levels") }; shot("3-level")
             instrumentation.uiAutomation.executeShellCommand("input keyevent BACK").close(); until("closed") { !there("research-levels") }
 
-            ask("How long does opened olive oil keep?")
+            ask("Do heat pump water heaters work in a garage that gets cold?")
             until("in the chat") { there("chat-title") }; shot("5-answer")
             val first = research.state.value.meta.sessionId
             assertEquals(SCRATCH_WORKSPACE, research.studioTransport()?.workspace)
@@ -86,14 +91,18 @@ class ResearchLiveTest {
             tap("chat-more"); until("its menu") { there("chat-more-menu") }; shot("7-menu")
             instrumentation.uiAutomation.executeShellCommand("input keyevent BACK").close(); until("closed") { !there("chat-more-menu") }
             tap("tab:research"); until("the list, tapped again") { !there("chat-title") }
-            until("its conclusion") { ResearchStore.conclusions.isNotEmpty() && there("research-conclusion") }
+            until("its conclusion") { ResearchStore.conclusions.isNotEmpty() && rule.onAllNodesWithTag("research-conclusion", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
             ask("Sync or backup?")
             assertNotEquals("a question of its own", first, research.state.value.meta.sessionId)
             assertEquals(listOf("Sync or backup?"), research.said())
             tap("tab:coding"); until("coding") { selected("coding") }
             tap("tab:research"); until("the same question") { there("chat-title") }
             assertEquals(listOf("Sync or backup?"), research.said())
-            tap("tab:research"); until("the list") { !there("chat-title") }; shot("1-home")
+            tap("tab:research"); until("the list") { !there("chat-title") }; shot("1-home-after")
+            tap("research-search-open"); rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("research-search")) or (hasSetTextAction() and hasTestTag("research-search"))).performTextInput("router"); until("found") { rule.onAllNodesWithTag("slim-row").fetchSemanticsNodes().size == 1 }; shot("8-search")
+            repeat(2) { instrumentation.uiAutomation.executeShellCommand("input keyevent BACK").close(); repeat(4) { frames(100) } }; until("the whole list") { rule.onAllNodesWithTag("slim-row").fetchSemanticsNodes().size >= 5 }
+            tap("slim-row-more"); until("what can be done with it") { there("research-row-actions") }; shot("9-row")
+            instrumentation.uiAutomation.executeShellCommand("input keyevent BACK").close(); until("closed") { !there("research-row-actions") }
             tap("tab:research"); frames(800); shot("2-asking")
             assertTrue(rule.onAllNodesWithTag("slim-row").fetchSemanticsNodes().size >= 2)
         }

@@ -346,7 +346,9 @@ fun SessionsScreen(
         }
     }
     val currentIsScratch = studio?.workspace == app.pi.studio.SCRATCH_WORKSPACE
-    val allGroups = remember(uniqueRows, currentCwds, workspaceLabels, activeFile, list.query.query, list.query.namedOnly, studioIndex, projectSort, currentIsScratch) {
+    // The chats of Scratch are Research's where the Mac has it (openspec add-research-tab D5).
+    val researchHasThem = app.pi.studio.research.ResearchStore.offered
+    val allGroups = remember(uniqueRows, currentCwds, workspaceLabels, activeFile, list.query.query, list.query.namedOnly, studioIndex, projectSort, currentIsScratch, researchHasThem) {
         drawerSessionGroups(
             rows = uniqueRows,
             currentCwds = currentCwds,
@@ -358,7 +360,7 @@ fun SessionsScreen(
             studioActive = studio != null,
             studioIndex = studioIndex,
             currentIsScratch = currentIsScratch,
-        )
+        ).let { groups -> if (researchHasThem) groups.filterNot { it.scratch } else groups }
     }
     // The current project opens unfolded whenever it becomes current (D3); Scratch has its own rule.
     val currentProjectCwds = remember(allGroups, currentCwds) {
@@ -409,7 +411,7 @@ fun SessionsScreen(
     LaunchedEffect(chosenProject) { startIn = null }
     // Chats that need the owner (openspec chat-attention), with the drawer's own row where it has one.
     // A pinned chat shows what it needs in the Pinned card instead (openspec sessions-drawer-pinned-card D3).
-    val attentionAll = StudioAttention.shown
+    val attentionAll = StudioAttention.shown.let { all -> if (app.pi.studio.research.ResearchStore.offered) all.filterNot { app.pi.studio.research.ResearchStore.owns(it.workspaceId) } else all }
     // The assistant's sessions have their own card on top (openspec coding-updates-in-coding D2).
     val codingAll = StudioCoding.rows
     val codingRows = remember(codingAll, chosenProject) { StudioCoding.of(codingAll, chosenProject) }
@@ -1463,7 +1465,7 @@ private fun SessionsEmpty(
 }
 
 @Composable
-private fun SessionSearchField(query: String, loading: Boolean, onChange: (String) -> Unit, error: String?, modifier: Modifier = Modifier) {
+internal fun SessionSearchField(query: String, loading: Boolean, onChange: (String) -> Unit, error: String?, modifier: Modifier = Modifier, hint: String = tr("搜索会话、内容或目录…", "Search sessions, content, or folder…")) {
     // 本地独立状态：避免后台全文索引回流触发重组时打断中文拼音 IME 组合态。
     var localInput by remember { mutableStateOf(query) }
     LaunchedEffect(query) {
@@ -1476,7 +1478,7 @@ private fun SessionSearchField(query: String, loading: Boolean, onChange: (Strin
             onChange(next)
         },
         modifier = modifier,
-        placeholder = tr("搜索会话、内容或目录…", "Search sessions, content, or folder…"),
+        placeholder = hint,
         supporting = error,
         isError = error != null,
         singleLine = true,
@@ -1843,7 +1845,7 @@ private fun SessionsLoading(loaded: Int, total: Int, modifier: Modifier) {
 }
 
 @Composable
-private fun SessionActionRow(
+internal fun SessionActionRow(
     icon: ImageVector,
     label: String,
     subtitle: String?,

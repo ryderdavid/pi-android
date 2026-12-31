@@ -279,7 +279,7 @@ internal fun StartBar(
     viewed?.let { i -> if (i in pictures.indices) PiImageViewer(pictures, i, onDismiss = { viewed = null; resume() }, onMessage = { session.notifyUser(it) }) }
 }
 
-private fun copiedPicture(context: Context): Uri? {
+internal fun copiedPicture(context: Context): Uri? {
     val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip ?: return null
     return (0 until clip.itemCount).firstNotNullOfOrNull { i -> clip.getItemAt(i)?.uri?.takeIf { context.contentResolver.getType(it).orEmpty().startsWith("image/") } }
 }

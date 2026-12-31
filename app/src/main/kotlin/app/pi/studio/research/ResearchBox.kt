@@ -145,6 +145,6 @@ private fun LevelMenu(services: List<ResearchService>, now: Pair<ResearchService
             }
             HorizontalDivider(Modifier.padding(horizontal = PiSpacing.unit, vertical = PiSpacing.gutter), thickness = PiSpacing.hairlineThin, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f))
         }
-        PiMenuRow(PiMenuItem(tr("其他模型", "Other models"), tag = "research-other-models") { onModels() }, onDismiss = {})
+        PiMenuRow(PiMenuItem(tr("其他模型", "Other models"), leads = true, tag = "research-other-models") { onModels() }, onDismiss = {})
     }
 }

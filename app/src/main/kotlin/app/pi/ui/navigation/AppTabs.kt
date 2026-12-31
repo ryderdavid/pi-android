@@ -151,12 +151,13 @@ internal fun AppTabFrame(tab: AppTab, onTab: (AppTab) -> Unit, hidden: Boolean =
             val agent = AgentStore.summary
             val asks = agent != null && (agent.unread || agent.attention != null)
             // His own wishes are at Agents.
-            val waits = StudioAttention.shown.any { it.id != agent?.id?.let(AttentionRules::agentKey) } || StudioCoding.rows.any { it.waits }
+            // His own wishes and the answers of Research are at their own places.
+            val waits = StudioAttention.shown.any { it.id != agent?.id?.let(AttentionRules::agentKey) && !ResearchStore.owns(it.workspaceId) } || StudioCoding.rows.any { it.waits }
             PiTabBar(offered.map { t ->
                 when (t) {
                     AppTab.Agents -> PiTab("agents", tr("助手", "Agents"), PiIcons.Octopus, dot = tab != t && asks)
                     AppTab.Artifacts -> PiTab("artifacts", tr("作品", "Artifacts"), PiIcons.LayoutGrid)
-                    AppTab.Research -> PiTab("research", tr("研究", "Research"), PiIcons.BookOpen, dot = tab != t && ResearchStore.fresh)
+                    AppTab.Research -> PiTab("research", tr("研究", "Research"), PiIcons.BookOpen, dot = tab != t && StudioAttention.shown.any { ResearchStore.owns(it.workspaceId) })
                     AppTab.Feed -> PiTab("feed", tr("信息流", "Feed"), PiIcons.Newspaper, dot = tab != t && FeedStore.fresh)
                     AppTab.Coding -> PiTab("coding", tr("编程", "Coding"), PiIcons.Pi, dot = tab != t && waits)
                 }

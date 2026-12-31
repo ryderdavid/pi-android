@@ -13,6 +13,7 @@
 // LAB_PACKAGES=<pi-studio-extensions/packages> loads the assistant packages (openspec draw-assistant-packages; needs the network for its pictures): "stars" → an app with a cover, "things" → a long list with an entry field at its end, "maya" → a text for the owner to send, "calendar" → an invitation, "train" → a watch with a picture whose first check comes after LAB_SOON seconds (default 15) and finds nothing new, "cheaper" → one that finds a lower price, "rainy" → a choice with pictures, "show <id>" → a space that is already in the lab's agent/spaces.
 // With LAB_ASSISTANT=1 (openspec assistant-fixes-himself), in his chat: "mend", "drawings", "release" or "trial" → a coding session in `reader` that ends in its own way, "button" → a card that leads to the last one, "briefer" → a change of his instructions, "take it back" → undoes the last one, "stop asking" → tries to change an approval gate.
 // LAB_MADE=1 beside LAB_ASSISTANT, or a folder with saturn.jpg: he made spaces, cards and reports before (openspec made-things-gallery, made-lab.ts).
+// LAB_RESEARCH=1 (openspec add-research-tab): models for its levels, one of Gemini's missing, and earlier questions with answers in its list. "heat pump" → a long answer with a table and sources.
 // LAB_AGENT=1 adds the owner's agent with a control port on [port]+1 (agent-lab.ts, openspec add-agent-chat); LAB_AGENT_ARTWORK=<folder> gives him a character.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -111,7 +112,21 @@ if (process.env.LAB_GOAL) {
     put({ type: 'session_info', name: 'A long run' })]
   await writeFile(join(agentDir, 'sessions', at(0).replace(/[:.]/g, '-') + '_' + id + '.jsonl'), lines.map(l => JSON.stringify(l) + '\n').join(''))
 }
-await writeFile(join(agentDir, 'studio-library.json'), JSON.stringify({ v: 1, revision: 1, sessions: { '01a2a000-0000-7000-8000-00000000000b': { at: Date.now() - 1000 } }, projects: {}, pins: [], policy: null, applied: [] }))
+if (process.env.LAB_RESEARCH) {
+  const DAY = 86400000
+  const asked: [number, string, string, boolean?][] = [
+    [3 * 3600000, 'What did we decide about the fence?', '**Cedar, six feet high, after the last frost.** From your notes.'], [12 * 60000, 'Do heat pump water heaters work in a cold garage?', '**Yes, above about 40 °F.** Below that it heats like a plain electric one.'],
+    [1.2 * DAY, 'How long does opened olive oil keep?', 'Best within about three months, dark and cool. After that it is safe, but flat.'], [2.2 * DAY, 'Why does the sky turn green before some storms?', 'Not settled. Low red sunlight through a deep, wet cloud fits best.'],
+    [3.2 * DAY, 'A paper on screens and sleep in plain words, with what the authors say it does not show', 'A small study. It shows a delay in falling asleep, not worse sleep.'], [4.2 * DAY, 'Sync or backup?', 'Sync copies your mistakes too. A backup still has yesterday.'],
+    [5.2 * DAY, 'Can the old router do Wi-Fi 6?', 'No. It is a Wi-Fi 5 router, and an update can’t change that.'], [20 * DAY, 'What is a curate’s egg?', 'Something bad that is politely called good in parts.'], [2 * DAY, 'Which eyepiece for the small telescope?', 'The 10 mm gives 80 times. The 6 mm only on steady nights.', true]]
+  for (const [i, [ago, question, answer]] of asked.entries()) {
+    const id = `01a2a000-0000-7000-8000-0000000001${String(i).padStart(2, '0')}`, at = new Date(Date.now() - ago).toISOString(), entry = (n: number, message: object) => ({ type: 'message', id: 'q' + i + n, parentId: n ? 'q' + i + (n - 1) : null, timestamp: at, message: { timestamp: Date.parse(at), ...message } })
+    await mkdir(join(agentDir, 'sessions'), { recursive: true })
+    await writeFile(join(agentDir, 'sessions', at.replace(/[:.]/g, '-') + '_' + id + '.jsonl'), [{ type: 'session', version: 3, id, timestamp: at, cwd: scratch }, entry(0, { role: 'user', content: [{ type: 'text', text: question }] }),
+      entry(1, { role: 'assistant', api: 'openai-completions', provider: 'lab', model: 'general', usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, stopReason: 'stop', content: [{ type: 'text', text: answer }] })].map(l => JSON.stringify(l) + '\n').join(''))
+  }
+}
+await writeFile(join(agentDir, 'studio-library.json'), JSON.stringify({ v: 1, revision: 1, sessions: { '01a2a000-0000-7000-8000-00000000000b': { at: Date.now() - 1000 } }, projects: {}, pins: process.env.LAB_RESEARCH ? ['01a2a000-0000-7000-8000-000000000108'] : [], policy: null, applied: [] }))
 
 /** Tool calls a word sets off, one after another, then the answer. */
 const call = (name: string, args: object) => ({ name, arguments: JSON.stringify(args) })
@@ -275,6 +290,22 @@ function answer(body: any) {
   if (text.includes('update?')) return `Drafts are saved on the phone. One check is left.\n\n${report}`
   if (text.includes('finished?')) return `Everything is done.\n\n${finished}`
   if (text.includes('move')) return `${idea} This is about the reader app, so it belongs in its project.\n\n${fence}pi-ui\n{"type":"move","project":"reader","reason":"We are planning changes to its search screen."}\n${fence}\n\nTap to continue there, or keep going here.`
+  if (text.includes('heat pump')) return `**Yes, as long as the garage stays above about 40 °F.** Below that you still have hot water, but it is made by plain electric heating, and the saving is gone for as long as the cold lasts. [1] [2]
+
+| Garage | What heats the water | Power it takes |
+| --- | --- | --- |
+| Above 40 °F | Heat pump | A half to a third |
+| Below 40 °F | Electric element | As much as a plain electric one |
+
+Three things to look at in yours:
+
+1. **Air.** It needs about 1,000 cubic feet around it. [1] A one-car garage has more than that.
+2. **Cold.** It blows out cool, dry air, so the garage gets a little colder in winter.
+3. **Water.** It takes moisture out of the air, which needs a drain or a small pump. [2]
+
+Your own note says that the garage was down to 34 °F one morning in January. [3] Expect some days on the electric element, and a normal saving for the rest of the year.
+
+${card({ type: 'sources', items: [{ n: 1, title: 'Heat pump water heaters', kind: 'web', ref: 'https://energy.example/water/heat-pump', excerpt: 'Works between 40 and 90 °F, with 1,000 cubic feet of air around it.' }, { n: 2, title: 'Installation manual, 50 gallon', kind: 'web', ref: 'https://maker.example/50g/manual.pdf', excerpt: 'Below its lowest air temperature it changes to the electric elements.' }, { n: 3, title: 'Garage', kind: 'notes', ref: 'House/Garage.md', excerpt: 'Your note from March: 34 °F on the coldest morning in January.' }] })}`
   if (text.includes('compare')) return `${idea} FTS5 wins on setup.\n\n${fence}pi-ui\n{"type":"comparison","title":"Search index","columns":["FTS5","Tantivy"],"rows":[["Setup","Low","High"],["Ranking","2/3","3/3"],["Offline","yes","yes"]],"recommended":0}\n${fence}\n\nPick FTS5 unless ranking matters most.`
   return `${idea} Done.`
 }
@@ -338,7 +369,10 @@ const model = createServer((req, res) => {
 await new Promise<void>(done => model.listen(0, '127.0.0.1', done))
 const modelPort = (model.address() as any).port
 const lab = (id: string) => ({ id, name: id, reasoning: true, input: ['text'], contextWindow: 100000, maxTokens: 4096, cost: { input: process.env.LAB_GOAL ? 10 : 0, output: 0, cacheRead: 0, cacheWrite: 0 } })
-await writeFile(join(agentDir, 'models.json'), JSON.stringify({ providers: { lab: { baseUrl: `http://127.0.0.1:${modelPort}/v1`, api: 'openai-completions', apiKey: 'x', models: [lab('general'), lab('scratch-persona')] } } }))
+await writeFile(join(agentDir, 'models.json'), JSON.stringify({ providers: { lab: { baseUrl: `http://127.0.0.1:${modelPort}/v1`, api: 'openai-completions', apiKey: 'x', models: [lab('general'), lab('scratch-persona')] },
+  // Stand-ins for the levels of Research, answered by the same scripted model (openspec add-research-tab).
+  ...(process.env.LAB_RESEARCH ? Object.fromEntries(Object.entries({ 'openai-codex': ['gpt-6.2-sol', 'gpt-6.3-astra'], anthropic: ['claude-sonnet-5-6', 'claude-opus-5-6'], google: ['gemini-4-hydrogen', 'gemini-4-neon'] })
+    .map(([p, ids]) => [p, { baseUrl: `http://127.0.0.1:${modelPort}/v1`, api: 'openai-completions', apiKey: 'x', models: ids.map(id => ({ ...lab(id), reasoning: true })) }])) : {}) } }))
 await writeFile(join(agentDir, 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 'general', defaultThinkingLevel: 'medium', ...(process.env.LAB_GOAL ? { extensions: [join(process.env.LAB_GOAL, 'extensions', 'goal-loop.ts')] } : {}) }))
 await writeFile(join(agentDir, 'pi-studio-chat.json'), JSON.stringify({ folder: 'Notes/Scratch' }))
 await writeFile(join(scratch, '.pi', 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 'scratch-persona', defaultThinkingLevel: 'high' }))

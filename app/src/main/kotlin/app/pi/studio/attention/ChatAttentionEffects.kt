@@ -28,6 +28,7 @@ import java.io.File
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import app.pi.studio.agent.StudioPlacesEffects
+import app.pi.studio.research.ResearchStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
@@ -44,6 +45,7 @@ internal fun ChatAttentionEffects(
     agentShown: Boolean,
     onOpenChat: () -> Unit,
     onOpenAgent: () -> Unit,
+    onOpenResearch: () -> Unit,
 ) {
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val foreground = lifecycle.isAtLeast(Lifecycle.State.STARTED)
@@ -52,8 +54,9 @@ internal fun ChatAttentionEffects(
         session.state.map { s -> if (s.fresh != null) null else s.meta.sessionFile?.let(::sessionRecordKey) }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = null)
     val agent = AgentStore.summary?.id
-    LaunchedEffect(chat, chatShown, agentShown, agent, foreground) {
-        val page = if (agentShown) agent?.let(AttentionRules::agentKey) else chat.takeIf { chatShown }
+    val researched = ResearchStore.looking
+    LaunchedEffect(chat, chatShown, agentShown, agent, researched, foreground) {
+        val page = researched ?: if (agentShown) agent?.let(AttentionRules::agentKey) else chat.takeIf { chatShown }
         StudioAttention.looking(page.takeIf { foreground }, foreground)
     }
     DisposableEffect(Unit) { onDispose { StudioAttention.looking(null, false) } }
@@ -65,6 +68,12 @@ internal fun ChatAttentionEffects(
             // Its page shows by itself whether the Mac can be reached.
             StudioAttention.opening = null
             onOpenAgent()
+            return@LaunchedEffect
+        }
+        if (ResearchStore.owns(wanted.workspaceId)) {
+            ResearchStore.opening = wanted
+            StudioAttention.opening = null
+            onOpenResearch()
             return@LaunchedEffect
         }
         onOpenChat()

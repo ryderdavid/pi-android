@@ -823,7 +823,8 @@ fun PiRoot() {
     }
     var pendingTerminalCwd by remember { mutableStateOf<String?>(null) }
     ChatAttentionEffects(session, chatShown = current == PiRoute.Chat && overlayState == null,
-        agentShown = tab == AppTab.Agents && overlayState == null, onOpenChat = openChatFromOverlay, onOpenAgent = openAgent)
+        agentShown = tab == AppTab.Agents && overlayState == null, onOpenChat = openChatFromOverlay, onOpenAgent = openAgent,
+        onOpenResearch = { latestDismissIme(); closeOverlay(); AppTabs.place = AppTab.Research; backStack.popToRoot(PiRoute.Chat); backStack.navigateSingleTop(PiRoute.Agent) })
     var navImeInitialized by remember { mutableStateOf(false) }
     LaunchedEffect(current, overlayState?.slot) {
         if (navImeInitialized) {

@@ -162,7 +162,8 @@ internal fun ChatTopBar(
                 modifier = Modifier.piPressScale(sessionInteraction, pressedScale = PiMotion.pressScale),
             ) {
                 val view = LocalView.current
-                val waiting = app.pi.studio.attention.StudioAttention.shown
+                // Those of Research are no matter of a coding chat, and Research has its own list one tap away.
+                val waiting = if (menu != null) emptyList() else app.pi.studio.attention.StudioAttention.shown.filterNot { app.pi.studio.research.ResearchStore.owns(it.workspaceId) }
                 // As a page the list is a step back; beside the chat there is no way to it.
                 val list = LocalChatListPlace.current
                 Row(

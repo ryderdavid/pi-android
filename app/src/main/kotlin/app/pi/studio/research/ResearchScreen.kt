@@ -1,5 +1,41 @@
 package app.pi.studio.research
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import app.pi.studio.agent.RoundButton
+import app.pi.studio.chat.holdForFiles
+import app.pi.ui.PiTopBar
+import app.pi.ui.blocks.PiImageViewer
+import app.pi.ui.chat.ModelPickerSheet
+import app.pi.ui.chat.composePromptWithFiles
+import app.pi.ui.components.PiCardGroup
+import app.pi.ui.components.PiDialog
+import app.pi.ui.components.PiDialogAction
+import app.pi.ui.components.PiDialogActions
+import app.pi.ui.components.PiDialogBody
+import app.pi.ui.components.PiDialogTitle
+import app.pi.ui.components.PiSheet
+import app.pi.ui.navigation.ChatListPlace
+import app.pi.ui.navigation.LocalChatListPlace
+import app.pi.ui.screens.ArchiveUndo
+import app.pi.ui.screens.ArchiveUndoBar
+import app.pi.ui.screens.AttachmentBudget
+import app.pi.ui.screens.AttachmentPickerSheet
+import app.pi.ui.screens.ComposerAttachments
+import app.pi.ui.chat.RenameSessionDialog
+import app.pi.ui.screens.SessionActionRow
+import app.pi.ui.screens.SessionSearchField
+import app.pi.ui.screens.copiedPicture
+import app.pi.ui.screens.takeAttachments
+import kotlinx.coroutines.launch
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -27,7 +63,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,10 +96,12 @@ import app.pi.studio.chat.openFreshStudioSession
 import app.pi.studio.chat.openSessionRow
 import app.pi.studio.chat.studioTransport
 import app.pi.studio.isScratchSessionFile
+import app.pi.studio.library.SessionLibrarySync
 import app.pi.studio.library.sessionRecordKey
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.StartChoice
 import app.pi.ui.applyLatestHostState
+import app.pi.ui.archiveOpenChat
 import app.pi.ui.call
 import app.pi.ui.components.PiCardGroupPosition
 import app.pi.ui.components.PiFloatingPage
@@ -114,7 +154,15 @@ internal fun ResearchScreen(contentPadding: PaddingValues, covered: Boolean) {
         }.collectAsStateWithLifecycle(ResearchFacts(null, 0, false, null, null, null, null, null))
         val transport = session.studioTransport().takeIf { facts.live != null }
         LaunchedEffect(transport?.sessionId) { transport?.sessionId?.let { ResearchStore.readLevels(it) } }
-        LaunchedEffect(Unit) { ResearchStore.fresh = false }
+        val shown = facts.chat?.let(::sessionRecordKey).takeIf { open && !covered }
+        DisposableEffect(shown) { ResearchStore.looking = shown; onDispose { if (ResearchStore.looking == shown) ResearchStore.looking = null } }
+        val opening = ResearchStore.opening
+        LaunchedEffect(opening, facts.live) {
+            // After a cold start the Mac is still being connected, and this runs again when it is.
+            if (opening == null || facts.live == null) return@LaunchedEffect
+            ResearchStore.opening = null
+            session.openSessionRow(opening.row(session.sessionLibrary.hostFileOf(opening.sessionFile) ?: java.io.File(opening.sessionFile)), SCRATCH_WORKSPACE, shown == opening.id) { open = true }
+        }
 
         // What the session asks for: its own chat opens here, everything else is where it always was.
         val nav by remember(session) { session.state.map { it.navRequest to it.navSeq }.distinctUntilChanged() }.collectAsStateWithLifecycle(null to 0L)
@@ -131,7 +179,8 @@ internal fun ResearchScreen(contentPadding: PaddingValues, covered: Boolean) {
         OnTabAgain { if (open) open = false else ask++ }
         BackHandler(enabled = open && !covered) { open = false }
 
-        ResearchList(session, contentPadding, facts, ask, covered = covered || open, onOpen = { open = true })
+        // Under an open chat it is only drawn, for the movement: nobody finds or taps anything there.
+        Box(if (open) Modifier.fillMaxSize().clearAndSetSemantics { } else Modifier.fillMaxSize()) { ResearchList(session, facts, ask, covered = covered || open, onOpen = { open = true }) }
         AnimatedVisibility(open, enter = slideInHorizontally(PiMotion.standard()) { it / 5 } + fadeIn(PiMotion.quick()), exit = slideOutHorizontally(PiMotion.standard()) { it / 5 } + fadeOut(PiMotion.quick())) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { ResearchChat(session, contentPadding, facts, onBack = { open = false }) }
         }
@@ -146,6 +195,8 @@ private fun ResearchChat(session: PiSessionViewModel, contentPadding: PaddingVal
     val key = facts.chat?.let(::sessionRecordKey)
     val pinned = key != null && PinnedSessionsStore.keys.any { sessionRecordKey(it) == key }
     val latestNow by rememberUpdatedState(now)
+    var renaming by remember { mutableStateOf(false) }
+    if (renaming) RenameSessionDialog(initial = session.state.value.meta.sessionName, onConfirm = { renaming = false; session.renameSession(it) }, onDismiss = { renaming = false })
     val latestFacts by rememberUpdatedState(facts)
     val chrome = remember(session, pinned, context) {
         ChatChrome(
@@ -153,6 +204,8 @@ private fun ResearchChat(session: PiSessionViewModel, contentPadding: PaddingVal
             menu = { all ->
                 listOfNotNull(
                     session.activeSessionPinKey()?.let { own -> PiMenuItem(if (pinned) tr("取消置顶", "Unpin") else tr("置顶", "Pin to top"), icon = if (pinned) PiIcons.PinOff else PiIcons.Pin, tag = "research-pin") { PinnedSessionsStore.toggle(context, own) } },
+                    PiMenuItem(tr("重命名", "Rename"), icon = PiIcons.Edit, tag = "research-rename") { renaming = true },
+                    PiMenuItem(tr("归档", "Archive"), icon = PiIcons.Archive, tag = "research-archive") { session.archiveOpenChat() },
                     PiMenuItem(tr("所有对话工具", "All chat tools"), icon = PiIcons.Tune, dividerBefore = true, tag = "research-all-tools") { all() },
                 )
             },
@@ -162,7 +215,7 @@ private fun ResearchChat(session: PiSessionViewModel, contentPadding: PaddingVal
             },
         )
     }
-    CompositionLocalProvider(LocalChatChrome provides chrome) {
+    CompositionLocalProvider(LocalChatChrome provides chrome, LocalChatListPlace provides ChatListPlace.Page) {
         ChatScreen(contentPadding = contentPadding, session = session, onOpenSessions = onBack, onOpenWorkspace = { session.requestNav(app.pi.ui.NavRequest.Settings) }, onOpenSettings = { session.requestNav(app.pi.ui.NavRequest.Settings) })
     }
 }
@@ -179,7 +232,7 @@ internal fun PiSessionViewModel.think(service: ResearchService, level: ResearchL
 }
 
 @Composable
-private fun ResearchList(session: PiSessionViewModel, contentPadding: PaddingValues, facts: ResearchFacts, ask: Int, covered: Boolean, onOpen: () -> Unit) {
+private fun ResearchList(session: PiSessionViewModel, facts: ResearchFacts, ask: Int, covered: Boolean, onOpen: () -> Unit) {
     val context = LocalContext.current
     val list by session.sessionList.collectAsStateWithLifecycle()
     val transport = session.studioTransport().takeIf { facts.live != null }
@@ -194,21 +247,54 @@ private fun ResearchList(session: PiSessionViewModel, contentPadding: PaddingVal
     val known = remember(chats) { chats.map { sessionRecordKey(it.file.path) } }
     LaunchedEffect(known, running, facts.messages) { ResearchStore.readConclusions(known) }
     val now = remember(chats, pulse) { System.currentTimeMillis() }
-    val groups = remember(chats, PinnedSessionsStore.keys, ArchivedSessionsStore.archivedSessionKeys, running, ResearchStore.conclusions, now) {
-        researchGroups(chats, PinnedSessionsStore.keys, ArchivedSessionsStore.archivedSessionKeys, running, ResearchStore.conclusions, now)
+    var searching by rememberSaveable { mutableStateOf(false) }
+    val found = searching && list.query.query.isNotBlank()
+    // A search also finds what is archived.
+    val archived = if (found) emptySet() else ArchivedSessionsStore.archivedSessionKeys
+    val groups = remember(chats, PinnedSessionsStore.keys, archived, running, ResearchStore.conclusions, now) {
+        researchGroups(chats, PinnedSessionsStore.keys, archived, running, ResearchStore.conclusions, now)
+    }
+    fun endSearch() { searching = false; session.setSessionQuery("") }
+    BackHandler(enabled = searching && !covered) { endSearch() }
+    var acting by remember { mutableStateOf<ResearchRow?>(null) }
+    var undo by remember { mutableStateOf<ArchiveUndo?>(null) }
+    // The open question was archived from its own menu, which leads here (openspec archive-on-mac D6).
+    val leaving = SessionLibrarySync.leaving
+    LaunchedEffect(leaving) {
+        if (leaving == null || known.none { it == leaving.key }) return@LaunchedEffect
+        undo = ArchiveUndo(tr("即将归档「${leaving.title}」", "Archiving \"${leaving.title}\""), leaving.until) { SessionLibrarySync.leaving = null; ArchivedSessionsStore.unarchiveSession(context, leaving.key) }
+        delay((leaving.until - System.currentTimeMillis()).coerceAtLeast(0L))
+        if (SessionLibrarySync.leaving === leaving) SessionLibrarySync.leaving = null
     }
     var older by rememberSaveable { mutableStateOf(false) }
     val below = spaceBelowPage()
     PiFloatingPage(
         under = below + PiSpacing.composerBottomGap,
-        top = { PlaceHeader(tr("研究", "Research"), null) },
-        dock = { StartBox(session, ask, Modifier.piDockBox().padding(horizontal = PiSpacing.composerPageMargin).padding(bottom = below + PiSpacing.composerBottomGap)) },
+        top = {
+            if (searching) {
+                val field = remember { FocusRequester() }
+                LaunchedEffect(Unit) { runCatching { field.requestFocus() } }
+                PiTopBar(floating = true, onBack = ::endSearch, navigationContentDescription = tr("关闭搜索", "Close search"), titleContent = {
+                    SessionSearchField(list.query.query, list.loading && found, session::setSessionQuery, null, Modifier.weight(1f).focusRequester(field).testTag("research-search"), hint = tr("搜索问过的问题", "Search earlier questions"))
+                })
+            } else PlaceHeader(tr("研究", "Research"), null) { RoundButton(PiIcons.Search, tr("搜索", "Search"), tag = "research-search-open") { searching = true } }
+        },
+        dock = {
+            Column {
+                undo?.let { u -> ArchiveUndoBar(u, onDone = { undo = null }, Modifier.padding(horizontal = PiSpacing.composerPageMargin, vertical = PiSpacing.inline)) }
+                StartBox(session, ask, Modifier.piDockBox().padding(horizontal = PiSpacing.composerPageMargin).padding(bottom = below + PiSpacing.composerBottomGap))
+            }
+        },
     ) { space ->
         val state = rememberLazyListState()
+        // A list keeps its first visible row in place, which would leave a new question just above the screen.
+        val first = groups.firstOrNull()?.rows?.firstOrNull()?.key to groups.sumOf { it.rows.size }
+        val before = remember { arrayOf(first) }
+        SideEffect { if (before[0] != first) { if (state.firstVisibleItemIndex <= 2) state.requestScrollToItem(0); before[0] = first } }
         LazyColumn(Modifier.fillMaxSize().testTag("research-list"), state, contentPadding = space) {
             for (group in groups) {
-                val folded = group.day == ResearchDay.Older && !older
-                if (group.day == ResearchDay.Older) item(key = "older", contentType = "older") {
+                val folded = group.day == ResearchDay.Older && !older && !found
+                if (group.day == ResearchDay.Older && !found) item(key = "older", contentType = "older") {
                     app.pi.ui.screens.ArchivedFooterRow(
                         label = if (older) tr("收起一周前的", "Fold what is older than a week") else tr("一周前的 ${group.rows.size} 个", "${group.rows.size} older than a week"),
                         onClick = { older = !older }, modifier = Modifier.testTag("research-older"),
@@ -220,13 +306,49 @@ private fun ResearchList(session: PiSessionViewModel, contentPadding: PaddingVal
                     val row = group.rows[i]
                     SlimSessionRow(
                         title = row.chat.displayName, ageText = if (group.day == ResearchDay.Pinned) "" else slimAgeLabel(now - row.chat.lastActivityAt, PiLocale.isZh), countText = "", chips = emptyList(),
-                        trailing = SlimRowTrailing.More, onOpen = { session.openSessionRow(row.chat, SCRATCH_WORKSPACE, row.current, onOpen) }, onLongPress = null, onTrailing = { }, named = true,
+                        trailing = SlimRowTrailing.More, onOpen = { session.openSessionRow(row.chat, SCRATCH_WORKSPACE, row.current, onOpen) }, onLongPress = { acting = row }, onTrailing = { acting = row },
                         modifier = Modifier.padding(horizontal = PiSpacing.pageHorizontal), position = PiCardGroupPosition.of(i, group.rows.size),
                         line = { Conclusion(row) },
                     )
                 }
             }
+            if (found && groups.isEmpty() && !list.loading) item(key = "nothing") { Text(tr("没有找到", "Nothing found"), Modifier.padding(PiSpacing.unit), style = PiType.body, color = PiTheme.palette.muted) }
             item(key = "end") { Spacer(Modifier.height(PiSpacing.unit)) }
+        }
+    }
+    acting?.let { row -> RowActions(session, row, onDismiss = { acting = null }, onUndo = { undo = it }) }
+}
+
+/** What can be done with an earlier question, in the rows that a coding chat has. */
+@Composable
+private fun RowActions(session: PiSessionViewModel, row: ResearchRow, onDismiss: () -> Unit, onUndo: (ArchiveUndo) -> Unit) {
+    val context = LocalContext.current
+    val file = row.chat.file.absolutePath
+    val pinned = PinnedSessionsStore.keys.any { sessionRecordKey(it) == row.key }
+    var deleting by remember { mutableStateOf(false) }
+    if (deleting) {
+        PiDialog(onDismissRequest = onDismiss) {
+            PiDialogTitle(tr("删除会话", "Delete Session"), glyph = "!", glyphTone = PiTheme.palette.error)
+            PiDialogBody(tr("删除「${row.chat.displayName}」？有回收站时会移到回收站，没有就直接删除，无法恢复。", "Delete \"${row.chat.displayName}\"? It will be moved to Trash if available, or permanently deleted."))
+            PiDialogActions {
+                PiDialogAction(tr("取消", "Cancel"), onDismiss, false)
+                PiDialogAction(tr("删除", "Delete"), tone = PiTheme.palette.error, onClick = { onDismiss(); PinnedSessionsStore.unpin(context, file); ArchivedSessionsStore.unarchiveSession(context, file); session.deleteSession(row.chat) }, primary = true)
+            }
+        }
+        return
+    }
+    PiSheet(onDismiss = onDismiss) {
+        Text(row.chat.displayName, Modifier.padding(horizontal = PiSpacing.pageHorizontal).padding(bottom = PiSpacing.cardPadding), style = PiType.title, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        PiCardGroup(Modifier.fillMaxWidth().padding(horizontal = PiSpacing.pageHorizontal).padding(bottom = PiSpacing.scrollBottom).testTag("research-row-actions")) {
+            fun row(key: String, content: @Composable () -> Unit) = item(key = key, contentPadding = PaddingValues(0.dp)) { content() }
+            row("pin") { SessionActionRow(if (pinned) PiIcons.PinOff else PiIcons.Pin, if (pinned) tr("取消置顶", "Unpin") else tr("置顶", "Pin to top"), null) { onDismiss(); PinnedSessionsStore.toggle(context, file) } }
+            row("archive") {
+                SessionActionRow(PiIcons.Archive, tr("归档", "Archive"), if (row.current && row.running) tr("请等回答结束", "Wait until the answer is there") else tr("从列表隐藏；搜索仍能找到", "Hide from the list; search still finds it"), enabled = !row.running) {
+                    onDismiss(); ArchivedSessionsStore.archiveSession(context, file)
+                    onUndo(ArchiveUndo(tr("已归档", "Archived")) { ArchivedSessionsStore.unarchiveSession(context, file) })
+                }
+            }
+            row("delete") { SessionActionRow(PiIcons.Delete, tr("删除", "Delete"), null, destructive = true, enabled = !row.running) { deleting = true } }
         }
     }
 }
@@ -246,19 +368,68 @@ private fun dayName(day: ResearchDay) = when (day) {
 /** The message box under the list: what is sent there begins a question of its own. */
 @Composable
 private fun StartBox(session: PiSessionViewModel, ask: Int, modifier: Modifier) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
     var text by session.startDraft.text
+    var pictures by session.startDraft.attachments
+    var files by session.startDraft.files
+    var choice by session.startChoice
+    val models by remember(session) { session.state.map { it.models }.distinctUntilChanged() }.collectAsStateWithLifecycle(session.state.value.models)
     val services = ResearchStore.services
-    val now = chosen(services, ResearchStore.choice)
+    // A model from the whole list counts for the next question only; the level stays what it was.
+    val now = if (choice.model != null) null else chosen(services, ResearchStore.choice)
+    val level = now?.second
+    val model = choice.model ?: level?.model?.let { m -> models.firstOrNull { it.provider == m.provider && it.id == m.id } }
+    var taking by remember { mutableIntStateOf(0) }
+    var attaching by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+    var viewed by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(session) { if (session.state.value.models.isEmpty()) session.refreshModels() }
-    fun send() {
-        val question = text.trim()
-        if (question.isEmpty()) return
-        val level = now?.second
-        val model = level?.model?.let { m -> session.state.value.models.firstOrNull { it.provider == m.provider && it.id == m.id } }
-        if (session.startChatWith(question, session.startDraft.attachments.value, StartChoice(model = model, effort = level?.effort), SCRATCH_WORKSPACE) { session.openFreshStudioSession(SCRATCH_WORKSPACE) }) session.startDraft.clear()
+    fun take(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        taking++
+        scope.launch { try { session.takeAttachments(context, uris, session.startDraft, session.startUploads, model) } finally { taking-- } }
     }
-    ResearchBox(
-        ChatBox(text, { text = it }, ready = text.isNotBlank(), working = false, focusRevision = ask, onAttach = { }, onSend = ::send, onStop = { }, onModels = { }),
-        tr("查点什么", "Look something up"), services, now, other = null, onLevel = { s, l -> ResearchStore.choose(s, l) }, modifier = modifier,
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(AttachmentBudget.MAX_PI_SIZED_IMAGES.coerceAtLeast(2))) { take(it) }
+    val documents = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { take(it) }
+    val ready = (text.isNotBlank() || pictures.isNotEmpty() || files.isNotEmpty()) && taking == 0
+    fun send() {
+        if (!ready || session.holdForFiles(files)) return
+        val sent = files
+        val question = composePromptWithFiles(text.trim(), sent.map { it.relativePath })
+        // The keyboard goes, so that the whole answer can be seen.
+        focus.clearFocus(force = true)
+        if (!session.startChatWith(question, pictures, StartChoice(model = model, effort = level?.effort ?: choice.effort), SCRATCH_WORKSPACE) { session.openFreshStudioSession(SCRATCH_WORKSPACE) }) return
+        session.startUploads.sent(sent)
+        session.startDraft.clear(); choice = StartChoice()
+    }
+    Column {
+        ComposerAttachments(
+            attachments = pictures, onAttachments = { pictures = it }, stagedFiles = files,
+            onRemoveStagedFile = { i -> files.getOrNull(i)?.let { f -> files = files - f; session.startUploads.discard(listOf(f)); f.hostPath?.let { java.io.File(it).delete() } } },
+            onRetryStagedFile = { f -> f.uploadId?.let(session.startUploads::retry) },
+            processingAttachmentsCount = taking, showNonVisionWarning = model?.acceptsImages == false, onPreviewAttachment = { viewed = it },
+            onClearAllAttachments = { val all = files; pictures = emptyList(); files = emptyList(); session.startUploads.discard(all); all.forEach { f -> f.hostPath?.let { java.io.File(it).delete() } } },
+        )
+        ResearchBox(
+            ChatBox(text, { text = it }, ready = ready, working = false, focusRevision = ask, onAttach = { attaching = true }, onSend = ::send, onStop = { }, onModels = { session.refreshModels(); picking = true }),
+            tr("查点什么", "Look something up"), services, now, other = choice.model?.let { it.name ?: it.id }, onLevel = { s, l -> choice = StartChoice(); ResearchStore.choose(s, l) }, modifier = modifier,
+        )
+    }
+    if (attaching) {
+        val copied = remember { copiedPicture(context) }
+        AttachmentPickerSheet(
+            hasClipboardImage = copied != null, stagedCount = pictures.size, maxPerMessage = model?.inputLimits?.images?.maxPerMessage,
+            onPickPhotos = { attaching = false; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+            onPickFiles = { attaching = false; documents.launch(arrayOf("*/*")) },
+            onPasteClipboardImage = { attaching = false; copiedPicture(context)?.let { take(listOf(it)) } },
+            onInsertMention = null, onDismiss = { attaching = false },
+        )
+    }
+    if (picking) ModelPickerSheet(
+        models = models, current = model, busy = false, onPick = { m, _ -> picking = false; choice = StartChoice(model = m, effort = m.supportedThinkingLevels.let { l -> if ("medium" in l) "medium" else l.firstOrNull() }) },
+        onRefresh = { session.refreshModelsCatalog() }, onDismiss = { picking = false }, onManageProviders = { picking = false; session.requestNav(app.pi.ui.NavRequest.SettingsFocus("hub:models")) },
     )
+    viewed?.let { i -> if (i in pictures.indices) PiImageViewer(pictures, i, onDismiss = { viewed = null }, onMessage = { session.notifyUser(it) }) }
 }
