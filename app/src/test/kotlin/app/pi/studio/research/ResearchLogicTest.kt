@@ -83,6 +83,12 @@ class ResearchLogicTest {
         assertNull(researchReading(emptyList()).doing)
     }
 
+    @Test fun `what was read is listed once each, by its title where one is known`() {
+        assertEquals(listOf(ResearchRead("Heat pumps", "a.example"), ResearchRead(null, "b.example"), ResearchRead("Garage", "House/Garage.md")), researchReads(listOf(
+            tool("web_search", """{"query":"x"}"""), tool("fetch_content", """{"urls":["https://www.a.example/1","https://b.example/2"]}""", details = """{"title":"Two pages"}"""),
+            tool("fetch_content", """{"url":"https://www.a.example/1"}""", details = """{"title":"Heat pumps"}"""), tool("knowledge_open", """{"ref":"House/Garage.md"}"""))))
+    }
+
     @Test fun `a limit is told from other errors, with the time if it was said`() {
         val at = 1_000_000_000_000L
         assertEquals(ResearchLimit(at + 95 * 60_000), researchLimit("You have hit your ChatGPT usage limit (plus plan). Try again in ~95 min.", at))

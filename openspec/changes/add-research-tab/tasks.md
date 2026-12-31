@@ -17,12 +17,12 @@
 
 ## 3. The tab and its page
 - [x] 3.0 What the list, the levels and the tab are made of (`ResearchLogic.kt`), and the calls to the Mac
-- [ ] 3.1 Tab, icon, dot; list with conclusions; message box; header and menu
-- [ ] 3.2 Compared with board revision 7: home, typing, working, answer, light, narrow
+- [x] 3.1 Tab, icon, dot; list with conclusions; message box; header and menu
+- [x] 3.2 Compared with board revision 7: home, typing, working, answer, light, narrow
 
 ## 4. Levels
-- [ ] 4.1 Pill and menu; the choice is kept and can change in a conversation
-- [ ] 4.2 The limit card; compared with level, limit
+- [x] 4.1 Pill and menu; the choice is kept and can change in a conversation
+- [x] 4.2 The limit card; compared with level, limit
 
 ## 5. Answers
 - [x] 5.1 Reading line, sources, Go deeper, Second opinion
@@ -33,10 +33,10 @@
 - [x] 6.2 A coding chat always has a project; every fallback to Scratch asks for one
 
 ## 7. Rail
-- [ ] 7.1 `PiTabBar` as a rail; tabs centred below on other windows; all tabs checked unfolded and upright
+- [x] 7.1 `PiTabBar` as a rail; tabs centred below on other windows; all tabs checked unfolded and upright
 
 ## 8. Handle
-- [ ] 8.1 `PiPaneHandle`, the button, remembered width, text width, sources beside; compared with unfolded, wide, upright
+- [x] 8.1 `PiPaneHandle`, the button, remembered width, text width, sources beside; compared with unfolded, wide, upright
 
 ## 9. Finish
 - [ ] 9.1 Goldens entries, affected tests on the final code, land; then ask before any build or rollout

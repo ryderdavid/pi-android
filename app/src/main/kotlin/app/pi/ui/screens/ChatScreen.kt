@@ -1803,25 +1803,31 @@ internal fun ChatBody(
                                 pairedDiff = (row.item as? ToolCall)?.let { pairedDiffByCallId[it.toolCallId] },
                             )
 
-                            is ChatRow.ActivityGroup -> ActivityGroupBlock(
-                                group = row,
-                                pairedDiffByCallId = pairedDiffByCallId,
-                                modifier = rowModifier,
-                                hideThinking = prefs.hideThinkingBlock,
-                                defaultExpanded = toolsExpanded,
-                                showBilledCost = prefs.showCompactionCostNotices,
-                                showTimestamps = prefs.showTimestamps,
-                                onBranchClick = onBranchClick,
-                                onForkFromMessage = onForkFromMessage,
-                                onImageClick = onImageClick,
-                                nowMs = if (row.summary.hasPendingTool) nowMs else null,
-                                waitSeconds = waitSeconds,
-                                says = chrome?.let { c ->
+                            is ChatRow.ActivityGroup -> {
+                                val steps: @Composable (Modifier, Boolean) -> Unit = { its, open ->
+                                    ActivityGroupBlock(
+                                        group = row,
+                                        pairedDiffByCallId = pairedDiffByCallId,
+                                        modifier = its,
+                                        hideThinking = prefs.hideThinkingBlock,
+                                        defaultExpanded = open,
+                                        showBilledCost = prefs.showCompactionCostNotices,
+                                        showTimestamps = prefs.showTimestamps,
+                                        onBranchClick = onBranchClick,
+                                        onForkFromMessage = onForkFromMessage,
+                                        onImageClick = onImageClick,
+                                        nowMs = if (row.summary.hasPendingTool) nowMs else null,
+                                        waitSeconds = waitSeconds,
+                                    )
+                                }
+                                if (chrome == null) steps(rowModifier, toolsExpanded) else {
                                     val first = row.items.first().key
-                                    c.steps(row.items, row.summary.isRunning, state.transcript.asSequence().takeWhile { it.key != first }.filterIsInstance<app.pi.protocol.ModelChange>().lastOrNull(),
-                                        displayRows.drop(index + 1).none { (it as? ChatRow.Single)?.item is UserMessage })
-                                },
-                            )
+                                    Box(rowModifier) {
+                                        chrome.steps(row.items, row.summary.isRunning, state.transcript.asSequence().takeWhile { it.key != first }.filterIsInstance<app.pi.protocol.ModelChange>().lastOrNull(),
+                                            displayRows.drop(index + 1).none { (it as? ChatRow.Single)?.item is UserMessage }) { steps(Modifier, true) }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

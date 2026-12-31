@@ -260,7 +260,9 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
         canvas.closeSources()
         canvas.expanded = null
     }
-    val benchShown = wide.value && !bench.collapsed && bench.cards.isNotEmpty()
+    // In Research the answer stands alone (board research-tab, wide): what was read is in its own line.
+    val inResearch = app.pi.ui.screens.LocalChatChrome.current != null
+    val benchShown = wide.value && !inResearch && !bench.collapsed && bench.cards.isNotEmpty()
     // The side chat takes the same slot and covers the bench until it is closed (openspec btw-side-chat D15).
     val side = session.sideChat
     LaunchedEffect(side.open) { if (side.open) places.reveal() }
@@ -300,7 +302,6 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
             }
         }
         // Research: what stood beside the answer goes when the list is dragged into its room. It does not come over the page.
-        val inResearch = app.pi.ui.screens.LocalChatChrome.current != null
         val stood = remember { arrayOf(wide.value) }
         val leaves = inResearch && stood[0] && !wide.value && view != null
         LaunchedEffect(wide.value) { if (inResearch && stood[0] && !wide.value) places.reveal(); stood[0] = wide.value }

@@ -91,6 +91,8 @@ internal object ResearchStore {
         if (api === mac) conclusions = conclusions + said
     }
 
+    internal fun showForTest(services: List<ResearchService>, choice: ResearchChoice?, conclusions: Map<String, String>) { offered = true; this.services = services; this.choice = choice; this.conclusions = conclusions }
+
     private fun read(text: String) = runCatching { parseServices(Json.parseToJsonElement(text).jsonObject) }.getOrNull()
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

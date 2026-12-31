@@ -17,8 +17,8 @@ internal class ChatChrome(
     /** The rows of the `…` menu. The last one can open everything a chat has. */
     val menu: (all: () -> Unit) -> List<PiMenuItem>,
     val box: @Composable (ChatBox) -> Unit,
-    /** What the folded line of a run of steps says. [before]: the model that did them, in a chat read from the Mac. [latest]: they belong to the last question. */
-    val steps: (items: List<TranscriptItem>, running: Boolean, before: ModelChange?, latest: Boolean) -> String,
+    /** A run of steps in one line. [before]: the model that did them, in a chat read from the Mac. [latest]: they belong to the last question. [all]: every step, as a coding chat shows them. */
+    val steps: @Composable (items: List<TranscriptItem>, running: Boolean, before: ModelChange?, latest: Boolean, all: @Composable () -> Unit) -> Unit,
     /** In the place of an error that this knows better, or null for the usual one. */
     val failure: (error: ErrorText, last: Boolean) -> (@Composable () -> Unit)?,
     /** Under the last answer, once it is there. [copy] puts it on the clipboard. */

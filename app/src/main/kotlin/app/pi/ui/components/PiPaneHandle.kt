@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import app.pi.i18n.tr
@@ -98,7 +99,7 @@ internal fun rememberPiPaneSplit(name: String): PiPaneSplit {
  * both keep their place in the tree, so that folding the phone changes nothing in them.
  */
 @Composable
-internal fun PiSplitPanes(split: PiPaneSplit?, room: Float, usual: Float, modifier: Modifier = Modifier, list: @Composable () -> Unit, detail: @Composable () -> Unit) {
+internal fun PiSplitPanes(split: PiPaneSplit?, room: Float, usual: Float, modifier: Modifier = Modifier, /** What stands below the panes, such as the tabs: the handle is in the middle of the screen. */ under: Dp = 0.dp, list: @Composable () -> Unit, detail: @Composable () -> Unit) {
     val density = LocalDensity.current; val ime = WindowInsets.ime
     if (split != null) {
         remember(split, room, usual) { split.fit(room, usual); 0 }
@@ -124,7 +125,7 @@ internal fun PiSplitPanes(split: PiPaneSplit?, room: Float, usual: Float, modifi
             right.place(at, 0)
             if (at > 0) rule.place(at, 0)
             // On the line, or just inside the edge of what is alone.
-            handle.place((at - 12.dp.roundToPx()).coerceAtLeast(0), (h - ime.getBottom(density)) / 2 - handle.height / 2)
+            handle.place((at - 12.dp.roundToPx()).coerceAtLeast(0), (h - ime.getBottom(density) + if (ime.getBottom(density) > 0) 0 else under.roundToPx()) / 2 - handle.height / 2)
         }
     }
 }

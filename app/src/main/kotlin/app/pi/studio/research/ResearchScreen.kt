@@ -33,6 +33,7 @@ import app.pi.ui.components.PiSheet
 import app.pi.ui.navigation.ChatListPlace
 import app.pi.ui.navigation.LocalChatListPlace
 import app.pi.ui.navigation.LocalTabBar
+import app.pi.ui.navigation.tabBarSpace
 import app.pi.ui.screens.ArchiveUndo
 import app.pi.ui.screens.ArchiveUndoBar
 import app.pi.ui.screens.AttachmentBudget
@@ -113,6 +114,11 @@ import app.pi.ui.components.PiSplitPanes
 import app.pi.ui.components.rememberPiPaneSplit
 import app.pi.ui.theme.piListPaneWidth
 import app.pi.ui.theme.piWidthClass
+import app.pi.ui.blocks.toggleContent
+import app.pi.ui.components.PiSpinner
+import app.pi.ui.theme.PiShapes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import app.pi.i18n.tr
 import app.pi.protocol.ModelChange
 import app.pi.protocol.ThinkingBlock
@@ -169,6 +175,7 @@ import app.pi.ui.theme.PiTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 /** Research's own session (openspec add-research-tab D1). It lives as long as the activity, whichever tab is open. */
@@ -188,6 +195,11 @@ private data class ResearchFacts(val chat: String?, val messages: Int, val worki
 internal fun ResearchScreen(contentPadding: PaddingValues, covered: Boolean) {
     val session = researchSession()
     LaunchedEffect(session) { session.boot() }
+    ResearchPage(session, contentPadding, covered)
+}
+
+@Composable
+internal fun ResearchPage(session: PiSessionViewModel, contentPadding: PaddingValues, covered: Boolean) {
     CompositionLocalProvider(LocalEngineHost provides session.host) {
         var open by rememberSaveable { mutableStateOf(false) }
         var ask by remember { mutableIntStateOf(0) }
@@ -229,7 +241,7 @@ internal fun ResearchScreen(contentPadding: PaddingValues, covered: Boolean) {
         // Pictures, tables and the sources beside an answer are measured by the screen, so each side is told its own room, once it rests.
         val ofList = remember(window, beside, listRoom) { if (!beside) window else Configuration(window).apply { screenWidthDp = maxOf(listRoom, PANE_LIST_LEAST.toInt()) } }
         val ofChat = remember(window, beside, listRoom) { if (!beside) window else Configuration(window).apply { screenWidthDp = room - listRoom } }
-        PiSplitPanes(split, room.toFloat(), usual, list = {
+        PiSplitPanes(split, room.toFloat(), usual, under = if (LocalTabBar.current) tabBarSpace() else 0.dp, list = {
             // Under an open chat it is only drawn, for the movement: nobody finds or taps anything there.
             Box(if (if (beside) kept.hidden else open) Modifier.fillMaxSize().clearAndSetSemantics { } else Modifier.fillMaxSize()) {
                 CompositionLocalProvider(LocalConfiguration provides ofList) { ResearchList(session, facts, ask, beside, covered = covered || open && !beside, shown = shown.takeIf { beside }, onOpen = { open = true }) }
@@ -301,11 +313,11 @@ private fun ResearchChat(session: PiSessionViewModel, contentPadding: PaddingVal
                 val services = ResearchStore.services
                 ResearchBox(box, tr("继续追问", "Ask a follow-up"), services, latestNow, latestFacts.modelName ?: latestFacts.model, onLevel = { s, l -> session.think(s, l) })
             },
-            steps = { items, running, before, latest ->
+            steps = { items, running, before, latest, all ->
                 // A change of model stands in the conversation only once it is read again, so who answers is noted meanwhile.
                 val key = items.first().key
                 val by = if (latest && key !in answered) (latestNow?.let { (s, l) -> s.name + tr("，", ", ") + levelName(l) } ?: latestFacts.modelName)?.also { answered[key] = it } else answered[key] ?: answeredBy(before, items)
-                readingLine(researchReading(items), running, by)
+                ReadingLine(readingLine(researchReading(items), running, by), items, running, all)
             },
             failure = { error, last -> researchLimit(error.message + " " + error.detail.orEmpty(), error.ts)?.let { limit -> { LimitCard(session, limit, latestNow, last) } } },
             after = { copy -> AfterAnswer(session, latestNow, copy) },
@@ -366,6 +378,33 @@ private fun answeredBy(before: ModelChange?, items: List<TranscriptItem>): Strin
     return if (level == null) service.name else service.name + tr("，", ", ") + levelName(level)
 }
 
+/** One quiet line for what was done before an answer. Opened, it lists what was read; from there on to every step. */
+@Composable
+private fun ReadingLine(says: String, items: List<app.pi.protocol.TranscriptItem>, running: Boolean, all: @Composable () -> Unit) {
+    val palette = PiTheme.palette
+    var opened by rememberSaveable(items.first().key) { mutableStateOf(false) }
+    var every by rememberSaveable(items.first().key) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.clip(PiShapes.menuRow).toggleContent(opened, { opened = !opened; if (!opened) every = false }).heightIn(min = PiSpacing.tapTarget).testTag("research-reading"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+            if (running) PiSpinner(size = PiSpacing.controlGlyph) else PiIcon(PiIcons.Language, size = PiIconSize.Inline, tint = palette.muted)
+            Text(says, Modifier.weight(1f, fill = false), style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val turned by animateFloatAsState(if (opened) 90f else 0f, PiMotion.tweenQuick(), label = "reading")
+            PiIcon(PiIcons.ChevronRight, Modifier.graphicsLayer { rotationZ = turned }, size = PiIconSize.Inline, tint = palette.muted)
+        }
+        AnimatedVisibility(opened, enter = PiMotion.expandFold(), exit = PiMotion.collapseFold()) {
+            if (every) Box(Modifier.padding(top = PiSpacing.small)) { all() } else Column(Modifier.fillMaxWidth().padding(start = READ_START).testTag("research-reads")) {
+                for (read in remember(items) { researchReads(items) }) Row(Modifier.padding(vertical = PiSpacing.small), horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+                    read.title?.let { Text(it, Modifier.weight(1f, fill = false), style = PiType.caption.copy(fontWeight = FontWeight.Medium), color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    Text(read.place, style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                PiTextAction(tr("所有步骤", "All steps"), { every = true }, Modifier.offset(x = -PiSpacing.inner).heightIn(min = PiSpacing.tapTarget).testTag("research-steps"), tone = palette.muted)
+            }
+        }
+    }
+}
+private val READ_START = PiSpacing.controlGlyph + PiSpacing.inline
+
 private fun readingLine(read: ResearchReading, running: Boolean, by: String?): String {
     if (running) return when (val now = read.doing) {
         is ResearchDoing.Page -> tr("正在阅读 ${now.site}", "Reading ${now.site}")
@@ -418,7 +457,7 @@ private fun LimitCard(session: PiSessionViewModel, limit: ResearchLimit, now: Pa
     val who = remember { now?.first }
     val at = remember { now?.second }
     val name = who?.name ?: tr("这个服务", "This service")
-    PiCard(Modifier.fillMaxWidth().testTag("research-limit"), contentPadding = PaddingValues(top = PiSpacing.cardPadding, bottom = if (last) PiSpacing.small else PiSpacing.cardPadding)) {
+    PiCard(Modifier.fillMaxWidth().testTag("research-limit"), contentPadding = PaddingValues(top = PiSpacing.pageHorizontal, bottom = if (last) PiSpacing.small else PiSpacing.pageHorizontal)) {
         Column {
             Row(Modifier.padding(horizontal = PiSpacing.pageHorizontal), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
                 PiIcon(PiIcons.Error, size = PiIconSize.Control, tint = PiTheme.palette.warning)
@@ -426,9 +465,9 @@ private fun LimitCard(session: PiSessionViewModel, limit: ResearchLimit, now: Pa
             }
             val again = limit.again?.let { android.text.format.DateUtils.formatDateTime(LocalContext.current, it, android.text.format.DateUtils.FORMAT_SHOW_TIME or if (android.text.format.DateUtils.isToday(it)) 0 else android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY) }
             val kept = tr("你的问题还在。", "Your question is kept.")
-            Text(if (again == null) kept else tr("$again 后可以再次回答。", "It can answer again at $again. ") + kept, Modifier.padding(start = PiSpacing.pageHorizontal, end = PiSpacing.pageHorizontal, top = PiSpacing.tiny), style = PiType.caption, color = PiTheme.palette.muted)
+            Text(if (again == null) kept else tr("$again 后可以再次回答。", "It can answer again at $again. ") + kept, Modifier.padding(start = PiSpacing.pageHorizontal, end = PiSpacing.pageHorizontal, top = PiSpacing.gutter), style = PiType.caption, color = PiTheme.palette.muted)
             // The words of the first one begin under the text above.
-            if (last) FlowRow(Modifier.padding(horizontal = PiSpacing.gutter), horizontalArrangement = Arrangement.spacedBy(PiSpacing.small)) {
+            if (last) FlowRow(Modifier.padding(horizontal = PiSpacing.gutter).padding(top = PiSpacing.small), horizontalArrangement = Arrangement.spacedBy(PiSpacing.small)) {
                 val tall = Modifier.heightIn(min = PiSpacing.tapTarget)
                 for ((s, l) in elsewhere(ResearchStore.services, who?.id, at?.id)) PiTextAction(tr("问 ${s.name}", "Ask ${s.name}"), { session.think(s, l) { retryLastPrompt() } }, tall.testTag("research-limit-ask-" + s.id), leadingIcon = PiProviderIcons.of(s.maker()))
                 PiTextAction(tr("再试一次", "Try again"), session::retryLastPrompt, tall.testTag("research-limit-again"), tone = PiTheme.palette.muted)
@@ -467,6 +506,8 @@ private fun ResearchList(session: PiSessionViewModel, facts: ResearchFacts, ask:
     val known = remember(chats) { chats.map { sessionRecordKey(it.file.path) } }
     LaunchedEffect(known, running, facts.messages) { ResearchStore.readConclusions(known) }
     val now = remember(chats, pulse) { System.currentTimeMillis() }
+    // How far the question on screen is. Of one that goes on elsewhere the app knows only that it does.
+    val read by remember(session) { session.state.map { s -> if (s.streaming) researchReading(s.transcript.takeLastWhile { it !is app.pi.protocol.UserMessage }).pages else 0 }.distinctUntilChanged().flowOn(Dispatchers.Default) }.collectAsStateWithLifecycle(0)
     var searching by rememberSaveable { mutableStateOf(false) }
     val found = searching && list.query.query.isNotBlank()
     // A search also finds what is archived.
@@ -520,10 +561,10 @@ private fun ResearchList(session: PiSessionViewModel, facts: ResearchFacts, ask:
                 if (group.day == ResearchDay.Older && !found) item(key = "older", contentType = "older") {
                     app.pi.ui.screens.ArchivedFooterRow(
                         label = if (older) tr("收起一周前的", "Fold what is older than a week") else tr("一周前的 ${group.rows.size} 个", "${group.rows.size} older than a week"),
-                        onClick = { older = !older }, modifier = Modifier.testTag("research-older"),
+                        onClick = { older = !older }, modifier = Modifier.padding(top = PiSpacing.inline).heightIn(min = PiSpacing.tapTarget).testTag("research-older"),
                     )
                 } else item(key = "day:" + group.day.name, contentType = "day") {
-                    Text(dayName(group.day), Modifier.padding(start = PiSpacing.unit, top = if (group === groups.first()) 0.dp else PiSpacing.unit, bottom = PiSpacing.gutter).semantics { heading() }, style = PiType.caption, color = PiTheme.palette.muted)
+                    Text(dayName(group.day), Modifier.padding(start = PiSpacing.unit, top = if (group === groups.first()) 0.dp else PiSpacing.unit + PiSpacing.inline, bottom = PiSpacing.gutter).semantics { heading() }, style = PiType.caption, color = PiTheme.palette.muted)
                 }
                 if (!folded) items(group.rows.size, key = { group.rows[it].key }, contentType = { "row" }) { i ->
                     val row = group.rows[i]
@@ -531,7 +572,7 @@ private fun ResearchList(session: PiSessionViewModel, facts: ResearchFacts, ask:
                         title = row.chat.displayName, ageText = if (group.day == ResearchDay.Pinned) "" else slimAgeLabel(now - row.chat.lastActivityAt, PiLocale.isZh), countText = "", chips = emptyList(),
                         trailing = SlimRowTrailing.More, onOpen = { session.openSessionRow(row.chat, SCRATCH_WORKSPACE, row.current, onOpen) }, onLongPress = { acting = row }, onTrailing = { acting = row },
                         modifier = Modifier.padding(horizontal = PiSpacing.pageHorizontal), position = PiCardGroupPosition.of(i, group.rows.size), active = shown != null && row.key == shown, dot = false,
-                        line = { Conclusion(row) },
+                        line = { Conclusion(row, if (row.key == facts.chat?.let(::sessionRecordKey)) read else 0) },
                     )
                 }
             }
@@ -577,10 +618,10 @@ private fun RowActions(session: PiSessionViewModel, row: ResearchRow, onDismiss:
 }
 
 @Composable
-private fun Conclusion(row: ResearchRow) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.gutter)) {
+private fun Conclusion(row: ResearchRow, pages: Int) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.gutter)) {
     val palette = PiTheme.palette
     if (row.running) Box(Modifier.size(PiSpacing.gutter).clip(CircleShape).background(palette.success))
-    Text(if (row.running) tr("正在查找", "Still looking") else row.conclusion ?: tr("还没有回答", "No answer yet"), Modifier.fillMaxWidth().testTag("research-conclusion"),
+    Text(if (row.running) when (pages) { 0 -> tr("正在查找", "Still looking"); 1 -> tr("正在深入查找，已读 1 页", "Digging, 1 page so far"); else -> tr("正在深入查找，已读 $pages 页", "Digging, $pages pages so far") } else row.conclusion ?: tr("还没有回答", "No answer yet"), Modifier.fillMaxWidth().testTag("research-conclusion"),
         style = PiType.caption, color = if (row.running) palette.success else palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 

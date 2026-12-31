@@ -98,6 +98,29 @@ internal fun chosen(services: List<ResearchService>, choice: ResearchChoice?): P
 internal fun deeper(service: ResearchService, level: ResearchLevel): ResearchLevel? =
     service.levels.drop(service.levels.indexOfFirst { it.id == level.id } + 1).firstOrNull { it.model != null }
 
+/** A page or a note that was read: what it is called, if that is known, and where it is. */
+internal data class ResearchRead(val title: String?, val place: String)
+
+/** What was read, in that order and each once. The page tool tells the title of a single page when it has read it. */
+internal fun researchReads(items: List<TranscriptItem>): List<ResearchRead> {
+    val found = LinkedHashMap<String, ResearchRead>()
+    fun JsonObject.text(vararg names: String) = names.firstNotNullOfOrNull { (this[it] as? JsonPrimitive)?.takeIf { p -> p.isString }?.contentOrNull?.takeIf(String::isNotBlank) }
+    fun take(name: String, args: JsonObject?, title: String?) {
+        val tool = name.substringAfterLast('.').lowercase()
+        val urls = (listOfNotNull(args?.text("url")) + (args?.get("urls") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }).distinct()
+        for (url in urls) if (found[url]?.title == null) found[url] = ResearchRead(title.takeIf { urls.size == 1 && it != url }, url.substringAfter("://").substringBefore('/').removePrefix("www."))
+        if (urls.isEmpty() && (tool == "knowledge_open" || tool == "notes" || tool == "read" && args?.text("path", "file_path")?.endsWith(".md") == true))
+            args?.text("ref", "path", "file_path", "id")?.let { ref -> found[ref] = ResearchRead(ref.substringAfterLast('/').removeSuffix(".md"), ref) }
+    }
+    for (item in items) if (item is ToolCall) {
+        val said = (item.details ?: item.liveDetails) as? JsonObject
+        val inner = said?.get("calls") as? JsonArray
+        if (inner != null) inner.filterIsInstance<JsonObject>().forEach { c -> c.text("name", "tool")?.let { take(it, (c["args"] ?: c["arguments"] ?: c["input"]) as? JsonObject, null) } }
+        else take(item.toolName, item.args as? JsonObject, said?.text("title"))
+    }
+    return found.values.toList()
+}
+
 /** What an answer rests on, told by the steps before it. */
 internal data class ResearchReading(val pages: Int, val notes: Int, val searches: Int, val calculated: Boolean, /** What is being done right now. */ val doing: ResearchDoing?)
 internal sealed interface ResearchDoing {

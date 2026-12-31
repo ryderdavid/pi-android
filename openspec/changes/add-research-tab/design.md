@@ -54,3 +54,5 @@ Spec for everything visible: board `design/boards/research-tab`, revision 7, dir
 
 ## Order
 D1 to D5 first and alone, behind D4: until the daemon says that it knows Research nothing changes for the owner, so each part can land when it is green.
+
+**D13. Where the app differs from board revision 7**, found by comparing all 11 screens (`ResearchBoardTest`): the reading line names the site instead of "3 of 5"; under the list of what was read stands "All steps", because the steps were not to be reached otherwise; Go deeper and Second opinion appear as short messages of the owner; wide tables scroll and sources have chips under the answer, as in every chat; a question that is worked on in another chat says "Still looking" without a count; Copy has its word beside it. Coding's live bench does not open in Research.

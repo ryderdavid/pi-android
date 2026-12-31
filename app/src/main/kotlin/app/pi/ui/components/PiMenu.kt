@@ -261,6 +261,9 @@ private fun PiPopoverAt(
     }
 }
 
+/** A row that also says what it is about and what stands behind it. */
+private val TWO_LINES = 52.dp
+
 @Composable
 internal fun PiMenuRow(item: PiMenuItem, onDismiss: () -> Unit, /** Some row of this menu has one. */ figures: Boolean = false, modifier: Modifier = Modifier) {
     val palette = PiTheme.palette
@@ -295,7 +298,7 @@ internal fun PiMenuRow(item: PiMenuItem, onDismiss: () -> Unit, /** Some row of 
             }
             .then(if (item.tag != null) Modifier.testTag(item.tag) else Modifier)
             .semantics { if (item.selected) selected = true }
-            .heightIn(min = PiSpacing.tapTarget)
+            .heightIn(min = if (item.about != null && item.aside != null) TWO_LINES else PiSpacing.tapTarget)
             .padding(horizontal = PiSpacing.cardPadding, vertical = PiSpacing.gutter),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding),

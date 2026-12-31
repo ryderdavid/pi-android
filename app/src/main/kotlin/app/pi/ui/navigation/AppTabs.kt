@@ -130,7 +130,7 @@ internal fun spaceBelowPage(): Dp {
     return if (LocalTabBar.current) (below - tabBarSpace()).coerceAtLeast(0.dp) else below
 }
 @Composable
-private fun tabBarSpace(): Dp = piTabBarHeight() + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+internal fun tabBarSpace(): Dp = piTabBarHeight() + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
 /** While [now] holds, this fills the screen and there is no bar. It has to read its states itself, so that nothing jumps for a frame. */
 @Composable
