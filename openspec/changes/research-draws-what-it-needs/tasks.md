@@ -4,8 +4,8 @@
 - [x] 1.3 Ask the same questions again, look at every picture, and correct the text
 - [x] 1.4 Tests: the text is in the prompt, its examples can be drawn, the assistant's text is unchanged
 - [x] 1.5 Mend the slips that make the app refuse a view
-- [ ] 1.6 Show the owner before and after
+- [x] 1.6 Show the owner before and after
 
 ## 2. After his yes
-- [ ] 2.1 Roll out the Mac's service
+- [x] 2.1 Roll out the Mac's service
 - [ ] 2.2 He tries his own questions
