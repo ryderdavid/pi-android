@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
@@ -91,9 +92,7 @@ class ResearchLiveTest {
             assertTrue("from its beginning", shows("Yes, as long as the garage"))
             atEnd(); repeat(5) { frames(100) }; assertTrue("the arrow leads to the end, and it stays there", there("research-deeper"))
             // The numbers in the answer are buttons that lead to the sources.
-            val cited = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("has a source number") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.getLinkAnnotations(0, t.length).any { (it.item as? androidx.compose.ui.text.LinkAnnotation.Clickable)?.tag == "cite:2" } } == true }, useUnmergedTree = true)
-            assertTrue("the numbers are buttons", cited.fetchSemanticsNodes().isNotEmpty())
-            rule.runOnUiThread { cited.fetchSemanticsNodes().first().config[SemanticsProperties.Text].first().let { t -> (t.getLinkAnnotations(0, t.length).first { (it.item as? androidx.compose.ui.text.LinkAnnotation.Clickable)?.tag == "cite:2" }.item as androidx.compose.ui.text.LinkAnnotation.Clickable).let { it.linkInteractionListener!!.onClick(it) } } }
+            assertTrue("the numbers are buttons", tapSource())
             repeat(8) { frames(100) }; shot("4-sources")
             instrumentation.uiAutomation.executeShellCommand("input keyevent BACK").close(); repeat(8) { frames(100) }
             val first = research.state.value.meta.sessionId
@@ -146,11 +145,22 @@ class ResearchLiveTest {
         }
     }
 
+    /** The numbers in an answer lead to its sources. */
+    private fun tapSource(): Boolean {
+        val cited = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("has a source number") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.getLinkAnnotations(0, t.length).any { (it.item as? androidx.compose.ui.text.LinkAnnotation.Clickable)?.tag == "cite:2" } } == true }, useUnmergedTree = true)
+        if (cited.fetchSemanticsNodes().isEmpty()) return false
+        rule.runOnUiThread { cited.fetchSemanticsNodes().first().config[SemanticsProperties.Text].first().let { t -> (t.getLinkAnnotations(0, t.length).first { (it.item as? androidx.compose.ui.text.LinkAnnotation.Clickable)?.tag == "cite:2" }.item as androidx.compose.ui.text.LinkAnnotation.Clickable).let { it.linkInteractionListener!!.onClick(it) } } }
+        return true
+    }
+
     /** On the inner screen of a Fold, 870 by 657 dp: the tabs at the side, and below when it is held upright. */
     @Test fun unfolded() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("ideaLab") == "yes")
         fun sh(command: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
         fun box(tag: String) = rule.onAllNodesWithTag(tag).onFirst().fetchSemanticsNode().boundsInRoot
+        // The width is remembered, also from an earlier run.
+        instrumentation.targetContext.getSharedPreferences("pi_panes.v1", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        instrumentation.targetContext.filesDir.listFiles { f -> f.name.startsWith("research-u") || f.name == "research-failed.png" }?.forEach { it.delete() }
         try {
             sh("wm density 320"); sh("wm size 1740x1314"); Thread.sleep(1500)
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -160,11 +170,28 @@ class ResearchLiveTest {
                 assertTrue("one above the other", box("tab:research").bottom <= box("tab:coding").top)
                 assertEquals(160f, box("pi-tab-rail").width, 1f); shot("u1-coding")
                 tap("tab:research"); until("research", 60) { selected("research") && ResearchStore.services.size == 3 && rule.onAllNodesWithTag("slim-row").fetchSemanticsNodes().size >= 5 }
-                assertTrue("beside the tabs", box("slim-row").left >= 160f); shot("u2-research")
+                assertTrue("beside the tabs", box("slim-row").left >= 160f)
+                until("the start beside the list") { there("research-start") && there("research-field") }; shot("u2-research")
+                rule.runOnUiThread { ResearchStore.services.first { it.id == "claude" }.let { ResearchStore.choose(it, it.levels[1]) } }
+                scenario.onActivity { a -> research = ViewModelProvider(a)["research", PiSessionViewModel::class.java] }
+                until("research is attached", 60) { research.state.value.engineLive() }
+                ask("Do heat pump water heaters work in a cold garage?"); shot("u4-answer")
+                assertTrue("the list stays", there("slim-row") && box("research-list").right <= box("chat-title").left)
+                // The handle: wider, then let go too narrow, then back with the button.
+                fun drag(dp: Int) { rule.onNodeWithTag("pane-handle").performTouchInput { down(center); repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(dp * 2 / 10f, 0f)) }; up() }; repeat(8) { frames(100) } }
+                val before = box("research-list").width; drag(60)
+                assertEquals("it follows the finger", before + 120f, box("research-list").width, 40f); shot("u5-wider")
+                drag(-330); until("the answer alone") { !there("slim-row") }; shot("u6-alone")
+                tapSource(); repeat(8) { frames(100) }; shot("u7-sources")
+                assertTrue("the answer stays beside its sources", there("chat-title") && box("chat-title").right < 1740 / 2)
+                tap("research-list-button"); until("the list again") { there("slim-row") }; repeat(6) { frames(100) }; shot("u8-list")
+                assertEquals("as wide as before", before + 120f, box("research-list").width, 40f)
+                assertEquals("Do heat pump water heaters work in a cold garage?", research.said().last())
                 sh("wm size 1314x1740"); until("the tabs below") { there("pi-tab-bar") && !there("pi-tab-rail") }
                 val first = box("tab:research"); val last = box("tab:coding")
                 assertTrue("no further apart than folded", last.right - first.left <= 891f)
                 assertEquals("in the middle", 1314f / 2, (first.left + last.right) / 2, 3f); shot("u3-upright")
+                sh("wm density 420"); sh("wm size 1080x2340"); until("one page, and still the answer") { there("chat-title") && !there("pane-handle") && !there("slim-row") }; shot("u9-folded")
             }
         } finally { sh("wm size reset"); sh("wm density reset") }
     }

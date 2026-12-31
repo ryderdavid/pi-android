@@ -115,6 +115,7 @@ internal fun ChatTopBar(
     sessionKeys: () -> ChatSessionKeys = { ChatSessionKeys(null, null) },
     /** In the place of the tools: one button with these rows, and only the title (openspec add-research-tab). */
     menu: ((all: () -> Unit) -> List<app.pi.ui.components.PiMenuItem>)? = null,
+    lead: (@Composable () -> Unit)? = null,
 ) {
     var commandCenterOpen by remember { mutableStateOf(false) }
     // A swipe up from the composer opens the same sheet as the ⋯ button.
@@ -151,6 +152,7 @@ internal fun ChatTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        lead?.invoke()
         // 左侧合并会话胶囊：第一行对话名、第二行项目名（自动去重与标题重叠的扩展标题），柔和陶瓷/玻璃质感。
         Box(
             modifier = Modifier.weight(1f),

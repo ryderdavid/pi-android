@@ -2,6 +2,7 @@ package app.pi.ui.screens
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.dp
 import app.pi.protocol.ErrorText
 import app.pi.protocol.ModelChange
 import app.pi.protocol.TranscriptItem
@@ -22,7 +23,12 @@ internal class ChatChrome(
     val failure: (error: ErrorText, last: Boolean) -> (@Composable () -> Unit)?,
     /** Under the last answer, once it is there. [copy] puts it on the clipboard. */
     val after: @Composable (copy: () -> Unit) -> Unit,
+    /** Before the title, such as the button for the list beside it. */
+    val lead: (@Composable () -> Unit)? = null,
 )
+
+/** The text of such a chat is no wider than this, in the middle of a wide page. */
+internal val CHAT_WIDEST = 640.dp
 
 /** What a message box needs of the chat it belongs to. */
 internal class ChatBox(

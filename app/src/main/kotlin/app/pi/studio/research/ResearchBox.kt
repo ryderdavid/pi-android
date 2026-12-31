@@ -2,6 +2,9 @@ package app.pi.studio.research
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -76,8 +79,8 @@ internal fun ResearchBox(
     val up = focused || box.text.isNotEmpty()
     val opened by animateFloatAsState(if (up) 1f else 0f, PiMotion.standard(), label = "researchBox")
     val roomy = LocalConfiguration.current.screenWidthDp >= 380
-    Box(modifier) {
-        PiComposerShell(focused = focused, busy = box.working, modifier = Modifier.testTag("research-box")) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        PiComposerShell(focused = focused, busy = box.working, modifier = Modifier.widthIn(max = app.pi.ui.screens.CHAT_WIDEST).testTag("research-box")) {
             Layout(modifier = Modifier.piComposerCrown(focused = focused), contents = listOf(
                 { PiComposerText(box.text, box.onText, hint, Modifier.focusRequester(field).testTag("research-field"), maxLines = if (up) 6 else 1, onFocus = { focused = it }) },
                 { PiComposerAttachButton(tr("添加图片或文件", "Attach image or file"), box.onAttach, Modifier.testTag("research-attach")) },

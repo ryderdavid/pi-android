@@ -32,6 +32,7 @@ import app.pi.ui.components.PiDialogTitle
 import app.pi.ui.components.PiSheet
 import app.pi.ui.navigation.ChatListPlace
 import app.pi.ui.navigation.LocalChatListPlace
+import app.pi.ui.navigation.LocalTabBar
 import app.pi.ui.screens.ArchiveUndo
 import app.pi.ui.screens.ArchiveUndoBar
 import app.pi.ui.screens.AttachmentBudget
@@ -101,6 +102,17 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pi.di.SessionPlace
 import app.pi.i18n.PiLocale
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.style.TextAlign
+import app.pi.ui.components.PANE_LIST_LEAST
+import app.pi.ui.components.PiNewSessionOrb
+import app.pi.ui.components.PiPaneSplit
+import app.pi.ui.components.PiSplitPanes
+import app.pi.ui.components.rememberPiPaneSplit
+import app.pi.ui.theme.piListPaneWidth
+import app.pi.ui.theme.piWidthClass
 import app.pi.i18n.tr
 import app.pi.protocol.ModelChange
 import app.pi.protocol.ThinkingBlock
@@ -210,18 +222,58 @@ internal fun ResearchScreen(contentPadding: PaddingValues, covered: Boolean) {
         OnTabAgain { if (open) open = false else ask++ }
         BackHandler(enabled = open && !covered) { open = false }
 
-        // Under an open chat it is only drawn, for the movement: nobody finds or taps anything there.
-        Box(if (open) Modifier.fillMaxSize().clearAndSetSemantics { } else Modifier.fillMaxSize()) { ResearchList(session, facts, ask, covered = covered || open, onOpen = { open = true }) }
-        AnimatedVisibility(open, enter = slideInHorizontally(PiMotion.standard()) { it / 5 } + fadeIn(PiMotion.quick()), exit = slideOutHorizontally(PiMotion.standard()) { it / 5 } + fadeOut(PiMotion.quick())) {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { ResearchChat(session, contentPadding, facts, onBack = { open = false }) }
-        }
+        val window = LocalConfiguration.current; val room = window.screenWidthDp
+        val beside = piWidthClass().isTwoPane; val usual = piListPaneWidth().value
+        val kept = rememberPiPaneSplit("research"); val split = kept.takeIf { beside }
+        val listRoom = kept.rest(room.toFloat(), usual).toInt()
+        // Pictures, tables and the sources beside an answer are measured by the screen, so each side is told its own room, once it rests.
+        val ofList = remember(window, beside, listRoom) { if (!beside) window else Configuration(window).apply { screenWidthDp = maxOf(listRoom, PANE_LIST_LEAST.toInt()) } }
+        val ofChat = remember(window, beside, listRoom) { if (!beside) window else Configuration(window).apply { screenWidthDp = room - listRoom } }
+        PiSplitPanes(split, room.toFloat(), usual, list = {
+            // Under an open chat it is only drawn, for the movement: nobody finds or taps anything there.
+            Box(if (if (beside) kept.hidden else open) Modifier.fillMaxSize().clearAndSetSemantics { } else Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalConfiguration provides ofList) { ResearchList(session, facts, ask, beside, covered = covered || open && !beside, shown = shown.takeIf { beside }, onOpen = { open = true }) }
+            }
+        }, detail = {
+            CompositionLocalProvider(LocalConfiguration provides ofChat) {
+                if (split != null && !open) ResearchStart(session, ask, split)
+                AnimatedVisibility(open, enter = slideInHorizontally(PiMotion.standard()) { if (beside) 0 else it / 5 } + fadeIn(PiMotion.quick()), exit = slideOutHorizontally(PiMotion.standard()) { if (beside) 0 else it / 5 } + fadeOut(PiMotion.quick())) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { ResearchChat(session, contentPadding, facts, split, onBack = { open = false }) }
+                }
+            }
+        })
         // What this session says and asks. The app's own host belongs to Coding's.
         if (!covered) app.pi.ui.extension.ExtensionUiHost(session, snackbarBottomPadding = contentPadding.calculateBottomPadding() + PiSpacing.inline)
     }
 }
 
+/** Shows or hides the list beside an answer. */
 @Composable
-private fun ResearchChat(session: PiSessionViewModel, contentPadding: PaddingValues, facts: ResearchFacts, onBack: () -> Unit) {
+private fun ListButton(split: PiPaneSplit) = RoundButton(PiIcons.PanelLeft, if (split.hidden) tr("显示列表", "Show the list") else tr("隐藏列表", "Hide the list"), tag = "research-list-button") { split.toggle() }
+
+/** Beside the list, while no question is open. */
+@Composable
+private fun ResearchStart(session: PiSessionViewModel, ask: Int, split: PiPaneSplit) {
+    var again by remember { mutableIntStateOf(0) }
+    val below = spaceBelowPage()
+    PiFloatingPage(
+        under = below + PiSpacing.composerBottomGap,
+        top = {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = PiSpacing.composerPageMargin, vertical = PiSpacing.gutter), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                ListButton(split)
+                PiNewSessionOrb(onClick = { again++ })
+            }
+        },
+        dock = { StartBox(session, ask + again, Modifier.piDockBox().padding(horizontal = PiSpacing.composerPageMargin).padding(bottom = below + PiSpacing.composerBottomGap)) },
+    ) { space ->
+        Box(Modifier.fillMaxSize().padding(space).padding(horizontal = PiSpacing.pageHorizontal), contentAlignment = Alignment.Center) {
+            Text(tr("想知道什么？", "What do you want to know?"), Modifier.testTag("research-start"), style = PiType.sectionTitle, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun ResearchChat(session: PiSessionViewModel, contentPadding: PaddingValues, facts: ResearchFacts, split: PiPaneSplit?, onBack: () -> Unit) {
     val context = LocalContext.current
     val services = ResearchStore.services
     val now = levelNow(services, facts.provider, facts.model, facts.effort, ResearchStore.choice)
@@ -232,7 +284,7 @@ private fun ResearchChat(session: PiSessionViewModel, contentPadding: PaddingVal
     if (renaming) RenameSessionDialog(initial = session.state.value.meta.sessionName, onConfirm = { renaming = false; session.renameSession(it) }, onDismiss = { renaming = false })
     val latestFacts by rememberUpdatedState(facts)
     val answered = remember(session) { HashMap<String, String>() }
-    val chrome = remember(session, pinned, context) {
+    val chrome = remember(session, pinned, context, split) {
         ChatChrome(
             greeting = tr("想知道什么？", "What do you want to know?"),
             menu = { all ->
@@ -257,9 +309,10 @@ private fun ResearchChat(session: PiSessionViewModel, contentPadding: PaddingVal
             },
             failure = { error, last -> researchLimit(error.message + " " + error.detail.orEmpty(), error.ts)?.let { limit -> { LimitCard(session, limit, latestNow, last) } } },
             after = { copy -> AfterAnswer(session, latestNow, copy) },
+            lead = split?.let { { ListButton(it) } },
         )
     }
-    CompositionLocalProvider(LocalChatChrome provides chrome, LocalChatListPlace provides ChatListPlace.Page) {
+    CompositionLocalProvider(LocalChatChrome provides chrome, LocalChatListPlace provides if (split != null) ChatListPlace.Beside else ChatListPlace.Page) {
         ChatScreen(contentPadding = contentPadding, session = session, onOpenSessions = onBack, onOpenWorkspace = { session.requestNav(app.pi.ui.NavRequest.Settings) }, onOpenSettings = { session.requestNav(app.pi.ui.NavRequest.Settings) })
     }
 }
@@ -399,7 +452,7 @@ internal fun PiSessionViewModel.think(service: ResearchService, level: ResearchL
 }
 
 @Composable
-private fun ResearchList(session: PiSessionViewModel, facts: ResearchFacts, ask: Int, covered: Boolean, onOpen: () -> Unit) {
+private fun ResearchList(session: PiSessionViewModel, facts: ResearchFacts, ask: Int, /** The chat stands beside it and has the message box. */ beside: Boolean, covered: Boolean, /** The question that is open there. */ shown: String?, onOpen: () -> Unit) {
     val context = LocalContext.current
     val list by session.sessionList.collectAsStateWithLifecycle()
     val transport = session.studioTransport().takeIf { facts.live != null }
@@ -435,8 +488,10 @@ private fun ResearchList(session: PiSessionViewModel, facts: ResearchFacts, ask:
     }
     var older by rememberSaveable { mutableStateOf(false) }
     val below = spaceBelowPage()
+    // Beside a chat the list has no box: it fades above the system's bar, and ends at the tabs where they stand below.
+    val fades = if (LocalTabBar.current) 0.dp else PiSpacing.composerGradientFade
     PiFloatingPage(
-        under = below + PiSpacing.composerBottomGap,
+        under = if (beside) below else below + PiSpacing.composerBottomGap,
         top = {
             if (searching) {
                 val field = remember { FocusRequester() }
@@ -450,7 +505,7 @@ private fun ResearchList(session: PiSessionViewModel, facts: ResearchFacts, ask:
         dock = {
             Column {
                 undo?.let { u -> ArchiveUndoBar(u, onDone = { undo = null }, Modifier.padding(horizontal = PiSpacing.composerPageMargin, vertical = PiSpacing.inline)) }
-                StartBox(session, ask, Modifier.piDockBox().padding(horizontal = PiSpacing.composerPageMargin).padding(bottom = below + PiSpacing.composerBottomGap))
+                if (beside) Spacer(Modifier.height(below + fades)) else StartBox(session, ask, Modifier.piDockBox().padding(horizontal = PiSpacing.composerPageMargin).padding(bottom = below + PiSpacing.composerBottomGap))
             }
         },
     ) { space ->
@@ -475,7 +530,7 @@ private fun ResearchList(session: PiSessionViewModel, facts: ResearchFacts, ask:
                     SlimSessionRow(
                         title = row.chat.displayName, ageText = if (group.day == ResearchDay.Pinned) "" else slimAgeLabel(now - row.chat.lastActivityAt, PiLocale.isZh), countText = "", chips = emptyList(),
                         trailing = SlimRowTrailing.More, onOpen = { session.openSessionRow(row.chat, SCRATCH_WORKSPACE, row.current, onOpen) }, onLongPress = { acting = row }, onTrailing = { acting = row },
-                        modifier = Modifier.padding(horizontal = PiSpacing.pageHorizontal), position = PiCardGroupPosition.of(i, group.rows.size),
+                        modifier = Modifier.padding(horizontal = PiSpacing.pageHorizontal), position = PiCardGroupPosition.of(i, group.rows.size), active = shown != null && row.key == shown, dot = false,
                         line = { Conclusion(row) },
                     )
                 }

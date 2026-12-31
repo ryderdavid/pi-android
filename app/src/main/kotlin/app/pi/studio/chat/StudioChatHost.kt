@@ -299,7 +299,12 @@ internal fun StudioChatHost(session: PiSessionViewModel, content: @Composable ()
                 }
             }
         }
-        if (!wide.value) StudioCanvasSheets(session, canvas, handoff, view)
+        // Research: what stood beside the answer goes when the list is dragged into its room. It does not come over the page.
+        val inResearch = app.pi.ui.screens.LocalChatChrome.current != null
+        val stood = remember { arrayOf(wide.value) }
+        val leaves = inResearch && stood[0] && !wide.value && view != null
+        LaunchedEffect(wide.value) { if (inResearch && stood[0] && !wide.value) places.reveal(); stood[0] = wide.value }
+        if (!wide.value && !leaves) StudioCanvasSheets(session, canvas, handoff, view)
         if (!wide.value && view == null && side.open) SideChatSheet(session)
         canvas.board?.let { path ->
             app.pi.studio.board.BoardViewer(path, canSend = host.canReply, onSend = { canvas.boardFromAgent = false; host.reply(it) },

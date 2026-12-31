@@ -259,6 +259,8 @@ internal fun SlimSessionRow(
     modifier: Modifier = Modifier,
     position: PiCardGroupPosition = PiCardGroupPosition.Single,
     active: Boolean = false,
+    /** The dot before the title of the [active] one. */
+    dot: Boolean = active,
     pinned: Boolean = false,
     named: Boolean = false,
     tree: SlimRowTree? = null,
@@ -309,7 +311,7 @@ internal fun SlimSessionRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    if (active) {
+                    if (dot) {
                         Box(Modifier.size(7.dp).clip(CircleShape).background(accent))
                     }
                     Text(

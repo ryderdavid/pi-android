@@ -1651,7 +1651,11 @@ internal fun ChatBody(
                     }
                 }
             }
+            // In the middle of a wide page, and measured by that. The page scrolls from edge to edge.
+            val window = androidx.compose.ui.platform.LocalConfiguration.current
+            val narrowed = remember(window, chrome != null) { if (chrome == null || window.screenWidthDp <= CHAT_WIDEST.value) window else android.content.res.Configuration(window).apply { screenWidthDp = CHAT_WIDEST.value.toInt() } }
             CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalConfiguration provides narrowed,
                 app.pi.ui.extension.LocalToolRenderer provides sharedToolRenderer,
                 app.pi.ui.extension.LocalOverriddenNativeTools provides state.overriddenNativeTools,
                 app.pi.ui.extension.LocalEntryRenderer provides sharedEntryRenderer,
@@ -1671,19 +1675,22 @@ internal fun ChatBody(
                 onDispose { app.pi.ui.extension.ExtensionAsks.inConversation = false }
             }
             LaunchedEffect(asking?.id) { if (asking != null) reArmTail() }
+            val listViewportWidthPx = remember { mutableIntStateOf(0) }
+            val listDensity = LocalDensity.current
+            val listSide by remember(chrome != null, listDensity) { androidx.compose.runtime.derivedStateOf { if (chrome == null) 0.dp else with(listDensity) { ((listViewportWidthPx.intValue.toDp() - CHAT_WIDEST) / 2).coerceAtLeast(0.dp) } } }
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .nestedScroll(composerFoldNestedScroll)
-                    .onSizeChanged { listViewportHeightPx = it.height }
+                    .onSizeChanged { listViewportHeightPx = it.height; listViewportWidthPx.intValue = it.width }
                     .onGloballyPositioned { coords ->
                         listTopInWindowRef[0] = coords.positionInWindow().y
                     }
                     .graphicsLayer { translationY = glide.offsetPx },
                 contentPadding = PaddingValues(
-                    start = 0.dp,
-                    end = 0.dp,
+                    start = listSide,
+                    end = listSide,
                     top = topChromeHeightDp + 8.dp,
                     bottom = listBottomPad,
                 ),
@@ -2036,6 +2043,7 @@ internal fun ChatBody(
                     studio = with(app.pi.studio.chat.StudioContinueEntry) { session.paired() },
                     sessionKeys = stableSessionKeys,
                     menu = chrome?.menu,
+                    lead = chrome?.lead,
                 )
                 // The assistant's connection to this chat (openspec quiet-coding-handoffs D5).
                 if (!searchOpen && chrome == null) app.pi.studio.agent.AssistantLinkLine(state.meta.sessionFile?.let { app.pi.studio.library.sessionRecordKey(it) }.takeIf { state.fresh == null },
