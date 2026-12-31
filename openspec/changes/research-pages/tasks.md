@@ -1,0 +1,20 @@
+## 1. The Mac
+- [ ] 1.1 The router and its advice, with a time limit; tests with a scripted decision model
+- [ ] 1.2 `paint` and `plate`: background work, three versions, judge, corrections, states, pictures of a chat, limits; tests with scripted painter and judge
+- [ ] 1.3 The judge's exam with ten known pictures, as a script
+- [ ] 1.4 `photo` for real pictures in a page, with their source
+- [ ] 1.5 Instructions: guide for pages, short answer first; the kit's list from one source
+- [ ] 1.6 List line, Copy and Save to notes with an answer in two parts
+
+## 2. The app
+- [ ] 2.1 The kit, and a page as a second source of `A2uiSpaceApp`; the fence `page` in the chat
+- [ ] 2.2 Readable words, script errors, height, no scrolling of its own
+- [ ] 2.3 The waiting card, the plate before its page, the line when there is none
+- [ ] 2.4 Foot line and full screen; words beside the picture on a wide window
+- [ ] 2.5 Old answers, no connection, dark theme, other themes
+
+## 3. Checks
+- [ ] 3.1 Compare each visible part with the board
+- [ ] 3.2 On the A35: frames at rest, scrolling past pages, two pages, coming back after a while
+- [ ] 3.3 Twelve questions that nobody tuned for, in three services
+- [ ] 3.4 Service and build, after the owner's yes
