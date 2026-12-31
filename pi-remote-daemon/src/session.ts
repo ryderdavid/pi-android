@@ -289,7 +289,7 @@ export class Session {
       await new Promise(r=>setTimeout(r,50))
     }
     this.opening = Date.now()
-    await this.request('session.open',{session:{}},Math.max(1000,deadline-Date.now()))
+    await this.request('session.open',{session:{},...(this.workspace===SCRATCH?{trust:true}:{})},Math.max(1000,deadline-Date.now()))
   }
   /** Opens [file] in this host, as the client's own `session.open` would. Waits for `host.ready` first. */
   async openFile(file:string, timeoutMs=30000) {

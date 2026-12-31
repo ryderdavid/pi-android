@@ -25,6 +25,8 @@ import { z } from 'zod'
 import type { Config } from './config.ts'
 import { piInstall } from './pi-install.ts'
 import { levelsFor } from './research-levels.ts'
+import { conclusion, startedWith } from './research.ts'
+import { Spare } from './research-spare.ts'
 import { Session, SCRATCH, extraSessionDirsFor, sessionDirFor, defaultSessionDir, legacyScratchDir } from './session.ts'
 import { applyStorage, locateChat, previewStorage, readHeader, undoStorage, type StorageHost } from './session-storage.ts'
 import { IdeaMetricsTracker } from './idea-metrics.ts'
@@ -44,7 +46,7 @@ import { CodingSessions, nameOf, type PlaceKind } from './coding-sessions.ts'
 import { TALK } from './quiet-run.ts'
 import { codingRows, entryOf, type CodingRow } from './coding-card.ts'
 import { SelfUpdate } from './self-update.ts'
-import { lastWords, findArgs, loadArgs, type ChatView } from './chat-cards.ts'
+import { lastReply, lastWords, findArgs, loadArgs, type ChatView } from './chat-cards.ts'
 import { chatFilesOf, findChats, wordsOf } from './chat-find.ts'
 import { ASSISTANT, ownerMessages, readAssistant, Resident } from './assistant.ts'
 import { Crew } from './crew.ts'
@@ -191,6 +193,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   app.get<{Params:{id:string}}>('/api/v1/sessions/:id/levels',async req=>{
     const session=requireSession(req.params.id)
     if(session.workspace!==SCRATCH)throw fail(409)
+    // Research is open on the phone, so a question may come.
+    void spare.keep()
     return {services:levelsFor(((await session.request('model.list',{},10000)) as any).models??[])}
   })
   // Archived and pinned chats (openspec archive-on-mac). Folders under a former code root are stored under the current one.
@@ -560,9 +564,22 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   const others=()=>[...sessions.values()].filter(s=>s.workspace!==ASSISTANT)
   /** Starts a session process, making room by ending the longest-idle unattached one when at the cap. */
   const full=()=>others().length>=config.maxConcurrentSessions
+  /** A research session without an owner yet. It is no chat: it takes only room that nobody needs. */
+  const spare=new Spare({keepMs:config.researchSpareMs,room:()=>others().length+1<config.maxConcurrentSessions&&!changingScratch,
+    stamp:async()=>{
+      const cwd=await workspace(config,SCRATCH), his=readAssistant(agentDir(config))?.agentDir
+      return cwd+'|'+piVersion()+'|'+await startedWith([...['settings.json','models.json','mcp.json'].map(f=>join(config.agentDir,f)),join(cwd,'AGENTS.md'),join(cwd,'.pi/settings.json'),...(his?[join(his,'settings.json')]:[])])
+    },
+    make:async ended=>{
+      const session:Session=new Session(config,SCRATCH,await workspace(config,SCRATCH),()=>{ ended(); if(sessions.get(session.id)===session)sessions.delete(session.id); codings?.ended(session) },metrics)
+      follow(session)
+      return session
+    }})
+  app.addHook('preClose',async()=>spare.close())
   /** The chat that is ended when there is no room: idle for longest, and nobody has it open. */
   const spareChat=()=>others().filter(s=>!s.socket&&!s.running&&!s.side&&!s.terminals.size&&!s.frozen).sort((a,b)=>a.lastActivity-b.lastActivity)[0]
   const start=(workspaceId:string,cwd:string)=>{
+    if(others().length+1>=config.maxConcurrentSessions)spare.drop()
     if(full()){
       const spare=spareChat()
       if(!spare)throw fail(429)
@@ -725,8 +742,8 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   /** The assistant's chat while an earlier daemon still has it. */
   const heldElsewhere=async()=>resident?.session?undefined:(previous?await previous.list():null)?.find(s=>s.workspaceId===ASSISTANT)
   app.post('/api/v1/sessions',async (req,reply)=>{
-    const {workspaceId,sessionId,sessionFile}=z.object({workspaceId:z.string(),sessionId:z.string().optional(),
-      sessionFile:z.string().min(1).max(4096).optional()}).strict().parse(req.body)
+    const {workspaceId,sessionId,sessionFile,fresh}=z.object({workspaceId:z.string(),sessionId:z.string().optional(),
+      sessionFile:z.string().min(1).max(4096).optional(),/** Asks for a new conversation, and can attach to one that is open already. */ fresh:z.literal(true).optional()}).strict().parse(req.body)
     const generation=rootGeneration
     if(workspaceId===ASSISTANT){
       // One chat, whatever the phone remembers of it.
@@ -765,13 +782,25 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       session=requireSession(sessionId)
       if(session.cwd!==cwd || session.workspace!==workspaceId)throw fail(409)
     } else {
-      session=startHere()
+      const kept=fresh&&workspaceId===SCRATCH&&!sessionId&&!queue.length?await spare.take():null
+      if(kept&&generation!==rootGeneration){ kept.stop(); throw fail(409) }
+      session=kept??startHere()
+      // The next one starts once this one has its question.
+      if(fresh&&workspaceId===SCRATCH)setTimeout(()=>void spare.keep(),3000).unref()
       // Older clients open without a session ID and get the earliest reservation.
       const id=reserved??queue[0]
       if(id){ session.id=id; queue.splice(queue.indexOf(id),1); if(!queue.length)reservations.delete(workspaceId) }
       sessions.set(session.id,session)
     }
     return {sessionId:session.id,active:true,headSeq:session.replay.head}
+  })
+  /** What the last answer of each chat says, for the list of Research (openspec add-research-tab D8). */
+  app.post('/api/v1/research/conclusions',async req=>{
+    const {ids}=z.object({ids:z.array(z.string().regex(/^[A-Za-z0-9-]{8,128}$/)).max(200)}).strict().parse(req.body)
+    const files=await chatFilesOf(cardRoots,ids)
+    const said:Record<string,string>={}
+    for(const [id,file] of files){ const text=conclusion(await lastReply(file)); if(text)said[id]=text }
+    return {conclusions:said}
   })
   app.get('/api/v1/sessions',async req=>{
     const now=Date.now()

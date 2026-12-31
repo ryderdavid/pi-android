@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { studio, systemOf } from './studio-harness.ts'
-import { WITHOUT_PACKAGES } from '../src/research.ts'
+import { WITHOUT_PACKAGES, conclusion } from '../src/research.ts'
+import { Spare } from '../src/research-spare.ts'
 import { levelOf, levelsFor } from '../src/research-levels.ts'
 import { assistantCards } from '../src/agent-cards.ts'
 // @ts-expect-error: a plain .mjs module, loaded as-is
@@ -134,4 +135,58 @@ test('it follows a rule about cards that the assistant learned, and uses his ele
   await chat.turn('two'); assert.match(systemOf(s.requests.at(-1)), /MAPS CAN BE ZOOMED/, 'from the next answer on')
   const project = await s.open('repo:demo'); await project.turn('x')
   assert.doesNotMatch(systemOf(s.requests.at(-1)), /LENT|MAPS CAN BE ZOOMED/)
+})
+
+test('the conclusion is the first sentence, without marks, cards and sources', () => {
+  for (const [reply, said] of [
+    ['**Yes, as long as the garage stays above about 40 °F.** Below that it heats like a plain one.[1][2]', 'Yes, as long as the garage stays above about 40 °F.'],
+    ['No. It is a Wi-Fi 5 router, and an update can’t change that. Get a new one.', 'No. It is a Wi-Fi 5 router, and an update can’t change that.'],
+    ['```pi-ui\n{"type":"chart"}\n```\nVersion 3.5 is about 2.5 times as fast. More below.\n<!--more-->\nLong', 'Version 3.5 is about 2.5 times as fast.'],
+    ['# Fence\n\n- Cedar, six feet high, after the [last frost](https://a.example).\n- Second', 'Cedar, six feet high, after the last frost.'],
+    ['Use snake_case_names there', 'Use snake_case_names there'], ['', ''], ['```\nonly code\n```', '']] as const) assert.equal(conclusion(reply), said)
+  assert.ok(conclusion('word '.repeat(100)).length <= 220)
+})
+
+const until = async (what: string, test: () => Promise<boolean> | boolean) => { for (const end = Date.now() + 15000; Date.now() < end;) { if (await test()) return; await new Promise(r => setTimeout(r, 50)) } throw Error('timed out: ' + what) }
+
+test('a new question gets the session that is ready, each one its own', { timeout: 60000 }, async t => {
+  const s = await studio(t, { config: { maxConcurrentSessions: 4 } })
+  const fresh = async () => (await s.api('sessions', { workspaceId: 'knowledge', fresh: true })).json
+  const first = await s.open('knowledge'); await first.turn('hello')
+  // The app asks for the levels when Research is open.
+  await s.api('sessions/' + first.id + '/levels')
+  let got: any
+  await until('a spare', async () => {
+    await new Promise(r => setTimeout(r, 400)); got = await fresh()
+    if (got.headSeq > 1) return true
+    await s.api('sessions/' + got.sessionId, undefined, 'DELETE'); return false
+  })
+  const live = async () => (await s.api('sessions')).json.sessions.map((x: any) => x.sessionId)
+  assert.ok((await live()).includes(got.sessionId), 'it is the owner’s now')
+  const snap = await s.api('sessions/' + got.sessionId + '/snapshot')
+  assert.equal(snap.status, 200); assert.equal((snap.json.history ?? []).filter((m: any) => m.role === 'user').length, 0, 'and it is empty')
+  // An app from before never gets one: it would open it a second time.
+  assert.ok((await s.api('sessions', { workspaceId: 'knowledge' })).json.headSeq <= 1)
+})
+
+test('the spare: one at a time, out of date after a change, gone when there is no room', async () => {
+  let made = 0, stamp = 'a', room = true
+  const make = async () => { const session: any = { n: ++made, closed: false, stop() { this.closed = true }, openNew: async () => {} }; all.push(session); return session }, all: any[] = []
+  const spare = new Spare({ make, stamp: async () => stamp, room: () => room, keepMs: 60000 })
+  await Promise.all([spare.keep(), spare.keep()]); assert.equal(made, 1, 'two calls make one')
+  assert.equal((await spare.take() as any).n, 1); assert.equal(await spare.take(), null); assert.equal(all[0].closed, false)
+  await spare.keep(); stamp = 'b'
+  assert.equal(await spare.take(), null, 'started before the change'); assert.equal(all[1].closed, true)
+  await spare.keep(); stamp = 'c'; await spare.keep(); assert.deepEqual(all.map(x => x.closed), [false, true, true, false], 'renewed')
+  assert.equal(spare.drop(), true); assert.equal(all[3].closed, true); room = false
+  await spare.keep(); assert.equal(spare.there, false)
+  room = true; spare.close(); await spare.keep(); assert.equal(made, 4, 'nothing after the end')
+})
+
+test('the list says what each answer was, and nothing of a chat that is not there', async t => {
+  const s = await studio(t); s.says('It keeps for **three months**. Store it dark.')
+  const chat = await s.open('knowledge'); await chat.turn('How long does oil keep?')
+  const id = (await chat.call('session.snapshot')).data.sessionId
+  const got = await s.api('research/conclusions', { ids: [id, '01a2a000-0000-7000-8000-0000000000ff'] })
+  assert.deepEqual(got.json, { conclusions: { [id]: 'done. It keeps for three months.' } })
 })

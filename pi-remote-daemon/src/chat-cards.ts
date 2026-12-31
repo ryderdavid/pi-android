@@ -14,8 +14,10 @@ export type ChatView={id:string,file:string,workspaceId:string|null,cwd:string,n
 
 const TAIL=512*1024
 const notes=new Map<string,{stamp:string,note:string}>()
-/** The last thing Pi said in a chat, in one line of plain text. Reads only the end of the file, and only when it has changed. */
-export async function lastWords(file:string):Promise<string>{
+/** The last thing Pi said in a chat, in one line of plain text. */
+export const lastWords=async(file:string):Promise<string>=>judgeReply(await lastReply(file)).text
+/** The last text of Pi in a chat, as it wrote it. Reads only the end of the file, and only when it has changed. */
+export async function lastReply(file:string):Promise<string>{
   const s=await stat(file).catch(()=>null)
   if(!s)return ''
   const stamp=s.mtimeMs+':'+s.size, known=notes.get(file)
@@ -31,8 +33,8 @@ export async function lastWords(file:string):Promise<string>{
       if(!line.slice(0,600).includes('"role":"assistant"'))continue
       let content:any
       try { content=JSON.parse(line).message?.content } catch { continue }
-      const text=judgeReply((Array.isArray(content)?content:[]).filter((c:any)=>c?.type==='text').map((c:any)=>c.text).join('\n')).text
-      if(text){ note=text; break }
+      const text=(Array.isArray(content)?content:[]).filter((c:any)=>c?.type==='text').map((c:any)=>c.text).join('\n')
+      if(judgeReply(text).text){ note=text; break }
     }
   } catch {} finally { await handle.close() }
   if(notes.size>=200)notes.clear()

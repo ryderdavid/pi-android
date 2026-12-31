@@ -1,5 +1,6 @@
 // Research, the place to look things up (openspec add-research-tab). It works in what was Scratch: same folder, same chats.
 import {readFileSync} from 'node:fs'
+import {stat} from 'node:fs/promises'
 import {basename,isAbsolute,join} from 'node:path'
 
 /** Work with projects and releases, and what belongs to the assistant that acts for the owner (D6). */
@@ -18,6 +19,23 @@ export function lentBy(assistantDir:string|null):{args:string[],env:Record<strin
   try { packages=JSON.parse(readFileSync(join(assistantDir,'settings.json'),'utf8')).packages } catch {}
   const from=(Array.isArray(packages)?packages:[]).map(p=>typeof p==='string'?p:p?.source).find(p=>typeof p==='string'&&isAbsolute(p)&&basename(p)==='pi-elements')
   return {args:from?['--extension',from]:[],env:{PI_RESEARCH_CARDS:assistantDir,...(from?{PI_ELEMENTS_LENT:join(assistantDir,'elements')}:{})}}
+}
+
+/** All that a session is started with, so that a spare of before a change is not used (D11). With the day, which it is told. */
+export async function startedWith(files:string[],now=new Date()):Promise<string>{
+  const marks=await Promise.all(files.map(f=>stat(f).then(s=>s.mtimeMs+':'+s.size,()=>'-')))
+  return [now.toDateString(),...marks].join('|')
+}
+
+/** The answer of a chat in one line: the first sentence of its last reply, or two when the first says little (D8). */
+export function conclusion(reply:string):string{
+  const text=reply.replace(/^(`{3,})[\s\S]*?^\1\s*$/gm,'\n').replace(/<!--[\s\S]*?-->/g,'').replace(/\[\d+\](?!\()/g,'')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g,'$1').split('\n').map(l=>l.trim()).filter(l=>l&&!/^(#|\||[-=*_]{3,}$)/.test(l)).join('\n').replace(/[*`]+(?=\S)|(?<=\S)[*`]+|(?<![\p{L}\d_])_+(?=\S)|(?<=\S)_+(?![\p{L}\d_])/gu,'')
+  const line=(text.split('\n')[0]??'').replace(/^(?:[-*•]|\d+\.)\s+/,'').replace(/\s+/g,' ').replace(/\s+([.,;:!?])/g,'$1').trim()
+  // A point inside a number, an abbreviation or an address ends no sentence.
+  const parts=line.split(/(?<=[^\s.]{2}[.!?])\s+(?=[\p{Lu}\d"“])/u)
+  const said=parts[0].length<25&&parts[1]?parts[0]+' '+parts[1]:parts[0]
+  return said.length>220?said.slice(0,219).trimEnd()+'…':said
 }
 
 /** For the host (focus.mjs). Its own folder may still have instructions; those for coding stand above it. */
