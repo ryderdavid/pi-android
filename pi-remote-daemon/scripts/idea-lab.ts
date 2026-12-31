@@ -13,7 +13,7 @@
 // LAB_PACKAGES=<pi-studio-extensions/packages> loads the assistant packages (openspec draw-assistant-packages; needs the network for its pictures): "stars" → an app with a cover, "things" → a long list with an entry field at its end, "maya" → a text for the owner to send, "calendar" → an invitation, "train" → a watch with a picture whose first check comes after LAB_SOON seconds (default 15) and finds nothing new, "cheaper" → one that finds a lower price, "rainy" → a choice with pictures, "show <id>" → a space that is already in the lab's agent/spaces.
 // With LAB_ASSISTANT=1 (openspec assistant-fixes-himself), in his chat: "mend", "drawings", "release" or "trial" → a coding session in `reader` that ends in its own way, "button" → a card that leads to the last one, "briefer" → a change of his instructions, "take it back" → undoes the last one, "stop asking" → tries to change an approval gate.
 // LAB_MADE=1 beside LAB_ASSISTANT, or a folder with saturn.jpg: he made spaces, cards and reports before (openspec made-things-gallery, made-lab.ts).
-// LAB_RESEARCH=1 (openspec add-research-tab): models for its levels, and earlier questions with answers in its list. "heat pump" → a long answer with a table and sources, "allowance" → Claude is at its limit and the others answer.
+// LAB_RESEARCH=1 (openspec add-research-tab): models for its levels, and earlier questions with answers in its list. "heat pump" → a long answer with a table and sources, "geckos walk" → a page with its picture, "allowance" → Claude is at its limit and the others answer.
 // LAB_AGENT=1 adds the owner's agent with a control port on [port]+1 (agent-lab.ts, openspec add-agent-chat); LAB_AGENT_ARTWORK=<folder> gives him a character.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -113,6 +113,8 @@ if (process.env.LAB_GOAL) {
   await writeFile(join(agentDir, 'sessions', at(0).replace(/[:.]/g, '-') + '_' + id + '.jsonl'), lines.map(l => JSON.stringify(l) + '\n').join(''))
 }
 if (process.env.LAB_RESEARCH) {
+  await mkdir(join(agentDir, 'research-pictures'), { recursive: true })
+  await writeFile(join(agentDir, 'research-pictures', 'gecko-glass-toes-358621a1.jpg'), await readFile(new URL('../test/fixtures/research-page/gecko-glass-toes-358621a1.jpg', import.meta.url)))
   const DAY = 86400000
   const asked: [number, string, string, boolean?][] = [
     [3 * 3600000, 'What did we decide about the fence?', '**Cedar, six feet high, after the last frost.** From your notes.'], [12 * 60000, 'Do heat pump water heaters work in a cold garage?', '**Yes, above about 40 °F.** Below that it heats like a plain electric one.'],
@@ -150,6 +152,9 @@ const SCRIPTS: Record<string, { calls: { name: string, arguments: string }[], an
     call('bash', { command: './gradlew :app:testDebugUnitTest' }),
   ], answer: 'Results now appear as you type, with the matching words marked. One of the 63 tests fails: the query is lost when the screen turns. That is the next task, so I will fix it there.' },
   // openspec add-research-tab: a look into a note before the long answer.
+  // A real answer of Research with its page and picture (openspec research-pages). There is no painter here, so plate ends without one.
+  'geckos walk': { waits: [600, 600], calls: [call('paint', { name: 'gecko-toes', kind: 'living', shows: 'The underside of a gecko foot', point: 'Fine ridges cover the toe pads', parts: ['toe pad'] }),
+    call('plate', { name: 'gecko-toes', answer: 'Geckos walk up glass on toe pads covered in millions of microscopic hairs, which come so close to the glass that weak attraction holds them.' })], answer: await readFile(new URL('../test/fixtures/research-page/gecko.md', import.meta.url), 'utf8') },
   'heat pump': { waits: [600], calls: [call('read', { path: 'Garage.md' }), call('bash', { command: 'echo $((40-34))' })], answer: '' },
   next: { calls: [call('bash', { command: 'bd ready' })], answer: 'The bookmark bug matters most: it is the only one that loses something of yours.' },
   share: { calls: [call('bash', { command: 'cat openspec/changes/share-sheet/tasks.md' })], answer: 'One task is left, but its issue is already closed.' },
