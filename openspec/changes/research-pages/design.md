@@ -12,7 +12,7 @@ Board: `design/boards/research-pages` (direction a). The pages themselves: `rese
 - **D9. The judge has an exam.** Ten known pictures with a known verdict are kept with the tests. It is taken again when the guide or the judge's model changes, not in every test run, since it costs a few cents.
 - **D10. States are edits** of the plate that has passed, so everything else keeps its place and he can switch between them.
 - **D11. Pictures live on the Mac**, all in `<agent dir>/research-pictures/`, and the app gets them as it gets those of a small app. Each has a name that is never used again, so a chat that is continued elsewhere, forked or moved keeps its pictures. They stay when a chat is deleted (about 200 KB each).
-- **D12. Limits:** two plates for an answer, 24 pictures for an answer, 3 dollars for a day (a setting of the daemon). When one is reached, Research draws or uses words, and says so once.
+- **D12. Limits:** two plates for an answer, 24 pictures for an answer, 6 dollars for a day (the owner, 2026-12-31; a setting of the daemon). When one is reached, Research draws or uses words, and says so once.
 - **D13. Real photos** may stand in a page: `photo` takes an address that the picture search gave, keeps the picture with its source, and the page names the source.
 - **D14. The list, Copy and Save to notes** take the words of the whole answer, also those written before the plate. A note gets the plate as a picture, not the page.
 

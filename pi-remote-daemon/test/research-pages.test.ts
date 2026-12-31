@@ -126,7 +126,7 @@ test('the money of a day counts for a day', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'pi-spent-')); t.after(() => rm(dir, { recursive: true, force: true }))
   const p = new Pictures(dir), today = new Date('2027-01-05T10:00:00'), next = new Date('2027-01-06T10:00:00')
   await p.spend(1.2, today); await p.spend(.3, today); assert.equal(await p.today(today), 1.5); assert.equal(await p.today(next), 0)
-  assert.equal(PAINTING.perDay, 3)
+  assert.equal(PAINTING.perDay, 6)
 })
 
 test('an answer in two parts is one answer for the list and for his notes', () => {

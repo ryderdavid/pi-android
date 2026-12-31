@@ -12,7 +12,7 @@ import { SETTINGS, makePlate, type Image, type Outcome, type PlateOrder, type St
 
 const run=promisify(execFile)
 export type Painting={perDay:number,versions:number,painter:string,judges:string[]}
-export const PAINTING:Painting={perDay:3,versions:SETTINGS.versions,painter:'openrouter/google/gemini-nano-banana-3',judges:['anthropic/claude-opus-5-6','openai-codex/gpt-6.3-astra']}
+export const PAINTING:Painting={perDay:6,versions:SETTINGS.versions,painter:'openrouter/google/gemini-nano-banana-3',judges:['anthropic/claude-opus-5-6','openai-codex/gpt-6.3-astra']}
 const PICTURES_FOR_AN_ANSWER=24, PLATES_FOR_AN_ANSWER=2
 /** Fewer letters than this only say what is being done. */
 const LEAST_ANSWER=60
