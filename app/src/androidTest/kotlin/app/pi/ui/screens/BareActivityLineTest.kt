@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -18,6 +19,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -39,6 +41,8 @@ import app.pi.ui.chat.activity.ActivityWorkingCard
 import app.pi.ui.chat.activity.ChatRow
 import app.pi.ui.components.PiBeacon
 import app.pi.ui.theme.PiTheme
+import app.pi.ui.theme.PiThemeStudio
+import app.pi.ui.theme.PiTypographyProfile
 import java.io.File
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -198,6 +202,103 @@ class BareActivityLineTest {
         assertTrue("activity folds smoothly: $lineOpenedH > $lineClosingH > $lineRefoldedH", lineClosingH < lineOpenedH && lineClosingH > lineRefoldedH)
         assertTrue("thought folds smoothly: $thoughtOpenedH > $thoughtClosingH > $thoughtRefoldedH", thoughtClosingH < thoughtOpenedH && thoughtClosingH > thoughtRefoldedH)
         assertTrue("folded back to bare", bareAtRight("line") && bareAtRight("thought"))
+    }
+
+    private fun thought(key: String) = ThinkingBlock(key, 2, "hm", streaming = false)
+    private fun done(key: String) = tool(key, ToolStatus.Success, "ls")
+    private fun four() = arrayOf(done("a"), thought("b"), done("c"), done("d"))
+    private fun many(command: String) = Array(15) { i ->
+        when (i) { 14 -> tool("s$i", ToolStatus.Pending, command); 0, 5, 11 -> thought("s$i"); else -> done("s$i") }
+    }
+    private fun finished(vararg items: TranscriptItem) =
+        ActivityGroupProjector.project(listOf(UserMessage("u", 1, "go")) + items).last() as ChatRow.ActivityGroup
+
+    /** openspec step-dots-closer: close to the line, in a row that keeps its height for the chips. */
+    @Test fun stepDotsBelongToTheLineAndNothingMovesWhenItEnds() {
+        page {
+            ActivityGroupBlock(group(*four()), emptyMap(), Modifier.testTag("line"))
+            ActivityGroupBlock(finished(*four()), emptyMap(), Modifier.testTag("done"))
+        }
+        val line = rule.onNodeWithTag("line").fetchSemanticsNode().boundsInRoot
+        val dots = rule.onNodeWithTag("step-dots", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals("below the first row, which ends at 30 dp", 7.5f, (dots.top - line.top) / 2.8125f - 30f, 0.5f)
+        assertEquals("as tall as the finished line", rule.onNodeWithTag("done").fetchSemanticsNode().boundsInRoot.height, line.height, 0.5f)
+    }
+
+    @Test fun theCountOfHiddenStepsStandsClearOfTheWords() {
+        for (scale in listOf(0.89f, 1f, 1.3f)) countClear(scale)
+    }
+
+    private val textScale = mutableFloatStateOf(1f)
+    private var shown = false
+    private fun countClear(scale: Float) {
+        textScale.floatValue = scale
+        if (!shown) {
+            shown = true
+            rule.mainClock.autoAdvance = false
+            rule.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(2.8125f, textScale.floatValue)) {
+                    PiTheme(dark = false) {
+                        Box(Modifier.width(360.dp).background(MaterialTheme.colorScheme.background).testTag("page")) {
+                            ActivityGroupBlock(group(*many("cd /Volumes/WorkStore/Code/BubbleKeyboard && ./gradlew test")), emptyMap())
+                        }
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(600)
+        val map = picture("page", "count-$scale")
+        // Between the lowest ink of the words and the highest of the count, in the columns of the count.
+        val count = bounds("+3")
+        val page = map.getPixel(2, 2)
+        val inked = (0 until map.height).filter { y -> (count.left.toInt() until count.right.toInt()).any { map.getPixel(it, y) != page } }
+        val gap = inked.zipWithNext { a, b -> b - a - 1 }.maxOrNull() ?: 0
+        assertTrue("clear by ${gap / 2.8125f} dp at $scale", gap >= 3 * 2.8125f)
+    }
+
+    /** The board step-dots-closer in the owner's theme and text size, for `design_board compare`. */
+    @Test fun boardOfStepDots() {
+        val narrow = mutableFloatStateOf(0f)
+        val canvas = PiThemeStudio.allLightCanvases.first { it.id == "solarized-light" }
+        val type = PiTypographyProfile.build(14, proseFont = PiTypographyProfile.FONT_SYSTEM)
+        val command = "cd /Volumes/WorkStore/Code/BubbleKeyboard && ./gradlew :app:testReleaseUnitTest"
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            val which = narrow.floatValue.toInt()
+            CompositionLocalProvider(LocalDensity provides Density(2.4f, 1f)) {
+                PiTheme(palette = PiThemeStudio.synthesize(canvas, 224.0), typographyProfile = type) {
+                    Box(Modifier.requiredSize(if (which == 2) 360.dp else 444.dp, 701.dp).background(MaterialTheme.colorScheme.background).testTag("page")) {
+                        val up = if (which == 2) 24.dp else 0.dp
+                        Box(Modifier.padding(start = 14.dp, end = 14.dp, top = 195.dp - up)) {
+                            ActivityGroupBlock(finished(thought("x"), done("y"), ToolCall("z", 2, "z", "land", args = buildJsonObject { }, status = ToolStatus.Success)), emptyMap(), Modifier.testTag("earlier"))
+                        }
+                        Box(Modifier.padding(start = 14.dp, end = 14.dp, top = if (which == 2) 367.5.dp else 368.dp)) {
+                            ActivityGroupBlock(if (which == 0) group(*four()) else group(*many(command)), emptyMap(), Modifier.testTag("line"))
+                        }
+                    }
+                }
+            }
+        }
+        for ((i, name) in listOf("closer", "many", "narrow").withIndex()) {
+            narrow.floatValue = i.toFloat()
+            rule.mainClock.advanceTimeBy(600)
+            picture("page", "board-$name")
+            val page = rule.onNodeWithTag("page").fetchSemanticsNode().boundsInRoot
+            val line = rule.onNodeWithTag("line").fetchSemanticsNode().boundsInRoot
+            val dots = rule.onNodeWithTag("step-dots", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val words = bounds(if (i == 0) "Working" else "Running")
+            val end = rule.onAllNodesWithContentDescription("Expand activity", useUnmergedTree = true).fetchSemanticsNodes().maxBy { it.boundsInRoot.top }.boundsInRoot
+            fun box(id: String, l: Float, t: Float, r: Float, b: Float) =
+                """{"id":"$id","x":${(l - page.left) / 2.4f},"y":${(t - page.top) / 2.4f},"w":${(r - l) / 2.4f},"h":${(b - t) / 2.4f}}"""
+            val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "bare")
+            File(dir, "board-$name.json").writeText(
+                """{"width":${if (i == 2) 360 else 444},"height":701,"top":0,"bottom":0,"parts":[""" + listOf(
+                    box("working-indicator", line.left, line.top, end.right + 12 * 2.4f, line.bottom),
+                    box("headline", words.left, words.top, end.left - 4 * 2.4f, words.bottom),
+                    box("step-dots", dots.left, dots.top, dots.right, dots.bottom),
+                ).joinToString() + "]}",
+            )
+        }
     }
 
     @Test fun dotAndCircleShareACentreAtEveryDensity() {
