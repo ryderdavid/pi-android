@@ -1,0 +1,125 @@
+{
+ "title": "One change, unfolded",
+ "release": "studio-154",
+ "commit": "374c09981a8a",
+ "phone": "Galaxy A35, set to the size of an unfolded Fold",
+ "size": [
+  870,
+  657
+ ],
+ "bars": [
+  81.5,
+  48
+ ],
+ "draws": [
+  "ChangeDetailPane",
+  "ChangesPane",
+  "PiTwoPane",
+  "SessionsScreen"
+ ],
+ "code": {
+  "app/src/main/kotlin/app/pi/i18n": {
+   "PiLocale.kt": "5473d48edb"
+  },
+  "app/src/main/kotlin/app/pi/studio": {
+   "StudioMode.kt": "bf9dac2b9b"
+  },
+  "app/src/main/kotlin/app/pi/studio/agent": {
+   "AgentScreen.kt": "f11e965f27"
+  },
+  "app/src/main/kotlin/app/pi/studio/changes": {
+   "Changes.kt": "56de982cd9"
+  },
+  "app/src/main/kotlin/app/pi/ui": {
+   "PiRoot.kt": "5f51264b47"
+  },
+  "app/src/main/kotlin/app/pi/ui/components": {
+   "PiCardGroup.kt": "cd228dbdac",
+   "PiControls.kt": "811df21831",
+   "PiFloatingPage.kt": "a6659f472f",
+   "PiIcon.kt": "90d669d551",
+   "PiIcons.kt": "dd58947ded",
+   "PiLine.kt": "de290240df",
+   "PiMaterial.kt": "52d6baefbd",
+   "PiTabBar.kt": "c6361a7e54",
+   "PiTick.kt": "604977aff1",
+   "PiType.kt": "356668005b"
+  },
+  "app/src/main/kotlin/app/pi/ui/navigation": {
+   "AppTabs.kt": "240ecf6a73"
+  },
+  "app/src/main/kotlin/app/pi/ui/screens": {
+   "ChangeDetailPane.kt": "205769e9ce",
+   "ChangesPane.kt": "788ada137e",
+   "SessionArchiveSource.kt": "6b5c6f8a39",
+   "SessionSlimRow.kt": "72f6e9f13c",
+   "SessionsScreen.kt": "e58b4afaa0"
+  },
+  "app/src/main/kotlin/app/pi/ui/theme": {
+   "ChatTextMargins.kt": "6015c2c57a",
+   "PiChoreography.kt": "b2c1328516",
+   "PiContrast.kt": "856852b27f",
+   "PiMeter.kt": "43540af428",
+   "PiMotion.kt": "43b1b4dc1c",
+   "PiNavigationMotion.kt": "f5d86a14ef",
+   "PiOkhsl.kt": "2f4f6f9c9d",
+   "PiPalette.kt": "8fb1c0c401",
+   "PiSharedTransition.kt": "421aca242f",
+   "PiStateChip.kt": "c00e02c339",
+   "PiSystemBars.kt": "0ac16d8875",
+   "PiSystemTheme.kt": "5d8b9af77e",
+   "PiTheme.kt": "6b5207a274",
+   "PiThemeFiles.kt": "89bf79f3ae",
+   "PiThemeStudio.kt": "427cfa10ac",
+   "PiTypographyProfile.kt": "28492f418d",
+   "PiUiScale.kt": "181dd28e41",
+   "PiWindowClass.kt": "e2b04f0e3f"
+  }
+ },
+ "light": [
+  [
+   ["changes-list", 0, 0, 380, 547],
+   ["stage-stop-installed", 14, 170.5, 26, 26],
+   ["stage-name-installed", 52, 175, 58, 17.5],
+   ["change-one", 52, 212.5, 314, 66.5],
+   ["change-two", 52, 279, 314, 66.5],
+   ["stage-stop-main", 14, 420.5, 26, 26],
+   ["stage-name-main", 52, 425, 56, 17.5],
+   ["builds-tick", 52, 464.5, 48, 48],
+   ["change-m1", 100, 462.5, 266, 52],
+   ["builds-tick", 52, 516.5, 48, 48],
+   ["change-m2", 100, 514.5, 266, 52],
+   ["builds-send", 52, 597.5, 115.5, 40],
+   ["change-detail", 380.5, 0, 489.5, 547],
+   ["changes-search", 814, 85.5, 48, 48],
+   ["pi-tab-bar", 0, 547.5, 870, 109.5],
+   ["tab:agents", 0, 548, 217.5, 61],
+   ["tab:artifacts", 217.5, 548, 217.5, 61],
+   ["tab:feed", 435, 548, 217.5, 61],
+   ["tab:coding", 652.5, 548, 217.5, 61]
+  ]
+ ],
+ "dark": [
+  [
+   ["changes-list", 0, 0, 380, 547],
+   ["stage-stop-installed", 14, 170.5, 26, 26],
+   ["stage-name-installed", 52, 175, 58, 17.5],
+   ["change-one", 52, 212.5, 314, 66.5],
+   ["change-two", 52, 279, 314, 66.5],
+   ["stage-stop-main", 14, 420.5, 26, 26],
+   ["stage-name-main", 52, 425, 56, 17.5],
+   ["builds-tick", 52, 464.5, 48, 48],
+   ["change-m1", 100, 462.5, 266, 52],
+   ["builds-tick", 52, 516.5, 48, 48],
+   ["change-m2", 100, 514.5, 266, 52],
+   ["builds-send", 52, 597.5, 115.5, 40],
+   ["change-detail", 380.5, 0, 489.5, 547],
+   ["changes-search", 814, 85.5, 48, 48],
+   ["pi-tab-bar", 0, 547.5, 870, 109.5],
+   ["tab:agents", 0, 548, 217.5, 61],
+   ["tab:artifacts", 217.5, 548, 217.5, 61],
+   ["tab:feed", 435, 548, 217.5, 61],
+   ["tab:coding", 652.5, 548, 217.5, 61]
+  ]
+ ]
+}

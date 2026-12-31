@@ -1,0 +1,9 @@
+{
+ "BoardViewer": "Only fetches the board. What it shows is BoardViewerDialog, in chat/drawings.",
+ "LiveBenchSheet": "The cards of a running chat, gathered. It needs a chat with a live engine; each card has a golden of its own under cards.",
+ "PiMapScreen": "The map comes from the network and is never the same twice. Its card, with a still picture of the map, is cards/agent-places.",
+ "TerminalScreen": "A terminal shows what the system in the container writes, which needs the 120 MB of the runtime.",
+ "TerminalPane": "The part of TerminalScreen that shows the letters.",
+ "ExtensionWidgetSurfaceSheet": "It cannot be opened in a debug build, because of a fault in how those are compiled (pia-vtxa).",
+ "SettingsGroupScreen": "The plain list for a group without a page of its own. Every group has one now, so nothing leads here."
+}

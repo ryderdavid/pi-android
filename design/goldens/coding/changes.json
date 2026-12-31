@@ -1,0 +1,205 @@
+{
+ "title": "Changes",
+ "release": "studio-154",
+ "commit": "374c09981a8a",
+ "phone": "Galaxy A35",
+ "size": [
+  384,
+  832
+ ],
+ "bars": [
+  35.91111,
+  48
+ ],
+ "draws": [
+  "ChangesPane",
+  "PiTwoPane",
+  "SessionsScreen"
+ ],
+ "code": {
+  "app/src/main/kotlin/app/pi/studio": {
+   "StudioMode.kt": "bf9dac2b9b"
+  },
+  "app/src/main/kotlin/app/pi/studio/agent": {
+   "AgentScreen.kt": "f11e965f27"
+  },
+  "app/src/main/kotlin/app/pi/studio/bench": {
+   "LiveBenchCards.kt": "b1a32ad526"
+  },
+  "app/src/main/kotlin/app/pi/studio/changes": {
+   "Changes.kt": "56de982cd9"
+  },
+  "app/src/main/kotlin/app/pi/ui": {
+   "PiRoot.kt": "5f51264b47"
+  },
+  "app/src/main/kotlin/app/pi/ui/components": {
+   "PiChip.kt": "a26aa69835",
+   "PiControls.kt": "811df21831",
+   "PiFloatingPage.kt": "a6659f472f",
+   "PiIcon.kt": "90d669d551",
+   "PiIcons.kt": "dd58947ded",
+   "PiLine.kt": "de290240df",
+   "PiMaterial.kt": "52d6baefbd",
+   "PiTabBar.kt": "c6361a7e54",
+   "PiTick.kt": "604977aff1",
+   "PiType.kt": "356668005b"
+  },
+  "app/src/main/kotlin/app/pi/ui/navigation": {
+   "AppTabs.kt": "240ecf6a73"
+  },
+  "app/src/main/kotlin/app/pi/ui/screens": {
+   "ChangesPane.kt": "788ada137e",
+   "SessionArchiveSource.kt": "6b5c6f8a39",
+   "SessionSlimRow.kt": "72f6e9f13c",
+   "SessionsScreen.kt": "e58b4afaa0"
+  },
+  "app/src/main/kotlin/app/pi/ui/theme": {
+   "ChatTextMargins.kt": "6015c2c57a",
+   "PiChoreography.kt": "b2c1328516",
+   "PiContrast.kt": "856852b27f",
+   "PiMeter.kt": "43540af428",
+   "PiMotion.kt": "43b1b4dc1c",
+   "PiNavigationMotion.kt": "f5d86a14ef",
+   "PiOkhsl.kt": "2f4f6f9c9d",
+   "PiPalette.kt": "8fb1c0c401",
+   "PiSharedTransition.kt": "421aca242f",
+   "PiStateChip.kt": "c00e02c339",
+   "PiSystemBars.kt": "0ac16d8875",
+   "PiSystemTheme.kt": "5d8b9af77e",
+   "PiTheme.kt": "6b5207a274",
+   "PiThemeFiles.kt": "89bf79f3ae",
+   "PiThemeStudio.kt": "427cfa10ac",
+   "PiTypographyProfile.kt": "28492f418d",
+   "PiUiScale.kt": "181dd28e41",
+   "PiWindowClass.kt": "e2b04f0e3f"
+  }
+ },
+ "light": [
+  [
+   ["changes-list", 0, 0, 384, 722.1],
+   ["changes-closed-today", 13.9, 162.1, 356.3, 48],
+   ["stage-stop-installed", 13.9, 221.2, 26, 26],
+   ["stage-name-installed", 51.9, 225.4, 58, 17.4],
+   ["change-one", 51.9, 263.1, 318.2, 67.2],
+   ["change-two", 51.9, 330.3, 318.2, 67.2],
+   ["stage-stop-main", 13.9, 472.5, 26, 26],
+   ["stage-name-main", 51.9, 476.8, 55.1, 17.4],
+   ["builds-tick", 51.9, 516.6, 48, 48],
+   ["change-m1", 99.9, 514.5, 270.2, 51.9],
+   ["builds-tick", 51.9, 568.5, 48, 48],
+   ["change-m2", 99.9, 566.4, 270.2, 51.9],
+   ["builds-send", 51.9, 650, 114.8, 40.2],
+   ["stage-stop-work", 13.9, 717.2, 26, 26],
+   ["stage-name-work", 51.9, 721.4, 48.7, 17.4],
+   ["change-w1", 51.9, 759.1, 318.2, 73.2],
+   ["change-w2", 51.9, 832.4, 318.2, 73.2],
+   ["changes-search", 327.8, 40.2, 48, 48],
+   ["changes-open", 13.9, 100.3, 49.8, 32],
+   ["changes-needs", 71.8, 100.3, 90, 32],
+   ["changes-closed", 170, 100.3, 58.7, 32],
+   ["changes-project", 236.8, 100.3, 119.1, 32],
+   ["pi-tab-bar", 0, 722.5, 384, 109.5],
+   ["tab:agents", 0, 722.8, 96, 61.2],
+   ["tab:artifacts", 96, 722.8, 96, 61.2],
+   ["tab:feed", 192, 722.8, 96, 61.2],
+   ["tab:coding", 288, 722.8, 96, 61.2]
+  ],
+  [
+   ["changes-list", 0, 0, 384, 722.1],
+   ["stage-stop-installed", 13.9, -188.1, 26, 26],
+   ["stage-name-installed", 51.9, -183.8, 58, 17.4],
+   ["change-one", 51.9, -146.1, 318.2, 67.2],
+   ["change-two", 51.9, -78.9, 318.2, 67.2],
+   ["stage-stop-main", 13.9, 63.3, 26, 26],
+   ["stage-name-main", 51.9, 67.6, 55.1, 17.4],
+   ["builds-tick", 51.9, 107.4, 48, 48],
+   ["change-m1", 99.9, 105.2, 270.2, 51.9],
+   ["builds-tick", 51.9, 159.3, 48, 48],
+   ["change-m2", 99.9, 157.2, 270.2, 51.9],
+   ["builds-send", 51.9, 240.7, 114.8, 40.2],
+   ["stage-stop-work", 13.9, 307.9, 26, 26],
+   ["stage-name-work", 51.9, 312.2, 48.7, 17.4],
+   ["change-w1", 51.9, 349.9, 318.2, 73.2],
+   ["change-w2", 51.9, 423.1, 318.2, 73.2],
+   ["stage-stop-planned", 13.9, 523.4, 26, 26],
+   ["stage-name-planned", 51.9, 527.6, 54.8, 17.4],
+   ["change-p1", 51.9, 565.3, 318.2, 51.9],
+   ["stage-stop-quiet", 13.9, 644.3, 26, 26],
+   ["stage-name-quiet", 51.9, 648.5, 133, 17.4],
+   ["changes-search", 327.8, 40.2, 48, 48],
+   ["changes-open", 13.9, 100.3, 49.8, 32],
+   ["changes-needs", 71.8, 100.3, 90, 32],
+   ["changes-closed", 170, 100.3, 58.7, 32],
+   ["changes-project", 236.8, 100.3, 119.1, 32],
+   ["pi-tab-bar", 0, 722.5, 384, 109.5],
+   ["tab:agents", 0, 722.8, 96, 61.2],
+   ["tab:artifacts", 96, 722.8, 96, 61.2],
+   ["tab:feed", 192, 722.8, 96, 61.2],
+   ["tab:coding", 288, 722.8, 96, 61.2]
+  ]
+ ],
+ "dark": [
+  [
+   ["changes-list", 0, 0, 384, 722.1],
+   ["changes-closed-today", 13.9, 162.1, 356.3, 48],
+   ["stage-stop-installed", 13.9, 221.2, 26, 26],
+   ["stage-name-installed", 51.9, 225.4, 58, 17.4],
+   ["change-one", 51.9, 263.1, 318.2, 67.2],
+   ["change-two", 51.9, 330.3, 318.2, 67.2],
+   ["stage-stop-main", 13.9, 472.5, 26, 26],
+   ["stage-name-main", 51.9, 476.8, 55.1, 17.4],
+   ["builds-tick", 51.9, 516.6, 48, 48],
+   ["change-m1", 99.9, 514.5, 270.2, 51.9],
+   ["builds-tick", 51.9, 568.5, 48, 48],
+   ["change-m2", 99.9, 566.4, 270.2, 51.9],
+   ["builds-send", 51.9, 650, 114.8, 40.2],
+   ["stage-stop-work", 13.9, 717.2, 26, 26],
+   ["stage-name-work", 51.9, 721.4, 48.7, 17.4],
+   ["change-w1", 51.9, 759.1, 318.2, 73.2],
+   ["change-w2", 51.9, 832.4, 318.2, 73.2],
+   ["changes-search", 327.8, 40.2, 48, 48],
+   ["changes-open", 13.9, 100.3, 49.8, 32],
+   ["changes-needs", 71.8, 100.3, 90, 32],
+   ["changes-closed", 170, 100.3, 58.7, 32],
+   ["changes-project", 236.8, 100.3, 119.1, 32],
+   ["pi-tab-bar", 0, 722.5, 384, 109.5],
+   ["tab:agents", 0, 722.8, 96, 61.2],
+   ["tab:artifacts", 96, 722.8, 96, 61.2],
+   ["tab:feed", 192, 722.8, 96, 61.2],
+   ["tab:coding", 288, 722.8, 96, 61.2]
+  ],
+  [
+   ["changes-list", 0, 0, 384, 722.1],
+   ["stage-stop-installed", 13.9, -188.1, 26, 26],
+   ["stage-name-installed", 51.9, -183.8, 58, 17.4],
+   ["change-one", 51.9, -146.1, 318.2, 67.2],
+   ["change-two", 51.9, -78.9, 318.2, 67.2],
+   ["stage-stop-main", 13.9, 63.3, 26, 26],
+   ["stage-name-main", 51.9, 67.6, 55.1, 17.4],
+   ["builds-tick", 51.9, 107.4, 48, 48],
+   ["change-m1", 99.9, 105.2, 270.2, 51.9],
+   ["builds-tick", 51.9, 159.3, 48, 48],
+   ["change-m2", 99.9, 157.2, 270.2, 51.9],
+   ["builds-send", 51.9, 240.7, 114.8, 40.2],
+   ["stage-stop-work", 13.9, 307.9, 26, 26],
+   ["stage-name-work", 51.9, 312.2, 48.7, 17.4],
+   ["change-w1", 51.9, 349.9, 318.2, 73.2],
+   ["change-w2", 51.9, 423.1, 318.2, 73.2],
+   ["stage-stop-planned", 13.9, 523.4, 26, 26],
+   ["stage-name-planned", 51.9, 527.6, 54.8, 17.4],
+   ["change-p1", 51.9, 565.3, 318.2, 51.9],
+   ["stage-stop-quiet", 13.9, 644.3, 26, 26],
+   ["stage-name-quiet", 51.9, 648.5, 133, 17.4],
+   ["changes-search", 327.8, 40.2, 48, 48],
+   ["changes-open", 13.9, 100.3, 49.8, 32],
+   ["changes-needs", 71.8, 100.3, 90, 32],
+   ["changes-closed", 170, 100.3, 58.7, 32],
+   ["changes-project", 236.8, 100.3, 119.1, 32],
+   ["pi-tab-bar", 0, 722.5, 384, 109.5],
+   ["tab:agents", 0, 722.8, 96, 61.2],
+   ["tab:artifacts", 96, 722.8, 96, 61.2],
+   ["tab:feed", 192, 722.8, 96, 61.2],
+   ["tab:coding", 288, 722.8, 96, 61.2]
+  ]
+ ]
+}

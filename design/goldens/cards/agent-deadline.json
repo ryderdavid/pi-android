@@ -1,0 +1,63 @@
+{
+ "title": "Card: agent deadline",
+ "release": "studio-154",
+ "commit": "374c09981a8a",
+ "phone": "Galaxy A35",
+ "size": [
+  384,
+  832
+ ],
+ "bars": [
+  35.91111,
+  48
+ ],
+ "draws": [],
+ "code": {
+  "app/src/main/kotlin/app/pi/ui/a2ui": {
+   "A2uiChrome.kt": "53b4a4c27b",
+   "A2uiEveryday.kt": "c2ff712107",
+   "A2uiSurfaceHost.kt": "209e4ca574"
+  },
+  "app/src/main/kotlin/app/pi/ui/components": {
+   "PiControls.kt": "811df21831",
+   "PiMaterial.kt": "52d6baefbd",
+   "PiSheetChrome.kt": "1e71448bb6",
+   "PiType.kt": "356668005b"
+  },
+  "app/src/main/kotlin/app/pi/ui/genui": {
+   "GenBlockChrome.kt": "8e18ce31f3"
+  },
+  "app/src/main/kotlin/app/pi/ui/theme": {
+   "ChatTextMargins.kt": "6015c2c57a",
+   "PiChoreography.kt": "b2c1328516",
+   "PiContrast.kt": "856852b27f",
+   "PiMeter.kt": "43540af428",
+   "PiMotion.kt": "43b1b4dc1c",
+   "PiNavigationMotion.kt": "f5d86a14ef",
+   "PiOkhsl.kt": "2f4f6f9c9d",
+   "PiPalette.kt": "8fb1c0c401",
+   "PiSharedTransition.kt": "421aca242f",
+   "PiStateChip.kt": "c00e02c339",
+   "PiSystemBars.kt": "0ac16d8875",
+   "PiSystemTheme.kt": "5d8b9af77e",
+   "PiTheme.kt": "6b5207a274",
+   "PiThemeFiles.kt": "89bf79f3ae",
+   "PiThemeStudio.kt": "427cfa10ac",
+   "PiTypographyProfile.kt": "28492f418d",
+   "PiUiScale.kt": "181dd28e41",
+   "PiWindowClass.kt": "e2b04f0e3f"
+  }
+ },
+ "light": [
+  [
+   ["deadline-prepare", 28.1, 278.8, 159.6, 40.2],
+   ["deadline-lapse", 195.9, 278.8, 160, 40.2]
+  ]
+ ],
+ "dark": [
+  [
+   ["deadline-prepare", 28.1, 278.8, 159.6, 40.2],
+   ["deadline-lapse", 195.9, 278.8, 160, 40.2]
+  ]
+ ]
+}

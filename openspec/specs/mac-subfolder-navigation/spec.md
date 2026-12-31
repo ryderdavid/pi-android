@@ -22,3 +22,10 @@ The service SHALL keep nested selections distinct and confined to the current Co
 #### Scenario: Stale or unsafe folder
 - **WHEN** the Code root changes, a component escapes, or a create collides
 - **THEN** the operation fails without overwriting a folder or retargeting the chat
+
+### Requirement: An even path
+The path above the list SHALL have the same space on both sides of every arrow, and every folder in it SHALL be at least 48 dp high to tap.
+
+#### Scenario: A short name
+- **WHEN** the path goes through "app"
+- **THEN** the space beside "app" is the same as beside a long name

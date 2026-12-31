@@ -98,6 +98,20 @@ A menu SHALL stay inside the screen and SHALL NOT cover the control it belongs t
 - **WHEN** the owner taps the project in the start bar
 - **THEN** the menu stands above the whole bar
 
+### Requirement: Fades and rings come from shared parts
+Screen files SHALL NOT place their own fades or draw rings around parts, whatever was recorded before, unless the reason is written where it is done.
+
+#### Scenario: A recorded fade is made larger
+- **WHEN** a screen file places a scrim itself without a written reason
+- **THEN** the guard fails, also if the file had one before
+
+### Requirement: Which cards are split
+A group of settings SHALL be split into cards 2 dp apart. A list of sessions, builds or changes SHALL be one card with thin lines.
+
+#### Scenario: A new settings page
+- **WHEN** a page gets a group of settings
+- **THEN** it uses `PiCardGroup`
+
 ### Requirement: Content passes behind floating parts
 On a page with controls that stay while its content scrolls, the content SHALL pass behind them and fade out, at the top and at the bottom, in the same way as in the chats. It MUST NOT end at a visible edge, and at rest its first and last lines SHALL be clear.
 

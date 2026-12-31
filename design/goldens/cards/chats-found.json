@@ -1,0 +1,91 @@
+{
+ "title": "Card: chats it has found",
+ "release": "studio-154",
+ "commit": "374c09981a8a",
+ "phone": "Galaxy A35",
+ "size": [
+  384,
+  832
+ ],
+ "bars": [
+  35.91111,
+  48
+ ],
+ "draws": [],
+ "code": {
+  "app/src/main/kotlin/app/pi/ui/a2ui": {
+   "A2uiChats.kt": "6ffef3db64"
+  },
+  "app/src/main/kotlin/app/pi/ui/components": {
+   "PiIcon.kt": "90d669d551",
+   "PiIcons.kt": "dd58947ded",
+   "PiType.kt": "356668005b"
+  },
+  "app/src/main/kotlin/app/pi/ui/screens": {
+   "SessionSlimRow.kt": "72f6e9f13c",
+   "SessionsAttentionUi.kt": "a9eb2ebcfd"
+  },
+  "app/src/main/kotlin/app/pi/ui/theme": {
+   "ChatTextMargins.kt": "6015c2c57a",
+   "PiChoreography.kt": "b2c1328516",
+   "PiContrast.kt": "856852b27f",
+   "PiMeter.kt": "43540af428",
+   "PiMotion.kt": "43b1b4dc1c",
+   "PiNavigationMotion.kt": "f5d86a14ef",
+   "PiOkhsl.kt": "2f4f6f9c9d",
+   "PiPalette.kt": "8fb1c0c401",
+   "PiSharedTransition.kt": "421aca242f",
+   "PiStateChip.kt": "c00e02c339",
+   "PiSystemBars.kt": "0ac16d8875",
+   "PiSystemTheme.kt": "5d8b9af77e",
+   "PiTheme.kt": "6b5207a274",
+   "PiThemeFiles.kt": "89bf79f3ae",
+   "PiThemeStudio.kt": "427cfa10ac",
+   "PiTypographyProfile.kt": "28492f418d",
+   "PiUiScale.kt": "181dd28e41",
+   "PiWindowClass.kt": "e2b04f0e3f"
+  }
+ },
+ "light": [
+  [
+   ["chats-card", 16, 51.9, 352, 188.8],
+   ["slim-row", 16, 51.9, 352, 72.9],
+   ["slim-row-title", 28.1, 60.1, 186.3, 16.7],
+   ["slim-row-age", 313.2, 60.8, 14.9, 15.3],
+   ["slim-row-project", 28.1, 80.7, 65.8, 16.7],
+   ["slim-row-count", 328.2, 81.4, 0, 15.6],
+   ["slim-row-note", 28.1, 101.3, 296.5, 15.3],
+   ["slim-row-open", 332.1, 72.5, 32, 32],
+   ["slim-row", 16, 124.8, 352, 72.9],
+   ["slim-row-title", 28.1, 133, 195.6, 16.7],
+   ["slim-row-age", 313.2, 133.7, 14.9, 15.3],
+   ["slim-row-project", 28.1, 153.6, 80.7, 16.7],
+   ["slim-row-attention", 113.8, 153.6, 70.4, 16.7],
+   ["slim-row-count", 328.2, 154.3, 0, 15.6],
+   ["slim-row-note", 28.1, 174.2, 200.5, 15.3],
+   ["slim-row-open", 332.1, 145.4, 32, 32],
+   ["chats-gone", 16, 197.7, 352, 43]
+  ]
+ ],
+ "dark": [
+  [
+   ["chats-card", 16, 51.9, 352, 188.8],
+   ["slim-row", 16, 51.9, 352, 72.9],
+   ["slim-row-title", 28.1, 60.1, 186.3, 16.7],
+   ["slim-row-age", 313.2, 60.8, 14.9, 15.3],
+   ["slim-row-project", 28.1, 80.7, 65.8, 16.7],
+   ["slim-row-count", 328.2, 81.4, 0, 15.6],
+   ["slim-row-note", 28.1, 101.3, 296.5, 15.3],
+   ["slim-row-open", 332.1, 72.5, 32, 32],
+   ["slim-row", 16, 124.8, 352, 72.9],
+   ["slim-row-title", 28.1, 133, 195.6, 16.7],
+   ["slim-row-age", 313.2, 133.7, 14.9, 15.3],
+   ["slim-row-project", 28.1, 153.6, 80.7, 16.7],
+   ["slim-row-attention", 113.8, 153.6, 70.4, 16.7],
+   ["slim-row-count", 328.2, 154.3, 0, 15.6],
+   ["slim-row-note", 28.1, 174.2, 200.5, 15.3],
+   ["slim-row-open", 332.1, 145.4, 32, 32],
+   ["chats-gone", 16, 197.7, 352, 43]
+  ]
+ ]
+}

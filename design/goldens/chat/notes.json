@@ -1,0 +1,144 @@
+{
+ "title": "Notes, errors and marks in a chat",
+ "release": "studio-154",
+ "commit": "374c09981a8a",
+ "phone": "Galaxy A35",
+ "size": [
+  384,
+  832
+ ],
+ "bars": [
+  35.91111,
+  48
+ ],
+ "draws": [
+  "ChatScreen",
+  "GoalSheet",
+  "JobsSheet"
+ ],
+ "code": {
+  "app/src/main/kotlin/app/pi/bridge": {
+   "PiGuestImageTransformer.kt": "8377f7b19b"
+  },
+  "app/src/main/kotlin/app/pi/studio": {
+   "StudioMode.kt": "bf9dac2b9b"
+  },
+  "app/src/main/kotlin/app/pi/studio/agent": {
+   "AssistantTalk.kt": "f91df2ac23",
+   "StudioPlaces.kt": "12f4b1d71f"
+  },
+  "app/src/main/kotlin/app/pi/studio/bench": {
+   "LiveBenchViews.kt": "5690ffa577"
+  },
+  "app/src/main/kotlin/app/pi/studio/chat": {
+   "HandoffLinks.kt": "ffd956e0da",
+   "StudioChatHost.kt": "359afcf7f3",
+   "StudioMove.kt": "78fc2432a2"
+  },
+  "app/src/main/kotlin/app/pi/studio/goal": {
+   "GoalViews.kt": "199a7b7c61"
+  },
+  "app/src/main/kotlin/app/pi/studio/jobs": {
+   "JobsViews.kt": "416fa8dfb1"
+  },
+  "app/src/main/kotlin/app/pi/ui/blocks": {
+   "BlockChrome.kt": "f9fcef8495",
+   "BlockRenderer.kt": "a7aa4a4eff",
+   "CompactionBlock.kt": "a6d25d9789",
+   "ErrorBlock.kt": "6cc8e241ad",
+   "NoticeBlock.kt": "1632f41944",
+   "ShellBlock.kt": "f031261d1a",
+   "SkillInvocationBlock.kt": "97b0a87d95",
+   "ToolBlockChrome.kt": "2e8e7643d8",
+   "ToolRail.kt": "dbc8b24a99",
+   "UserMessageBlock.kt": "b292f97463"
+  },
+  "app/src/main/kotlin/app/pi/ui/chat": {
+   "MessageActions.kt": "68fd6c8a06"
+  },
+  "app/src/main/kotlin/app/pi/ui/components": {
+   "PiClipboard.kt": "b00850b83f",
+   "PiCommon.kt": "ed7b5cca04",
+   "PiComposerParts.kt": "831e6d69f8",
+   "PiControls.kt": "811df21831",
+   "PiIcon.kt": "90d669d551",
+   "PiIcons.kt": "dd58947ded",
+   "PiMaterial.kt": "52d6baefbd",
+   "PiNewSessionOrb.kt": "d90a99906d",
+   "PiProviderIcons.kt": "d223e2e3f4",
+   "PiQuoteDraft.kt": "6e45a91925",
+   "PiTabBar.kt": "c6361a7e54",
+   "PiType.kt": "356668005b"
+  },
+  "app/src/main/kotlin/app/pi/ui/extension": {
+   "ExtensionChrome.kt": "c8507fa06b",
+   "ExtensionPanels.kt": "dd91ad0012"
+  },
+  "app/src/main/kotlin/app/pi/ui/navigation": {
+   "AppTabs.kt": "240ecf6a73"
+  },
+  "app/src/main/kotlin/app/pi/ui/render": {
+   "PiMarkdown.kt": "5136dfcecb",
+   "PiMarkdownComponents.kt": "653ce07735",
+   "PiMarkdownInline.kt": "a0fcbd44c5",
+   "TranscriptRowHeight.kt": "4a86ebbf2c"
+  },
+  "app/src/main/kotlin/app/pi/ui/screens": {
+   "ChatComposer.kt": "896f5dab94",
+   "ChatDockCards.kt": "ca5b4d861b",
+   "ChatScreen.kt": "ddeee90e5d",
+   "ChatSheetHost.kt": "9f2d9a6d20",
+   "ChatTopBar.kt": "e6b940bdf9",
+   "SessionDrawerMotion.kt": "3926b95eab",
+   "SessionsAttentionUi.kt": "a9eb2ebcfd"
+  },
+  "app/src/main/kotlin/app/pi/ui/theme": {
+   "ChatTextMargins.kt": "6015c2c57a",
+   "PiChoreography.kt": "b2c1328516",
+   "PiContrast.kt": "856852b27f",
+   "PiMeter.kt": "43540af428",
+   "PiMotion.kt": "43b1b4dc1c",
+   "PiNavigationMotion.kt": "f5d86a14ef",
+   "PiOkhsl.kt": "2f4f6f9c9d",
+   "PiPalette.kt": "8fb1c0c401",
+   "PiSharedTransition.kt": "421aca242f",
+   "PiStateChip.kt": "c00e02c339",
+   "PiSystemBars.kt": "0ac16d8875",
+   "PiSystemTheme.kt": "5d8b9af77e",
+   "PiTheme.kt": "6b5207a274",
+   "PiThemeFiles.kt": "89bf79f3ae",
+   "PiThemeStudio.kt": "427cfa10ac",
+   "PiTypographyProfile.kt": "28492f418d",
+   "PiUiScale.kt": "181dd28e41",
+   "PiWindowClass.kt": "e2b04f0e3f"
+  }
+ },
+ "light": [
+  [
+   ["chat-title", 12.1, 42, 175.3, 42.7],
+   ["composer-expanded", 12.1, 572.1, 359.8, 141.9],
+   ["composer-model", 24.2, 582, 107.4, 28.1],
+   ["composer-input", 28.1, 614.4, 331.7, 46.2],
+   ["composer-commands", 20.3, 669.2, 91, 32],
+   ["pi-tab-bar", 0, 722.5, 384, 109.5],
+   ["tab:agents", 0, 722.8, 96, 61.2],
+   ["tab:artifacts", 96, 722.8, 96, 61.2],
+   ["tab:feed", 192, 722.8, 96, 61.2],
+   ["tab:coding", 288, 722.8, 96, 61.2]
+  ]
+ ],
+ "dark": [
+  [
+   ["chat-title", 12.1, 42, 175.3, 42.7],
+   ["composer-expanded", 12.1, 572.1, 359.8, 141.9],
+   ["composer-model", 24.2, 582, 107.4, 28.1],
+   ["composer-input", 28.1, 614.4, 331.7, 46.2],
+   ["composer-commands", 20.3, 669.2, 91, 32],
+   ["pi-tab-bar", 0, 722.5, 384, 109.5],
+   ["tab:agents", 0, 722.8, 96, 61.2],
+   ["tab:artifacts", 96, 722.8, 96, 61.2],
+   ["tab:feed", 192, 722.8, 96, 61.2],
+   ["tab:coding", 288, 722.8, 96, 61.2]
+  ]
+ ]
+}

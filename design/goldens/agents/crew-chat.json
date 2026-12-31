@@ -1,0 +1,160 @@
+{
+ "title": "What the assistant and Tilly say to each other",
+ "release": "studio-154",
+ "commit": "374c09981a8a",
+ "phone": "Galaxy A35",
+ "size": [
+  384,
+  832
+ ],
+ "bars": [
+  35.91111,
+  48
+ ],
+ "draws": [
+  "AgentScreen",
+  "CrewScreen",
+  "FillsTheScreen"
+ ],
+ "code": {
+  "app/src/main/kotlin/app/pi/bridge": {
+   "PiGuestImageTransformer.kt": "8377f7b19b"
+  },
+  "app/src/main/kotlin/app/pi/studio/agent": {
+   "AgentAttachments.kt": "f155ad93b4",
+   "AgentCards.kt": "6749344238",
+   "AgentCharacter.kt": "80d7cc4f51",
+   "AgentMessages.kt": "38b1850dcd",
+   "AgentScreen.kt": "f11e965f27",
+   "CrewParts.kt": "2b01b8a9d7",
+   "CrewScreen.kt": "22fd2ba1dd"
+  },
+  "app/src/main/kotlin/app/pi/studio/voice": {
+   "VoiceParts.kt": "6796f3d313"
+  },
+  "app/src/main/kotlin/app/pi/ui/a2ui": {
+   "ElementDrawing.kt": "9256250d8c"
+  },
+  "app/src/main/kotlin/app/pi/ui/chat": {
+   "MessageActions.kt": "68fd6c8a06"
+  },
+  "app/src/main/kotlin/app/pi/ui/components": {
+   "PiComposerParts.kt": "831e6d69f8",
+   "PiControls.kt": "811df21831",
+   "PiIcon.kt": "90d669d551",
+   "PiIcons.kt": "dd58947ded",
+   "PiMaterial.kt": "52d6baefbd",
+   "PiType.kt": "356668005b"
+  },
+  "app/src/main/kotlin/app/pi/ui/navigation": {
+   "AppTabs.kt": "240ecf6a73"
+  },
+  "app/src/main/kotlin/app/pi/ui/render": {
+   "PiFlowingText.kt": "9b3b398969",
+   "PiFoldedText.kt": "c960f0842c",
+   "PiMarkdown.kt": "5136dfcecb",
+   "PiMarkdownComponents.kt": "653ce07735",
+   "PiMarkdownInline.kt": "a0fcbd44c5"
+  },
+  "app/src/main/kotlin/app/pi/ui/theme": {
+   "ChatTextMargins.kt": "6015c2c57a",
+   "PiChoreography.kt": "b2c1328516",
+   "PiContrast.kt": "856852b27f",
+   "PiMeter.kt": "43540af428",
+   "PiMotion.kt": "43b1b4dc1c",
+   "PiNavigationMotion.kt": "f5d86a14ef",
+   "PiOkhsl.kt": "2f4f6f9c9d",
+   "PiPalette.kt": "8fb1c0c401",
+   "PiSharedTransition.kt": "421aca242f",
+   "PiStateChip.kt": "c00e02c339",
+   "PiSystemBars.kt": "0ac16d8875",
+   "PiSystemTheme.kt": "5d8b9af77e",
+   "PiTheme.kt": "6b5207a274",
+   "PiThemeFiles.kt": "89bf79f3ae",
+   "PiThemeStudio.kt": "427cfa10ac",
+   "PiTypographyProfile.kt": "28492f418d",
+   "PiUiScale.kt": "181dd28e41",
+   "PiWindowClass.kt": "e2b04f0e3f"
+  }
+ },
+ "light": [
+  [
+   ["agent-screen", 0, 0, 384, 832],
+   ["agent-feed", 0, 0, 384, 832],
+   ["agent-message:m4", 13.9, 488.5, 356.3, 220.8],
+   ["crew-row:cr-tilly", 39.8, 557.5, 208.4, 48],
+   ["agent-character", 39.5, 557.9, 40.9, 40.9],
+   ["agent-disc", 44.4, 560.4, 31.3, 31.3],
+   ["agent-neutral", 51.6, 557.9, 17.1, 17.1],
+   ["crew-state", 88.2, 582.8, 24.2, 15.3],
+   ["crew-row:cr-pavo", 39.8, 609.4, 219.7, 48],
+   ["agent-character", 39.5, 609.8, 40.9, 40.9],
+   ["agent-disc", 44.4, 612.3, 31.3, 31.3],
+   ["agent-neutral", 51.6, 609.8, 17.1, 17.1],
+   ["crew-state", 88.2, 634.7, 161.4, 15.3],
+   ["crew-row:cr-silverbrook", 39.8, 661.3, 255.3, 48],
+   ["agent-character", 39.5, 661.7, 40.9, 40.9],
+   ["agent-disc", 44.4, 664.2, 31.3, 31.3],
+   ["agent-neutral", 51.6, 661.7, 17.1, 17.1],
+   ["crew-state", 88.2, 686.6, 197, 15.3],
+   ["agent-message:m3", 13.9, 387.2, 356.3, 91.4],
+   ["agent-message:m2", 13.9, -2.8, 356.3, 346.7],
+   ["agent-message:m1", 13.9, -3.6, 356.3, 38.8],
+   ["agent-box", 12.1, 721.4, 359.8, 54.4],
+   ["agent-input", 28.1, 728.5, 287.3, 40.2],
+   ["agent-send", 324.3, 729.2, 40.2, 40.2],
+   ["crew-screen", 0, 0, 384, 832],
+   ["agent-feed", 0, 0, 384, 832],
+   ["agent-message:c2", 13.9, 591.6, 356.3, 117.7],
+   ["agent-message:c1", 13.9, 490.3, 356.3, 91.4],
+   ["crew-input", 28.1, 728.5, 287.3, 40.2],
+   ["crew-send", 324.3, 729.2, 40.2, 40.2],
+   ["agent-round-button", 13.9, 38, 48, 48],
+   ["agent-character", 158.9, 38, 66.1, 66.1],
+   ["agent-disc", 167.1, 42, 50.1, 50.1],
+   ["agent-neutral", 178.1, 38, 27.7, 27.7],
+   ["agent-plate", 138.7, 104.5, 106.7, 32.7],
+   ["agent-plate-about", 138.7, 122, 106.7, 15.3]
+  ]
+ ],
+ "dark": [
+  [
+   ["agent-screen", 0, 0, 384, 832],
+   ["agent-feed", 0, 0, 384, 832],
+   ["agent-message:m4", 13.9, 488.5, 356.3, 220.8],
+   ["crew-row:cr-tilly", 39.8, 557.5, 208.4, 48],
+   ["agent-character", 39.5, 557.9, 40.9, 40.9],
+   ["agent-disc", 44.4, 560.4, 31.3, 31.3],
+   ["agent-neutral", 51.6, 557.9, 17.1, 17.1],
+   ["crew-state", 88.2, 582.8, 24.2, 15.3],
+   ["crew-row:cr-pavo", 39.8, 609.4, 219.7, 48],
+   ["agent-character", 39.5, 609.8, 40.9, 40.9],
+   ["agent-disc", 44.4, 612.3, 31.3, 31.3],
+   ["agent-neutral", 51.6, 609.8, 17.1, 17.1],
+   ["crew-state", 88.2, 634.7, 161.4, 15.3],
+   ["crew-row:cr-silverbrook", 39.8, 661.3, 255.3, 48],
+   ["agent-character", 39.5, 661.7, 40.9, 40.9],
+   ["agent-disc", 44.4, 664.2, 31.3, 31.3],
+   ["agent-neutral", 51.6, 661.7, 17.1, 17.1],
+   ["crew-state", 88.2, 686.6, 197, 15.3],
+   ["agent-message:m3", 13.9, 387.2, 356.3, 91.4],
+   ["agent-message:m2", 13.9, -2.8, 356.3, 346.7],
+   ["agent-message:m1", 13.9, -3.6, 356.3, 38.8],
+   ["agent-box", 12.1, 721.4, 359.8, 54.4],
+   ["agent-input", 28.1, 728.5, 287.3, 40.2],
+   ["agent-send", 324.3, 729.2, 40.2, 40.2],
+   ["crew-screen", 0, 0, 384, 832],
+   ["agent-feed", 0, 0, 384, 832],
+   ["agent-message:c2", 13.9, 591.6, 356.3, 117.7],
+   ["agent-message:c1", 13.9, 490.3, 356.3, 91.4],
+   ["crew-input", 28.1, 728.5, 287.3, 40.2],
+   ["crew-send", 324.3, 729.2, 40.2, 40.2],
+   ["agent-round-button", 13.9, 38, 48, 48],
+   ["agent-character", 158.9, 38, 66.1, 66.1],
+   ["agent-disc", 167.1, 42, 50.1, 50.1],
+   ["agent-neutral", 178.1, 38, 27.7, 27.7],
+   ["agent-plate", 138.7, 104.5, 106.7, 32.7],
+   ["agent-plate-about", 138.7, 122, 106.7, 15.3]
+  ]
+ ]
+}

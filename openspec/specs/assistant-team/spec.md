@@ -113,3 +113,31 @@ When the word leaves a specialist, the assistant SHALL hear in at most three sen
 #### Scenario: A question about it later
 - **WHEN** the owner asks the assistant about it afterwards
 - **THEN** he can answer without asking the specialist
+
+### Requirement: The focused agent at the top
+The assistant's chat SHALL show only the agent that the owner is talking with at the top. The others SHALL be in the Team icon, and one that has an answer or needs the owner SHALL come out of it.
+
+#### Scenario: Somebody else is done
+- **WHEN** Silverbrook finishes while the owner talks with Tilly
+- **THEN** Tilly stays at the top, and Silverbrook appears beside the Team icon
+
+### Requirement: The right pronouns
+The owner SHALL be able to set the pronouns of each of the team, and the app and the agents SHALL use them.
+
+#### Scenario: Tilly is she
+- **WHEN** the owner has set Tilly to she
+- **THEN** the app writes "she" and "her" about Tilly, and the assistant is told so before his next message about her
+
+### Requirement: A job at work can be told at a glance
+The Team page SHALL show a job at work with a bold title, its activity in the accent colour and an arrow, and SHALL NOT mark the names of those at work with a colour.
+
+#### Scenario: Tilly works
+- **WHEN** Tilly looks at mail
+- **THEN** her job stands under "At work now" with its activity in the accent colour, and her name in the row looks like the others
+
+### Requirement: The model has a name
+The page of a specialist SHALL name the model it thinks with, also when that is the assistant's.
+
+#### Scenario: Like the assistant
+- **WHEN** Pavo has no model of his own
+- **THEN** "Thinks with" shows the assistant's model, and "Like Barnacles" beside it

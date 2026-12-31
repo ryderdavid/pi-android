@@ -51,3 +51,4 @@ Thumbs.db
 *.db
 .beads-credential-key
 .beads/proxieddb/
+/design/boards/goldens/

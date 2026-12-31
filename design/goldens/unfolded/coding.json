@@ -1,0 +1,234 @@
+{
+ "title": "Sessions beside the chat",
+ "release": "studio-154",
+ "commit": "374c09981a8a",
+ "phone": "Galaxy A35, set to the size of an unfolded Fold",
+ "size": [
+  870,
+  657
+ ],
+ "bars": [
+  81.5,
+  48
+ ],
+ "draws": [
+  "ChatScreen",
+  "GoalSheet",
+  "JobsSheet",
+  "SessionsScreen"
+ ],
+ "code": {
+  "app/src/main/kotlin/app/pi/bridge": {
+   "PiGuestImageTransformer.kt": "8377f7b19b"
+  },
+  "app/src/main/kotlin/app/pi/studio": {
+   "StudioMode.kt": "bf9dac2b9b"
+  },
+  "app/src/main/kotlin/app/pi/studio/agent": {
+   "AgentScreen.kt": "f11e965f27",
+   "AssistantTalk.kt": "f91df2ac23",
+   "StudioPlaces.kt": "12f4b1d71f"
+  },
+  "app/src/main/kotlin/app/pi/studio/bench": {
+   "LiveBenchViews.kt": "5690ffa577"
+  },
+  "app/src/main/kotlin/app/pi/studio/changes": {
+   "Changes.kt": "56de982cd9"
+  },
+  "app/src/main/kotlin/app/pi/studio/chat": {
+   "HandoffLinks.kt": "ffd956e0da",
+   "StudioChatHost.kt": "359afcf7f3",
+   "StudioMove.kt": "78fc2432a2"
+  },
+  "app/src/main/kotlin/app/pi/studio/goal": {
+   "GoalViews.kt": "199a7b7c61"
+  },
+  "app/src/main/kotlin/app/pi/studio/jobs": {
+   "JobsViews.kt": "416fa8dfb1"
+  },
+  "app/src/main/kotlin/app/pi/ui": {
+   "PiRoot.kt": "5f51264b47"
+  },
+  "app/src/main/kotlin/app/pi/ui/blocks": {
+   "AssistantTextBlock.kt": "2b95f7a695",
+   "BlockChrome.kt": "f9fcef8495",
+   "BlockRenderer.kt": "a7aa4a4eff",
+   "UserMessageBlock.kt": "b292f97463"
+  },
+  "app/src/main/kotlin/app/pi/ui/chat": {
+   "MessageActions.kt": "68fd6c8a06"
+  },
+  "app/src/main/kotlin/app/pi/ui/components": {
+   "PiChip.kt": "a26aa69835",
+   "PiClipboard.kt": "b00850b83f",
+   "PiCommon.kt": "ed7b5cca04",
+   "PiComposerParts.kt": "831e6d69f8",
+   "PiControls.kt": "811df21831",
+   "PiFloatingPage.kt": "a6659f472f",
+   "PiIcon.kt": "90d669d551",
+   "PiIcons.kt": "dd58947ded",
+   "PiMaterial.kt": "52d6baefbd",
+   "PiMenu.kt": "d7b0fa08fd",
+   "PiNewSessionOrb.kt": "d90a99906d",
+   "PiProviderIcons.kt": "d223e2e3f4",
+   "PiQuoteDraft.kt": "6e45a91925",
+   "PiTabBar.kt": "c6361a7e54",
+   "PiType.kt": "356668005b"
+  },
+  "app/src/main/kotlin/app/pi/ui/extension": {
+   "ExtensionPanels.kt": "dd91ad0012"
+  },
+  "app/src/main/kotlin/app/pi/ui/navigation": {
+   "AppTabs.kt": "240ecf6a73"
+  },
+  "app/src/main/kotlin/app/pi/ui/render": {
+   "PiCodeChrome.kt": "1410985cc9",
+   "PiFlowingText.kt": "9b3b398969",
+   "PiFoldedText.kt": "c960f0842c",
+   "PiMarkdown.kt": "5136dfcecb",
+   "PiMarkdownComponents.kt": "653ce07735",
+   "PiMarkdownInline.kt": "a0fcbd44c5",
+   "TranscriptRowHeight.kt": "4a86ebbf2c"
+  },
+  "app/src/main/kotlin/app/pi/ui/screens": {
+   "ChatComposer.kt": "896f5dab94",
+   "ChatDockCards.kt": "ca5b4d861b",
+   "ChatScreen.kt": "ddeee90e5d",
+   "ChatSheetHost.kt": "9f2d9a6d20",
+   "ChatTopBar.kt": "e6b940bdf9",
+   "ProjectFilters.kt": "e2873d48ce",
+   "SessionArchiveSource.kt": "6b5c6f8a39",
+   "SessionDrawerMotion.kt": "3926b95eab",
+   "SessionSlimRow.kt": "72f6e9f13c",
+   "SessionsScreen.kt": "e58b4afaa0"
+  },
+  "app/src/main/kotlin/app/pi/ui/theme": {
+   "ChatTextMargins.kt": "6015c2c57a",
+   "PiChoreography.kt": "b2c1328516",
+   "PiContrast.kt": "856852b27f",
+   "PiMeter.kt": "43540af428",
+   "PiMotion.kt": "43b1b4dc1c",
+   "PiNavigationMotion.kt": "f5d86a14ef",
+   "PiOkhsl.kt": "2f4f6f9c9d",
+   "PiPalette.kt": "8fb1c0c401",
+   "PiSharedTransition.kt": "421aca242f",
+   "PiStateChip.kt": "c00e02c339",
+   "PiSystemBars.kt": "0ac16d8875",
+   "PiSystemTheme.kt": "5d8b9af77e",
+   "PiTheme.kt": "6b5207a274",
+   "PiThemeFiles.kt": "89bf79f3ae",
+   "PiThemeStudio.kt": "427cfa10ac",
+   "PiTypographyProfile.kt": "28492f418d",
+   "PiUiScale.kt": "181dd28e41",
+   "PiWindowClass.kt": "e2b04f0e3f"
+  }
+ },
+ "light": [
+  [
+   ["sessions-list", 0, 0, 380, 547],
+   ["slim-row", 14, 207.5, 352, 56],
+   ["slim-row-title", 26, 217, 188, 16.5],
+   ["slim-row-age", 306, 218, 20, 15],
+   ["slim-row-project", 26, 237.5, 66, 17],
+   ["slim-row-count", 326, 238.5, 0, 15.5],
+   ["slim-row-more", 330, 219.5, 32, 32],
+   ["slim-row", 14, 263.5, 352, 56],
+   ["slim-row-title", 26, 273, 197, 16.5],
+   ["slim-row-age", 306, 274, 20, 15],
+   ["slim-row-project", 26, 293.5, 82, 17],
+   ["slim-row-count", 326, 294.5, 0, 15.5],
+   ["slim-row-more", 330, 275.5, 32, 32],
+   ["slim-row", 14, 319.5, 352, 56],
+   ["slim-row-title", 26, 329, 154.5, 16.5],
+   ["slim-row-age", 310.5, 330, 15.5, 15],
+   ["slim-row-project", 26, 349.5, 66, 17],
+   ["slim-row-count", 326, 350.5, 0, 15.5],
+   ["slim-row-more", 330, 331.5, 32, 32],
+   ["slim-row", 14, 375.5, 352, 56],
+   ["slim-row-title", 26, 385, 162, 16.5],
+   ["slim-row-age", 310.5, 386, 15.5, 15],
+   ["slim-row-project", 26, 405.5, 96.5, 17],
+   ["slim-row-count", 326, 406.5, 0, 15.5],
+   ["slim-row-more", 330, 387.5, 32, 32],
+   ["slim-row", 14, 431.5, 352, 56],
+   ["slim-row-title", 26, 441, 192.5, 16.5],
+   ["slim-row-age", 310, 442, 16, 15],
+   ["slim-row-project", 26, 461.5, 61.5, 17],
+   ["slim-row-count", 326, 462.5, 0, 15.5],
+   ["slim-row-more", 330, 443.5, 32, 32],
+   ["sessions-older", 14, 499.5, 352, 40],
+   ["sessions-new", 324, 493, 42, 42],
+   ["sessions-search-open", 324, 85.5, 48, 48],
+   ["project-filters", 0, 137.5, 380, 48],
+   ["project-filter:all", 14, 145.5, 36, 32],
+   ["project-filter:reader", 58, 145.5, 56.5, 32],
+   ["project-filter:keyboard", 122.5, 145.5, 72, 32],
+   ["project-filter:observatory", 202.5, 145.5, 85.5, 32],
+   ["project-filter:notes", 296, 145.5, 52, 32],
+   ["chat-title", 392.5, 87.5, 227, 43],
+   ["composer-expanded", 392.5, 397.5, 465.5, 141.5],
+   ["composer-model", 404.5, 407.5, 109, 28],
+   ["composer-input", 408.5, 439.5, 437.5, 46.5],
+   ["composer-commands", 400.5, 494, 90, 32],
+   ["pi-tab-bar", 0, 547.5, 870, 109.5],
+   ["tab:agents", 0, 548, 217.5, 61],
+   ["tab:artifacts", 217.5, 548, 217.5, 61],
+   ["tab:feed", 435, 548, 217.5, 61],
+   ["tab:coding", 652.5, 548, 217.5, 61]
+  ]
+ ],
+ "dark": [
+  [
+   ["sessions-list", 0, 0, 380, 547],
+   ["slim-row", 14, 207.5, 352, 56],
+   ["slim-row-title", 26, 217, 188, 16.5],
+   ["slim-row-age", 306, 218, 20, 15],
+   ["slim-row-project", 26, 237.5, 66, 17],
+   ["slim-row-count", 326, 238.5, 0, 15.5],
+   ["slim-row-more", 330, 219.5, 32, 32],
+   ["slim-row", 14, 263.5, 352, 56],
+   ["slim-row-title", 26, 273, 197, 16.5],
+   ["slim-row-age", 306, 274, 20, 15],
+   ["slim-row-project", 26, 293.5, 82, 17],
+   ["slim-row-count", 326, 294.5, 0, 15.5],
+   ["slim-row-more", 330, 275.5, 32, 32],
+   ["slim-row", 14, 319.5, 352, 56],
+   ["slim-row-title", 26, 329, 154.5, 16.5],
+   ["slim-row-age", 310.5, 330, 15.5, 15],
+   ["slim-row-project", 26, 349.5, 66, 17],
+   ["slim-row-count", 326, 350.5, 0, 15.5],
+   ["slim-row-more", 330, 331.5, 32, 32],
+   ["slim-row", 14, 375.5, 352, 56],
+   ["slim-row-title", 26, 385, 162, 16.5],
+   ["slim-row-age", 310.5, 386, 15.5, 15],
+   ["slim-row-project", 26, 405.5, 96.5, 17],
+   ["slim-row-count", 326, 406.5, 0, 15.5],
+   ["slim-row-more", 330, 387.5, 32, 32],
+   ["slim-row", 14, 431.5, 352, 56],
+   ["slim-row-title", 26, 441, 192.5, 16.5],
+   ["slim-row-age", 310, 442, 16, 15],
+   ["slim-row-project", 26, 461.5, 61.5, 17],
+   ["slim-row-count", 326, 462.5, 0, 15.5],
+   ["slim-row-more", 330, 443.5, 32, 32],
+   ["sessions-older", 14, 499.5, 352, 40],
+   ["sessions-new", 324, 493, 42, 42],
+   ["sessions-search-open", 324, 85.5, 48, 48],
+   ["project-filters", 0, 137.5, 380, 48],
+   ["project-filter:all", 14, 145.5, 36, 32],
+   ["project-filter:reader", 58, 145.5, 56.5, 32],
+   ["project-filter:keyboard", 122.5, 145.5, 72, 32],
+   ["project-filter:observatory", 202.5, 145.5, 85.5, 32],
+   ["project-filter:notes", 296, 145.5, 52, 32],
+   ["chat-title", 392.5, 87.5, 227, 43],
+   ["composer-expanded", 392.5, 397.5, 465.5, 141.5],
+   ["composer-model", 404.5, 407.5, 109, 28],
+   ["composer-input", 408.5, 439.5, 437.5, 46.5],
+   ["composer-commands", 400.5, 494, 90, 32],
+   ["pi-tab-bar", 0, 547.5, 870, 109.5],
+   ["tab:agents", 0, 548, 217.5, 61],
+   ["tab:artifacts", 217.5, 548, 217.5, 61],
+   ["tab:feed", 435, 548, 217.5, 61],
+   ["tab:coding", 652.5, 548, 217.5, 61]
+  ]
+ ]
+}

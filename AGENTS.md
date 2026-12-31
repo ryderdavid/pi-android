@@ -97,6 +97,7 @@ Node 宿主 sdk-host（app/src/main/assets/guest/sdk-host/host.bundle.mjs）  �
 4. **先用现有组件，再谈新画**（openspec `share-composer-parts`）：新界面必须由 `ui/components` 与 `ui/theme` 的现有组件和令牌组成。阴影、渐变、颜色、字号、圆角、输入框与 Material 原生控件不得在屏幕文件里自行绘制。缺少合适组件时，先在 `ui/components` 里加一个再使用。由 `tools/check-ui-consistency.mjs` 把关：旧文件的存量只减不增，新文件从零开始；确有例外时写明理由 `// ui-check: allow <rule>: <why>`。
 5. **卡片分两种，不可混用**（owner，2026-12-30，openspec `boards-made-right`）：设置类分组用 `PiCardGroup`，各项断开 2 dp；会话、构建、变更列表是一整张卡片，项之间只有细线（`slimGroupSegment`）。间距：屏幕边缘到卡片 14 dp，彼此独立的卡片之间 12 dp。旧设计稿画法不同时，以此为准。
 6. **应用图标的别名只增不减**（openspec `app-icon-in-theme`）：主屏幕入口是 `AndroidManifest.xml` 里的 `activity-alias`，由 `tools/octo-icon.py` 生成。删除或改名一个别名，会让正在使用它的手机失去入口。内置主题配色变化后：`OCTO_WRITE=1` 跑 `AppIconsTest`，再 `uv run tools/octo-icon.py`。
+7. **每个界面都有基准图**（owner，2026-12-30，openspec `golden-screens`）：`design/goldens/` 是每个界面、弹层和对话框的视觉规格：参考机 Galaxy A35 上的浅色与深色图、各部件的位置，以及绘制它的源文件及其哈希。规则见 `design/goldens/README.md`。动工前先看所改界面的基准图；改完后用 `node tools/goldens.mjs stale` 查出受影响的界面，再用 `check` 比较。只有 owner 认可的外观变化才可 `record`。新界面必须同时加入 `goldens/Book.kt`，或在 `missing.json` 里写明理由。
 
 ## 七、验证清单
 
@@ -105,6 +106,7 @@ Node 宿主 sdk-host（app/src/main/assets/guest/sdk-host/host.bundle.mjs）  �
 | 修改 `sdk-host/**` 打包 | `node tools/sdk-host/build-bundle.mjs` |
 | 宿主契约与运行态套件（326 项 + `import-audit`） | `node tools/sdk-host/contract.mjs && node tools/sdk-host/test.mjs` |
 | `:protocol` 核心模型单测 | `./gradlew :protocol:test` |
+| 界面外观（基准图，需 A35） | `node tools/goldens.mjs stale`，然后 `node tools/goldens.mjs check stale` |
 | Kotlin / Android API / 双语 / 冷启动 12 项守卫 | `python3 tools/check-nested-comments.py && bash tools/check-android-apis.sh && node tools/check-i18n.mjs && node tools/check-startup-perf.mjs && node tools/check-ui-consistency.mjs` |
 | JVM 单测、SDK Host、静态守卫 | 每次推送由 `ci.yml` 在后台运行；不等待，用 `bash tools/ci-status.sh` 查看最近结果 |
 | 完整 APK 与 TAWCROOT（`apk.yml`） | 每晚一次、构建配置变更时、或手动 `gh workflow run apk.yml`；发布到手机用 `tools/build-studio-release.sh` |

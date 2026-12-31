@@ -1,0 +1,153 @@
+{
+ "title": "When the assistant looks by himself",
+ "release": "studio-154",
+ "commit": "374c09981a8a",
+ "phone": "Galaxy A35",
+ "size": [
+  384,
+  832
+ ],
+ "bars": [
+  35.91111,
+  48
+ ],
+ "draws": [
+  "AgentScreen",
+  "DetailSheet",
+  "FillsTheScreen",
+  "PiSheet"
+ ],
+ "code": {
+  "app/src/main/kotlin/app/pi/bridge": {
+   "PiGuestImageTransformer.kt": "8377f7b19b"
+  },
+  "app/src/main/kotlin/app/pi/studio/agent": {
+   "AgentAttachments.kt": "f155ad93b4",
+   "AgentCards.kt": "6749344238",
+   "AgentCharacter.kt": "80d7cc4f51",
+   "AgentMessages.kt": "38b1850dcd",
+   "AgentModelParts.kt": "ad32b4693d",
+   "AgentPagePanel.kt": "91c9756709",
+   "AgentScreen.kt": "f11e965f27",
+   "CrewParts.kt": "2b01b8a9d7"
+  },
+  "app/src/main/kotlin/app/pi/studio/voice": {
+   "VoiceParts.kt": "6796f3d313"
+  },
+  "app/src/main/kotlin/app/pi/ui/a2ui": {
+   "ElementDrawing.kt": "9256250d8c"
+  },
+  "app/src/main/kotlin/app/pi/ui/chat": {
+   "MessageActions.kt": "68fd6c8a06"
+  },
+  "app/src/main/kotlin/app/pi/ui/components": {
+   "PiComposerParts.kt": "831e6d69f8",
+   "PiControls.kt": "811df21831",
+   "PiDialog.kt": "c02c1ef8ab",
+   "PiIcon.kt": "90d669d551",
+   "PiMaterial.kt": "52d6baefbd",
+   "PiSheet.kt": "54ccca08a0",
+   "PiSheetChrome.kt": "1e71448bb6",
+   "PiTabBar.kt": "c6361a7e54",
+   "PiType.kt": "356668005b"
+  },
+  "app/src/main/kotlin/app/pi/ui/navigation": {
+   "AppTabs.kt": "240ecf6a73"
+  },
+  "app/src/main/kotlin/app/pi/ui/render": {
+   "PiFlowingText.kt": "9b3b398969",
+   "PiFoldedText.kt": "c960f0842c",
+   "PiMarkdown.kt": "5136dfcecb",
+   "PiMarkdownComponents.kt": "653ce07735",
+   "PiMarkdownInline.kt": "a0fcbd44c5"
+  },
+  "app/src/main/kotlin/app/pi/ui/theme": {
+   "ChatTextMargins.kt": "6015c2c57a",
+   "PiChoreography.kt": "b2c1328516",
+   "PiContrast.kt": "856852b27f",
+   "PiMeter.kt": "43540af428",
+   "PiMotion.kt": "43b1b4dc1c",
+   "PiNavigationMotion.kt": "f5d86a14ef",
+   "PiOkhsl.kt": "2f4f6f9c9d",
+   "PiPalette.kt": "8fb1c0c401",
+   "PiSharedTransition.kt": "421aca242f",
+   "PiStateChip.kt": "c00e02c339",
+   "PiSystemBars.kt": "0ac16d8875",
+   "PiSystemTheme.kt": "5d8b9af77e",
+   "PiTheme.kt": "6b5207a274",
+   "PiThemeFiles.kt": "89bf79f3ae",
+   "PiThemeStudio.kt": "427cfa10ac",
+   "PiTypographyProfile.kt": "28492f418d",
+   "PiUiScale.kt": "181dd28e41",
+   "PiWindowClass.kt": "e2b04f0e3f"
+  }
+ },
+ "light": [
+  [
+   ["agent-screen", 0, 0, 384, 722.1],
+   ["agent-feed", 0, 0, 384, 722.1],
+   ["agent-message:m2", 13.9, 300.8, 356.3, 346.7],
+   ["agent-message:m1", 13.9, 252.1, 356.3, 38.8],
+   ["agent-box", 12.1, 659.6, 359.8, 54.4],
+   ["agent-attach", 20.3, 666.7, 40.2, 40.2],
+   ["agent-model-mark", 60.4, 666.7, 40.2, 40.2],
+   ["agent-input", 108.8, 666.7, 206.6, 40.2],
+   ["agent-send", 324.3, 667.4, 40.2, 40.2],
+   ["agent-page", 13.9, 137.6, 356.3, 584.5],
+   ["crew-page", 13.9, 137.6, 356.3, 48],
+   ["crew-all", 13.9, 137.6, 356.3, 48],
+   ["agent-row:check-ins", 13.9, 202.3, 356.3, 48],
+   ["agent-row:notes", 13.9, 267, 356.3, 48],
+   ["agent-row:computer", 19.9, 318.9, 344.2, 40.2],
+   ["agent-row:model", 13.9, 379.7, 356.3, 48],
+   ["agent-row:approvals", 19.9, 431.6, 344.2, 40.2],
+   ["agent-row:hours", 19.9, 479.6, 344.2, 40.2],
+   ["agent-round-button", 13.9, 38, 48, 48],
+   ["agent-who", 129.1, 38, 125.9, 94.6],
+   ["agent-character", 158.9, 38, 66.1, 66.1],
+   ["agent-disc", 167.1, 42, 50.1, 50.1],
+   ["agent-neutral", 178.1, 38, 27.7, 27.7],
+   ["agent-plate", 142.9, 104.5, 98.1, 24.2],
+   ["pi-tab-bar", 0, 722.5, 384, 109.5],
+   ["tab:agents", 0, 722.8, 96, 61.2],
+   ["tab:artifacts", 96, 722.8, 96, 61.2],
+   ["tab:feed", 192, 722.8, 96, 61.2],
+   ["tab:coding", 288, 722.8, 96, 61.2],
+   ["agent-detail", 18.1, 671.3, 347.7, 112.7]
+  ]
+ ],
+ "dark": [
+  [
+   ["agent-screen", 0, 0, 384, 722.1],
+   ["agent-feed", 0, 0, 384, 722.1],
+   ["agent-message:m2", 13.9, 300.8, 356.3, 346.7],
+   ["agent-message:m1", 13.9, 252.1, 356.3, 38.8],
+   ["agent-box", 12.1, 659.6, 359.8, 54.4],
+   ["agent-attach", 20.3, 666.7, 40.2, 40.2],
+   ["agent-model-mark", 60.4, 666.7, 40.2, 40.2],
+   ["agent-input", 108.8, 666.7, 206.6, 40.2],
+   ["agent-send", 324.3, 667.4, 40.2, 40.2],
+   ["agent-page", 13.9, 137.6, 356.3, 584.5],
+   ["crew-page", 13.9, 137.6, 356.3, 48],
+   ["crew-all", 13.9, 137.6, 356.3, 48],
+   ["agent-row:check-ins", 13.9, 202.3, 356.3, 48],
+   ["agent-row:notes", 13.9, 267, 356.3, 48],
+   ["agent-row:computer", 19.9, 318.9, 344.2, 40.2],
+   ["agent-row:model", 13.9, 379.7, 356.3, 48],
+   ["agent-row:approvals", 19.9, 431.6, 344.2, 40.2],
+   ["agent-row:hours", 19.9, 479.6, 344.2, 40.2],
+   ["agent-round-button", 13.9, 38, 48, 48],
+   ["agent-who", 129.1, 38, 125.9, 94.6],
+   ["agent-character", 158.9, 38, 66.1, 66.1],
+   ["agent-disc", 167.1, 42, 50.1, 50.1],
+   ["agent-neutral", 178.1, 38, 27.7, 27.7],
+   ["agent-plate", 142.9, 104.5, 98.1, 24.2],
+   ["pi-tab-bar", 0, 722.5, 384, 109.5],
+   ["tab:agents", 0, 722.8, 96, 61.2],
+   ["tab:artifacts", 96, 722.8, 96, 61.2],
+   ["tab:feed", 192, 722.8, 96, 61.2],
+   ["tab:coding", 288, 722.8, 96, 61.2],
+   ["agent-detail", 18.1, 671.3, 347.7, 112.7]
+  ]
+ ]
+}

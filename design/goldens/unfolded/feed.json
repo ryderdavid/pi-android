@@ -1,0 +1,107 @@
+{
+ "title": "Feed, unfolded",
+ "release": "studio-154",
+ "commit": "374c09981a8a",
+ "phone": "Galaxy A35, set to the size of an unfolded Fold",
+ "size": [
+  870,
+  657
+ ],
+ "bars": [
+  81.5,
+  48
+ ],
+ "draws": [
+  "AgentScreen"
+ ],
+ "code": {
+  "app/src/main/kotlin/app/pi/studio/agent": {
+   "AgentScreen.kt": "f11e965f27",
+   "PlaceHeader.kt": "fdbeadce73"
+  },
+  "app/src/main/kotlin/app/pi/studio/feed": {
+   "FeedView.kt": "596683d931"
+  },
+  "app/src/main/kotlin/app/pi/ui/components": {
+   "PiCardGroup.kt": "cd228dbdac",
+   "PiChip.kt": "a26aa69835",
+   "PiControls.kt": "811df21831",
+   "PiFloatingPage.kt": "a6659f472f",
+   "PiIcon.kt": "90d669d551",
+   "PiMaterial.kt": "52d6baefbd",
+   "PiTabBar.kt": "c6361a7e54",
+   "PiType.kt": "356668005b"
+  },
+  "app/src/main/kotlin/app/pi/ui/navigation": {
+   "AppTabs.kt": "240ecf6a73"
+  },
+  "app/src/main/kotlin/app/pi/ui/theme": {
+   "ChatTextMargins.kt": "6015c2c57a",
+   "PiChoreography.kt": "b2c1328516",
+   "PiContrast.kt": "856852b27f",
+   "PiMeter.kt": "43540af428",
+   "PiMotion.kt": "43b1b4dc1c",
+   "PiNavigationMotion.kt": "f5d86a14ef",
+   "PiOkhsl.kt": "2f4f6f9c9d",
+   "PiPalette.kt": "8fb1c0c401",
+   "PiSharedTransition.kt": "421aca242f",
+   "PiStateChip.kt": "c00e02c339",
+   "PiSystemBars.kt": "0ac16d8875",
+   "PiSystemTheme.kt": "5d8b9af77e",
+   "PiTheme.kt": "6b5207a274",
+   "PiThemeFiles.kt": "89bf79f3ae",
+   "PiThemeStudio.kt": "427cfa10ac",
+   "PiTypographyProfile.kt": "28492f418d",
+   "PiUiScale.kt": "181dd28e41",
+   "PiWindowClass.kt": "e2b04f0e3f"
+  }
+ },
+ "light": [
+  [
+   ["feed", 0, 0, 870, 547],
+   ["feed-list", 0, 0, 870, 547],
+   ["feed-item-n1", 14, 207.5, 415, 146.5],
+   ["feed-item-w1", 441, 207.5, 415, 208.5],
+   ["feed-go-w1", 455, 369, 62, 34],
+   ["feed-item-n2", 14, 366, 415, 125.5],
+   ["feed-item-u1", 441, 428, 415, 146.5],
+   ["feed-item-w2", 14, 503.5, 415, 106],
+   ["place-line", 18, 114, 112, 15],
+   ["agent-round-button", 808, 85.5, 48, 48],
+   ["feed-filters", 0, 137.5, 870, 48],
+   ["feed-filter-All", 14, 145.5, 36, 32],
+   ["feed-filter-ForYou", 58, 145.5, 62, 32],
+   ["feed-filter-News", 128, 145.5, 52, 32],
+   ["feed-filter-Saved", 188, 145.5, 55.5, 32],
+   ["pi-tab-bar", 0, 547.5, 870, 109.5],
+   ["tab:agents", 0, 548, 217.5, 61],
+   ["tab:artifacts", 217.5, 548, 217.5, 61],
+   ["tab:feed", 435, 548, 217.5, 61],
+   ["tab:coding", 652.5, 548, 217.5, 61]
+  ]
+ ],
+ "dark": [
+  [
+   ["feed", 0, 0, 870, 547],
+   ["feed-list", 0, 0, 870, 547],
+   ["feed-item-n1", 14, 207.5, 415, 146.5],
+   ["feed-item-w1", 441, 207.5, 415, 208.5],
+   ["feed-go-w1", 455, 369, 62, 34],
+   ["feed-item-n2", 14, 366, 415, 125.5],
+   ["feed-item-u1", 441, 428, 415, 146.5],
+   ["feed-item-w2", 14, 503.5, 415, 106],
+   ["place-line", 18, 114, 112, 15],
+   ["agent-round-button", 808, 85.5, 48, 48],
+   ["feed-filters", 0, 137.5, 870, 48],
+   ["feed-filter-All", 14, 145.5, 36, 32],
+   ["feed-filter-ForYou", 58, 145.5, 62, 32],
+   ["feed-filter-News", 128, 145.5, 52, 32],
+   ["feed-filter-Saved", 188, 145.5, 55.5, 32],
+   ["pi-tab-bar", 0, 547.5, 870, 109.5],
+   ["tab:agents", 0, 548, 217.5, 61],
+   ["tab:artifacts", 217.5, 548, 217.5, 61],
+   ["tab:feed", 435, 548, 217.5, 61],
+   ["tab:coding", 652.5, 548, 217.5, 61]
+  ]
+ ]
+}

@@ -1,0 +1,84 @@
+{
+ "title": "Archived sessions",
+ "release": "studio-154",
+ "commit": "374c09981a8a",
+ "phone": "Galaxy A35",
+ "size": [
+  384,
+  832
+ ],
+ "bars": [
+  35.91111,
+  48
+ ],
+ "draws": [
+  "ArchivedSessionsSheet",
+  "PiSheet"
+ ],
+ "code": {
+  "app/src/main/kotlin/app/pi/ui/components": {
+   "PiControls.kt": "811df21831",
+   "PiDialog.kt": "c02c1ef8ab",
+   "PiIcon.kt": "90d669d551",
+   "PiMaterial.kt": "52d6baefbd",
+   "PiSheet.kt": "54ccca08a0",
+   "PiSheetChrome.kt": "1e71448bb6",
+   "PiType.kt": "356668005b"
+  },
+  "app/src/main/kotlin/app/pi/ui/screens": {
+   "ArchivedSessionsSheet.kt": "685c5d2654"
+  },
+  "app/src/main/kotlin/app/pi/ui/theme": {
+   "ChatTextMargins.kt": "6015c2c57a",
+   "PiChoreography.kt": "b2c1328516",
+   "PiContrast.kt": "856852b27f",
+   "PiMeter.kt": "43540af428",
+   "PiMotion.kt": "43b1b4dc1c",
+   "PiNavigationMotion.kt": "f5d86a14ef",
+   "PiOkhsl.kt": "2f4f6f9c9d",
+   "PiPalette.kt": "8fb1c0c401",
+   "PiSharedTransition.kt": "421aca242f",
+   "PiStateChip.kt": "c00e02c339",
+   "PiSystemBars.kt": "0ac16d8875",
+   "PiSystemTheme.kt": "5d8b9af77e",
+   "PiTheme.kt": "6b5207a274",
+   "PiThemeFiles.kt": "89bf79f3ae",
+   "PiThemeStudio.kt": "427cfa10ac",
+   "PiTypographyProfile.kt": "28492f418d",
+   "PiUiScale.kt": "181dd28e41",
+   "PiWindowClass.kt": "e2b04f0e3f"
+  }
+ },
+ "light": [
+  [
+   ["slim-row", 13.9, 163.2, 356.3, 56.2],
+   ["slim-row-title", 26, 172.1, 165, 16.7],
+   ["slim-row-age", 303.6, 172.8, 26.7, 15.3],
+   ["slim-row-project", 26, 193.4, 65.8, 16.7],
+   ["slim-row-count", 280.5, 194.1, 49.8, 15.6],
+   ["slim-row-more", 334.2, 175.3, 32, 32],
+   ["slim-row", 13.9, 219.4, 356.3, 56.2],
+   ["slim-row-title", 26, 228.3, 158.2, 16.7],
+   ["slim-row-age", 303.6, 229, 26.7, 15.3],
+   ["slim-row-project", 26, 249.6, 65.8, 16.7],
+   ["slim-row-count", 280.5, 250.3, 49.8, 15.6],
+   ["slim-row-more", 334.2, 231.5, 32, 32]
+  ]
+ ],
+ "dark": [
+  [
+   ["slim-row", 13.9, 163.2, 356.3, 56.2],
+   ["slim-row-title", 26, 172.1, 165, 16.7],
+   ["slim-row-age", 303.6, 172.8, 26.7, 15.3],
+   ["slim-row-project", 26, 193.4, 65.8, 16.7],
+   ["slim-row-count", 280.5, 194.1, 49.8, 15.6],
+   ["slim-row-more", 334.2, 175.3, 32, 32],
+   ["slim-row", 13.9, 219.4, 356.3, 56.2],
+   ["slim-row-title", 26, 228.3, 158.2, 16.7],
+   ["slim-row-age", 303.6, 229, 26.7, 15.3],
+   ["slim-row-project", 26, 249.6, 65.8, 16.7],
+   ["slim-row-count", 280.5, 250.3, 49.8, 15.6],
+   ["slim-row-more", 334.2, 231.5, 32, 32]
+  ]
+ ]
+}
