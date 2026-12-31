@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "title": "One job line, soft fade, image pills",
+  "brief": "The owner reads on a Fold8. Finished jobs stacked up above the message box and hid the chat, and a hard band cut the Sessions list behind attached images. One job line at most, the chat header's soft fade at the bottom too, and the words above images on the header pills' surface. Everything else is the app as it is.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/studio/jobs/JobsViews.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatDockCards.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatAttachments.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/StartBar.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiFloatingPage.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt",
+    "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "One line",
+      "idea": "The running job or the latest result, never a stack. Content fades out as gradually below as it does behind the header."
+    }
+  ],
+  "screens": [
+    {
+      "id": "running",
+      "title": "1. A job runs, three before it",
+      "device": {
+        "width": 444,
+        "height": 702
+      }
+    },
+    {
+      "id": "failed",
+      "title": "2. The latest one failed",
+      "device": {
+        "width": 444,
+        "height": 702
+      }
+    },
+    {
+      "id": "list",
+      "title": "3. Tap +3: recent jobs",
+      "device": {
+        "width": 444,
+        "height": 702
+      }
+    },
+    {
+      "id": "job-mark",
+      "title": "4. A job ended, in the chat",
+      "device": {
+        "width": 444,
+        "height": 702
+      }
+    },
+    {
+      "id": "images",
+      "title": "5. Images attached",
+      "device": {
+        "width": 444,
+        "height": 702
+      }
+    },
+    {
+      "id": "images-dark",
+      "title": "6. Images attached, dark",
+      "device": {
+        "width": 444,
+        "height": 702
+      }
+    },
+    {
+      "id": "images-narrow",
+      "title": "7. Narrow phone, images scroll",
+      "device": {
+        "width": 360,
+        "height": 780
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "reach",
+      "label": "Fade starts above the box by",
+      "var": "--reach",
+      "min": 0,
+      "max": 64,
+      "step": 4,
+      "unit": "px"
+    }
+  ]
+}

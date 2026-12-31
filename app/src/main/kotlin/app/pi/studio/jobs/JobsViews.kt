@@ -1,5 +1,20 @@
 package app.pi.studio.jobs
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.pi.protocol.HookMessage
+import app.pi.ui.a2ui.clockAt
+import app.pi.ui.components.PiCardGroup
+import app.pi.ui.components.PiChatMark
+import app.pi.ui.components.PiQuietPill
+import app.pi.ui.theme.PiMotion
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +52,6 @@ import app.pi.studio.chat.StudioCanvasHeader
 import app.pi.studio.chat.rememberSheetClose
 import app.pi.ui.components.PiCard
 import app.pi.ui.components.PiDepth
-import app.pi.ui.components.PiDivider
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
@@ -69,6 +83,15 @@ internal data class JobLine(val title: String, val time: String, val detail: Str
 @Serializable internal data class JobInfo(val id: String = "", val title: String = "", val at: Long = 0, val until: Long = 0, val steps: List<JobStep> = emptyList(), val output: List<String> = emptyList(), val end: JobEnd? = null)
 @Serializable internal data class JobsAnswer(val now: Long = 0, val jobs: List<JobInfo> = emptyList())
 
+/** What the sheet of the jobs shows: the recent ones, or one of them. [line] is what is known without the Mac. */
+internal sealed interface JobsPlace {
+    data object Recent : JobsPlace
+    data class One(val title: String, val id: String? = null, val line: JobLine? = null) : JobsPlace
+}
+
+/** Opens a job from the conversation. Null where that cannot be, such as in a preview. */
+internal val LocalOpenJob = staticCompositionLocalOf<((JobsPlace) -> Unit)?> { null }
+
 internal object JobsRules {
     /** The key of the package's panel. */
     const val KEY = "jobs"
@@ -95,14 +118,51 @@ internal object JobsRules {
         }
         return out.ifEmpty { null }
     }
+    /** The one that has the line above the message box: the newest that runs, else the newest result. */
+    fun now(lines: List<JobLine>): JobLine? = lines.lastOrNull { it.ok == null } ?: lines.lastOrNull()
+    fun line(job: JobInfo, now: Long): JobLine {
+        val end = job.end; val last = job.steps.lastOrNull()
+        return when {
+            end != null -> JobLine(job.title, "", "${end.words}, ${clock(end.at - job.at)}", ok = end.code == 0)
+            last != null -> JobLine(job.title, clock(now - job.at), last.text, last.n, last.of)
+            else -> JobLine(job.title, clock(now - job.at), job.output.lastOrNull().orEmpty())
+        }
+    }
+    /** What runs, then the newest first. The package answers with a few; what else has a line is added, so that `+N` finds all it counted. */
+    fun recent(answer: JobsAnswer?, lines: List<JobLine>): List<JobsPlace.One> {
+        val known = answer?.jobs.orEmpty(); val titles = known.map { it.title }.toSet()
+        return (known.reversed().map { JobsPlace.One(it.title, it.id, line(it, answer!!.now)) } + lines.reversed().filter { it.title !in titles }.map { JobsPlace.One(it.title, line = it) })
+            .sortedBy { it.line?.ok != null }
+    }
+
+    /** The message that tells Pi of a job's end. */
+    const val ENDED = "job.ended"
+    private val TOOK = Regex("""", .* after (\d+:\d\d|\d+ h \d+ min)\. This comes from pi-jobs""")
+    /** Null when it does not say which job: then it stays an extension's message. */
+    fun ended(item: HookMessage): JobsPlace.One? {
+        val about = item.details as? JsonObject ?: return null
+        fun text(key: String) = (about[key] as? JsonPrimitive)?.contentOrNull?.ifBlank { null }
+        val id = text("id"); val title = text("title"); val code = text("code")?.toIntOrNull()
+        if (item.customType != ENDED || id == null || title == null || code == null) return null
+        val took = TOOK.find(item.markdown.lineSequence().firstOrNull().orEmpty())?.groupValues?.get(1)
+        val words = when { text("why") == "stopped" -> "was stopped"; code == 0 -> "is done"; else -> "failed" }
+        return JobsPlace.One(title, id, JobLine(title, "", if (took != null) "$words, $took" else words, ok = code == 0))
+    }
+    fun outcome(line: JobLine): String = when {
+        line.ok == true -> tr("已完成", "done")
+        line.detail.startsWith("was stopped") -> tr("已停止", "stopped")
+        else -> tr("失败", "failed")
+    }
+
     fun answer(value: JsonElement?): JobsAnswer? = value?.let { runCatching { json.decodeFromJsonElement<JobsAnswer>(it) }.getOrNull() }
     fun clock(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return if (s < 3600) "%d:%02d".format(s / 60, s % 60) else tr("${s / 3600} 小时 ${s % 3600 / 60} 分", "${s / 3600} h ${s % 3600 / 60} min") }
     /** A limit is a round number of minutes. */
     fun span(ms: Long): String = if (ms % 60_000 == 0L && ms < 3_600_000) tr("${ms / 60_000} 分钟", "${ms / 60_000} min") else clock(ms)
     fun capital(text: String) = text.replaceFirstChar { it.uppercase() }
     fun says(line: JobLine): String {
-        val time = line.detail.substringAfterLast(", ")
+        val time = line.detail.substringAfterLast(", ", "")
         return when {
+            line.ok != null && time.isEmpty() -> outcome(line).let(::capital)
             line.ok == true -> tr("完成了，用时 $time", "Done, took $time")
             line.ok == false && line.detail.startsWith("was stopped") -> tr("$time 后停止", "Stopped after $time")
             line.ok == false -> tr("$time 后失败", "Failed after $time")
@@ -112,25 +172,31 @@ internal object JobsRules {
     }
 }
 
-/** The jobs of this chat above the message box, each on a line. [onOpen] gets its title. */
+/** The jobs of this chat above the message box, on one line (openspec one-job-line D1). */
 @Composable
-internal fun JobsCard(jobs: List<JobLine>, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun JobsCard(jobs: List<JobLine>, onOpen: (JobsPlace) -> Unit, modifier: Modifier = Modifier) {
     val palette = PiTheme.palette
-    val failed = jobs.any { it.ok == false }
+    val job = JobsRules.now(jobs) ?: return
+    val more = jobs.size - 1
+    val ground by animateColorAsState(if (job.ok == false) lerp(palette.cardBg, palette.warning, 0.13f) else palette.cardBg, PiMotion.tweenStandard(), label = "job-line")
     PiCard(
         modifier = modifier.fillMaxWidth().padding(horizontal = PiSpacing.composerPageMargin).padding(bottom = PiSpacing.gutter).testTag("jobs-card"),
-        depth = PiDepth.Card, shape = PiShapes.card, containerColor = if (failed) lerp(palette.cardBg, palette.warning, 0.13f) else palette.cardBg, borderWidth = PiSpacing.hairlineThin,
+        depth = PiDepth.Card, shape = PiShapes.card, containerColor = ground, borderWidth = PiSpacing.hairlineThin,
     ) {
-        Column { jobs.forEachIndexed { i, job -> if (i > 0) PiDivider(); JobRow(job) { onOpen(job.title) } } }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            JobRow(job, Modifier.weight(1f).testTag("job-line"), arrow = more == 0) { onOpen(JobsPlace.One(job.title, line = job)) }
+            if (more > 0) PiQuietPill("+$more", Modifier.padding(end = PiSpacing.cardPadding).semantics { contentDescription = tr("最近的任务，还有 $more 个", "Recent jobs, $more more") }.testTag("more-jobs")) { onOpen(JobsPlace.Recent) }
+        }
     }
 }
 
+/** A job on one line. Without [onOpen] whatever holds it is pressed. */
 @Composable
-private fun JobRow(job: JobLine, onOpen: () -> Unit) {
+private fun JobRow(job: JobLine, modifier: Modifier = Modifier, arrow: Boolean = true, onOpen: (() -> Unit)? = null) {
     val palette = PiTheme.palette
     Row(
-        Modifier.fillMaxWidth().piClickable(role = Role.Button, onClickLabel = tr("打开任务", "Open the job"), onClick = onOpen).heightIn(min = 52.dp)
-            .padding(start = PiSpacing.pageHorizontal, end = PiSpacing.cardPadding, top = PiSpacing.gutter, bottom = PiSpacing.gutter).testTag("job-row"),
+        modifier.then(if (onOpen == null) Modifier else Modifier.piClickable(role = Role.Button, onClickLabel = tr("打开任务", "Open the job"), onClick = onOpen)).heightIn(min = 52.dp)
+            .padding(start = PiSpacing.pageHorizontal, end = if (arrow) PiSpacing.cardPadding else PiSpacing.inner, top = PiSpacing.gutter, bottom = PiSpacing.gutter),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.cardPadding),
     ) {
         Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
@@ -147,37 +213,68 @@ private fun JobRow(job: JobLine, onOpen: () -> Unit) {
             Text(JobsRules.says(job), style = PiType.caption, color = if (job.ok == false) palette.warning else palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (job.time.isNotEmpty()) Text(job.time, style = PiType.monoSmall.copy(fontFeatureSettings = "tnum"), color = palette.muted, maxLines = 1)
-        PiIcon(PiIcons.ChevronRight, size = PiIconSize.Inline, tint = palette.muted)
+        if (arrow) PiIcon(PiIcons.ChevronRight, size = PiIconSize.Inline, tint = palette.muted)
     }
 }
 
-/** What is behind the line of [title]. [call] asks the package, and answers null when it cannot. */
+/** Where a job ended, in the conversation. What Pi was told of it is in the session tree (openspec one-job-line D3). */
 @Composable
-internal fun JobsSheet(title: String?, lines: List<JobLine>, call: suspend (name: String, id: String?) -> JobsAnswer?, onClose: () -> Unit) {
-    if (title == null) return
-    var answer by remember(title) { mutableStateOf<JobsAnswer?>(null) }
-    val job = answer?.jobs?.lastOrNull { it.title == title }
+internal fun JobMark(item: HookMessage, job: JobsPlace.One, modifier: Modifier = Modifier) {
+    val open = LocalOpenJob.current
+    val words = "${job.title}, ${JobsRules.outcome(job.line!!)}"
+    PiChatMark(if (item.ts > 0) "${clockAt(item.ts)} · $words" else words, modifier.testTag("job-mark"), onClickLabel = tr("打开任务", "Open the job"), onClick = open?.let { { it(job) } })
+}
+
+/** What is behind the line and `+N`. [call] asks the package, and answers null when it cannot. */
+@Composable
+internal fun JobsSheet(place: JobsPlace?, lines: List<JobLine>, call: suspend (name: String, id: String?) -> JobsAnswer?, onClose: () -> Unit) {
+    if (place == null) return
+    var page by remember(place) { mutableStateOf(place) }
+    PiSheet(onDismiss = onClose, resetKey = page) {
+        val close = rememberSheetClose(onClose)
+        BackHandler(enabled = page != place) { page = place }
+        when (val at = page) {
+            JobsPlace.Recent -> {
+                var answer by remember { mutableStateOf<JobsAnswer?>(null) }
+                LaunchedEffect(Unit) { while (true) { (call("jobsLoad", null) ?: answer).let { answer = it }; delay(2_000) } }
+                JobsPage(JobsRules.recent(answer, lines), close) { page = it }
+            }
+            is JobsPlace.One -> OneJob(at, lines, call, close, onBack = if (at == place) null else ({ page = place }))
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.OneJob(at: JobsPlace.One, lines: List<JobLine>, call: suspend (name: String, id: String?) -> JobsAnswer?, close: () -> Unit, onBack: (() -> Unit)?) {
+    var answer by remember(at) { mutableStateOf<JobsAnswer?>(null) }
+    fun its() = answer?.jobs?.lastOrNull { if (at.id != null) it.id == at.id else it.title == at.title }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(title) {
+    LaunchedEffect(at) {
         while (true) {
-            val known = answer?.jobs?.lastOrNull { it.title == title }?.id
-            (call("jobsLoad", known) ?: answer).let { answer = it }
+            (call("jobsLoad", at.id ?: its()?.id) ?: answer).let { answer = it }
             // Looked at: its line has said enough.
-            val over = answer?.jobs?.lastOrNull { it.title == title }?.takeIf { it.end != null }
+            val over = its()?.takeIf { it.end != null }
             if (over != null) { call("jobsSeen", over.id); break }
             delay(2_000)
         }
     }
-    PiSheet(onDismiss = onClose, resetKey = title) {
-        val close = rememberSheetClose(onClose)
-        JobPage(title, job, answer?.now ?: 0, lines.lastOrNull { it.title == title }, close) { id -> scope.launch { call("jobsStop", id)?.let { answer = it } } }
+    JobPage(at.title, its(), answer?.now ?: 0, at.line ?: lines.lastOrNull { it.title == at.title }, close, onBack) { id -> scope.launch { call("jobsStop", id)?.let { answer = it } } }
+}
+
+@Composable
+internal fun ColumnScope.JobsPage(jobs: List<JobsPlace.One>, onClose: () -> Unit, onOpen: (JobsPlace.One) -> Unit) {
+    StudioCanvasHeader(tr("最近的任务", "Recent jobs"), Modifier.padding(start = PiSpacing.unit, end = PiSpacing.small, top = PiSpacing.tiny), onClose = onClose, subtitle = tr("本对话中，最新的在前", "In this chat, newest first"))
+    Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = PiSpacing.unit, end = PiSpacing.unit, top = PiSpacing.gutter, bottom = PiSpacing.unit)) {
+        PiCardGroup(Modifier.testTag("jobs-recent")) {
+            jobs.forEachIndexed { i, job -> item(key = job.id ?: i, onClick = { onOpen(job) }, contentPadding = PaddingValues(0.dp)) { JobRow(job.line!!, Modifier.fillMaxWidth().testTag("recent-$i")) } }
+        }
     }
 }
 
 @Composable
-internal fun ColumnScope.JobPage(title: String, job: JobInfo?, now: Long, line: JobLine?, onClose: () -> Unit, onStop: (String) -> Unit) {
+internal fun ColumnScope.JobPage(title: String, job: JobInfo?, now: Long, line: JobLine?, onClose: () -> Unit, onBack: (() -> Unit)? = null, onStop: (String) -> Unit) {
     val palette = PiTheme.palette; val end = job?.end
-    StudioCanvasHeader(title, Modifier.padding(start = PiSpacing.unit, end = PiSpacing.small, top = PiSpacing.tiny), onClose = onClose, subtitle = when {
+    StudioCanvasHeader(title, Modifier.padding(start = if (onBack != null) PiSpacing.small else PiSpacing.unit, end = PiSpacing.small, top = PiSpacing.tiny), onBack = onBack, onClose = onClose, subtitle = when {
         job == null -> line?.let(JobsRules::says) ?: tr("正在读取", "Loading")
         end == null -> tr("已运行 ${JobsRules.clock(now - job.at)}，最多 ${JobsRules.span(job.until - job.at)}", "Running for ${JobsRules.clock(now - job.at)}, stops by itself after ${JobsRules.span(job.until - job.at)}")
         end.code == 0 -> tr("完成了，用时 ${JobsRules.clock(end.at - job.at)}", "Done, took ${JobsRules.clock(end.at - job.at)}")

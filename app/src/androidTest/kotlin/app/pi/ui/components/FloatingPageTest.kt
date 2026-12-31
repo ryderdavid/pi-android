@@ -79,4 +79,19 @@ class FloatingPageTest {
     }
     @Test fun inLight() = check(false)
     @Test fun inDark() = check(true)
+    /** Images above a message box stand on the fade, which has ended where the box begins (openspec one-job-line). */
+    @Test fun aboveTheBox() {
+        rule.setContent { PiTheme(dark = false) {
+            ground = MaterialTheme.colorScheme.background.toArgb()
+            PiFloatingPage(modifier = Modifier.testTag("page"), top = { }, dock = { androidx.compose.foundation.layout.Column { Box(Modifier.height(88.dp)); Box(Modifier.piDockBox().fillMaxWidth().height(62.dp)) } }) { space ->
+                LazyColumn(Modifier.fillMaxSize(), list, contentPadding = space) { items(60) { Box(Modifier.fillMaxWidth().height(40.dp).background(Color.Red)) } }
+            }
+        } }
+        rule.runOnIdle { runBlocking { list.scrollToItem(20, 13) } }
+        val all = lines(); val end = all.size
+        assertTrue("nothing behind the box", all.takeLast(px(60f)).all { it < 0.02f })
+        assertTrue("untouched above the fade", all[end - px(150f + 34f)] > 0.97f)
+        val images = all.subList(end - px(150f), end - px(62f)); assertTrue("it shows between the images", images[images.size / 3] in 0.15f..0.9f)
+        assertTrue("no edge", all.takeLast(px(182f)).zipWithNext().all { (a, b) -> kotlin.math.abs(b - a) < 0.12f })
+    }
 }

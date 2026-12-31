@@ -10,7 +10,6 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,12 +19,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -61,6 +60,8 @@ import app.pi.ui.components.PiComposerAttachButton
 import app.pi.ui.components.piClickable
 import app.pi.ui.screens.AttachmentBudget
 import app.pi.ui.screens.AttachmentPickerSheet
+import app.pi.ui.screens.AttachmentStrip
+import app.pi.ui.screens.AttachmentTile
 import app.pi.ui.screens.StagedFileChip
 import app.pi.ui.screens.compressAttachment
 import app.pi.ui.screens.displayNameOf
@@ -144,17 +145,46 @@ internal suspend fun attach(context: Context, uri: Uri) {
 @Composable
 internal fun AgentAttachButton(onClick: () -> Unit) = PiComposerAttachButton(tr("添加图片或文件", "Attach image or file"), onClick, Modifier.testTag("agent-attach"))
 
-/** What goes with the next message. */
+/** What goes with the next message, as in every other chat: pictures first, then files (openspec one-job-line). */
 @Composable
-internal fun AgentStagedFiles(files: List<StagedFile>) = Row(
-    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = PiSpacing.composerPageMargin).testTag("agent-staged"),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    for (file in files) {
-        val arrived = file.stored?.takeIf { inferImageMime(null, file.displayName) != null }
-        StagedFileChip(file, onRemove = { AgentStore.remove(listOf(file)) }, onRetry = { AgentStore.retry(file) },
-            picture = arrived?.let { id -> { Picture(id, 44.dp, Modifier.clip(PiShapes.cardInner)) } })
+internal fun AgentStagedFiles(files: List<StagedFile>) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var viewed by remember { mutableStateOf<Pair<List<PiImage>, Int>?>(null) }
+    // One that did not arrive says why, which a square has no room for.
+    val (pictures, others) = files.partition { it.transfer !is StagedFile.Transfer.Failed && inferImageMime(null, it.displayName) != null }
+    AttachmentStrip(files.size, onClear = { AgentStore.remove(files) }, Modifier.testTag("agent-staged")) {
+        pictures.forEachIndexed { index, file -> key(file.uploadId) {
+            StagedPicture(file, index, pictures.size, onRemove = { AgentStore.remove(AgentStore.staged.filter { it.uploadId == file.uploadId }) }) {
+                scope.launch {
+                    val there = pictures.mapNotNull { p -> p.stored?.let { asImage(context, it) }?.let { p.uploadId to it } }
+                    val at = there.indexOfFirst { it.first == file.uploadId }
+                    if (at >= 0) viewed = there.map { it.second } to at
+                }
+            }
+        } }
+        for (file in others) key(file.uploadId) { StagedFileChip(file, onRemove = { AgentStore.remove(AgentStore.staged.filter { it.uploadId == file.uploadId }) }, onRetry = { AgentStore.retry(file) }) }
     }
+    viewed?.let { (images, at) -> PiImageViewer(images, at, onDismiss = { viewed = null }, onMessage = { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show() }) }
+}
+
+/** Its picture comes from the Mac, once it has arrived there. */
+@Composable
+private fun StagedPicture(file: StagedFile, index: Int, count: Int, onRemove: () -> Unit, onPreview: () -> Unit) {
+    val context = LocalContext.current
+    val px = with(LocalDensity.current) { 68.dp.roundToPx() }
+    var asked by remember(file.stored) { mutableStateOf(false) }
+    val bitmap by produceState<Bitmap?>(null, file.stored, px, AgentStore.heard) {
+        val id = file.stored ?: return@produceState
+        if (value == null) value = AgentPreviews.preview(context, AgentStore.artworkSource(), id)?.let { withContext(Dispatchers.IO) { decodePiImageFile(it, px, px) } }
+        asked = true
+    }
+    AttachmentTile(bitmap, index, count, onPreview, onRemove, waiting = bitmap == null && !asked, kind = file.displayName.substringAfterLast('.', ""))
+}
+
+private suspend fun asImage(context: Context, id: String): PiImage? {
+    val small = AgentPreviews.preview(context, AgentStore.artworkSource(), id) ?: return null
+    return withContext(Dispatchers.IO) { runCatching { PiImage(Base64.encodeToString(small.readBytes(), Base64.NO_WRAP), "image/jpeg") }.getOrNull() }
 }
 
 /** What was attached to a message: pictures as pictures, everything else by its name. */
@@ -184,10 +214,7 @@ private fun SentPicture(file: AgentFile, side: Dp) {
     val scope = rememberCoroutineScope()
     var viewed by remember(file.id) { mutableStateOf<PiImage?>(null) }
     val open: () -> Unit = {
-        scope.launch {
-            val small = AgentPreviews.preview(context, AgentStore.artworkSource(), file.id) ?: return@launch
-            viewed = withContext(Dispatchers.IO) { runCatching { PiImage(Base64.encodeToString(small.readBytes(), Base64.NO_WRAP), "image/jpeg") }.getOrNull() }
-        }
+        scope.launch { viewed = asImage(context, file.id) }
     }
     Picture(file.id, side, Modifier.clip(PiShapes.bubbleOwner).piClickable(role = Role.Button, haptic = PiHaptic.Click, onClickLabel = tr("查看大图", "View full screen"), onClick = open).testTag("agent-picture"), file.name)
     viewed?.let { image -> PiImageViewer(image, onDismiss = { viewed = null }, onMessage = { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show() }) }

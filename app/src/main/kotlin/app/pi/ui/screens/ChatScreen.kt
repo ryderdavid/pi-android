@@ -374,6 +374,7 @@ internal fun ChatBody(
     // The composer's edges inside the dock.
     var composerTopPx by remember { mutableIntStateOf(0) }
     var composerBottomPx by remember { mutableIntStateOf(defaultDockHeightPx) }
+    var attachmentsPx by remember { mutableIntStateOf(0) }
     val listBottomPad = dockHeightDp + 12.dp
     val listBottomPadPx = dockHeightPx + with(density) { 12.dp.roundToPx() }
     var hiddenWidgetKeys by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -447,7 +448,7 @@ internal fun ChatBody(
     // 可交互工厂 widget（带 handleInput / handleMouse）点「交互」打开的底部表面。
     var interactingWidgetKey by remember { mutableStateOf<String?>(null) }
     /** The job whose sheet is open (openspec jobs-card). */
-    var openJob by remember { mutableStateOf<String?>(null) }
+    var openJob by remember { mutableStateOf<app.pi.studio.jobs.JobsPlace?>(null) }
     // The goal has its own sheet instead of the extension's terminal surface (openspec goal-card).
     val interactWidget: (String) -> Unit = remember(session) {
         { key ->
@@ -1620,6 +1621,7 @@ internal fun ChatBody(
                 app.pi.ui.extension.LocalMessageRenderer provides sharedMessageRenderer,
                 app.pi.ui.chat.LocalMessageActions provides messageActions,
                 app.pi.studio.goal.LocalGoals provides session.goals,
+                app.pi.studio.jobs.LocalOpenJob provides { openJob = it },
                 app.pi.ui.blocks.LocalThinkingLabel provides sharedThinkingLabel,
                 app.pi.ui.render.LocalViewportTopCompensator provides viewportTopCompensator,
                 app.pi.ui.theme.LocalChatTextMarginDp provides prefs.chatTextMarginDp,
@@ -1832,16 +1834,17 @@ internal fun ChatBody(
             }
 
             // 底部零模糊 120Hz 丝滑渐变遮罩：单次 GPU 渐变绘制，消息在输入框后方柔和隐没，零离屏录屏开销。
-            // Rows above the composer have no surface of their own and need the fade to start before them. Without
-            // them it starts at the composer's edge, so nothing darkens over the text in view.
-            val edgeFeather = if (composerTopPx > with(density) { 8.dp.roundToPx() }) 32.dp else 0.dp
+            // It ends at the lowest card above the attachments, or at the composer (openspec one-job-line D4).
+            val cardsPx = composerTopPx - attachmentsPx - with(density) { PiSpacing.gutter.roundToPx() }
+            val fadedDp = with(density) { (if (cardsPx > PiSpacing.inline.roundToPx()) cardsPx else composerTopPx).toDp() }
             val belowComposer = with(density) { (dockHeightPx - composerBottomPx).coerceAtLeast(0).toDp() }
             // ui-check: allow scrim: the lower edge of a chat, whose list is no PiFloatingPage
             PiDockScrim(
-                fade = dockHeightDp - belowComposer + edgeFeather,
-                solid = belowComposer,
+                dock = dockHeightDp,
+                under = belowComposer,
                 color = pageBackground,
                 modifier = Modifier.align(Alignment.BottomCenter),
+                above = fadedDp,
             )
 
             val showDown = !following && (canScrollForward || unseenRows > 0)
@@ -2200,6 +2203,7 @@ internal fun ChatBody(
                     },
                     onInteractWidget = { panel -> interactWidget(panel.key) },
                     onOpenJob = { openJob = it },
+                    onAttachmentsHeight = { attachmentsPx = it },
                     onPreviewAttachment = { idx ->
                         if (attachments.isNotEmpty()) {
                             viewedGallery = ViewedGallery.Staged(idx.coerceIn(0, attachments.lastIndex))
@@ -2225,7 +2229,7 @@ internal fun ChatBody(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = PiSpacing.composerPageMargin)
-                        .padding(top = 2.dp, bottom = PiSpacing.composerBottomGap)
+                        .padding(bottom = PiSpacing.composerBottomGap)
                         .onPlaced { composerTopPx = it.positionInParent().y.roundToInt(); composerBottomPx = composerTopPx + it.size.height },
                 ) {
                     val activeCommands = remember(state.commands, state.commandsLoaded) {

@@ -67,7 +67,7 @@ import app.pi.ui.components.PiComposerAttachButton
 import app.pi.ui.components.PiComposerSendButton
 import app.pi.ui.components.PiComposerShell
 import app.pi.ui.components.PiComposerText
-import app.pi.ui.components.PiDockWords
+import app.pi.ui.components.piDockBox
 import app.pi.ui.components.PiMenu
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiMenuItem
@@ -196,8 +196,7 @@ internal fun StartBar(
     }
 
     Column(modifier.graphicsLayer { alpha = if (StartHandover.covers) 0f else 1f }) {
-        PiDockWords(shown = pictures.isNotEmpty() || files.isNotEmpty() || taking > 0) {
-            ComposerAttachments(
+        ComposerAttachments(
                 attachments = pictures, onAttachments = { pictures = it }, stagedFiles = files,
                 onRemoveStagedFile = { i -> files.getOrNull(i)?.let { f -> files = files - f; session.startUploads.discard(listOf(f)); f.hostPath?.let { java.io.File(it).delete() } } },
                 onRetryStagedFile = { f -> f.uploadId?.let(session.startUploads::retry) },
@@ -205,10 +204,9 @@ internal fun StartBar(
                 onPreviewAttachment = { viewed = it; away = true },
                 onClearAllAttachments = { val all = files; pictures = emptyList(); files = emptyList(); session.startUploads.discard(all); all.forEach { f -> f.hostPath?.let { java.io.File(it).delete() } } },
             )
-        }
         val says = if (project == null) tr("开始新的对话", "Start something new") else tr("在 ${project.label} 中开始新的对话", "Start something new in ${project.label}")
         // The menu belongs to the whole bar, so that it stands above it.
-        Box(Modifier.padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, bottom = PiSpacing.composerBottomGap)) {
+        Box(Modifier.piDockBox().padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, bottom = PiSpacing.composerBottomGap)) {
         PiComposerShell(focused = focused, busy = false, modifier = Modifier.onGloballyPositioned { bar = it.boundsInRoot() }.testTag("sessions-entry")) {
             StartBarBody(
                 opened = { opened }, closing = { 0f }, modifier = Modifier.piComposerCrown(focused = focused),

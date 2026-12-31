@@ -23,6 +23,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import app.pi.ui.components.PiHaptic
+import app.pi.ui.components.PiSpinner
+import app.pi.ui.components.piClickable
+import app.pi.ui.components.piFloatingCapsule
+import app.pi.ui.components.piScrollEdgeFade
+import app.pi.ui.theme.PiMotion
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -318,21 +334,61 @@ internal sealed interface WorkspaceCopy {
 private val ATTACHMENT_THUMB_SIZE = 68.dp
 
 
+/** How an attachment goes when its cross is pressed: it fades and shrinks, and is then taken out. */
+@Composable
+private fun rememberLeaving(onRemove: () -> Unit): Pair<Modifier, () -> Unit> {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val remove by androidx.compose.runtime.rememberUpdatedState(onRemove)
+    val here = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(1f) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var going by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    return Modifier.graphicsLayer { alpha = here.value; val s = 0.85f + 0.15f * here.value; scaleX = s; scaleY = s } to {
+        if (!going) {
+            going = true
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+            scope.launch { here.animateTo(0f, PiMotion.tweenQuick()); remove() }
+        }
+    }
+}
+
 /**
- * 输入框上方待发送图片缩略图：
- *  - 68dp 圆角图卡整面点击打开全屏多图画廊并定位到当前张（支持左右滑切与查看器内移除）；
- *  - 右上角移除键使用精确 24dp 独立 `Box.clickable`（绝不用会隐式扩张到 48dp 隐形热区的 M3
- *    `Surface(onClick = ...)`），彻底根除「点图片想预览结果误删」的交互缺陷；
- *  - 暂存多张图时左下角显示安静的序号标，便于确认发送顺序。
+ * The attachments of a message above its box, in every chat and in the bar for a new one (openspec one-job-line): they scroll, and
+ * fade out before Clear, which stands there from two on.
  */
 @Composable
-internal fun AttachmentThumb(
-    image: PiImage,
-    index: Int,
-    totalCount: Int = 1,
-    onPreview: () -> Unit,
-    onRemove: () -> Unit,
-) {
+internal fun AttachmentStrip(count: Int, onClear: (() -> Unit)?, modifier: Modifier = Modifier, items: @Composable RowScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    // A new one is brought into sight.
+    var had by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(count) }
+    androidx.compose.runtime.LaunchedEffect(count) {
+        if (count > had) { androidx.compose.runtime.withFrameNanos { }; scroll.animateScrollTo(scroll.maxValue, PiMotion.tweenStandard()) }
+        had = count
+    }
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        Row(
+            Modifier.weight(1f).piScrollEdgeFade(scroll, start = false).horizontalScroll(scroll)
+                .padding(start = PiSpacing.composerPageMargin, end = PiSpacing.composerPageMargin, top = PiSpacing.small, bottom = PiSpacing.inline).testTag("images"),
+            verticalAlignment = Alignment.CenterVertically, content = items,
+        )
+        if (count >= 2 && onClear != null) AttachmentPill(
+            Modifier.padding(start = PiSpacing.small, end = PiSpacing.composerPageMargin, bottom = PiSpacing.inline).testTag("clear-images"),
+            onClickLabel = tr("清空待发送附件", "Clear staged attachments"), onClick = onClear,
+        ) { Text(tr("清空", "Clear"), style = PiType.chipLabel, color = PiTheme.palette.text) }
+    }
+}
+
+/** Words above a message box, on the surface of the header's pills, because the conversation passes behind them. */
+@Composable
+internal fun AttachmentPill(modifier: Modifier = Modifier, onClickLabel: String? = null, onClick: (() -> Unit)? = null, content: @Composable RowScope.() -> Unit) = Row(
+    modifier.piFloatingCapsule(PiShapes.card, lifted = true)
+        .then(if (onClick == null) Modifier else Modifier.piClickable(role = Role.Button, onClickLabel = onClickLabel, haptic = PiHaptic.Tick, pressedScale = PiMotion.pressScale, onClick = onClick))
+        .heightIn(min = 32.dp).padding(horizontal = 13.dp, vertical = PiSpacing.gutter),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline), content = content,
+)
+
+/** A picture of the next message in a chat, see [AttachmentTile]. */
+@Composable
+internal fun AttachmentThumb(image: PiImage, index: Int, totalCount: Int = 1, onPreview: () -> Unit, onRemove: () -> Unit) {
     val thumbPx = with(LocalDensity.current) { ATTACHMENT_THUMB_SIZE.roundToPx() }
     val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, image.base64, thumbPx) {
         value = withContext(Dispatchers.IO) {
@@ -343,38 +399,53 @@ internal fun AttachmentThumb(
             }
         }
     }
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val thumbShape = RoundedCornerShape(12.dp)
+    AttachmentTile(bitmap, index, totalCount, onPreview, onRemove, kind = image.mimeType.substringAfter('/'))
+}
+
+/**
+ * 输入框上方待发送图片缩略图（所有输入框共用）：
+ *  - 68dp 圆角图卡整面点击打开全屏多图画廊并定位到当前张；
+ *  - 右上角移除键使用精确 24dp 独立 `Box.clickable`（绝不用会隐式扩张到 48dp 隐形热区的 M3
+ *    `Surface(onClick = ...)`），彻底根除「点图片想预览结果误删」的交互缺陷；
+ *  - 暂存多张图时左下角显示安静的序号标，便于确认发送顺序。
+ * [waiting]: it is still on its way to the Mac, and there is nothing to preview.
+ */
+@Composable
+internal fun AttachmentTile(bitmap: Bitmap?, index: Int, totalCount: Int, onPreview: () -> Unit, onRemove: () -> Unit, waiting: Boolean = false, kind: String = "") {
+    val (leaving, leave) = rememberLeaving(onRemove)
     Box(
-        modifier = Modifier
-            .padding(end = 10.dp, top = 6.dp)
+        modifier = leaving
+            .padding(end = PiSpacing.inner, top = PiSpacing.gutter)
             .size(ATTACHMENT_THUMB_SIZE + 8.dp),
     ) {
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .size(ATTACHMENT_THUMB_SIZE)
-                .clip(thumbShape)
+                .clip(PiShapes.cardInner)
                 .clickable(
+                    enabled = !waiting,
                     onClickLabel = tr("预览第 ${index + 1} 张图片", "Preview image ${index + 1}"),
                     onClick = onPreview,
-                ),
-            shape = thumbShape,
+                )
+                .testTag("image-$index"),
+            shape = PiShapes.cardInner,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                val decoded = bitmap
-                if (decoded != null) {
+                if (bitmap != null) {
                     Image(
-                        bitmap = decoded.asImageBitmap(),
+                        bitmap = bitmap.asImageBitmap(),
                         contentDescription = tr("待发送的第 ${index + 1} 张图片，点击预览", "Pending image ${index + 1}, tap to preview"),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
+                } else if (waiting) {
+                    PiSpinner(Modifier.semantics { contentDescription = tr("第 ${index + 1} 张图片传输中", "Sending image ${index + 1}") }, size = 22.dp, strokeWidth = 2.5.dp)
                 } else {
                     Text(
-                        image.mimeType.substringAfter('/').ifEmpty { tr("图片", "Image") },
+                        kind.ifEmpty { tr("图片", "Image") },
                         style = PiTheme.text.meta,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -383,7 +454,7 @@ internal fun AttachmentThumb(
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(4.dp)
+                            .padding(PiSpacing.small)
                             .clip(RoundedCornerShape(5.dp))
                             .background(Color.Black.copy(alpha = 0.58f))
                             .padding(horizontal = 5.dp, vertical = 1.dp),
@@ -402,22 +473,16 @@ internal fun AttachmentThumb(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .size(24.dp)
-                .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(Color(0xD91C1C22))
-                .clickable(
-                    onClickLabel = tr("移除第 ${index + 1} 张图片", "Remove image ${index + 1}"),
-                    onClick = {
-                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                        onRemove()
-                    },
-                ),
+                .piFloatingCapsule(CircleShape, lifted = true)
+                .clickable(onClickLabel = tr("移除第 ${index + 1} 张图片", "Remove image ${index + 1}"), onClick = leave)
+                .testTag("remove-$index"),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = PiIcons.Close,
                 contentDescription = tr("移除第 ${index + 1} 张图片", "Remove image ${index + 1}"),
                 modifier = Modifier.size(13.dp),
-                tint = Color.White,
+                tint = PiTheme.palette.text,
             )
         }
     }
@@ -446,22 +511,20 @@ internal fun StagedFileChip(
     file: app.pi.ui.StagedFile,
     onRemove: () -> Unit,
     onRetry: () -> Unit = {},
-    /** In place of the file's icon, such as the picture itself. */
-    picture: (@Composable () -> Unit)? = null,
 ) {
     val transfer = file.transfer
     val failed = transfer as? app.pi.ui.StagedFile.Transfer.Failed
     val palette = PiTheme.palette
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val (leaving, leave) = rememberLeaving(onRemove)
     Box(
-        modifier = Modifier
-            .padding(end = 10.dp, top = 6.dp)
+        modifier = leaving
+            .padding(end = PiSpacing.inner, top = PiSpacing.gutter)
             .height(ATTACHMENT_THUMB_SIZE + 8.dp),
         contentAlignment = Alignment.BottomStart,
     ) {
         Surface(
-            modifier = Modifier.height(ATTACHMENT_THUMB_SIZE),
-            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.height(ATTACHMENT_THUMB_SIZE).testTag("file"),
+            shape = PiShapes.cardInner,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             border = BorderStroke(0.75.dp, if (failed != null) palette.error else MaterialTheme.colorScheme.outlineVariant),
         ) {
@@ -472,14 +535,14 @@ internal fun StagedFileChip(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (picture != null) picture() else Icon(
+                Icon(
                     imageVector = PiIcons.FileText,
                     contentDescription = null,
                     tint = palette.accent,
                     modifier = Modifier.size(18.dp),
                 )
                 Column(
-                    modifier = Modifier.width(if (failed == null) 118.dp else 176.dp),
+                    modifier = Modifier.width(if (failed == null) 104.dp else 176.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
@@ -509,10 +572,7 @@ internal fun StagedFileChip(
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                         .clickable(
                             onClickLabel = tr("移除附件 ${file.displayName}", "Remove attachment ${file.displayName}"),
-                            onClick = {
-                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                                onRemove()
-                            },
+                            onClick = leave,
                         ),
                     contentAlignment = Alignment.Center,
                 ) {

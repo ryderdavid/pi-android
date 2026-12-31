@@ -76,6 +76,8 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -338,12 +340,14 @@ private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onTeam: (()
         Box(Modifier.weight(1f).fillMaxHeight()) {
             val density = LocalDensity.current
             var boxHeight by remember { mutableStateOf(110.dp) }
+            // What stands above his box: the cards, then the files.
+            var cards by remember { mutableStateOf(0.dp) }; var filesHeight by remember { mutableStateOf(0.dp) }
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime).then(if (showPage || aside) Modifier.clearAndSetSemantics { } else Modifier)) {
                 AgentCards { Feed(items, list, Modifier.fillMaxSize(), boxHeight + picker.taken, follow, { follow = it }, top = feedTop(typing || picker.open), reachable, onPi, openRakazo = { openRakazo("chat") }, openComputer, HisFeed, onOpenCrew = openCrew) }
-                // The conversation passes behind the message box and is gone below it. Nothing darkens above it.
+                // The conversation passes behind the message box and is gone below it.
                 val under = PiSpacing.composerBottomGap + (if (barred) 0.dp else with(density) { WindowInsets.navigationBars.exclude(WindowInsets.ime).getBottom(density).toDp() })
                 // ui-check: allow scrim: the lower edge of a chat, whose list is no PiFloatingPage
-                PiDockScrim(fade = boxHeight - under, solid = under + picker.taken, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
+                PiDockScrim(dock = boxHeight + picker.taken, under = under + picker.taken, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter), above = if (cards > 0.dp) cards else cards + filesHeight)
                 Column(Modifier.align(Alignment.BottomCenter)) {
                     Column(Modifier.onSizeChanged { boxHeight = with(density) { it.height.toDp() } }
                         .then(if (picker.open && model != null) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -355,8 +359,10 @@ private fun HisChat(contentPadding: PaddingValues, covered: Boolean, onTeam: (()
                             // There is no room to unfold it on a phone on its side.
                             onFold = { when { low -> computerOpen = true; typing -> { focus.clearFocus(); liveUnfolded = true }; else -> liveUnfolded = !liveUnfolded } }, onOpen = { computerOpen = true }, Modifier.padding(horizontal = PiSpacing.composerPageMargin))
                         VoiceStrip(view, history.messages, voice, hidden = showPage || computerOpen || covered || aside) { follow = true }
-                        if (AgentStore.staged.isNotEmpty()) AgentStagedFiles(AgentStore.staged)
-                        MessageBox(holder?.name ?: name, room?.who.orEmpty(), view, reachable, model, voice, picker.open, field, onPicker = openPicker, onTyping = { if (it && !picker.givingBack) picker.open = false }, onSent = { follow = true; picker.open = false; scope.launch { list.scrollToItem(0) } })
+                        Column(Modifier.onPlaced { cards = with(density) { (it.positionInParent().y.toDp() - PiSpacing.inline).coerceAtLeast(0.dp) } }) {
+                            Box(Modifier.onSizeChanged { filesHeight = with(density) { it.height.toDp() } }) { if (AgentStore.staged.isNotEmpty()) AgentStagedFiles(AgentStore.staged) }
+                            MessageBox(holder?.name ?: name, room?.who.orEmpty(), view, reachable, model, voice, picker.open, field, onPicker = openPicker, onTyping = { if (it && !picker.givingBack) picker.open = false }, onSent = { follow = true; picker.open = false; scope.launch { list.scrollToItem(0) } })
+                        }
                     }
                     if (picker.open && model != null) AgentModelPicker(model, AgentStore.cloud, busy = view.mood == "working", failed = AgentStore.modelFailed,
                         onOnce = { AgentStore.chooseCloud(it); picked() }, onStay = { AgentStore.useModel(it); picked() }, Modifier.inKeyboardPlace(picker))

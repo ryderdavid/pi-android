@@ -86,7 +86,7 @@ private fun CrewConversation(chat: CrewChat, covered: Boolean, onClose: () -> Un
             }
             val under = PiSpacing.composerBottomGap + if (app.pi.ui.navigation.LocalTabBar.current) 0.dp else with(density) { WindowInsets.navigationBars.exclude(WindowInsets.ime).getBottom(density).toDp() }
             // ui-check: allow scrim: the lower edge of a chat, whose list is no PiFloatingPage
-            PiDockScrim(fade = boxHeight - under, solid = under, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
+            PiDockScrim(dock = boxHeight, under = under, color = MaterialTheme.colorScheme.background, modifier = Modifier.align(Alignment.BottomCenter))
             Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { boxHeight = with(density) { it.height.toDp() } }.windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))) {
                 CrewMessageBox(chat, name) { follow = true; scope.launch { list.scrollToItem(0) } }
             }

@@ -560,6 +560,7 @@ internal object AgentStore {
 
     internal fun acceptedForTest(id: String, seq: Long) = keep(AgentRules.unsent(outbox.map { if (it.id == id) it.copy(seq = seq) else it }, history.messages, view?.over.orEmpty()))
 
+    internal fun stageForTest(files: List<StagedFile>) { stagedFiles.value = files }
     internal fun resetForTest(context: Context?) {
         computer?.close(); computer = null; stagedFiles.value = emptyList()
         closeWatch(); api = null; lastHost = null; app = context; viewers = 0; chats = 0; whom = ""
