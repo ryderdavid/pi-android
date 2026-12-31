@@ -8,7 +8,7 @@ import { WITHOUT_PACKAGES, conclusion } from '../src/research.ts'
 import { Spare } from '../src/research-spare.ts'
 import { levelOf, levelsFor } from '../src/research-levels.ts'
 import { COMPOSE, assistantCards } from '../src/agent-cards.ts'
-import { LOOK, SEE } from '../src/research-views.ts'
+import { LOOK, SEE, mendViews } from '../src/research-views.ts'
 // @ts-expect-error: a plain .mjs module, loaded as-is
 import { RESEARCH_CARDS, researchPrompt } from '../src/research-prompt.mjs'
 // @ts-expect-error: a plain .mjs module, loaded as-is
@@ -109,6 +109,31 @@ test('it learns from the pictures it reads, and decides last what he should see'
   assert.ok(text.indexOf(LOOK) > 0 && text.indexOf(LOOK) < text.indexOf('# How it looks'), 'with how to work')
   assert.ok(text.indexOf(SEE) > text.indexOf('PHOTOS PLEASE'), 'after every rule about cards')
   assert.ok(!assistantCards().includes(SEE.slice(0, 60)) && assistantCards().includes(COMPOSE), 'the assistant is told what he was told')
+})
+
+const fenced = (o: object, spaces?: number) => '```a2ui\n' + JSON.stringify(o, null, spaces) + '\n```'
+const row = (children: string[], ...parts: object[]) => ({ version: '1.0', createSurface: { surfaceId: 'answer-x', catalogId: 'pi.chat/v1', components: [{ id: 'root', component: 'Element', name: 'QuickView', version: 1, live: true, title: 'T', child: 'r' }, { id: 'r', component: 'Row', children }, ...parts] } })
+const said = (id: string, weight?: number) => ({ id, component: 'Words', text: id, ...(weight === undefined ? {} : { weight }) })
+
+test('a slip of the pen does not cost the whole view', () => {
+  const partsOf = (text: string) => JSON.parse(/```a2ui\n(.*)\n```/.exec(text)![1]).createSurface.components
+  assert.deepEqual(partsOf(mendViews('A.\n\n' + fenced(row(['a', 'c2', 'b'], said('a'), said('b')))))[1].children, ['a', 'b'], 'a part that is not there')
+  assert.deepEqual(partsOf(mendViews(fenced(row(['a', 'b'], said('a', 240), said('b', 120))))).slice(2).map((p: any) => p.weight), [100, 50], 'the same shares')
+  assert.deepEqual(partsOf(mendViews(fenced(row(['a', 'b'], said('a', 0), said('b', 4))))).slice(2).map((p: any) => p.weight), [0.01, 4])
+  assert.equal(mendViews(`One.\n${fenced(row(['a'], said('a')), 1)}\nTwo.`), `One.\n${fenced(row(['a'], said('a')))}\nTwo.`, 'on one line')
+  for (const same of ['plain', fenced(row(['a'], said('a', 6))), SEE, '```a2ui\n{"a":1}\n{"b":2}\n```']) assert.equal(mendViews(same), same)
+})
+
+test('in Research the mended answer is what the app gets and what is kept', async t => {
+  const s = await studio(t), broken = fenced(row(['a', 'c2'], said('a')))
+  s.says(broken)
+  for (const [where, mended] of [['knowledge', true], ['repo:demo', false]] as const) {
+    const chat = await s.open(where); await chat.turn('hello')
+    const end = chat.frames.findLast(f => f.name === 'agent' && f.data?.type === 'message_end' && f.data.message?.role === 'assistant')!
+    assert.equal(JSON.stringify(end.data.message.content).includes('c2'), !mended, where)
+    const kept = await chat.call('session.snapshot', { messages: true })
+    assert.equal(JSON.stringify(kept.data.messages.findLast((m: any) => m.role === 'assistant').content).includes('c2'), !mended, where + ', kept')
+  }
 })
 
 test('the views it copies the making from can be drawn', () => {

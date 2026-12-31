@@ -6,6 +6,8 @@
 - **D5. Shades that exist.** track, line, muted, text and accent go from faint to strong in every theme. Colours are never named in words, because the theme decides them.
 - **D6. Measured on answers.** The same questions, on different subjects, are asked with the old and the new text. Two of them must stay plain. The owner tries questions of his own that were kept out of the text and out of these runs.
 
+- **D7. Slips are mended on the Mac.** About one composed view in ten had one of three slips for which the app refuses the whole card: a named part that is not there, weights above 100, one card over several lines. `mendViews` puts these right when the answer is finished (`message_end`), before the app draws it for good and before it is saved. In Research only.
+
 ## Component inventory
 Nothing new in the app: QuickView with Column, Row, Words, Draw, Meter, TimeTrack, Tabs and Slider, and the pi-ui blocks. For previews on the Mac, the scene `pi-ui` draws one block with `GenUiFence`.
 

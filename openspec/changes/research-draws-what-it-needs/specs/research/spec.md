@@ -18,3 +18,7 @@ Research SHALL learn from the charts, maps and drawings it meets while it reads,
 #### Scenario: Not certain
 - **WHEN** sources disagree
 - **THEN** the view shows it, and does not draw it as certain
+
+#### Scenario: A slip in a view
+- **WHEN** a view names a part that is not there, has weights beyond the range or is written over several lines
+- **THEN** the view is drawn without the slip, live and when the chat is opened again
