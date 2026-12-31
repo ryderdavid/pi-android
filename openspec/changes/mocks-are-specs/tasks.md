@@ -20,6 +20,6 @@
 
 ## 4. Pronouns (D13)
 
-- [x] 4.1 The setting drawn in the sheet "Name and role": board `pronouns`, revision 2, signed off on 29 December. Tweak and Dashi are she
+- [x] 4.1 The setting drawn in the sheet "Name and role": board `pronouns`, revision 2, signed off on 29 December. Tilly and Della are she
 - [x] 4.2 Daemon: kept in `team.json`, told to the assistant and the crew, with tests
 - [x] 4.3 App: the setting, and every sentence about one of the team uses it

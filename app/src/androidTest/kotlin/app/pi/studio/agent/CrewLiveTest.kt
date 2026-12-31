@@ -138,7 +138,7 @@ class CrewLiveTest {
         shot("8-crew")
     }
 
-    /** `-e reports peso,finances` with LAB_REPORTS: each is drawn whole, with every card in it. For looking at real ones. */
+    /** `-e reports pavo,fableton` with LAB_REPORTS: each is drawn whole, with every card in it. For looking at real ones. */
     @Test fun keptReportsAreDrawn() {
         val ids = arguments.getString("reports")?.split(',').orEmpty()
         assumeTrue(ids.isNotEmpty())

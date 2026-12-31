@@ -36,7 +36,7 @@ Nothing new is drawn in a screen file.
 
 **D12. Extended, not redrawn.** The reference is the very screen that is changed, as the owner last knew it, not another screen that seems alike. It is redrawn first and held against his picture; only then something is added. A board begins with the screen as it is in the app and names what is new. The rest is not up for invention, in the mock or in the build.
 
-**D13. Pronouns.** The owner sets for each of the team whether it is he, she or they; Tweak is she. It is set in the sheet "Name and role" (board `pronouns`, revision 2, signed off). Tweak and Dashi are she from the start; somebody new begins with they. The daemon keeps it in `crew/team.json` and not in the roster, whose strict shape an older daemon has to read. Whoever has none is he, as the app has said until now. It is used in two places: what the app writes about somebody, and what the agents are told, because they are given only names and roles of each other and otherwise guess. A change counts from the next job, like the other words.
+**D13. Pronouns.** The owner sets for each of the team whether it is he, she or they; Tilly is she. It is set in the sheet "Name and role" (board `pronouns`, revision 2, signed off). Tilly and Della are she from the start; somebody new begins with they. The daemon keeps it in `crew/team.json` and not in the roster, whose strict shape an older daemon has to read. Whoever has none is he, as the app has said until now. It is used in two places: what the app writes about somebody, and what the agents are told, because they are given only names and roles of each other and otherwise guess. A change counts from the next job, like the other words.
 
 ## Risks
 

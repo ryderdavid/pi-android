@@ -11,7 +11,7 @@
 4. A message can take it elsewhere (D4).
 5. It goes back to the assistant when the matter is settled: the small model reads the owner's words as an end, or thirty minutes pass without a message. The next message is then judged afresh.
 
-**D4. Whom a message is for.** Before it is given on, the small model chooses between staying, the assistant, and each specialist. It has at most 1.5 seconds. Doubt, delay, failure or no model means staying. If it changes hands, the thread says "Peso took this" with "Keep with Tweak", which takes the message back if nothing was done with it yet, and gives it to Tweak. A name at the beginning ("Peso, …") decides without the model.
+**D4. Whom a message is for.** Before it is given on, the small model chooses between staying, the assistant, and each specialist. It has at most 1.5 seconds. Doubt, delay, failure or no model means staying. If it changes hands, the thread says "Pavo took this" with "Keep with Tilly", which takes the message back if nothing was done with it yet, and gives it to Tilly. A name at the beginning ("Pavo, …") decides without the model.
 
 **D5. Never while he writes.** The message box names whom it is for. That does not change from the first letter until it is sent or emptied. A message goes to the one who was named, unless D4 says otherwise and shows it.
 

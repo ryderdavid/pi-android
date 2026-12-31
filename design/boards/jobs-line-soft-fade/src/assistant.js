@@ -43,7 +43,7 @@ function take(w) {
   if (!n) return add(line(w, w === 'captain' ? 'is back with you' : 'is with you'))
   add(line(w, n.kind === 'ask' ? 'has a question' : 'has an answer'))
   if (n.kind === 'ask') return void flow('The boathouse has a table for four at 5, right after the picnic. Shall I hold it until tomorrow?')
-  if (w === 'shellington' && !talk.dataset.told) { talk.dataset.told = 1; return flow(SAY.shellington[0][1]) }
+  if (w === 'silverbrook' && !talk.dataset.told) { talk.dataset.told = 1; return flow(SAY.silverbrook[0][1]) }
   flow(SAY[w].at(-1)[1])
 }
 stack.onclick = () => news.length === 1 ? take(news[0].w) : menu()
@@ -68,20 +68,20 @@ function flow(text, then) {
   more(); return e
 }
 const SAY = {
-  tweak: [[/drain|hose/i, 'Yes, with a hose. The floor drain by the stairs is low enough for it.'], [/loud|noise|quiet|db/i, 'The 22-pint one has 42 dB, about as loud as a library. The other has 51, and that you would hear upstairs.'], [/keep|\?$/i, 'I’ll check that and tell you here.'], [/./, 'Two fit under the stairs. I’d take the 22-pint one: 42 dB, $189. The other is $30 cheaper, and you would hear it upstairs.']],
-  peso: [[/yes|hold|sure/i, 'Done. The table is yours until tomorrow at noon.'], [/dinner|eat|lunch/i, 'The place by the boathouse has a table at 5. Shall I hold it?'], [/./, 'The lake. Leave at 9, be there by 10:15, picnic on the east side, and home before 3 so everybody can rest before the stars.']],
-  shellington: [[/./, 'Clear from 9 PM, with little wind. The Moon sets at 10:40, so start with the Pleiades and leave the faint ones for later.']],
+  tilly: [[/drain|hose/i, 'Yes, with a hose. The floor drain by the stairs is low enough for it.'], [/loud|noise|quiet|db/i, 'The 22-pint one has 42 dB, about as loud as a library. The other has 51, and that you would hear upstairs.'], [/keep|\?$/i, 'I’ll check that and tell you here.'], [/./, 'Two fit under the stairs. I’d take the 22-pint one: 42 dB, $189. The other is $30 cheaper, and you would hear it upstairs.']],
+  pavo: [[/yes|hold|sure/i, 'Done. The table is yours until tomorrow at noon.'], [/dinner|eat|lunch/i, 'The place by the boathouse has a table at 5. Shall I hold it?'], [/./, 'The lake. Leave at 9, be there by 10:15, picnic on the east side, and home before 3 so everybody can rest before the stars.']],
+  silverbrook: [[/./, 'Clear from 9 PM, with little wind. The Moon sets at 10:40, so start with the Pleiades and leave the faint ones for later.']],
   captain: [[/./, 'Noted. I’ll keep an eye on it.']],
 }
-const TOPIC = [['shellington', /\b(sky|stars?|moon|telescope|clouds?)\b/i], ['peso', /\b(saturday|lake|picnic|dinner|weekend|trip)\b/i], ['tweak', /\b(dehumidifier|drain|loud|order|buy|pint)\b/i]]
-const ENDS = /\b(thanks|thank you|that.s all)\b/i, NAMED = /^\s*(barnacles|tweak|peso|shellington)\b[,:]?/i
+const TOPIC = [['silverbrook', /\b(sky|stars?|moon|telescope|clouds?)\b/i], ['pavo', /\b(saturday|lake|picnic|dinner|weekend|trip)\b/i], ['tilly', /\b(dehumidifier|drain|loud|order|buy|pint)\b/i]]
+const ENDS = /\b(thanks|thank you|that.s all)\b/i, NAMED = /^\s*(barnacles|tilly|pavo|silverbrook)\b[,:]?/i
 const whom = t => { const n = NAMED.exec(t)?.[1].toLowerCase(); return n ? (n === 'barnacles' ? 'captain' : n) : ENDS.test(t) ? 'captain' : TOPIC.find(([, r]) => r.test(t))?.[0] ?? sel }
 const said = (w, t) => SAY[w].find(([r]) => r.test(t))[1]
 function answer(w, text) {
   show(w, 'work')
   return setTimeout(() => { const done = () => show(w, 'done')
     if (w !== sel) { done(); return comes(w, 'done') }
-    if (w === 'tweak' && /\b(order|buy)\b/i.test(text)) return flow('This is the one, with everything it costs:', () => { order(add(el(D.ask))); done() })
+    if (w === 'tilly' && /\b(order|buy)\b/i.test(text)) return flow('This is the one, with everything it costs:', () => { order(add(el(D.ask))); done() })
     flow(said(w, text), done) }, 1300)
 }
 function say(text) {
@@ -102,7 +102,7 @@ function say(text) {
 }
 function order(card) {
   const [yes, no] = all('.two button', card), end = t => { $('.two', card).outerHTML = `<div class="said">${D.tick}${t}</div>` }
-  yes.onclick = () => { end('Approved'); show('tweak', 'work'); setTimeout(() => { add(line('tweak', 'ordered it')); flow('Done. It comes on Friday.', () => show('tweak', 'done')) }, 1500) }
+  yes.onclick = () => { end('Approved'); show('tilly', 'work'); setTimeout(() => { add(line('tilly', 'ordered it')); flow('Done. It comes on Friday.', () => show('tilly', 'done')) }, 1500) }
   no.onclick = () => { end('Refused'); setTimeout(() => flow('OK, I won’t order it.'), 700) }
 }
 

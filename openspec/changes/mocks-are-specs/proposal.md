@@ -1,6 +1,6 @@
 ## Why
 
-The owner signed off the board `take-over`, and build 145 did not look like it. The ring around whoever has the word lies on the figure's circle and makes it look smaller; in the mock it stands around the whole circle with a gap. The top of the assistant's chat has a fade of its own, larger than on any other screen, which washes out the first line. "Tweak has an answer" stands below the answer instead of above it.
+The owner signed off the board `take-over`, and build 145 did not look like it. The ring around whoever has the word lies on the figure's circle and makes it look smaller; in the mock it stands around the whole circle with a gap. The top of the assistant's chat has a fade of its own, larger than on any other screen, which washes out the first line. "Tilly has an answer" stands below the answer instead of above it.
 
 Three things let this through:
 - After the sign-off the mock was not opened again. The build was judged from memory and called a match.

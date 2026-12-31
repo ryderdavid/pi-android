@@ -51,8 +51,8 @@ class AgentTopTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val on = InstrumentationRegistry.getInstrumentation()
     private var dark by mutableStateOf(true)
-    private val names = listOf("tweak" to "Tweak", "peso" to "Peso", "shellington" to "Shellington")
-    private val jobs = mapOf("tweak" to "Quiet dehumidifier", "peso" to "Saturday at the lake", "shellington" to "Sky on Saturday")
+    private val names = listOf("tilly" to "Tilly", "pavo" to "Pavo", "silverbrook" to "Silverbrook")
+    private val jobs = mapOf("tilly" to "Quiet dehumidifier", "pavo" to "Saturday at the lake", "silverbrook" to "Sky on Saturday")
     private val long = "Yes, Saturday is good for it. The sky clears around 8 and stays clear until about 2 in the morning, with little wind. It gets cold quickly by the water, so take the thick jackets.\\n\\nThis is the order I would go in:\\n\\n" +
         "- **9:00 PM, the Pleiades.** High in the south and easy with binoculars, so everybody sees something at once.\\n- **9:40 PM, Jupiter.** Two dark bands and all four large moons. Use the 10 mm eyepiece and wait a moment until it settles.\\n" +
         "- **10:40 PM, the Moon sets.** From here on it is really dark, and the faint ones are worth it.\\n- **11:00 PM, the Orion Nebula.** Start with the 25 mm eyepiece. The kids will see the four stars in the middle first.\\n\\n" +
@@ -61,7 +61,7 @@ class AgentTopTest {
     /** [states]: running, needs_owner, finished, or waits for a result that he has not seen. [with]: who has the word. */
     private fun show(states: Map<String, String>, with: String = "", asked: Boolean = true) {
         val now = System.currentTimeMillis(); val then = now - 5 * 3600_000L
-        val members = names.joinToString { (id, name) -> """{"id":"$id","name":"$name","role":"Work","artwork":"t1","pronouns":"${if (id == "tweak") "she" else "he"}"}""" }
+        val members = names.joinToString { (id, name) -> """{"id":"$id","name":"$name","role":"Work","artwork":"t1","pronouns":"${if (id == "tilly") "she" else "he"}"}""" }
         fun state(s: String) = if (s == "waits") "finished" else s
         val threads = names.filter { it.first in states }.asReversed().joinToString { (id, _) -> """{"id":"cr-$id","who":"$id","title":"${jobs[id]}","state":"${state(states.getValue(id))}","activity":"Reading the calendar","at":${now - 90_000}${if (states[id] == "waits") ""","waits":true""" else ""}}""" }
         fun text(t: String) = """{"kind":"text","text":"$t"}"""
@@ -72,11 +72,11 @@ class AgentTopTest {
             add(said("user", text("And is the sky any good this weekend?"), then)); add(said("agent", text(long), then))
             if (asked) {
                 add(said("user", text("Find me a quiet dehumidifier. And what could we do on Saturday, with the telescope?"), now))
-                add(said("agent", text("Tweak looks for one, Peso plans the day, and Shellington checks the sky.") + states.keys.joinToString("") { "," + row(it) }, now))
+                add(said("agent", text("Tilly looks for one, Pavo plans the day, and Silverbrook checks the sky.") + states.keys.joinToString("") { "," + row(it) }, now))
             }
-            if (with == "tweak") {
-                add(said("agent", """{"kind":"turn","who":"tweak","thread":"cr-tweak","why":"answered"}""", now))
-                add(said("agent", row("tweak", ""","report":true""") + "," + text("Two fit under the stairs. I’d take the 22-pint one: 42 dB, $189. The other is $30 cheaper, and you would hear it upstairs."), now))
+            if (with == "tilly") {
+                add(said("agent", """{"kind":"turn","who":"tilly","thread":"cr-tilly","why":"answered"}""", now))
+                add(said("agent", row("tilly", ""","report":true""") + "," + text("Two fit under the stairs. I’d take the 22-pint one: 42 dB, $189. The other is $30 cheaper, and you would hear it upstairs."), now))
             }
         }.joinToString()
         val room = if (with.isEmpty()) """{"thread":"","who":""}""" else """{"thread":"cr-$with","who":"$with"}"""
@@ -126,7 +126,7 @@ class AgentTopTest {
         put("chat", feed)
         // The board draws a line over the whole width of the conversation.
         for (n in nodes("agent-message:m4")) for ((who, _) in names) box("crew-row:cr-$who")?.let { put("line-$who", Rect(at(n).left, it.top, at(n).right, it.bottom)) }
-        put("now-tweak", box("turn:answered"))
+        put("now-tilly", box("turn:answered"))
         // Its words stand 14 and 4 inside of it.
         val plate = box("agent-plate")?.let { Rect(it.left - 14 * density, it.top - 4 * density, it.right + 14 * density, it.bottom + 4 * density) }; val disc = nodes("agent-disc").map(::at).filter { plate != null && it.top < plate.top && kotlin.math.abs(it.center.x - plate.center.x) < 3 * density }.minByOrNull { it.top }
         if (plate != null && disc != null) put("figure-" + (AgentStore.room?.who?.ifEmpty { null } ?: "captain"), Rect(plate.center.x - 95 * density, disc.top, plate.center.x + 95 * density, plate.bottom))
@@ -144,44 +144,44 @@ class AgentTopTest {
     private fun chosen(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.Selected) == true
 
     @Test fun theScreensOfTheBoard() {
-        val one = mapOf("tweak" to "finished", "peso" to "running", "shellington" to "waits"); val many = mapOf("tweak" to "waits", "peso" to "needs_owner", "shellington" to "waits")
+        val one = mapOf("tilly" to "finished", "pavo" to "running", "silverbrook" to "waits"); val many = mapOf("tilly" to "waits", "pavo" to "needs_owner", "silverbrook" to "waits")
         start(); show(emptyMap(), asked = false); keep("alone"); assertTrue(nodes("crew-news").isEmpty())
-        show(one, "tweak"); keep("one"); assertEquals("she is at the top, he came out", 1, nodes("crew-news:shellington").size); assertTrue(nodes("crew-news:tweak").isEmpty()); assertEquals(1, nodes("crew-busy").size)
-        assertTrue("the line says it, and no heading does", nodes("crew-row:cr-tweak").size == 1)
-        press("agent-team"); keep("menu"); assertTrue(chosen(rule.onNodeWithTag("team-menu:tweak").fetchSemanticsNode())); assertTrue(box("team-menu:shellington")!!.top < box("team-menu:tweak")!!.top)
-        press("team-menu:tweak")
-        show(many); keep("many"); val out = listOf("tweak", "shellington", "peso").map { box("crew-news:$it")!!.left }; assertEquals("who asks is next to the icon", out.sorted(), out)
+        show(one, "tilly"); keep("one"); assertEquals("she is at the top, he came out", 1, nodes("crew-news:silverbrook").size); assertTrue(nodes("crew-news:tilly").isEmpty()); assertEquals(1, nodes("crew-busy").size)
+        assertTrue("the line says it, and no heading does", nodes("crew-row:cr-tilly").size == 1)
+        press("agent-team"); keep("menu"); assertTrue(chosen(rule.onNodeWithTag("team-menu:tilly").fetchSemanticsNode())); assertTrue(box("team-menu:silverbrook")!!.top < box("team-menu:tilly")!!.top)
+        press("team-menu:tilly")
+        show(many); keep("many"); val out = listOf("tilly", "silverbrook", "pavo").map { box("crew-news:$it")!!.left }; assertEquals("who asks is next to the icon", out.sorted(), out)
         assertTrue("they stay clear of the figure", out[0] > box("agent-plate")!!.center.x + 28 * density)
-        dark = false; show(many); keep("light"); show(one, "tweak"); press("agent-team"); keep("lightmenu"); press("team-menu:tweak")
+        dark = false; show(many); keep("light"); show(one, "tilly"); press("agent-team"); keep("lightmenu"); press("team-menu:tilly")
     }
     @Test fun theConversationRunsUpBehindTheHeader() {
-        start(); show(mapOf("tweak" to "finished", "peso" to "running", "shellington" to "waits"), "tweak")
+        start(); show(mapOf("tilly" to "finished", "pavo" to "running", "silverbrook" to "waits"), "tilly")
         rule.onNodeWithTag("agent-feed").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 330f * density) }; rule.waitForIdle()
         keep("scrolled"); assertEquals("nothing is cut off below the top of the screen", 0f, box("agent-feed")!!.top, 1f); assertTrue("it can be scrolled", nodes("agent-message:m3").first().let(::at).top > 0)
     }
     @Test fun aTapGivesTheWord() {
         val members = names.map { (id, name) -> CrewMember(id, name, "Work", "t1") }; val asked = mutableListOf<String>()
         fun t(who: String, state: String, waits: Boolean = false) = CrewThread("cr-$who", who, "Work", state, at = System.currentTimeMillis(), waits = waits)
-        var crew by mutableStateOf(AgentCrew(members, listOf(t("shellington", "finished", true), t("tweak", "finished")), team = true)); var room by mutableStateOf<AgentRoom?>(AgentRoom("cr-tweak", "tweak")); var team = 0; val opened = mutableListOf<String>()
+        var crew by mutableStateOf(AgentCrew(members, listOf(t("silverbrook", "finished", true), t("tilly", "finished")), team = true)); var room by mutableStateOf<AgentRoom?>(AgentRoom("cr-tilly", "tilly")); var team = 0; val opened = mutableListOf<String>()
         rule.setContent { AsOnHisPhone { AgentTop(AgentPlate("Cpt. Barnacles", AgentPlate.Tone.Name), "Cpt. Barnacles", AgentPose.Idle, small = false, crew = crew, room = room, onHim = { opened += "him" }, onOpen = { opened += it }, onTeam = { team++ }, onTurn = { asked += it }) } }
-        press("crew-news"); assertEquals("one alone comes at once", listOf("cr-shellington"), asked)
-        press("agent-team"); press("team-menu:tweak"); assertEquals("he is with her already", 1, asked.size)
-        press("agent-team"); press("team-menu:assistant"); press("agent-team"); press("team-menu:peso"); assertEquals(listOf("cr-shellington", "", "peso"), asked)
-        press("agent-team"); press("team-menu:team"); assertEquals(1, team); press("agent-who"); assertEquals(listOf("cr-tweak"), opened)
-        rule.runOnIdle { crew = crew.copy(threads = crew.threads + t("peso", "needs_owner")) }; rule.waitForIdle(); press("crew-news"); assertEquals("several open the list", 3, asked.size); press("team-menu:peso"); assertEquals("cr-peso", asked.last())
+        press("crew-news"); assertEquals("one alone comes at once", listOf("cr-silverbrook"), asked)
+        press("agent-team"); press("team-menu:tilly"); assertEquals("he is with her already", 1, asked.size)
+        press("agent-team"); press("team-menu:assistant"); press("agent-team"); press("team-menu:pavo"); assertEquals(listOf("cr-silverbrook", "", "pavo"), asked)
+        press("agent-team"); press("team-menu:team"); assertEquals(1, team); press("agent-who"); assertEquals(listOf("cr-tilly"), opened)
+        rule.runOnIdle { crew = crew.copy(threads = crew.threads + t("pavo", "needs_owner")) }; rule.waitForIdle(); press("crew-news"); assertEquals("several open the list", 3, asked.size); press("team-menu:pavo"); assertEquals("cr-pavo", asked.last())
         // A Mac that cannot do this yet: the team as before, and a conversation of his own.
-        rule.runOnIdle { room = null; crew = crew.copy(threads = listOf(t("peso", "needs_owner"))) }; rule.waitForIdle(); press("agent-team"); assertEquals(2, team); press("crew-news"); assertEquals("cr-peso", opened.last()); press("agent-who"); assertEquals("him", opened.last())
+        rule.runOnIdle { room = null; crew = crew.copy(threads = listOf(t("pavo", "needs_owner"))) }; rule.waitForIdle(); press("agent-team"); assertEquals(2, team); press("crew-news"); assertEquals("cr-pavo", opened.last()); press("agent-who"); assertEquals("him", opened.last())
     }
     /** The board `captain-top-left`, direction c. */
     @Test fun theAssistantWaitsAtTheTopLeft() {
-        val two = mapOf("tweak" to "finished", "peso" to "needs_owner", "shellington" to "waits")
+        val two = mapOf("tilly" to "finished", "pavo" to "needs_owner", "silverbrook" to "waits")
         start(); show(emptyMap(), asked = false); assertTrue("he stands in the middle", nodes("back-to-assistant").isEmpty())
-        show(mapOf("tweak" to "finished", "peso" to "running", "shellington" to "waits"), "tweak"); keep("back-one"); assertEquals(1, nodes("back-to-assistant").size)
-        show(two, "tweak"); keep("back-two"); dark = false; keep("back-light")
+        show(mapOf("tilly" to "finished", "pavo" to "running", "silverbrook" to "waits"), "tilly"); keep("back-one"); assertEquals(1, nodes("back-to-assistant").size)
+        show(two, "tilly"); keep("back-two"); dark = false; keep("back-light")
     }
     /** On the way he is one figure: it begins where he stands in the middle, and ends at the top left. */
     @Test fun heWalksThereAndBack() {
-        val crew = AgentCrew(names.map { (id, name) -> CrewMember(id, name, "Work", "t1") }, listOf(CrewThread("cr-tweak", "tweak", "Work", "finished", at = 1)), team = true)
+        val crew = AgentCrew(names.map { (id, name) -> CrewMember(id, name, "Work", "t1") }, listOf(CrewThread("cr-tilly", "tilly", "Work", "finished", at = 1)), team = true)
         on.runOnMainSync { AgentStore.resetForTest(on.targetContext) }; start(); show(emptyMap(), asked = false)
         var room by mutableStateOf(AgentRoom()); var small by mutableStateOf(false); var mood by mutableStateOf("idle"); val asked = mutableListOf<String>()
         rule.runOnUiThread { rule.activity.setContent { AsOnHisPhone { AgentTop(AgentPlate("Cpt. Barnacles", AgentPlate.Tone.Name), "Cpt. Barnacles", AgentPose.Idle, small = small, crew = crew, room = room, onHim = { }, onOpen = { }, onTeam = { }, onTurn = { asked += it; room = AgentRoom() }, own = mood) } } }
@@ -199,7 +199,7 @@ class AgentTopTest {
             fun him() = find(nodes("back-to-assistant").single())!!.boundsInRoot
             val stood = middle(what)
             rule.mainClock.autoAdvance = false
-            rule.runOnUiThread { room = AgentRoom("cr-tweak", "tweak") }; rule.mainClock.advanceTimeByFrame(); rule.mainClock.advanceTimeByFrame(); rule.mainClock.advanceTimeByFrame()
+            rule.runOnUiThread { room = AgentRoom("cr-tilly", "tilly") }; rule.mainClock.advanceTimeByFrame(); rule.mainClock.advanceTimeByFrame(); rule.mainClock.advanceTimeByFrame()
             val begins = him(); val xs = mutableListOf(begins.center.x)
             repeat(30) { rule.mainClock.advanceTimeByFrame(); xs += him().center.x }
             rule.mainClock.autoAdvance = true; rule.waitForIdle()
@@ -216,7 +216,7 @@ class AgentTopTest {
     }
     /** The board `pronouns`: one more row in the sheet that is there. */
     @Test fun pronounsStandInNameAndRole() {
-        val she = TeamMember(id = "tweak", name = "Tweak", role = "House and workshop", `when` = "Repairs", text = "Measures first.", base = "b", artwork = "t1", pronouns = "she")
+        val she = TeamMember(id = "tilly", name = "Tilly", role = "House and workshop", `when` = "Repairs", text = "Measures first.", base = "b", artwork = "t1", pronouns = "she")
         on.runOnMainSync { AgentStore.resetForTest(on.targetContext); TeamStore.showForTest(TeamState(members = listOf(she))) }
         var shown by mutableStateOf(she)
         rule.setContent {

@@ -14,7 +14,7 @@ A request may carry `state: {tab, folds}` and `looks`. With `state`, the app dra
 The state is passed as a composition local that `A2Tabs` and `Fold` read for their first value. Nothing is tapped, so the drawing stays out of sight and needs no focus.
 
 ## D4. Who of the crew may ask
-`crew/designer.json` in the assistant's folder names one member: `{"id": "min"}`. That member's process gets `PI_ELEMENTS_DESIGNER=1`, the drawing is registered in it, and its `phone.draw` is answered. For every other member `phone.draw` stays refused. The roster keeps its shape. The file is written by the crew's installer in pi-studio-extensions.
+`crew/designer.json` in the assistant's folder names one member: `{"id": "miv"}`. That member's process gets `PI_ELEMENTS_DESIGNER=1`, the drawing is registered in it, and its `phone.draw` is answered. For every other member `phone.draw` stays refused. The roster keeps its shape. The file is written by the crew's installer in pi-studio-extensions.
 
 ## D5. The emulator
 `tools/card-drawer.sh` makes an AVD of its own (`PiCardDrawer`, a phone, from the newest image with Google APIs that is installed) if there is none, starts it without a window, installs the debug build when it is newer, and opens `CardDrawerActivity` with the daemon's local address and token as extras. The script is the program of a launchd job, so the emulator comes back after a restart. Inside the emulator the Mac is `10.0.2.2`, which the debug build already allows.

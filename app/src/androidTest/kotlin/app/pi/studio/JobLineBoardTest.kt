@@ -156,7 +156,7 @@ class JobLineBoardTest {
     @Test fun imagesForTheAssistant() {
         val now = System.currentTimeMillis()
         fun said(id: Int, role: String, text: String) = """{"id":"m$id","seq":$id,"role":"$role","at":$now,"runId":"r$id","blocks":[{"kind":"text","text":"$text"}]}"""
-        val talk = (1..6).joinToString { said(it, if (it % 2 == 1) "user" else "agent", if (it % 2 == 1) "Find me a quiet dehumidifier. And what could we do on Saturday, with the telescope?" else "Tweak looks for one, Peso plans the day, and Shellington checks the sky. I tell you when they are back, and what I would do.") }
+        val talk = (1..6).joinToString { said(it, if (it % 2 == 1) "user" else "agent", if (it % 2 == 1) "Find me a quiet dehumidifier. And what could we do on Saturday, with the telescope?" else "Tilly looks for one, Pavo plans the day, and Silverbrook checks the sky. I tell you when they are back, and what I would do.") }
         val view = agent(talk)
         val folder = File(on.targetContext.cacheDir, "agent-files").apply { mkdirs() }; File(folder, "aa01.jpg").writeBytes(jpeg(0xFF3A2A12.toInt())); File(folder, "aa02.jpg").writeBytes(jpeg(0xFFF8F6F0.toInt()))
         fun f(id: Long, name: String, stored: String?, t: StagedFile.Transfer = StagedFile.Transfer.Done) = StagedFile("", name, 240 * 1024, mac = "m", uploadId = id, transfer = t, stored = stored)

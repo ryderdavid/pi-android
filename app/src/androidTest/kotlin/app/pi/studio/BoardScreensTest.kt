@@ -104,9 +104,9 @@ class BoardScreensTest {
         was = PiUiScale.scalePercent
         on.runOnMainSync { PiUiScale.setScalePercent(on.targetContext, PiUiScale.NATIVE_PERCENT); AgentStore.resetForTest(on.targetContext) }
         val now = System.currentTimeMillis()
-        val members = listOf("shellington" to "Shellington", "peso" to "Peso", "tweak" to "Tweak", "inkling" to "Professor Inkling", "finances" to "Dashi").joinToString { (id, n) -> """{"id":"$id","name":"$n","role":"Work","artwork":"t1"}""" }
+        val members = listOf("silverbrook" to "Silverbrook", "pavo" to "Pavo", "tilly" to "Tilly", "iverlyn" to "Professor Iverlyn", "fableton" to "Della").joinToString { (id, n) -> """{"id":"$id","name":"$n","role":"Work","artwork":"t1"}""" }
         val view = """{"kind":"agent","engine":"pi","now":$now,"id":"assistant","name":"Cpt. Barnacles","link":"live","mood":"idle","version":null,"openUrl":"","activity":null,"writing":"","unread":false,"unprompted":false,"finishedLongAt":null,"stopping":false,
-            "messages":[],"waiting":[],"olderCursor":null,"artwork":"t1","driving":null,"model":{"now":{"id":"opus","name":"Opus 5.6","by":"Anthropic"}},"made":true,"crew":{"team":true,"members":[$members],"threads":[{"id":"cr-tweak","who":"tweak","title":"Open remodel items","state":"running","activity":"Looking at mail","at":$now},{"id":"cr-peso","who":"peso","title":"a free morning in January","state":"finished","at":${now - 3_600_000}}]}}"""
+            "messages":[],"waiting":[],"olderCursor":null,"artwork":"t1","driving":null,"model":{"now":{"id":"opus","name":"Opus 5.6","by":"Anthropic"}},"made":true,"crew":{"team":true,"members":[$members],"threads":[{"id":"cr-tilly","who":"tilly","title":"Open remodel items","state":"running","activity":"Looking at mail","at":$now},{"id":"cr-pavo","who":"pavo","title":"a free morning in January","state":"finished","at":${now - 3_600_000}}]}}"""
         on.runOnMainSync { AgentStore.receive(Json.parseToJsonElement(view).jsonObject) }
         // As the app's own window does it: the screens make room for the keyboard themselves.
         rule.runOnUiThread { @Suppress("DEPRECATION") rule.activity.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
@@ -132,11 +132,11 @@ class BoardScreensTest {
     @Test fun theTeam() {
         val text = "Gentle, careful and well prepared, the one who thinks of the water bottle. One plan and not a list, with one way out if it goes wrong."
         fun m(id: String, name: String, role: String) = TeamMember(id, name, role, "School, camps and activities, childcare, days out and trips, restaurants, dinners for two.", text, "b", artwork = "t1", pronouns = "he", notes = List(6) { TeamNote("", "Note $it") })
-        val state = TeamState(listOf(m("shellington", "Shellington", "Astronomy and science"), m("peso", "Peso", "Family and outings"), m("tweak", "Tweak", "House and workshop"), m("inkling", "Professor Inkling", "Research"), m("finances", "Dashi", "Finances")))
+        val state = TeamState(listOf(m("silverbrook", "Silverbrook", "Astronomy and science"), m("pavo", "Pavo", "Family and outings"), m("tilly", "Tilly", "House and workshop"), m("iverlyn", "Professor Iverlyn", "Research"), m("fableton", "Della", "Finances")))
         on.runOnMainSync { TeamStore.showForTest(state); AppTabs.place = AppTab.Agents }
         rule.setContent { Solarized { InTabs() } }; rule.waitForIdle()
         press("agent-team"); runCatching { press("team-menu:team") }; on.runOnMainSync { TeamStore.showForTest(state) }; keep("team")
-        press("team-member:peso"); keep("member")
+        press("team-member:pavo"); keep("member")
     }
     @Test fun theSessions() {
         lateinit var vm: PiSessionViewModel; val now = System.currentTimeMillis()
@@ -151,8 +151,8 @@ class BoardScreensTest {
     @Test fun theGallery() {
         val now = System.currentTimeMillis(); val hour = 3_600_000L
         fun t(type: String, name: String, title: String, by: String, hours: Long, pinned: Boolean = false) = MadeThing("$type:$name", type, name, title, by, now - hours * hour - hour, now - hours * hour, "1", pinned)
-        val things = listOf(t("space", "cabin", "Cabin weekend, what to pack", "assistant", 1, true), t("card", "week", "Your week", "assistant", 3), t("report", "dehumidifier", "Quiet dehumidifiers under the stairs", "tweak", 5),
-            t("space", "sky", "What to see tonight", "shellington", 30), t("report", "lake", "Saturday at the lake", "peso", 50), t("card", "bills", "Subscriptions that renew in January", "finances", 80))
+        val things = listOf(t("space", "cabin", "Cabin weekend, what to pack", "assistant", 1, true), t("card", "week", "Your week", "assistant", 3), t("report", "dehumidifier", "Quiet dehumidifiers under the stairs", "tilly", 5),
+            t("space", "sky", "What to see tonight", "silverbrook", 30), t("report", "lake", "Saturday at the lake", "pavo", 50), t("card", "bills", "Subscriptions that renew in January", "fableton", 80))
         on.runOnMainSync { AppTabs.place = AppTab.Artifacts }
         rule.setContent { Solarized { InTabs() } }; rule.waitForIdle(); Thread.sleep(800); on.runOnMainSync { MadeStore.showForTest(things) }; keep("gallery")
     }
