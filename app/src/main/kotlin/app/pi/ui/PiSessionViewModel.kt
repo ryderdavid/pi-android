@@ -112,6 +112,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import app.pi.di.PiAppContainer
+import app.pi.di.SessionPlace
 import app.pi.domain.CwdMissingAction
 import app.pi.domain.CwdMissingPrompt
 import app.pi.domain.IncomingShare
@@ -134,7 +135,11 @@ import app.pi.domain.IncomingShare
  * request/response conversation on the same stream and needs one authority for
  * "which request is still answerable" — see [onExtensionUi].
  */
-class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
+class PiSessionViewModel @JvmOverloads constructor(
+    app: Application,
+    /** Which part of the app this is the session of. Coding is made by the default factory. */
+    internal val place: SessionPlace = SessionPlace.Coding,
+) : AndroidViewModel(app) {
 
     /**
      * The `@` mention candidates for one open token.
@@ -415,7 +420,7 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     internal val container: PiAppContainer =
-        (app as? app.pi.PiApplication)?.container ?: PiAppContainer(app)
+        (app as? app.pi.PiApplication)?.container(place) ?: PiAppContainer(app, place)
     internal val settingsRepo = container.settings
     internal val workspaceRepo = container.workspaces
     internal val sessionLibraryRepo = container.sessionLibrary
@@ -1884,16 +1889,17 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
         // file (`PiEngineHost.PROCESS_LOCK`). The service is stopped after the settle,
         // so a backgrounded app does not keep a notification claiming 「PI 正在运行」.
         val myGen = viewModelGeneration
-        if (activeViewModelGeneration.get() == myGen) {
+        val newest = newestGeneration.getValue(place)
+        if (newest.get() == myGen) {
             extensionRenderRepo.unbind()
         }
         teardownScope.launch {
             // Only shut down the process-wide engine/service if a newer ViewModel has not already
             // replaced this one during Activity recreation.
-            if (activeViewModelGeneration.get() == myGen) {
+            if (newest.get() == myGen) {
                 host.shutdown()
-                if (activeViewModelGeneration.get() == myGen) {
-                    PiEngineService.stopServiceOnly()
+                if (newest.get() == myGen) {
+                    PiEngineService.stopServiceOnly(place)
                 }
             }
         }
@@ -1931,10 +1937,10 @@ class PiSessionViewModel(app: Application) : AndroidViewModel(app) {
 
     internal fun guestSessionPath(file: File): String? = sessionLibrary.guestPathOf(file)
 
-    private val viewModelGeneration: Long = activeViewModelGeneration.incrementAndGet()
+    private val viewModelGeneration: Long = newestGeneration.getValue(place).incrementAndGet()
 
     internal companion object {
-        private val activeViewModelGeneration = java.util.concurrent.atomic.AtomicLong(0L)
+        private val newestGeneration = SessionPlace.entries.associateWith { java.util.concurrent.atomic.AtomicLong(0L) }
         /**
          * 「启动续接最近会话」那一行的键。默认值不在这里 —— 它在注册表那一行
          * （`PiSettingsCatalog`，`defaultValue = bool(true)`），这里只放键名，免得两处各写一遍。

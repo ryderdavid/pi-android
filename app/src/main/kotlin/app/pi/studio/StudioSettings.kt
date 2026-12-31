@@ -43,10 +43,18 @@ internal fun migrateStudioFlags(paired: Boolean, remote: Boolean, shell: Boolean
 internal fun isCodeWorkspace(workspace: String) = workspace.startsWith("repo:") || workspace.startsWith("worktree:")
 
 /** Builds 96 to 98 could save the agent's own chat as the place to start. It is no place to work in: Scratch is. */
-internal fun startWorkspace(saved: String) = if (saved == SCRATCH_WORKSPACE || isCodeWorkspace(saved)) saved else SCRATCH_WORKSPACE
+internal fun startWorkspace(saved: String, research: Boolean = false, project: String? = null): String = when {
+    isCodeWorkspace(saved) -> saved
+    // Where Research is there, Scratch is its place (openspec add-research-tab D2).
+    research && project != null -> project
+    else -> SCRATCH_WORKSPACE
+}
 
-/** Plain flags only are read on the UI thread; [load] and [selectRemote] decrypt and must run on IO. */
-class StudioSettings(context: Context) {
+/**
+ * Plain flags only are read on the UI thread; [load] and [selectRemote] decrypt and must run on IO. With [pinned], it is the
+ * same pairing always seen from that workspace, and where Coding works does not change (openspec add-research-tab D2).
+ */
+class StudioSettings(context: Context, private val pinned: String? = null) {
     private val prefs=context.applicationContext.getSharedPreferences("studio.v1",Context.MODE_PRIVATE)
 
     init {
@@ -60,9 +68,13 @@ class StudioSettings(context: Context) {
     }
 
     /** A Mac Studio profile is the active target. */
-    val remote get() = prefs.getBoolean("remote",false)
+    val remote get() = if (pinned != null) paired else prefs.getBoolean("remote",false)
     /** A pairing is saved, whether or not it is the active target. */
     val paired get() = prefs.contains("profile")
+    /** The paired Mac has Research (openspec add-research-tab D4). */
+    var macKnowsResearch: Boolean
+        get() = prefs.getBoolean("research",false)
+        set(value) { prefs.edit().putBoolean("research",value).apply() }
     /** The last project (repo or worktree workspace) used. */
     val lastCodeWorkspace: String? get() = prefs.getString("lastCode",null)
     /** The project the folder picker suggests first when the owner fixed one; null means the last one used. */
@@ -86,6 +98,7 @@ class StudioSettings(context: Context) {
         check(prefs.edit().putString(sessionKey(profile), id).commit())
     }
     fun selectLocal() {
+        if (pinned != null) return
         check(prefs.edit().putBoolean("remote",false).remove("chat").remove("adoptChat").commit())
     }
     private fun key(): SecretKey = synchronized(StudioSettings::class.java) {
@@ -111,6 +124,7 @@ class StudioSettings(context: Context) {
     fun selectRemote(profile:StudioProfile) = choose(profile, use = true)
     /** [use]: work on the Mac from now on. Without it only the saved pairing changes, and who works on the phone goes on there. */
     private fun choose(profile:StudioProfile, use:Boolean) {
+        if (pinned != null) return check(profile.workspace == pinned) { "Not the workspace of this session" }
         val edit = prefs.edit().putString("profile",seal(profile)).putBoolean("remote",use || remote)
             .remove("chat").remove("adoptChat")
         if (isCodeWorkspace(profile.workspace)) {
@@ -125,10 +139,11 @@ class StudioSettings(context: Context) {
         cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,bytes,0,12))
         val data=JSONObject(String(cipher.doFinal(bytes,12,bytes.size-12),Charsets.UTF_8))
         val saved = StudioProfile(data.getString("origin"),data.getString("secret"),data.getString("workspace"))
+        if (pinned != null) return StudioProfile(saved.endpoint,saved.token,pinned)
         if (isCodeWorkspace(saved.workspace) && lastCodeWorkspace == null)
             prefs.edit().putString("lastCode",saved.workspace).apply()
         if (!prefs.getBoolean("adoptChat",false)) {
-            val start = startWorkspace(saved.workspace)
+            val start = startWorkspace(saved.workspace, macKnowsResearch, codeStartWorkspace)
             if (start == saved.workspace) return saved
             return StudioProfile(saved.endpoint,saved.token,start).also { choose(it, use = false) }
         }

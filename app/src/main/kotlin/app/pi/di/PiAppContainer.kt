@@ -17,10 +17,11 @@ import app.pi.engine.PiEngineHost
  *
  * Centralizes process-wide singletons and the 6 domain repositories so ViewModels
  * stay thin coordinators instead of owning caches, IO stores, and navigation state.
+ * There is one for each [SessionPlace].
  */
-class PiAppContainer(val app: Application) {
+class PiAppContainer(val app: Application, val place: SessionPlace = SessionPlace.Coding) {
 
-    val engineHost: PiEngineHost by lazy { PiEngineHost(app) }
+    val engineHost: PiEngineHost by lazy { PiEngineHost(app, place.pinned) }
 
     val engineRuntime: EngineRuntimeRepository by lazy { EngineRuntimeRepository(engineHost) }
 

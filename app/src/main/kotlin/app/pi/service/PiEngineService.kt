@@ -17,6 +17,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import app.pi.MainActivity
+import app.pi.di.SessionPlace
 import app.pi.PiApplication
 import app.pi.R
 import app.pi.bridge.MediaJobManager
@@ -110,8 +111,9 @@ class PiEngineService : Service() {
                 }
             }
             PiEngineLifecyclePolicy.StartCommand.StartEngine -> {
-                engineRequestsForeground = true
                 startForegroundWithNotification()
+                // Whoever asked for it may have gone while Android was starting it.
+                if (!engineRequestsForeground && !desiredWorkActive && activeMediaJob == null) stopServiceOnlyInternal()
             }
         }
         return START_NOT_STICKY
@@ -391,9 +393,7 @@ class PiEngineService : Service() {
     }
 
     private fun stopEngineAndSelf() {
-        engineRequestsForeground = false
-        desiredWorkActive = false
-        currentAgentStatus = AgentStatus()
+        needs.clear()
         PiEngineController.stop()
         stopServiceOnlyInternal()
     }
@@ -451,17 +451,11 @@ class PiEngineService : Service() {
         @Volatile
         private var instance: PiEngineService? = null
 
-        /** Latest requested engine WakeLock/work state. */
-        @Volatile
-        private var desiredWorkActive: Boolean = false
-
-        /** Latest high-level AI activity state shown in the minimalist notification. */
-        @Volatile
-        private var currentAgentStatus: AgentStatus = AgentStatus()
-
-        /** Whether the engine ViewModel currently requests foreground protection (always on while alive). */
-        @Volatile
-        private var engineRequestsForeground: Boolean = false
+        /** What the sessions of the app need, each by its own name. */
+        private val needs = EngineNeeds<SessionPlace, AgentStatus>(AgentStatus())
+        private val desiredWorkActive: Boolean get() = needs.works
+        private val currentAgentStatus: AgentStatus get() = needs.status
+        private val engineRequestsForeground: Boolean get() = needs.foreground
 
         /** Latest snapshot of active native media/GPU jobs, or null when none are running. */
         @Volatile
@@ -471,8 +465,8 @@ class PiEngineService : Service() {
         fun isRunning(): Boolean = instance != null
 
         /** Ensures the foreground keep-alive service is started (idempotent). */
-        fun ensureRunning(context: Context) {
-            engineRequestsForeground = true
+        fun ensureRunning(context: Context, who: SessionPlace) {
+            needs.wants(who)
             val live = instance
             if (live != null) {
                 live.applyCombinedState(immediate = false)
@@ -487,17 +481,11 @@ class PiEngineService : Service() {
             }
         }
 
-        fun reportWork(active: Boolean) {
-            desiredWorkActive = active
-            instance?.applyCombinedState(immediate = true)
-        }
-
         /** Updates WakeLock demand and high-level AI status together (change-gated by caller). */
-        fun reportAgentState(active: Boolean, status: AgentStatus) {
-            val changed = desiredWorkActive != active || currentAgentStatus != status
-            desiredWorkActive = active
-            currentAgentStatus = status
-            if (changed) {
+        fun reportAgentState(who: SessionPlace, active: Boolean, status: AgentStatus) {
+            val worked = desiredWorkActive; val said = currentAgentStatus
+            needs.reports(who, active, status)
+            if (worked != desiredWorkActive || said != currentAgentStatus) {
                 instance?.applyCombinedState(immediate = true)
             }
         }
@@ -543,13 +531,11 @@ class PiEngineService : Service() {
             }
         }
 
-        /** Stop the foreground service + WakeLock ONLY (never kills the engine process). */
-        fun stopServiceOnly() {
-            engineRequestsForeground = false
-            desiredWorkActive = false
-            currentAgentStatus = AgentStatus()
+        /** [who] needs the service no more. It ends when nobody does; never kills the engine process. */
+        fun stopServiceOnly(who: SessionPlace) {
+            needs.leaves(who)
             val live = instance ?: return
-            if (activeMediaJob != null) {
+            if (activeMediaJob != null || engineRequestsForeground) {
                 live.applyCombinedState(immediate = true)
             } else {
                 live.stopServiceOnlyInternal()
@@ -558,9 +544,7 @@ class PiEngineService : Service() {
 
         /** Stop the service **and the engine it exists for**, if it is running. */
         fun stopIfRunning() {
-            engineRequestsForeground = false
-            desiredWorkActive = false
-            currentAgentStatus = AgentStatus()
+            needs.clear()
             instance?.stopEngineAndSelf()
         }
 

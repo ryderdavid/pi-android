@@ -36,5 +36,9 @@ class StudioModeTest {
         assertEquals(SCRATCH_WORKSPACE, startWorkspace("assistant"))
         assertEquals(SCRATCH_WORKSPACE, startWorkspace(""))
         for (kept in listOf(SCRATCH_WORKSPACE, "repo:demo", "worktree:demo:branch")) assertEquals(kept, startWorkspace(kept))
+        // With Research, Scratch is no place for Coding any more, unless there is no project to go to yet.
+        assertEquals("repo:demo", startWorkspace(SCRATCH_WORKSPACE, research = true, project = "repo:demo"))
+        assertEquals("repo:other", startWorkspace("repo:other", research = true, project = "repo:demo"))
+        assertEquals(SCRATCH_WORKSPACE, startWorkspace(SCRATCH_WORKSPACE, research = true))
     }
 }

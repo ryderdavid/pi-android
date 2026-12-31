@@ -328,7 +328,7 @@ internal fun PiSessionViewModel.uninstallTermuxImpl() {
  * less visible — which is why this does not block boot on asking.
  */
 internal fun PiSessionViewModel.startEngineService() {
-    PiEngineService.ensureRunning(getApplication<Application>())
+    PiEngineService.ensureRunning(getApplication<Application>(), place)
 }
 
 /**
@@ -357,7 +357,7 @@ internal fun PiSessionViewModel.syncEngineService(engineAttached: Boolean, bootI
         startEngineService()
         return
     }
-    PiEngineService.stopServiceOnly()
+    PiEngineService.stopServiceOnly(place)
 }
 
 internal fun PiSessionViewModel.deriveAgentStatus(current: UiState, booting: Boolean): PiEngineService.AgentStatus {
@@ -423,7 +423,7 @@ internal fun PiSessionViewModel.reportWakeLockNeed() {
     if (reportedWork == active && reportedAgentStatus == status) return
     reportedWork = active
     reportedAgentStatus = status
-    PiEngineService.reportAgentState(active, status)
+    PiEngineService.reportAgentState(place, active, status)
 }
 
 /**
@@ -588,7 +588,7 @@ internal fun PiSessionViewModel.switchStudio(profile: app.pi.studio.StudioProfil
     viewModelScope.launch {
         val application = getApplication<Application>()
         try {
-            val settings = app.pi.studio.StudioSettings(application)
+            val settings = host.studioSettings()
             withContext(Dispatchers.IO) {
                 if (profile == null) settings.selectLocal() else settings.selectRemote(profile)
             }
@@ -597,7 +597,8 @@ internal fun PiSessionViewModel.switchStudio(profile: app.pi.studio.StudioProfil
             val sameComputer = profile != null &&
                 (host.session.value?.process as? app.pi.remote.RemoteTailscaleTransport)?.api?.serves(profile.endpoint) == true
             detachCurrentEngine(); mark("detached")
-            app.pi.ui.terminal.PiTerminalManager.closeAll()
+            // The terminals belong to where Coding works.
+            if (place == app.pi.di.SessionPlace.Coding) app.pi.ui.terminal.PiTerminalManager.closeAll()
             // Going to another computer session keeps this one connected for the way back.
             host.shutdown(park = profile != null); mark("shutdown")
             if (profile == null) host.closeParked()
@@ -646,7 +647,7 @@ internal fun PiSessionViewModel.bootImpl(
         try {
         val switchSnapshot = ensureDualSystemState()
         val targetSystem = targetSystemOverride ?: switchSnapshot.targetSystem
-        val useStudio = app.pi.studio.StudioSettings(getApplication<Application>()).remote
+        val useStudio = place.pinned != null || host.studioSettings().remote
         if (!useStudio && !rebuild && !forceRepair && targetSystemOverride == null && switchSnapshot.pendingSystem == null) {
             val needsChoice = withContext(Dispatchers.IO) {
                 val application = getApplication<Application>()
@@ -690,13 +691,13 @@ internal fun PiSessionViewModel.bootImpl(
                 if (useStudio) {
                     attach(boot.session)
                     // Have Scratch (from a project) or the last project (from Scratch) connected and waiting,
-                    // so the first switch between them is instant too.
-                    withContext(Dispatchers.IO) {
+                    // so the first switch between them is instant too. Research stays where it is.
+                    if (place == app.pi.di.SessionPlace.Coding) withContext(Dispatchers.IO) {
                         runCatching {
-                            val studio = app.pi.studio.StudioSettings(getApplication<Application>())
+                            val studio = host.studioSettings()
                             val current = studio.load() ?: return@runCatching
                             val other = if (current.workspace == app.pi.studio.SCRATCH_WORKSPACE) studio.codeStartWorkspace
-                                else app.pi.studio.SCRATCH_WORKSPACE
+                                else app.pi.studio.SCRATCH_WORKSPACE.takeUnless { studio.macKnowsResearch }
                             if (other != null) host.preloadStudio(app.pi.studio.StudioProfile(current.endpoint, current.token, other))
                         }
                     }
@@ -847,8 +848,12 @@ internal fun PiSessionViewModel.attach(engine: PiEngineSession) {
 
     session = engine
     api = engine.api.also { it.left = false }
-    app.pi.studio.library.SessionLibrarySync.connect(getApplication(), engine.process as? app.pi.remote.RemoteTailscaleTransport)
-    app.pi.studio.attention.StudioAttention.connect(getApplication(), engine.process as? app.pi.remote.RemoteTailscaleTransport)
+    val mac = engine.process as? app.pi.remote.RemoteTailscaleTransport
+    // Both are one for the app. Coding says when there is no Mac any more.
+    if (mac != null || place == app.pi.di.SessionPlace.Coding) {
+        app.pi.studio.library.SessionLibrarySync.connect(getApplication(), mac)
+        app.pi.studio.attention.StudioAttention.connect(getApplication(), mac)
+    }
     syncPanelColumnsTo(engine)
     // 扩展 UI 的状态直接来自引擎的归并器；换引擎时 [clearExtensionChrome] 已经清空了上一份。
     extUiJob?.cancel()

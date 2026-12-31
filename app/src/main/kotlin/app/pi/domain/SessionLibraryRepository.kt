@@ -3,7 +3,6 @@ package app.pi.domain
 import android.app.Application
 import app.pi.engine.PiEngineHost
 import app.pi.remote.RemoteTailscaleTransport
-import app.pi.studio.StudioSettings
 import kotlinx.serialization.json.JsonPrimitive
 import app.pi.host.HostCommands
 import app.pi.session.SessionLibrary
@@ -49,7 +48,7 @@ class SessionLibraryRepository(
     fun library(commandsProvider: () -> HostCommands?): SessionLibrary {
         val engine = host.session.value
         val link = engine?.process as? RemoteTailscaleTransport
-        if (link != null || (engine == null && StudioSettings(app).remote)) {
+        if (link != null || (engine == null && host.studioSettings().remote)) {
             // SDK commands own these remote paths. No JSONL files or cached rows
             // are read from or copied to a local runtime.
             val raw = engine?.commands?.stateStore?.state?.value?.raw
@@ -103,7 +102,7 @@ class SessionLibraryRepository(
         commandsProvider: () -> HostCommands?,
         onPrimed: () -> Unit,
     ) {
-        if (primed || StudioSettings(app).remote) return
+        if (primed || host.studioSettings().remote) return
         primed = true
         scope.launch {
             val cached = withContext(Dispatchers.IO) {

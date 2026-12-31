@@ -13,6 +13,7 @@ import app.pi.i18n.PiStrings
 import app.pi.runtime.PiCrashStore
 import app.pi.service.PiEngineService
 import app.pi.di.PiAppContainer
+import app.pi.di.SessionPlace
 
 /**
  * Process-wide entry point.
@@ -24,6 +25,11 @@ class PiApplication : Application() {
 
     /** Process-wide lazy dependency container (zero cold-start cost). */
     val container: PiAppContainer by lazy { PiAppContainer(this) }
+
+    /** Research has a session of its own; nothing of it exists before it is first opened. */
+    private val research: PiAppContainer by lazy { PiAppContainer(this, SessionPlace.Research) }
+
+    fun container(place: SessionPlace): PiAppContainer = if (place == SessionPlace.Research) research else container
 
     override fun onCreate() {
         super.onCreate()

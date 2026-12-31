@@ -34,16 +34,13 @@ object PiEngineController {
     /**
      * The engine's own teardown, registered by whoever owns `PiEngineHost`.
      *
-     * Volatile and a single slot on purpose: there is one engine per app process
-     * (`PiEngineHost`'s lifecycle lock is process-wide for the same reason), and the
-     * last registrant is the only one that can still be holding it.
+     * One for each session of the app (openspec add-research-tab D3): stopping means all of them.
      */
-    @Volatile
-    private var stopHandler: (() -> Unit)? = null
+    private val stopHandlers = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
 
     /** Called by the engine's owner, after the host exists. */
     fun registerStopHandler(handler: () -> Unit) {
-        stopHandler = handler
+        stopHandlers += handler
     }
 
     /**
@@ -52,7 +49,7 @@ object PiEngineController {
      * `PiSessionViewModel`'s "only the engine that is still current may write state".
      */
     fun unregisterStopHandler(handler: () -> Unit) {
-        if (stopHandler === handler) stopHandler = null
+        stopHandlers -= handler
     }
 
     /**
@@ -63,6 +60,6 @@ object PiEngineController {
      * the ViewModel, because a caller here is a service callback on the main thread.
      */
     fun stop() {
-        stopHandler?.invoke()
+        stopHandlers.forEach { it() }
     }
 }

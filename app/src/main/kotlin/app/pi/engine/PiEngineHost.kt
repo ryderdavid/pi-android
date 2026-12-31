@@ -44,7 +44,14 @@ import java.io.File
  * process-level launch changes (runtime engine switch, workspace root switch,
  * `PI_OFFLINE`, `PI_CACHE_RETENTION`, `--no-*` flags, or crash recovery).
  */
-class PiEngineHost(private val appContext: Context) {
+class PiEngineHost(
+    private val appContext: Context,
+    /** The one workspace of the Mac it works in, never on the phone (openspec add-research-tab D2). */
+    private val pinned: String? = null,
+) {
+    /** The pairing as this session sees it. */
+    internal fun studioSettings() = app.pi.studio.StudioSettings(appContext, pinned)
+
 
     private val paths = PiPaths(
         filesDir = appContext.filesDir,
@@ -57,7 +64,7 @@ class PiEngineHost(private val appContext: Context) {
     // The lock is process-wide (the companion's `PROCESS_LOCK`), not a field of this
     // instance: the resource it protects — one cwd, one session JSONL, one guest agent
     // dir — is process-wide, and a host is created per ViewModel.
-    private val lifecycleLock: Mutex get() = PROCESS_LOCK
+    private val lifecycleLock: Mutex get() = if (pinned == null) PROCESS_LOCK else PINNED_LOCK
 
     /**
      * The engine currently attached, or null when nothing is running.
@@ -387,8 +394,9 @@ class PiEngineHost(private val appContext: Context) {
                 publish(null)
             }
 
-            val studio = app.pi.studio.StudioSettings(appContext)
-            if (studio.remote) return@withContext bootStudio(studio)
+            val studio = studioSettings()
+            // It has no engine on the phone to fall back to: without a pairing this fails, and says so.
+            if (studio.remote || pinned != null) return@withContext bootStudio(studio)
             val activeLayout = if (targetSystem != null) paths.layoutFor(targetSystem) else paths.layout()
             when (activeLayout) {
                 is app.pi.runtime.TermuxSystemLayout -> return@withContext bootTermuxLocked(
@@ -731,7 +739,7 @@ class PiEngineHost(private val appContext: Context) {
                 )
             }
 
-            if (!app.pi.studio.StudioSettings(appContext).remote && !stampMatches(resolvedRevision)) {
+            if (pinned == null && !studioSettings().remote && !stampMatches(resolvedRevision)) {
                 return@withLock Restart.RefusedNeedsProvisioning(
                     "运行时需要按载荷更新（stamp 与 $resolvedRevision 不一致），这不是一次重启：" +
                         "更新会重解变化的载荷，可能要几分钟。请先走首次启动的 boot() 流程。" +
@@ -876,7 +884,7 @@ class PiEngineHost(private val appContext: Context) {
             if (key == activeStudioKey || parked.containsKey(key) || preload?.second?.isActive == true) return
             preload = key to scope.launch {
                 val engine = runCatching {
-                    connectStudio(profile, app.pi.studio.StudioSettings(appContext))
+                    connectStudio(profile, studioSettings())
                 }.getOrNull() ?: return@launch
                 val evicted = synchronized(parked) {
                     if (key == activeStudioKey || parked.containsKey(key)) engine
@@ -1324,5 +1332,7 @@ class PiEngineHost(private val appContext: Context) {
          * `docs/lifecycle-and-timers.md` §4.
          */
         private val PROCESS_LOCK = Mutex()
+        /** Only connections to the Mac: neither has to wait for the other. */
+        private val PINNED_LOCK = Mutex()
     }
 }

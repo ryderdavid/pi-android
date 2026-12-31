@@ -52,9 +52,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
+/** The engine of the page this is on: Coding's, unless the page says otherwise (openspec add-research-tab D3). */
+internal val LocalEngineHost = androidx.compose.runtime.staticCompositionLocalOf { PiApplication.instance.container.engineHost }
+
 @Composable
 internal fun activeStudio(): RemoteTailscaleTransport? {
-    val session by PiApplication.instance.container.engineHost.session.collectAsStateWithLifecycle()
+    val session by LocalEngineHost.current.session.collectAsStateWithLifecycle()
     return session?.process as? RemoteTailscaleTransport
 }
 
