@@ -2,7 +2,7 @@
 
 ## Context
 
-Baseline: `main` at `d3fb2ead`. Paths are relative to `app/src/main/kotlin/app/pi/ui/`.
+Baseline: `main` at `fcd647ea`. Paths are relative to `app/src/main/kotlin/app/pi/ui/`.
 
 - `settings/PiThemeStudioSheet.kt` puts the title, description and preview card in a `PiSheet`, then a settings area with `heightIn(max = 390.dp).verticalScroll(...)`, then a divider and `PiSheetActionBar` (Cancel, Save). `PiSheet` sizes to its content up to the space below the status bar. Nothing in the column is flexible, so on a short display the measured content exceeds the sheet and the last children (divider, actions) get no height: the reported Fold8 symptom.
 - `settings/AppearanceScreen.kt` passes `onSaved` / `onSavedPair`. With Auto-Switch (`followSystem`) on, a saved theme fills the slot matching its brightness (`"$light/$dark"`); off, it becomes the theme. The sheet does not know which, so its button always says Save & Apply.

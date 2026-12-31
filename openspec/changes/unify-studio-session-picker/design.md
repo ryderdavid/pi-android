@@ -1,6 +1,6 @@
 ## Context
 
-Baseline: `main` at `3e21bb35`.
+Baseline: `main` at `0ed38ed1`.
 
 In the pre-unification Chat/Code era, the Mac Studio daemon (`pi-remote-daemon/src/session.ts`) stored Chat sessions under `~/.pi/agent/knowledge-sessions` via `--session-dir`, while project sessions used the default `~/.pi/agent/sessions`. When `list-all-studio-projects-in-sessions` landed, `sdk-host` could only scan its single `sessionDir`, so a Code host listed every project in `sessions/` (excluding Chat) and a Chat host listed only `knowledge-sessions/` (excluding every project).
 

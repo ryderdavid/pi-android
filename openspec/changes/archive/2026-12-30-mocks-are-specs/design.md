@@ -2,7 +2,7 @@
 
 | Element | Built from |
 |---|---|
-| Space and fade at the top of his chat | `PiEdgeScrim` over the whole header, as before cf167538 |
+| Space and fade at the top of his chat | `PiEdgeScrim` over the whole header, as before eeaefe74 |
 | The focused agent | `StandingOnPlate` and `AgentPill` with `who` |
 | Team icon and its list | `RoundButton`, `PiMenu`, whose rows get a figure in the place of the icon |
 | Whoever comes out of it | `Figure`, `AgentCharacter` |
@@ -26,7 +26,7 @@ Nothing new is drawn in a screen file.
 
 **D7. One figure, and the Team icon.** Signed off by the owner on 29 December 2026 ("This looks perfect"): board `team-stack`, revision 8, direction `a`, all nine screens: alone, one, many, menu, typing, light, lightmenu (444 x 701 dp), open and openlight (870 x 657 dp). In the message box a specialist stands without its circle, its body in the middle of the box. Only the focused agent stands at the top, on a plate, where the assistant stands alone. The row of names, the ring and `CrewHeader`'s places go. The others are in the Team icon. Whoever has an answer or needs the owner comes out of it and is stacked beside it; one who needs him stands next to the icon and has a mark. A tap on one brings him to the middle, a tap on several or on the icon opens the list, whose last row is the Team page. While somebody else works, a thin ring turns around the icon. The line "is done and waits" goes.
 
-**D8. The top of his chat.** One `PiEdgeScrim` over the whole header, from the top of the screen, so that the conversation runs up behind it, as until 28 December. Change cf167538 put a solid ground there; it goes. The curve is softer and 28 dp longer, as in the mock with `--soft` 1, and it changes in `PiEdgeScrim` itself, so that the coding chats keep the same edge.
+**D8. The top of his chat.** One `PiEdgeScrim` over the whole header, from the top of the screen, so that the conversation runs up behind it, as until 28 December. Change eeaefe74 put a solid ground there; it goes. The curve is softer and 28 dp longer, as in the mock with `--soft` 1, and it changes in `PiEdgeScrim` itself, so that the coding chats keep the same edge.
 
 **D9. The line of an answer.** It carries the time of the report and stands before it. The report's own heading with figure and name is not drawn in the shared thread, because the line says it.
 

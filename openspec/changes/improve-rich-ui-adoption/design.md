@@ -1,6 +1,6 @@
 ## Context
 
-Baseline: `main` at `344ae537`. Advisory review performed by Claude Fable 5.2 (thinking `high`) across `pi-remote-daemon/src/idea-prompt.mjs`, `pi-remote-daemon/src/a2ui-catalog.ts`, `pi-remote-daemon/src/idea-extension.mjs`, `app/src/main/assets/pi-extensions/pi-android-bridge/idea.ts`, `docs/design/genui-library/catalog.json`, `pi-remote-daemon/scripts/a2ui-measure.ts`, and pinned Pi SDK 1.10.0 (`dist/core/system-prompt.d.ts`, `dist/core/extensions/types.d.ts`), refined with owner product guidance:
+Baseline: `main` at `e260cd65`. Advisory review performed by Claude Fable 5.2 (thinking `high`) across `pi-remote-daemon/src/idea-prompt.mjs`, `pi-remote-daemon/src/a2ui-catalog.ts`, `pi-remote-daemon/src/idea-extension.mjs`, `app/src/main/assets/pi-extensions/pi-android-bridge/idea.ts`, `docs/design/genui-library/catalog.json`, `pi-remote-daemon/scripts/a2ui-measure.ts`, and pinned Pi SDK 1.10.0 (`dist/core/system-prompt.d.ts`, `dist/core/extensions/types.d.ts`), refined with owner product guidance:
 
 - **Lightbulb = emphasize, not permit vs. ban**: Turning the lightbulb off should not hide rich UI from the model entirely. Project sessions have many moments (option comparisons, plans, choices, architecture flows, benchmarks, UI sketches) that benefit from rich rendering even when the bulb is off; lighting the bulb tells the model to lean harder into rich & interactive UI and unlocks the full 35-component `a2ui` catalog.
 - **Root causes of reticence today**:

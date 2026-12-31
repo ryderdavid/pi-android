@@ -2,7 +2,7 @@
 
 ## Context
 
-Baseline: Pi Android build 44, commit `caa8eb3f`. Paths below are relative to `app/src/main/kotlin/app/pi/ui/`. This is native UI work in pi-android, independent of the pi-project-previews experiment.
+Baseline: Pi Android build 44, commit `881c649e`. Paths below are relative to `app/src/main/kotlin/app/pi/ui/`. This is native UI work in pi-android, independent of the pi-project-previews experiment.
 
 - `PiRoot.kt` routes `OverlaySlot.SessionList` to `SessionsScreen` with Scaffold padding and callbacks. The root applies IME padding for this overlay except during its stale-IME transition guard.
 - `screens/SessionsScreen.kt` currently includes a List header plus, a glossy full-width button above AnimatedContent, search before filters and a third create action in the unfiltered empty state. The list owns bottom content padding today. Tree receives its own bottom padding.

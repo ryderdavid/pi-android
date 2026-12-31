@@ -1,6 +1,6 @@
 ## Context
 
-Baseline: `main` at `3e21bb35`.
+Baseline: `main` at `0ed38ed1`.
 
 1. **Compose bubble (`ChatComposer.kt` + `ChatScreen.kt`)**:
    - `Composer` is rendered inside a floating bottom dock layered over the chat `LazyColumn`. Its measured height (`dockHeightPx`) dynamically feeds `listBottomPad = dockHeightDp + 12.dp` so the last transcript row always clears the dock.

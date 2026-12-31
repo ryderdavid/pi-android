@@ -2,7 +2,7 @@
 
 ## Context
 
-Baseline: `main` at `78efece7`. Paths are relative to `app/src/main/kotlin/app/pi/`.
+Baseline: `main` at `35c1342d`. Paths are relative to `app/src/main/kotlin/app/pi/`.
 
 - `domain/SessionLibraryRepository.library()` returns a Studio `SessionLibrary` with `currentFolderOnly = true` and `extraSessionDirs = ["knowledge-sessions"]`. `SessionLibrary.list()` then sends `scope: current` to the remote engine's `session.list`, regardless of the query scope. That single flag is why other projects vanish.
 - The remote engine is a Pi process the daemon starts in one workspace's directory (`pi-remote-daemon/src/session.ts`). `session.list` with `scope: all` reads the whole agent session directory on the Mac, so rows from every project are already available to it; rows carry `cwd`.

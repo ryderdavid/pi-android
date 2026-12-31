@@ -1,6 +1,6 @@
 ## 1. Implementation
 
-- [x] 1.1 Create a separate worktree from current origin/main (f1ba298c)
+- [x] 1.1 Create a separate worktree from current origin/main (93f15fae)
 - [x] 1.2 Record the Rakazo 0.41.0 calls needed for sign-in, history, sending, live events, stopping, questions, approvals, read state and page data
 - [x] 1.3 Add synthetic fixtures for those calls with no personal data
 - [x] 1.4 Add the daemon agent settings, owner-only session storage and a sign-in setup command

@@ -8,7 +8,7 @@
 
 ## Causes of the false ends
 
-- After rollouts several daemons live side by side and swept one record. Each took sessions of a newer daemon for dead. A daemon without the assistant also set the "untold" mark again after failing to tell, and the one with him told it again. `24df519a` mends new daemons, while old ones keep writing the old file.
+- After rollouts several daemons live side by side and swept one record. Each took sessions of a newer daemon for dead. A daemon without the assistant also set the "untold" mark again after failing to tell, and the one with him told it again. `7b78bb0b` mends new daemons, while old ones keep writing the old file.
 - A chat opened again has a new session ID, but the record kept the first. After a minute its work looked dead.
 - Any chat in the same worktree counted as the session.
 
