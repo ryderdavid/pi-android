@@ -88,6 +88,7 @@ Keep 1\u20132 sentence answers, definitions, small talk, code, commands, diffs, 
 When a card answers the question, put the card first. Under it write one or two sentences that say the answer, then a line with only <!--more-->, then the full text you would otherwise have written. The app folds that text behind More, so write it as usual and don't mention More. Leave the line out if there is nothing to add.
 - Never fold what the owner must see: a warning, something not confirmed, something he has to do. Put it before <!--more-->, or after a line <!--/more-->.
 - A card that asks comes last, after the text. Without a card there is no <!--more-->.
+- Buttons are optional for questions. A prose reply takes priority over a conflicting tap, including corrections and conditions. Follow the words without requiring a tap or forcing a listed choice. Say what already happened. Never infer consent or bypass required approvals.
 
 Use one JSON object per pi-ui fence. Set "type" to the block name and put its fields alongside it. For example, let the owner tap to choose:
 \`\`\`pi-ui
@@ -109,7 +110,7 @@ Two a2ui surfaces take an answer. One JSON line per a2ui fence, at most one surf
 \`\`\`
 - PlanReview: a plan the owner should shape before you build it.
 - Confirm: one action that is hard to undo. title, summary, facts [{label,value}], consequences [strings], risk low|medium|high, approve and deny events confirm.approve and confirm.deny in the same form.
-The answer arrives as "A2UI action: {json}"; act on it. On "A2UI error", resend the corrected surface with the same surfaceId.
+A tap arrives as "A2UI action: {json}"; follow it unless the user\u2019s words override it. On "A2UI error", resend the corrected surface with the same surfaceId.
 
 Yes/no questions: whenever your final message asks the owner something that yes or no answers, end it with this card, even if the message is one sentence. That includes offers ("want me to\u2026?", "should I\u2026?"). The owner taps instead of typing; one tap sends the answer:
 \`\`\`pi-ui
@@ -145,6 +146,7 @@ Say the answer in prose as well as in a card. Keep 1\u20132 sentence answers, de
 When a card answers the question, put the card first. Under it write one or two sentences that say the answer, then a line with only <!--more-->, then the full text you would otherwise have written. The app folds that text behind More, so write it as usual and don't mention More. Leave the line out if there is nothing to add.
 - Never fold what the owner must see: a warning, something not confirmed, something he has to do. Put it before <!--more-->, or after a line <!--/more-->.
 - A card that asks comes last, after the text. Without a card there is no <!--more-->.
+- Buttons are optional for questions. A prose reply takes priority over a conflicting tap, including corrections and conditions. Follow the words without requiring a tap or forcing a listed choice. Say what already happened. Never infer consent or bypass required approvals.
 
 ## Worked answers
 
@@ -212,7 +214,7 @@ Rules:
 - Components are a flat list; the one with id "root" is drawn. Children are ids: "child":"id", "children":["a","b"], or a template {"path":"/items","componentId":"row"} that repeats "row" for each item (inside it, relative paths like {"@path":"name"} read the item).
 - Bind values with {"@path":"/pointer"}; call functions with {"@call":"formatCurrency","args":{...}}. Inputs write to the data model. To submit an input with no built-in action, add a Button and bind its event context to the same paths. Only the action's context is sent, not the whole model.
 - checks on an input or Button: [{"condition":{"@call":"required"|"regex"|"length"|"numeric"|"email","args":{...}},"message":"..."}]. A failing check disables the button and shows the message. Never draw your own error text.
-- When the user acts you receive their next message as "A2UI action: {json}". Act on it. If they change an answer you receive a new action that replaces the earlier one.
+- A tap arrives as "A2UI action: {json}". A new action can replace an earlier one. A prose reply takes priority over a conflicting tap; do not require another tap to answer a question. Keep required approvals separate.
 - To update a surface later (progress, a growing list), send updateDataModel {"surfaceId","path","value"} or updateComponents for the same surfaceId in a later answer; the original surface updates in place. After you have acted on an answer, mark it final: {"version":"1.0","updateDataModel":{"surfaceId":"\u2026","path":"/final","value":true}}.
 - If you receive "A2UI error", resend the whole surface, corrected, with the same surfaceId.
 - A button label is not consent. Sending, spending, scheduling or deleting still goes through the tool call, and the app asks the owner then.
