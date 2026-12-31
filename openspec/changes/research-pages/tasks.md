@@ -1,10 +1,10 @@
 ## 1. The Mac
-- [ ] 1.1 The router and its advice, with a time limit; tests with a scripted decision model
-- [ ] 1.2 `paint` and `plate`: background work, three versions, judge, corrections, states, pictures of a chat, limits; tests with scripted painter and judge
-- [ ] 1.3 The judge's exam with ten known pictures, as a script
-- [ ] 1.4 `photo` for real pictures in a page, with their source
-- [ ] 1.5 Instructions: guide for pages, short answer first; the kit's list from one source
-- [ ] 1.6 List line, Copy and Save to notes with an answer in two parts
+- [x] 1.1 The router and its advice, with a time limit; tests with a scripted decision model
+- [x] 1.2 `paint` and `plate`: background work, three versions, judge, corrections, states, pictures of a chat, limits; tests with scripted painter and judge
+- [x] 1.3 The judge's exam with ten known pictures, as a script
+- [x] 1.4 `photo` for real pictures in a page, with their source
+- [ ] 1.5 Instructions: guide for pages; the kit's list from one source. The short answer first is not left to the instructions: `plate` takes it, and it becomes text before the picture
+- [x] 1.6 List line, Copy and Save to notes with an answer in two parts
 
 ## 2. The app
 - [ ] 2.1 The kit, and a page as a second source of `A2uiSpaceApp`; the fence `page` in the chat

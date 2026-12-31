@@ -90,12 +90,21 @@ test('the tools: order, go on, collect; the app gets the picture and nothing els
   const dir = await mkdtemp(join(tmpdir(), 'pi-plates-')); t.after(() => rm(dir, { recursive: true, force: true }))
   const tools: Record<string, any> = {}, on: Record<string, any[]> = {}, bus: Record<string, any> = {}, sent: any[] = [], data = (await jpg()).toString('base64'); let verdict = 'pass', painted = 0
   registerPlates({ registerTool: (x: any) => { tools[x.name] = x }, on: (n: string, f: any) => { (on[n] ??= []).push(f) }, events: { on: (n: string, f: any) => { bus[n] = f }, emit: (n: string, d: any) => sent.push(d) } }, dir)
-  const ctx = { sessionManager: { getBranch: () => [{ message: { role: 'toolResult', content: [{ type: 'text', text: 'https://pictures.example/trout.jpg' }] } }] }, modelRegistry: { findOfType: () => ({}), find: () => ({}),
+  const said: any[] = []
+  const ctx = { sessionManager: { getBranch: () => [{ message: { role: 'assistant', content: [{ type: 'text', text: 'An answer to the question before this one, which is long enough to count as one.' }] } }, { message: { role: 'user', content: 'How does a trout breathe?' } }, ...said, { message: { role: 'toolResult', content: [{ type: 'text', text: 'https://pictures.example/trout.jpg' }] } }] }, modelRegistry: { findOfType: () => ({}), find: () => ({}),
     generateImages: async () => { painted++; return { stopReason: 'stop', output: [{ type: 'image', data, mimeType: 'image/png' }], usage: { cost: { total: .039 } } } },
     streamSimple: (_m: any, c: any) => ({ result: async () => { const ids = c.messages[0].content.filter((x: any) => /^Version/.test(x.text ?? '')).map((x: any) => x.text[8]); return { content: [{ type: 'text', text: JSON.stringify({ versions: Object.fromEntries(ids.map((i: string) => [i, { verdict, faults: verdict === 'pass' ? [] : [{ what: 'two tails', weight: 'wrong' }] }])), best: ids[0], anchors: { gills: [.3, .4] }, sure: .9 }) }] } } }) } }
   for (const f of on.before_agent_start) await f({ messageType: 'user' })
   const ordered = await tools.paint.execute('1', { name: 'trout', ...order, states: [{ name: 'Mouth open', change: 'open' }] }, undefined, undefined, ctx)
   assert.match(ordered.content[0].text, /short answer/); assert.equal(ordered.details.step, 'painting')
+  // The answer that came with the call stands before it as text, unless he has read one already.
+  const call = { type: 'toolCall', id: 'c1', name: 'plate', arguments: { name: 'trout', answer: 'It takes water in through the mouth and presses it out over its gills.' } }, think = { type: 'thinking', thinking: 'Now.' }
+  const ends = (content: any[]) => on.message_end.map(f => f({ message: { role: 'assistant', content } }, ctx)).find(Boolean)?.message.content
+  assert.deepEqual(ends([think, call]), [think, { type: 'text', text: call.arguments.answer }, call])
+  assert.equal(ends([{ type: 'text', text: call.arguments.answer }, call]), undefined, 'written already')
+  assert.deepEqual(ends([{ type: 'text', text: 'Let me look.' }, call])?.length, 3, 'words about the work are no answer')
+  assert.equal(ends([{ type: 'toolCall', id: 'c2', name: 'web_search', arguments: { query: 'x' } }]), undefined)
+  said.push({ message: { role: 'assistant', content: [{ type: 'text', text: call.arguments.answer }] } }); assert.equal(ends([call]), undefined, 'read a step ago')
   const steps: string[] = [], got = await tools.plate.execute('2', { name: 'trout' }, undefined, (u: any) => steps.push(u.details.step), ctx)
   assert.equal(got.details.step, 'ready', JSON.stringify(got.content[0]))
   const { file, width, height, ground } = got.details.picture; assert.match(file, /^trout-[0-9a-f]{8}\.jpg$/); assert.deepEqual([width, height], [40, 30]); assert.match(ground, /^#f[0-9a-f]e[0-9a-f]d[0-9a-f]$/)

@@ -14,6 +14,8 @@ const run=promisify(execFile)
 export type Painting={perDay:number,versions:number,painter:string,judges:string[]}
 export const PAINTING:Painting={perDay:3,versions:SETTINGS.versions,painter:'openrouter/google/gemini-nano-banana-3',judges:['anthropic/claude-opus-5-6','openai-codex/gpt-6.3-astra']}
 const PICTURES_FOR_AN_ANSWER=24, PLATES_FOR_AN_ANSWER=2
+/** Fewer letters than this only say what is being done. */
+const LEAST_ANSWER=60
 /** What one picture costs when the service does not say. */
 const ONE=.04
 const WIDEST=1200
@@ -111,6 +113,19 @@ export function registerPlates(pi:any,dir:string,painting:Painting=PAINTING){
     return job
   }
 
+  /** Whether something that answers stands under his last question already. */
+  const answered=(branch:any[])=>{
+    const from=branch.findLastIndex(e=>e?.message?.role==='user')
+    return branch.slice(from+1).some(e=>e?.message?.role==='assistant'&&(e.message.content??[]).filter((c:any)=>c.type==='text').map((c:any)=>c.text).join(' ').trim().length>=LEAST_ANSWER)
+  }
+  // A picture takes a minute or two, and he shall not wait for the first word. Asked for it in words, and reminded, models still
+  // left it out, so plate cannot be called without the answer, and what stands there becomes the text of that message.
+  pi.on('message_end',({message}:any,ctx:any)=>{
+    if(message?.role!=='assistant'||!Array.isArray(message.content))return
+    const at=message.content.findIndex((c:any)=>c.type==='toolCall'), answer=message.content.find((c:any)=>c.type==='toolCall'&&c.name==='plate')?.arguments?.answer
+    if(typeof answer!=='string'||!answer.trim()||answered([...ctx.sessionManager.getBranch(),{message}]))return
+    return {message:{...message,content:[...message.content.slice(0,at),{type:'text',text:answer.trim()},...message.content.slice(at)]}}
+  })
   pi.registerTool({
     name:'paint',label:'Paint',
     description:'Orders a painted textbook plate of something living or organic: the inside of a body, organs, tissue, a posture, how an animal or a plant is built inside or works. Several versions are painted at once and a strict judge checks them against real anatomy and biology. It answers at once and goes on in the background: read meanwhile, then get the plate with the tool plate. Not for machines, charts, maps, symbols, portraits of real persons, or for how a real thing looks (that needs a photo).',
@@ -130,23 +145,24 @@ export function registerPlates(pi:any,dir:string,painting:Painting=PAINTING){
       if(ordered>=PLATES_FOR_AN_ANSWER)throw Error(`At most ${PLATES_FOR_AN_ANSWER} plates for one answer`)
       if(jobs.has(a.name))throw Error('A plate of this name is ordered already')
       ordered++; jobs.set(a.name,start(a,ctx.modelRegistry))
-      return {content:[{type:'text',text:`Ordered. Go on reading. As soon as you can answer, write the short answer, one to three sentences, and call plate with the name ${a.name} in the same step: he reads it while this is painted.`}],details:{plate:a.name,step:'painting',shape:a.shape??'4:3'}}
+      return {content:[{type:'text',text:`Ordered. Go on reading. As soon as you can answer, call plate with the name ${a.name} and your short answer: he reads it while this is painted.`}],details:{plate:a.name,step:'painting',shape:a.shape??'4:3'}}
     },
   })
   pi.registerTool({
     name:'plate',label:'Plate',
-    description:'Waits for a plate that was ordered with paint and returns the picture with the places of its parts. Write your short answer in the same step, before this call.',
+    description:'Shows him your short answer at once, waits for a plate that was ordered with paint and returns the picture with the places of its parts.',
     promptSnippet:'Get a plate that was ordered with paint',
-    parameters:Type.Object({name:Type.String({maxLength:60})}),
+    parameters:Type.Object({name:Type.String({maxLength:60}),answer:Type.String({minLength:20,maxLength:900,description:'What you would say if there were no picture: the answer to his question in one to three sentences, in his language, with the numbers of your sources as [1]. He reads it above the picture, so do not say it again in your last message'})}),
     async execute(_id:string,{name}:{name:string},signal:AbortSignal|undefined,onUpdate:any){
       const job=jobs.get(name); if(!job)throw Error(`No plate named ${name} is ordered. Ordered: ${[...jobs.keys()].join(', ')||'none'}`)
-      const shape=job.order.shape??'4:3', tell=(step:Step)=>onUpdate?.({content:[{type:'text',text:step}],details:{plate:name,step,shape}})
+      const shape=job.order.shape??'4:3'
+      const tell=(step:Step)=>onUpdate?.({content:[{type:'text',text:step}],details:{plate:name,step,shape}})
       tell(job.step); job.listeners.add(tell)
       const stop=()=>job.abort.abort(); signal?.addEventListener('abort',stop,{once:true})
       const out=await job.done.finally(()=>{ job.listeners.delete(tell); signal?.removeEventListener('abort',stop) })
       jobs.delete(name)
       if(!out.ok){
-        const next='Do not order the same again. Show it another way: a simple honest scheme, a real picture with space action picture, or words.'
+        const next='Do not order the same again, and do not draw the body, animal or plant yourself in its place: a home-made one is worse than none. A page may still show what needs no anatomy, such as the course over time, amounts or a comparison, or a real picture (space action picture, then photo). Otherwise answer in words, and begin your last message with a line with only <!--more-->, since he has read the short answer.'
         const say=out.reason==='limit'?`The limit for painting is reached for now. Say so in one short sentence, once in this chat. ${next}`:out.reason==='refused'?`The judge let no version through. Still wrong: ${out.why}\n${next} The app tells him that no picture was good enough.`:`It could not be painted: ${out.why}\n${next}`
         return {content:[{type:'text',text:say}],details:{plate:name,step:'none',reason:out.reason}}
       }

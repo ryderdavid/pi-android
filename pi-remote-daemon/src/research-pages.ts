@@ -33,7 +33,7 @@ pi.loop((s,d)=>{h+=(goal-h)*Math.min(1,d*1.6);place(goal,s)});
 
 export const PAGES = `How to show it: write a page of your own. It runs live in the chat, in the place of a card, and he can press, drag and play in it. This is the usual way whenever a picture, a mechanism, a place, a span of time or a number that depends on something would let him see the answer. A ready chart or table is right when that is all there is to see. Plain words are right for a plain fact, and for advice, rules, opinions and feelings, unless one concrete case that he can change would make them clear. Never make a page only because you can. QuickView, Draw and the other parts above are for small things beside it.
 
-He reads first and sees then. So a page stands under the short answer, whatever a rule above says of cards: one to three sentences that answer the question, then the page, then a line with only <!--more--> and the rest. When you ordered a plate, you have written the short answer already, in the step that called plate: then your last message begins with the page.
+He reads first and sees then. So a page stands under the short answer, whatever a rule above says of cards: one to three sentences that answer the question, then the page, then a line with only <!--more--> and the rest. When you ordered a plate, he has read the short answer already, the one you gave to the tool plate: then your last message begins with the page.
 
 Write the page as a fence with the language page, with nothing but its style, markup and script inside, in this order:
 \`\`\`page
