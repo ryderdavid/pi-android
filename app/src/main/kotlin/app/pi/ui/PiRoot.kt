@@ -940,21 +940,24 @@ fun PiRoot() {
                     entry<PiRoute.Chat> {
                         val chatVm: ChatRouteViewModel = viewModel()
                         val listWidth = app.pi.ui.theme.piListPaneWidth()
+                        var boardVisible by remember { mutableStateOf(false) }
                         Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                         if (beside) {
-                            Box(Modifier.width(listWidth).fillMaxHeight()) {
+                            Box(if (boardVisible) Modifier.fillMaxSize() else Modifier.width(listWidth).fillMaxHeight()) {
                                 // A page in this place has this much room, not the whole screen.
                                 val window = LocalConfiguration.current
                                 val narrow = remember(window, listWidth) { android.content.res.Configuration(window).apply { screenWidthDp = listWidth.value.toInt() } }
-                                CompositionLocalProvider(LocalConfiguration provides narrow, LocalChatListPlace provides ChatListPlace.Beside) {
+                                CompositionLocalProvider(LocalConfiguration provides (if (boardVisible) window else narrow), LocalChatListPlace provides ChatListPlace.Beside) {
                                     SessionsScreen(
                                         contentPadding = padding, session = session, onOpenChat = openChatFromOverlay, onBack = { toTab(AppTab.Agents) },
                                         initialView = if (raised?.view == OverlayView.Tree) SessionsView.Tree else SessionsView.List,
+                                        onBoardVisible = { boardVisible = it },
                                     )
                                 }
                             }
-                            app.pi.ui.theme.PiPaneDivider()
+                            if (!boardVisible) app.pi.ui.theme.PiPaneDivider()
                         }
+                        if (!beside || !boardVisible) {
                         // Its pictures and diagrams are measured by the width of the screen, so it is told its own.
                         val window = LocalConfiguration.current
                         val own = remember(window, beside, listWidth) { if (!beside) window else android.content.res.Configuration(window).apply { screenWidthDp = window.screenWidthDp - listWidth.value.toInt() - 1 } }
@@ -970,6 +973,7 @@ fun PiRoot() {
                             onOpenSettings = openSettings,
                             sessionDrawer = sessionDrawer.takeIf { !beside },
                         )
+                        }
                         }
                     }
 

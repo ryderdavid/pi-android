@@ -2,6 +2,8 @@ package app.pi.ui.screens
 
 import app.pi.session.SessionSummary
 import app.pi.studio.StudioWorkspaceIndex
+import app.pi.studio.attention.ChatAttention
+import app.pi.studio.library.sessionRecordKey
 
 // The list by what is happening, and its projects (openspec app-tabs D6).
 
@@ -11,10 +13,17 @@ internal const val OLDER_AFTER_MS = 7 * 86_400_000L
 /** The flat list in its parts, each newest first. */
 internal data class SessionsNow(val working: List<FlatSessionRow>, val recent: List<FlatSessionRow>, val older: List<FlatSessionRow>)
 
-/** [elsewhere]: rows that already stand above, in the section that asks for the owner. [fold]: old ones get their own part. */
-internal fun sessionsNow(rows: List<FlatSessionRow>, elsewhere: Set<String>, running: (SessionSummary) -> Boolean, now: Long, fold: Boolean): SessionsNow {
-    val here = rows.filterNot { it.summary.file.absolutePath in elsewhere }
-    val (working, still) = here.partition { running(it.summary) }
+internal fun sessionRows(index: List<SessionSummary>, attention: List<ChatAttention>, fallback: (ChatAttention) -> SessionSummary): List<SessionSummary> {
+    val seen = HashSet<String>()
+    return buildList {
+        for (row in index) if (seen.add(sessionRecordKey(row.file.absolutePath))) add(row)
+        for (chat in attention) if (!chat.agent && chat.sessionFile.isNotBlank() && seen.add(chat.id)) add(fallback(chat))
+    }
+}
+
+/** Only actively running rows leave chronological Recent. */
+internal fun sessionsNow(rows: List<FlatSessionRow>, running: (SessionSummary) -> Boolean, now: Long, fold: Boolean): SessionsNow {
+    val (working, still) = rows.partition { running(it.summary) }
     val (older, recent) = still.partition { fold && now - it.summary.lastActivityAt > OLDER_AFTER_MS }
     // Nothing else to show: then the old ones are what there is.
     return if (recent.isEmpty() && working.isEmpty()) SessionsNow(emptyList(), older, emptyList()) else SessionsNow(working, recent, older)

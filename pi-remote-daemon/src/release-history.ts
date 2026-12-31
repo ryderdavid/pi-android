@@ -3,7 +3,9 @@ import {mkdirSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {locked} from './lock.ts'
 
-export type Receipt={id:string,project:string,commit:string,at:number,label:string,target:'build'|'phone'|'daemon'|'direct'|'none',
+export type Receipt={id:string,project:string,commit:string,at:number,label:string,target:'build'|'phone'|'daemon'|'direct'|'none'|'tests'|`destination:${string}`,
+  /** Named destinations are verified observations for this revision, not publish attempts. */
+  observation?:'verified'|'unverified'|'rolled-back',reason?:string,expected?:string,follow?:string,
   /** Only on transient observations from the running assistant, never written to the journal. */
   activePackages?:string[],failed?:boolean,changes?:string[],parts?:string[],chat?:string,digest?:string,requires?:string[],noCheck?:boolean}
 const path=(dir:string)=>join(dir,'release-history.json')

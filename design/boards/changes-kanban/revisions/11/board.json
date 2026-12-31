@@ -1,0 +1,180 @@
+{
+  "version": 1,
+  "title": "Sessions & Changes · Four steps",
+  "brief": "Working now and a single time-ordered Recent list on Sessions. No Needs you or Coding sessions groups, and no lost waiting or coding chats. Four steps for every kind of change: In progress, Landed / tests pass, Deployed, Closed. Only Deployed offers sign-off. Read each change once, with its project and branch. Swipe between stages on the cover. On the main display, tap any column heading to fold it into a vertical bar with a count. Tap the bar to reopen it. Open columns share the space, with at least one always visible. Open the change, attached sessions, Beads and OpenSpec from the card. Verify the required destinations for each change, not a fixed artifact type. Distinguish a missing or partial delivery from acceptance. Unfold the approval checklist in place. Only practice records move; no real sign-offs, builds or chat messages.",
+  "fidelity": "recreation",
+  "basis": [
+    "design/goldens/coding/changes.light.1.webp",
+    "design/goldens/coding/sessions.light.1.webp",
+    "design/goldens/unfolded/coding.light.1.webp",
+    "app/src/main/kotlin/app/pi/ui/screens/SessionsNow.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/SessionSlimRow.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/SessionsAttentionUi.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/StartBar.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ProjectFilters.kt",
+    "design/goldens/unfolded/changes.light.1.webp",
+    "app/src/main/kotlin/app/pi/ui/screens/SessionsScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChangesPane.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChangeDetailPane.kt",
+    "app/src/main/kotlin/app/pi/studio/changes/Changes.kt",
+    "app/src/main/kotlin/app/pi/ui/a2ui/A2uiSignOff.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiVerdictToggle.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiChip.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiIcons.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiPaneHandle.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiTabBar.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiFloatingPage.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt",
+    "app/src/main/kotlin/app/pi/ui/theme/PiMotion.kt",
+    "design/boards/research-etched/src/app.css"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "One card per change",
+      "idea": "Tap a heading to fold the column, or tap its bar to bring it back. Follow Export highlights across all four steps. Tests must pass on the landed change. Every required destination must be verified before sign-off."
+    }
+  ],
+  "screens": [
+    {
+      "id": "fold",
+      "title": "Closed folded · open Fold",
+      "device": {
+        "width": 870,
+        "height": 657
+      },
+      "full": true
+    },
+    {
+      "id": "focus",
+      "title": "Two columns folded · review in place",
+      "device": {"width": 870, "height": 657},
+      "full": true
+    },
+    {
+      "id": "recent",
+      "title": "Sessions · Working now and Recent",
+      "device": {"width": 445, "height": 1038},
+      "full": true
+    },
+    {
+      "id": "progress",
+      "title": "In progress · check the tests",
+      "device": {"width": 392, "height": 870},
+      "full": true
+    },
+    {
+      "id": "cover",
+      "title": "Deployed · different destinations",
+      "device": {
+        "width": 445,
+        "height": 1038
+      },
+      "full": true
+    },
+    {
+      "id": "pending",
+      "title": "Landed / tests pass · awaiting deployment",
+      "device": {
+        "width": 445,
+        "height": 1038
+      },
+      "full": true
+    },
+    {
+      "id": "proof",
+      "title": "Two destinations · one verified",
+      "device": {
+        "width": 445,
+        "height": 1038
+      },
+      "full": true
+    },
+    {
+      "id": "approve",
+      "title": "Sign off · Mac service",
+      "device": {
+        "width": 445,
+        "height": 1038
+      },
+      "full": true
+    },
+    {
+      "id": "script",
+      "title": "Script · no sign-off required",
+      "device": {
+        "width": 392,
+        "height": 870
+      },
+      "full": true
+    },
+    {
+      "id": "sessions",
+      "title": "Two linked sessions",
+      "device": {
+        "width": 445,
+        "height": 1038
+      },
+      "full": true
+    },
+    {
+      "id": "narrow",
+      "title": "A problem · narrow phone",
+      "device": {
+        "width": 360,
+        "height": 800
+      },
+      "full": true
+    },
+    {
+      "id": "recent-fold",
+      "title": "Sessions · open Fold",
+      "device": {"width": 870, "height": 657},
+      "full": true
+    },
+    {
+      "id": "recent-small",
+      "title": "Sessions · narrow phone",
+      "device": {"width": 360, "height": 800},
+      "full": true
+    },
+    {
+      "id": "empty",
+      "title": "After the last check",
+      "device": {
+        "width": 384,
+        "height": 832
+      },
+      "full": true
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "space",
+      "label": "Space between cards",
+      "var": "--gap",
+      "min": 6,
+      "max": 18,
+      "step": 2,
+      "unit": "px"
+    },
+    {
+      "id": "text",
+      "label": "Card title size",
+      "var": "--title",
+      "min": 14,
+      "max": 19,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "peek",
+      "label": "Next column on the cover",
+      "var": "--peek",
+      "min": 26,
+      "max": 82,
+      "step": 4,
+      "unit": "px"
+    }
+  ]
+}

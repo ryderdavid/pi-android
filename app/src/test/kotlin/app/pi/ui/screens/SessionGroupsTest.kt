@@ -186,10 +186,10 @@ class SessionGroupsTest {
         val at = listOf("a" to 0L, "b" to 2L, "c" to 9L, "d" to 30L).map { (n, days) -> row("$code/p", n, 0).copy(file = java.io.File("/s/$n.jsonl"), lastActivityAt = now - days * day) }
         val flat = at.map { FlatSessionRow(it, SessionGroup("$code/p", "p", at, current = true)) }
         fun names(l: List<FlatSessionRow>) = l.map { it.summary.file.nameWithoutExtension }
-        val all = sessionsNow(flat, elsewhere = setOf("/s/b.jsonl"), running = { it.file.name == "c.jsonl" }, now = now, fold = true)
-        assertEquals(listOf(listOf("c"), listOf("a"), listOf("d")), listOf(names(all.working), names(all.recent), names(all.older)))
-        assertEquals("a project shows its old ones too", listOf("a", "b", "c", "d"), names(sessionsNow(flat, emptySet(), { false }, now, fold = false).recent))
-        assertEquals("never only a line", listOf("d"), names(sessionsNow(flat.takeLast(1), emptySet(), { false }, now, fold = true).recent))
+        val all = sessionsNow(flat, running = { it.file.name == "c.jsonl" }, now = now, fold = true)
+        assertEquals(listOf(listOf("c"), listOf("a", "b"), listOf("d")), listOf(names(all.working), names(all.recent), names(all.older)))
+        assertEquals("a project shows its old ones too", listOf("a", "b", "c", "d"), names(sessionsNow(flat, { false }, now, fold = false).recent))
+        assertEquals("never only a line", listOf("d"), names(sessionsNow(flat.takeLast(1), { false }, now, fold = true).recent))
     }
 
     @Test fun worktreesOfCurrentRepoStayAdjacentAndVisibleInCurrentProjectFilter() {
@@ -426,10 +426,12 @@ class SessionGroupsTest {
         }
     }
 
-    /** openspec fold-needs-attention: the latest, also when something older is more urgent. */
-    @Test fun `the folded attention section names the latest chat`() {
-        fun row(id: String, kind: AttentionKind, at: Long) = ChatAttention(id, kind, at, id, "", "repo:x", "/s/$id.jsonl").let { AttentionRow(it, it.row(), null) }
-        assertEquals("new", latestAttention(listOf(row("asks", AttentionKind.Question, 1), row("new", AttentionKind.Done, 9), row("old", AttentionKind.Done, 2)))?.chat?.id)
-        assertEquals(null, latestAttention(emptyList()))
+    @Test fun waitingDoesNotPromoteOrDuplicateAnIndexedChat() {
+        val entry = row("$code/p", "stored", 0).copy(file = java.io.File("/s/a.jsonl"), lastActivityAt = 1)
+        val wait = ChatAttention("/s/a.jsonl", AttentionKind.Question, 100, "asks", "", "repo:p", "/s/a.jsonl")
+        val next = wait.copy(id = "b", sessionFile = "/s/b.jsonl")
+        val result = sessionRows(listOf(entry, entry), listOf(wait, next, next, wait.copy(workspaceId = "agent"))) { it.row() }
+        assertEquals(listOf(entry, next.row()), result)
+        assertEquals(1L, result.first().lastActivityAt)
     }
 }

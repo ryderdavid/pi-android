@@ -1,0 +1,29 @@
+{
+  "screens": [
+    {
+      "board": "changes-kanban",
+      "revision": 11,
+      "direction": "a",
+      "signedOff": "2026-12-31",
+      "words": "looks good. build it.",
+      "test": "app.pi.ui.screens.ChangesPaneTest",
+      "screens": {
+        "fold": "kanban-fold",
+        "focus": "kanban-focus",
+        "recent": "kanban-recent",
+        "progress": "kanban-progress",
+        "cover": "kanban-cover",
+        "pending": "kanban-pending",
+        "proof": "kanban-proof",
+        "approve": "kanban-approve",
+        "script": "kanban-script",
+        "sessions": "kanban-sessions",
+        "narrow": "kanban-narrow",
+        "recent-fold": "kanban-recent-fold",
+        "recent-small": "kanban-recent-small",
+        "empty": "kanban-empty"
+      }
+    }
+  ],
+  "different": []
+}

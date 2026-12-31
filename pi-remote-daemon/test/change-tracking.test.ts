@@ -9,7 +9,7 @@ import {studio} from './studio-harness.ts'
 import {buildServer} from '../src/server.ts'
 import {PreviousSessions} from '../src/previous-sessions.ts'
 import {blank,document,indexRepo} from '../src/change-index.ts'
-import {activeCopy,ChangeIndex,status} from '../src/change-tracking.ts'
+import {activeCopy,boardStage,ChangeIndex,status} from '../src/change-tracking.ts'
 import {recordRelease,history,type Receipt} from '../src/release-history.ts'
 import type {AttentionItem} from '../src/attention.ts'
 import {finish,start,whereabouts} from '../src/build-line.ts'
@@ -172,6 +172,99 @@ test('archiving retains identity despite a stale worktree; reusing the name star
   const [active,past]=await indexRepo(demo,[])
   assert.notEqual(active.id,first.id);assert.equal(active.commit,undefined);assert.equal(past.commit,first.commit)
   assert.equal(past.id,first.id)
+})
+
+test('board uses checked revisions, not attempted builds or an old or partial delivery',()=>{
+  const c=blank('other','service','Service')
+  const commit='a'.repeat(40);c.commit=commit
+  const observe=(target:Receipt['target'],id:string,extra:Partial<Receipt>={})=>c.events.push({target,id,label:id,commit,at:c.events.length,project:'other',...extra})
+  const project=(current:Receipt[]=c.events)=>{const s=status(c,[],current);return boardStage(c,s,s.stage).lane}
+  assert.equal(project(),'work')
+  observe('tests','previous',{commit:'b'.repeat(40)});assert.equal(project(),'work')
+  observe('tests','ok');assert.equal(project(),'pending')
+  observe('destination:Production website','web',{requires:['destination:Production website','destination:App Store'],observation:'verified'})
+  observe('destination:TestFlight','beta',{observation:'verified'});assert.equal(project(),'pending')
+  observe('destination:App Store','ios',{observation:'verified'});assert.equal(project(),'delivered')
+  const rollback:Receipt={...c.events.at(-1)!,id:'rollback',commit:'c'.repeat(40),observation:'rolled-back'}
+  assert.equal(project([...c.events,rollback]),'pending')
+  c.files=1;assert.equal(project(),'work');c.files=0
+  observe('tests','failure',{failed:true});assert.equal(project(),'work')
+})
+
+test('board closure needs tests and either sign-off or an exemption for every destination',()=>{
+  const c=blank('other','mixed','Mixed')
+  const commit='a'.repeat(40);c.commit=commit;c.archive='archive';c.archived=10
+  const web:Receipt={project:'other',commit,target:'destination:Site',id:'web',label:'deployed',at:1,observation:'verified',noCheck:true}
+  const app:Receipt={...web,target:'destination:App',id:'app',noCheck:false}
+  c.events=[web,app]
+  const lane=(checks:string[]=[])=>{const s=status(c,checks,c.events);return boardStage(c,s,s.stage).lane}
+  assert.equal(lane(['signed-off']),'work','missing tests')
+  c.events.push({project:'other',commit,target:'tests',id:'green',label:'passed',at:2})
+  assert.equal(lane(),'delivered','partial exemption')
+  assert.equal(lane(['signed-off']),'closed')
+  app.noCheck=true
+  assert.equal(lane(),'closed')
+  c.events.push({...app,id:'next',at:3,noCheck:false})
+  assert.equal(lane(),'delivered','old exemption does not carry forward')
+  c.events.push({...web,id:'back',at:4,observation:'rolled-back'})
+  assert.equal(lane(['signed-off']),'pending')
+})
+
+test('board trusts only checked land results and asks its own chat once; new failures invalidate a tap',async t=>{
+  const {dir,demo,roots}=setup(t)
+  const file=join(roots[0],'date_abcdefgh1.jsonl'),commit='c'.repeat(40)
+  const c=blank(demo.name,'color','Color')
+  c.commit=commit
+  const record:Receipt={project:demo.path,commit,target:'direct',id:'live',at:1,label:'current',chat:file,changes:['color']}
+  c.events=[record]; recordRelease(dir,record)
+  const sent:string[]=[]
+  const index=new ChangeIndex({dir,roots,attention:async()=>[],watch:{items:[],ready:[]},repos:async()=>[demo],
+    index:async()=>[c],answer:async(chat,answer)=>{assert.equal(chat.sessionFile,file);sent.push(answer.message)}})
+  const append=(e:object)=>appendFileSync(file,JSON.stringify(e)+'\n')
+  append({type:'session',cwd:demo.path})
+  const details={commit,branch:'feat/color',commits:1,checks:['unit tests']}
+  const landed=(d:object,isError=false)=>append({type:'message',message:{role:'toolResult',toolName:'land',details:d,isError}})
+  landed(details,true);landed({...details,commits:0});landed({...details,checks:[]})
+  append({type:'message',message:{role:'user',content:'land succeeded'}})
+  await index.refresh(true)
+  assert.equal(index.list({board:'1'}).items[0].lane,'work')
+  assert.equal(await index.requestChecks(c.id),false)
+  landed(details);await index.refresh(true)
+  const needs=()=>index.list({board:'1',scope:'needs'})
+  assert.equal(needs().items[0].branch,'feat/color')
+  assert.equal(needs().items[0].canRequest,true)
+  assert.equal(await index.requestChecks(c.id),true)
+  assert.equal(await index.requestChecks(c.id),false)
+  assert.match(sent[0],/Get checklist/)
+  append({type:'custom',customType:'sign-off',id:'card',parentId:null,data:{...release,projects:[{dir:demo.path,change:'color'}]}})
+  await index.refresh(true)
+  assert.equal(needs().items[0].canRequest,false)
+  assert.equal(needs().items[0].checks,3)
+  const say=()=>index.answer(c.id,{board:true,file,surface:'card-1',works:['one'],problems:[],summary:'one'})
+  recordRelease(dir,{...record,target:'tests',id:'late',failed:true})
+  assert.equal(await say(),false)
+  assert.equal(sent.length,1)
+  recordRelease(dir,{...record,target:'tests',id:'green',failed:false})
+  assert.equal(await say(),true)
+  assert.equal(sent.length,2)
+})
+
+test('the board includes every stage and paginates across rather than through them',async t=>{
+  const {dir,demo,roots}=setup(t)
+  const rows=Array.from({length:110},(_,i)=>blank(demo.name,'item-'+i,'Card '+i))
+  const sha='a'.repeat(40)
+  const receipt:Receipt={project:demo.path,id:'direct',commit:sha,target:'direct',label:'live',at:5}
+  recordRelease(dir,receipt)
+  const passed:Receipt={...receipt,id:'ok',target:'tests'}
+  for(const [i,c] of rows.entries())if(i>106){c.commit=sha;c.events=[passed];if(i>107)c.events.push(receipt);if(i===109){c.archived=6;c.archive='done';c.events[1]={...receipt,noCheck:true}}}
+  const idx=new ChangeIndex({dir,roots,attention:async()=>[],watch:{items:[],ready:[]},repos:async()=>[demo],index:async()=>rows})
+  await idx.refresh(true)
+  const page=idx.list({board:'1'})
+  assert.deepEqual(page.counts,{work:107,pending:1,delivered:1,closed:1})
+  assert.deepEqual(new Set(page.items.slice(0,4).map(s=>s.lane)),new Set(Object.keys(page.counts)))
+  assert.equal(new Set([...page.items,...idx.list({board:'1',offset:100}).items].map(c=>c.id)).size,110)
+  assert.equal(idx.list({board:'1',scope:'closed'}).total,1)
+  assert.equal(idx.list({board:'1',scope:'needs'}).total,0)
 })
 
 test('unknown delivery cannot close work; explicitly exempt work still needs a pushed archive and closed epic',()=>{
