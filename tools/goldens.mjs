@@ -227,7 +227,7 @@ function check(dir) {
 }
 
 // ---- To look through.
-const CHAPTERS = { agents: "Agents and team", artifacts: "Artifacts", feed: "Feed", coding: "Coding", chat: "Chat", files: "Files", settings: "Settings", start: "First start", unfolded: "Unfolded", cards: "Cards" };
+const CHAPTERS = { agents: "Agents and team", artifacts: "Artifacts", research: "Research", feed: "Feed", coding: "Coding", chat: "Chat", files: "Files", settings: "Settings", start: "First start", unfolded: "Unfolded", cards: "Cards" };
 function board() {
 	const at = join(repo, "design/boards/goldens"), sides = [["light", "Light"], ["dark", "Dark"]], all = goldens(), screens = [];
 	rmSync(at, { recursive: true, force: true }); mkdirSync(join(at, "assets"), { recursive: true });

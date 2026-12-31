@@ -85,9 +85,13 @@ internal fun targetSubtitle(local: String?): String? {
     if (prompt && offline) {
         PiDialog(onDismissRequest = { prompt = false }) {
             PiDialogTitle(tr("正在重新连接电脑","Reconnecting to your computer"))
-            PiDialogBody(tr("正在恢复远程会话。也可选择本机运行，新命令不会自动转发。",
-                "Pi is restoring your remote session. Commands stay on the target you chose."))
-            StudioTarget()
+            // Research is always on the computer: there is no other place to choose.
+            if (app.pi.ui.screens.LocalChatChrome.current != null) PiDialogBody(tr("连接恢复后会自动继续。", "This goes on by itself as soon as your computer can be reached."))
+            else {
+                PiDialogBody(tr("正在恢复远程会话。也可选择本机运行，新命令不会自动转发。",
+                    "Pi is restoring your remote session. Commands stay on the target you chose."))
+                StudioTarget()
+            }
             PiDialogActions { PiDialogAction(tr("等待","Keep waiting"), { prompt = false }, false) }
         }
     }

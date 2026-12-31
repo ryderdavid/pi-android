@@ -84,6 +84,7 @@ internal class Stage(val rule: AndroidComposeTestRule<ActivityScenarioRule<Compo
     /** The chat of the screens that need one. Each of them starts with a new one. */
     lateinit var vm: PiSessionViewModel; private set
     fun newChat() { vm = PiSessionViewModel(rule.activity.application) }
+    fun newResearch() { vm = PiSessionViewModel(rule.activity.application, app.pi.di.SessionPlace.Research) }
 
     fun onMain(work: () -> Unit) = on.runOnMainSync(work)
     fun settle(ms: Long = 350) {
@@ -141,6 +142,8 @@ internal class Stage(val rule: AndroidComposeTestRule<ActivityScenarioRule<Compo
         // What was copied last shows in the sheet of attachments.
         onMain { context.getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
         onMain { PracticeMac.leave(context); newest(context) }
+        // Research is there only where a screen is about it: what is kept of it would stay for the next one.
+        onMain { app.pi.studio.research.ResearchStore.showForTest(emptyList(), null, emptyMap(), offered = false); ResearchPractice.clear(context) }
         golden.before(this)
         rule.mainClock.autoAdvance = !golden.moves
         rule.runOnIdle { shown = Shown(golden, dark, ++turn) }

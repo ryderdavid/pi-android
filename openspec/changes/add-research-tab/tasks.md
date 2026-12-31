@@ -3,7 +3,7 @@
 - [x] 1.2 A second `PiAppContainer` and `PiSessionViewModel`; service, Stop and `activeStudio()` for two sessions
 - [x] 1.3 Coding never opens or preloads `knowledge` where Research is there (without any project known yet: 6.2)
 - [x] 1.4 Tests: both work at once, one stopped, the service for two (`TwoSessionsLiveTest`)
-- [ ] 1.5 The Mac lost and back with both open, once there is a page to see it on
+- [x] 1.5 The Mac lost and back with both open, once there is a page to see it on
 
 ## 2. Tuned for looking things up (daemon)
 - [x] 2.1a What a research session leaves out: packages, skills, coding instructions (`research.test.ts`)
@@ -13,7 +13,7 @@
 - [x] 2.4 One spare session, taken by a new question and replaced; gone first when there is no room; renewed when what it was started with changes
 - [x] 2.5a Drawing as the assistant does: live views, the everyday cards that fit, his `CARDS.md`, his elements lent; a test that both come from one source
 - [x] 2.5b Real questions answered by each service, and the answers drawn and looked at
-- [ ] 2.6 The app asks for a new chat with `fresh`, so that it gets the spare; time from tap to ready with and without it
+- [x] 2.6 The app asks for a new chat with `fresh`, so that it gets the spare; time from tap to ready with and without it
 
 ## 3. The tab and its page
 - [x] 3.0 What the list, the levels and the tab are made of (`ResearchLogic.kt`), and the calls to the Mac

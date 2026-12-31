@@ -39,10 +39,11 @@ import app.pi.ui.theme.piListPaneWidth
 /** The screens that look different on an unfolded phone. `tools/goldens.mjs` gives the display that size for this area. */
 internal fun unfolded(): List<Golden> {
     fun again(golden: Golden, name: String = golden.id.substringAfter('/'), content: @Composable Stage.() -> Unit = golden.content) = Golden("unfolded/$name", golden.title + ", unfolded", false, golden.before, golden.then, content)
-    val all = listOf(agents(), artifacts(), feed(), coding(), chat(), chatSheets(), files(), settings()).flatten().associateBy { it.id }
+    val all = listOf(agents(), artifacts(), research(), feed(), coding(), chat(), chatSheets(), files(), settings()).flatten().associateBy { it.id }
     fun of(id: String) = all.getValue(id)
     return listOf(
         again(of("agents/chat-crew"), "agents"), again(of("agents/team")), again(of("agents/member")), again(of("artifacts/gallery")), again(of("feed/stream"), "feed"),
+        again(of("research/answer"), "research"), Golden("unfolded/research-alone", "An answer without the list, unfolded", false, of("research/answer").before, { press("research-list-button") }, of("research/answer").content),
         Golden("unfolded/coding", "Sessions beside the chat", false, { of("coding/sessions").before(this); onMain { vm.put(TALK) { it.copy(workspace = READER_ON_MAC) } } }) { Beside(SessionsView.List) },
         Golden("unfolded/coding-empty", "Sessions beside a new chat", false, { of("coding/sessions").before(this); onMain { vm.put(emptyList()) { it.copy(workspace = READER_ON_MAC) } } }) { Beside(SessionsView.List) },
         again(of("coding/changes")), again(of("coding/change")),

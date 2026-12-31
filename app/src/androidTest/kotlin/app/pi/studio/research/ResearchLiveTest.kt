@@ -153,6 +153,33 @@ class ResearchLiveTest {
         return true
     }
 
+    /** The Mac is cut off and comes back while both have a chat open. `lost.sh` stands between them and listens for what is said here. */
+    @Test fun macLostAndBack() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("macLost") == "yes")
+        fun link(vm: PiSessionViewModel) = vm.studioTransport()?.status?.value
+        fun live(vm: PiSessionViewModel) = vm.state.value.engineLive() && link(vm) == app.pi.remote.Link.LIVE
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { coding = ViewModelProvider(it)[PiSessionViewModel::class.java] }
+            until("coding is attached", 60) { live(coding) }; until("the Mac has Research") { there("tab:research") }
+            tap("tab:research"); scenario.onActivity { a -> research = ViewModelProvider(a)["research", PiSessionViewModel::class.java] }
+            until("research is attached", 60) { live(research) && ResearchStore.services.size == 3 }
+            rule.runOnUiThread { ResearchStore.services.first { it.id == "claude" }.let { ResearchStore.choose(it, it.levels[1]) } }
+            val asked = android.os.SystemClock.elapsedRealtime(); ask("Sync or backup?")
+            android.util.Log.i("ResearchLive", "TIME asked to answered ${android.os.SystemClock.elapsedRealtime() - asked} ms")
+            val chat = research.state.value.meta.sessionId; val project = coding.state.value.meta.sessionId
+            android.util.Log.i("ResearchLive", "LOSE")
+            until("both notice", 60) { link(research) != app.pi.remote.Link.LIVE && link(coding) != app.pi.remote.Link.LIVE }
+            frames(1500); shot("l1-lost"); frames(3500); shot("l2-lost-longer")
+            android.util.Log.i("ResearchLive", "BACK"); val since = android.os.SystemClock.elapsedRealtime()
+            until("both are back", 90) { live(research) && live(coding) }
+            android.util.Log.i("ResearchLive", "TIME both back ${android.os.SystemClock.elapsedRealtime() - since} ms")
+            assertEquals("the same question", chat, research.state.value.meta.sessionId); assertEquals(listOf("Sync or backup?"), research.said())
+            assertEquals("the same project chat", project, coding.state.value.meta.sessionId); assertEquals("repo:pi-android", coding.studioTransport()?.workspace); assertEquals(SCRATCH_WORKSPACE, research.studioTransport()?.workspace)
+            frames(1500); shot("l3-back"); ask("And both?")
+            assertEquals(listOf("Sync or backup?", "And both?"), research.said()); shot("l4-asked-again")
+        }
+    }
+
     /** On the inner screen of a Fold, 870 by 657 dp: the tabs at the side, and below when it is held upright. */
     @Test fun unfolded() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("ideaLab") == "yes")
