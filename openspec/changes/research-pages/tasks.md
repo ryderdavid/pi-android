@@ -20,4 +20,4 @@
 - [ ] 3.2 On the A35: frames at rest, scrolling past pages, two pages, coming back after a while
 - [ ] 3.3 Twelve questions that nobody tuned for, in three services
 - [x] 3.5 App and Mac service together on the A35: short answer, page, its picture from the Mac, and the same after the chat is opened again (`ResearchLiveTest#pageFromTheMac`)
-- [ ] 3.4 Service and build, after the owner's yes
+- [x] 3.4 Service and build, after the owner's yes
