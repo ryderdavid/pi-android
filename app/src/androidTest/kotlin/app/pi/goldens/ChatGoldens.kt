@@ -19,6 +19,7 @@ import app.pi.protocol.TranscriptItem
 import app.pi.protocol.UserMessage
 import app.pi.studio.DraftProjectSheet
 import app.pi.studio.agent.AgentStore
+import app.pi.studio.agent.belowPage
 import app.pi.studio.chat.StudioSourcesSheet
 import app.pi.studio.goal.Goal
 import app.pi.studio.goal.GoalMessage
@@ -123,7 +124,7 @@ private val STATS = PiResponses.SessionStats("/root/.pi/agent/sessions/s1.jsonl"
 
 private fun talk(id: String, title: String, items: List<TranscriptItem>, pages: Boolean = false, more: (PiSessionViewModel.UiState) -> PiSessionViewModel.UiState = { it }, then: Stage.() -> Unit = {}) = Golden("chat/$id", title, pages, {
     onMain { AgentStore.resetForTest(context); assistant(); AppTabs.place = AppTab.Coding; newChat(); vm.put(items, more); if (id != "phone") { PracticeMac.connect(context); vm._state.value = vm._state.value.copy(workspace = READER_ON_MAC) } }
-}, then) { InCoding { ChatScreen(WindowInsets.statusBars.asPaddingValues(), vm, {}, {}, {}) } }
+}, then) { InCoding { ChatScreen(belowPage(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()), vm, {}, {}, {}) } }
 
 internal fun chat() = listOf(
     talk("empty", "A new coding chat", emptyList()),
@@ -146,7 +147,7 @@ internal fun chat() = listOf(
 )
 
 private fun sheet(id: String, title: String, pages: Boolean = false, items: List<TranscriptItem> = TALK, before: Stage.() -> Unit = {}, then: Stage.() -> Unit = {}, content: @androidx.compose.runtime.Composable Stage.() -> Unit) =
-    Golden("chat/$id", title, pages, { onMain { AgentStore.resetForTest(context); AppTabs.place = AppTab.Coding; newChat(); vm.put(items) { it.copy(workspace = READER_ON_MAC) }; PracticeMac.connect(context); if (id in ENGINE) vm.session = Engine.session() }; before() }, then) { InCoding { ChatScreen(WindowInsets.statusBars.asPaddingValues(), vm, {}, {}, {}) }; content() }
+    Golden("chat/$id", title, pages, { onMain { AgentStore.resetForTest(context); AppTabs.place = AppTab.Coding; newChat(); vm.put(items) { it.copy(workspace = READER_ON_MAC) }; PracticeMac.connect(context); if (id in ENGINE) vm.session = Engine.session() }; before() }, then) { InCoding { ChatScreen(belowPage(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()), vm, {}, {}, {}) }; content() }
 
 private val ENGINE = setOf("system-prompt", "changelog", "logout")
 private val JOB_LINES = listOf(JobLine("Testing the offline search", "2:20", "building the test app", 2, 4))

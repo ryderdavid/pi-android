@@ -22,6 +22,7 @@ import app.pi.remote.StudioApi
 import app.pi.remote.Workspace
 import app.pi.ui.screens.ArchiveReason
 import app.pi.studio.agent.AgentStore
+import app.pi.studio.agent.belowPage
 import app.pi.studio.builds.BuildChat
 import app.pi.studio.builds.ReadyWork
 import app.pi.studio.builds.StudioBuilds
@@ -58,7 +59,7 @@ private fun list(id: String, title: String, view: SessionsView = SessionsView.Li
         vm._sessionList.value = vm._sessionList.value.copy(rows = rows(if (id == "sessions-phone") "/root" else "/Users/you/Code"), total = 6, loading = false); data(vm)
         if (id != "sessions-phone") { PracticeMac.connect(context); vm._state.value = vm._state.value.copy(workspace = READER_ON_MAC) }
     }
-}, then) { InCoding { SessionsScreen(WindowInsets.statusBars.asPaddingValues(), vm, {}, {}, view) } }
+}, then) { InCoding { SessionsScreen(belowPage(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()), vm, {}, {}, view) } }
 
 private fun change(id: String, title: String, project: String, stage: String, at: Long, version: String? = null, needs: Int = 0, request: String? = null, ready: String? = null, done: Int = 0, total: Int = 0, folded: String? = null) =
     Change(id, id, title, project, stage, at = now() - at, version = version, needs = needs, request = request, ready = ready, done = done, total = total, folded = folded)
@@ -73,7 +74,7 @@ private fun changesPage(id: String, title: String, pages: Boolean, page: ChangeP
     fun ready(id: String) = ReadyWork(id, "reader", id, 0, BuildChat("c-$id", "/s/2026_c-$id.jsonl", "repo:reader"))
     onMain { AgentStore.resetForTest(context); assistant(); AppTabs.place = AppTab.Coding; newChat(); vm._state.value = vm._state.value.copy(workspace = READER_ON_MAC); PracticeMac.connect(context); StudioBuilds.showForTest(listOf(ready("r1"), ready("r2"))) }
     PracticeMac.answers["/api/v1/changes"] = ChangeRules.json.encodeToString(ChangePage.serializer(), page); PracticeMac.answers["/api/v1/changes/one"] = DETAIL
-}, { settle(1_200); then() }) { InCoding { SessionsScreen(WindowInsets.statusBars.asPaddingValues(), vm, {}, {}, SessionsView.Changes) } }
+}, { settle(1_200); then() }) { InCoding { SessionsScreen(belowPage(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()), vm, {}, {}, SessionsView.Changes) } }
 
 private val DETAIL get() = """{"id":"one","name":"offline-search","title":"Search works offline","project":"reader","stage":"installed","at":${now() - 36 * MINUTE},"version":"149","branch":"feat/offline-search","commit":"3f9c21ab77","needs":1,"done":9,"total":9,"open":1,
     "planned":${now() - 4 * DAY},"landed":${now() - 5 * HOUR},"built":true,"installed":true,"docs":["proposal.md","design.md","tasks.md"],"issues":[{"id":"rdr-12","title":"Find highlights without a connection","status":"closed"},{"id":"rdr-14","title":"The index survives an update","status":"open"}],

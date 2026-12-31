@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import app.pi.studio.agent.belowPage
 import app.pi.ui.navigation.AppTab
 import app.pi.ui.navigation.AppTabFrame
 import app.pi.ui.navigation.ChatListPlace
@@ -29,9 +30,9 @@ import app.pi.ui.theme.piListPaneWidth
     fun of(width: Int) = Configuration(window).apply { screenWidthDp = width }
     Row(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalChatListPlace provides ChatListPlace.Beside) {
-            Box(Modifier.width(list).fillMaxHeight()) { CompositionLocalProvider(LocalConfiguration provides of(list.value.toInt())) { SessionsScreen(WindowInsets.statusBars.asPaddingValues(), vm, {}, {}, view) } }
+            Box(Modifier.width(list).fillMaxHeight()) { CompositionLocalProvider(LocalConfiguration provides of(list.value.toInt())) { SessionsScreen(belowPage(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()), vm, {}, {}, view) } }
             PiPaneDivider()
-            CompositionLocalProvider(LocalConfiguration provides of(window.screenWidthDp - list.value.toInt())) { ChatScreen(WindowInsets.statusBars.asPaddingValues(), vm, {}, {}, {}) }
+            CompositionLocalProvider(LocalConfiguration provides of(window.screenWidthDp - list.value.toInt())) { ChatScreen(belowPage(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()), vm, {}, {}, {}) }
         }
     }
 }
@@ -47,8 +48,8 @@ internal fun unfolded(): List<Golden> {
         Golden("unfolded/coding", "Sessions beside the chat", false, { of("coding/sessions").before(this); onMain { vm.put(TALK) { it.copy(workspace = READER_ON_MAC) } } }) { Beside(SessionsView.List) },
         Golden("unfolded/coding-empty", "Sessions beside a new chat", false, { of("coding/sessions").before(this); onMain { vm.put(emptyList()) { it.copy(workspace = READER_ON_MAC) } } }) { Beside(SessionsView.List) },
         again(of("coding/changes")), again(of("coding/change")),
-        again(of("chat/conversation"), "chat"), again(of("chat/side"), "chat-side") { InCoding { ChatScreen(WindowInsets.statusBars.asPaddingValues(), vm, {}, {}, {}) } },
-        Golden("unfolded/chat-canvas", "A plan beside its chat, unfolded", false, of("chat/brief").before, { settle(600); press("Open in canvas") }) { InCoding { ChatScreen(WindowInsets.statusBars.asPaddingValues(), vm, {}, {}, {}) } },
+        again(of("chat/conversation"), "chat"), again(of("chat/side"), "chat-side") { InCoding { ChatScreen(belowPage(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()), vm, {}, {}, {}) } },
+        Golden("unfolded/chat-canvas", "A plan beside its chat, unfolded", false, of("chat/brief").before, { settle(600); press("Open in canvas") }) { InCoding { ChatScreen(belowPage(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()), vm, {}, {}, {}) } },
         again(of("files/text"), "files"), again(of("settings/home"), "settings"), again(of("settings/models"), "settings-models"),
     )
 }

@@ -12,6 +12,7 @@ import app.pi.protocol.TranscriptItem
 import app.pi.protocol.UserMessage
 import app.pi.session.SessionSummary
 import app.pi.studio.agent.AgentStore
+import app.pi.studio.agent.belowPage
 import app.pi.studio.library.sessionRecordKey
 import app.pi.studio.research.ResearchChoice
 import app.pi.studio.research.ResearchLevel
@@ -26,6 +27,9 @@ import app.pi.ui.navigation.AppTab
 import app.pi.ui.navigation.AppTabFrame
 import app.pi.ui.navigation.AppTabs
 import app.pi.ui.screens.PinnedSessionsStore
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performScrollToIndex
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -96,13 +100,13 @@ private fun shown(id: String, title: String, items: List<TranscriptItem>, chat: 
         context.getSharedPreferences("pi_panes.v1", Context.MODE_PRIVATE).edit().clear().commit()
         ResearchPractice.fill(vm, context); ResearchPractice.put(vm, chat, working, items, open)
     }
-}, then) { AppTabFrame(AppTab.Research, {}) { ResearchPage(vm, WindowInsets.statusBars.asPaddingValues(), false) } }
+}, then) { AppTabFrame(AppTab.Research, {}) { ResearchPage(vm, belowPage(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()), false) } }
 
 internal fun research() = with(ResearchPractice) {
     val done = listOf(short) + read + answer
     listOf(
         shown("home", "Research", home(), 2, working = true, open = false), shown("level", "How hard to think", home(), 2, working = true, open = false) { press("research-level") },
-        shown("answer", "An answer", done), shown("read", "What it read", done) { press("research-reading") },
+        shown("answer", "An answer", done), shown("read", "What it read", done) { rule.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToIndex(0); settle(); press("research-reading") },
         shown("limit", "A service at its limit", listOf(question, ErrorText("e1", now(), "You have hit your Claude usage limit. Try again in ~240 min."))),
     )
 }

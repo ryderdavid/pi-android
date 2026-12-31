@@ -5,6 +5,10 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import app.pi.ui.navigation.LocalTabsAtSide
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -69,6 +73,11 @@ internal fun PiFloatingPage(
                     val shown = behind.coerceAtMost(headHeight)
                     Box(Modifier.fillMaxWidth().height(headHeight - shown).background(color))
                     PiEdgeScrim(isTop = true, color = color, modifier = Modifier.fillMaxWidth().height(shown + clear))
+                }
+                // Beside the tabs a list ends above the system's buttons, as it did above the bar (openspec add-research-tab D9).
+                if (foot == null && LocalTabsAtSide.current) {
+                    val system = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    PiDockScrim(dock = system + PiSpacing.composerGradientFade, under = system, color = color, modifier = Modifier.align(Alignment.BottomCenter))
                 }
                 if (foot != null) PiDockScrim(dock = footHeight, under = under, color = color, modifier = Modifier.align(Alignment.BottomCenter), above = foot[DockBox].let { if (it == AlignmentLine.Unspecified) 0.dp else it.toDp() })
             }

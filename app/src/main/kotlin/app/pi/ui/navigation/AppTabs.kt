@@ -122,6 +122,8 @@ internal fun AppTabsFollow(context: Context, tab: AppTab) {
 
 /** The bar stands below and has taken the space of the system's own. */
 internal val LocalTabBar = staticCompositionLocalOf { false }
+/** They stand at the side, and the system's own bar has nothing behind it but the page. */
+internal val LocalTabsAtSide = staticCompositionLocalOf { false }
 
 /** What the keyboard or the system's bar takes at the bottom of a page that reads it itself, without what the tab bar has taken. */
 @Composable
@@ -159,7 +161,7 @@ internal fun AppTabFrame(tab: AppTab, onTab: (AppTab) -> Unit, hidden: Boolean =
     val room = remember(window, side) { if (!side) window else Configuration(window).apply { screenWidthDp = window.screenWidthDp - PiTabRailWidth.value.toInt() } }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().padding(start = left, bottom = taken).consumeWindowInsets(PaddingValues(start = left, bottom = taken))) {
-            CompositionLocalProvider(LocalTabBar provides (stands && !side), LocalConfiguration provides room, content = content)
+            CompositionLocalProvider(LocalTabBar provides (stands && !side), LocalTabsAtSide provides side, LocalConfiguration provides room, content = content)
         }
         if (stands) {
             val agent = AgentStore.summary
