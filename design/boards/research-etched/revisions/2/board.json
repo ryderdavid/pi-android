@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "title": "Research on finely etched ceramic",
+  "brief": "For the owner, on his foldable. The Research tab exactly as it is today, but its page is ceramic that has been very finely etched. No wood, no paper, no picture. The etching has no colour of its own: as in the carved pi, shadow is a darker tone of the page and light is the catchlight of the cards, from above and a little from the left. Cards, buttons, message box and tabs stay smooth, like glaze on an unglazed body. It must never make text harder to read. Practice data.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/studio/research/ResearchScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiFloatingPage.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiCarvedMark.kt",
+    "tools/carved-pi.py",
+    "design/boards/research-tab/board.json",
+    "design/goldens/research/home.dark.1.webp",
+    "design/goldens/research/home.light.1.webp",
+    "design/goldens/research/answer.dark.1.webp",
+    "design/goldens/research/answer.light.1.webp"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Matte",
+      "idea": "The glaze is bitten away to a fine, even tooth, like unglazed porcelain. No lines at all."
+    },
+    {
+      "id": "b",
+      "name": "Combed",
+      "idea": "Hair-fine lines drawn across the wet clay by hand, so they drift a little closer and wider."
+    },
+    {
+      "id": "c",
+      "name": "Turned",
+      "idea": "The rings a potter's wheel leaves, centred on the message box, where every question starts."
+    }
+  ],
+  "screens": [
+    {
+      "id": "home",
+      "title": "1. The list (try it from here)",
+      "device": {
+        "width": 445,
+        "height": 1038
+      }
+    },
+    {
+      "id": "light",
+      "title": "2. The list, light",
+      "device": {
+        "width": 445,
+        "height": 1038
+      }
+    },
+    {
+      "id": "answer",
+      "title": "3. Reading an answer",
+      "device": {
+        "width": 445,
+        "height": 1038
+      }
+    },
+    {
+      "id": "answerlight",
+      "title": "4. Reading, light",
+      "device": {
+        "width": 445,
+        "height": 1038
+      }
+    },
+    {
+      "id": "unfolded",
+      "title": "5. Unfolded, before a question",
+      "device": {
+        "width": 870,
+        "height": 657
+      }
+    },
+    {
+      "id": "narrow",
+      "title": "6. On a narrow phone",
+      "device": {
+        "width": 360,
+        "height": 780
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "etch",
+      "label": "Depth (0 is today)",
+      "var": "--etch",
+      "min": 0,
+      "max": 2.5,
+      "step": 0.1,
+      "unit": ""
+    },
+    {
+      "id": "fine",
+      "label": "Coarseness",
+      "var": "--fine",
+      "min": 0.6,
+      "max": 2,
+      "step": 0.1,
+      "unit": ""
+    }
+  ]
+}
