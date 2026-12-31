@@ -85,7 +85,25 @@ private fun GenWrapped(
     actions: @Composable (GenBlock, A2uiComponentScope) -> Unit,
 ) {
     // Re-derived only when the props or the data they bind change.
-    val parsed by remember(scope) { derivedStateOf { parseGenBlock(genJson(scope, type, keys, adapt), closed = true) } }
+    val drag = LocalAnswerDrag.current
+    val parsed by remember(scope, drag) {
+        derivedStateOf {
+            val json = genJson(scope, type, keys) { source, map ->
+                adapt(source, map)
+                if (drag != null && type == "chart") {
+                    val points = source.property("points") as? JsonArray
+                    if (points != null) map["points"] = JsonArray(points.mapNotNull { point ->
+                        val row = point as? JsonObject ?: return@mapNotNull null
+                        val value = row["value"]
+                        if (value !is JsonObject) return@mapNotNull row
+                        val number = source.answerNumber(value, drag) ?: return@mapNotNull null
+                        JsonObject(row + ("value" to JsonPrimitive(number)))
+                    })
+                }
+            }
+            parseGenBlock(json, closed = true)
+        }
+    }
     when (val p = parsed) {
         is GenParse.Ok -> Column(modifier.fillMaxWidth()) {
             GenBlockView(p.block, Modifier.fillMaxWidth())

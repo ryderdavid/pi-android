@@ -169,6 +169,24 @@ internal fun A2uiRemoteImage(
     quiet: Boolean = false,
 ) {
     val palette = PiTheme.palette
+    if (LocalOfflinePicture.current) {
+        // The hidden renderer must neither fetch an address nor reveal a cached private image.
+        Box(modifier) {
+            Image(
+                painter = androidx.compose.ui.res.painterResource(app.pi.R.drawable.pi_preview_sample),
+                contentDescription = description,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+            if (!compact) Text(
+                tr("示例图片", "Sample photo"),
+                Modifier.align(Alignment.BottomStart).background(palette.cardBg).padding(app.pi.ui.theme.PiSpacing.small),
+                style = PiType.caption,
+                color = palette.text,
+            )
+        }
+        return
+    }
     val mac = LocalMacPictures.current
     var requested by rememberSaveable(url) { mutableStateOf(autoLoad) }
     var image by remember(url) { mutableStateOf(A2uiImageCache.get(url)) }

@@ -238,7 +238,7 @@ private fun PiHourScale(first: Int, last: Int, hour: (Int) -> String) {
 
 /** How much of something, from 0 to 1, as a bar or a ring. */
 @Composable
-fun PiShare(share: Float, ring: Boolean, tone: Color, description: String, modifier: Modifier = Modifier) {
+fun PiShare(share: Float, ring: Boolean, tone: Color, description: String, modifier: Modifier = Modifier, exact: Boolean = false) {
     val track = piTrackColor()
     val part = share.coerceIn(0f, 1f)
     val said = Modifier.semantics { contentDescription = description; progressBarRangeInfo = ProgressBarRangeInfo(part, 0f..1f) }
@@ -249,7 +249,7 @@ fun PiShare(share: Float, ring: Boolean, tone: Color, description: String, modif
     } else Canvas(modifier.then(said).fillMaxWidth().height(8.dp)) {
         val round = CornerRadius(size.height / 2)
         drawRoundRect(track, cornerRadius = round)
-        if (part > 0f) drawRoundRect(tone, size = Size(maxOf(size.width * part, size.height), size.height), cornerRadius = round)
+        if (part > 0f) drawRoundRect(tone, size = Size(if (exact) size.width * part else maxOf(size.width * part, size.height), size.height), cornerRadius = round)
     }
 }
 

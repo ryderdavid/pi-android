@@ -72,6 +72,7 @@ internal fun ElementDrawing(offer: ((suspend (JsonObject, JsonObject?) -> JsonOb
  * the last if it has fewer, and every Fold open. Read once by a part as it is first drawn; null everywhere but in a drawing.
  */
 internal data class DrawnState(val tab: Int, val folds: Boolean)
+internal val LocalOfflinePicture = staticCompositionLocalOf { false }
 internal val LocalDrawnState = staticCompositionLocalOf<DrawnState?> { null }
 
 /** [other]: the brightness that the owner does not use now. */
@@ -144,7 +145,7 @@ internal class ElementStudio(private val content: ViewGroup, private val context
         @Composable
         fun Sheet(body: String, look: Look, state: DrawnState?) {
             val screen = Configuration(LocalConfiguration.current).apply { screenWidthDp = look.width; fontScale = look.text }
-            CompositionLocalProvider(LocalDensity provides Density(SCALE, look.text), LocalConfiguration provides screen, LocalDrawnState provides state) {
+            CompositionLocalProvider(LocalDensity provides Density(SCALE, look.text), LocalConfiguration provides screen, LocalDrawnState provides state, LocalOfflinePicture provides true) {
                 val sheet = @Composable { Box(Modifier.fillMaxWidth().background(PiTheme.palette.pageBg).padding(PiSpacing.cardPadding)) { A2uiStandaloneFence(body, true, Modifier, interactive = true) } }
                 if (look.other) PiTheme(dark = !PiTheme.isDark, typographyProfile = LocalPiTypographyProfile.current, content = sheet) else sheet()
             }

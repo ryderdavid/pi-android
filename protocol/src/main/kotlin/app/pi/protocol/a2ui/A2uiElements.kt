@@ -125,6 +125,7 @@ object A2uiElements {
         private val count = parts.size
         private val kids = HashMap<String, MutableList<String>>()
         private lateinit var name: String
+        private var live = false
 
         fun run() {
             if (count > limit("parts")) no("more than ${limit("parts")} parts")
@@ -132,6 +133,7 @@ object A2uiElements {
             val root = byId["root"] ?: no("there is no root")
             if (root.component != FRAME) no("the root is not $FRAME")
             name = text(root.properties["name"]) ?: no("the element has no name")
+            live = root.properties["live"] == JsonPrimitive(true)
             if (!freeName(name)) no("the name \"${name.take(40)}\" is taken or not allowed")
             var bytes = 0
             for (part in byId.values) {
@@ -146,7 +148,13 @@ object A2uiElements {
 
         private fun part(p: Component) {
             val at = "${p.component.take(40)} \"${p.id.take(40)}\""
-            val spec = BLOCKS[p.component] ?: PARTS[p.component] ?: no("$at is not a part of elements")
+            val base = BLOCKS[p.component] ?: PARTS[p.component] ?: no("$at is not a part of elements")
+            if (live && p.component == "Button") no("$at cannot submit from a local view")
+            val spec = when {
+                live && p.component == FRAME -> base + ("live" to "flag")
+                live && p.component == "Words" -> base + mapOf("calc" to "formula", "format" to "one:number|cents|degrees|percent|hours")
+                else -> base
+            }
             if (p.component == FRAME && p.id != "root") no("$at: an element inside an element")
             if (p.catalogId != null && p.catalogId != PiChatCatalog.ID) no("$at names another catalog")
             for ((key, value) in p.properties) {
@@ -157,6 +165,13 @@ object A2uiElements {
                 property(p, key, type.removePrefix("*"), value, "$at: $key")
             }
             for ((key, type) in spec) if (type.startsWith("*") && (p.properties[key] ?: JsonNull) == JsonNull) no("$at needs \"$key\"")
+            if (live && p.component == "Chart") {
+                val points = p.properties["points"] as? JsonArray ?: no("$at needs literal points")
+                if (points.size !in 1..40 || points.any { point ->
+                    val v = (point as? JsonObject)?.get("value")
+                    v == null || !AnswerMath.valid(v)
+                }) no("$at needs 1 to 40 bounded points")
+            }
             if (p.component == "Button") button(p, at)
         }
 
@@ -167,7 +182,10 @@ object A2uiElements {
                 "flag" -> if ((value as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull == null) no("$at is not true or false")
                 "one" -> if (text(value) !in type.substringAfter(':').split('|')) no("$at is none of ${type.substringAfter(':').replace("|", ", ")}")
                 "int" -> { val r = range(type); if ((value as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull?.toDouble()?.let { it in r } != true) no("$at is not a whole number in ${type.substringAfter(':')}") }
-                "number" -> if (!bound(value)) number(value, range(type), at)
+                "formula" -> if (!AnswerMath.valid(value)) no("$at is not a bounded calculation")
+                "number" -> if (live && value is JsonObject && "op" in value && (p.component == "Meter" || p === PLACE)) {
+                    if (!AnswerMath.valid(value)) no("$at is not a bounded calculation")
+                } else if (!bound(value)) number(value, range(type), at)
                 "value" -> if (!bound(value) && (value !is JsonPrimitive || value.content.length > limit("words"))) no("$at is not a plain value")
                 "part" -> child(p, value, at)
                 "parts" -> list(value, "children", at).forEach { child(p, it, at) }

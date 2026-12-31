@@ -1,6 +1,7 @@
 ## 1. Interactive answers (pia-ay3l)
-- [ ] 1.1 Teach combinations and test the prompt budget.
-- [ ] 1.2 Preserve photo evidence and preview offline.
-- [ ] 1.3 Extend checked visual primitives.
-- [ ] 1.4 Bind safe local numbers.
-- [ ] 1.5 Draw linked graphics and verify interactions, visual parity, compatibility and release.
+- [x] 1.1 Teach combinations and test the prompt budget.
+- [x] 1.2 Preserve photo evidence and preview offline.
+- [x] 1.3 Extend checked visual primitives.
+- [x] 1.4 Bind safe local numbers.
+- [x] 1.5 Draw linked graphics, exercise dragging and compare ordinary and long examples.
+- [ ] 1.6 Verify delivery and owner feedback.

@@ -26,7 +26,11 @@ object A2uiOutbound {
 
     /** Every http(s) URL in [text], as written (trailing punctuation and JSON quoting removed). */
     fun urlsIn(text: String): Sequence<String> =
-        URL.findAll(text).map { it.value.trimEnd('.', ',', ')', ']', '}', '"', '\'', ';', '\\') }
+        URL.findAll(text).map { match ->
+            val url = match.value.trimEnd('.', ',', ']', '}', '"', '\'', ';', '\\')
+            val unmatched = url.count { it == ')' } - url.count { it == '(' }
+            url.dropLast(unmatched.coerceIn(0, url.length - url.trimEnd(')').length))
+        }
 
     private val URL = Regex("https?://[^\\s\"'<>`\\\\]+")
 }

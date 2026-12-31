@@ -74,6 +74,7 @@ test('rollout.ts deploys next to a running daemon, moves its idle session over a
   assert.match(rollout('deploy', 'HEAD', '--older', '--dry-run'), /Studio Launcher was not found/)
   // Stands in for the launcher: starts the command, stays its parent and passes SIGTERM on.
   await writeFile(env.PI_ROLLOUT_LAUNCHER, '#!/bin/bash\nshift 2\n"$@" &\nchild=$!\ntrap \'kill -TERM $child\' TERM\nwait $child\nwait $child\n', {mode: 0o755})
+  assert.throws(() => rollout('deploy', 'HEAD', '--older', '--dry-run', '--preview-args=relative/card-preview/java.args'), /Expected a prepared preview runtime/)
   const dry = rollout('deploy', 'HEAD', '--older', '--dry-run')
   assert.match(dry, /starts through Studio Launcher/)
   assert.match(dry, /roll2 on \d+/)

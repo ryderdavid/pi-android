@@ -2,7 +2,7 @@
 // (openspec migrate-sessions-on-daemon-rollout D6, D7).
 //
 //   node scripts/rollout.ts status
-//   node scripts/rollout.ts deploy <commit-or-tag> [--older] [--dry-run]
+//   node scripts/rollout.ts deploy <commit-or-tag> [--older] [--dry-run] [--preview-args=/absolute/path/to/java.args]
 //   node scripts/rollout.ts retire [--legacy] [--dry-run]
 //
 // deploy: builds the release (scripts/release.sh), starts it as the next com.pi.remote-daemon.rollN job
@@ -95,6 +95,13 @@ async function deploy(ref: string) {
   const {label, n, port} = nextRoll([...labels, ...daemons.map(d => d.label)], config.port, used)
   const template = plistOf(running.label) ?? join(agents, LOGIN_AGENT + '.plist')
   const env = JSON.parse(sh('/usr/bin/plutil', ['-extract', 'EnvironmentVariables', 'json', '-o', '-', template]))
+  // Only an explicit local operator option can change the worker. Never inherit a development checkout.
+  const preview = args.find(arg => arg.startsWith('--preview-args='))?.slice('--preview-args='.length)
+  if (preview !== undefined) {
+    if (!preview.startsWith('/') || !preview.endsWith('/card-preview/java.args') ||
+        !readFileSync(preview, 'utf8').includes('"app.pi.ui.a2ui.CardPreviewKt"')) throw Error('Expected a prepared preview runtime')
+    env.PI_CARD_PREVIEW_ARGS = preview
+  }
   const plist = join(configDir, `roll${n}.plist`)
   const backup = join(configDir, `config.before${n}.json`)
   console.log(`Previous daemon: ${running.label} (pid ${running.pid}, port ${running.port}). New: ${label} on ${port}.`)

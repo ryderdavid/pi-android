@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -55,6 +56,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
+import app.pi.protocol.a2ui.AnswerMath
+import androidx.compose.runtime.mutableStateMapOf
 import app.pi.protocol.a2ui.A2uiElements
 import app.pi.ui.components.PiEvenGrid
 import app.pi.ui.components.PiHaptic
@@ -115,6 +118,8 @@ internal object A2uiElementCards {
 }
 
 /** The colour behind the words, so that quiet words stay readable on a toned surface. */
+internal val LocalAnswerDrag = compositionLocalOf<MutableMap<String, Double>?> { null }
+
 private val LocalGround = compositionLocalOf<Color?> { null }
 /** The present minute of the card, or null outside of one. It moves only while something reads it. */
 private val LocalMinute = compositionLocalOf<State<Instant>?> { null }
@@ -149,8 +154,9 @@ private fun role(name: String?): TextStyle = when (name) {
 private fun Frame(scope: A2uiComponentScope, modifier: Modifier) {
     val child = scope.rememberChildren("child").firstOrNull()
     val time = produceState(Instant.now()) { while (true) { value = Instant.now(); delay(60_000 - System.currentTimeMillis() % 60_000) } }
+    val transient = if (scope.flag("live")) remember(scope) { mutableStateMapOf<String, Double>() } else null
     GenBlockCard(a2uiIcon(scope.literal("icon")), scope.rememberString("title").orEmpty(), scope.rememberString("meta"), modifier) {
-        CompositionLocalProvider(LocalMinute provides time) { if (child != null) scope.RenderChild(child, Modifier.fillMaxWidth()) }
+        CompositionLocalProvider(LocalMinute provides time, LocalAnswerDrag provides transient) { if (child != null) scope.RenderChild(child, Modifier.fillMaxWidth()) }
     }
 }
 
@@ -169,8 +175,40 @@ private fun Say(text: String, scope: A2uiComponentScope, modifier: Modifier, str
 private val HEADS = setOf("display", "title", "heading")
 
 @Composable
-private fun Words(scope: A2uiComponentScope, modifier: Modifier) =
-    Say(scope.rememberString("text").orEmpty(), scope, modifier, scope.flag("strike"), scope.whole("lines") ?: Int.MAX_VALUE)
+private fun Words(scope: A2uiComponentScope, modifier: Modifier) {
+    val template = scope.rememberString("text").orEmpty()
+    val expression = scope.property("calc")
+    val drag = LocalAnswerDrag.current
+    val text = if (expression == null || drag == null) template else {
+        val n = scope.answerNumber(expression, drag)
+        val formatted = when {
+            n == null -> "—"
+            scope.literal("format") == "cents" -> java.text.NumberFormat.getCurrencyInstance(java.util.Locale.US).format(n / 100)
+            scope.literal("format") == "hours" -> {
+                val minutes = n.toInt()
+                listOfNotNull(if (minutes >= 60) "${minutes / 60} h" else null, if (minutes % 60 != 0 || minutes == 0) "${minutes % 60} min" else null).joinToString(" ")
+            }
+            else -> java.text.NumberFormat.getNumberInstance().format(n) + when (scope.literal("format")) {
+                "degrees" -> "°"
+                "percent" -> "%"
+                else -> ""
+            }
+        }
+        template.replaceFirst("{}", formatted)
+    }
+    Say(text, scope, modifier, scope.flag("strike"), scope.whole("lines") ?: Int.MAX_VALUE)
+}
+
+internal fun A2uiComponentScope.answerNumber(value: JsonElement?, drag: Map<String, Double>?): Double? {
+    if (drag == null || value !is JsonObject || ("op" !in value && AnswerMath.path(value) == null)) return number(value)
+    return AnswerMath.evaluate(value) { leaf ->
+        drag[AnswerMath.path(leaf)] ?: when (val raw = dynamicString(leaf)) {
+            "true" -> 1.0
+            "false" -> 0.0
+            else -> raw?.toDoubleOrNull()
+        }
+    }
+}
 
 @Composable
 private fun Moment(scope: A2uiComponentScope, modifier: Modifier) {
@@ -317,9 +355,10 @@ private fun Badge(scope: A2uiComponentScope, modifier: Modifier) {
 
 @Composable
 private fun Meter(scope: A2uiComponentScope, modifier: Modifier) {
-    val value = scope.number(scope.property("value")) ?: 0.0
-    val of = scope.number(scope.property("of"))?.takeIf { it > 0 } ?: 1.0
-    PiShare((value / of).toFloat(), scope.literal("style") == "ring", tone(scope.literal("tone"), PiTheme.palette.accent), scope.rememberString("label").orEmpty(), modifier)
+    val drag = LocalAnswerDrag.current
+    val value = scope.answerNumber(scope.property("value"), drag) ?: 0.0
+    val of = scope.answerNumber(scope.property("of"), drag)?.takeIf { it > 0 } ?: 1.0
+    PiShare((value / of).toFloat(), scope.literal("style") == "ring", tone(scope.literal("tone"), PiTheme.palette.accent), scope.rememberString("label").orEmpty(), modifier, exact = drag != null)
 }
 
 @Composable
@@ -349,12 +388,19 @@ private fun Drawing(scope: A2uiComponentScope, modifier: Modifier) {
     val p = PiTheme.palette
     val line = MaterialTheme.colorScheme.outlineVariant; val track = piTrackColor()
     fun ink(name: String?): Color? = when (name) { "text" -> p.text; "muted" -> p.muted; "accent" -> p.accent; "success" -> p.success; "warning" -> p.warning; "error" -> p.error; "line" -> line; "track" -> track; else -> null }
-    Canvas(modifier.width(wide.dp).height(tall.dp).then(if (label.isBlank()) Modifier else Modifier.semantics { contentDescription = label })) {
+    val drag = LocalAnswerDrag.current
+    val bounds = if (drag == null) modifier else modifier.clipToBounds()
+    Canvas(bounds.width(wide.dp).height(tall.dp).then(if (label.isBlank()) Modifier else Modifier.semantics { contentDescription = label })) {
         val fit = minOf(size.width / wide.dp.toPx(), size.height / tall.dp.toPx())
         // One unit of a shape is one dp, or less where there is no room.
         scale(density * fit, Offset.Zero) {
             shapes.forEachIndexed { i, s ->
-                fun n(key: String) = (scope.number(s[key]) ?: 0.0).toFloat()
+                fun n(key: String) = (scope.answerNumber(s[key], drag) ?: 0.0).let {
+                    if (drag == null) it else when (key) {
+                        "r", "rx", "ry" -> it.coerceIn(0.0, 720.0)
+                        else -> it.coerceIn(-720.0, 720.0)
+                    }
+                }.toFloat()
                 val at = Offset(n("x"), n("y"))
                 val stroke = Stroke((scope.number(s["thick"]) ?: 2.0).toFloat(), cap = StrokeCap.Round)
                 fun paint(color: Color, how: DrawStyle) {

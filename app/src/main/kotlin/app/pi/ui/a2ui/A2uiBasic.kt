@@ -49,6 +49,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -73,6 +76,11 @@ import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.contrastOn
 import com.composables.icons.lucide.Calendar
+import com.composables.icons.lucide.CloudRain
+import com.composables.icons.lucide.Snowflake
+import com.composables.icons.lucide.Sun
+import com.composables.icons.lucide.Cloud
+import com.composables.icons.lucide.Package
 import com.composables.icons.lucide.Clock
 import com.composables.icons.lucide.Heart
 import com.composables.icons.lucide.Lucide
@@ -214,6 +222,11 @@ internal fun a2uiIcon(name: String?): ImageVector? = when (name?.lowercase()?.re
     "mail", "email", "mail_outline" -> Lucide.Mail
     "calendar", "calendar_today", "event", "date_range" -> Lucide.Calendar
     "time", "schedule", "clock", "access_time" -> Lucide.Clock
+    "sun", "sunny", "clear" -> Lucide.Sun
+    "cloud", "cloudy" -> Lucide.Cloud
+    "rain", "showers", "cloud_rain" -> Lucide.CloudRain
+    "snow", "snowflake" -> Lucide.Snowflake
+    "package", "parcel" -> Lucide.Package
     "star", "star_outline", "grade" -> Lucide.Star
     "person", "account_circle", "user", "people" -> Lucide.User
     "place", "location_on", "map", "pin" -> Lucide.MapPin
@@ -711,6 +724,11 @@ private fun A2Slider(scope: A2uiComponentScope, modifier: Modifier) {
     // a bound readout elsewhere does not recompose the surface 60 times a second.
     var dragging by remember { mutableStateOf(false) }
     var local by remember { mutableFloatStateOf(bound) }
+    val drag = LocalAnswerDrag.current
+    val path = app.pi.protocol.a2ui.AnswerMath.path(scope.property("value"))
+    androidx.compose.runtime.DisposableEffect(drag, path) {
+        onDispose { if (path != null) drag?.remove(path) }
+    }
     val shown = if (dragging) local else bound
     val view = LocalView.current
     Column(modifier.fillMaxWidth()) {
@@ -720,15 +738,31 @@ private fun A2Slider(scope: A2uiComponentScope, modifier: Modifier) {
         }
         PiSlider(
             value = shown,
-            onValueChange = { dragging = true; local = it },
+            onValueChange = {
+                dragging = true
+                local = it
+                if (path != null) drag?.set(path, it.toDouble())
+            },
             valueRange = min..max,
             steps = (steps - 1).coerceAtLeast(0),
             enabled = editable,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).then(
+                if (drag == null) Modifier else Modifier.semantics {
+                    contentDescription = label.orEmpty()
+                    progressBarRangeInfo = ProgressBarRangeInfo(shown.coerceIn(min, max), min..max, (steps - 1).coerceAtLeast(0))
+                    if (editable) setProgress { requested ->
+                        val next = requested.coerceIn(min, max)
+                        val v = if (steps > 0) min + (max - min) * Math.round((next - min) * steps / (max - min)) / steps else next
+                        scope.writeValue("value", JsonPrimitive(v))
+                        true
+                    }
+                }
+            ),
             onValueChangeFinished = {
                 PiTactile.tick(view)
                 val v = local
                 scope.writeValue("value", if (v % 1f == 0f) JsonPrimitive(v.toLong()) else JsonPrimitive(v.toDouble()))
+                if (path != null) drag?.remove(path)
                 dragging = false
             },
         )

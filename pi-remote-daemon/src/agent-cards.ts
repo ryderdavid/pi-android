@@ -5,7 +5,7 @@ import { loadCatalog, linesFor } from './a2ui-catalog.ts'
 import { FOLD } from './idea-prompt.mjs'
 
 /** Raise it whenever the text changes: a daemon replaces only an older version. */
-export const CARDS_VERSION=11
+export const CARDS_VERSION=12
 /** What Rakazo 0.41.0 accepts for all of the instructions. */
 const ROOM=20_000
 const FIRST=(v:number)=>`# Cards in Pi Studio (v${v}, kept by Pi Studio; edits below are replaced)`
@@ -17,13 +17,13 @@ const line=(o:object)=>fence+'a2ui\n'+JSON.stringify(o)+'\n'+fence
 /** Components for everyday matters. Confirm is left out on purpose: it would look like permission (D6). */
 const COMPONENTS=['Shortlist','Rank','DecisionMatrix','DateRange','PlanReview','Drafts','TextDiff','Slots']
 
-const BASICS=`The owner reads this chat on his phone in Pi Studio, which draws two kinds of fenced block as native cards. When an answer has a visual shape or needs the owner's input, use a card instead of a table, a numbered list or a list of questions. Keep quick answers, small talk and definitions as plain messages. At most one card per reply.
+const BASICS=`Pi Studio draws fenced cards on his phone. Use one for visual answers or input, not a table or numbered list. Keep quick answers, small talk and definitions plain. At most one card per reply.
 - ${FOLD.replace('the owner','he')}
 - After reading his mail, answer with the a2ui MailReview card, never a list.
 - Put a card only in your final reply, never in message_user: that is cut off at 500 characters and a cut card is lost.
 - A card is never permission. To send, spend, book, change or delete, call the tool as usual and let Rakazo ask him. Do not draw your own confirmation.
 - Never put a password, code or key in a card or ask for one there.
-- While you use your browser or desktop, this chat shows him your live screen by itself. Do not send screenshots of it. It is above the message box; a tap opens it.
+- Your browser or desktop appears live above the message box. A tap opens it. Do not send screenshots of it.
 
 pi-ui: one JSON object in the fence, "type" set to the block. Plain strings, optional title.
 ${fence}pi-ui
@@ -83,12 +83,20 @@ export function withCards(instructions:string):{text:string}|{text:null,noRoom:b
   }
   return {text:null,noRoom:true}
 }
+/** One-off compositions need no extension install or persistent definition. */
+const COMPOSE = `When a question is easier to see than read, compose one useful visual even if no named card fits. Don't decorate simple facts. Use pi-ui for a simple comparison or chart; otherwise combine a2ui parts. Keep one focal value, short labels, units, a shared scale and one sentence explaining the result. A saved element is for repeat visits, not a prerequisite.
+Image(url copied exactly from a picture result,description,variant header|smallFeature), Icon(name), Card(child), Tabs(tabs:[{title,child}]), Chart(kind,points), Slider(label,min,max,steps,value) work in a Column. Bind a slider with {"@path":"/ui/n"} and always seed dataModel.ui.n with a number, not a string.
+For richer one-offs use an Element root named QuickView with live:true, version 1, a unique surfaceId starting answer-, title and child. No buttons or events in QuickView. Combine Column, Row, Grid(columns,children), Words(text,role display|heading|caption), Badge(text), Box(child), Link(https url,label,child), Draw(width,height,label,shapes), Meter(value,of,label,style bar|ring). Use only public links. Icon names include sun, cloud, rain, snow, package. For different views use Tabs(tabs:[{title,child}]); CheckBox(label,value) binds a boolean.
+Local math in live views only. Words(text:"{} per month",format:"cents",calc:EXPR) replaces {}. Formats number, cents (USD), percent, degrees, hours (minutes input). EXPR is a number, {"@path":"/ui/n"}, or {"op":"div","args":[100,2]}. Operators add/sub/mul/div, round, clamp(value,min,max), choose(boolean,yes,no); depth 4 max. Use expressions in Meter value, Chart points (up to 40 literal {label,value}), Draw shape coordinates or arc sweep. Up to 40 shapes, e.g. {kind:"arc",x:90,y:90,r:55,start:0,sweep:{op:"mul",args:[0.25,{"@path":"/ui/n"}]},stroke:"accent"}. Use seeded Slider steps = number of intervals. No code or calls. Examples:
+${line({version:'1.0',createSurface:{surfaceId:'answer-progress-example',catalogId:'pi.chat/v1',components:[{id:'root',component:'Element',name:'QuickView',live:true,version:1,title:'Distance',child:'m'},{id:'m',component:'Meter',value:3,of:10,label:'3 of 10 km'}]}})}
+${line({version:'1.0',createSurface:{surfaceId:'answer-split-example',catalogId:'pi.chat/v1',dataModel:{ui:{n:4}},components:[{id:'root',component:'Element',name:'QuickView',version:1,live:true,title:'Split $120',child:'col'},{id:'col',component:'Column',children:['price','count']},{id:'price',component:'Words',role:'display',text:'{} each',format:'cents',calc:{op:'round',args:[{op:'div',args:[12000,{'@path':'/ui/n'}]}]}},{id:'count',component:'Slider',label:'People',value:{'@path':'/ui/n'},min:1,max:12,steps:11}]}})}`
+
 /** Only his Pi chat has coding sessions with an ID (openspec coding-sessions-card D8). */
 const PLACES_TEXT=`A Button can lead the owner to a coding session. Its action is then {"functionCall":{"call":"openUrl","args":{"url":"https://studio.invalid/session/cs-1a2b3c/checklist"}}}: the ID that coding_session gives, then session, drawings, checklist or approval. Offer one when he asks about a session, and look with status first where it stands. It opens the place, sends you nothing and never approves. Name what it opens: "Open the checklist".`
 /** The same for the assistant that is a Pi chat (openspec run-assistant-on-pi): there it is part of the prompt. */
 export const assistantCards=()=>['# Cards',BASICS.replace(/^- Put a card only in your final reply.*$/m,'- Put a card only in your final reply, never between tool calls.')
   .replace('let Rakazo ask him','he is asked by itself').replace('for what Rakazo must approve','for what needs his approval')
-  .replace('Mermaid diagrams','- sources: {"type":"sources","items":[{n,title,kind: notes|web|mail|calendar|other,ref (the address),excerpt}]}, in a pi-ui fence like the others\nMermaid diagrams'),OWN,GENERAL(),PLACES_TEXT].join('\n\n')
+  .replace('Mermaid diagrams','- sources: {"type":"sources","items":[{n,title,kind: notes|web|mail|calendar|other,ref (the address),excerpt}]}, in a pi-ui fence like the others\nMermaid diagrams'),OWN,GENERAL(),COMPOSE,PLACES_TEXT].join('\n\n')
 /** The owner's own instructions, for reading things out of them. */
 export const withoutCards=(instructions:string)=>instructions.replace(SECTION,'')
 

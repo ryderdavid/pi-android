@@ -1,4 +1,11 @@
 import assert from 'node:assert/strict'
+
+test('assistant guidance includes a bounded visual example without an outbound action',()=>{
+  const prompt=assistantCards()
+  assert.match(prompt,/dataModel.ui.n/)
+  assert.ok(prompt.includes('"name":"QuickView"'))
+  assert.ok(prompt.includes('No buttons or events'))
+})
 import { randomBytes } from 'node:crypto'
 import { chmodSync, readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises'
@@ -12,7 +19,7 @@ import { buildServer } from '../src/server.ts'
 import { readArtwork, readSettings, readToken, writeSettings, writeToken } from '../src/agent-config.ts'
 import { interruptionHours, rakazoSignIn } from '../src/rakazo.ts'
 import { AGENT_COMPONENTS } from '../src/a2ui-catalog.ts'
-import { CARD_ACTIONS, CARDS_VERSION, cardsSection, mendCards, readAnswer, withCards } from '../src/agent-cards.ts'
+import { assistantCards, CARD_ACTIONS, CARDS_VERSION, cardsSection, mendCards, readAnswer, withCards } from '../src/agent-cards.ts'
 import { FakeRakazo, PASSWORD, TOKEN } from './fixtures/fake-rakazo.ts'
 
 /** A daemon connected to the fake Rakazo, and a phone on its live socket. */

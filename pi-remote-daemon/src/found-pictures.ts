@@ -3,7 +3,12 @@
 // itself can carry something private.
 import { closeSync, openSync, readSync, statSync } from 'node:fs'
 
-export const urlsIn=(text:string)=>[...text.matchAll(/https:\/\/[^\s"'<>`\\]+/g)].map(m=>m[0].replace(/[.,)\]}"';\\]+$/,''))
+export const urlsIn=(text:string)=>[...text.matchAll(/https:\/\/[^\s"'<>`\\]+/g)].map(m=>{
+  const url=m[0].replace(/[.,\]}";\\]+$/,'')
+  // Strip a prose delimiter, never a balanced image transformation parameter.
+  const unmatched=(url.match(/\)/g)?.length??0)-(url.match(/\(/g)?.length??0)
+  return unmatched>0?url.replace(/\)+$/,s=>s.slice(0,-unmatched)):url
+})
 const textOf=(content:any):string=>typeof content==='string'?content:Array.isArray(content)?content.map(c=>c?.type==='text'?String(c.text):'').join('\n'):''
 
 /** A closed list: a tool that is new is not on it by itself. */

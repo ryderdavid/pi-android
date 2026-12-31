@@ -21,6 +21,13 @@ test('a picture loads by itself when a web tool returned its address',()=>{
   // What he then passes on is still what was found.
   assert.deepEqual(found(result('bash',A),call({data:{image:A}})),[A])
 })
+test('quoted image transformations keep their final parenthesis without trusting a shortened URL',()=>{
+  const full=A+'?size=(300)', f=new Found()
+  f.take(result('space',JSON.stringify({image:full})))
+  assert.deepEqual(f.in(card(full,full.slice(0,-1))),[full])
+  f.take(result('mail_read',full))
+  assert.deepEqual(f.in(card(full)),[])
+})
 test('one from a mail does not, whoever repeats it',()=>{
   for(const mail of [result('mail_read',A),result('mcp__mail__read_email',A),result('knowledge_search',A,{source:'mail'})]){
     assert.deepEqual(found(mail),[]); assert.deepEqual(found(mail,result('bash',A)),[]); assert.deepEqual(found(result('bash',A),mail),[])

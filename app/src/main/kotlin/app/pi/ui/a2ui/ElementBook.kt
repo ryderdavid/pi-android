@@ -122,6 +122,7 @@ internal class ElementCard(val book: ElementBook, val name: String, val version:
 internal fun elementCards(store: A2uiSessionStore, view: A2uiStoreView): List<Triple<String, String, Int>> = view.fold.rootTypes.mapNotNull { (id, type) ->
     if (type != A2uiElements.FRAME || id in view.fold.deleted) return@mapNotNull null
     val root = store.renderer.state.surfaces[id]?.root?.properties ?: return@mapNotNull null
+    if (root["live"] == JsonPrimitive(true)) return@mapNotNull null // no saved definition or version lookup
     Triple(id, (root["name"] as? JsonPrimitive)?.content ?: return@mapNotNull null, (root["version"] as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null)
 }
 
