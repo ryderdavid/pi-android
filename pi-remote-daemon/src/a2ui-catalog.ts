@@ -181,7 +181,7 @@ Rules:
 - Components are a flat list; the one with id "root" is drawn. Children are ids: "child":"id", "children":["a","b"], or a template {"path":"/items","componentId":"row"} that repeats "row" for each item (inside it, relative paths like {"@path":"name"} read the item).
 - Bind values with {"@path":"/pointer"}; call functions with {"@call":"formatCurrency","args":{...}}. Inputs write to the data model. To submit an input with no built-in action, add a Button and bind its event context to the same paths. Only the action's context is sent, not the whole model.
 - checks on an input or Button: [{"condition":{"@call":"required"|"regex"|"length"|"numeric"|"email","args":{...}},"message":"..."}]. A failing check disables the button and shows the message. Never draw your own error text.
-- When the user acts you receive their next message as "A2UI action: {json}". Act on it. If they change an answer you receive a new action that replaces the earlier one.
+- A tap arrives as "A2UI action: {json}". A new action can replace an earlier one. A prose reply takes priority over a conflicting tap; do not require another tap to answer a question. Keep required approvals separate.
 - To update a surface later (progress, a growing list), send updateDataModel {"surfaceId","path","value"} or updateComponents for the same surfaceId in a later answer; the original surface updates in place. After you have acted on an answer, mark it final: {"version":"1.0","updateDataModel":{"surfaceId":"…","path":"/final","value":true}}.
 - If you receive "A2UI error", resend the whole surface, corrected, with the same surfaceId.
 - A button label is not consent. Sending, spending, scheduling or deleting still goes through the tool call, and the app asks the owner then.

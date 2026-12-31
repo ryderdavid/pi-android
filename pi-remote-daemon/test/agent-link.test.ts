@@ -298,6 +298,17 @@ test('driving: named while he uses his screen, while he waits, and a little long
   assert.equal((await s.view()).driving, null)
 })
 
+test('prose during a Rakazo choice goes to the thread once, not through the button endpoint', async t => {
+  const s = await lab(t)
+  await s.live()
+  const { m } = s.rakazo.ask({ text: 'Which city?', actions: [{ id: 'c1', label: 'Berlin' }, { id: 'c2', label: 'Seoul' }] })
+  await s.until('waits', async () => (await s.view()).messages.some((x: any) => x.id === m.id && x.blocks[0].state === 'pending'))
+  const reply = { id: 'b6d1c0de-0002', text: 'Neither. Try Taipei instead.' }
+  for (let i = 0; i < 2; i++) assert.equal((await s.api('agent/send', reply)).status, 200)
+  assert.equal((await s.texts()).filter((x: string) => x === reply.text).length, 1)
+  assert.equal(s.rakazo.applied.length, 0)
+})
+
 test('a choice is recorded once', async t => {
   const s = await lab(t)
   await s.live()

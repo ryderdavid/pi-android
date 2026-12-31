@@ -290,6 +290,40 @@ test('No is a no, and a question that ran out or lost its process is not left as
   assert.deepEqual([late.accepted,late.message.blocks[0].state],[false,'expired'])
 })
 
+test('prose cannot dismiss a permission selection or choose between simultaneous questions',async t=>{
+  const extension=PACKAGE.replace("tool('short'",`tool('guard',(c,signal)=>c.ui.select('Allow?',['Yes','No'],{signal,blockedKind:'permission'}))
+  tool('pair',(c,signal)=>Promise.all(['A?','B?'].map(q=>c.ui.select(q,['Yes','No'],{signal}))))
+  tool('short'`)
+  const s=await screen(t,{assistant:{times:TIMES,extension}})
+  for(const [name,count] of [['guard',1],['pair',2]] as const){
+    await s.send('use '+name)
+    await until(async()=>(await s.view()).waiting.length===count,name)
+    await s.send('Yes, with conditions')
+    assert.equal((await s.view()).waiting.length,count)
+    await s.post('stop')
+    await until(async()=>!(await s.view()).waiting.length,'stopped')
+  }
+})
+
+test('prose releases a choice without picking an option, survives retries and supersedes a tap',async t=>{
+  const s=await screen(t)
+  await s.send('use which')
+  const [m]=(await s.asks()).waiting
+  const text='Neither. Show me the file first.'
+  const id=await s.send(text)
+  await s.send(text,id)
+  assert.equal((await s.view()).waiting.length,0)
+  assert.equal((await s.post('answer',{messageId:m.id,runId:m.runId,answer:'Yes'})).json.accepted,false)
+  await until(()=>s.asked(text)>0,'prose reaches model')
+  assert.equal(s.said(await s.idle('done')).filter((x:string)=>x==='> '+text).length,1)
+  await s.send('use which')
+  const [next]=(await s.asks()).waiting
+  assert.equal((await s.post('answer',{messageId:next.id,runId:next.runId,answer:'No'})).json.accepted,true)
+  const correction='Actually, make a backup instead.'
+  await s.send(correction)
+  await until(()=>s.asked(correction)>0,'correction reaches model')
+})
+
 test('a choice takes only its options, a field takes what is typed for it, help is answered by handing back',async t=>{
   const s=await screen(t)
   await s.send('use which')

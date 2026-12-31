@@ -474,6 +474,11 @@ export class AssistantLink {
   }
   private message=(c:Card):AgentMessage=>({id:'ask:'+c.id,seq:c.after+0.3+c.n%200*0.0005,role:'agent',at:c.at,runId:c.id,blocks:[c.block]})
   async answer(card:{messageId:string,runId:string,effectId?:string,answer:string}){
+    // A tap arriving while prose is being accepted must not beat its dismissal.
+    // Permissions remain independent: a send can itself be waiting for approval.
+    return card.effectId?this.applyAnswer(card):this.alone(()=>this.applyAnswer(card))
+  }
+  private async applyAnswer(card:{messageId:string,runId:string,effectId?:string,answer:string}){
     const found=this.open().find(c=>'ask:'+c.id===card.messageId&&c.id===card.runId)
     let accepted=false
     const own=found&&this.asked.get(found.id)
@@ -503,12 +508,23 @@ export class AssistantLink {
     this.turn=next.catch(()=>{})
     return next
   }
+  /** Snapshot before queueing: never release a later question or a protected selection. */
+  private proseChoice(){
+    const {session}=this.resident
+    if(!session||session.closed||this.asked.size)return
+    const [ask,other]=session.attention.open()
+    if(!ask||other||ask.frame.method!=='ui.select')return
+    const kind=ask.frame.params?.blockedKind
+    if((kind&&kind!=='question')||readDialog(ask.id,ask.frame)?.kind!=='question')return
+    return {session,id:ask.id}
+  }
   /**
    * [nonce] is the phone's name for the message: the same name again is the same message. [answers]: the open field that
    * the owner saw above the message box while he typed. Nothing else is an answer: not speech, not a card's button.
    */
   send(nonce:string,text:string,model?:string,answers?:string){
     const {stops}=this
+    const choice=!answers&&text.trim()&&!isCommand(text)&&!readAnswer(text)?this.proseChoice():undefined
     return this.alone(async()=>{
       const last=()=>this.page_?.last??this.base-1
       // The phone keeps showing its own copy until the conversation reaches the place that it is told.
@@ -535,6 +551,14 @@ export class AssistantLink {
         const became=await said
         if(became==='later')throw later()
         if(typeof became==='object')throw refuse(became.refused)
+        // The text is already in Pi's queue. Unblock the tool without inventing a button value.
+        if(choice&&became!=='done'&&choice.session===this.resident.session){
+          const {session,id}=choice
+          if(!session.closed&&session.attention.open().some(a=>a.id===id)){
+            const result=await session.request('ui.respond',{id,cancelled:true}).catch(()=>null)
+            if(result)session.attention.client({cmd:'ui.respond',args:{id}})
+          }
+        }
         this.publish()
         return {seq:became==='done'?last():seq,...(joined?{joined:true}:{})}
       } finally {
