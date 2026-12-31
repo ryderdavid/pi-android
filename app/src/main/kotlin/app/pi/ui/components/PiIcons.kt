@@ -30,6 +30,7 @@ import com.composables.icons.lucide.ChevronLeft
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.ChevronUp
 import com.composables.icons.lucide.ChevronsDown
+import com.composables.icons.lucide.MessagesSquare
 import com.composables.icons.lucide.ChevronsUp
 import com.composables.icons.lucide.CircleAlert
 import com.composables.icons.lucide.CircleCheck
@@ -258,6 +259,8 @@ object PiIcons {
     val ChevronDown: ImageVector get() = Lucide.ChevronDown
     val ChevronUp: ImageVector get() = Lucide.ChevronUp
     val UnfoldMore: ImageVector get() = Lucide.ChevronsDown
+    /** Another one's view of the same thing. */
+    val SecondOpinion: ImageVector get() = Lucide.MessagesSquare
     val UnfoldLess: ImageVector get() = Lucide.ChevronsUp
 
     // ---------------------------------------------------------------- status --

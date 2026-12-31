@@ -5,6 +5,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -16,6 +19,7 @@ import app.pi.ui.PiTopBar
 import app.pi.ui.blocks.PiImageViewer
 import app.pi.ui.chat.ModelPickerSheet
 import app.pi.ui.chat.composePromptWithFiles
+import app.pi.ui.components.PiCard
 import app.pi.ui.components.PiCardGroup
 import app.pi.ui.components.PiDialog
 import app.pi.ui.components.PiDialogAction
@@ -82,6 +86,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -91,6 +96,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pi.di.SessionPlace
 import app.pi.i18n.PiLocale
 import app.pi.i18n.tr
+import app.pi.protocol.ModelChange
+import app.pi.protocol.ThinkingBlock
+import app.pi.protocol.TranscriptItem
 import app.pi.studio.LocalEngineHost
 import app.pi.studio.SCRATCH_WORKSPACE
 import app.pi.studio.agent.OnTabAgain
@@ -108,8 +116,14 @@ import app.pi.ui.archiveOpenChat
 import app.pi.ui.call
 import app.pi.ui.components.PiCardGroupPosition
 import app.pi.ui.components.PiFloatingPage
+import app.pi.ui.components.PiIcon
+import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
+import app.pi.ui.components.PiMenu
 import app.pi.ui.components.PiMenuItem
+import app.pi.ui.components.PiMenuPlacement
+import app.pi.ui.components.PiProviderIcons
+import app.pi.ui.components.PiTextAction
 import app.pi.ui.components.PiType
 import app.pi.ui.components.piDockBox
 import app.pi.ui.navigation.spaceBelowPage
@@ -201,6 +215,7 @@ private fun ResearchChat(session: PiSessionViewModel, contentPadding: PaddingVal
     var renaming by remember { mutableStateOf(false) }
     if (renaming) RenameSessionDialog(initial = session.state.value.meta.sessionName, onConfirm = { renaming = false; session.renameSession(it) }, onDismiss = { renaming = false })
     val latestFacts by rememberUpdatedState(facts)
+    val answered = remember(session) { HashMap<String, String>() }
     val chrome = remember(session, pinned, context) {
         ChatChrome(
             greeting = tr("想知道什么？", "What do you want to know?"),
@@ -216,6 +231,14 @@ private fun ResearchChat(session: PiSessionViewModel, contentPadding: PaddingVal
                 val services = ResearchStore.services
                 ResearchBox(box, tr("继续追问", "Ask a follow-up"), services, latestNow, latestFacts.modelName ?: latestFacts.model, onLevel = { s, l -> session.think(s, l) })
             },
+            steps = { items, running, before, latest ->
+                // A change of model stands in the conversation only once it is read again, so who answers is noted meanwhile.
+                val key = items.first().key
+                val by = if (latest && key !in answered) (latestNow?.let { (s, l) -> s.name + tr("，", ", ") + levelName(l) } ?: latestFacts.modelName)?.also { answered[key] = it } else answered[key] ?: answeredBy(before, items)
+                readingLine(researchReading(items), running, by)
+            },
+            failure = { error, last -> researchLimit(error.message + " " + error.detail.orEmpty(), error.ts)?.let { limit -> { LimitCard(session, limit, latestNow, last) } } },
+            after = { copy -> AfterAnswer(session, latestNow, copy) },
         )
     }
     CompositionLocalProvider(LocalChatChrome provides chrome, LocalChatListPlace provides ChatListPlace.Page) {
@@ -223,14 +246,97 @@ private fun ResearchChat(session: PiSessionViewModel, contentPadding: PaddingVal
     }
 }
 
-/** Sets a level in the open conversation, from the next question on, and for the next new one. */
-internal fun PiSessionViewModel.think(service: ResearchService, level: ResearchLevel) {
+/** Who did it, as far as the conversation tells: the service, and the level where its thinking says so. */
+private fun answeredBy(before: ModelChange?, items: List<TranscriptItem>): String? {
+    val services = ResearchStore.services
+    val model = before ?: return null
+    val service = services.firstOrNull { s -> s.levels.any { it.model?.provider == model.provider } } ?: return null
+    val effort = items.firstNotNullOfOrNull { (it as? ThinkingBlock)?.level }
+    val level = service.levels.firstOrNull { it.model?.id == model.modelId && it.effort == effort }
+    return if (level == null) service.name else service.name + tr("，", ", ") + levelName(level)
+}
+
+private fun readingLine(read: ResearchReading, running: Boolean, by: String?): String {
+    if (running) return when (val now = read.doing) {
+        is ResearchDoing.Page -> tr("正在阅读 ${now.site}", "Reading ${now.site}")
+        is ResearchDoing.Search -> when (now.where) {
+            "notes" -> tr("正在查看你的笔记", "Looking in your notes"); "mail" -> tr("正在查看你的邮件", "Looking in your mail"); "calendar" -> tr("正在查看你的日历", "Looking in your calendar")
+            else -> tr("正在搜索网页", "Searching the web")
+        }
+        ResearchDoing.Calculating -> tr("正在计算", "Calculating")
+        ResearchDoing.Thinking, null -> tr("正在思考", "Thinking")
+    }
+    val pages = if (read.pages == 1) tr("1 个网页", "a page") else tr("${read.pages} 个网页", "${read.pages} pages")
+    val notes = if (read.notes == 1) tr("1 条笔记", "a note") else tr("${read.notes} 条笔记", "${read.notes} notes")
+    val did = when {
+        read.pages > 0 && read.notes > 0 -> tr("读了 ${pages}和 $notes", "Read $pages and $notes")
+        read.pages > 0 -> tr("读了 $pages", "Read $pages")
+        read.notes > 0 -> tr("读了 $notes", "Read $notes")
+        read.searches > 0 -> tr("搜索过", "Searched")
+        read.calculated -> tr("计算过", "Calculated")
+        else -> tr("思考过", "Thought about it")
+    }
+    return if (by == null) did else "$did · $by"
+}
+
+/** Under the last answer: one level deeper, or another service's view of it. */
+@Composable
+private fun AfterAnswer(session: PiSessionViewModel, now: Pair<ResearchService, ResearchLevel>?, copy: () -> Unit) {
+    val services = ResearchStore.services
+    var asking by remember { mutableStateOf(false) }
+    val more = now?.let { (s, l) -> deeper(s, l) }
+    val others = elsewhere(services, now?.first?.id, now?.second?.id)
+    FlowRow(Modifier.offset(x = -PiSpacing.inline).testTag("research-after"), horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+        val tall = Modifier.heightIn(min = PiSpacing.tapTarget)
+        if (more != null) PiTextAction(tr("再深入", "Go deeper"), { session.think(now.first, more) { send(tr("再深入查一查。", "Go deeper.")) } }, tall.testTag("research-deeper"), leadingIcon = PiIcons.UnfoldMore)
+        if (others.isNotEmpty()) Box {
+            PiTextAction(tr("换个看法", "Second opinion"), { asking = true }, tall.testTag("research-second"), leadingIcon = PiIcons.SecondOpinion)
+            PiMenu(asking, { asking = false }, others.map { (s, l) ->
+                PiMenuItem(tr("问 ${s.name}", "Ask ${s.name}"), figure = { PiIcon(PiProviderIcons.of(s.maker()), size = PiIconSize.Control, tint = PiTheme.palette.text) }, tag = "research-ask-" + s.id) {
+                    session.think(s, l) { send(tr("对上面的回答，说说你自己的看法。", "Give me a second opinion on this.")) }
+                }
+            }, PiMenuPlacement.Above)
+        }
+        PiTextAction(tr("复制", "Copy"), copy, tall.testTag("research-copy"), tone = PiTheme.palette.muted, leadingIcon = PiIcons.Copy)
+    }
+}
+
+/** A service has no allowance left (board research-tab, limit): the question stays, and another one can take it. [last]: nothing came after it. */
+@Composable
+private fun LimitCard(session: PiSessionViewModel, limit: ResearchLimit, now: Pair<ResearchService, ResearchLevel>?, last: Boolean) {
+    // Who it was then: the choice may have changed since.
+    val who = remember { now?.first }
+    val at = remember { now?.second }
+    val name = who?.name ?: tr("这个服务", "This service")
+    PiCard(Modifier.fillMaxWidth().testTag("research-limit")) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+                PiIcon(PiIcons.Error, size = PiIconSize.Control, tint = PiTheme.palette.warning)
+                Text(tr("$name 的用量已到上限", "$name is at its limit"), style = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold), color = PiTheme.palette.text)
+            }
+            val again = limit.again?.let { android.text.format.DateUtils.formatDateTime(LocalContext.current, it, android.text.format.DateUtils.FORMAT_SHOW_TIME or if (android.text.format.DateUtils.isToday(it)) 0 else android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY) }
+            val kept = tr("你的问题还在。", "Your question is kept.")
+            Text(if (again == null) kept else tr("$again 后可以再次回答。", "It can answer again at $again. ") + kept, Modifier.padding(top = PiSpacing.tiny), style = PiType.caption, color = PiTheme.palette.muted)
+            if (last) FlowRow(Modifier.offset(x = -PiSpacing.inline), horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+                val tall = Modifier.heightIn(min = PiSpacing.tapTarget)
+                for ((s, l) in elsewhere(ResearchStore.services, who?.id, at?.id)) PiTextAction(tr("问 ${s.name}", "Ask ${s.name}"), { session.think(s, l) { retryLastPrompt() } }, tall.testTag("research-limit-ask-" + s.id), leadingIcon = PiProviderIcons.of(s.maker()))
+                PiTextAction(tr("再试一次", "Try again"), session::retryLastPrompt, tall.testTag("research-limit-again"), tone = PiTheme.palette.muted)
+            }
+        }
+    }
+}
+
+/** Sets a level in the open conversation, from the next question on, and for the next new one. [then]: once it is set. */
+internal fun PiSessionViewModel.think(service: ResearchService, level: ResearchLevel, then: (PiSessionViewModel.() -> Unit)? = null) {
     val model = level.model ?: return
     ResearchStore.choose(service, level)
-    call(tr("更换思考方式", "Change how hard it thinks")) { api ->
+    var set = false
+    // Asked only when it is set: the wrong service must not answer.
+    call(tr("更换思考方式", "Change how hard it thinks"), onSettled = { if (set) then?.invoke(this) }) { api ->
         api.setModel(model.provider, model.id, persist = false)
         api.setThinkingLevel(level.effort, false)
         applyLatestHostState()
+        set = true
     }
 }
 

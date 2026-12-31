@@ -259,6 +259,13 @@ fun ChatScreen(
 
 
 
+/** Where the newest answer begins: with the line that says what it rests on, right before its text. Null: none since the last message. */
+internal fun answerBegins(rows: List<ChatRow>): Int? {
+    val text = rows.indexOfLast { (it as? ChatRow.Single)?.item is AssistantText }
+    if (text <= rows.indexOfLast { (it as? ChatRow.Single)?.item is UserMessage }) return null
+    return if (rows.getOrNull(text - 1) is ChatRow.ActivityGroup) text - 1 else text
+}
+
 @Composable
 internal fun ChatBody(
     state: PiSessionViewModel.UiState,
@@ -701,9 +708,9 @@ internal fun ChatBody(
     }
     val displayRows = remember(
         visibleItems, pairedDiffByCallId, prefs.toolDisplayMode, prefs.hideThinkingBlock,
-        prefs.thinkingCollapsedByDefault, state.streaming,
+        prefs.thinkingCollapsedByDefault, state.streaming, chrome != null,
     ) {
-        if (prefs.toolDisplayMode == ActivityDisplayMode.COMPACT) {
+        if (prefs.toolDisplayMode == ActivityDisplayMode.COMPACT || chrome != null) {
             ActivityGroupProjector.project(
                 items = visibleItems,
                 pairedDiffByCallId = pairedDiffByCallId,
@@ -787,6 +794,11 @@ internal fun ChatBody(
     }
 
     // ---------------------------------------------------------------- follow the tail
+    val latestDisplayRows by rememberUpdatedState(displayRows)
+    // Only an answer that came while he looked: opening an old one goes where it was left.
+    var cameHere by remember(sessionKey) { mutableStateOf(false) }
+    if (state.streaming) androidx.compose.runtime.SideEffect { cameHere = true }
+    val latestCameHere by rememberUpdatedState(cameHere || state.streaming)
     val tail = rememberSaveable(sessionKey, saver = TailFollowSaver) { TailFollow() }
     var following by remember { mutableStateOf(tail.following) }
     // Anchor the unread counter to the *last visible display row key* the reader actually saw
@@ -813,6 +825,29 @@ internal fun ChatBody(
         following = false
         if (wasFollowing || lastSeenTailKey == null) {
             lastSeenTailKey = latestRowKeys.lastOrNull()
+        }
+    }
+
+    // In Research a long answer is read from its beginning: the view follows it only until that is at the top (openspec add-research-tab).
+    if (chrome != null) {
+        val topPx by rememberUpdatedState(topChromeHeightPx)
+        // Once for each question: who goes to the end of the answer then stays there.
+        val stopped = remember(sessionKey) { arrayOfNulls<String>(1) }
+        fun question() = latestDisplayRows.lastOrNull { (it as? ChatRow.Single)?.item is UserMessage }?.key
+        LaunchedEffect(listState, sessionKey, following) {
+            if (!following) return@LaunchedEffect
+            snapshotFlow {
+                val begins = answerBegins(latestDisplayRows) ?: return@snapshotFlow false
+                val row = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == begins }
+                // Offsets count from the top padding, which is the header.
+                topPx > 0 && !listState.isScrollInProgress && listState.canScrollBackward && (row == null && listState.firstVisibleItemIndex > begins || row != null && row.offset <= 0 && row.size > 0)
+            }.distinctUntilChanged().collect { reached ->
+                if (!reached || !following || !latestCameHere || question() == stopped[0]) return@collect
+                val begins = answerBegins(latestDisplayRows) ?: return@collect
+                stopped[0] = question()
+                pauseTail()
+                listState.requestScrollToItem(begins)
+            }
         }
     }
 
@@ -1745,7 +1780,7 @@ internal fun ChatBody(
                         LocalPiMarkdownParsed provides if (markdownParsed.value) null else onMarkdownParsed,
                     ) {
                         when (row) {
-                            is ChatRow.Single -> BlockRenderer(
+                            is ChatRow.Single -> (row.item as? app.pi.protocol.ErrorText)?.let { chrome?.failure?.invoke(it, index == displayRows.lastIndex && !state.streaming) }?.let { shown -> Box(rowModifier) { shown() } } ?: BlockRenderer(
                                 item = row.item,
                                 modifier = rowModifier,
                                 hideThinking = prefs.hideThinkingBlock,
@@ -1774,9 +1809,17 @@ internal fun ChatBody(
                                 onImageClick = onImageClick,
                                 nowMs = if (row.summary.hasPendingTool) nowMs else null,
                                 waitSeconds = waitSeconds,
+                                says = chrome?.let { c ->
+                                    val first = row.items.first().key
+                                    c.steps(row.items, row.summary.isRunning, state.transcript.asSequence().takeWhile { it.key != first }.filterIsInstance<app.pi.protocol.ModelChange>().lastOrNull(),
+                                        displayRows.drop(index + 1).none { (it as? ChatRow.Single)?.item is UserMessage })
+                                },
                             )
                         }
                     }
+                }
+                if (chrome != null && !state.streaming && state.fresh == null && (displayRows.lastOrNull() as? ChatRow.Single)?.item is AssistantText) item(key = "after-answer", contentType = "after-answer") {
+                    Box(Modifier.padding(horizontal = PiSpacing.pageHorizontal)) { chrome.after { copyLastAssistant(session, context) } }
                 }
                 if (showWorking) item(key = "activity-working", contentType = "activity-working") {
                     // The gap the first tool's card will have here, so it lands in the same place.

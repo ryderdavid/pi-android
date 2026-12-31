@@ -112,6 +112,8 @@ fun ActivityGroupBlock(
     onImageClick: ((List<PiImage>, Int) -> Unit)? = null,
     nowMs: Long? = null,
     waitSeconds: () -> Int = { 0 },
+    /** Says it in one line and leaves out the rest, until it is opened (openspec add-research-tab). */
+    says: String? = null,
 ) {
     val palette = PiTheme.palette
     val view = LocalView.current
@@ -155,16 +157,17 @@ fun ActivityGroupBlock(
 
     // Whether the card has a second row. The running card decides it by the same rule as the settled
     // one, so finishing a run never changes the card's height.
-    val hasSecondRow = summary.singleToolName == null ||
+    val hasSecondRow = says == null && (summary.singleToolName == null ||
         hasError ||
         summary.rejectedCount > 0 ||
-        summary.stepCount > 2
+        summary.stepCount > 2)
     val isMultiBreakdown = !summary.isRunning && hasSecondRow
 
     // While a tool runs, its step number is a text of its own, which a long command never pushes out.
-    val stepSuffix = remember(summary, PiLocale.isZh) { activeStepSuffix(summary) }
-    val headline = remember(summary, isMultiBreakdown, PiLocale.isZh) {
+    val stepSuffix = remember(summary, says, PiLocale.isZh) { if (says != null) null else activeStepSuffix(summary) }
+    val headline = remember(summary, isMultiBreakdown, says, PiLocale.isZh) {
         when {
+            says != null -> says
             summary.isRunning -> formatActivityHeadline(summary).removeSuffix(stepSuffix.orEmpty())
             !isMultiBreakdown -> formatActivityHeadline(summary)
             summary.rejectedCount > 0 -> tr(
@@ -178,8 +181,8 @@ fun ActivityGroupBlock(
         }
     }
 
-    val durationText = remember(summary.totalElapsedMs, summary.isRunning) {
-        if (summary.isRunning) {
+    val durationText = remember(summary.totalElapsedMs, summary.isRunning, says) {
+        if (summary.isRunning || says != null) {
             null
         } else {
             summary.totalElapsedMs?.takeIf { it >= 1_000L }?.let { formatDuration(it) }

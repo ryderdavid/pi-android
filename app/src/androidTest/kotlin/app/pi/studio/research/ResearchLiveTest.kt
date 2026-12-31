@@ -56,6 +56,8 @@ class ResearchLiveTest {
         shot("failed"); throw AssertionError("timed out: $what; offered ${app.pi.ui.navigation.AppTabs.offered}, services ${ResearchStore.services.size}, choice ${ResearchStore.choice}, state ${if (::research.isInitialized) research.state.value.boot else null}")
     }
     private fun tap(tag: String) { rule.onAllNodesWithTag(tag).onFirst().performClick(); repeat(4) { frames(100) } }
+    /** A long answer is shown from its beginning; what can be done with it stands below. */
+    private fun atEnd() { rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("Jump to latest")).run { if (fetchSemanticsNodes().isNotEmpty()) { onFirst().performClick(); repeat(6) { frames(100) } } } }
     private fun PiSessionViewModel.said() = state.value.transcript.filterIsInstance<UserMessage>().map { it.text }
     private fun ask(text: String) {
         rule.onNodeWithTag("research-field").performTextInput(text); repeat(3) { frames(100) }
@@ -74,6 +76,9 @@ class ResearchLiveTest {
             scenario.onActivity { a -> research = ViewModelProvider(a)["research", PiSessionViewModel::class.java] }
             until("research is attached", 60) { research.state.value.engineLive() }
             until("the levels") { ResearchStore.services.size == 3 }
+            // The app keeps what was chosen last, also from an earlier run of this test.
+            fun choose(service: String, level: Int) = rule.runOnUiThread { ResearchStore.services.first { it.id == service }.let { ResearchStore.choose(it, it.levels[level]) } }
+            choose("claude", 1)
             until("the earlier questions and their conclusions") { rule.onAllNodesWithTag("slim-row").fetchSemanticsNodes().size >= 5 && ResearchStore.conclusions.size >= 5 }
             shot("1-home")
             tap("research-level"); until("the levels are open") { there("research-levels") }; shot("3-level")
@@ -81,6 +86,10 @@ class ResearchLiveTest {
 
             ask("Do heat pump water heaters work in a garage that gets cold?")
             until("in the chat") { there("chat-title") }; shot("5-answer")
+            fun shows(text: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            assertTrue("who answered, and what was read", shows("Read a note · Claude, Standard"))
+            assertTrue("from its beginning", shows("Yes, as long as the garage"))
+            atEnd(); repeat(5) { frames(100) }; assertTrue("the arrow leads to the end, and it stays there", there("research-deeper"))
             // The numbers in the answer are buttons that lead to the sources.
             val cited = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("has a source number") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.getLinkAnnotations(0, t.length).any { (it.item as? androidx.compose.ui.text.LinkAnnotation.Clickable)?.tag == "cite:2" } } == true }, useUnmergedTree = true)
             assertTrue("the numbers are buttons", cited.fetchSemanticsNodes().isNotEmpty())
@@ -88,11 +97,22 @@ class ResearchLiveTest {
             repeat(8) { frames(100) }; shot("4-sources")
             instrumentation.uiAutomation.executeShellCommand("input keyevent BACK").close(); repeat(8) { frames(100) }
             val first = research.state.value.meta.sessionId
+            // One level deeper, then another service, each in the same conversation and at its own level.
+            fun level() = levelNow(ResearchStore.services, research.state.value.meta.model?.provider, research.state.value.meta.model?.id, research.state.value.meta.thinkingLevel, null)?.let { (s, l) -> s.id + " " + l.id }
+            fun answers() = research.state.value.transcript.count { it is AssistantText && !it.streaming }
+            assertEquals("claude standard", level())
+            var had = answers(); until("what can be done with the answer") { atEnd(); there("research-deeper") }; tap("research-deeper"); until("a deeper answer") { answers() > had && !research.state.value.streaming }
+            assertEquals("claude deep", level())
+            had = answers(); until("again") { atEnd(); there("research-second") }; tap("research-second"); until("the others") { there("research-ask-gemini") }; shot("6-second")
+            tap("research-ask-gemini"); until("another answer") { answers() > had && !research.state.value.streaming }
+            assertEquals("gemini deep", level())
+            until("it can be asked again") { atEnd(); there("research-after") }; shot("6-after")
+            assertEquals(first, research.state.value.meta.sessionId)
             assertEquals(SCRATCH_WORKSPACE, research.studioTransport()?.workspace)
             assertNotEquals("coding is where it was", SCRATCH_WORKSPACE, coding.studioTransport()?.workspace)
             ask("And in the fridge?")
             assertEquals("a follow-up stays in the conversation", first, research.state.value.meta.sessionId)
-            assertEquals(2, research.said().size)
+            assertEquals(4, research.said().size)
 
             tap("chat-more"); until("its menu") { there("chat-more-menu") }; shot("7-menu")
             instrumentation.uiAutomation.executeShellCommand("input keyevent BACK").close(); until("closed") { !there("chat-more-menu") }
@@ -101,9 +121,16 @@ class ResearchLiveTest {
             ask("Sync or backup?")
             assertNotEquals("a question of its own", first, research.state.value.meta.sessionId)
             assertEquals(listOf("Sync or backup?"), research.said())
+            // Claude has nothing left: the question goes to another one without being typed again.
+            tap("tab:research"); until("the list again") { !there("chat-title") }
+            choose("claude", 1)
+            rule.onNodeWithTag("research-field").performTextInput("What is left of my allowance?"); repeat(3) { frames(100) }; tap("research-send")
+            until("the limit") { there("research-limit") }; shot("6-limit")
+            tap("research-limit-ask-chatgpt"); until("ChatGPT answers") { research.state.value.let { s -> !s.streaming && s.transcript.lastOrNull() is AssistantText } }
+            assertEquals("chatgpt standard", level()); assertEquals("allowance once or twice, never typed", "What is left of my allowance?", research.said().last()); shot("6-elsewhere")
             tap("tab:coding"); until("coding") { selected("coding") }
             tap("tab:research"); until("the same question") { there("chat-title") }
-            assertEquals(listOf("Sync or backup?"), research.said())
+            assertEquals("What is left of my allowance?", research.said().last())
             tap("tab:research"); until("the list") { !there("chat-title") }; shot("1-home-after")
             tap("research-search-open"); rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("research-search")) or (hasSetTextAction() and hasTestTag("research-search"))).performTextInput("router"); until("found") { rule.onAllNodesWithTag("slim-row").fetchSemanticsNodes().size == 1 }; shot("8-search")
             repeat(2) { instrumentation.uiAutomation.executeShellCommand("input keyevent BACK").close(); repeat(4) { frames(100) } }; until("the whole list") { rule.onAllNodesWithTag("slim-row").fetchSemanticsNodes().size >= 5 }

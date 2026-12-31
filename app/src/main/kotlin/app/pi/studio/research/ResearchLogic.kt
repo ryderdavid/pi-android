@@ -1,5 +1,9 @@
 package app.pi.studio.research
 
+import app.pi.protocol.ThinkingBlock
+import app.pi.protocol.ToolCall
+import app.pi.protocol.ToolStatus
+import app.pi.protocol.TranscriptItem
 import app.pi.session.SessionSummary
 import app.pi.studio.library.sessionRecordKey
 import java.time.Instant
@@ -93,3 +97,62 @@ internal fun chosen(services: List<ResearchService>, choice: ResearchChoice?): P
 /** One level up in the same service, for a deeper look. Null at the highest, or where the Mac has no model for more. */
 internal fun deeper(service: ResearchService, level: ResearchLevel): ResearchLevel? =
     service.levels.drop(service.levels.indexOfFirst { it.id == level.id } + 1).firstOrNull { it.model != null }
+
+/** What an answer rests on, told by the steps before it. */
+internal data class ResearchReading(val pages: Int, val notes: Int, val searches: Int, val calculated: Boolean, /** What is being done right now. */ val doing: ResearchDoing?)
+internal sealed interface ResearchDoing {
+    data class Page(val site: String) : ResearchDoing
+    /** [where]: web, notes, mail or calendar. */
+    data class Search(val where: String) : ResearchDoing
+    data object Calculating : ResearchDoing
+    data object Thinking : ResearchDoing
+}
+
+internal fun researchReading(items: List<TranscriptItem>): ResearchReading {
+    val pages = LinkedHashSet<String>(); val notes = LinkedHashSet<String>(); var searches = 0; var calculated = false
+    var doing: ResearchDoing? = null
+    fun JsonObject.text(vararg names: String) = names.firstNotNullOfOrNull { (this[it] as? JsonPrimitive)?.takeIf { p -> p.isString }?.contentOrNull?.takeIf(String::isNotBlank) }
+    fun take(name: String, args: JsonObject?): ResearchDoing? {
+        val tool = name.substringAfterLast('.').lowercase()
+        val urls = listOfNotNull(args?.text("url")) + (args?.get("urls") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+        return when {
+            "search" in tool && urls.isEmpty() && "content" !in tool -> { searches++; ResearchDoing.Search(args?.text("source") ?: if ("mail" in tool) "mail" else "web") }
+            urls.isNotEmpty() -> { pages += urls; ResearchDoing.Page(urls.last().substringAfter("://").substringBefore('/').removePrefix("www.")) }
+            tool == "knowledge_open" || tool == "notes" || tool == "read" && args?.text("path", "file_path")?.endsWith(".md") == true ->
+                args?.text("ref", "path", "file_path", "id")?.let { notes += it; ResearchDoing.Search("notes") }
+            tool == "bash" -> { calculated = true; ResearchDoing.Calculating }
+            else -> null
+        }
+    }
+    for (item in items) when (item) {
+        is ToolCall -> {
+            // A script calls tools of its own, which are the ones that count.
+            val inner = ((item.details ?: item.liveDetails) as? JsonObject)?.get("calls") as? JsonArray
+            val last = if (inner != null) inner.filterIsInstance<JsonObject>().mapNotNull { c -> c.text("name", "tool")?.let { take(it, (c["args"] ?: c["arguments"] ?: c["input"]) as? JsonObject) } }.lastOrNull() else take(item.toolName, item.args)
+            if (item.status == ToolStatus.Pending) doing = last ?: ResearchDoing.Thinking
+        }
+        is ThinkingBlock -> if (item.streaming) doing = ResearchDoing.Thinking
+        else -> Unit
+    }
+    return ResearchReading(pages.size, notes.size, searches, calculated, doing)
+}
+
+/** A service that does not answer because its allowance is used up. [again]: when it does, if it said so. */
+internal data class ResearchLimit(val again: Long?)
+
+private val LIMIT = Regex("usage limit|usage_limit|quota|allowance reached|exceed your account's rate limit|out of (?:extra )?usage|limit reached", RegexOption.IGNORE_CASE)
+private val IN_MINUTES = Regex("try again in ~?(\\d{1,6}) ?min", RegexOption.IGNORE_CASE)
+private val AT_SECONDS = Regex("\\|(\\d{10})\\b")
+
+/** Null: another kind of error. [at]: when it was said, on this phone's clock. A short pause because of many requests is no limit. */
+internal fun researchLimit(message: String, at: Long): ResearchLimit? {
+    if (!LIMIT.containsMatchIn(message)) return null
+    val again = IN_MINUTES.find(message)?.groupValues?.get(1)?.toLongOrNull()?.let { at + it * 60_000 } ?: AT_SECONDS.find(message)?.groupValues?.get(1)?.toLongOrNull()?.let { it * 1000 }
+    return ResearchLimit(again?.takeIf { it > at - 60_000 })
+}
+
+/** The other services that can take the question: at the same level, or the nearest lower one that the Mac has. */
+internal fun elsewhere(services: List<ResearchService>, service: String?, level: String?): List<Pair<ResearchService, ResearchLevel>> = services.filter { it.id != service }.mapNotNull { s ->
+    val at = s.levels.indexOfFirst { it.id == level }.let { if (it < 0) minOf(1, s.levels.lastIndex) else it }
+    (s.levels.take(at + 1).lastOrNull { it.model != null } ?: s.levels.firstOrNull { it.model != null })?.let { s to it }
+}

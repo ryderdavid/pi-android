@@ -1,5 +1,7 @@
 package app.pi.studio.research
 
+import app.pi.protocol.ToolCall
+import app.pi.protocol.ToolStatus
 import app.pi.session.SessionSummary
 import java.io.File
 import java.time.ZoneId
@@ -64,5 +66,36 @@ class ResearchLogicTest {
         assertEquals("deepest", deeper(claude, claude.levels[0])?.id)
         assertNull("the highest", deeper(claude, claude.levels[1]))
         assertNull("no model for more", deeper(chatgpt, chatgpt.levels[0]))
+    }
+
+    private fun tool(name: String, args: String, status: ToolStatus = ToolStatus.Success, details: String? = null) = ToolCall(name + args.hashCode() + details.hashCode(), 0, name + args.hashCode(), name, json(args), status, details = details?.let(::json))
+
+    @Test fun `what was read is counted once, also inside a script`() {
+        val read = researchReading(listOf(tool("web_search", """{"query":"x"}"""), tool("fetch_content", """{"url":"https://a.example/1"}"""), tool("fetch_content", """{"urls":["https://a.example/1","https://b.example/2"]}"""),
+            tool("knowledge_open", """{"ref":"House/Garage.md"}"""), tool("codemode", "{}", details = """{"calls":[{"name":"fetch_content","args":{"url":"https://c.example"}},{"name":"bash","args":{"command":"1+1"}}]}""")))
+        assertEquals(ResearchReading(pages = 3, notes = 1, searches = 1, calculated = true, doing = null), read)
+    }
+
+    @Test fun `what is being done right now`() {
+        assertEquals(ResearchDoing.Page("energy.example"), researchReading(listOf(tool("fetch_content", """{"url":"https://www.energy.example/a/b"}""", ToolStatus.Pending))).doing)
+        assertEquals(ResearchDoing.Search("mail"), researchReading(listOf(tool("knowledge_search", """{"source":"mail","query":"x"}""", ToolStatus.Pending))).doing)
+        assertEquals(ResearchDoing.Thinking, researchReading(listOf(tool("space", "{}", ToolStatus.Pending))).doing)
+        assertNull(researchReading(emptyList()).doing)
+    }
+
+    @Test fun `a limit is told from other errors, with the time if it was said`() {
+        val at = 1_000_000_000_000L
+        assertEquals(ResearchLimit(at + 95 * 60_000), researchLimit("You have hit your ChatGPT usage limit (plus plan). Try again in ~95 min.", at))
+        assertEquals(ResearchLimit(1_798_700_000_000), researchLimit("Claude AI usage limit reached|1798700000", at))
+        assertEquals(ResearchLimit(null), researchLimit("429 This request would exceed your account's rate limit. Please try again later.", at))
+        assertEquals("a time that has passed says nothing", ResearchLimit(null), researchLimit("usage limit reached|0999999000", at))
+        for (other in listOf("Overloaded", "429 Too many requests", "Unexpected token", "Connection lost")) assertNull(other, researchLimit(other, at))
+    }
+
+    @Test fun `another service takes the question at the same level or the nearest below`() {
+        fun who(service: String?, level: String?) = elsewhere(services, service, level).map { (s, l) -> s.id + " " + l.id }
+        assertEquals("ChatGPT has no model for deep here", listOf("chatgpt quick"), who("claude", "deep"))
+        assertEquals(listOf("claude deep"), who("chatgpt", "deep"))
+        assertEquals("nothing chosen: the ordinary one", 2, who(null, null).size)
     }
 }

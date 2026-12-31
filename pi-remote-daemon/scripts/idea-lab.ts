@@ -13,7 +13,7 @@
 // LAB_PACKAGES=<pi-studio-extensions/packages> loads the assistant packages (openspec draw-assistant-packages; needs the network for its pictures): "stars" → an app with a cover, "things" → a long list with an entry field at its end, "maya" → a text for the owner to send, "calendar" → an invitation, "train" → a watch with a picture whose first check comes after LAB_SOON seconds (default 15) and finds nothing new, "cheaper" → one that finds a lower price, "rainy" → a choice with pictures, "show <id>" → a space that is already in the lab's agent/spaces.
 // With LAB_ASSISTANT=1 (openspec assistant-fixes-himself), in his chat: "mend", "drawings", "release" or "trial" → a coding session in `reader` that ends in its own way, "button" → a card that leads to the last one, "briefer" → a change of his instructions, "take it back" → undoes the last one, "stop asking" → tries to change an approval gate.
 // LAB_MADE=1 beside LAB_ASSISTANT, or a folder with saturn.jpg: he made spaces, cards and reports before (openspec made-things-gallery, made-lab.ts).
-// LAB_RESEARCH=1 (openspec add-research-tab): models for its levels, one of Gemini's missing, and earlier questions with answers in its list. "heat pump" → a long answer with a table and sources.
+// LAB_RESEARCH=1 (openspec add-research-tab): models for its levels, and earlier questions with answers in its list. "heat pump" → a long answer with a table and sources, "allowance" → Claude is at its limit and the others answer.
 // LAB_AGENT=1 adds the owner's agent with a control port on [port]+1 (agent-lab.ts, openspec add-agent-chat); LAB_AGENT_ARTWORK=<folder> gives him a character.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -149,6 +149,8 @@ const SCRIPTS: Record<string, { calls: { name: string, arguments: string }[], an
     call('bash', { command: "sed -i '' 's/- \\[ \\] 2.1/- [x] 2.1/' openspec/changes/offline-search/tasks.md" }),
     call('bash', { command: './gradlew :app:testDebugUnitTest' }),
   ], answer: 'Results now appear as you type, with the matching words marked. One of the 63 tests fails: the query is lost when the screen turns. That is the next task, so I will fix it there.' },
+  // openspec add-research-tab: a look into a note before the long answer.
+  'heat pump': { waits: [600], calls: [call('read', { path: 'Garage.md' }), call('bash', { command: 'echo $((40-34))' })], answer: '' },
   next: { calls: [call('bash', { command: 'bd ready' })], answer: 'The bookmark bug matters most: it is the only one that loses something of yours.' },
   share: { calls: [call('bash', { command: 'cat openspec/changes/share-sheet/tasks.md' })], answer: 'One task is left, but its issue is already closed.' },
   stay: { calls: [], answer: `I would take Casa do Largo. It is the quietest of the three.\n\n${fence}a2ui\n${JSON.stringify(stay)}\n${fence}\n\nPátio da Bica is closer in, but its street has bars open late.` },
@@ -340,13 +342,17 @@ const model = createServer((req, res) => {
   req.on('data', c => raw += c)
   req.on('end', async () => {
     const body = JSON.parse(raw || '{}')
+    if (process.env.LAB_RESEARCH && String(body.model).includes('claude') && JSON.stringify((body.messages ?? []).findLast((m: any) => m.role === 'user')?.content ?? '').includes('allowance')) {
+      res.writeHead(400, { 'content-type': 'application/json' })
+      return void res.end(JSON.stringify({ error: { message: 'You have hit your Claude usage limit, quota exceeded. Try again in ~95 min.' } }))
+    }
     const side = aside(body)
     if (side?.waitMs) await new Promise(done => setTimeout(done, side.waitMs))
     const goal = side ? undefined : goalRun(body)
     if (goal && !goal.call) await new Promise(done => setTimeout(done, 3000))
     const helped = side || goal ? undefined : himself(body.messages ?? []) ?? assistant(body.messages ?? [])
     const script = side || goal || helped ? undefined : scripted(body.messages ?? [])
-    const content = helped ? helped.answer : goal ? goal.text : side ? side.text ?? '' : script?.answer ?? answer(body)
+    const content = helped ? helped.answer : goal ? goal.text : side ? side.text ?? '' : script?.answer || answer(body)
     const last = body.messages?.at(-1)
     if (script?.waits) await new Promise(done => setTimeout(done, script.waits![script.ran] ?? 0))
     const asks = (word: string) => last?.role === 'user' && JSON.stringify(last.content).toLowerCase().includes(word)
@@ -371,10 +377,11 @@ const modelPort = (model.address() as any).port
 const lab = (id: string) => ({ id, name: id, reasoning: true, input: ['text'], contextWindow: 100000, maxTokens: 4096, cost: { input: process.env.LAB_GOAL ? 10 : 0, output: 0, cacheRead: 0, cacheWrite: 0 } })
 await writeFile(join(agentDir, 'models.json'), JSON.stringify({ providers: { lab: { baseUrl: `http://127.0.0.1:${modelPort}/v1`, api: 'openai-completions', apiKey: 'x', models: [lab('general'), lab('scratch-persona')] },
   // Stand-ins for the levels of Research, answered by the same scripted model (openspec add-research-tab).
-  ...(process.env.LAB_RESEARCH ? Object.fromEntries(Object.entries({ 'openai-codex': ['gpt-6.2-sol', 'gpt-6.3-astra'], anthropic: ['claude-sonnet-5-6', 'claude-opus-5-6'], google: ['gemini-4-hydrogen', 'gemini-4-neon'] })
+  ...(process.env.LAB_RESEARCH ? Object.fromEntries(Object.entries({ 'openai-codex': ['gpt-6.2-sol', 'gpt-6.3-astra'], anthropic: ['claude-sonnet-5-6', 'claude-opus-5-6'], google: ['gemini-4-hydrogen', 'gemini-4-neon', 'gemini-4-carbon'] })
     .map(([p, ids]) => [p, { baseUrl: `http://127.0.0.1:${modelPort}/v1`, api: 'openai-completions', apiKey: 'x', models: ids.map(id => ({ ...lab(id), reasoning: true })) }])) : {}) } }))
 await writeFile(join(agentDir, 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 'general', defaultThinkingLevel: 'medium', ...(process.env.LAB_GOAL ? { extensions: [join(process.env.LAB_GOAL, 'extensions', 'goal-loop.ts')] } : {}) }))
 await writeFile(join(agentDir, 'pi-studio-chat.json'), JSON.stringify({ folder: 'Notes/Scratch' }))
+await writeFile(join(scratch, 'Garage.md'), '# Garage\n34 °F on the coldest morning in January.\n')
 await writeFile(join(scratch, '.pi', 'settings.json'), JSON.stringify({ defaultProvider: 'lab', defaultModel: 'scratch-persona', defaultThinkingLevel: 'high' }))
 // A conversation that says "slow" takes six seconds to give way to a new session (FreshChatLiveTest).
 await mkdir(join(agentDir, 'extensions'), { recursive: true })
