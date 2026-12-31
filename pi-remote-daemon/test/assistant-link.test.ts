@@ -1,6 +1,7 @@
 // The assistant's own screen, fed by his Pi session (openspec run-assistant-on-pi D12): the phone's calls of
 // agent-routes.ts, a real SDK host and a scripted model.
 import { Found } from '../src/found-pictures.ts'
+import { CardPreview } from '../src/card-preview.ts'
 import assert from 'node:assert/strict'
 import { readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -119,6 +120,8 @@ const DRAWS=PACKAGE.replace(/\n}$/,`
     pi.events.emit('element:draw',{requestId,surface:{surfaceId:'element-a-1',components:[{id:'root'}]},state:{tab:1,folds:true},looks:['narrow'],claimed:false}) }) })
 }`)
 test('the app on the Mac draws his cards while no phone shows him, and hears nothing else',async t=>{
+  // Exercise the socket fallback even on a Mac with its local preview worker installed.
+  t.mock.method(CardPreview,'configured',()=>undefined)
   const s=await screen(t,{assistant:{times:TIMES,extension:DRAWS}})
   await s.send('please use draw_card')
   assert.match(s.said(await s.idle('It said')).at(-1)!,/error phone_away/)
