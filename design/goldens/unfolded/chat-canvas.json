@@ -1,7 +1,7 @@
 {
  "title": "A plan beside its chat, unfolded",
- "release": "studio-154",
- "commit": "784a76de5963",
+ "release": "after studio-154",
+ "commit": "03d54a88aea1",
  "phone": "Galaxy A35, set to the size of an unfolded Fold",
  "size": [
   870,
@@ -22,7 +22,7 @@
    "PiGuestImageTransformer.kt": "8377f7b19b"
   },
   "app/src/main/kotlin/app/pi/studio": {
-   "StudioMode.kt": "bf9dac2b9b"
+   "StudioMode.kt": "d1a2a93d7c"
   },
   "app/src/main/kotlin/app/pi/studio/agent": {
    "AssistantTalk.kt": "f91df2ac23",
@@ -34,8 +34,8 @@
   "app/src/main/kotlin/app/pi/studio/chat": {
    "HandoffLinks.kt": "ffd956e0da",
    "StudioCanvasPane.kt": "d8cb9e3bab",
-   "StudioChatHost.kt": "359afcf7f3",
-   "StudioMove.kt": "78fc2432a2"
+   "StudioChatHost.kt": "fae369bba1",
+   "StudioMove.kt": "289cfae9b2"
   },
   "app/src/main/kotlin/app/pi/studio/goal": {
    "GoalViews.kt": "199a7b7c61"
@@ -55,16 +55,16 @@
   "app/src/main/kotlin/app/pi/ui/components": {
    "PiClipboard.kt": "b00850b83f",
    "PiCommon.kt": "ed7b5cca04",
-   "PiComposerParts.kt": "831e6d69f8",
+   "PiComposerParts.kt": "5a8c9c988e",
    "PiControls.kt": "811df21831",
    "PiIcon.kt": "90d669d551",
-   "PiIcons.kt": "dd58947ded",
+   "PiIcons.kt": "abf49c089d",
    "PiMaterial.kt": "52d6baefbd",
    "PiNewSessionOrb.kt": "d90a99906d",
    "PiProviderIcons.kt": "d223e2e3f4",
    "PiQuoteDraft.kt": "6e45a91925",
    "PiSheetChrome.kt": "1e71448bb6",
-   "PiTabBar.kt": "c6361a7e54",
+   "PiTabBar.kt": "a490863912",
    "PiType.kt": "356668005b"
   },
   "app/src/main/kotlin/app/pi/ui/extension": {
@@ -76,22 +76,22 @@
    "GenUiFence.kt": "30f0e149ce"
   },
   "app/src/main/kotlin/app/pi/ui/navigation": {
-   "AppTabs.kt": "240ecf6a73"
+   "AppTabs.kt": "f901bb9080"
   },
   "app/src/main/kotlin/app/pi/ui/render": {
    "PiFlowingText.kt": "9b3b398969",
    "PiFoldedText.kt": "c960f0842c",
    "PiMarkdown.kt": "5136dfcecb",
    "PiMarkdownComponents.kt": "653ce07735",
-   "PiMarkdownInline.kt": "a0fcbd44c5",
+   "PiMarkdownInline.kt": "b597671283",
    "TranscriptRowHeight.kt": "4a86ebbf2c"
   },
   "app/src/main/kotlin/app/pi/ui/screens": {
    "ChatComposer.kt": "896f5dab94",
    "ChatDockCards.kt": "ca5b4d861b",
-   "ChatScreen.kt": "ddeee90e5d",
+   "ChatScreen.kt": "434a567def",
    "ChatSheetHost.kt": "9f2d9a6d20",
-   "ChatTopBar.kt": "e6b940bdf9",
+   "ChatTopBar.kt": "bdbf26c250",
    "SessionDrawerMotion.kt": "3926b95eab",
    "SessionsAttentionUi.kt": "a9eb2ebcfd"
   },
@@ -118,30 +118,30 @@
  },
  "light": [
   [
-   ["chat-title", 12, 87.5, 195.5, 43],
-   ["composer-expanded", 12, 397.5, 414, 141.5],
-   ["composer-model", 24, 407.5, 109, 28],
-   ["composer-input", 28, 439.5, 386, 46.5],
-   ["composer-commands", 20, 494, 90, 32],
-   ["pi-tab-bar", 0, 547.5, 870, 109.5],
-   ["tab:agents", 0, 548, 217.5, 61],
-   ["tab:artifacts", 217.5, 548, 217.5, 61],
-   ["tab:feed", 435, 548, 217.5, 61],
-   ["tab:coding", 652.5, 548, 217.5, 61]
+   ["chat-title", 92, 87.5, 135.5, 43],
+   ["composer-expanded", 92, 459.5, 354, 141.5],
+   ["composer-model", 104, 469.5, 109, 28],
+   ["composer-input", 108, 501.5, 326, 46.5],
+   ["composer-commands", 100, 556, 90, 32],
+   ["pi-tab-rail", 0, 0, 80, 657],
+   ["tab:agents", 0, 89.5, 79.5, 58],
+   ["tab:artifacts", 0, 151.5, 79.5, 58],
+   ["tab:feed", 0, 213.5, 79.5, 58],
+   ["tab:coding", 0, 275.5, 79.5, 58]
   ]
  ],
  "dark": [
   [
-   ["chat-title", 12, 87.5, 195.5, 43],
-   ["composer-expanded", 12, 397.5, 414, 141.5],
-   ["composer-model", 24, 407.5, 109, 28],
-   ["composer-input", 28, 439.5, 386, 46.5],
-   ["composer-commands", 20, 494, 90, 32],
-   ["pi-tab-bar", 0, 547.5, 870, 109.5],
-   ["tab:agents", 0, 548, 217.5, 61],
-   ["tab:artifacts", 217.5, 548, 217.5, 61],
-   ["tab:feed", 435, 548, 217.5, 61],
-   ["tab:coding", 652.5, 548, 217.5, 61]
+   ["chat-title", 92, 87.5, 135.5, 43],
+   ["composer-expanded", 92, 459.5, 354, 141.5],
+   ["composer-model", 104, 469.5, 109, 28],
+   ["composer-input", 108, 501.5, 326, 46.5],
+   ["composer-commands", 100, 556, 90, 32],
+   ["pi-tab-rail", 0, 0, 80, 657],
+   ["tab:agents", 0, 89.5, 79.5, 58],
+   ["tab:artifacts", 0, 151.5, 79.5, 58],
+   ["tab:feed", 0, 213.5, 79.5, 58],
+   ["tab:coding", 0, 275.5, 79.5, 58]
   ]
  ]
 }

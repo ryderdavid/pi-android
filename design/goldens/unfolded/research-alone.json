@@ -1,0 +1,257 @@
+{
+ "title": "An answer without the list, unfolded",
+ "release": "after studio-154",
+ "commit": "03d54a88aea1",
+ "phone": "Galaxy A35, set to the size of an unfolded Fold",
+ "size": [
+  870,
+  657
+ ],
+ "bars": [
+  81.5,
+  48
+ ],
+ "draws": [
+  "ChatScreen",
+  "GoalSheet",
+  "JobsSheet"
+ ],
+ "code": {
+  "app/src/main/kotlin/app/pi/bridge": {
+   "PiGuestImageTransformer.kt": "8377f7b19b"
+  },
+  "app/src/main/kotlin/app/pi/studio": {
+   "StudioMode.kt": "d1a2a93d7c"
+  },
+  "app/src/main/kotlin/app/pi/studio/agent": {
+   "AgentScreen.kt": "83d3fcc155",
+   "PlaceHeader.kt": "fdbeadce73",
+   "StudioPlaces.kt": "12f4b1d71f"
+  },
+  "app/src/main/kotlin/app/pi/studio/bench": {
+   "LiveBenchViews.kt": "5690ffa577"
+  },
+  "app/src/main/kotlin/app/pi/studio/chat": {
+   "HandoffLinks.kt": "ffd956e0da",
+   "StudioChatHost.kt": "fae369bba1",
+   "StudioMove.kt": "289cfae9b2"
+  },
+  "app/src/main/kotlin/app/pi/studio/goal": {
+   "GoalViews.kt": "199a7b7c61"
+  },
+  "app/src/main/kotlin/app/pi/studio/jobs": {
+   "JobsViews.kt": "416fa8dfb1"
+  },
+  "app/src/main/kotlin/app/pi/studio/research": {
+   "ResearchBox.kt": "9adf5454e9",
+   "ResearchScreen.kt": "b6bafe085b"
+  },
+  "app/src/main/kotlin/app/pi/ui/blocks": {
+   "AssistantTextBlock.kt": "2b95f7a695",
+   "BlockChrome.kt": "f9fcef8495",
+   "BlockRenderer.kt": "a7aa4a4eff",
+   "UserMessageBlock.kt": "b292f97463"
+  },
+  "app/src/main/kotlin/app/pi/ui/chat": {
+   "MessageActions.kt": "68fd6c8a06"
+  },
+  "app/src/main/kotlin/app/pi/ui/components": {
+   "PiChip.kt": "a26aa69835",
+   "PiClipboard.kt": "b00850b83f",
+   "PiComposerParts.kt": "5a8c9c988e",
+   "PiControls.kt": "811df21831",
+   "PiFloatingPage.kt": "4228a9c35e",
+   "PiIcon.kt": "90d669d551",
+   "PiIcons.kt": "abf49c089d",
+   "PiMaterial.kt": "52d6baefbd",
+   "PiMenu.kt": "17197f45f8",
+   "PiNewSessionOrb.kt": "d90a99906d",
+   "PiPaneHandle.kt": "6e568917d3",
+   "PiProviderIcons.kt": "d223e2e3f4",
+   "PiTabBar.kt": "a490863912",
+   "PiType.kt": "356668005b"
+  },
+  "app/src/main/kotlin/app/pi/ui/extension": {
+   "ExtensionDialogs.kt": "b457b09765",
+   "ExtensionPanels.kt": "dd91ad0012",
+   "ExtensionSurfaces.kt": "4653b7c15b",
+   "ExtensionUiHost.kt": "90c306fc40"
+  },
+  "app/src/main/kotlin/app/pi/ui/genui": {
+   "GenBrief.kt": "647abda141",
+   "GenUiFence.kt": "30f0e149ce"
+  },
+  "app/src/main/kotlin/app/pi/ui/navigation": {
+   "AppTabs.kt": "f901bb9080"
+  },
+  "app/src/main/kotlin/app/pi/ui/render": {
+   "PiFlowingText.kt": "9b3b398969",
+   "PiFoldedText.kt": "c960f0842c",
+   "PiMarkdown.kt": "5136dfcecb",
+   "PiMarkdownComponents.kt": "653ce07735",
+   "PiMarkdownInline.kt": "b597671283",
+   "TranscriptRowHeight.kt": "4a86ebbf2c"
+  },
+  "app/src/main/kotlin/app/pi/ui/screens": {
+   "ChatDockCards.kt": "ca5b4d861b",
+   "ChatScreen.kt": "434a567def",
+   "ChatSheetHost.kt": "9f2d9a6d20",
+   "ChatTopBar.kt": "bdbf26c250",
+   "SessionArchiveSource.kt": "6b5c6f8a39",
+   "SessionDrawerMotion.kt": "3926b95eab",
+   "SessionSlimRow.kt": "00cd2ade7e"
+  },
+  "app/src/main/kotlin/app/pi/ui/theme": {
+   "ChatTextMargins.kt": "6015c2c57a",
+   "PiChoreography.kt": "b2c1328516",
+   "PiContrast.kt": "856852b27f",
+   "PiMeter.kt": "43540af428",
+   "PiMotion.kt": "43b1b4dc1c",
+   "PiNavigationMotion.kt": "f5d86a14ef",
+   "PiOkhsl.kt": "2f4f6f9c9d",
+   "PiPalette.kt": "8fb1c0c401",
+   "PiSharedTransition.kt": "421aca242f",
+   "PiStateChip.kt": "c00e02c339",
+   "PiSystemBars.kt": "0ac16d8875",
+   "PiSystemTheme.kt": "5d8b9af77e",
+   "PiTheme.kt": "6b5207a274",
+   "PiThemeFiles.kt": "89bf79f3ae",
+   "PiThemeStudio.kt": "427cfa10ac",
+   "PiTypographyProfile.kt": "28492f418d",
+   "PiUiScale.kt": "181dd28e41",
+   "PiWindowClass.kt": "e2b04f0e3f"
+  }
+ },
+ "light": [
+  [
+   ["research-reading", 169, -11.5, 275.5, 48],
+   ["research-after", 161, 487, 332, 48],
+   ["research-deeper", 161, 487, 105, 48],
+   ["research-second", 274, 487, 139, 48],
+   ["research-copy", 421, 487, 72, 48],
+   ["research-list-button", 92, 87.5, 48, 48],
+   ["chat-title", 148, 90.5, 297, 42],
+   ["chat-more", 752, 87.5, 48, 48],
+   ["research-box", 155, 547, 640, 54],
+   ["research-field", 206, 554, 444, 40],
+   ["research-attach", 162, 554, 40, 40],
+   ["research-level", 654, 558, 86, 32],
+   ["research-send", 748.7, 554.7, 40, 40],
+   ["pane-handle", 80, 268.5, 28, 120],
+   ["research-list", -199.5, 0, 280, 657],
+   ["slim-row", -185.5, 180.5, 252, 56],
+   ["slim-row-title", -173.5, 190, 192, 18.5],
+   ["slim-row-age", 26.5, 192, 0, 15],
+   ["research-conclusion", -173.5, 212.5, 200, 15],
+   ["slim-row-more", 30.5, 192.5, 32, 32],
+   ["slim-row", -185.5, 236.5, 252, 56],
+   ["slim-row-title", -173.5, 247, 164.5, 16.5],
+   ["slim-row-age", 26.5, 248, 0, 15],
+   ["research-conclusion", -173.5, 267.5, 200, 15],
+   ["slim-row-more", 30.5, 248.5, 32, 32],
+   ["slim-row", -185.5, 339.5, 252, 56],
+   ["slim-row-title", -173.5, 349, 166.5, 18.5],
+   ["slim-row-age", 1, 351, 25.5, 15],
+   ["research-conclusion", -173.5, 371.5, 200, 15],
+   ["slim-row-more", 30.5, 351.5, 32, 32],
+   ["slim-row", -185.5, 395.5, 252, 56],
+   ["slim-row-title", -173.5, 405, 164.5, 18.5],
+   ["slim-row-age", -1, 407, 27.5, 15],
+   ["research-conclusion", -173.5, 427.5, 200, 15],
+   ["slim-row-more", 30.5, 407.5, 32, 32],
+   ["slim-row", -185.5, 451.5, 252, 56],
+   ["slim-row-title", -173.5, 461, 176.5, 18.5],
+   ["slim-row-age", 11, 463, 15.5, 15],
+   ["research-conclusion", -173.5, 483.5, 200, 15],
+   ["slim-row-more", 30.5, 463.5, 32, 32],
+   ["slim-row", -185.5, 554.5, 252, 56],
+   ["slim-row-title", -173.5, 564, 176, 18.5],
+   ["slim-row-age", 10.5, 566, 16, 15],
+   ["research-conclusion", -173.5, 586.5, 200, 15],
+   ["slim-row-more", 30.5, 566.5, 32, 32],
+   ["slim-row", -185.5, 610.5, 252, 56],
+   ["slim-row-title", -173.5, 620, 176, 18.5],
+   ["slim-row-age", 10.5, 622, 16, 15],
+   ["research-conclusion", -173.5, 642.5, 200, 15],
+   ["slim-row-more", 30.5, 622.5, 32, 32],
+   ["slim-row", -185.5, 585, 292, 56],
+   ["slim-row-title", -173.5, 594.5, 216, 18.5],
+   ["slim-row-age", 50.5, 596.5, 16, 15],
+   ["research-conclusion", -173.5, 617, 240, 15],
+   ["slim-row-more", 70.5, 597, 32, 32],
+   ["slim-row", -185.5, 641, 292, 56],
+   ["slim-row-title", -173.5, 651.5, 104.5, 16.5],
+   ["slim-row-age", 50.5, 652.5, 16, 15],
+   ["research-conclusion", -173.5, 672, 240, 15],
+   ["slim-row-more", 70.5, 653, 32, 32],
+   ["research-search-open", 18.5, 85.5, 48, 48],
+   ["pi-tab-rail", 0, 0, 80, 657],
+   ["tab:agents", 0, 89.5, 79.5, 58],
+   ["tab:artifacts", 0, 151.5, 79.5, 58],
+   ["tab:research", 0, 213.5, 79.5, 58],
+   ["tab:feed", 0, 275.5, 79.5, 58],
+   ["tab:coding", 0, 337.5, 79.5, 58]
+  ]
+ ],
+ "dark": [
+  [
+   ["research-reading", 169, -11.5, 275.5, 48],
+   ["research-after", 161, 487, 332, 48],
+   ["research-deeper", 161, 487, 105, 48],
+   ["research-second", 274, 487, 139, 48],
+   ["research-copy", 421, 487, 72, 48],
+   ["research-list-button", 92, 87.5, 48, 48],
+   ["chat-title", 148, 90.5, 297, 42],
+   ["chat-more", 752, 87.5, 48, 48],
+   ["research-box", 155, 547, 640, 54],
+   ["research-field", 206, 554, 444, 40],
+   ["research-attach", 162, 554, 40, 40],
+   ["research-level", 654, 558, 86, 32],
+   ["research-send", 748.7, 554.7, 40, 40],
+   ["pane-handle", 80, 268.5, 28, 120],
+   ["research-list", -199.5, 0, 280, 657],
+   ["slim-row", -185.5, 180.5, 252, 56],
+   ["slim-row-title", -173.5, 190, 192, 18.5],
+   ["slim-row-age", 26.5, 192, 0, 15],
+   ["research-conclusion", -173.5, 212.5, 200, 15],
+   ["slim-row-more", 30.5, 192.5, 32, 32],
+   ["slim-row", -185.5, 236.5, 252, 56],
+   ["slim-row-title", -173.5, 247, 164.5, 16.5],
+   ["slim-row-age", 26.5, 248, 0, 15],
+   ["research-conclusion", -173.5, 267.5, 200, 15],
+   ["slim-row-more", 30.5, 248.5, 32, 32],
+   ["slim-row", -185.5, 339.5, 252, 56],
+   ["slim-row-title", -173.5, 349, 166.5, 18.5],
+   ["slim-row-age", 1, 351, 25.5, 15],
+   ["research-conclusion", -173.5, 371.5, 200, 15],
+   ["slim-row-more", 30.5, 351.5, 32, 32],
+   ["slim-row", -185.5, 395.5, 252, 56],
+   ["slim-row-title", -173.5, 405, 164.5, 18.5],
+   ["slim-row-age", -1, 407, 27.5, 15],
+   ["research-conclusion", -173.5, 427.5, 200, 15],
+   ["slim-row-more", 30.5, 407.5, 32, 32],
+   ["slim-row", -185.5, 451.5, 252, 56],
+   ["slim-row-title", -173.5, 461, 176.5, 18.5],
+   ["slim-row-age", 11, 463, 15.5, 15],
+   ["research-conclusion", -173.5, 483.5, 200, 15],
+   ["slim-row-more", 30.5, 463.5, 32, 32],
+   ["slim-row", -185.5, 554.5, 252, 56],
+   ["slim-row-title", -173.5, 564, 176, 18.5],
+   ["slim-row-age", 10.5, 566, 16, 15],
+   ["research-conclusion", -173.5, 586.5, 200, 15],
+   ["slim-row-more", 30.5, 566.5, 32, 32],
+   ["slim-row", -185.5, 610.5, 252, 56],
+   ["slim-row-title", -173.5, 620, 176, 18.5],
+   ["slim-row-age", 10.5, 622, 16, 15],
+   ["research-conclusion", -173.5, 642.5, 200, 15],
+   ["slim-row-more", 30.5, 622.5, 32, 32],
+   ["research-search-open", 18.5, 85.5, 48, 48],
+   ["pi-tab-rail", 0, 0, 80, 657],
+   ["tab:agents", 0, 89.5, 79.5, 58],
+   ["tab:artifacts", 0, 151.5, 79.5, 58],
+   ["tab:research", 0, 213.5, 79.5, 58],
+   ["tab:feed", 0, 275.5, 79.5, 58],
+   ["tab:coding", 0, 337.5, 79.5, 58]
+  ]
+ ]
+}
