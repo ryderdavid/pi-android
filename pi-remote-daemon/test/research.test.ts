@@ -163,8 +163,10 @@ test('a new question gets the session that is ready, each one its own', { timeou
   })
   const live = async () => (await s.api('sessions')).json.sessions.map((x: any) => x.sessionId)
   assert.ok((await live()).includes(got.sessionId), 'it is the owner’s now')
-  const snap = await s.api('sessions/' + got.sessionId + '/snapshot')
+  // As the app attaches to a chat that is open already (RemoteTailscaleTransport.connect).
+  const snap = await s.api('sessions/' + got.sessionId + '/history')
   assert.equal(snap.status, 200); assert.equal((snap.json.history ?? []).filter((m: any) => m.role === 'user').length, 0, 'and it is empty')
+  assert.ok(snap.json.ready && snap.json.state.sessionId, 'with all that the app needs to attach')
   // An app from before never gets one: it would open it a second time.
   assert.ok((await s.api('sessions', { workspaceId: 'knowledge' })).json.headSeq <= 1)
 })
