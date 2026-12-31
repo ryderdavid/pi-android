@@ -9,6 +9,7 @@
 - [ ] 2.2 Services and levels, resolved against the models that are there; what the daemon tells the app it knows
 - [ ] 2.3 The conclusion of each chat for the list
 - [ ] 2.4 One spare session, taken by a new question and replaced; gone first when there is no room; renewed when what it was started with changes
+- [ ] 2.5 Drawing as the assistant does: live views, the everyday cards that fit, his `CARDS.md`, his elements lent; a test that both come from one source, and real answers drawn and looked at
 
 ## 3. The tab and its page
 - [ ] 3.1 Tab, icon, dot; list with conclusions; message box; header and menu

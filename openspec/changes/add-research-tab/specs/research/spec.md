@@ -69,6 +69,21 @@ The Mac SHALL keep one unused research session ready and SHALL start the next on
 - **WHEN** the Mac needs room for another chat
 - **THEN** the spare goes before any chat of the owner
 
+### Requirement: Research draws its answers as the assistant does
+Research SHALL know the cards, the live views and the saved elements of the assistant that serve looking things up, and SHALL follow the owner's own rules about cards.
+
+#### Scenario: Products
+- **WHEN** the owner asks which product to buy
+- **THEN** the answer shows them with the element made for it, with photos
+
+#### Scenario: He teaches the assistant a rule about cards
+- **WHEN** the assistant adds a rule after the owner's yes
+- **THEN** the next answer in Research follows it too
+
+#### Scenario: A plain fact
+- **WHEN** the answer is a single plain fact
+- **THEN** it stays plain text
+
 ### Requirement: The room of list and answer can be changed
 On a window with room for both, a handle SHALL change the width of the list and hide it. A button SHALL do the same. The width SHALL be remembered.
 
