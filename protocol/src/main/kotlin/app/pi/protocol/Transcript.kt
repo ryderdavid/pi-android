@@ -2720,9 +2720,7 @@ class TranscriptReducer(
         return when (message.str("role")?.lowercase()) {
             "user" -> {
                 // Images have their own block, so the text is text blocks only.
-                val text = userText(message["content"]).ifEmpty {
-                    message.str("text").orEmpty()
-                }
+                val text = userText(message["content"]).orEmpty().ifEmpty { message.str("text").orEmpty() }
                 projectUser(text, imageBlocks(message["content"]), ts, blockKey)
             }
 
@@ -2955,21 +2953,6 @@ class TranscriptReducer(
                 details = entry["details"],
             ),
         )
-    }
-
-    /**
-     * Text blocks of a pi content array. Unlike [contentText] this drops the
-     * `[image]` marker, because the images are rendered by their own block.
-     *
-     * Image blocks themselves come from the shared `imageBlocks` in `Events.kt`,
-     * so the live `tool_execution_end` path and history replay use one parser.
-     */
-    private fun userText(element: JsonElement?): String {
-        val array = element as? JsonArray ?: return contentText(element).orEmpty()
-        return array.mapNotNull { block ->
-            val obj = block as? JsonObject ?: return@mapNotNull null
-            if (obj.str("type") == "text") obj.str("text") else null
-        }.joinToString("")
     }
 
     /**

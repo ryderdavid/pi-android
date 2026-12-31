@@ -554,6 +554,18 @@ class TranscriptReducerTest {
     }
 
     @Test
+    fun `live user images retain only the typed caption and all thumbnails`() {
+        val r = reducer()
+        val image = """{"type":"image","data":"AAAA","mimeType":"image/png"}"""
+        r.onEvent(PiEvents.parse(
+            """{"type":"message_end","message":{"role":"user","content":[{"type":"text","text":"literal [image]"},$image,{"type":"text","text":"?"},$image]}}""",
+        ))
+        val row = r.transcript.single() as UserMessage
+        assertEquals("literal [image]?", row.text)
+        assertEquals(2, row.images.size)
+    }
+
+    @Test
     fun `image-only prompt confirms cleanly on message_end and retracts cleanly on rejection`() {
         val img = PiImage("AAAA", "image/png")
         val r = reducer()
@@ -568,6 +580,8 @@ class TranscriptReducerTest {
             ),
         )
         assertEquals(1, r.transcript.size)
+
+        assertEquals("", (r.transcript.single() as UserMessage).text)
 
         // A rejected second image-only send retracts ONLY its own ghost bubble, leaving the first intact
         r.onUserPrompt("", listOf(img))

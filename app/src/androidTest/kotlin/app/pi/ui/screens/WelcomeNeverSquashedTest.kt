@@ -9,7 +9,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -64,6 +66,17 @@ class WelcomeNeverSquashedTest {
                 assertTrue("$piece inside $height dp", b.top.value >= -1f && b.bottom.value <= height + 1f)
             }
         }
+    }
+
+    @Test fun engravingHasClearSpaceOnBothSides() {
+        rule.setContent { PiTheme { Box(Modifier.width(360.dp).height(500.dp)) { ChatEmptyWelcome(Modifier.fillMaxSize()) } } }
+        val pixels = rule.onNodeWithTag("carved-pi").captureToImage().toPixelMap()
+        for (x in listOf(pixels.width / 8, pixels.width * 7 / 8)) {
+            val background = pixels[x, 0]
+            assertTrue("clear beside pi at x=$x", (1 until pixels.height).all { pixels[x, it] == background })
+        }
+        val center = pixels.width / 2
+        assertTrue("engraving visible", (1 until pixels.height).any { pixels[center, it] != pixels[center, 0] })
     }
 
     @Test fun theCarvedPiIsWholeOrAbsent() {

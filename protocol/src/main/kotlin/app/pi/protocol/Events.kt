@@ -494,7 +494,8 @@ object PiEvents {
             val role = msg?.str("role") ?: o.str("role")
             PiEvent.MessageEnd(
                 role = role,
-                text = msg?.let { contentText(it["content"]) } ?: o.str("text"),
+                text = if (role == "user") userText(content) ?: o.str("text")
+                    else msg?.let { contentText(it["content"]) } ?: o.str("text"),
                 stopReason = msg?.str("stopReason") ?: o.str("stopReason"),
                 usage = msg?.obj("usage")?.let { parseUsage(it) } ?: o.obj("usage")?.let { parseUsage(it) },
                 customType = msg?.str("customType") ?: o.str("customType"),
@@ -735,6 +736,10 @@ internal fun textBlocks(content: JsonElement?): Map<Int, String> {
     }
     return out
 }
+
+/** User rows render images separately. An image-only array has an intentionally empty caption. */
+internal fun userText(content: JsonElement?): String? =
+    if (content is JsonArray) textBlocks(content).values.joinToString("") else contentText(content)
 
 internal fun contentText(element: JsonElement?): String? {
     val text: String = when (element) {

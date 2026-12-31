@@ -203,7 +203,7 @@ internal fun ChatEmptyWelcome(
         else -> tr("夜深了，需要我协助什么？", "Working late — how can I help?")
     }
     WelcomePieces(modifier.fillMaxWidth(), margin = WELCOME_MARGIN, notes = { if (notes.isNotEmpty()) WelcomeNotes(notes, noteGap, showTimestamps) }) {
-        PiCarvedMark(bleed = WELCOME_MARGIN, Modifier.welcomePiece(WelcomePiece.Emblem).semantics { contentDescription = "Pi" })
+        PiCarvedMark(Modifier.welcomePiece(WelcomePiece.Emblem).semantics { contentDescription = "Pi" })
         Text(
             text = greeting,
             modifier = Modifier.welcomePiece(WelcomePiece.Greeting),
