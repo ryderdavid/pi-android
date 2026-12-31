@@ -129,5 +129,9 @@ class ResearchBoardTest {
     @Test fun narrow360() { home(); show(); tap("research-level"); keep("narrow") }
     @Test fun unfolded870() { put(3, false, listOf(short) + read + answer); show(); keep("unfolded") }
     @Test fun wide870() { put(3, false, listOf(short) + read + answer); show(); tap("research-list-button"); keep("wide") }
+    // The board research-etched: the page is dot paper (openspec dot-paper-research).
+    @Test fun lighthome445() { home(); show(dark = false); keep("lighthome") }
+    @Test fun before870() { home(); show(); keep("before") }
+    @Test fun read360() { put(3, false, listOf(short) + read + answer); show(); keep("read") }
     @Test fun upright657() { put(3, false, listOf(short) + read + answer); show(); keep("upright") }
 }

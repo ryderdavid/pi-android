@@ -307,7 +307,7 @@ fun PiDockScrim(dock: Dp, under: Dp, color: Color, modifier: Modifier = Modifier
     val fade = (if (raised) above + reach else dock - under).coerceAtLeast(0.dp)
     androidx.compose.foundation.layout.Column(modifier.fillMaxWidth()) {
         PiEdgeScrim(isTop = false, color = color, modifier = Modifier.fillMaxWidth().height(fade))
-        Box(Modifier.fillMaxWidth().height((dock + reach - fade).coerceAtLeast(0.dp)).background(color))
+        Box(Modifier.fillMaxWidth().height((dock + reach - fade).coerceAtLeast(0.dp)).piPage(color))
     }
 }
 
@@ -328,7 +328,7 @@ fun PiChatEdge(header: Dp, color: Color, modifier: Modifier = Modifier, clock: D
     val reach = header * CHAT_EDGE_REACH
     val from = ((clock - reach * AT_CLOCK) / (1f - AT_CLOCK)).coerceAtLeast(0.dp)
     androidx.compose.foundation.layout.Column(modifier.fillMaxWidth()) {
-        if (from > 0.dp) Box(Modifier.fillMaxWidth().height(from).background(color))
+        if (from > 0.dp) Box(Modifier.fillMaxWidth().height(from).piPage(color))
         PiEdgeScrim(isTop = true, color = color, modifier = Modifier.fillMaxWidth().height(reach - from), soft = true)
     }
 }
@@ -672,6 +672,9 @@ fun Modifier.piClickable(
 
 /** How much covers the content, from the screen's edge (0) to where nothing does (1). */
 private val SOFT_EDGE = listOf(0f to 1f, 0.10f to 0.98f, 0.24f to 0.85f, 0.42f to 0.635f, 0.56f to 0.46f, 0.68f to 0.29f, 0.79f to 0.14f, 0.89f to 0.05f, 0.96f to 0.01f, 1f to 0f)
+private val SOFT_EDGE_UP = SOFT_EDGE.map { (at, alpha) -> 1f - at to alpha }.asReversed()
+/** Below a row of buttons that content passes behind: it is gone sooner. */
+private val HARD_EDGE = listOf(0f to 1f, 0.24f to 0.985f, 0.42f to 0.93f, 0.56f to 0.82f, 0.68f to 0.65f, 0.79f to 0.43f, 0.89f to 0.21f, 0.96f to 0.06f, 1f to 0f)
 
 /**
  * Zero-blur, zero-offscreen 120Hz edge fade scrim for top and bottom chat chrome.
@@ -690,30 +693,16 @@ fun PiEdgeScrim(
     /** For a conversation that runs up behind its header: it fades over the whole height, as every lower edge does. See [PiChatEdge]. */
     soft: Boolean = false,
 ) {
-    val brush = remember(isTop, color, soft) {
-        if (soft || !isTop) {
-            // The same steps up and down, so that both ends of a conversation look alike.
-            val steps = SOFT_EDGE.map { (at, alpha) -> (if (isTop) at else 1f - at) to color.copy(alpha = color.alpha * alpha) }
-            Brush.verticalGradient(*(if (isTop) steps else steps.asReversed()).toTypedArray())
-        } else {
-            Brush.verticalGradient(
-                0.00f to color,
-                0.24f to color.copy(alpha = 0.985f),
-                0.42f to color.copy(alpha = 0.93f),
-                0.56f to color.copy(alpha = 0.82f),
-                0.68f to color.copy(alpha = 0.65f),
-                0.79f to color.copy(alpha = 0.43f),
-                0.89f to color.copy(alpha = 0.21f),
-                0.96f to color.copy(alpha = 0.06f),
-                1.00f to color.copy(alpha = 0.00f),
-            )
-        }
-    }
-    Box(
-        modifier = modifier.drawBehind {
-            drawRect(brush = brush)
-        },
-    )
+    // The same steps up and down, so that both ends of a conversation look alike.
+    val steps = if (!isTop) SOFT_EDGE_UP else if (soft) SOFT_EDGE else HARD_EDGE
+    Box(modifier = modifier.piPage(color, steps))
+}
+
+/** What [PiEdgeScrim] draws on a page of one colour. */
+@Composable
+internal fun Modifier.piFade(color: Color, steps: List<Pair<Float, Float>>): Modifier {
+    val brush = remember(color, steps) { Brush.verticalGradient(*steps.map { (at, alpha) -> at to color.copy(alpha = color.alpha * alpha) }.toTypedArray()) }
+    return drawBehind { drawRect(brush = brush) }
 }
 
 /**

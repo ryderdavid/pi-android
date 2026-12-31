@@ -23,6 +23,7 @@ import app.pi.ui.archiveOpenChat
 import app.pi.ui.components.PiDepth
 import app.pi.ui.setIdeaMode
 import app.pi.ui.components.PiDockScrim
+import app.pi.ui.components.piPage
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onPlaced
@@ -1519,7 +1520,7 @@ internal fun ChatBody(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(pageBackground)
+                    .piPage(pageBackground)
             ) {
             if (emptyTranscript && state.fresh?.existing != null) {
                 Box(Modifier.fillMaxSize().padding(top = topChromeHeightDp, bottom = dockHeightDp), contentAlignment = Alignment.Center) {

@@ -144,7 +144,9 @@ import app.pi.ui.applyLatestHostState
 import app.pi.ui.archiveOpenChat
 import app.pi.ui.call
 import app.pi.ui.components.PiCardGroupPosition
+import app.pi.ui.components.LocalDotPaper
 import app.pi.ui.components.PiFloatingPage
+import app.pi.ui.components.piPage
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
@@ -200,7 +202,7 @@ internal fun ResearchScreen(contentPadding: PaddingValues, covered: Boolean) {
 
 @Composable
 internal fun ResearchPage(session: PiSessionViewModel, contentPadding: PaddingValues, covered: Boolean) {
-    CompositionLocalProvider(LocalEngineHost provides session.host) {
+    CompositionLocalProvider(LocalEngineHost provides session.host, LocalDotPaper provides true) {
         var open by rememberSaveable { mutableStateOf(false) }
         var ask by remember { mutableIntStateOf(0) }
         val facts by remember(session) {
@@ -250,7 +252,7 @@ internal fun ResearchPage(session: PiSessionViewModel, contentPadding: PaddingVa
             CompositionLocalProvider(LocalConfiguration provides ofChat) {
                 if (split != null && !open) ResearchStart(session, ask, split)
                 AnimatedVisibility(open, enter = slideInHorizontally(PiMotion.standard()) { if (beside) 0 else it / 5 } + fadeIn(PiMotion.quick()), exit = slideOutHorizontally(PiMotion.standard()) { if (beside) 0 else it / 5 } + fadeOut(PiMotion.quick())) {
-                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { ResearchChat(session, contentPadding, facts, split, onBack = { open = false }) }
+                    Box(Modifier.fillMaxSize().piPage(MaterialTheme.colorScheme.background)) { ResearchChat(session, contentPadding, facts, split, onBack = { open = false }) }
                 }
             }
         })

@@ -371,7 +371,7 @@ private fun Board(state: BoardViewerState, files: BoardFiles, board: DesignBoard
     LaunchedEffect(state) { snapshotFlow { state.camera }.collect { movedAt[0] = SystemClock.uptimeMillis() } }
     PiGlassPace.Watch((LocalView.current.parent as? DialogWindowProvider)?.window) { SystemClock.uptimeMillis() - movedAt[0] < 60 }
 
-    val dot = MaterialTheme.colorScheme.outlineVariant
+    val paper = app.pi.ui.components.rememberDotPaper()
     val current by rememberUpdatedState(layout)
     val range = run {
         val whole = layout?.let { BoardCamera.fit(Rect(Offset.Zero, it.size), clear, maxScale).scale } ?: 0.1f
@@ -433,14 +433,7 @@ private fun Board(state: BoardViewerState, files: BoardFiles, board: DesignBoard
             .pointerInput(state, screens) { detectTapGestures(onTap = ::tapped) },
     ) {
         Box(
-            Modifier.fillMaxSize().piGlassGround(glass).background(palette.pageBg)
-                .drawBehind {
-                    val gap = 22.dp.toPx()
-                    val r = 1.dp.toPx()
-                    val start = Offset(state.camera.offset.x.mod(gap), state.camera.offset.y.mod(gap))
-                    var y = start.y
-                    while (y < size.height) { var x = start.x; while (x < size.width) { drawCircle(dot, r, Offset(x, y)); x += gap }; y += gap }
-                },
+            Modifier.fillMaxSize().piGlassGround(glass).drawBehind { with(paper) { drawPaper(state.camera.offset) } },
         ) {
             layout?.let { l ->
                 screens.forEach { s ->
