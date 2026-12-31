@@ -114,6 +114,7 @@ import app.pi.ui.components.PiType
 import app.pi.protocol.AssistantText
 import app.pi.protocol.DateSeparator
 import app.pi.protocol.ErrorText
+import app.pi.protocol.CompactionMarker
 import app.pi.protocol.ModelChange
 import app.pi.protocol.ThinkingBlock
 import app.pi.protocol.ToolCall
@@ -697,6 +698,8 @@ internal fun ChatBody(
         state.transcript.filter { item ->
             if (item.key in quietRuns) return@filter false
             when (item) {
+                // ChatDockCards owns live progress and Abort; history shows the outcome.
+                is CompactionMarker -> item.status != CompactionMarker.Status.Running
                 is ModelChange -> false
                 is ThinkingBlock -> !prefs.hideThinkingBlock
                 is DateSeparator -> prefs.showTimestamps
