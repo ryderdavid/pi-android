@@ -1,7 +1,7 @@
 {
   "version": 1,
   "title": "Changes · Kanban",
-  "brief": "A quieter Changes tab for Ryder. Read each change once, with its project and branch. Swipe between stages on the cover or scan several columns on the open Fold. Open the change, attached sessions, Beads and OpenSpec from the card. Unfold the existing approval checklist in place. Only practice records move; no real sign-offs, builds or chat messages.",
+  "brief": "A quieter Changes tab for Ryder. Read each change once, with its project and branch. Swipe between stages on the cover or scan several columns on the open Fold. Open the change, attached sessions, Beads and OpenSpec from the card. Verify the required destinations for each change, not a fixed artifact type. Distinguish a missing or partial delivery from acceptance. Unfold the approval checklist in place. Only practice records move; no real sign-offs, builds or chat messages.",
   "fidelity": "recreation",
   "basis": [
     "design/goldens/coding/changes.light.1.webp",
@@ -23,7 +23,7 @@
     {
       "id": "a",
       "name": "One card per change",
-      "idea": "The column tells you where the work is. Tap the title for the change, a small button for an attachment, or Sign off for just the checks."
+      "idea": "A change is delivered when it reaches its intended destination. Tap the title to see the evidence, or sign off on the card."
     }
   ],
   "screens": [
@@ -38,7 +38,25 @@
     },
     {
       "id": "cover",
-      "title": "Swipe between stages",
+      "title": "Delivered · different destinations",
+      "device": {
+        "width": 445,
+        "height": 1038
+      },
+      "full": true
+    },
+    {
+      "id": "pending",
+      "title": "To deliver · what’s missing",
+      "device": {
+        "width": 445,
+        "height": 1038
+      },
+      "full": true
+    },
+    {
+      "id": "proof",
+      "title": "Two destinations · one verified",
       "device": {
         "width": 445,
         "height": 1038
@@ -47,10 +65,19 @@
     },
     {
       "id": "approve",
-      "title": "Sign off on the card",
+      "title": "Sign off · Mac service",
       "device": {
         "width": 445,
         "height": 1038
+      },
+      "full": true
+    },
+    {
+      "id": "script",
+      "title": "Script · no sign-off required",
+      "device": {
+        "width": 392,
+        "height": 870
       },
       "full": true
     },

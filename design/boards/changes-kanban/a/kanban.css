@@ -40,6 +40,12 @@
 .action,.state{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:var(--touch);font-size:var(--body);color:var(--accent);font-weight:600;box-shadow:inset 0 .6px 0 var(--rule);margin:0 0 -2px}
 .action span:first-child,.state span{display:flex;align-items:center;gap:6px}.action>span:last-of-type:not(:first-child){font-size:var(--link);font-weight:400;color:var(--muted);margin-left:auto}.action svg,.state svg{width:17px;height:17px;stroke-width:2.1;transition:transform var(--t) var(--e)}.action[aria-expanded=true]>svg{transform:rotate(180deg)}
 .state{justify-content:start;min-height:40px;font-size:var(--meta);color:var(--muted);font-weight:500}.state.problem{color:var(--warn)}.state.finished{color:var(--ok)}
+.action.explain{color:var(--muted);font-size:var(--meta);font-weight:500;text-align:left}
+.action.explain svg{width:16px;height:16px;flex:none}
+.action.explain span:first-child{gap:7px}
+.sheet .follow{margin:12px 0;color:var(--muted);font-size:var(--body);line-height:1.45}
+.sheet .primary{min-height:var(--touch);width:100%}.sheet .entry.done svg{color:var(--ok)}
+.sheet header h2{gap:var(--tiny)}
 .pick{justify-content:start;gap:8px}.tick{display:grid;place-items:center;border-radius:6px;width:20px;height:20px;box-shadow:inset 0 0 0 1.4px var(--muted);color:transparent}.pick[aria-pressed=true] .tick{background:var(--accent);box-shadow:none;color:var(--onacc)}.pick:only-child{margin:0}
 .review,.build{display:flex;flex-direction:column;align-items:stretch;gap:var(--tiny);padding:2px 0 9px}.review small,.build small,.info{display:block;font-size:var(--meta);line-height:1.35;color:var(--muted)}.review small.error,.error{color:var(--warn)}
 .review .context{margin:-2px 0 2px}.review .primary,.build .primary{min-height:var(--touch);margin-block:3px;padding-block:7px}
