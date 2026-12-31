@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "title": "Coding · Recent sessions",
+  "brief": "Long-press Coding from any tab to open one of the five latest coding sessions. Keep normal taps unchanged.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/components/PiMenu.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiTabBar.kt",
+    "app/src/main/kotlin/app/pi/ui/navigation/AppTabs.kt",
+    "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt",
+    "app/src/main/kotlin/app/pi/ui/theme/PiMotion.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiType.kt",
+    "design/boards/goldens/assets/chat-conversation-dark-1.webp",
+    "design/boards/goldens/assets/coding-sessions-dark-1.webp",
+    "design/boards/goldens/assets/artifacts-gallery-light-1.webp"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Above Coding"
+    }
+  ],
+  "screens": [
+    {
+      "id": "recent",
+      "title": "In a session",
+      "device": {
+        "width": 432,
+        "height": 936
+      }
+    },
+    {
+      "id": "away",
+      "title": "From Artifacts · light",
+      "device": {
+        "width": 432,
+        "height": 936
+      }
+    },
+    {
+      "id": "narrow",
+      "title": "Long title · larger text",
+      "device": {
+        "width": 360,
+        "height": 740
+      }
+    },
+    {
+      "id": "empty",
+      "title": "No sessions yet",
+      "device": {
+        "width": 390,
+        "height": 844
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "width",
+      "label": "Menu width",
+      "var": "--width",
+      "min": 252,
+      "max": 300,
+      "step": 4,
+      "unit": "px"
+    },
+    {
+      "id": "height",
+      "label": "Row height",
+      "var": "--row",
+      "min": 48,
+      "max": 68,
+      "step": 2,
+      "unit": "px"
+    }
+  ]
+}

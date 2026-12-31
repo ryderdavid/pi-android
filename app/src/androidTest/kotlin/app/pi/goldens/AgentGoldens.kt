@@ -73,11 +73,11 @@ internal fun agents() = listOf(
 )
 
 private fun thing(type: String, name: String, title: String, by: String, hours: Long, pinned: Boolean = false, archived: Boolean = false) = MadeThing("$type:$name", type, title, title, by, now() - (hours + 1) * HOUR, now() - hours * HOUR, "1", pinned, archived)
-private fun things() = listOf(
+internal fun galleryThings() = listOf(
     thing("space", "cabin", "Cabin weekend, what to pack", "assistant", 1, pinned = true), thing("card", "week", "Your week", "assistant", 3), thing("report", "dehumidifier", "Quiet dehumidifiers under the stairs", "tilly", 5),
     thing("space", "sky", "What to see tonight", "silverbrook", 30), thing("report", "lake", "Saturday at the lake", "pavo", 50), thing("card", "bills", "Subscriptions that renew in January", "fableton", 80), thing("card", "old", "Last summer's plan", "pavo", 900, archived = true),
 )
-private fun gallery(id: String, title: String, pages: Boolean = false, all: () -> List<MadeThing> = ::things, then: Stage.() -> Unit = {}) =
+private fun gallery(id: String, title: String, pages: Boolean = false, all: () -> List<MadeThing> = ::galleryThings, then: Stage.() -> Unit = {}) =
     Golden("artifacts/$id", title, pages, { tab(AppTab.Artifacts) { assistant() } }, { settle(600); onMain { MadeStore.showForTest(all()) }; settle(); then() }) { InTabs() }
 
 internal fun artifacts() = listOf(

@@ -14,6 +14,7 @@ import app.pi.studio.SCRATCH_WORKSPACE
 import app.pi.studio.StudioProjects
 import app.pi.studio.StudioWorkspaceIndex
 import app.pi.ui.PiSessionViewModel
+import app.pi.ui.guestProjectsRoot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -118,13 +119,21 @@ private data class ArchiveCountSlice(
  */
 @Composable
 internal fun rememberArchivedFooterCounts(session: PiSessionViewModel): ArchivedFooterCounts? {
+    val list by session.sessionList.collectAsStateWithLifecycle()
+    LaunchedEffect(session) { session.ensureSessionList() }
+    val partition = rememberDrawerPartition(session, list.rows, list.query.query.isBlank() && !list.query.namedOnly)
+    return if (list.query.query.isBlank()) archivedFooterCounts(partition) else null
+}
+
+@Composable
+internal fun rememberDrawerPartition(
+    session: PiSessionViewModel, rows: List<SessionSummary>, unfiltered: Boolean, labels: Map<String, String> = emptyMap(),
+): ArchivePartition {
     val context = LocalContext.current
     LaunchedEffect(context) {
         ArchivedSessionsStore.ensureLoaded(context)
         PinnedSessionsStore.ensureLoaded(context)
-        session.ensureSessionList()
     }
-    val list by session.sessionList.collectAsStateWithLifecycle()
     val slice by remember(session) {
         session.state.map { ArchiveCountSlice(it.meta.sessionFile, it.workspace.guestPath, it.workspace.hostPath) }
             .distinctUntilChanged()
@@ -135,23 +144,20 @@ internal fun rememberArchivedFooterCounts(session: PiSessionViewModel): Archived
     )
     val studio = app.pi.studio.activeStudio()
     val studioIndex = rememberStudioWorkspaceIndex(studio)
-    val uniqueRows = remember(list.rows) { list.rows.distinctBy { it.file.absolutePath } }
+    val uniqueRows = remember(rows) { rows.distinctBy { it.file.absolutePath } }
     val liveRunningFiles = rememberLiveRunningFiles(studio, uniqueRows.size)
     val activeFile = slice.sessionFile?.substringAfterLast('/')
     val currentCwds = remember(slice.workspaceGuestPath, slice.workspaceHostPath) {
         drawerCurrentCwds(slice.workspaceGuestPath, slice.workspaceHostPath)
     }
-    val searching = list.query.query.isNotBlank()
-    val unfiltered = !searching && !list.query.namedOnly
     val currentIsScratch = studio?.workspace == SCRATCH_WORKSPACE
     val projectSort = SessionGroupCollapse.projectSort
-    val groups = remember(uniqueRows, currentCwds, activeFile, unfiltered, studio, studioIndex, projectSort, currentIsScratch) {
+    val groups = remember(uniqueRows, currentCwds, activeFile, unfiltered, studio, studioIndex, projectSort, currentIsScratch, labels) {
         drawerSessionGroups(
             rows = uniqueRows,
             currentCwds = currentCwds,
-            // Labels do not change what is archived, so the folder names are not read here.
-            workspacesRoot = "",
-            labels = emptyMap(),
+            workspacesRoot = session.guestProjectsRoot(),
+            labels = labels,
             activeFile = activeFile,
             unfiltered = unfiltered,
             projectSort = projectSort,
@@ -170,26 +176,20 @@ internal fun rememberArchivedFooterCounts(session: PiSessionViewModel): Archived
     val keepNamed = ArchivedSessionsStore.autoArchiveKeepNamed
     return remember(
         groups, pinnedKeys, runningKeys, activeFile, archivedProjectCwds, archivedSessionKeys,
-        autoArchiveDays, keepNamed, searching,
+        autoArchiveDays, keepNamed,
     ) {
-        if (searching) {
-            null
-        } else {
-            archivedFooterCounts(
-                partitionArchivedGroups(
-                    groups,
-                    SessionArchiveInputs(
-                        archivedProjectCwds = archivedProjectCwds,
-                        archivedSessionKeys = archivedSessionKeys,
-                        pinnedKeys = pinnedKeys.toSet(),
-                        runningSessionKeys = runningKeys,
-                        autoArchiveDays = autoArchiveDays,
-                        keepNamed = keepNamed,
-                        nowMs = System.currentTimeMillis(),
-                        activeFile = activeFile,
-                    ),
-                ),
-            )
-        }
+        partitionArchivedGroups(
+            groups,
+            SessionArchiveInputs(
+                archivedProjectCwds = archivedProjectCwds,
+                archivedSessionKeys = archivedSessionKeys,
+                pinnedKeys = pinnedKeys.toSet(),
+                runningSessionKeys = runningKeys,
+                autoArchiveDays = autoArchiveDays,
+                keepNamed = keepNamed,
+                nowMs = System.currentTimeMillis(),
+                activeFile = activeFile,
+            ),
+        )
     }
 }
