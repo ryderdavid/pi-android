@@ -10,7 +10,7 @@ import { resolve } from 'node:path'
 /** Agent functions declared in `pi.chat/v1` (D11). Only these names pass the policy, and only registered ones run. */
 export const A2UI_FUNCTIONS = ['searchContacts', 'freeBusy', 'revalidateSlot'] as const
 /** Agent functions a Pi package answers for its own card (openspec draw-assistant-packages). The model never uses them. */
-export const PACKAGE_FUNCTIONS = ['spaceLoad', 'spaceSave', 'spacePicture', 'outboxLoad', 'outboxMark', 'routineLoad', 'routineSet', 'routineSave', 'elementClient', 'elementAbout', 'elementUse', 'elementStyle', 'chatsLoad'] as const
+export const PACKAGE_FUNCTIONS = ['spaceLoad', 'spaceSave', 'spacePicture', 'outboxLoad', 'outboxMark', 'routineLoad', 'routineSet', 'routineSave', 'elementClient', 'elementAbout', 'elementUse', 'elementStyle', 'chatsLoad', 'pagePicture'] as const
 export type A2uiFunction = typeof A2UI_FUNCTIONS[number]
 
 const SHARED = ['Comparison', 'Steps', 'Choice', 'Chart', 'Flow', 'Sketch', 'Brief', 'Sources']

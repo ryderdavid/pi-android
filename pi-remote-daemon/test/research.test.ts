@@ -136,18 +136,6 @@ test('in Research the mended answer is what the app gets and what is kept', asyn
   }
 })
 
-test('the views it copies the making from can be drawn', () => {
-  const views = [...SEE.matchAll(/^```a2ui\n(.+)\n```$/gm)].map(m => JSON.parse(m[1]).createSurface)
-  assert.equal(views.length, 2)
-  for (const { components } of views) {
-    const ids = components.map((c: any) => c.id), used = components.flatMap((c: any) => [c.child, ...(c.children ?? [])].filter(Boolean))
-    assert.equal(new Set(ids).size, ids.length); assert.deepEqual([...used].sort(), ids.filter((id: string) => id !== 'root').sort(), 'each part has its place')
-    // The limits of the app (A2uiElements.kt).
-    for (const s of components.flatMap((c: any) => c.shapes ?? [])) assert.ok(!s.d || s.d.length <= 1000 && /^[MmLlHhVvCcSsQqTtAaZz0-9 .,+-]*$/.test(s.d))
-    for (const c of components) if (c.component === 'Draw') assert.ok(c.width <= 336 && c.height <= 360 && c.shapes.length <= 40 && c.label)
-  }
-})
-
 test('a session follows the level in a conversation, and tells the app what there is', async t => {
   const s = await studio(t)
   const chat = await s.open('knowledge')

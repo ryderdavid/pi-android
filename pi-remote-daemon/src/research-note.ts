@@ -1,6 +1,7 @@
 // "Save to notes" in Research (openspec add-research-tab, tasks 5.2): the last question and its answer as a page of the owner's vault.
-import { mkdir, readFile, readdir, realpath, rename, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, readdir, realpath, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { PAGE, answerOf } from './research.ts'
 
 type Message={role?:string,content?:unknown}
 const text=(m:Message)=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content:[]).filter((c:any)=>c?.type==='text').map((c:any)=>c.text).join('\n')
@@ -9,7 +10,8 @@ const LEANS=/^(go deeper|give me a second opinion|再深入|对上面的回答)/
 
 /** Cards are drawn by the app only, so what they hold is written out: sources as a list, tables as tables, the rest as its title. */
 export function readable(answer:string):string{
-  return answer.replace(/^(`{3,})(pi-ui|a2ui)[^\n]*\n([\s\S]*?)^\1\s*$/gm,(_all,_fence,kind,body)=>{
+  // A page works in the app only. What it says in pictures stays: its painted plates and photos.
+  return answer.replace(PAGE,page=>[...new Set([...page.matchAll(/src=["']pictures\/([a-z0-9][a-z0-9-]{0,70}\.jpg)["']/g)].map(m=>`![[${m[1]}]]`))].join('\n\n')).replace(/^(`{3,})(pi-ui|a2ui)[^\n]*\n([\s\S]*?)^\1\s*$/gm,(_all,_fence,kind,body)=>{
     if(kind==='a2ui')return ''
     let card:any
     try { card=JSON.parse(body) } catch { return '' }
@@ -23,16 +25,16 @@ export function readable(answer:string):string{
 
 /** The last answer that is there, with the question it belongs to. Null: nothing has been answered yet. */
 export function lastAnswer(messages:Message[]):{question:string,answer:string}|null{
-  const at=messages.findLastIndex(m=>m.role==='assistant'&&text(m).trim())
-  if(at<0)return null
-  const asked=messages.slice(0,at).filter(m=>m.role==='user').map(m=>text(m).trim()).filter(Boolean)
-  return {question:asked.findLast(q=>!LEANS.test(q))??asked.at(-1)??'',answer:text(messages[at])}
+  const last=answerOf(messages)
+  if(!last)return null
+  const asked=messages.slice(0,last.at).filter(m=>m.role==='user').map(m=>text(m).trim()).filter(Boolean)
+  return {question:asked.findLast(q=>!LEANS.test(q))??asked.at(-1)??'',answer:last.text}
 }
 
 const fileName=(title:string)=>title.replace(/[\\/:*?"<>|#^[\]\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,80).trim().replace(/^\.+/,'')||'Question'
 
 /** Writes the page. One chat has one page: saving it again brings that up to date, and a page of anything else is never touched. */
-export async function saveNote(vault:string,chat:{id:string,title:string,question:string,answer:string},now=new Date()):Promise<string>{
+export async function saveNote(vault:string,chat:{id:string,title:string,question:string,answer:string},now=new Date(),pictures?:string):Promise<string>{
   const root=await realpath(vault), folder=join('Resources','Research'), dir=join(root,folder)
   await mkdir(dir,{recursive:true})
   if(!(await realpath(dir)).startsWith(root+'/'))throw Error('The folder for research is outside the vault')
@@ -45,6 +47,7 @@ export async function saveNote(vault:string,chat:{id:string,title:string,questio
     const taken=new Set((await readdir(dir)).map(f=>f.toLowerCase())), base=`${day} - ${fileName(chat.title)}`
     for(let n=1;;n++){ name=n===1?base+'.md':`${base} ${n}.md`; if(!taken.has(name.toLowerCase()))break }
   }
+  if(pictures)for(const [,file] of page.matchAll(/!\[\[([a-z0-9][a-z0-9-]{0,70}\.jpg)\]\]/g)){ const to=join(dir,'pictures'); await mkdir(to,{recursive:true}); await copyFile(join(pictures,file),join(to,file)).catch(()=>{}) }
   const temp=join(dir,'.'+name+'.tmp')
   await writeFile(temp,page); await rename(temp,join(dir,name))
   return join(folder,name)

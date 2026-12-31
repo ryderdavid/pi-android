@@ -174,7 +174,7 @@ export class Session {
     const child = this.child = spawn(process.execPath,[bundle,...extra,'--studio-workspace','--cwd',cwd,'--pi-dir',piDir,
       '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:piDir,
         PI_CHAT_WEB:config.chatWebSearch,PI_STUDIO_IDEA_CLASSIFIER:assistant?'off':config.ideaClassifier,PI_CHAT_CONFIRM:JSON.stringify(config.chatConfirmTools),
-        PI_STUDIO_SCRATCH:workspace===SCRATCH?'1':'',PI_STUDIO_ASSISTANT:assistant?'1':'',PI_STUDIO_CREW:crew?'1':'',...(assistant?{PI_COMPUTER_ATTACHMENTS:attachmentsRoot(config)}:{}),...(workspace===SCRATCH?lent.env:{}),...env,PI_STUDIO_CODE_ROOT:config.codeRoot,
+        PI_STUDIO_SCRATCH:workspace===SCRATCH?'1':'',...(workspace===SCRATCH&&config.researchPainting?{PI_RESEARCH_PAINTING:JSON.stringify(config.researchPainting)}:{}),PI_STUDIO_ASSISTANT:assistant?'1':'',PI_STUDIO_CREW:crew?'1':'',...(assistant?{PI_COMPUTER_ATTACHMENTS:attachmentsRoot(config)}:{}),...(workspace===SCRATCH?lent.env:{}),...env,PI_STUDIO_CODE_ROOT:config.codeRoot,
         PI_LIVE_TESTS:this.tests.file,PI_STUDIO_CODING:codingRules(config,workspace)}})
     child.stderr.resume() // SDK diagnostics can contain private prompts and configuration.
     child.stdin.on('error',()=>this.stop())

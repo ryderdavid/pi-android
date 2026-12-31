@@ -805,7 +805,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     if(!last||!state.sessionId)throw fail(422)
     let vault:string
     try { vault=config.notesVault??vaultOf() } catch { return reply.code(503).send({error:'The notes cannot be reached'}) }
-    return {path:await saveNote(vault,{id:state.sessionId,title:state.sessionName||last.question.split('\n')[0].slice(0,120),...last})}
+    return {path:await saveNote(vault,{id:state.sessionId,title:state.sessionName||last.question.split('\n')[0].slice(0,120),...last},new Date(),join(config.agentDir,'research-pictures'))}
   })
   /** What the last answer of each chat says, for the list of Research (openspec add-research-tab D8). */
   app.post('/api/v1/research/conclusions',async req=>{

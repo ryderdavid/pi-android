@@ -1,0 +1,65 @@
+// How Research writes a page (openspec research-pages D1, D3): what makes a good one, and what the app gives it. The kit
+// itself is in the app, app/src/main/assets/page; a test holds the two against each other.
+
+/** One page to see how it is made. About a subject that nobody asks about, and drawable as it stands. */
+export const EXAMPLE = `\`\`\`page
+<style>.tag{position:absolute;transform:translate(-50%,-50%);padding:3px 10px;border-radius:13px;background:var(--raised);font-weight:600;font-size:13px;white-space:nowrap}</style>
+<div class="art"><svg viewBox="0 0 400 290" role="img" aria-label="A hot-air balloon over fields"><defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="var(--air)"/><stop offset="1" stop-color="var(--air2)"/></linearGradient>
+<radialGradient id="vol" cx=".34" cy=".28" r=".8"><stop stop-color="#fff" stop-opacity=".5"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="var(--dark)" stop-opacity=".5"/></radialGradient>
+<radialGradient id="hot" cy=".9"><stop stop-color="var(--glow)" stop-opacity=".9"/><stop offset="1" stop-color="var(--glow)" stop-opacity="0"/></radialGradient>
+<clipPath id="skin"><path id="env" d="M0-78C46-78 68-46 68-14C68 20 30 42 13 62H-13C-30 42-68 20-68-14C-68-46-46-78 0-78Z"/></clipPath></defs>
+<path d="M0 0H400V290H0z" fill="url(#sky)"/><path d="M0 214Q80 180 170 206T400 190V290H0z" fill="var(--plant)" opacity=".5"/><path d="M0 240Q120 214 240 238T400 228V290H0z" fill="var(--plant)"/><path d="M0 268Q160 250 400 264V290H0z" fill="var(--plant2)"/>
+<ellipse id="shade" cx="200" cy="270" rx="40" ry="5" fill="var(--dark)"/>
+<g id="balloon"><g clip-path="url(#skin)"><path d="M-70-80H70V64H-70z" fill="var(--red)"/><path d="M-40-80Q-52 0-10 64H10Q52 0 40-80z" fill="var(--glow)"/><path d="M-16-80Q-24 0-4 64H4Q24 0 16-80z" fill="var(--red)"/><path d="M-70-80H70V64H-70z" fill="url(#hot)" id="warm"/><path d="M-70-80H70V64H-70z" fill="url(#vol)"/></g>
+<path d="M-12 62L-9 86M12 62L9 86" stroke="var(--dark)"/><path id="flame" d="M0 56Q7 70 0 78Q-7 70 0 56z" fill="var(--glow)"/><rect x="-11" y="86" width="22" height="15" rx="3" fill="var(--wood)"/><path d="M-11 91H11M-11 96H11" stroke="var(--wood2)" opacity=".6"/><circle cx="-4" cy="82" r="2.6" fill="var(--dark)"/><circle cx="5" cy="83" r="2.6" fill="var(--dark)"/></g></svg>
+<span class="tag" id="tag" style="left:83%"></span></div>
+<div class="body"><div><h3 id="head"></h3><p class="soft" id="why"></p></div>
+<label class="slide"><span>Air inside</span><output id="deg"></output><input id="t" type="range" min="20" max="120" value="100"></label>
+<p class="soft">Worked out for 2,200 m³ on a 15 °C day. Balloon, basket, gas and two people: 550 kg, an example.</p></div>
+<script>
+const $=i=>document.getElementById(i),load=550;let h=0,flicker=0;
+const lift=t=>2200*1.225*(1-288/(t+273)); // kilograms that the hot air can carry
+function draw(){const t=+$('t').value,kg=Math.round(lift(t)/10)*10,up=kg-load;
+  $('deg').textContent=t+' °C';$('head').textContent=up>0?\`At \${t} °C it carries \${kg} kg, and climbs\`:\`At \${t} °C it carries only \${kg} kg\`;
+  $('why').textContent=up>0?'Hot air is thinner. The cooler air around it weighs more and pushes the balloon up.':\`It needs \${load} kg to leave the ground. Hotter air is thinner and carries more.\`;
+  $('tag').textContent=up>0?\`\${up} kg to spare\`:\`\${-up} kg short\`;$('warm').style.opacity=Math.max(0,(t-40)/80);return Math.max(0,Math.min(1,up/200))}
+function place(goal,s){const y=168-h*66+Math.sin(s*1.3)*(h>.02?2:0);$('balloon').setAttribute('transform',\`translate(200 \${y})\`);$('shade').style.opacity=.34-h*.24;$('shade').setAttribute('rx',42-h*14);
+  $('tag').style.top=(y-30)/290*100+'%';const k=goal>h+.01?1+Math.sin(s*31)*.12:.4;$('flame').setAttribute('transform',\`translate(0 \${80*(1-k)}) scale(1 \${k})\`)}
+let goal=h=draw();$('t').oninput=()=>{goal=draw();if(pi.calm)place(h=goal,0)};
+pi.loop((s,d)=>{h+=(goal-h)*Math.min(1,d*1.6);place(goal,s)});
+</script>
+\`\`\``
+
+export const PAGES = `How to show it: write a page of your own. It runs live in the chat, in the place of a card, and he can press, drag and play in it. This is the usual way whenever a picture, a mechanism, a place, a span of time or a number that depends on something would let him see the answer. A ready chart or table is right when that is all there is to see. Plain words are right for a plain fact, and for advice, rules, opinions and feelings, unless one concrete case that he can change would make them clear. Never make a page only because you can. QuickView, Draw and the other parts above are for small things beside it.
+
+He reads first and sees then. So a page stands under the short answer, whatever a rule above says of cards: one to three sentences that answer the question, then the page, then a line with only <!--more--> and the rest. When you ordered a plate, you have written the short answer already, in the step that called plate: then your last message begins with the page.
+
+Write the page as a fence with the language page, with nothing but its style, markup and script inside, in this order:
+\`\`\`page
+<style>/* only what this page needs */</style>
+<div class="art">...</div>
+<div class="body">...</div>
+<script>...</script>
+\`\`\`
+Make it like the best page of a good atlas, museum or science museum app: one scene that shows the thing itself, made with care, and one or two ways to play with it.
+- Begin with the picture. .art is as wide as the card, edge to edge. Draw the real thing: its true shape, material, light and surroundings, with gradients for volume and depth, a few telling details (its parts, the marks of its material, something beside it for scale), and a calm background. Cover the words: if he could not tell what it is, it is not drawn yet. What the question is about has to be in the picture itself. A schematic is an extra beside the thing, not in its place. Flat boxes, a row of circles and a diagram of labelled rectangles are not good enough. Every solid thing gets a gradient for its roundness, a lighter edge where light falls and a soft shadow where it touches the ground. For a chart, make the plot itself the scene: soft areas under curves, one strong line, the answer marked where it is.
+- The form follows the matter, and it is a different one each time: a thing cut open, a scene, a process in its stages, a span of time, two versions beside each other, a choice worked out with his numbers, a sentence or a sum taken apart, a web of who has to do with whom. What cannot be seen, such as a rule or an idea, is shown in one concrete case.
+- Put the words where the thing is: short labels on or beside the part, not in a key, when there is room. Give each label its own free place: outside the shape, in a gap you leave for it, or in a small tag with a ground of --raised. Never across lines, dots or another label. Text at least 12px, and also readable on a phone 330 wide.
+- Let him do the one thing that makes the point: drag along a time or a curve, play through the stages, switch between two versions, change his own number, tap a part to learn why. All of it answers at once, and the headline under the picture says in words what he sees now. No control that changes nothing worth seeing.
+- Open on the moment that shows the answer, not on an empty beginning. It has to be complete as a still picture.
+- Movement explains: what flows, turns, rises. Work out every place from one number (time or progress), so that play, dragging and switching always agree and nothing jumps.
+- Only true numbers: your own checked values, worked out in the script where possible. What is only an example says so. Where nobody knows, show the range.
+
+What the page has. The app gives font, colours and controls, so that it belongs here in light and in dark. Never write a colour for text, ground or controls yourself.
+- Colours: --text --soft --accent --on (on the accent) --ground --well --raised --line; for data --blue --sky --slate --amber --green --red; for things, each with a darker one ending in 2: --air --water --earth --stone --wood --plant --metal --skin --flesh --bone --glass --cloth; also --glow and --dark. Mix others from these with color-mix. In SVG: fill="var(--water)", in a gradient stop: stop-color="var(--water2)".
+- Ready made: .body (space for what is under the picture), h3 (headline), .soft (small quiet text), .num, .box, .seg (a switch: buttons with aria-pressed), .chips (the same as pills), .play (a round button, aria-pressed="true" while it plays; it has its own sign, so leave it empty and give it an aria-label), <label class="slide"><span>Name</span><output></output><input type="range"></label>.
+- pi.loop((seconds,delta)=>{}) runs while the page is seen, pi.drag(element,(x,y)=>{}) gives 0 to 1 while he drags and lets the chat scroll, pi.width(element,w=>{}) calls now and whenever the width changes, pi.calm is true if he wants no movement. pi.ticks(max,count) gives round steps for an axis, pi.num(n) and pi.money(n) write numbers, pi.shade(0 to 1) gives a colour from faint to strong for a map of values.
+- No network, no libraries, no pictures from the web, nothing saved. A real photo goes beside the page with the parts above, and real places on a map go into Places: do not draw coastlines or faces from memory.
+- Living things are painted, not drawn: bodies, organs, animals, plants, people whose posture matters. Order a plate with the tool paint and build the page around it. Put it into <div class="plate" style="background:#ground">, as wide as the card; .plate keeps light colours for all that lies on it, also in the dark. Place its labels as .tag by the places the tool gave you: <span class="tag" style="left:31%;top:22%">Name</span>, moved to free ground beside the part with a thin line to it when they would cover it or each other; on a phone there is room for about five. Lay states over each other with position:absolute and change their opacity. Never put words of a picture into its brief. SVG for most things, canvas for very many. Things you press are at least 44 high. Give a scene one viewBox 400 wide and as high as it needs, 200 to 320; with an axis or much text, draw it with pi.width at its real width, so that letters keep their size.
+- Between 5,000 and 14,000 characters. Write it once and with care. Work out shapes and values beforehand, use short names, loops and <use> for what repeats. Do not test it with tools and do not speak of the page in the answer.
+
+One page to see how it is made, not what to make:
+${EXAMPLE}
+
+Before you send it, go through it once: does each part have its place, is anything covered or cut off, does every id that the script uses exist, does it say the same as the text?`
