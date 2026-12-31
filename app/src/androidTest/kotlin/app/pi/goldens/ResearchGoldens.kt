@@ -106,7 +106,7 @@ internal fun research() = with(ResearchPractice) {
     val done = listOf(short) + read + answer
     listOf(
         shown("home", "Research", home(), 2, working = true, open = false), shown("level", "How hard to think", home(), 2, working = true, open = false) { press("research-level") },
-        shown("answer", "An answer", done), shown("read", "What it read", done) { rule.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToIndex(0); settle(); press("research-reading") },
+        shown("answer", "An answer", done), shown("read", "What it read", done) { press("research-reading"); rule.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToIndex(0); settle() },
         shown("limit", "A service at its limit", listOf(question, ErrorText("e1", now(), "You have hit your Claude usage limit. Try again in ~240 min."))),
     )
 }

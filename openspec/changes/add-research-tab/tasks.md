@@ -39,4 +39,4 @@
 - [x] 8.1 `PiPaneHandle`, the button, remembered width, text width, sources beside; compared with unfolded, wide, upright
 
 ## 9. Finish
-- [ ] 9.1 Goldens entries, affected tests on the final code, land; then ask before any build or rollout
+- [x] 9.1 Goldens entries, affected tests on the final code, land; then ask before any build or rollout
