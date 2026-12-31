@@ -1,7 +1,7 @@
 {
  "title": "Work handed to the crew, unfolded",
- "release": "after studio-154",
- "commit": "03d54a88aea1",
+ "release": "after studio-157",
+ "commit": "5e115346b29d",
  "phone": "Galaxy A35, set to the size of an unfolded Fold",
  "size": [
   870,
@@ -42,10 +42,11 @@
   "app/src/main/kotlin/app/pi/ui/components": {
    "PiComposerParts.kt": "5a8c9c988e",
    "PiControls.kt": "811df21831",
+   "PiDotPaper.kt": "fad6646115",
    "PiIcon.kt": "90d669d551",
-   "PiMaterial.kt": "52d6baefbd",
+   "PiMaterial.kt": "c385befc03",
    "PiMenu.kt": "17197f45f8",
-   "PiTabBar.kt": "a490863912",
+   "PiTabBar.kt": "6ee4cca70e",
    "PiType.kt": "356668005b"
   },
   "app/src/main/kotlin/app/pi/ui/navigation": {
@@ -76,7 +77,7 @@
    "PiThemeStudio.kt": "427cfa10ac",
    "PiTypographyProfile.kt": "28492f418d",
    "PiUiScale.kt": "181dd28e41",
-   "PiWindowClass.kt": "e2b04f0e3f"
+   "PiWindowClass.kt": "aa5ce721f2"
   }
  },
  "light": [
@@ -138,10 +139,10 @@
    ["agent-row:approvals", 495.5, 557, 354.5, 40],
    ["agent-row:hours", 495.5, 605, 354.5, 40],
    ["pi-tab-rail", 0, 0, 80, 657],
-   ["tab:agents", 0, 89.5, 79.5, 58],
-   ["tab:artifacts", 0, 151.5, 79.5, 58],
-   ["tab:feed", 0, 213.5, 79.5, 58],
-   ["tab:coding", 0, 275.5, 79.5, 58]
+   ["tab:agents", 0, 89.5, 80, 58],
+   ["tab:artifacts", 0, 151.5, 80, 58],
+   ["tab:feed", 0, 213.5, 80, 58],
+   ["tab:coding", 0, 275.5, 80, 58]
   ]
  ],
  "dark": [
@@ -203,10 +204,10 @@
    ["agent-row:approvals", 495.5, 557, 354.5, 40],
    ["agent-row:hours", 495.5, 605, 354.5, 40],
    ["pi-tab-rail", 0, 0, 80, 657],
-   ["tab:agents", 0, 89.5, 79.5, 58],
-   ["tab:artifacts", 0, 151.5, 79.5, 58],
-   ["tab:feed", 0, 213.5, 79.5, 58],
-   ["tab:coding", 0, 275.5, 79.5, 58]
+   ["tab:agents", 0, 89.5, 80, 58],
+   ["tab:artifacts", 0, 151.5, 80, 58],
+   ["tab:feed", 0, 213.5, 80, 58],
+   ["tab:coding", 0, 275.5, 80, 58]
   ]
  ]
 }

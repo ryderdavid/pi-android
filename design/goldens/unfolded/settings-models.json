@@ -1,7 +1,7 @@
 {
  "title": "Models and providers, unfolded",
- "release": "after studio-154",
- "commit": "03d54a88aea1",
+ "release": "after studio-157",
+ "commit": "5e115346b29d",
  "phone": "Galaxy A35, set to the size of an unfolded Fold",
  "size": [
   870,
@@ -31,7 +31,7 @@
    "PiControls.kt": "811df21831",
    "PiIcon.kt": "90d669d551",
    "PiIcons.kt": "abf49c089d",
-   "PiMaterial.kt": "52d6baefbd",
+   "PiMaterial.kt": "c385befc03",
    "PiSheetChrome.kt": "1e71448bb6",
    "PiTextField.kt": "6309ae0f88",
    "PiType.kt": "356668005b"
@@ -64,7 +64,7 @@
    "PiThemeStudio.kt": "427cfa10ac",
    "PiTypographyProfile.kt": "28492f418d",
    "PiUiScale.kt": "181dd28e41",
-   "PiWindowClass.kt": "e2b04f0e3f"
+   "PiWindowClass.kt": "aa5ce721f2"
   }
  },
  "light": [

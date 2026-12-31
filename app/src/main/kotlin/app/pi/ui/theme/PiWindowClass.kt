@@ -83,9 +83,11 @@ object PiPanes {
 @ReadOnlyComposable
 fun piListPaneWidth(): Dp = if (piWidthClass() == PiWidthClass.Expanded) PiPanes.listExpanded else PiPanes.listMedium
 
+val PiPaneLine: androidx.compose.ui.graphics.Color @Composable @ReadOnlyComposable get() = PiTheme.palette.borderMuted.copy(alpha = 0.55f)
+
 /** The line between two panes. */
 @Composable
-fun PiPaneDivider() = Box(Modifier.width(PiSpacing.hairlineThin).fillMaxHeight().background(PiTheme.palette.borderMuted.copy(alpha = 0.55f)))
+fun PiPaneDivider() = Box(Modifier.width(PiSpacing.hairlineThin).fillMaxHeight().background(PiPaneLine))
 
 /**
  * The list/detail scaffold.

@@ -1,0 +1,3 @@
+- [x] 1.1 The list without dots
+- [x] 1.2 The ground of the tabs fades out below the status bar
+- [x] 1.3 Looked at folded and unfolded, goldens, build

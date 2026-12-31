@@ -46,6 +46,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import app.pi.ui.theme.PiPaneDivider
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.Color
+import app.pi.ui.theme.PiPaneLine
 import app.pi.i18n.tr
 import app.pi.ui.theme.PiTheme
 
@@ -78,19 +82,31 @@ internal fun PiTabBar(tabs: List<PiTab>, selected: Int, onSelect: (Int) -> Unit,
     }
 }
 
-/** The same tabs at the left of an unfolded phone. */
+/** How far below the phone's clock the side of the tabs has come out of the page. */
+private val RAIL_FADE = 40.dp
+
+/** The same tabs at the left of an unfolded phone. Their ground and its edge end below the status bar, so that nothing cuts through its text. */
 @Composable
 internal fun PiTabRail(tabs: List<PiTab>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.width(PiTabRailWidth).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer).testTag("pi-tab-rail")) {
+    val clock = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val ground = MaterialTheme.colorScheme.surfaceContainer
+    Box(modifier.width(PiTabRailWidth).fillMaxHeight().testTag("pi-tab-rail")) {
+        Column(Modifier.fillMaxSize().padding(top = clock)) {
+            PiEdgeScrim(isTop = false, color = ground, modifier = Modifier.fillMaxWidth().height(RAIL_FADE))
+            Box(Modifier.fillMaxWidth().weight(1f).background(ground))
+        }
+        Column(Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(top = clock)) {
+            PiEdgeScrim(isTop = false, color = PiPaneLine, modifier = Modifier.width(PiSpacing.hairlineThin).height(RAIL_FADE))
+            Box(Modifier.weight(1f)) { PiPaneDivider() }
+        }
         Column(
-            Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.navigationBars).only(WindowInsetsSides.Vertical))
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.navigationBars).only(WindowInsetsSides.Vertical))
                 // With large text on a low window there may be more than fits.
                 .verticalScroll(rememberScrollState()).padding(vertical = PiSpacing.inline).selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(PiSpacing.small),
         ) {
             tabs.forEachIndexed { index, tab -> TabOf(tab, index == selected, { onSelect(index) }, Modifier.fillMaxWidth().heightIn(min = RAIL_TAB), PiSpacing.small) }
         }
-        PiPaneDivider()
     }
 }
 
@@ -105,7 +121,7 @@ private fun TabOf(tab: PiTab, on: Boolean, onSelect: () -> Unit, modifier: Modif
             .semantics { if (tab.dot) stateDescription = news }.padding(top = top).testTag("tab:" + tab.tag),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PiSpacing.tiny),
     ) {
-        Box(Modifier.size(MARK_WIDTH, MARK_HEIGHT).clip(CircleShape).background(if (on) palette.accent.copy(alpha = if (PiTheme.isDark) 0.22f else 0.14f) else scheme.surfaceContainer), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(MARK_WIDTH, MARK_HEIGHT).clip(CircleShape).background(if (on) palette.accent.copy(alpha = if (PiTheme.isDark) 0.22f else 0.14f) else Color.Transparent), contentAlignment = Alignment.Center) {
             tab.figure?.invoke()
             tab.icon?.let { PiIcon(it, size = PiIconSize.Tile, tint = if (on) palette.accent else palette.muted) }
             if (tab.dot) Box(Modifier.align(Alignment.TopCenter).offset(x = 15.dp, y = 5.dp).size(8.dp).clip(CircleShape).background(palette.accent).testTag("tab-dot:" + tab.tag))

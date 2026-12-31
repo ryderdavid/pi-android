@@ -1,7 +1,7 @@
 {
  "title": "A coding chat, unfolded",
- "release": "after studio-154",
- "commit": "03d54a88aea1",
+ "release": "after studio-157",
+ "commit": "5e115346b29d",
  "phone": "Galaxy A35, set to the size of an unfolded Fold",
  "size": [
   870,
@@ -55,14 +55,15 @@
    "PiCommon.kt": "ed7b5cca04",
    "PiComposerParts.kt": "5a8c9c988e",
    "PiControls.kt": "811df21831",
+   "PiDotPaper.kt": "fad6646115",
    "PiIcon.kt": "90d669d551",
    "PiIcons.kt": "abf49c089d",
-   "PiMaterial.kt": "52d6baefbd",
+   "PiMaterial.kt": "c385befc03",
    "PiMenu.kt": "17197f45f8",
    "PiNewSessionOrb.kt": "d90a99906d",
    "PiProviderIcons.kt": "d223e2e3f4",
    "PiQuoteDraft.kt": "6e45a91925",
-   "PiTabBar.kt": "a490863912",
+   "PiTabBar.kt": "6ee4cca70e",
    "PiType.kt": "356668005b"
   },
   "app/src/main/kotlin/app/pi/ui/extension": {
@@ -83,7 +84,7 @@
   "app/src/main/kotlin/app/pi/ui/screens": {
    "ChatComposer.kt": "896f5dab94",
    "ChatDockCards.kt": "ca5b4d861b",
-   "ChatScreen.kt": "434a567def",
+   "ChatScreen.kt": "b1984e7634",
    "ChatSheetHost.kt": "9f2d9a6d20",
    "ChatTopBar.kt": "bdbf26c250",
    "SessionDrawerMotion.kt": "3926b95eab",
@@ -107,7 +108,7 @@
    "PiThemeStudio.kt": "427cfa10ac",
    "PiTypographyProfile.kt": "28492f418d",
    "PiUiScale.kt": "181dd28e41",
-   "PiWindowClass.kt": "e2b04f0e3f"
+   "PiWindowClass.kt": "aa5ce721f2"
   }
  },
  "light": [
@@ -118,10 +119,10 @@
    ["composer-input", 108, 501.5, 738, 46.5],
    ["composer-commands", 100, 556, 90, 32],
    ["pi-tab-rail", 0, 0, 80, 657],
-   ["tab:agents", 0, 89.5, 79.5, 58],
-   ["tab:artifacts", 0, 151.5, 79.5, 58],
-   ["tab:feed", 0, 213.5, 79.5, 58],
-   ["tab:coding", 0, 275.5, 79.5, 58]
+   ["tab:agents", 0, 89.5, 80, 58],
+   ["tab:artifacts", 0, 151.5, 80, 58],
+   ["tab:feed", 0, 213.5, 80, 58],
+   ["tab:coding", 0, 275.5, 80, 58]
   ]
  ],
  "dark": [
@@ -132,10 +133,10 @@
    ["composer-input", 108, 501.5, 738, 46.5],
    ["composer-commands", 100, 556, 90, 32],
    ["pi-tab-rail", 0, 0, 80, 657],
-   ["tab:agents", 0, 89.5, 79.5, 58],
-   ["tab:artifacts", 0, 151.5, 79.5, 58],
-   ["tab:feed", 0, 213.5, 79.5, 58],
-   ["tab:coding", 0, 275.5, 79.5, 58]
+   ["tab:agents", 0, 89.5, 80, 58],
+   ["tab:artifacts", 0, 151.5, 80, 58],
+   ["tab:feed", 0, 213.5, 80, 58],
+   ["tab:coding", 0, 275.5, 80, 58]
   ]
  ]
 }

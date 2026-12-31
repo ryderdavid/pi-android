@@ -1,7 +1,7 @@
 {
  "title": "An answer without the list, unfolded",
- "release": "studio-157",
- "commit": "5c2b26de1923",
+ "release": "after studio-157",
+ "commit": "5e115346b29d",
  "phone": "Galaxy A35, set to the size of an unfolded Fold",
  "size": [
   870,
@@ -44,7 +44,7 @@
   },
   "app/src/main/kotlin/app/pi/studio/research": {
    "ResearchBox.kt": "9adf5454e9",
-   "ResearchScreen.kt": "189020c843"
+   "ResearchScreen.kt": "1d005a78a4"
   },
   "app/src/main/kotlin/app/pi/ui/blocks": {
    "AssistantTextBlock.kt": "2b95f7a695",
@@ -69,7 +69,7 @@
    "PiNewSessionOrb.kt": "d90a99906d",
    "PiPaneHandle.kt": "6e568917d3",
    "PiProviderIcons.kt": "d223e2e3f4",
-   "PiTabBar.kt": "a490863912",
+   "PiTabBar.kt": "6ee4cca70e",
    "PiType.kt": "356668005b"
   },
   "app/src/main/kotlin/app/pi/ui/extension": {
@@ -120,7 +120,7 @@
    "PiThemeStudio.kt": "427cfa10ac",
    "PiTypographyProfile.kt": "28492f418d",
    "PiUiScale.kt": "181dd28e41",
-   "PiWindowClass.kt": "e2b04f0e3f"
+   "PiWindowClass.kt": "aa5ce721f2"
   }
  },
  "light": [
@@ -187,11 +187,11 @@
    ["slim-row-more", 70.5, 653, 32, 32],
    ["research-search-open", 18.5, 85.5, 48, 48],
    ["pi-tab-rail", 0, 0, 80, 657],
-   ["tab:agents", 0, 89.5, 79.5, 58],
-   ["tab:artifacts", 0, 151.5, 79.5, 58],
-   ["tab:research", 0, 213.5, 79.5, 58],
-   ["tab:feed", 0, 275.5, 79.5, 58],
-   ["tab:coding", 0, 337.5, 79.5, 58]
+   ["tab:agents", 0, 89.5, 80, 58],
+   ["tab:artifacts", 0, 151.5, 80, 58],
+   ["tab:research", 0, 213.5, 80, 58],
+   ["tab:feed", 0, 275.5, 80, 58],
+   ["tab:coding", 0, 337.5, 80, 58]
   ]
  ],
  "dark": [
@@ -248,11 +248,11 @@
    ["slim-row-more", 30.5, 622.5, 32, 32],
    ["research-search-open", 18.5, 85.5, 48, 48],
    ["pi-tab-rail", 0, 0, 80, 657],
-   ["tab:agents", 0, 89.5, 79.5, 58],
-   ["tab:artifacts", 0, 151.5, 79.5, 58],
-   ["tab:research", 0, 213.5, 79.5, 58],
-   ["tab:feed", 0, 275.5, 79.5, 58],
-   ["tab:coding", 0, 337.5, 79.5, 58]
+   ["tab:agents", 0, 89.5, 80, 58],
+   ["tab:artifacts", 0, 151.5, 80, 58],
+   ["tab:research", 0, 213.5, 80, 58],
+   ["tab:feed", 0, 275.5, 80, 58],
+   ["tab:coding", 0, 337.5, 80, 58]
   ]
  ]
 }

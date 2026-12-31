@@ -99,6 +99,18 @@ function install(apk, out) {
 	shell("rm", "-f", "/sdcard/goldens-ask.xml");
 	if (!readFileSync(told, "utf8").includes("Success")) throw new Error(`Could not install ${apk}: ${readFileSync(told, "utf8")}`);
 }
+/** Android lays a notice about 16 KB pages over a debug build until "Don't Show Again" is pressed, and asks again once the app's data is cleared. */
+function noNotice() {
+	const start = shell("cmd", "package", "resolve-activity", "--brief", "pi.mac").split("\n").pop();
+	shell("am", "start", "-n", start);
+	for (let i = 0; i < 6; i++) {
+		execFileSync("sleep", ["1"]);
+		shell("uiautomator", "dump", "/sdcard/goldens-notice.xml");
+		const at = /text="Don.{1,7}t Show Again"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(shell("cat", "/sdcard/goldens-notice.xml"));
+		if (at) { shell("input", "tap", String((+at[1] + +at[3]) / 2 | 0), String((+at[2] + +at[4]) / 2 | 0)); say("dismissed Android's notice about the debug build"); break; }
+	}
+	shell("rm", "-f", "/sdcard/goldens-notice.xml"); shell("am", "force-stop", "pi.mac");
+}
 /** Takes [what] and gives the folder of the pictures. A few at a time, so that one that hangs is noticed. */
 function take(what, build) {
 	if (build) {
@@ -114,6 +126,7 @@ function take(what, build) {
 		for (const apk of ["debug/app-debug.apk", "androidTest/debug/app-debug-androidTest.apk"]) {
 			install(join(repo, "app/build/outputs/apk", apk), out);
 		}
+		noNotice();
 		adb("shell", "am", "instrument", "-w", "-e", "class", "app.pi.goldens.GoldenNames", "pi.mac.test/androidx.test.runner.AndroidJUnitRunner");
 		const book = adb("shell", "run-as", "pi.mac", "cat", "files/goldens.txt").stdout.trim().split("\n"), wanted = book.filter((id) => what.some((w) => w === "all" || w === id || id.startsWith(`${w}/`)));
 		if (!wanted.length) throw new Error(`Nothing in the book is called ${what.join(" or ")}.`);
