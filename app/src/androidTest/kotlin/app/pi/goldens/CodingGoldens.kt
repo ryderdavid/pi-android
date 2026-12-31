@@ -73,10 +73,13 @@ private fun changes() = listOf(
 private fun changesPage(id: String, title: String, pages: Boolean, page: ChangePage, then: Stage.() -> Unit = {}) = Golden("coding/$id", title, pages, {
     fun ready(id: String) = ReadyWork(id, "reader", id, 0, BuildChat("c-$id", "/s/2026_c-$id.jsonl", "repo:reader"))
     onMain { AgentStore.resetForTest(context); assistant(); AppTabs.place = AppTab.Coding; newChat(); vm._state.value = vm._state.value.copy(workspace = READER_ON_MAC); PracticeMac.connect(context); StudioBuilds.showForTest(listOf(ready("r1"), ready("r2"))) }
-    PracticeMac.answers["/api/v1/changes"] = ChangeRules.json.encodeToString(ChangePage.serializer(), page); PracticeMac.answers["/api/v1/changes/one"] = DETAIL
+    PracticeMac.answers["/api/v1/changes"] = ChangeRules.json.encodeToString(ChangePage.serializer(), page.copy(board = true, counts = emptyMap(), items = page.items.map { row ->
+        row.copy(lane = when (row.stage) { "installed" -> "delivered"; "main" -> "pending"; else -> "work" }, tests = if (row.stage == "work") "unknown" else "passed",
+            installed = row.stage == "installed", checks = row.needs, required = listOf("phone"), verified = if (row.stage == "installed") listOf("phone") else emptyList(), left = listOf("check"))
+    })); PracticeMac.answers["/api/v1/changes/one"] = DETAIL
 }, { settle(1_200); then() }) { InCoding { SessionsScreen(belowPage(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()), vm, {}, {}, SessionsView.Changes) } }
 
-private val DETAIL get() = """{"id":"one","name":"offline-search","title":"Search works offline","project":"reader","stage":"installed","at":${now() - 36 * MINUTE},"version":"149","branch":"feat/offline-search","commit":"3f9c21ab77","needs":1,"done":9,"total":9,"open":1,
+private val DETAIL get() = """{"id":"one","name":"offline-search","title":"Search works offline","project":"reader","stage":"installed","lane":"delivered","tests":"passed","checks":1,"at":${now() - 36 * MINUTE},"version":"149","branch":"feat/offline-search","commit":"3f9c21ab77","needs":1,"done":9,"total":9,"open":1,
     "planned":${now() - 4 * DAY},"landed":${now() - 5 * HOUR},"built":true,"installed":true,"docs":["proposal.md","design.md","tasks.md"],"issues":[{"id":"rdr-12","title":"Find highlights without a connection","status":"closed"},{"id":"rdr-14","title":"The index survives an update","status":"open"}],
     "events":[],"requests":[{"text":"Switch the network off and look for a highlight","file":"/s/a.jsonl","key":"signoff:1"}],"chatCount":1,"chats":[]}"""
 

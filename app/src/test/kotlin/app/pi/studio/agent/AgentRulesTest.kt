@@ -264,14 +264,13 @@ class AgentRulesTest {
         assertEquals("n", AgentRules.merge(first, view(said.drop(2) + notice)).messages.last().id)
     }
 
-    @Test fun `the rows for Coding come with the list, and what is in sight is not named twice`() {
+    @Test fun `coding status annotates a row without overriding its question`() {
         val list = AgentJson.parseToJsonElement("""{"coding":[{"id":"cs-1","chat":"a","name":"Pause","status":"ok","waits":true,"project":"demo","later":1},{"id":"cs-2","chat":"b","status":"working","project":"other"},{"id":"cs-3","chat":"c","status":"done","project":"demo"},7]}""") as JsonObject
         val rows = StudioCoding.parse(list)
         assertEquals(listOf("cs-1", "cs-2", "cs-3"), rows.map { it.id }); assertEquals(emptyList<CodingRow>(), StudioCoding.parse(JsonObject(emptyMap())))
-        assertEquals(setOf("a", "b"), StudioCoding.inSight(rows, false, false)); assertEquals(setOf("a", "b", "c"), StudioCoding.inSight(rows, false, true))
-        // Nothing waits: folded, the card names nobody.
-        assertEquals(emptySet<String>(), StudioCoding.inSight(rows.drop(1), false, true)); assertEquals(setOf("b"), StudioCoding.inSight(rows.drop(1), true, false))
-        assertEquals(listOf("cs-1", "cs-3"), StudioCoding.of(rows, "/code/demo").map { it.id }); assertEquals(3, StudioCoding.of(rows, null).size); assertEquals(0, StudioCoding.of(rows, "scratch").size)
+        assertEquals(app.pi.studio.attention.AttentionKind.Answer, StudioCoding.inline(null, rows.first()))
+        assertEquals(app.pi.studio.attention.AttentionKind.Question, StudioCoding.inline(app.pi.studio.attention.AttentionKind.Question, rows.first()))
+        assertEquals(null, StudioCoding.inline(null, rows.last()))
     }
 
     @Test fun `only an address of a session and a known kind is a place`() {

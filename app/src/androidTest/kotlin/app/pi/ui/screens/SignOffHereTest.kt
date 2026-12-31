@@ -87,15 +87,13 @@ class SignOffHereTest {
         rule.onNodeWithTag("signoff-open").assertDoesNotExist()
         rule.runOnIdle { row = early.copy(stage = "built", required = listOf("phone"), built = true) }
         rule.onNodeWithTag("signoff-open").assertDoesNotExist()
-        rule.runOnIdle { row = early.copy(stage = "installed", installed = true, verified = listOf("direct"),
+        rule.runOnIdle { row = early.copy(stage = "installed", lane = "delivered", tests = "passed", installed = true, verified = listOf("direct"),
             events = listOf(app.pi.studio.changes.Event("abc123", "direct", 1000)), left = listOf("check")) }
         rule.onNodeWithText("Built").assertDoesNotExist()
         rule.onNodeWithTag("signoff-open").assertIsDisplayed()
         shot("direct")
         rule.runOnIdle { row = row.copy(stage = "work", fixing = true) }
-        val stop = rule.onNodeWithText("Installed").getUnclippedBoundsInRoot()
-        assertTrue(rule.onNodeWithText("Choose a colour").getUnclippedBoundsInRoot().bottom <= stop.top)
-        assertTrue(rule.onNodeWithTag("signoff-open").getUnclippedBoundsInRoot().top >= stop.bottom)
+        rule.onNodeWithTag("signoff-open").assertDoesNotExist()
         rule.runOnIdle { row = early }
         rule.onNodeWithTag("signoff-open").assertDoesNotExist()
     }
@@ -119,7 +117,7 @@ class SignOffHereTest {
         rule.runOnIdle {
             val (marks, summary) = sent.single()
             assertEquals("1 works, 1 problem, 1 later", summary)
-            assertEquals("""{"file":"/s/x_c1.jsonl","surface":"$surface","works":["a"],"problems":[{"id":"b","note":"It stays grey"}],"summary":"1 works, 1 problem, 1 later"}""", list.answer(marks, summary).toString())
+            assertEquals("""{"board":true,"file":"/s/x_c1.jsonl","surface":"$surface","works":["a"],"problems":[{"id":"b","note":"It stays grey"}],"summary":"1 works, 1 problem, 1 later"}""", list.answer(marks, summary).toString())
             sending = true
         }
         rule.onNodeWithTag("signoff-send").assertIsNotEnabled()

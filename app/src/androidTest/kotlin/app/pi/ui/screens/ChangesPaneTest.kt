@@ -1,114 +1,244 @@
 package app.pi.ui.screens
 
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.foundation.layout.padding
-import app.pi.ui.components.PiFloatingPage
 import android.content.res.Configuration
-import android.graphics.Bitmap
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
-import app.pi.i18n.AppLanguage
-import app.pi.i18n.PiLocale
+import app.pi.goldens.*
+import app.pi.protocol.AssistantText
+import app.pi.protocol.UserMessage
+import app.pi.studio.OwnersTheme
+import app.pi.studio.agent.AgentStore
+import app.pi.studio.agent.CodingRow
+import app.pi.studio.agent.StudioCoding
+import app.pi.studio.agent.belowPage
+import app.pi.studio.attention.AttentionKind
+import app.pi.studio.attention.ChatAttention
+import app.pi.studio.attention.StudioAttention
+import app.pi.studio.builds.BuildChat
+import app.pi.studio.builds.ReadyWork
+import app.pi.studio.builds.StudioBuilds
 import app.pi.studio.changes.*
-import app.pi.ui.theme.PiTheme
-import app.pi.ui.theme.PiThemeStudio
-import app.pi.ui.theme.PiTypographyProfile
-import app.pi.ui.theme.PiPalette
-import app.pi.ui.theme.PiTwoPane
-import java.io.File
+import app.pi.studio.keepBoardPicture
+import app.pi.ui.PiSessionViewModel
+import app.pi.ui.a2ui.SignOffDrafts
+import app.pi.ui.a2ui.SignOffMarks
+import app.pi.ui.navigation.*
+import app.pi.ui.theme.*
+import kotlinx.serialization.json.*
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 
+/** The app's actual Sessions screen and HTTP client. Only the remote records are examples. */
 class ChangesPaneTest {
-    @get:Rule val rule = createComposeRule()
-    private val state = ChangesState("lab")
-    private val items = listOf(
-        Change("one", "inline-files", "Files for the assistant", "pi-android", "installed", needs = 1, request = "Try sharing two files", version = "124", landed = 1796100000000, planned = 1796000000000, events = listOf(Event("124", "phone", 1796200000000)), built = true, installed = true, required = listOf("phone"), verified = listOf("phone"), left = listOf("check", "archive")),
-        Change("two", "copy", "Following another copy", "voicebar", "main"),
-        Change("three", "quotes", "Quotes in the box", "pi-android", "work", done = 3, total = 5),
-        Change("four", "old", "Old plan", "other", "planned", folded = "quiet"),
-    )
-    private fun show(wide: Boolean, dark: Boolean, scale: Float) {
-        state.page = ChangePage(needs = 1, items = items, total = items.size)
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val context = inst.targetContext
+    private val scale = PiUiScale.scalePercent
+    private val wide get() = context.resources.configuration.screenWidthDp >= 760
+    private val small get() = context.resources.configuration.screenWidthDp < 380
+    private val ids = listOf("daemon", "web", "search")
+    private lateinit var vm: PiSessionViewModel
+    private var dark by mutableStateOf(false)
+    private val data by lazy {
+        val text = inst.context.assets.open("kanban-11.json").bufferedReader().use { it.readText() }
+        Json.parseToJsonElement(text).jsonArray.map { it.jsonObject }
+    }
+    private val rows by lazy { data.map { ChangeRules.json.decodeFromJsonElement<Change>(it) } }
+    private fun serve(items: List<Change>) {
+        val page = ChangePage(board = true, items = items, total = items.size, projects = rows.map { it.project }.distinct(),
+            counts = items.groupingBy { it.lane }.eachCount(), needs = items.count { it.needsReview })
+        PracticeMac.answers["/api/v1/changes"] = ChangeRules.json.encodeToString(ChangePage.serializer(), page)
+    }
+    private fun node(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true)
+    private fun await(tag: String) {
+        rule.waitUntil(6_000) { rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitForIdle()
+    }
+    private fun press(tag: String) {
+        await(tag); node(tag).performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle()
+    }
+    // A short label must stay in the middle when its tap target is wider than its text.
+    private fun assertAllCentered() {
+        val chip = node("filter-open").getUnclippedBoundsInRoot()
+        val label = rule.onNode(hasText("All") and hasAnyAncestor(hasTestTag("filter-open")),
+            useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue((chip.right - chip.left).value >= 48f)
+        assertEquals("All label center", (chip.left.value + chip.right.value) / 2,
+            (label.left.value + label.right.value) / 2, 0.5f)
+    }
+    private fun keep(name: String) {
+        val keys = listOf("fold-0", "compare-0", "quote-0", "daemon-0", "export-0", "sync-1", "mic-0", "rename-0", "web-0", "fold-1", "draft-0", "recent-0", "backup-0", "search-0", "clean-0", "paths-0", "voice-0", "retry-0", "sync-0")
+        keepBoardPicture(rule, rule.activity.window.decorView, "kanban-$name", mapOf(
+            "slim-row" to keys.map { "row-$it" }, "slim-row-more" to keys.map { "more-$it" },
+            "sessions-list" to listOf("session-list"), "sessions-entry" to listOf("start-bar"),
+            "sessions-entry-project" to listOf("start-place"), "sessions-entry-send" to listOf("new-send"),
+            "sessions-entry-field" to listOf("begin"), "signoff:c0" to listOf(if (small) "check-search-0" else "check-daemon-0"),
+            "signoff:c1" to listOf(if (small) "check-search-1" else "check-daemon-1"),
+            "signoff:c2" to listOf("check-search-2"),
+            "signoff-note:c1" to listOf("note-search-1"),
+            "sessions-part:working" to listOf("working-heading"), "sessions-part:recent" to listOf("recent-heading"),
+            "project-filters" to listOf("filters"), "changes-search" to listOf("search"), "sessions-search-open" to listOf("search"),
+            "signoff-send" to listOf(if (small) "submit-search" else "submit-daemon"),
+        ))
+    }
+    private fun setup(sessions: Boolean = false) {
+        dark = small
+        val all = listOf("fold" to 0, "compare" to 2, "quote" to 3, "daemon" to 5, "export" to 8, "sync" to 12,
+            "mic" to 17, "rename" to 23, "web" to 38, "fold" to 52, "draft" to 74, "recent" to 135,
+            "backup" to 183, "search" to 240, "clean" to 370, "paths" to 450, "voice" to 960, "retry" to 1500,
+            "sync" to 3600, "audit" to 11520, "map" to 18800)
+        val chats = all.map { (id, age) ->
+            val i = rows.indexOfFirst { it.id == id }
+            val index = if (age == 12 || age == 52) 1 else 0
+            val name = data[i].getValue("chats").jsonArray[index].jsonObject.getValue("name").jsonPrimitive.content
+            session("$id-$index", rows[i].project, name, age.toLong()).copy(isCurrent = wide && id == "quote")
+        }
+        rows.forEachIndexed { i, c -> PracticeMac.answers["/api/v1/changes/${c.id}"] = data[i].toString() }
+        val workspaces = rows.map { it.project }.distinct().joinToString { """{"id":"repo:$it","name":"$it","path":"/Users/you/Code/$it"}""" }
+        PracticeMac.answers["/api/v1/workspaces"] = """{"workspaces":[$workspaces]}"""
+        serve(rows)
+        rule.runOnUiThread {
+            PiUiScale.setScalePercent(context, PiUiScale.NATIVE_PERCENT)
+            applyPiSystemBars(rule.activity.window, dark)
+            AgentStore.resetForTest(context); assistant(); AppTabs.place = AppTab.Coding
+            app.pi.studio.research.ResearchStore.showForTest(emptyList(), null, emptyMap())
+            SessionGroupCollapse.project = null; SessionGroupCollapse.olderShown = false
+            ArchivedSessionsStore.setDrawerViewMode(context, DrawerViewMode.Recent)
+            vm = PiSessionViewModel(rule.activity.application)
+            PracticeMac.connect(context)
+            val now = System.currentTimeMillis()
+            vm.put(listOf(
+                UserMessage("u", now - 10000, "Can I quote just one line from a long answer?"),
+                AssistantText("a", now - 9000, "Select the line you want to reply to, then choose Quote. The selected words go into the message box.", false),
+                UserMessage("v", now - 8000, "What happens if I already started a reply?"),
+                AssistantText("b", now - 7000, "**Your draft stays in place.** The quote goes above it, separated by a blank line. You can edit both before sending.", false),
+                UserMessage("w", now - 6000, "And it doesn’t send anything when I tap Quote?"),
+                AssistantText("c", now - 5000, "Right. It only fills in the message box. You still choose when to send.", false),
+            )) { it.copy(workspace = READER_ON_MAC, meta = it.meta.copy(sessionName = "Reply to a selection")) }
+            vm._sessionList.value = vm._sessionList.value.copy(rows = chats, total = chats.size, loading = false)
+            poke(StudioCoding, "rows", chats.take(2).map { CodingRow(id = it.id, status = "working", chat = it.file.path) })
+            poke(StudioAttention, "shown", chats.filter { it.id.substringBefore('-') in ids + "rename" }.map {
+                ChatAttention(it.file.path, AttentionKind.Answer, it.lastActivityAt, it.name, "", "repo:${it.cwdShort.substringAfterLast('/')}", it.file.path,
+                    left = if (it.id.startsWith("rename")) null else 2)
+            })
+            StudioBuilds.showForTest(listOf(ReadyWork("kanban-ready", "pi-android", "model", 0, BuildChat("model", "/s/model.jsonl", "repo:pi-android"))))
+            StudioBuilds.tick("kanban-ready")
+            ids.forEach { SignOffDrafts.write(context, "test-kanban-$it", SignOffMarks()) }
+        }
         rule.setContent {
-            val config = Configuration(LocalConfiguration.current).apply { screenWidthDp = if (wide) 840 else 390 }
-            val density = LocalDensity.current.density * LocalConfiguration.current.screenWidthDp / config.screenWidthDp
-            CompositionLocalProvider(LocalConfiguration provides config, LocalDensity provides Density(density, scale)) {
-                val palette = if (dark) PiPalette.Dark else PiThemeStudio.synthesize(
-                    PiThemeStudio.allLightCanvases.first { it.id == "solarized-light" }, 230.0,
-                )
-                PiTheme(dark, palette, PiTypographyProfile.Default.copy(proseFont = "system", codeFont = "geist_mono")) {
-                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("screen")) {
-                        PiFloatingPage(top = { if (state.selected == null) ChangesFilters(state) }) { space ->
-                            PiTwoPane(state.selected != null, list = { ChangeLine(state, space, it, {}, { _, _ -> }) }, detail = { mod ->
-                                Box(mod.padding(space).testTag("detail")) { if (state.selected != null) ChangePath(items.first()) {} }
-                            })
+            OwnersTheme(dark) {
+                AppTabFrame(AppTab.Coding, {}) {
+                    val config = LocalConfiguration.current
+                    val beside = config.screenWidthDp >= 760
+                    val width = piListPaneWidth()
+                    var board by remember { mutableStateOf(!sessions) }
+                    val padding = belowPage(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+                    val split = beside && !board
+                    Row(Modifier.fillMaxSize()) {
+                        CompositionLocalProvider(LocalChatListPlace provides if (beside) ChatListPlace.Beside else ChatListPlace.Page) {
+                            Box(if (split) Modifier.width(width).fillMaxHeight() else Modifier.fillMaxSize()) {
+                                CompositionLocalProvider(LocalConfiguration provides if (!split) config else Configuration(config).apply { screenWidthDp = width.value.toInt() }) {
+                                    SessionsScreen(padding, vm, {}, {}, if (sessions) SessionsView.List else SessionsView.Changes) { board = it }
+                                }
+                            }
+                            if (split) { PiPaneDivider(); ChatScreen(padding, vm, {}, {}, {}) }
                         }
                     }
                 }
             }
         }
     }
-    private fun shot(label: String) {
-        val image = rule.onNodeWithTag("screen").captureToImage().asAndroidBitmap()
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        File(context.filesDir, "changes-$label.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
-    /** openspec floating-pages: many changes, part of the way down. For looking at. */
-    @Test fun changesPassBehindTheirFilters() {
-        val many = items + (1..24).map { n -> items.first().copy(id = "more$n", title = "One more change, number $n, with a title of its own") }
-        show(false, true, 1f); rule.runOnIdle { state.page = ChangePage(needs = 1, items = many, total = many.size); state.expanded = setOf("work", "planned", "main", "installed") }
-        rule.waitForIdle(); rule.runOnIdle { kotlinx.coroutines.runBlocking { state.scroll.scrollToItem(0, 420) } }
-        shot("scrolled")
-        rule.onNodeWithTag("changes-open").assertIsDisplayed()
+    @After fun release() = inst.runOnMainSync {
+        PiUiScale.setScalePercent(context, scale)
+        poke(StudioAttention, "shown", emptyList<ChatAttention>())
+        StudioCoding.connect(null); StudioBuilds.showForTest(emptyList())
+        app.pi.studio.research.ResearchStore.showForTest(emptyList(), null, emptyMap(), offered = false)
+        PracticeMac.leave(context); AgentStore.resetForTest(null); AppTabs.place = AppTab.Agents
     }
 
-    @Test fun phoneFilterAndBack() {
-        show(false, false, 1f)
-        // The chip is as low as every other; what can be tapped is not.
-        val touch = rule.onNodeWithTag("changes-needs").assertHasClickAction().fetchSemanticsNode().touchBoundsInRoot
-        org.junit.Assert.assertTrue("$touch", touch.height >= with(rule.density) { 47.dp.toPx() })
-        rule.onNodeWithTag("change-four").assertDoesNotExist()
-        shot("open")
-        rule.onNodeWithTag("change-one").performClick()
-        rule.onNodeWithTag("detail").assertIsDisplayed()
-        rule.onNodeWithTag("changes-list").assertDoesNotExist()
-        rule.runOnIdle { assertTrue(state.back()) }
-        rule.onNodeWithTag("changes-needs").performClick()
-        rule.runOnIdle { assertEquals("needs", state.filter.scope); state.page = ChangePage() }
-        rule.onNodeWithTag("changes-open").performClick()
-        rule.runOnIdle { assertEquals(Filter(), state.filter) }
+    @Test fun recent() {
+        setup(sessions = true)
+        await("sessions-part:working"); await("sessions-part:recent")
+        node("coding-card").assertDoesNotExist(); node("attention-section").assertDoesNotExist()
+        rule.onNodeWithText("Keep answers short").assertIsDisplayed()
+        rule.onNode(hasText("Reply to a selection") and hasAnyAncestor(hasTestTag("sessions-list")), useUnmergedTree = true).assertIsDisplayed()
+        rule.onAllNodesWithText("Resume jobs after reconnecting").assertCountEquals(1)
+        keep(when { wide -> "recent-fold"; small -> "recent-small"; else -> "recent" })
     }
-    @Test fun bothPanesDark() {
-        show(true, true, 1f)
-        rule.onNodeWithTag("change-one").performClick()
-        rule.onNodeWithTag("detail").assertIsDisplayed()
-        rule.onNodeWithTag("change-one").assertIsDisplayed()
-        shot("wide")
+
+    @Test fun board() {
+        setup(); await("card-export")
+        assertAllCentered()
+        node("signoff-export").assertDoesNotExist()
+        if (wide) {
+            await("fold-closed"); keep("fold")
+            val before = node("card-export").fetchSemanticsNode().size.width
+            press("fold-pending")
+            assertTrue(node("card-export").fetchSemanticsNode().size.width > before)
+            press("signoff-daemon"); await("signoff:c0")
+            rule.onNodeWithContentDescription("The job is still running: works").performClick()
+            rule.runOnUiThread { dark = true; applyPiSystemBars(rule.activity.window, true) }
+            keep("focus")
+            press("fold-delivered"); node("fold-work").assertDoesNotExist()
+            press("fold-delivered"); await("signoff:c0")
+            assertEquals(setOf("c0"), SignOffDrafts.read(context, "test-kanban-daemon").works)
+            press("fold-pending"); press("fold-closed"); await("card-clean")
+            return
+        }
+        keep("progress")
+        press("next-work"); await("card-sync"); keep("pending")
+        node("signoff-sync").assertDoesNotExist()
+        press("pending-sync"); await("change-detail"); keep("proof"); press("close-sheet")
+        node("list-pending").performTouchInput { swipeLeft() }
+        await("card-daemon")
+        assertEquals(14f, node("lane-delivered").getUnclippedBoundsInRoot().left.value, 1f)
+        keep("cover")
+        press("sessions-daemon"); await("linked-/s/daemon-0.jsonl")
+        rule.runOnUiThread { dark = true; applyPiSystemBars(rule.activity.window, true) }; keep("sessions"); press("close-sheet")
+        rule.runOnUiThread { dark = false; applyPiSystemBars(rule.activity.window, false) }
+        press("beads-daemon"); await("change-detail"); rule.onNodeWithText("Restore the job").assertExists(); press("close-sheet")
+        press("spec-daemon"); await("change-detail"); rule.onNodeWithText("proposal.md").assertExists(); press("close-sheet")
+        press("change-daemon"); await("change-detail"); press("close-sheet")
+        serve(rows.filter { it.lane == "closed" }); press("filter-closed"); await("card-clean")
+        press("proof-clean"); await("change-detail"); keep("script"); press("close-sheet")
     }
-    @Test fun chineseLargeType() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val original = PiLocale.language
-        try {
-            rule.runOnIdle { PiLocale.setLanguage(context, AppLanguage.ZhCn) }
-            show(false, true, 1.4f)
-            rule.onNodeWithText("需要你", substring = true).assertIsDisplayed()
-            rule.onNodeWithTag("change-one").assertHeightIsAtLeast(48.dp)
-            shot("large")
-        } finally { rule.runOnIdle { PiLocale.setLanguage(context, original) } }
+
+    @Test fun review() {
+        setup(); await("card-export")
+        val deployed = rows.filter { it.lane == "delivered" }.sortedByDescending { small && it.id == "search" }
+        assertAllCentered()
+        serve(deployed); press("filter-needs")
+        assertAllCentered()
+        val id = if (small) "search" else "daemon"
+        press("signoff-$id"); await("signoff:c0")
+        node("signoff-send").assertIsNotEnabled()
+        val label = deployed.first().requests.first().text
+        rule.onNodeWithContentDescription("$label: works").performClick()
+        if (small) {
+            rule.onNodeWithContentDescription("Open the right page: problem").performClick()
+            rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("signoff-note:c1"))).performTextInput("It opens one page too early.")
+            rule.runOnUiThread { androidx.core.view.WindowCompat.getInsetsController(rule.activity.window, rule.activity.window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime()) }
+        }
+        val marks = SignOffDrafts.read(context, "test-kanban-$id")
+        assertEquals(setOf("c0"), marks.works)
+        if (small) assertEquals("It opens one page too early.", marks.notes["c1"])
+        val lastCheck = node(if (small) "signoff:c2" else "signoff:c1").getUnclippedBoundsInRoot()
+        val send = node("signoff-send").getUnclippedBoundsInRoot()
+        assertTrue("48 dp touch target and 5 dp above and below", (lastCheck.bottom - lastCheck.top).value >= 58f)
+        assertEquals("Row to submit gap", 9f, (send.top - lastCheck.bottom).value, 0.6f)
+        keep(if (small) "narrow" else "approve")
+        press("signoff-$id"); press("signoff-$id"); await("signoff:c0")
+        node("signoff-send").assertIsEnabled()
+        serve(emptyList()); press("filter-open"); await("empty"); press("filter-needs"); await("empty"); keep("empty")
+        press("reset"); node("filter-open").assertExists()
     }
 }

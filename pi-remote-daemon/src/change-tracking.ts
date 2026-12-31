@@ -11,28 +11,45 @@ import {idOf} from './build-work.ts'
 import type {BuildWatch} from './build-watch.ts'
 
 export type Request={key:string,file:string,text:string,check?:string,advice?:string,surface?:string,release?:string}
-type Entry=Change&{chats:SpecChat[],requests:Request[],/** Answered, and its chat has not dealt with it yet. */ sent:Request[],checks:string[],ready?:string,build?:string,order?:number,queue?:string}
+type Entry=Change&{checkedBranch?:string,chats:SpecChat[],requests:Request[],/** Answered, and its chat has not dealt with it yet. */ sent:Request[],checks:string[],ready?:string,build?:string,order?:number,queue?:string}
 const row=(change:Change):Entry=>({...change,chats:[],requests:[],sent:[],checks:[]})
 const stages=['closed','installed','built','main','work','planned']
 export function status(c:Change,checks:string[],current:Receipt[]){
   const ok=c.events.filter(e=>!e.failed), events=ok.filter(e=>e.target!=='none')
-  const required=[...new Set([...c.targets,...(ok.findLast(e=>e.requires)?.requires??[])])]
+  const named=c.events.filter(e=>e.target.startsWith('destination:'))
+  const required=[...new Set([...c.targets,...(c.events.findLast(e=>e.requires)?.requires??[]),...named.map(e=>e.target)])]
   if(!required.length&&events.some(e=>e.target==='direct'))required.push('direct')
+  const approvals=new Set<string>()
   const verified=required.filter(t=>{
-    const latest=current.findLast(e=>e.target===t&&!e.failed&&basename(e.project)===c.project&&
+    const destination=t.startsWith('destination:')
+    const latest=current.findLast(e=>e.target===t&&(destination||!e.failed)&&basename(e.project)===c.project&&
       (t!=='direct'||(e.activePackages?events.some(o=>o.activePackages):!e.changes||e.changes.includes(c.name))))
-    return latest!==undefined&&events.some(e=>e.id===latest.id&&e.target===t)
+    if(!latest||latest.failed||(destination&&latest.observation!=='verified'))return false
+    const match=events.find(e=>e.id===latest.id&&e.target===t&&e.commit===latest.commit)
+    if(!match)return false
+    if(match.noCheck)approvals.add(t)
+    return true
   })
   const built=events.some(e=>e.target==='build')
   const installed=required.length>0&&verified.length===required.length&&(!required.includes('phone')||built)
   const skip=required.length===0&&ok.some(e=>e.target==='none')
   const open=c.issues.filter(i=>i.status!=='closed').length
-  const checked=checks.length?checks.every(s=>s==='signed-off'):skip||ok.some(e=>e.noCheck)
+  const checked=checks.length?checks.every(s=>s==='signed-off'):skip||(installed&&approvals.size===required.length)
   const left=[...(c.boardUnknown||c.partial?['unknown']:[]),...(c.left?['tasks']:[]),...(open?['issues']:[]),
     ...(!installed&&!skip?['delivery']:[]),...(!checked?['check']:[]),...(!c.archive?['archive']:!c.archived?['push']:[])]
   const fixing=checks.includes('problem'),work=!!(c.files||c.ahead||fixing||c.left&&(c.plan.completedTasks||c.commit||c.issues.some(i=>i.status==='in_progress')))
   const stage=!left.length&&!work?'closed':work?'work':installed?'installed':built?'built':c.commit?'main':c.plan.completedTasks||c.issues.some(i=>i.status==='in_progress')?'work':'planned'
-  return {stage,left,open,required,verified,installed,built,skip,fixing}
+  return {stage,left,open,required,verified,installed,built,skip,fixing,noCheck:!checks.length&&checked}
+}
+
+/** The board is a projection. A queued build, a timestamp, or a checklist is not proof. */
+export function boardStage(c:Change&{checkedBranch?:string,ready?:string,build?:string},s:ReturnType<typeof status>,stage:string){
+  const receipt=c.events.findLast(e=>e.target==='tests'&&(e.commit===c.commit||c.integration?.includes(e.commit)))
+  const tests=receipt?(receipt.failed?'failed':'passed'):c.checkedBranch?'passed':'unknown'
+  const lane=!c.commit||tests!=='passed'||s.fixing||c.ahead||c.files||c.left||c.partial?'work':
+    stage==='closed'&&!c.ready&&!c.build?'closed':
+    s.installed&&!c.ready&&!c.build?'delivered':'pending'
+  return {lane,tests}
 }
 
 /** SDK source paths identify the immutable copy actually in use. Neither the
@@ -81,6 +98,9 @@ function connect(host:Host,repos:Repo[],entries:Entry[],data:Sources,sent:Map<st
   const {chats,attention,byFile,links,line}=data
   for(const repo of repos){
     const rows=entries.filter(c=>c.project===repo.name),plans=rows.map(c=>c.plan)
+    const checked=new Map<string,string>()
+    for(const {chat,landed} of chats)if(landed&&repo.folders.has(chat.cwd))for(const [sha,branch] of landed)checked.set(sha,branch)
+    for(const c of rows)if(c.commit)c.checkedBranch=checked.get(c.commit)??c.integration?.map(sha=>checked.get(sha)).find(Boolean)
     const byName=(name:string,at?:number)=>{
       const candidates=rows.filter(c=>c.name===name)
       if(candidates.length<2)return candidates[0]
@@ -153,7 +173,7 @@ function connect(host:Host,repos:Repo[],entries:Entry[],data:Sources,sent:Map<st
     }
   }
 }
-const filters=z.object({scope:z.enum(['open','needs','closed']).default('open'),project:z.string().max(255).optional(),q:z.string().max(200).default(''),offset:z.coerce.number().int().min(0).default(0)})
+const filters=z.object({board:z.literal('1').optional(),scope:z.enum(['open','needs','closed']).default('open'),project:z.string().max(255).optional(),q:z.string().max(200).default(''),offset:z.coerce.number().int().min(0).default(0)})
 async function pool<T>(items:T[],limit:number,run:(item:T)=>Promise<void>){
   let next=0
   await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{
@@ -162,7 +182,7 @@ async function pool<T>(items:T[],limit:number,run:(item:T)=>Promise<void>){
 }
 
 const mark=z.string().min(1).max(80)
-const answer=z.object({file:z.string().min(1).max(4096),/** None: the list was plain text. */ surface:z.string().min(1).max(256).optional(),works:z.array(mark).max(40),
+const answer=z.object({board:z.boolean().optional(),file:z.string().min(1).max(4096),/** None: the list was plain text. */ surface:z.string().min(1).max(256).optional(),works:z.array(mark).max(40),
   problems:z.array(z.object({id:mark,note:z.string().max(500)}).strict()).max(40),summary:z.string().min(1).max(160)}).strict().refine(a=>a.works.length+a.problems.length>0)
 type Answer=z.infer<typeof answer>
 
@@ -318,23 +338,44 @@ export class ChangeIndex {
     if(!this.sourcesFailed&&!c.partial&&!c.ready&&!c.build&&!c.files&&!c.ahead&&!c.left&&status(c,c.checks,current).installed)return c
     return {...c,requests:c.requests.filter(r=>r.check===undefined)}
   }
+  private canRequest(c:Entry){
+    return !!this.host.answer&&!c.checks.length&&!c.sent.length&&!c.partial&&!c.boardUnknown&&
+      c.chats.some(h=>h.workspaceId!=='unavailable')
+  }
   private summary(c:Entry){
-    const s=status(c,c.checks,this.receipts), latest=c.events.at(-1)
+    const s=status(c,c.checks,this.receipts), latest=c.events.findLast(e=>e.target!=='tests')
     // A place in line is not evidence of signing. Keep the row at its proven stop.
     const stage=(c.ready||c.build)&&!s.fixing&&!c.ahead&&!c.files&&!c.left?'main':s.stage==='closed'&&c.requests.length?(s.installed?'installed':s.built?'built':c.commit?'main':'work'):s.stage
     const at=Math.trunc(stage==='closed'?c.archived!:Math.max(c.at,c.archived??0,c.chats.reduce((v,h)=>Math.max(v,h.workedAt),0)))
     const folded=!c.requests.length&&!s.fixing&&!s.installed&&!c.ready&&!c.build&&stage!=='closed'&&!c.ahead&&!c.files?
       c.archive||c.plan.totalTasks===c.plan.completedTasks&&c.plan.totalTasks>0&&!c.issues.some(i=>i.status==='in_progress')?'review':at<Date.now()-14*86400000?'quiet':undefined:undefined
-    return {...s,id:c.id,name:c.name,project:c.project,title:c.title,stage,at,folded,queue:c.queue,order:c.order,build:c.build,ready:c.ready,
-      ahead:c.ahead,files:c.files,branch:c.branch,done:c.plan.completedTasks,total:c.plan.totalTasks,request:c.requests[0]?.text,needs:c.requests.length,
+    const {lane,tests}=boardStage(c,s,stage)
+    const pending=lane==='pending'?c.events.findLast(e=>e.target.startsWith('destination:')&&!s.verified.includes(e.target)):undefined
+    return {...s,lane,tests,reason:pending?.reason,follow:pending?.follow,chatCount:c.chats.length,issueCount:c.issues.length,docCount:c.docs.length,
+      checks:c.requests.filter(r=>r.check).length,sending:c.sent.length>0,canRequest:lane==='delivered'&&s.left.includes('check')&&this.canRequest(c),
+      id:c.id,name:c.name,project:c.project,title:c.title,stage,at,folded,queue:c.queue,order:c.order,build:c.build,ready:c.ready,
+      ahead:c.ahead,files:c.files,branch:c.branch??c.checkedBranch,done:c.plan.completedTasks,total:c.plan.totalTasks,request:c.requests[0]?.text,needs:c.requests.length,
       version:c.events.findLast(e=>e.target==='build'&&!e.failed)?.label,failed:latest?.failed,blocked:c.issues.some(i=>i.status==='blocked')}
   }
   list(query:unknown){
-    const {scope,project,q,offset}=filters.parse(query)
+    const {scope,project,q,offset,board}=filters.parse(query)
     const visible=this.entries.map(c=>this.actionable(c))
-    const all=visible.filter(c=>(!project||c.project===project)&&[c.name,c.title,c.project,...c.issues.map(i=>i.id),...c.events.map(e=>e.label)].some(s=>s.toLowerCase().includes(q.toLowerCase())))
-    const summaries=all.map(c=>this.summary(c))
+    const all=visible.filter(c=>(!project||c.project===project)&&[c.name,c.title,c.project,c.branch??c.checkedBranch??'',...c.issues.flatMap(i=>[i.id,i.title]),...c.chats.map(h=>h.name??''),...c.events.flatMap(e=>[e.label,e.target])].some(s=>s.toLowerCase().includes(q.toLowerCase())))
+    const byId=new Map<string,ReturnType<typeof this.summary>>()
+    const summaries=all.map(c=>{const s=this.summary(c);byId.set(c.id,s);return s})
     const today=new Date().setHours(0,0,0,0)
+    if(board){
+      const needs=summaries.filter(s=>s.lane==='delivered'&&s.left.includes('check')&&!s.left.includes('unknown')&&(s.checks>0||s.canRequest))
+      const matches=scope==='needs'?needs:scope==='closed'?summaries.filter(s=>s.lane==='closed'):summaries
+      const counts:Record<string,number>={}
+      // Interleave for pagination: a long deployed or closed list cannot hide another column.
+      matches.sort((a,b)=>Number(!!b.checks)-Number(!!a.checks)||Number(!!b.ready)-Number(!!a.ready)||b.at-a.at||a.id.localeCompare(b.id))
+      const ordered=matches.map(s=>{const n=counts[s.lane]??0;counts[s.lane]=n+1;return {s,n}}).sort((a,b)=>a.n-b.n)
+      return {revision:this.updated,board:true,closedToday:0,errors:this.sourcesFailed?this.repos.map(r=>r.name):this.errors,
+        projects:unique(this.entries.map(c=>c.project)).sort(),counts,needs:needs.length,total:matches.length,
+        requests:unique(visible.flatMap(c=>(byId.get(c.id)??this.summary(c)).lane==='delivered'?c.requests.filter(r=>r.check).map(r=>r.key):[])),
+        items:ordered.slice(offset,offset+100).map(({s})=>s)}
+    }
     const closedToday=summaries.filter(c=>c.stage==='closed'&&c.at>=today).length
     const matches=summaries.filter(s=>scope==='needs'?s.needs:scope==='closed'?s.stage==='closed':s.stage!=='closed')
     const rank=(s:typeof matches[number])=>scope==='open'&&!q&&s.folded?(s.folded==='review'?10:11):stages.indexOf(s.stage)
@@ -348,7 +389,7 @@ export class ChangeIndex {
     const entry=this.entries.find(c=>c.id===id);if(!entry)return
     const c=this.actionable(entry)
     return {...this.summary(c),docs:c.docs,issues:c.issues.map(i=>({id:i.id,title:i.title,status:i.status})),requests:c.requests,sent:c.sent,
-      planned:c.planned,landed:c.landed,archived:c.archived,commit:c.commit,events:c.events.map(({label,at,target,failed,commit})=>({label,at,target,failed,commit})),
+      planned:c.planned,landed:c.landed,archived:c.archived,commit:c.commit,events:c.events.map(({label,at,target,failed,commit,observation,expected})=>({label,at,target,failed,commit,observation,expected})),
       chats:c.chats.sort((a,b)=>Number(c.requests.some(r=>r.file===b.file))-Number(c.requests.some(r=>r.file===a.file))||b.workedAt-a.workedAt).slice(offset,offset+40),chatCount:c.chats.length}
   }
   /** Sends the owner's answer to the chat that asked (openspec answer-checks-in-changes D1, D2). Null: there is no such change. */
@@ -360,6 +401,15 @@ export class ChangeIndex {
     const current=await this.evidence(this.repos)
     const latest=this.entries.find(row=>row.id===id)
     if(!latest)return false
+    const statusNow=status(latest,latest.checks,current)
+    if(a.board){
+      // A test result can arrive between the last poll and this tap. Do not let
+      // a cached green result overrule a newer failure on the same revision.
+      const result=current.findLast(e=>e.target==='tests'&&basename(e.project)===latest.project&&
+        (e.commit===latest.commit||latest.integration?.includes(e.commit))&&(!e.changes||e.changes.includes(latest.name)))
+      if(result?.failed||boardStage(latest,statusNow,statusNow.stage).lane!=='delivered'||latest.boardUnknown||
+        this.sourcesFailed||this.errors.includes(latest.project))return false
+    }
     const asked=new Set(this.actionable(latest,current).requests.filter(r=>r.file===a.file&&r.surface===a.surface).map(r=>r.check))
     const check=found?.check, given=[...a.works,...a.problems.map(p=>p.id)]
     const waiting=new Set(check?.status==='open'&&check.surface===a.surface&&!found?.answered?check.items.filter(i=>i.state==='waiting').map(i=>i.id):[])
@@ -380,6 +430,23 @@ export class ChangeIndex {
     await this.relink().catch(()=>{})
     return ok
   }
+  /** A tap asks the linked session for its real checklist. It never creates an approval. */
+  async requestChecks(id:string){
+    await this.relink()
+    const c=this.entries.find(r=>r.id===id)
+    if(!c||!this.host.answer||!this.canRequest(c)||this.sourcesFailed||this.errors.includes(c.project))return false
+    const s=status(c,c.checks,this.receipts)
+    if(boardStage(c,s,s.stage).lane!=='delivered'||!s.left.includes('check'))return false
+    const chat=c.chats.filter(h=>h.workspaceId!=='unavailable').sort((a,b)=>Number(!!b.current)-Number(!!a.current)||b.workedAt-a.workedAt)[0]
+    const token='request:'+id
+    if(Date.now()-(this.sent.get(token)??0)<SENT_MS)return false
+    this.sent.set(token,Date.now())
+    try{
+      await this.host.answer({id:idOfFile(chat.file),sessionFile:chat.file,workspaceId:chat.workspaceId},
+        {message:`I tapped Get checklist for ${c.project}/${c.name} in Changes. Verify the deployment and open its sign-off checklist here. Do not deploy, close or approve anything.`})
+    }catch(error){this.sent.delete(token);throw error}
+    return true
+  }
   async doc(id:string,name:string){
     const c=this.entries.find(c=>c.id===id)
     if(!c?.dir||!c.docs.includes(name))return
@@ -393,6 +460,10 @@ export function registerChanges(app:FastifyInstance,host:Host){
     const {id}=z.object({id:z.string().regex(/^[a-f0-9]{24}$/)}).parse(req.params)
     const {doc,offset}=z.object({doc:z.string().max(160).optional(),offset:z.coerce.number().int().nonnegative().default(0)}).parse(req.query)
     return (doc?await index.doc(id,doc):index.detail(id,offset))??res.code(404).send({})
+  })
+  app.post('/api/v1/changes/:id/checklist',async(req,res)=>{
+    const {id}=z.object({id:z.string().regex(/^[a-f0-9]{24}$/)}).parse(req.params)
+    return await index.requestChecks(id)?{}:res.code(409).send({})
   })
   app.post('/api/v1/changes/:id/answer',async(req,res)=>{
     const {id}=z.object({id:z.string().regex(/^[a-f0-9]{24}$/)}).parse(req.params)

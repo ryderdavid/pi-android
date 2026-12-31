@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 
 @Serializable internal data class Issue(val id: String, val title: String, val status: String)
-@Serializable internal data class Event(val label: String, val target: String, val at: Long, val failed: Boolean = false, val commit: String = "")
+@Serializable internal data class Event(val label: String, val target: String, val at: Long, val failed: Boolean = false, val commit: String = "", val observation: String? = null, val expected: String? = null)
 @Serializable internal data class Need(val file: String, val text: String, val key: String, val surface: String? = null, val check: String? = null, val advice: String? = null, val release: String? = null)
 @Serializable internal data class Change(
     val id: String, val name: String, val title: String, val project: String, val stage: String,
@@ -28,29 +28,42 @@ import kotlinx.serialization.json.*
     val left: List<String> = emptyList(), val required: List<String> = emptyList(), val skip: Boolean = false,
     val verified: List<String> = emptyList(), val built: Boolean = false, val installed: Boolean = false, val docs: List<String> = emptyList(),
     val issues: List<Issue> = emptyList(), val events: List<Event> = emptyList(), val requests: List<Need> = emptyList(), /** Answered, and its chat has not dealt with it yet. */ val sent: List<Need> = emptyList(),
-    val chatCount: Int = 0,
-)
+    val chatCount: Int = 0, val issueCount: Int = 0, val docCount: Int = 0,
+    val lane: String = "work", val tests: String = "unknown", val checks: Int = 0,
+    val sending: Boolean = false, val canRequest: Boolean = false, val reason: String? = null, val follow: String? = null, val noCheck: Boolean = false,
+) {
+    val reviewable get() = lane == "delivered" && tests == "passed" && installed && !fixing &&
+        !failed && files == 0 && ahead == 0 && ready == null && build == null && required.isNotEmpty() &&
+        verified.containsAll(required) && left.none { it == "tasks" || it == "delivery" || it == "unknown" }
+    val needsReview get() = reviewable && "check" in left && (checks > 0 || canRequest)
+}
 @Serializable internal data class ChangePage(
     val revision: Long = 0, val loading: Boolean = false, val projects: List<String> = emptyList(), val errors: List<String> = emptyList(),
     val requests: Set<String> = emptySet(), val counts: Map<String, Int> = emptyMap(), val needs: Int = 0, val total: Int = 0,
-    val items: List<Change> = emptyList(), val closedToday: Int = 0,
+    val items: List<Change> = emptyList(), val closedToday: Int = 0, val board: Boolean = false,
 )
-internal data class Filter(val scope: String = "open", val project: String = "", val query: String = "")
+@Serializable internal data class Filter(val scope: String = "open", val project: String = "", val query: String = "")
 internal object ChangeRules {
     val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     fun page(value: JsonObject) = json.decodeFromJsonElement<ChangePage>(value)
-    fun group(c: Change, filter: Filter) = when {
-        c.stage == "main" && c.queue != null -> "queue"
-        filter.scope == "open" && filter.query.isBlank() -> c.folded ?: c.stage
-        else -> c.stage
+    val lanes = listOf("work", "pending", "delivered", "closed")
+    fun stages(page: ChangePage) = lanes.filter { (page.counts[it] ?: 0) > 0 || page.items.any { c -> c.lane == it } }
+    /** A search can match only folded stages. Reveal one without changing the owner's folds. */
+    fun folded(stages: List<String>, saved: Set<String>): Set<String> {
+        val hidden = stages.intersect(saved)
+        return if (stages.isNotEmpty() && hidden.size == stages.size) hidden - stages.first() else hidden
     }
     fun fresh(current: Set<String>, seen: Set<String>) = current.any { it !in seen }
 }
 
 /** Restored only on Back from a linked chat. Never keep the project documents or conversations here. */
-internal data class ChangeReturn(val host: String, val filter: Filter, val id: String?, val first: Int, val offset: Int, val expanded: Set<String>, val pages: Int)
+@Serializable internal data class Position(val index: Int, val offset: Int)
+@Serializable internal data class ChangeReturn(
+    val host: String, val filter: Filter, val id: String?, val positions: Map<String, Position>, val expanded: Set<String>,
+    val pages: Int, val folded: Set<String>, val lane: String, val section: String?, val queryOpen: Boolean,
+)
 internal object ChangeNavigation {
-    var returning: ChangeReturn? = null
+    var returning by mutableStateOf<ChangeReturn?>(null)
     var from by mutableStateOf<String?>(null)
     var saved: ChangeReturn? = null
     fun leave() { from = null; saved = null }
@@ -62,22 +75,50 @@ internal class ChangesState(val host: String, restore: ChangeReturn? = null) {
     var document by mutableStateOf<String?>(null)
     var expanded by mutableStateOf(restore?.expanded.orEmpty())
     var pages by mutableIntStateOf(restore?.pages ?: 1)
-    val scroll = LazyListState(restore?.first ?: 0, restore?.offset ?: 0)
+    var folded by mutableStateOf(restore?.folded ?: setOf("closed"))
+    var lane by mutableStateOf(restore?.lane ?: "work")
+    var section by mutableStateOf(restore?.section)
+    val lists = ChangeRules.lanes.associateWith { stage ->
+        val pos = restore?.positions?.get(stage)
+        LazyListState(pos?.index ?: 0, pos?.offset ?: 0)
+    }
+    val scrolling get() = lists.values.any { it.canScrollBackward }
+    fun toggle(stage: String, visible: List<String>) {
+        val hidden = ChangeRules.folded(visible, folded)
+        if (stage !in visible || (stage !in hidden && visible.size - hidden.size <= 1)) return
+        folded = (folded - visible.toSet()) + (if (stage in hidden) hidden - stage else hidden + stage)
+    }
+    fun open(id: String, part: String? = null) {
+        selected = id; section = part; document = null
+    }
+    fun expand(id: String) { expanded = if (id in expanded) expanded - id else expanded + id }
+    val pending = mutableStateMapOf<String, Boolean>()
+    val notices = mutableStateMapOf<String, String>()
     var page by mutableStateOf<ChangePage?>(null)
     var stale by mutableStateOf(false)
     fun unavailable(c: Change) = stale || c.project in page?.errors.orEmpty() || "unknown" in c.left
     var legacy by mutableStateOf(false)
     var fresh by mutableStateOf(false)
     var retry by mutableIntStateOf(0)
-    var search by mutableStateOf(filter.query.isNotBlank())
-    fun save() = ChangeReturn(host, filter, selected, scroll.firstVisibleItemIndex, scroll.firstVisibleItemScrollOffset, expanded, pages)
+    var search by mutableStateOf(restore?.queryOpen ?: filter.query.isNotBlank())
+    fun save() = ChangeReturn(host, filter, selected, lists.mapValues { (_, list) ->
+        Position(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
+    }, expanded, pages, folded, lane, section, search)
+    companion object {
+        fun saver(host: String) = androidx.compose.runtime.saveable.Saver<ChangesState, String>(
+            save = { ChangeRules.json.encodeToString(ChangeReturn.serializer(), it.save()) },
+            restore = { value -> ChangeRules.json.decodeFromString<ChangeReturn>(value).takeIf { it.host == host }?.let { ChangesState(host, it) } },
+        )
+    }
     fun choose(next: Filter) {
         if (filter == next) return
-        filter = next; pages = 1; page = null; selected = null; document = null; expanded = emptySet(); scroll.requestScrollToItem(0)
+        filter = next; pages = 1; page = null; selected = null; document = null; section = null
+        lane = "work"
+        lists.values.forEach { it.requestScrollToItem(0) }
     }
     fun back(): Boolean = when {
         document != null -> { document = null; true }
-        selected != null -> { selected = null; true }
+        selected != null -> { selected = null; section = null; true }
         search -> { search = false; choose(filter.copy(query = "")); true }
         else -> false
     }
@@ -103,7 +144,8 @@ internal fun ChangesState.Watch(api: StudioApi, shown: Boolean, context: Context
                     p
                 }
                 if (result.loading) { delay(750); continue }
-                legacy = false; stale = false; page = result
+                legacy = !result.board; stale = false
+                if (shown || page == null) page = result
                 if (result.errors.isNotEmpty()) { delay(8_000); continue }
                 val seen = prefs.getStringSet(host, emptySet()).orEmpty()
                 fresh = !shown && ChangeRules.fresh(result.requests, seen)

@@ -6,6 +6,7 @@ const symbols={
  signal:'M4 20v-3M9 20v-8M14 20V7M19 20V2', mute:'M3 9h3l5-4v14l-5-4H3z M16 9l5 6m0-6-5 6',
  folder:'M6 14l1.5-3A2 2 0 0 1 9 10h11a2 2 0 0 1 2 2.5l-1.5 6A2 2 0 0 1 18.5 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v2',
  search:'M19 11a8 8 0 1 1-16 0 8 8 0 1 1 16 0M21 21l-4.35-4.35',down:'m6 9 6 6 6-6',next:'m9 6 6 6-6 6',prev:'m15 6-6 6 6 6',
+ fold:'m2 6 6 6-6 6m20-12-6 6 6 6',unfold:'m9 6-6 6 6 6m6-12 6 6-6 6',
  close:'M18 6 6 18M6 6l12 12',check:'M20 6 9 17l-5-5',
  branch:'M6 3v12M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 9q0 9-9 9',
  session:'M21 14a4 4 0 0 1-4 4H9l-6 4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4zM8 9h8m-8 4h5',
@@ -18,8 +19,8 @@ const tabs=`<nav class="tabs" data-id="tabs"><div role="tablist"><button role="t
 <div class="nav" data-as-is="the phone's own keys"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 4-9 8 9 8"/></svg></div>`;
 root.insertAdjacentHTML('afterbegin',`<div class="sys" data-as-is="System status"><span>10:00</span><span>${icon('mute')}${icon('wifi')}${icon('signal')}<i>79</i></span></div>
 <header data-id="top-bar">
- <div class="top"><div class="segment" data-id="views"><button data-as-is="Switches to Sessions">Sessions</button><button data-id="changes" class="current" aria-current="page">Changes</button></div>
+ <div class="top"><div class="segment" data-id="views"><button data-id="sessions">Sessions</button><button data-id="changes" class="current" aria-current="page">Changes</button></div>
  <button class="round" aria-label="Search changes" aria-expanded="false" data-id="search">${icon('search')}</button></div>
- <div class="filters" data-id="filters">${['Open','Needs you','Closed','All projects'].map((name,i)=>`<div class="f"><button data-id="filter-${['open','needs','closed','project'][i]}" aria-pressed="${i===0}">${i===3?icon('folder'):''}<span>${name}</span>${i===1?'<span id="count">2</span>':i===3?icon('down'):''}</button></div>`).join('')}</div>
+ <div class="filters" data-id="filters">${['All','Needs you','Closed','All projects'].map((name,i)=>`<div class="f"><button data-id="filter-${['open','needs','closed','project'][i]}" aria-pressed="${i===0}">${i===3?icon('folder'):''}<span>${name}</span>${i===1?'<span id="count">2</span>':i===3?icon('down'):''}</button></div>`).join('')}</div>
 </header>${tabs}`);
 const byId=id=>$('[data-id="'+id+'"]');

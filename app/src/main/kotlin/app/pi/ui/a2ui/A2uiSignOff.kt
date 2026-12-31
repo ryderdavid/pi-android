@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
+import app.pi.ui.components.BoardReview
 import app.pi.ui.components.PiPrimaryButton
 import app.pi.ui.components.PiTextField
 import app.pi.ui.components.PiType
@@ -131,29 +132,39 @@ internal data class SignOffItem(val id: String, val label: String, val advice: S
 
 /** What to try, each with its marks and, when something is wrong, a place to say what. In the card and in Changes. */
 @Composable
-internal fun SignOffItems(items: List<SignOffItem>, marks: SignOffMarks, all: SignOffMarks, change: (SignOffMarks) -> Unit, editable: Boolean, stacked: Boolean = LocalDensity.current.fontScale > 1.35f) {
+internal fun SignOffItems(items: List<SignOffItem>, marks: SignOffMarks, all: SignOffMarks, change: (SignOffMarks) -> Unit, editable: Boolean, stacked: Boolean = LocalDensity.current.fontScale > 1.35f, inBoard: Boolean = false) {
     val palette = PiTheme.palette
+    val rowInset = if (inBoard) BoardReview.rowInset else PiSpacing.small
+    val labelStyle = if (inBoard) BoardReview.label else PiType.body.copy(fontWeight = FontWeight.Medium)
+    val caption = if (inBoard) BoardReview.caption else PiType.caption
     items.forEach { (id, label, advice) ->
         val verdict = marks.of(id)
         val words = @Composable { m: Modifier ->
             Column(m) {
-                Text(label, style = PiType.body.copy(fontWeight = FontWeight.Medium), color = palette.text)
-                advice?.takeIf { it.isNotBlank() }?.let { Text(it, style = PiType.caption, color = palette.muted) }
+                Text(label, style = labelStyle, color = palette.text)
+                advice?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, if (inBoard) Modifier.padding(top = PiSpacing.tiny) else Modifier, style = caption, color = palette.muted)
+                }
             }
         }
         val toggle = @Composable { m: Modifier -> PiVerdictToggle(verdict, { change(all.mark(id, it)) }, label, m, enabled = editable) }
         Column(
             Modifier.fillMaxWidth().clip(PiShapes.cardInner).background(palette.pageBg).testTag("signoff:$id")
-                .padding(start = PiSpacing.cardPadding, end = 4.dp, top = PiSpacing.small, bottom = PiSpacing.small),
+                .padding(start = PiSpacing.cardPadding, end = PiSpacing.small, top = rowInset, bottom = rowInset),
         ) {
-            if (stacked) { words(Modifier.fillMaxWidth()); toggle(Modifier.align(Alignment.End)) }
-            else Row(verticalAlignment = Alignment.CenterVertically) { words(Modifier.weight(1f).padding(vertical = PiSpacing.tiny)); toggle(Modifier) }
+            if (stacked) {
+                words(Modifier.fillMaxWidth().then(if (inBoard) Modifier.padding(vertical = PiSpacing.small) else Modifier))
+                toggle(Modifier.align(Alignment.End))
+            } else Row(verticalAlignment = Alignment.CenterVertically) {
+                words(Modifier.weight(1f).padding(vertical = if (inBoard) PiSpacing.small else PiSpacing.tiny))
+                toggle(Modifier)
+            }
             if (verdict == false) PiTextField(
                 value = marks.notes[id].orEmpty(),
                 onValueChange = { change(all.copy(notes = all.notes + (id to it.take(SignOffMarks.MAX_NOTE)))) },
                 placeholder = tr("哪里不对？", "What’s wrong?"),
                 enabled = editable, readOnly = !editable, singleLine = false, minHeight = 60.dp,
-                modifier = Modifier.fillMaxWidth().padding(top = PiSpacing.small, end = PiSpacing.inline, bottom = PiSpacing.tiny).testTag("signoff-note:$id"),
+                modifier = Modifier.fillMaxWidth().padding(top = PiSpacing.small, end = PiSpacing.inline, bottom = if (inBoard) PiSpacing.small else PiSpacing.tiny).testTag("signoff-note:$id"),
             )
         }
     }

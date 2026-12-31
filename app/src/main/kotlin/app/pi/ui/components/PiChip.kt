@@ -99,7 +99,7 @@ fun PiChip(
             }
             .padding(horizontal = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
     ) {
         if (leadingIcon != null) {
             PiIcon(leadingIcon, size = PiIconSize.Inline, tint = fg, contentDescription = null)

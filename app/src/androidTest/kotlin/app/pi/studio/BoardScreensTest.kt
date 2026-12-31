@@ -183,10 +183,12 @@ class BoardScreensTest {
         )
         fun ready(id: String) = ReadyWork(id, "pi-android", id, 0, BuildChat("c-$id", "/s/2026_c-$id.jsonl", "repo:pi-android"))
         on.runOnMainSync { StudioBuilds.showForTest(listOf(ready("r1"), ready("r2"))) }
-        state.page = ChangePage(needs = 8, total = items.size, items = items, closedToday = 2, counts = mapOf("installed" to 8))
-        rule.setContent { Solarized { AppTabFrame(AppTab.Coding, {}) { PiFloatingPage(top = { Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(PiSpacing.topBarHeight)); ChangesFilters(state) }) { space -> ChangeLine(state, space, Modifier, {}, { _, _ -> }) } } } }
+        state.page = ChangePage(needs = 8, total = items.size, board = true, items = items.map {
+            it.copy(lane = when (it.stage) { "installed" -> "delivered"; "main" -> "pending"; else -> "work" })
+        })
+        rule.setContent { Solarized { AppTabFrame(AppTab.Coding, {}) { PiFloatingPage(top = { Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(PiSpacing.topBarHeight)); ChangesFilters(state) }) { space -> ChangeLine(state, space, Modifier, {}, app.pi.ui.screens.BoardActions({ error("No network") }, {}, { _, _, _, _ -> })) } } } }
         keep("changes"); on.runOnMainSync { StudioBuilds.showForTest(emptyList()) }
-        rule.onNodeWithTag("changes-closed-today", useUnmergedTree = true).performClick(); rule.runOnIdle { assertEquals("closed", state.filter.scope) }
+        rule.onNodeWithTag("filter-closed", useUnmergedTree = true).performClick(); rule.runOnIdle { assertEquals("closed", state.filter.scope) }
     }
     @Test fun theChecklist() {
         dark = false
