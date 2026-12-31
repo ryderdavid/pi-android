@@ -75,7 +75,7 @@ internal data class DrawnState(val tab: Int, val folds: Boolean)
 internal val LocalDrawnState = staticCompositionLocalOf<DrawnState?> { null }
 
 /** [other]: the brightness that the owner does not use now. */
-private enum class Look(val wire: String, val width: Int, val text: Float = 1f, val other: Boolean = false) { Narrow("narrow", 384), Other("other", 384, other = true), Large("large", 384, text = 1.6f), Wide("wide", 720) }
+internal enum class Look(val wire: String, val width: Int, val text: Float = 1f, val other: Boolean = false) { Narrow("narrow", 384), Other("other", 384, other = true), Large("large", 384, text = 1.6f), Wide("wide", 720) }
 
 internal class ElementStudio(private val content: ViewGroup, private val context: CompositionContext) {
     private val one = Mutex()
@@ -85,18 +85,7 @@ internal class ElementStudio(private val content: ViewGroup, private val context
 
     /** [asked]: the request, which may name a `state` and the `looks` that are wanted. One that names neither is drawn as it opens, in all looks. */
     suspend fun draw(surface: JsonObject, asked: JsonObject? = null): JsonObject = one.withLock {
-        val given = asked?.get("state") as? JsonObject
-        val state = given?.let { s -> (s["tab"] as? JsonPrimitive)?.intOrNull?.takeIf { it in 0..9 }?.let { DrawnState(it, (s["folds"] as? JsonPrimitive)?.booleanOrNull == true) } }
-        val wanted = (asked?.get("looks") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
-        val looks = Look.entries.filter { it.wire in wanted }.ifEmpty { Look.entries }
-        val body = JsonObject(mapOf("version" to JsonPrimitive("1.0"), "createSurface" to surface)).toString()
-        refused(body)?.let { return@withLock JsonObject(mapOf("error" to JsonPrimitive("refused"), "message" to JsonPrimitive("The app would not draw it as a card: $it".take(400)))) }
-        withTimeout(LIMIT_MS) {
-            val pictures = ArrayList<JsonObject>(); val faults = LinkedHashSet<JsonObject>()
-            for (look in looks) shoot(body, look, state).let { (picture, wrong) -> pictures += picture; faults += wrong }
-            // The state is said back, so that who asked knows it was drawn and not the card as it opens.
-            JsonObject(buildMap { put("pictures", JsonArray(pictures)); put("faults", JsonArray(faults.take(MAX_FAULTS))); if (state != null) put("state", JsonObject(mapOf("tab" to JsonPrimitive(state.tab), "folds" to JsonPrimitive(state.folds)))) })
-        }
+        render(surface, asked, ::shoot)
     }
 
     private suspend fun shoot(body: String, look: Look, state: DrawnState?): Pair<JsonObject, List<JsonObject>> {
@@ -119,44 +108,6 @@ internal class ElementStudio(private val content: ViewGroup, private val context
         } finally { view.disposeComposition(); content.removeView(here); stage = null }
     }
 
-    @Composable
-    private fun Sheet(body: String, look: Look, state: DrawnState?) {
-        val screen = Configuration(LocalConfiguration.current).apply { screenWidthDp = look.width; fontScale = look.text }
-        CompositionLocalProvider(LocalDensity provides Density(SCALE, look.text), LocalConfiguration provides screen, LocalDrawnState provides state) {
-            val sheet = @Composable { Box(Modifier.fillMaxWidth().background(PiTheme.palette.pageBg).padding(PiSpacing.cardPadding)) { A2uiStandaloneFence(body, true, Modifier, interactive = true) } }
-            if (look.other) PiTheme(dark = !PiTheme.isDark, typographyProfile = LocalPiTypographyProfile.current, content = sheet) else sheet()
-        }
-    }
-
-    /** What a person would trip over: words that are cut, places too small to press, and those without a name. */
-    private fun faults(view: ComposeView, look: Look): List<JsonObject> {
-        val owner = (view.getChildAt(0) as? RootForTest)?.semanticsOwner ?: return emptyList()
-        val out = ArrayList<JsonObject>()
-        fun fault(what: String, where: String) { out += JsonObject(mapOf("look" to JsonPrimitive(look.wire), "what" to JsonPrimitive(what), "where" to JsonPrimitive(where.replace(Regex("\\s+"), " ").trim().take(80)))) }
-        fun name(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString() ?: n.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
-        fun walk(n: SemanticsNode, see: (SemanticsNode) -> Unit) { see(n); n.children.forEach { walk(it, see) } }
-        walk(owner.rootSemanticsNode) { n ->
-            if (SemanticsActions.OnClick !in n.config) return@walk
-            // The switch between tabs is the app's own, the same on every card: nothing that a card can mend.
-            if (n.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton) return@walk
-            if (n.size.width < LEAST * SCALE || n.size.height < LEAST * SCALE) fault("small_target", name(n))
-            if (name(n).isBlank()) fault("no_label", "")
-        }
-        walk(owner.unmergedRootSemanticsNode) { n ->
-            val laid = ArrayList<TextLayoutResult>()
-            n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(laid)
-            if (laid.any(::cut)) fault("cut_words", name(n))
-        }
-        return out
-    }
-
-    /** Left out at the end, or broken inside a word. `hasVisualOverflow` also counts what rounding takes. */
-    private fun cut(t: TextLayoutResult): Boolean {
-        val text = t.layoutInput.text.text
-        fun letter(i: Int) = text.getOrNull(i)?.let { it.isLetter() && it.code < CJK } == true
-        return t.multiParagraph.didExceedMaxLines || (0 until t.lineCount).any { t.isLineEllipsized(it) || it < t.lineCount - 1 && t.getLineEnd(it).let { end -> letter(end - 1) && letter(end) } }
-    }
-
     private suspend fun frame() = suspendCancellableCoroutine { done -> Choreographer.getInstance().postFrameCallback { if (done.isActive) done.resume(Unit) } }
 
     internal companion object {
@@ -165,10 +116,68 @@ internal class ElementStudio(private val content: ViewGroup, private val context
         private const val LEAST = 47.5f
         /** From here on, scripts that break anywhere. */
         private const val CJK = 0x2E80
-        private const val MAX_HEIGHT = 2400
+        const val MAX_HEIGHT = 2400
         private const val MAX_FAULTS = 40
         private const val SETTLE_MS = 160L
         private const val LIMIT_MS = 20_000L
+
+        /** Shared validation, state selection and output for Android and the host JVM. */
+        suspend fun render(
+            surface: JsonObject,
+            asked: JsonObject?,
+            capture: suspend (String, Look, DrawnState?) -> Pair<JsonObject, List<JsonObject>>,
+        ): JsonObject {
+            val given = asked?.get("state") as? JsonObject
+            val state = given?.let { s -> (s["tab"] as? JsonPrimitive)?.intOrNull?.takeIf { it in 0..9 }?.let { DrawnState(it, (s["folds"] as? JsonPrimitive)?.booleanOrNull == true) } }
+            val wanted = (asked?.get("looks") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
+            val looks = Look.entries.filter { it.wire in wanted }.ifEmpty { Look.entries }
+            val body = JsonObject(mapOf("version" to JsonPrimitive("1.0"), "createSurface" to surface)).toString()
+            refused(body)?.let { return JsonObject(mapOf("error" to JsonPrimitive("refused"), "message" to JsonPrimitive("The app would not draw it as a card: $it".take(400)))) }
+            return withTimeout(LIMIT_MS) {
+                val pictures = ArrayList<JsonObject>(); val faults = LinkedHashSet<JsonObject>()
+                for (look in looks) capture(body, look, state).let { (picture, wrong) -> pictures += picture; faults += wrong }
+                // The state is said back, so that who asked knows it was drawn and not the card as it opens.
+                JsonObject(buildMap { put("pictures", JsonArray(pictures)); put("faults", JsonArray(faults.take(MAX_FAULTS))); if (state != null) put("state", JsonObject(mapOf("tab" to JsonPrimitive(state.tab), "folds" to JsonPrimitive(state.folds)))) })
+            }
+        }
+
+        @Composable
+        fun Sheet(body: String, look: Look, state: DrawnState?) {
+            val screen = Configuration(LocalConfiguration.current).apply { screenWidthDp = look.width; fontScale = look.text }
+            CompositionLocalProvider(LocalDensity provides Density(SCALE, look.text), LocalConfiguration provides screen, LocalDrawnState provides state) {
+                val sheet = @Composable { Box(Modifier.fillMaxWidth().background(PiTheme.palette.pageBg).padding(PiSpacing.cardPadding)) { A2uiStandaloneFence(body, true, Modifier, interactive = true) } }
+                if (look.other) PiTheme(dark = !PiTheme.isDark, typographyProfile = LocalPiTypographyProfile.current, content = sheet) else sheet()
+            }
+        }
+
+        /** What a person would trip over: words that are cut, places too small to press, and those without a name. */
+        fun faults(view: ComposeView, look: Look): List<JsonObject> {
+            val owner = (view.getChildAt(0) as? RootForTest)?.semanticsOwner ?: return emptyList()
+            val out = ArrayList<JsonObject>()
+            fun fault(what: String, where: String) { out += JsonObject(mapOf("look" to JsonPrimitive(look.wire), "what" to JsonPrimitive(what), "where" to JsonPrimitive(where.replace(Regex("\\s+"), " ").trim().take(80)))) }
+            fun name(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString() ?: n.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
+            fun walk(n: SemanticsNode, see: (SemanticsNode) -> Unit) { see(n); n.children.forEach { walk(it, see) } }
+            walk(owner.rootSemanticsNode) { n ->
+                if (SemanticsActions.OnClick !in n.config) return@walk
+                // The switch between tabs is the app's own, the same on every card: nothing that a card can mend.
+                if (n.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton) return@walk
+                if (n.size.width < LEAST * SCALE || n.size.height < LEAST * SCALE) fault("small_target", name(n))
+                if (name(n).isBlank()) fault("no_label", "")
+            }
+            walk(owner.unmergedRootSemanticsNode) { n ->
+                val laid = ArrayList<TextLayoutResult>()
+                n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(laid)
+                if (laid.any(::cut)) fault("cut_words", name(n))
+            }
+            return out
+        }
+
+        /** Left out at the end, or broken inside a word. `hasVisualOverflow` also counts what rounding takes. */
+        private fun cut(t: TextLayoutResult): Boolean {
+            val text = t.layoutInput.text.text
+            fun letter(i: Int) = text.getOrNull(i)?.let { it.isLetter() && it.code < CJK } == true
+            return t.multiParagraph.didExceedMaxLines || (0 until t.lineCount).any { t.isLineEllipsized(it) || it < t.lineCount - 1 && t.getLineEnd(it).let { end -> letter(end - 1) && letter(end) } }
+        }
 
         /** Why [body] would not be drawn as a card of its own, or null. */
         fun refused(body: String): String? {

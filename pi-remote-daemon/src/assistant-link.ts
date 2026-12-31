@@ -159,7 +159,7 @@ const pick=(m:any):ModelChoice=>({id:modelKey(m),name:short(String(m.name??m.id)
 
 export class AssistantLink {
   private readonly resident:Resident
-  private readonly o:{attentionDir:string,files:string,screen:AssistantScreen|null,artwork():string|null,coding?:CodingRow,crew?:CrewRow,crewed?():{members:CrewMember[],threads:CrewThread[]},
+  private readonly o:{preview?:import('./card-preview.ts').CardPreview,attentionDir:string,files:string,screen:AssistantScreen|null,artwork():string|null,coding?:CodingRow,crew?:CrewRow,crewed?():{members:CrewMember[],threads:CrewThread[]},
     out:{view(f:AgentView):void,live(f:AgentLive):void,ask(f:object):boolean,/** Asks whoever can draw a card: the app on the Mac before a phone. Null when nobody can. */ draw?(f:object):By|null,summary():void},lingerMs?:number}
   private page_:Page|null=null
   private file:string|undefined
@@ -374,8 +374,17 @@ export class AssistantLink {
       signal.addEventListener('abort',stop,{once:true})
       if(signal.aborted)return stop()
       const frame={kind:'draw',id,surface,...(state?{state}:{}),...(looks?{looks}:{})}
-      by=this.o.out.draw?this.o.out.draw(frame):this.o.out.ask(frame)?'phone':null
-      if(!by)end(AWAY)
+      const fallback=()=>{
+        if(!this.drawings.has(id))return
+        by=this.o.out.draw?this.o.out.draw(frame):this.o.out.ask(frame)?'phone':null
+        if(!by)end(AWAY)
+      }
+      if(!this.o.preview)return fallback()
+      void this.o.preview.draw(given.data,signal).then(value=>{
+        if(!value)return fallback()
+        by='drawer'
+        end(value)
+      },fallback)
     })
   }
   /** The first phone that answers counts. */

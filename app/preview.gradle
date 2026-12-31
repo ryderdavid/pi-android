@@ -1,0 +1,15 @@
+// Only -PcardPreview: export the configured JVM test runtime once, never run Gradle per request.
+android.sourceSets.test.kotlin.srcDir('src/preview/kotlin')
+tasks.withType(Test).configureEach { t ->
+    if (name == 'testDebugUnitTest') {
+        outputs.upToDateWhen { false }
+        outputs.cacheIf { false }
+        doLast {
+            def out = layout.buildDirectory.file('card-preview/java.args').get().asFile
+            out.parentFile.mkdirs()
+            def args = t.systemProperties.findAll { k,v -> k.startsWith('paparazzi.') }.collect { k,v -> "-D${k}=${v}" }
+            args += ['-classpath', t.classpath.asPath, 'app.pi.ui.a2ui.CardPreviewKt']
+            out.text = args.collect { '"' + it.toString().replace('\\','\\\\').replace('"','\\"') + '"' }.join('\n')
+        }
+    }
+}

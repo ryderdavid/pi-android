@@ -31,6 +31,7 @@ import { inspectProject } from './project.ts'
 import { registerControl } from './heartbeat.ts'
 import { registerAttachments } from './attachments.ts'
 import { AssistantLink } from './assistant-link.ts'
+import { CardPreview } from './card-preview.ts'
 import { foundIn } from './found-pictures.ts'
 import { AgentRelay } from './agent-relay.ts'
 import { FROM_DAEMON } from './previous-sessions.ts'
@@ -700,7 +701,9 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
       const id=/^(?:Opened )?\[session (cs-[0-9a-f]+)\]/.exec(text)?.[1], r=id?codings!.get(id):undefined
       return r?.sessionFile?{kind:'session' as const,id:r.id,label:r.title,workspaceId:r.workspaceId,sessionFile:r.sessionFile}:null
     }
-    assistantLink=new AssistantLink(resident,{coding:codingRow,crew:id=>{ const r=crew!.get(id); return r?{kind:'crew',id,who:r.who,label:r.title,state:r.state}:null },crewed:()=>crew!.summary(),attentionDir:config.agentDir,files:agentDir(config),screen,artwork:ownAgent.artwork,out:ownAgent.out})
+    const preview=CardPreview.configured()
+    app.addHook('preClose',async()=>preview?.close())
+    assistantLink=new AssistantLink(resident,{preview,coding:codingRow,crew:id=>{ const r=crew!.get(id); return r?{kind:'crew',id,who:r.who,label:r.title,state:r.state}:null },crewed:()=>crew!.summary(),attentionDir:config.agentDir,files:agentDir(config),screen,artwork:ownAgent.artwork,out:ownAgent.out})
     if(previous)relay=new AgentRelay(previous,{here:()=>!!resident.session&&resident.state==='ready',changed:()=>ownAgent.out.summary(),everyMs:Math.min(2000,config.adoptIntervalMs)})
     app.addHook('preClose',async()=>relay?.close())
     app.addHook('onListen',async()=>resident.start())

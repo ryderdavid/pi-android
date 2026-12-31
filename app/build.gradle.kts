@@ -1,7 +1,18 @@
+buildscript {
+    if (project.hasProperty("cardPreview")) {
+        dependencies.classpath("app.cash.paparazzi:paparazzi-gradle-plugin:2.0.0-alpha06")
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+}
+
+if (project.hasProperty("cardPreview")) {
+    apply(plugin = "app.cash.paparazzi")
+    apply(from = "preview.gradle")
 }
 
 android {

@@ -1,4 +1,4 @@
-// By hand, with the emulator of tools/card-drawer.sh running (openspec draw-cards-without-the-phone, task 3.2):
+// Set PI_CARD_PREVIEW_ARGS to test the Mac JVM with no emulator or adb. Otherwise, with the emulator of tools/card-drawer.sh running (openspec draw-cards-without-the-phone, task 3.2):
 //   PI_ELEMENTS=<pi-studio-extensions>/packages/pi-elements PI_DRAWER_OUT=<folder> node --test test/e2e/card-drawer.e2e.ts
 // A throwaway daemon, the real pi-elements, and the app in the emulator as the only one that can draw. The assistant
 // makes one card and checks the one that the package brings; every state of each has to come back as a picture. Not part of `npm test`: it needs the emulator.
@@ -31,12 +31,14 @@ export default pi => { pi.on('session_start', (_e, ctx) => ctx.ui.setStatus('com
   const plan:any[]=[{tool:{name:'element',args:{action:'guide'}}},{tool:{name:'element',args:{action:'propose',definition:DOUBT,apart:true}}},{tool:{name:'element',args:{action:'check',name:'PersonProfile'}}},{text:'Both are made.'}]
   lab.scripts(()=>plan.shift()??{text:'done'})
   // The drawer is told where this daemon is. Nothing else is connected: no phone shows him.
-  const port=new URL(lab.base).port, token=lab.headers.authorization.replace('Bearer ','')
-  adb('shell','am','start','-n','pi.mac/app.pi.drawer.CardDrawerActivity','--es','endpoint',`http://10.0.2.2:${port}`,'--es','token',token)
-  t.after(()=>{ try { adb('shell','am','force-stop','pi.mac') } catch {} })
+  if(!process.env.PI_CARD_PREVIEW_ARGS){
+    const port=new URL(lab.base).port, token=lab.headers.authorization.replace('Bearer ','')
+    adb('shell','am','start','-n','pi.mac/app.pi.drawer.CardDrawerActivity','--es','endpoint',`http://10.0.2.2:${port}`,'--es','token',token)
+    t.after(()=>{ try { adb('shell','am','force-stop','pi.mac') } catch {} })
+    const screen=()=>{ try { adb('shell','uiautomator','dump','/data/local/tmp/drawer.xml'); return adb('shell','cat','/data/local/tmp/drawer.xml') } catch { return '' } }
+    try { await until(()=>/Connected to|已连接/.test(screen()),'the drawer is connected',30_000) } catch(e){ console.log(screen().slice(0,900)); throw e }
+  }
   await until(async()=>(await lab.api('agent/view')).json?.link==='live','the assistant')
-  const screen=()=>{ try { adb('shell','uiautomator','dump','/data/local/tmp/drawer.xml'); return adb('shell','cat','/data/local/tmp/drawer.xml') } catch { return '' } }
-  try { await until(()=>/Connected to|已连接/.test(screen()),'the drawer is connected',30_000) } catch(e){ console.log(screen().slice(0,900)); throw e }
   const began=Date.now()
   assert.equal((await lab.api('agent/send',{id:randomUUID(),text:'Make the two cards.'})).status,200)
   await until(async()=>{ const v:any=(await lab.api('agent/view')).json; return v?.mood!=='working'&&JSON.stringify(v.messages).includes('Both are made.') },'both cards',120_000)
