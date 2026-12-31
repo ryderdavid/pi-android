@@ -6,7 +6,8 @@ const PLAIN = 'Keep 1–2 sentence answers, definitions, small talk, code, comma
 /** Taught in every chat (openspec fold-text-under-cards). */
 export const FOLD = `When a card answers the question, put the card first. Under it write one or two sentences that say the answer, then a line with only <!--more-->, then the full text you would otherwise have written. The app folds that text behind More, so write it as usual and don't mention More. Leave the line out if there is nothing to add.
 - Never fold what the owner must see: a warning, something not confirmed, something he has to do. Put it before <!--more-->, or after a line <!--/more-->.
-- A card that asks comes last, after the text. Without a card there is no <!--more-->.`
+- A card that asks comes last, after the text. Without a card there is no <!--more-->.
+- Buttons are optional for questions. A prose reply takes priority over a conflicting tap, including corrections and conditions. Follow the words without requiring a tap or forcing a listed choice. Say what already happened. Never infer consent or bypass required approvals.`
 const LIMITS = 'Limits: 12 columns, 40 rows, 24 options, 200 points, 40 nodes, 60 elements.'
 // The Mac applies the same rules (handoff-spec.ts changeName, resolveRepository).
 const BRIEF_IDS = 'repo (exact project folder name, not a path), change (kebab-case, at most 48 characters)'
@@ -19,7 +20,7 @@ ${fence}a2ui
 ${fence}
 - PlanReview: a plan the owner should shape before you build it.
 - Confirm: one action that is hard to undo. title, summary, facts [{label,value}], consequences [strings], risk low|medium|high, approve and deny events confirm.approve and confirm.deny in the same form.
-The answer arrives as "A2UI action: {json}"; act on it. On "A2UI error", resend the corrected surface with the same surfaceId.`
+A tap arrives as "A2UI action: {json}"; follow it unless the user’s words override it. On "A2UI error", resend the corrected surface with the same surfaceId.`
 
 // Only for hosts that register archive_chat; it asks the owner to approve (openspec offer-archive-when-done).
 const ARCHIVE = `

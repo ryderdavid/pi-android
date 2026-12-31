@@ -91,6 +91,13 @@ test('both prompts teach one progress report card, wired for the app', () => {
   assert.ok(off.length < 6500, `the coding set is ${off.length} characters`)
 })
 
+test('question cards accept prose over a conflicting tap without waiving approvals', () => {
+  for (const prompt of [baselinePrompt(), ideaPrompt(), assistantCards(), a2uiInstructions()]) {
+    assert.match(prompt, /prose reply takes priority over a conflicting tap/)
+    assert.match(prompt, /required approvals/)
+  }
+})
+
 test('both prompts teach the yes or no card in the shape the app draws', () => {
   for (const prompt of [baselinePrompt(), ideaPrompt()]) {
     const cards = [...prompt.matchAll(/```pi-ui\n(.*"label":"Yes".*)\n```/g)]
