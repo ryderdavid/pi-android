@@ -21,7 +21,8 @@
 - [x] 4.4 Small pages: limits in the guide, measured in code, fewer facts in the order
 - [x] 4.5 One design by the model that is quickest and good enough; first stroke and finish measured on untuned questions. On 2027-01-01: 369 to 373 high, 24 to 29 words, no faults, finished 72, 74, 89 and 103 s after the question
 - [x] 4.6 Mock of the live building, from a real drawing at its real speed; the owner's yes (2027-01-01, board `research-live`, revision 2)
-- [ ] 4.7 The Mac sends the page while it is written, the app shows it growing; corrections in place
+- [x] 4.7 The Mac sends the page while it is written, the app shows it growing; corrections in place. Filmed in the normal app: no empty frame, the card glides
+- [ ] 4.8 Out: the next build on the Fold, then the Mac service; the owner's sign-off
 
 ## 5. Other graphics
 - [ ] 5.1 Charts and paintings in Research
