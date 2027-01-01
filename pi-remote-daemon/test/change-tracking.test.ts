@@ -179,8 +179,12 @@ test('board uses checked revisions, not attempted builds or an old or partial de
   const commit='a'.repeat(40);c.commit=commit
   const observe=(target:Receipt['target'],id:string,extra:Partial<Receipt>={})=>c.events.push({target,id,label:id,commit,at:c.events.length,project:'other',...extra})
   const project=(current:Receipt[]=c.events)=>{const s=status(c,[],current);return boardStage(c,s,s.stage).lane}
-  assert.equal(project(),'work')
-  observe('tests','previous',{commit:'b'.repeat(40)});assert.equal(project(),'work')
+  const shown=()=>{const s=status(c,[],c.events);return boardStage(c,s,s.stage)}
+  assert.deepEqual(shown(),{lane:'pending',tests:'unknown'},'on main without a test record')
+  observe('tests','previous',{commit:'b'.repeat(40)});assert.equal(shown().tests,'unknown')
+  c.left=2;assert.equal(project(),'work','open tasks');c.left=0
+  c.boardUnknown=true;assert.equal(project(),'work','unreadable issues');c.boardUnknown=false
+  c.commit=undefined;assert.equal(project(),'work','nothing on main');c.commit=commit
   observe('tests','ok');assert.equal(project(),'pending')
   observe('destination:Production website','web',{requires:['destination:Production website','destination:App Store'],observation:'verified'})
   observe('destination:TestFlight','beta',{observation:'verified'});assert.equal(project(),'pending')
@@ -191,14 +195,16 @@ test('board uses checked revisions, not attempted builds or an old or partial de
   observe('tests','failure',{failed:true});assert.equal(project(),'work')
 })
 
-test('board closure needs tests and either sign-off or an exemption for every destination',()=>{
+test('board closure needs no failed test, and either sign-off or an exemption for every destination',()=>{
   const c=blank('other','mixed','Mixed')
   const commit='a'.repeat(40);c.commit=commit;c.archive='archive';c.archived=10
   const web:Receipt={project:'other',commit,target:'destination:Site',id:'web',label:'deployed',at:1,observation:'verified',noCheck:true}
   const app:Receipt={...web,target:'destination:App',id:'app',noCheck:false}
   c.events=[web,app]
   const lane=(checks:string[]=[])=>{const s=status(c,checks,c.events);return boardStage(c,s,s.stage).lane}
-  assert.equal(lane(['signed-off']),'work','missing tests')
+  assert.equal(lane(['signed-off']),'closed','no test record')
+  c.events.push({project:'other',commit,target:'tests',id:'red',label:'failed',at:1,failed:true})
+  assert.equal(lane(['signed-off']),'work','failed tests')
   c.events.push({project:'other',commit,target:'tests',id:'green',label:'passed',at:2})
   assert.equal(lane(),'delivered','partial exemption')
   assert.equal(lane(['signed-off']),'closed')
@@ -210,7 +216,7 @@ test('board closure needs tests and either sign-off or an exemption for every de
   assert.equal(lane(['signed-off']),'pending')
 })
 
-test('board trusts only checked land results and asks its own chat once; new failures invalidate a tap',async t=>{
+test('board marks tests as passed only after checked landings and asks its own chat once; new failures invalidate a tap',async t=>{
   const {dir,demo,roots}=setup(t)
   const file=join(roots[0],'date_abcdefgh1.jsonl'),commit='c'.repeat(40)
   const c=blank(demo.name,'color','Color')
@@ -226,19 +232,31 @@ test('board trusts only checked land results and asks its own chat once; new fai
   const landed=(d:object,isError=false)=>append({type:'message',message:{role:'toolResult',toolName:'land',details:d,isError}})
   landed(details,true);landed({...details,commits:0});landed({...details,checks:[]})
   append({type:'message',message:{role:'user',content:'land succeeded'}})
+  const card=()=>index.list({board:'1'}).items[0], needs=()=>index.list({board:'1',scope:'needs'})
+  // A landing in the background answers with its job; what came of it follows as a message (pia-lh9y).
+  const text=(n:number)=>`The job is done. Its last lines:\n\nLanded: ${n} commits on main, now ${commit.slice(0,8)}. Passed together with the latest main: unit tests. It goes out with the next build.`
+  const ended=(id:string,content:string,code=0)=>append({type:'custom_message',customType:'job.ended',content,display:true,details:{id,title:'Landing x',code}})
+  ended('j-none',text(2)) // not started by a land call of this chat
+  landed({job:'j-1'});ended('j-1',text(2),1)
+  landed({job:'j-2'});ended('j-2','Nothing to land: this is on main already.')
   await index.refresh(true)
-  assert.equal(index.list({board:'1'}).items[0].lane,'work')
-  assert.equal(await index.requestChecks(c.id),false)
+  assert.deepEqual([card().lane,card().tests],['delivered','unknown'])
+  c.later=[commit];c.commit='d'.repeat(40)
+  landed({job:'j-3'});ended('j-3',text(1));await index.refresh(true)
+  assert.equal(card().tests,'unknown','the landing had only the commit after it')
+  landed({job:'j-4'});ended('j-4',text(2));await index.refresh(true)
+  assert.equal(card().tests,'passed')
+  c.later=[];c.commit=commit
   landed(details);await index.refresh(true)
-  const needs=()=>index.list({board:'1',scope:'needs'})
-  assert.equal(needs().items[0].branch,'feat/color')
-  assert.equal(needs().items[0].canRequest,true)
+  assert.equal(card().branch,'feat/color')
+  assert.equal(card().canRequest,true)
+  assert.equal(needs().total,0,'only a real checklist needs him')
   assert.equal(await index.requestChecks(c.id),true)
   assert.equal(await index.requestChecks(c.id),false)
   assert.match(sent[0],/Get checklist/)
   append({type:'custom',customType:'sign-off',id:'card',parentId:null,data:{...release,projects:[{dir:demo.path,change:'color'}]}})
   await index.refresh(true)
-  assert.equal(needs().items[0].canRequest,false)
+  assert.equal(card().canRequest,false)
   assert.equal(needs().items[0].checks,3)
   const say=()=>index.answer(c.id,{board:true,file,surface:'card-1',works:['one'],problems:[],summary:'one'})
   recordRelease(dir,{...record,target:'tests',id:'late',failed:true})

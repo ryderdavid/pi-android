@@ -53,11 +53,23 @@ The board SHALL use In progress, Landed / tests pass, Deployed and Closed in ord
 - **THEN** the change stays open at Deployed with the specific outstanding steps until all applicable checks pass
 
 #### Scenario: Incomplete work
-- **WHEN** tests have not passed on the landed revision or fixes or unlanded work remain
+- **WHEN** tests failed on the landed revision, or tasks, fixes or unlanded work remain
 - **THEN** show In progress irrespective of an earlier deployment
 
+#### Scenario: No test record
+- **WHEN** work is on main with nothing left to do and no test result was recorded for it
+- **THEN** it takes the stage that its delivery proves, and its detail says that the tests are unverified
+
+#### Scenario: Landing in the background
+- **WHEN** a landing runs as a job and ends well with its checks passed
+- **THEN** the changes among its commits count as tested
+
+#### Scenario: Only real checklists need him
+- **WHEN** a deployed change has no checklist yet
+- **THEN** it does not count in Needs you, and its card still offers to ask for one
+
 #### Scenario: Partial release
-- **WHEN** a tested revision is landed but a required destination is missing, stale, rolled back or unknown
+- **WHEN** a revision is landed without a failed test but a required destination is missing, stale, rolled back or unknown
 - **THEN** show Landed / tests pass, never offer sign-off and identify the missing evidence
 
 #### Scenario: All destinations

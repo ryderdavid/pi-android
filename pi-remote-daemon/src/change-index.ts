@@ -17,7 +17,7 @@ const slug=/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/
 export const key=(...parts:string[])=>createHash('sha256').update(parts.join('\0')).digest('hex').slice(0,24)
 export type Repo={name:string,path:string,folders:Map<string,string>}
 export type Change={id:string,project:string,name:string,title:string,dir?:string,archive?:string,plan:PlanChange,issues:Raw[],boardUnknown:boolean,
-  integration?:string[],left:number,at:number,planned?:number,landed?:number,commit?:string,branch?:string,files?:number,ahead?:number,archived?:number,
+  integration?:string[],/** The commits of main that came right after [commit], nearest first. */ later?:string[],left:number,at:number,planned?:number,landed?:number,commit?:string,branch?:string,files?:number,ahead?:number,archived?:number,
   targets:Set<string>,events:Receipt[],docs:string[],partial?:boolean}
 export function blank(project:string,name:string,title:string):Change{
   return {id:key(project,name),project,name,title,plan:linkChange(name,'',[]),issues:[],boardUnknown:false,left:0,at:0,targets:new Set(),events:[],docs:[]}
@@ -100,9 +100,11 @@ async function commits(repo:Repo,main:string,rows:Change[],events:Receipt[]){
   // is that branch; do not attribute the result to unrelated work on main.
   const integrated=new Map<string,string[]>()
   const latest=new Map<string,Map<string,string>>(), packages=new Map<string,Set<string>>(), touched=new Set<string>()
+  const walked:string[]=[]
   const generation=new Map(rows.filter(c=>!c.archive).map(c=>[c.name,c]))
   for(const block of log.split('\x01').slice(1)){
     const [head,...rest]=block.split('\n'), [sha,time,parents,subject]=head.split('\x02'), paths=rest.filter(Boolean), at=Number(time)*1000
+    walked.push(sha)
     if(parents.includes(' ')){
       if(/^Take in the latest (main|master)$/.test(subject))integrated.set(parents.split(' ')[0],[sha,...integrated.get(sha)??[]])
       continue
@@ -117,7 +119,7 @@ async function commits(repo:Repo,main:string,rows:Change[],events:Receipt[]){
       if(paths.includes('openspec/changes/'+c.name+'/proposal.md'))c.planned=at
       const code=paths.filter(p=>!ASIDE.test(p))
       if(!code.length||/^Build \d+\b/.test(subject))continue
-      if(!c.commit){c.commit=sha;c.landed=at;c.integration=integrated.get(sha)}
+      if(!c.commit){c.commit=sha;c.landed=at;c.integration=integrated.get(sha);c.later=walked.slice(-41,-1).reverse()}
       if(repo.name==='pi-android'){
         // Newest first. A daemon-only follow-up does not change the APK (and vice versa).
         const heads=latest.get(c.id)??new Map<string,string>()
