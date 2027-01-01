@@ -332,6 +332,9 @@ internal fun ChatBody(
     LaunchedEffect(composerFocusRev) { if (composerTakesKeys) { delay(1_000); composerTakesKeys = false } }
     var promptHistoryOpen by remember { mutableStateOf(false) }
     var composerFolded by remember { mutableStateOf(false) }
+    // He writes in the line of a card: the message box is one line high meanwhile, or the keyboard and it would cover the card.
+    var writesInCard by remember { mutableStateOf(false) }
+    val onWritesInCard = remember { { on: Boolean -> writesInCard = on } }
     LaunchedEffect(state.focusDraft) {
         if (state.focusDraft) {
             composerFolded = false
@@ -1486,8 +1489,11 @@ internal fun ChatBody(
         foldController.expand()
         composerFolded = false
     }
-    LaunchedEffect(imeVisible, emptyTranscript, paletteOpen) {
-        if (imeVisible || emptyTranscript || paletteOpen) {
+    LaunchedEffect(writesInCard) {
+        if (writesInCard && chrome == null) composerFolded = true
+    }
+    LaunchedEffect(imeVisible, emptyTranscript, paletteOpen, writesInCard) {
+        if (!writesInCard && (imeVisible || emptyTranscript || paletteOpen)) {
             foldController.expand()
             composerFolded = false
         }
@@ -1665,6 +1671,7 @@ internal fun ChatBody(
             val narrowed = remember(window, chrome != null) { if (chrome == null || window.screenWidthDp <= CHAT_WIDEST.value) window else android.content.res.Configuration(window).apply { screenWidthDp = CHAT_WIDEST.value.toInt() } }
             CompositionLocalProvider(
                 LocalChatUnder provides { dockHeightPx },
+                LocalChatWritesInCard provides onWritesInCard,
                 androidx.compose.ui.platform.LocalConfiguration provides narrowed,
                 app.pi.ui.extension.LocalToolRenderer provides sharedToolRenderer,
                 app.pi.ui.extension.LocalOverriddenNativeTools provides state.overriddenNativeTools,
