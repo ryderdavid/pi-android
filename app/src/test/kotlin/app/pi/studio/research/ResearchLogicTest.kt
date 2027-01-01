@@ -135,6 +135,10 @@ class ResearchLogicTest {
         researchPlate(listOf(early, ready))!!.let { assertEquals("trout-0a1b2c3d.jpg", it.file); assertEquals("as it was painted, not as ordered", 1200f / 675f, it.shape, .001f) }
         assertTrue(researchPlate(listOf(tool("plate", "{}", details = """{"step":"none","reason":"refused"}""")))!!.refused)
         assertFalse(researchPlate(listOf(tool("plate", "{}", details = """{"step":"none","reason":"limit"}""")))!!.refused)
+        val drawn = tool("page", "{}", ToolStatus.Pending)
+        researchPlate(listOf(read, drawn))!!.let { assertEquals("a page says so from the start", "drawing", it.step); assertTrue(it.waits) }
+        assertEquals("again", researchPlate(listOf(drawn.copy(liveDetails = json("""{"step":"again"}"""))))!!.step)
+        researchPlate(listOf(tool("chart", "{}", details = """{"chart":"x","look":1}""")))!!.let { assertEquals("it stands in the answer", "made", it.step); assertFalse(it.waits); assertTrue("no line for these steps", it.alone) }
         assertNull("a tool that failed", researchPlate(listOf(tool("plate", "{}", ToolStatus.Error))))
     }
 }

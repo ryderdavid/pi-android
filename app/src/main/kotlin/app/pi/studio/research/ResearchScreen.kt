@@ -425,7 +425,7 @@ private fun PlateSteps(plate: ResearchPlate, next: app.pi.protocol.TranscriptIte
         }
         "ready" -> if (live && next == null && plate.file != null && store != null) app.pi.ui.a2ui.PlateCard(remember(store) { store() }, plate.file, tr("正在添加标注", "Adding the labels"), Modifier.padding(top = PiSpacing.blockGap), plate.shape)
         else -> if (live && next == null && plate.waits) app.pi.ui.genui.GenPendingCard(null, Modifier.padding(top = PiSpacing.blockGap).testTag("plate-waiting"), label = when (plate.step) {
-            "checking" -> tr("正在检查", "Checking them"); "again" -> tr("再修正一次", "One more correction"); "states" -> tr("正在绘制另一种状态", "Painting its other state")
+            "drawing" -> tr("正在绘制图示", "Drawing it"); "checking" -> tr("正在检查", "Checking them"); "again" -> tr("再修正一次", "One more correction"); "states" -> tr("正在绘制另一种状态", "Painting its other state")
             else -> tr("正在绘制三个版本", "Painting three versions")
         }, room = PLATE_ROOM)
     }

@@ -7,9 +7,11 @@ import type { Pages } from './page-place.ts'
 import { GUIDE } from './research-pages.ts'
 
 export const DESIGNERS=['anthropic/claude-opus-5-6','openai-codex/gpt-6.3-astra']
+/** Draws less well and more than twice as fast. It begins when the designer has nothing yet after a while, so that there is a page at all. */
+export const QUICK='anthropic/claude-sonnet-5-6'
 const MOST=40*1024
 /** How long each part may take. He has read the short answer and waits for the picture; a part that is late is left out. */
-export const LIMITS={design:110_000,second:25_000,reader:35_000,corrections:45_000}
+export const LIMITS={design:200_000,second:25_000,quick:120_000,reader:35_000,corrections:45_000}
 /** The value, or null when it is not there in time. Raced too: a stuck stream may not honour its signal. */
 export const inTime=<T>(work:Promise<T>,ms:number):Promise<T|null>=>{ let timer:NodeJS.Timeout|undefined; return Promise.race([work,new Promise<null>(done=>{ timer=setTimeout(()=>done(null),ms) })]).finally(()=>clearTimeout(timer)) }
 /** All that are ready in time. Once the first one is there, the others get a little longer and no more. */
@@ -65,28 +67,34 @@ export function registerDesigner(pi:any,pages:Pages,library:Library,load:(f:stri
       facts:Type.String({minLength:40,maxLength:9000}), see:Type.String({maxLength:300}),
       ideas:Type.Array(Type.String({maxLength:400}),{minItems:1,maxItems:2}),
     }),
-    async execute(_id:string,a:any,signal:AbortSignal|undefined,_update:unknown,ctx:any){
+    async execute(_id:string,a:any,signal:AbortSignal|undefined,update:any,ctx:any){
       const began=Date.now(), times:Record<string,number>={}, mark=(n:string)=>{ times[n]=Math.round((Date.now()-began)/1000) }
-      const registry=ctx.modelRegistry, model=DESIGNERS.map(d=>registry.find(d.slice(0,d.indexOf('/')),d.slice(d.indexOf('/')+1))).find(Boolean)??ctx.model
+      const registry=ctx.modelRegistry, named=(d:string)=>registry.find(d.slice(0,d.indexOf('/')),d.slice(d.indexOf('/')+1)), model=DESIGNERS.map(named).find(Boolean)??ctx.model
+      const step=(s:'drawing'|'checking'|'again')=>update?.({content:[{type:'text',text:s}],details:{page:a.name,step:s}}); step('drawing')
       const branch=ctx.sessionManager.getBranch() as any[], texts=(c:any)=>typeof c==='string'?c:(c??[]).map((x:any)=>x.text??'').join(' ')
       const asked=branch.filter(e=>e?.message?.role==='user').map(e=>texts(e.message.content)).slice(-2).join('\nthen: '), form=branch.findLast(e=>e?.customType==='research-route')?.details?.kind??null
-      const ask=async(system:string,content:Block[],reasoning:string,ms:number)=>{ const late=AbortSignal.timeout(ms), m=await inTime<any>(registry.streamSimple(model,{systemPrompt:system,messages:[{role:'user',timestamp:Date.now(),content}]},{reasoning,signal:signal?AbortSignal.any([signal,late]):late}).result(),ms); return (m?.content??[]).filter((c:any)=>c.type==='text').map((c:any)=>c.text).join('') as string }
+      const ask=async(system:string,content:Block[],reasoning:string,ms:number,by=model)=>{ const late=AbortSignal.timeout(ms), m=await inTime<any>(registry.streamSimple(by,{systemPrompt:system,messages:[{role:'user',timestamp:Date.now(),content}]},{reasoning,signal:signal?AbortSignal.any([signal,late]):late}).result(),ms); return (m?.content??[]).filter((c:any)=>c.type==='text').map((c:any)=>c.text).join('') as string }
       const matter=`He asked: ${asked}\nThe short answer, which stands above the page already: ${a.answer}\nWhat the eye has to find in three seconds: ${a.see}\n\nThe facts. Use no others:\n${a.facts}`
       const known=await pool(library,form,load).catch(()=>[] as Block[]); mark('library')
       const see=(html:string)=>seeAsHe(html,library,load)
-      const draft=async(idea:string,i:number):Promise<Draft|null>=>{
-        const html=readPage(await ask(GUIDE,[...known,say(`${matter}\n\nYour design. Somebody else makes another one, so stay with this idea and make the most of it: ${idea}\n\nAnswer with the fence and nothing else.`)],'low',LIMITS.design).catch(()=>''))
-        return html.includes('<')&&html.length<=MOST?{id:'AB'[i],html,seen:await see(html)}:null
+      const draft=async(idea:string,id:string,ms=LIMITS.design,by=model):Promise<Draft|null>=>{
+        const html=readPage(await ask(GUIDE,[...known,say(`${matter}\n\nYour design. Somebody else makes another one, so stay with this idea and make the most of it: ${idea}\n\nAnswer with the fence and nothing else.`)],'low',ms,by).catch(()=>''))
+        return html.includes('<')&&html.length<=MOST?{id,html,seen:await see(html)}:null
       }
-      const set=await firstAnd((a.ideas as string[]).map(draft),LIMITS.design+5000,LIMITS.second); mark('designs')
+      const works=(a.ideas as string[]).map((idea,i)=>draft(idea,'AB'[i])), quick=named(QUICK)
+      let here=false; for(const w of works)void w.then(d=>{ if(d)here=true },()=>{})
+      if(quick)works.push(new Promise<void>(go=>{ const t=setTimeout(go,LIMITS.quick); signal?.addEventListener('abort',()=>{ clearTimeout(t); go() },{once:true}) }).then(()=>here||signal?.aborted?null:draft(a.ideas[0],'C',LIMITS.design-LIMITS.quick,quick)))
+      const set=await firstAnd(works,LIMITS.design+5000,LIMITS.second); mark('designs')
       if(signal?.aborted)throw Error('Stopped')
       if(!set.length)throw Error('No design came. Answer in words, or with the tool chart if it is made of values.')
       const shown=(d:Draft)=>[say(`Version ${d.id}. Measured: ${d.seen?.faults.join('; ')||'nothing wrong'}`),...(d.seen?.images??[]).map(image)]
       let best=set[0], opinion:Opinion|undefined
       if(set.some(d=>d.seen)){
+        step('checking')
         const v=readJson(await ask(READER,[...known,say(matter),...set.flatMap(shown)],'low',LIMITS.reader).catch(()=>'')); mark('reader')
         best=set.find(d=>d.id===v?.best)??set[0]; opinion=v?.versions?.[best.id]
         if(opinion?.verdict!=='good'||best.seen?.faults.length){
+          step('again')
           const wrong=[...(best.seen?.faults??[]),...(opinion?.faults??[]).map(f=>`${f.what} ${f.fix??''}`)].map(f=>'- '+f).join('\n')
           const fix=edited(best.html,readJson(await ask(GUIDE,[...known,say(`${matter}\n\nThis is your page:\n\`\`\`page\n${best.html}\n\`\`\`\n\nThis is how his phone shows it:`),...(best.seen?.images??[]).map(image),say(`Put these right and leave everything else as it is:\n${wrong}\n\nChange only the passages that are at fault. Answer with one JSON object and nothing else: {"edits":[{"old":"a passage copied exactly from the page, long enough to stand there only once","new":"what takes its place"}]}`)],'low',LIMITS.corrections).catch(()=>''))?.edits)
           if(fix.done&&fix.html.length<=MOST){ const seen=await see(fix.html); if(seen&&seen.faults.length<=(best.seen?.faults.length??0))best={id:best.id+'2',html:fix.html,seen} }

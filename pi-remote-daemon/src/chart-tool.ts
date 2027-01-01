@@ -58,7 +58,8 @@ export function registerChart(pi:any,pages:Pages,library:Library){
       spec:Type.String({maxLength:12000,description:'The JSON'}),
       from:Type.String({maxLength:700,description:'In at most 300 letters, what he has to know to read it right: a rule of thumb you used, what is uncertain, the sources and when they were read'}),
     }),
-    async execute(_id:string,a:any){
+    async execute(_id:string,a:any,_signal?:unknown,update?:any){
+      update?.({content:[{type:'text',text:'drawing'}],details:{chart:a.name,step:'drawing'}})
       let spec:any; try { spec=JSON.parse(a.spec) } catch(e:any) { throw Error('spec is not valid JSON: '+e.message) }
       const fault=specFault(spec); if(fault)throw Error(fault)
       const at=Date.now(), html=chartPage(a,spec), seen=await seeAsHe(html,library,async()=>null,false), broken=seen?.faults.find(f=>f.startsWith('script error'))
