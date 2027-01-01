@@ -53,3 +53,18 @@ test('a chart grows while it is written: nothing that stands vanishes, and the e
     assert.equal(await page.evaluate(h => (window as any).pi.grow(h, true), chartPage(words as any, other)), 'ok'); assert.match(await page.evaluate(() => document.querySelector('#c')!.textContent!), /almost certain|Sky/)
   }
 })
+
+test('the words of a point never lie on its curve, also at a peak right under the edge', { skip: !chrome && 'needs Chrome' }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true }); t.after(() => browser.close())
+  const [css, chartCss, js, chartJs] = await Promise.all(['kit.css', 'chart.css', 'kit.js', 'chart.js'].map(f => readFile(new URL(f, KIT), 'utf8')))
+  const calls = JSON.parse(await readFile(new URL('./fixtures/research-page/chart-calls.json', import.meta.url), 'utf8')).map((c: any) => typeof c.spec === 'string' ? JSON.parse(c.spec) : c.spec)
+  // A peak at every place of the axis, sharp and flat, with one line of words and with two.
+  const peak = (at: number, flat: number, text: string[]) => ({ x: curve.x, rows: [{ group: 'Chance of rain', first: true }, { height: 170, y: { from: 0, to: 100, ticks: [0, [50, '50%'], [100, '100%']] }, marks: [{ area: Array.from({ length: 25 }, (_, i) => [20 + i, Math.max(4, 99 - Math.max(0, Math.abs(20 + i - at) - flat) * 14)]) }, { point: [at, 99], text }] }] })
+  const specs = [...calls.map((spec: any, i: number) => [`his ${i}`, spec]), ...[20, 22, 25, 32, 40, 44].flatMap(at => [0, 1].flatMap(flat => [['99%'], ['99% at 1 AM', 'nearly certain']].map(text => [`peak ${at} ${flat} ${text.length}`, peak(at, flat, text)])))]
+  for (const width of [320, 391]) { const page = await browser.newPage({ viewport: { width, height: 760 } })
+    for (const [name, spec] of specs) {
+      await page.setContent(`<!doctype html><html class="light"><head><style>${css}${chartCss}</style><script>${js}</script><script>${chartJs}</script></head><body>${chartPage(words as any, spec)}</body></html>`); await page.waitForTimeout(60)
+      const on = await page.evaluate(() => { const out: string[] = [], lines = [...document.querySelectorAll<SVGPathElement>('#c path[fill=none]')].filter(e => !e.getAttribute('style')!.includes('--line')).map(e => Array.from({ length: 400 }, (_, i) => e.getPointAtLength(e.getTotalLength() * i / 399)))
+        for (const e of document.querySelectorAll<SVGTextElement>('#c text')) { if (!e.getAttribute('style')!.includes('paint-order')) continue; const b = e.getBBox(); if (lines.some(l => l.some(p => p.x > b.x && p.x < b.x + b.width && p.y > b.y + 3 && p.y < b.y + b.height - 3))) out.push(e.textContent!) } return out })
+      assert.deepEqual(on, [], `${name} at ${width}`) } }
+})
