@@ -227,8 +227,9 @@ test('board marks tests as passed only after checked landings and asks its own c
   const record:Receipt={project:demo.path,commit,target:'direct',id:'live',at:1,label:'current',chat:file,changes:['color']}
   c.events=[record]; recordRelease(dir,record)
   const sent:string[]=[]
+  let reply=async()=>{}
   const index=new ChangeIndex({dir,roots,attention:async()=>[],watch:{items:[],ready:[]},repos:async()=>[demo],
-    index:async()=>[c],answer:async(chat,answer)=>{assert.equal(chat.sessionFile,file);sent.push(answer.message)}})
+    index:async()=>[c],answer:async(chat,answer)=>{assert.equal(chat.sessionFile,file);sent.push(answer.message);await reply()}})
   const append=(e:object)=>appendFileSync(file,JSON.stringify(e)+'\n')
   append({type:'session',cwd:demo.path})
   const details={commit,branch:'feat/color',commits:1,checks:['unit tests']}
@@ -254,12 +255,23 @@ test('board marks tests as passed only after checked landings and asks its own c
   assert.equal(card().branch,'feat/color')
   assert.equal(card().canRequest,true)
   assert.equal(needs().total,0,'only a real checklist needs him')
-  assert.equal(await index.requestChecks(c.id),true)
-  assert.equal(await index.requestChecks(c.id),false)
+  const soon=()=>new Promise(r=>setTimeout(r,5))
+  // Out of reach: the button comes back, and the card says why.
+  reply=async()=>{throw new Error('This chat is unavailable')}
+  assert.equal(index.requestChecks(c.id),true);await soon()
+  assert.deepEqual([card().asking,card().askFailed,card().canRequest],[false,true,true])
+  // At once, whatever the chat does: it may wake for longer than the message waits, and has it all the same.
+  let late=(_:Error)=>{};reply=()=>new Promise<void>((_,no)=>{late=no});sent.length=0
+  assert.equal(index.requestChecks(c.id),true)
+  assert.deepEqual([card().asking,card().askFailed,card().canRequest],[true,false,false])
+  await soon();late(new Error('chat.send timeout'));await soon()
+  assert.equal(card().asking,true)
+  assert.equal(index.requestChecks(c.id),true);await soon()
+  assert.equal(sent.length,1,'a second tap sends nothing');reply=async()=>{}
   assert.match(sent[0],/Get checklist/)
   append({type:'custom',customType:'sign-off',id:'card',parentId:null,data:{...release,projects:[{dir:demo.path,change:'color'}]}})
   await index.refresh(true)
-  assert.equal(card().canRequest,false)
+  assert.deepEqual([card().canRequest,card().asking],[false,false])
   assert.equal(needs().items[0].checks,3)
   const say=()=>index.answer(c.id,{board:true,file,surface:'card-1',works:['one'],problems:[],summary:'one'})
   recordRelease(dir,{...record,target:'tests',id:'late',failed:true})

@@ -89,6 +89,8 @@ const unique=<T>(items:T[])=>[...new Set(items)]
 const checkKey=(file:string,check:{surface?:string,items:{id:string,state:string}[]})=>[idOfFile(file),check.surface,...check.items.filter(i=>i.state==='waiting').map(i=>i.id)].join(' ')
 /** A busy chat takes the answer when its turn ends. After this long it is asked for again. */
 const SENT_MS=30*60_000
+/** A chat that was asked for its checklist and wrote none in this time can be asked again. */
+const ASKED_MS=10*60_000
 function attach(c:Entry,chat:SpecChat){
   if(!c.chats.some(o=>idOfFile(o.file)===idOfFile(chat.file)))c.chats.push(chat)
 }
@@ -215,6 +217,9 @@ export class ChangeIndex {
   private sourcesFailed=false
   private visible=new Map<string,Entry[]>()
   private sent=new Map<string,number>()
+  /** Changes whose chat was asked for a checklist, and those whose chat could not be reached. */
+  private asked=new Map<string,number>()
+  private unasked=new Set<string>()
   constructor(host:Host){this.host=host}
 
   // Build 125 discards the whole page when loading is true. Only the absence
@@ -351,8 +356,11 @@ export class ChangeIndex {
     if(!this.sourcesFailed&&!c.partial&&!c.build&&!c.files&&!c.ahead&&!c.left&&status(c,c.checks,current).installed)return c
     return {...c,requests:c.requests.filter(r=>r.check===undefined)}
   }
+  private asks(c:Entry){
+    return !c.checks.length&&Date.now()-(this.asked.get(c.id)??0)<ASKED_MS
+  }
   private canRequest(c:Entry){
-    return !!this.host.answer&&!c.checks.length&&!c.sent.length&&!c.partial&&!c.boardUnknown&&
+    return !!this.host.answer&&!this.asks(c)&&!c.checks.length&&!c.sent.length&&!c.partial&&!c.boardUnknown&&
       c.chats.some(h=>h.workspaceId!=='unavailable')
   }
   private summary(c:Entry){
@@ -366,6 +374,7 @@ export class ChangeIndex {
     const pending=lane==='pending'?c.events.findLast(e=>e.target.startsWith('destination:')&&!s.verified.includes(e.target)):undefined
     return {...s,lane,tests,reason:pending?.reason,follow:pending?.follow,chatCount:c.chats.length,issueCount:c.issues.length,docCount:c.docs.length,
       checks:c.requests.filter(r=>r.check).length,sending:c.sent.length>0,canRequest:lane==='delivered'&&s.left.includes('check')&&this.canRequest(c),
+      asking:this.asks(c),askFailed:!c.checks.length&&this.unasked.has(c.id),
       id:c.id,name:c.name,project:c.project,title:c.title,stage,at,folded,queue:c.queue,order:c.order,build:c.build,ready:c.ready,
       ahead:c.ahead,files:c.files,branch:c.branch??c.checkedBranch,done:c.plan.completedTasks,total:c.plan.totalTasks,request:c.requests[0]?.text,needs:c.requests.length,
       version:c.events.findLast(e=>e.target==='build'&&!e.failed)?.label,failed:latest?.failed,blocked:c.issues.some(i=>i.status==='blocked')}
@@ -443,21 +452,24 @@ export class ChangeIndex {
     await this.relink().catch(()=>{})
     return ok
   }
-  /** A tap asks the linked session for its real checklist. It never creates an approval. */
-  async requestChecks(id:string){
-    await this.relink()
+  /** A tap asks the linked session for its real checklist. It never creates an approval. Answers at once from what is
+   * known: waking the chat and its reading take their time, and the card says so meanwhile. */
+  requestChecks(id:string):boolean{
     const c=this.entries.find(r=>r.id===id)
-    if(!c||!this.host.answer||!this.canRequest(c)||this.sourcesFailed||this.errors.includes(c.project))return false
+    if(!c||!this.host.answer)return false
+    if(this.asks(c))return true // asked already: a second tap is not a second message
+    if(!this.canRequest(c)||this.sourcesFailed||this.errors.includes(c.project))return false
     const s=status(c,c.checks,this.receipts)
     if(boardStage(c,s,s.stage).lane!=='delivered'||!s.left.includes('check'))return false
     const chat=c.chats.filter(h=>h.workspaceId!=='unavailable').sort((a,b)=>Number(!!b.current)-Number(!!a.current)||b.workedAt-a.workedAt)[0]
-    const token='request:'+id
-    if(Date.now()-(this.sent.get(token)??0)<SENT_MS)return false
-    this.sent.set(token,Date.now())
-    try{
-      await this.host.answer({id:idOfFile(chat.file),sessionFile:chat.file,workspaceId:chat.workspaceId},
-        {message:`I tapped Get checklist for ${c.project}/${c.name} in Changes. Verify the deployment and open its sign-off checklist here. Do not deploy, close or approve anything.`})
-    }catch(error){this.sent.delete(token);throw error}
+    this.asked.set(id,Date.now());this.unasked.delete(id)
+    void Promise.resolve().then(()=>this.host.answer!({id:idOfFile(chat.file),sessionFile:chat.file,workspaceId:chat.workspaceId},
+      {message:`I tapped Get checklist for ${c.project}/${c.name} in Changes. Verify the deployment and open its sign-off checklist here. Do not deploy, close or approve anything.`}))
+      .catch(error=>{
+        // No reply in time is not a refusal: the chat was still waking and has the message.
+        if(/ timeout$/.test(String((error as Error)?.message)))return
+        this.asked.delete(id);this.unasked.add(id)
+      })
     return true
   }
   async doc(id:string,name:string){
@@ -476,7 +488,7 @@ export function registerChanges(app:FastifyInstance,host:Host){
   })
   app.post('/api/v1/changes/:id/checklist',async(req,res)=>{
     const {id}=z.object({id:z.string().regex(/^[a-f0-9]{24}$/)}).parse(req.params)
-    return await index.requestChecks(id)?{}:res.code(409).send({})
+    return index.requestChecks(id)?{}:res.code(409).send({})
   })
   app.post('/api/v1/changes/:id/answer',async(req,res)=>{
     const {id}=z.object({id:z.string().regex(/^[a-f0-9]{24}$/)}).parse(req.params)

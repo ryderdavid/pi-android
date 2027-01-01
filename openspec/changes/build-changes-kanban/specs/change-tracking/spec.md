@@ -68,6 +68,11 @@ The board SHALL use In progress, Landed / tests pass, Deployed and Closed in ord
 - **WHEN** the newest code of a change is verified at every required destination while no later app build has it
 - **THEN** it is Deployed and its checklist can be answered
 
+#### Scenario: Asking for a checklist
+- **WHEN** the owner taps Get checklist
+- **THEN** the card says at once that its chat was asked, also while that chat wakes, and a second tap sends nothing
+- **AND** the button comes back with the reason when the chat cannot be reached
+
 #### Scenario: Only real checklists need him
 - **WHEN** a deployed change has no checklist yet
 - **THEN** it does not count in Needs you, and its card still offers to ask for one

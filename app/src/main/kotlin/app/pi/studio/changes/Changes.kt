@@ -30,12 +30,13 @@ import kotlinx.serialization.json.*
     val issues: List<Issue> = emptyList(), val events: List<Event> = emptyList(), val requests: List<Need> = emptyList(), /** Answered, and its chat has not dealt with it yet. */ val sent: List<Need> = emptyList(),
     val chatCount: Int = 0, val issueCount: Int = 0, val docCount: Int = 0,
     val lane: String = "work", val tests: String = "unknown", val checks: Int = 0,
-    val sending: Boolean = false, val canRequest: Boolean = false, val reason: String? = null, val follow: String? = null, val noCheck: Boolean = false,
+    val sending: Boolean = false, val canRequest: Boolean = false, /** Its chat was asked for a checklist and writes it. */ val asking: Boolean = false, val askFailed: Boolean = false, val reason: String? = null, val follow: String? = null, val noCheck: Boolean = false,
 ) {
-    val reviewable get() = lane == "delivered" && tests == "passed" && installed && !fixing &&
-        !failed && files == 0 && ahead == 0 && ready == null && build == null && required.isNotEmpty() &&
+    /** The Mac decides what is Deployed. No rule of its own here: an older one kept deployed work from being signed off. */
+    val reviewable get() = lane == "delivered" && tests != "failed" && installed && !fixing &&
+        files == 0 && ahead == 0 && build == null && required.isNotEmpty() &&
         verified.containsAll(required) && left.none { it == "tasks" || it == "delivery" || it == "unknown" }
-    val needsReview get() = reviewable && "check" in left && (checks > 0 || canRequest)
+    val needsReview get() = reviewable && "check" in left && (checks > 0 || canRequest || asking)
 }
 @Serializable internal data class ChangePage(
     val revision: Long = 0, val loading: Boolean = false, val projects: List<String> = emptyList(), val errors: List<String> = emptyList(),

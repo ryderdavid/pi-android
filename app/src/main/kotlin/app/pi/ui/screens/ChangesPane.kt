@@ -84,12 +84,16 @@ internal fun ChangesPane(state: ChangesState, api: StudioApi, session: PiSession
             request = { id ->
                 if (state.pending[id] != true) {
                     state.pending[id] = true
+                    state.notices.remove(id)
                     scope.launch {
                         val result = withContext(Dispatchers.IO) { runCatching { api.requestChecklist(id) } }
-                        state.notices[id] = if (result.isSuccess) tr("已请求清单", "Checklist requested")
-                            else tr("无法获取清单，请刷新后重试", "Couldn’t get the checklist. Refresh and retry.")
-                        state.pending.remove(id)
+                        if (result.isFailure) {
+                            state.notices[id] = tr("无法请求清单，请重试", "Couldn’t ask for the checklist. Try again.")
+                            state.pending.remove(id)
+                        }
                         state.retry++
+                        // The Mac says from now on that its chat was asked.
+                        if (result.isSuccess) { kotlinx.coroutines.delay(4_000); state.pending.remove(id) }
                     }
                 }
             },
@@ -331,9 +335,10 @@ private fun DeliveryAction(c: Change, state: ChangesState, actions: BoardActions
         }
         c.sending -> BoardAction("state-$id", tr("已发送 · 等待收尾", "Sent · waiting for closure"), icon = PiIcons.Schedule, muted = true)
         c.needsReview -> {
-            if (state.pending[id] == true) Message(tr("正在请求清单…", "Requesting checklist…"))
+            if (c.asking || state.pending[id] == true) BoardAction("asked-$id", tr("已询问会话 · 清单会出现在这里", "Asked its chat · the checklist comes here"), icon = PiIcons.Schedule, muted = true)
             else BoardAction("request-$id", tr("获取清单", "Get checklist")) { actions.request(id) }
-            state.notices[id]?.let { Text(it, style = PiType.caption, color = PiTheme.palette.muted) }
+            val notice = state.notices[id] ?: if (c.askFailed && !c.asking && state.pending[id] != true) tr("无法联系会话，请重试", "Couldn’t reach its chat. Try again.") else null
+            notice?.let { Text(it, Modifier.padding(bottom = PiSpacing.inner), style = PiType.caption, color = PiTheme.palette.muted) }
         }
         "check" in c.left -> BoardAction("state-$id", tr("等待验收清单", "Waiting for checklist"), muted = true)
         else -> BoardAction("state-$id", tr("已核实 · 正在收尾", "Verified · closing records"), icon = PiIcons.Check, muted = true)
