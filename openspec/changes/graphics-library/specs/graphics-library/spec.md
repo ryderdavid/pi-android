@@ -1,0 +1,46 @@
+## ADDED Requirements
+
+### Requirement: He can say whether a graphic is good
+Under a graphic of an answer the app SHALL offer a thumb up and a thumb down that take no more room than the line that is there, and SHALL let him add a few words without asking for them.
+
+#### Scenario: One tap
+- **WHEN** he taps a thumb
+- **THEN** it is marked and kept, and one optional line opens below it
+
+#### Scenario: He goes on
+- **WHEN** he does not touch the line for six seconds
+- **THEN** it closes, and the verdict stays
+
+#### Scenario: Another mind
+- **WHEN** he taps the other thumb, or the same one again
+- **THEN** the verdict changes, or is taken back
+
+#### Scenario: No connection
+- **WHEN** the Mac cannot be reached
+- **THEN** the thumb is not marked, and the line says that it was not saved
+
+#### Scenario: Later
+- **WHEN** he opens the chat on another day
+- **THEN** his verdict still stands under the graphic
+
+### Requirement: Verdicts are kept with their graphic
+The Mac SHALL keep each judged graphic with its question, the verdict and his own words, in a private place, and SHALL remove it when he takes the verdict back.
+
+#### Scenario: What is not his
+- **WHEN** a design was made and passed over
+- **THEN** it is not in the library
+
+### Requirement: The next graphic learns from them
+The designer of a page SHALL see pages he liked and pages he did not like, with his words, and SHALL see its own page as his phone shows it before he does.
+
+#### Scenario: Both sides
+- **WHEN** a page is designed
+- **THEN** the examples hold liked and disliked ones, those of the same form first, drawn in his present theme
+
+#### Scenario: A fault
+- **WHEN** words lie on each other, are cut off, or a script fails
+- **THEN** it is put right, or the page is left out
+
+#### Scenario: Only what was checked
+- **WHEN** the facts do not hold a number
+- **THEN** the page does not show it

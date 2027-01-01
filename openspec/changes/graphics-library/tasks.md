@@ -1,0 +1,23 @@
+## 1. The library on the Mac
+- [ ] 1.1 Entries, verdicts, taking back; the page found in the chat by its name; tests
+- [ ] 1.2 `graphicLoad` and `graphicRate` for the app
+- [ ] 1.3 The seven first entries
+
+## 2. Thumbs in the app
+- [ ] 2.1 The strip without strokes, thumbs, the optional line; states from the Mac; tests
+- [ ] 2.2 Compare with the board: rest, liked, disliked, dark, narrow
+
+## 3. The designer
+- [ ] 3.1 The look: Chrome, his theme and width, measured faults
+- [ ] 3.2 Two designs, a reader, edits; the library as context
+- [ ] 3.3 Instructions of Research: facts instead of a page; no advice for words; no table as a way out
+
+## 4. Time
+- [ ] 4.1 Each part timed; the finished page under two minutes in four of five questions
+
+## 5. Other graphics
+- [ ] 5.1 Charts and paintings in Research
+- [ ] 5.2 Graphics in the other chats
+
+## 6. Release
+- [ ] 6.1 Both together on the A35; new questions in three services; the owner's yes
