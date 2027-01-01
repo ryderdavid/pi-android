@@ -27,8 +27,9 @@
 
 ## 5. Other graphics
 - [x] 5.1 Charts and paintings in Research: both are pages and have the strip since build 166
-- [ ] 5.2 Flow, comparison, chart, sketch and free drawings in the other chats. Mock: board `thumbs-elsewhere`, a in the title line, b the strip. Not on cards that ask, report or plan
-- [ ] 5.3 His verdicts reach the chats that draw these cards: what it was, his words; at most three of each side
+- [x] 5.2 Flow, comparison, chart, sketch and free drawings in the other chats: in the title line (board `thumbs-elsewhere`, a). While the line is open the round buttons step aside and the message box is small
+- [x] 5.3 His verdicts reach the chats that draw these cards: what it was, his words; at most three of each side
+- [ ] 5.4 Out: the next build on the Fold, then the Mac service; the owner's sign-off
 
 ## 6. Release
 - [x] 6.1 Both together on the A35; new questions in three services; the owner's yes
