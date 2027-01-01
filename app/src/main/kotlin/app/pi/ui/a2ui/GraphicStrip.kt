@@ -59,14 +59,14 @@ import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiTextField
 import app.pi.ui.components.PiType
 import app.pi.ui.genui.GenHeaderButton
+import app.pi.ui.screens.CardLine
+import app.pi.ui.screens.LocalCardLine
 import app.pi.ui.screens.LocalChatUnder
-import app.pi.ui.screens.LocalChatWritesInCard
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -148,10 +148,11 @@ internal fun GraphicWhy(judge: GraphicJudge, bring: BringIntoViewRequester, heig
             bring.bringIntoView(Rect(0f, 0f, height().width.toFloat(), height().height + under() + with(density) { PiSpacing.tapTarget.toPx() }))
         }
     }
-    val writes by rememberUpdatedState(LocalChatWritesInCard.current)
-    // Only the card in which he writes says so, and only it takes that back.
-    val busy = judge.writing && judge.open
-    LaunchedEffect(judge, busy) { if (busy) try { writes(true); awaitCancellation() } finally { writes(false) } }
+    val tell by rememberUpdatedState(LocalCardLine.current)
+    // Only the card whose line is open says so, and only it takes that back.
+    LaunchedEffect(judge, judge.open) {
+        if (judge.open) try { snapshotFlow { judge.writing }.collect { tell(if (it) CardLine.Writing else CardLine.Open) } } finally { tell(CardLine.Shut) }
+    }
     AnimatedVisibility(judge.open, modifier, enter = PiMotion.expandFold(), exit = PiMotion.collapseFold()) {
         val ask = if (judge.mark.liked == false) tr("哪里不喜欢？（可选）", "What didn’t you like? (optional)") else tr("喜欢哪里？（可选）", "What did you like? (optional)")
         Row(Modifier.fillMaxWidth().padding(start = PiSpacing.cardPadding, bottom = PiSpacing.inline).testTag("why"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.small)) {

@@ -52,5 +52,8 @@ internal val LocalChatChrome = staticCompositionLocalOf<ChatChrome?> { null }
 /** How much of a chat's list lies under its message box, in px, with the keyboard too. What he writes in a row has to stand above it. */
 internal val LocalChatUnder = staticCompositionLocalOf<() -> Int> { { 0 } }
 
-/** Told while he writes in a card instead of the message box, which makes room for that. */
-internal val LocalChatWritesInCard = staticCompositionLocalOf<(Boolean) -> Unit> { { } }
+/** The line of a card in which he can say why he likes it: shut, open, or being written in. */
+internal enum class CardLine { Shut, Open, Writing }
+
+/** Told how the line of a card stands. The chat makes room for it: the round buttons step aside, and the message box gets small. */
+internal val LocalCardLine = staticCompositionLocalOf<(CardLine) -> Unit> { { } }

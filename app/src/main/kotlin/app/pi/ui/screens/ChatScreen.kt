@@ -333,8 +333,9 @@ internal fun ChatBody(
     var promptHistoryOpen by remember { mutableStateOf(false) }
     var composerFolded by remember { mutableStateOf(false) }
     // He writes in the line of a card: the message box is one line high meanwhile, or the keyboard and it would cover the card.
-    var writesInCard by remember { mutableStateOf(false) }
-    val onWritesInCard = remember { { on: Boolean -> writesInCard = on } }
+    var cardLine by remember { mutableStateOf(CardLine.Shut) }
+    val onCardLine = remember { { line: CardLine -> cardLine = line } }
+    val writesInCard = cardLine == CardLine.Writing
     LaunchedEffect(state.focusDraft) {
         if (state.focusDraft) {
             composerFolded = false
@@ -1671,7 +1672,7 @@ internal fun ChatBody(
             val narrowed = remember(window, chrome != null) { if (chrome == null || window.screenWidthDp <= CHAT_WIDEST.value) window else android.content.res.Configuration(window).apply { screenWidthDp = CHAT_WIDEST.value.toInt() } }
             CompositionLocalProvider(
                 LocalChatUnder provides { dockHeightPx },
-                LocalChatWritesInCard provides onWritesInCard,
+                LocalCardLine provides onCardLine,
                 androidx.compose.ui.platform.LocalConfiguration provides narrowed,
                 app.pi.ui.extension.LocalToolRenderer provides sharedToolRenderer,
                 app.pi.ui.extension.LocalOverriddenNativeTools provides state.overriddenNativeTools,
@@ -1934,7 +1935,8 @@ internal fun ChatBody(
                 }
             }
             androidx.compose.animation.AnimatedVisibility(
-                visible = showUp || showDown,
+                // They would lie on the arrow that sends what he writes in a card.
+                visible = (showUp || showDown) && cardLine == CardLine.Shut,
                 enter = fadeIn() + scaleIn(initialScale = 0.85f),
                 exit = fadeOut() + scaleOut(targetScale = 0.85f),
                 modifier = Modifier
