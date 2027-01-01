@@ -33,6 +33,14 @@ class FeedRulesTest {
         assertEquals(listOf("f-2", "f-3"), ids(FeedFilter.News))
         assertEquals(listOf("f-3"), ids(FeedFilter.Saved))
     }
+    @Test fun searchNeedsEveryWordAnywhereInTheItem() {
+        assertTrue("nothing typed", FeedRules.finds(news, ""))
+        assertTrue("any case, any order, title and text", FeedRules.finds(news, "PEAK meteors"))
+        assertTrue("the site", FeedRules.finds(news, "a.example"))
+        assertFalse("one word is missing", FeedRules.finds(news, "meteors telescope"))
+        assertTrue("the reason and the interest", FeedRules.finds(idea.copy(why = "From your notes", interest = "Astronomy"), "notes astro"))
+        assertFalse("what he cannot see", FeedRules.finds(idea, "f-1"))
+    }
     @Test fun theDotIsForWhatCameLater() {
         val s = FeedState(items = listOf(news, idea))
         assertTrue(FeedRules.fresh(s, idea.at)); assertFalse(FeedRules.fresh(s, news.at)); assertFalse(FeedRules.fresh(null, 0))

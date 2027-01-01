@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
@@ -18,6 +19,8 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,10 +36,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -46,6 +53,8 @@ import app.pi.studio.agent.AgentStore
 import app.pi.ui.a2ui.A2uiRemoteImage
 import app.pi.ui.components.PiCardGroupPosition
 import app.pi.ui.components.PiCardGroupRow
+import app.pi.ui.components.PiComposerField
+import app.pi.ui.components.PiComposerShell
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIconSquareButton
@@ -55,6 +64,8 @@ import app.pi.ui.components.PiPrimaryButton
 import app.pi.ui.components.PiSpinner
 import app.pi.ui.components.PiTextAction
 import app.pi.ui.components.PiType
+import app.pi.ui.components.piComposerCrown
+import app.pi.ui.screens.CHAT_WIDEST
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.PiWidthClass
@@ -78,6 +89,8 @@ internal fun FeedPage(
     onTune: () -> Unit,
     /** What stands over the top of it. */
     topInset: androidx.compose.ui.unit.Dp = 0.dp,
+    /** What is looked for, among the items of [filter]. */
+    query: String = "",
 ) {
     val context = LocalContext.current
     val state = FeedStore.state
@@ -91,7 +104,7 @@ internal fun FeedPage(
         when {
             state == null -> FeedWaits(FeedStore.problem) { FeedStore.load(context) }
             !state.confirmed -> FeedFirstDay(state, topInset, bottomInset, onScrolled)
-            else -> FeedStream(state, filter, topInset, bottomInset, onScrolled, onTune) { item ->
+            else -> FeedStream(state, filter, query, topInset, bottomInset, onScrolled, onTune) { item ->
                 FeedCard(
                     item = item,
                     onStart = { if (AgentStore.say(FeedRules.start(item)) != null) FeedStore.set(item.id, "doing") },
@@ -116,6 +129,28 @@ internal fun FeedPage(
     }
 }
 
+/** Where the other pages have their message box, and made of its parts (openspec feed-search-bar). */
+@Composable
+internal fun FeedSearchBar(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
+    var focused by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val hint = tr("搜索信息流", "Search your feed")
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        PiComposerShell(focused = focused, busy = false, modifier = Modifier.widthIn(max = CHAT_WIDEST).testTag("feed-search-box")) {
+            Box(Modifier.piComposerCrown(focused = focused)) {
+                PiComposerField(
+                    query, onQuery, hint, Modifier.testTag("feed-search").semantics { contentDescription = hint }, maxLines = 1, onFocus = { focused = it },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                    leading = { Box(Modifier.size(PiSpacing.composerSendSize), contentAlignment = Alignment.Center) { PiIcon(PiIcons.Search, size = PiIconSize.Tile, tint = PiTheme.palette.muted, contentDescription = null) } },
+                ) {
+                    if (query.isNotEmpty()) PiIconSquareButton(PiIcons.Close, tr("清空搜索", "Clear search"), { onQuery("") }, Modifier.testTag("feed-search-clear"), tint = PiTheme.palette.muted, size = PiSpacing.composerSendSize)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun FeedWaits(problem: String?, onRetry: () -> Unit) = Column(
     Modifier.fillMaxSize().padding(PiSpacing.unit), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
@@ -128,16 +163,18 @@ private fun FeedWaits(problem: String?, onRetry: () -> Unit) = Column(
 
 @Composable
 private fun FeedStream(
-    state: FeedState, filter: FeedFilter, topInset: androidx.compose.ui.unit.Dp, bottomInset: androidx.compose.ui.unit.Dp,
+    state: FeedState, filter: FeedFilter, query: String, topInset: androidx.compose.ui.unit.Dp, bottomInset: androidx.compose.ui.unit.Dp,
     onScrolled: (Boolean) -> Unit, onTune: () -> Unit, card: @Composable (FeedItem) -> Unit,
 ) {
     val grid = rememberLazyStaggeredGridState()
     val scrolled by remember { derivedStateOf { grid.canScrollBackward } }
     LaunchedEffect(scrolled) { onScrolled(scrolled) }
-    // Another filter begins at its top.
+    // Another filter or other words begin at the top.
     var last by rememberSaveable { mutableStateOf(filter) }
-    LaunchedEffect(filter) { if (filter != last) { last = filter; grid.scrollToItem(0) } }
-    val shown = remember(state.items, filter) { state.items.filter(filter::takes) }
+    var lastQuery by rememberSaveable { mutableStateOf(query) }
+    LaunchedEffect(filter, query) { if (filter != last || query != lastQuery) { last = filter; lastQuery = query; grid.scrollToItem(0) } }
+    val words = query.trim()
+    val shown = remember(state.items, filter, words) { state.items.filter { filter.takes(it) && FeedRules.finds(it, words) } }
     // Unfolded there is room for two beside each other.
     val columns = if (piWidthClass() == PiWidthClass.Compact) 1 else 2
     LazyVerticalStaggeredGrid(
@@ -149,6 +186,7 @@ private fun FeedStream(
         if (shown.isEmpty()) item(key = "empty", span = StaggeredGridItemSpan.FullLine) {
             Text(
                 when {
+                    words.isNotEmpty() -> tr("没有找到", "Nothing found")
                     filter == FeedFilter.Saved -> tr("保存的内容会留在这里。", "What you save stays here.")
                     state.items.isEmpty() && state.working == null -> tr("现在没有新内容。", "Nothing new right now.")
                     state.items.isEmpty() -> ""
@@ -157,7 +195,7 @@ private fun FeedStream(
                 Modifier.fillMaxWidth().padding(vertical = 24.dp), style = PiType.body, color = PiTheme.palette.muted,
             )
         }
-        if (shown.isNotEmpty() && filter == FeedFilter.All) item(key = "end", span = StaggeredGridItemSpan.FullLine) {
+        if (shown.isNotEmpty() && filter == FeedFilter.All && words.isEmpty()) item(key = "end", span = StaggeredGridItemSpan.FullLine) {
             Row { PiTextAction(tr("调整关注的内容", "Change what it follows"), onTune, Modifier.offset(x = (-8).dp)) }
         }
     }

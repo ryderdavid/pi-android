@@ -71,6 +71,12 @@ internal object FeedRules {
     /** Something came after what he saw last. What he already deals with is not new. */
     fun fresh(state: FeedState?, seen: Long): Boolean = state?.items.orEmpty().any { it.at > seen && it.state == "open" }
 
+    /** Every word of [words] occurs in what the owner can read of the item. */
+    fun finds(item: FeedItem, words: String): Boolean {
+        val text = listOfNotNull(item.title, item.body, item.why, item.interest, item.site).joinToString("\n")
+        return words.split(Regex("\\s+")).all { text.contains(it, ignoreCase = true) }
+    }
+
     fun ago(at: Long, now: Long): String {
         val minutes = ((now - at) / 60_000).coerceAtLeast(0)
         return when {

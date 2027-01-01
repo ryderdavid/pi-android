@@ -7,6 +7,8 @@ import app.pi.ui.render.risingRow
 import app.pi.ui.components.PiBehind
 import app.pi.ui.components.PiChip
 import app.pi.ui.components.PiFilterRow
+import app.pi.ui.navigation.spaceBelowPage
+import app.pi.ui.components.piDockBox
 import app.pi.ui.components.PiFloatingPage
 import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
@@ -130,6 +132,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import app.pi.studio.feed.FeedPage
+import app.pi.studio.feed.FeedSearchBar
 import app.pi.studio.feed.FeedStore
 import app.pi.studio.feed.feedLine
 import app.pi.studio.team.TeamScreen
@@ -189,7 +192,7 @@ internal fun AgentScreen(contentPadding: PaddingValues, covered: Boolean, onExit
         if (tab == AppTab.Agents) Agents(contentPadding, covered) else {
             // Back from what was opened here ends here. His chat does this itself.
             remember { StudioPlaces.takeReturn() }
-            if (tab == AppTab.Research) app.pi.studio.research.ResearchScreen(contentPadding, covered) else if (tab == AppTab.Artifacts) MadeScreen(covered, onShowInChat = { AppTabs.seek = it; AppTabs.place = AppTab.Agents }) else FeedTab(opener())
+            if (tab == AppTab.Research) app.pi.studio.research.ResearchScreen(contentPadding, covered) else if (tab == AppTab.Artifacts) MadeScreen(covered, onShowInChat = { AppTabs.seek = it; AppTabs.place = AppTab.Agents }) else FeedTab(opener(), covered)
         }
     }
 }
@@ -214,20 +217,25 @@ internal fun OnTabAgain(work: () -> Unit) {
 }
 
 @Composable
-private fun FeedTab(open: (String) -> (() -> Unit)?) {
+private fun FeedTab(open: (String) -> (() -> Unit)?, covered: Boolean) {
     var tuning by remember { mutableStateOf(false) }
     if (tuning) FeedStore.state?.let { FeedFollowsSheet(it) { tuning = false } }
     var filter by rememberSaveable { mutableStateOf(FeedFilter.All) }
+    var query by rememberSaveable { mutableStateOf("") }
     val running = FeedStore.state?.confirmed == true
+    BackHandler(enabled = running && query.isNotEmpty() && !covered) { query = "" }
+    val below = spaceBelowPage()
     val said = if (running) feedLine() else null
     // The filters stay, as in Sessions and Changes. Before the first day is settled there is nothing to filter.
-    PiFloatingPage(behind = if (running) PiBehind.Controls else PiBehind.Words, top = {
+    PiFloatingPage(behind = if (running) PiBehind.Controls else PiBehind.Words, under = below + PiSpacing.composerBottomGap, top = {
         PlaceHeader(tr("信息流", "Feed"), said?.words, warns = said?.warns == true) { RoundButton(PiIcons.Tune, tr("关注的内容", "What it follows")) { tuning = true } }
         if (running) PiFilterRow(Modifier.testTag("feed-filters")) {
             for (f in FeedFilter.entries) PiChip(f.label, { filter = f }, Modifier.testTag("feed-filter-" + f.name), selected = f == filter)
         }
-    }) { space ->
-        FeedPage(filter = filter, bottomInset = space.calculateBottomPadding(), topInset = space.calculateTopPadding(), onOpenAgent = { AppTabs.place = AppTab.Agents }, open = open, onScrolled = { }, onTune = { tuning = true })
+    }, dock = if (!running) null else ({
+        FeedSearchBar(query, { query = it }, Modifier.piDockBox().padding(horizontal = PiSpacing.composerPageMargin).padding(bottom = below + PiSpacing.composerBottomGap))
+    })) { space ->
+        FeedPage(filter = filter, query = query, bottomInset = space.calculateBottomPadding(), topInset = space.calculateTopPadding(), onOpenAgent = { AppTabs.place = AppTab.Agents }, open = open, onScrolled = { }, onTune = { tuning = true })
     }
 }
 

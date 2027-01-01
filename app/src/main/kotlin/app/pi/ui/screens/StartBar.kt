@@ -231,7 +231,7 @@ internal fun StartBar(
                         Modifier.focusRequester(field).onGloballyPositioned { words = it.positionInRoot() }.testTag("sessions-entry-field").semantics { contentDescription = says }, onFocus = { focused = it })
                 },
                 attach = { PiComposerAttachButton(tr("添加图片或文件", "Attach image or file"), { show(StartSheet.Attach) }, Modifier.testTag("sessions-entry-attach")) },
-                send = { PiComposerSendButton(ready = !empty && taking == 0 && project != null, label = tr("开始新对话", "Start a new chat"), onSend = ::send, modifier = Modifier.testTag("sessions-entry-send")) },
+                send = { PiComposerSendButton(ready = !empty && taking == 0 && project != null, label = tr("发送", "Send"), onSend = ::send, modifier = Modifier.testTag("sessions-entry-send")) },
             )
         }
         if (project != null) {
