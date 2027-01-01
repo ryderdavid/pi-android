@@ -221,6 +221,13 @@ class ResearchLiveTest {
             fun strip(says: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(says), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             fun page() = research.a2ui.spaceApps.all.values.firstOrNull { it.ready && it.web?.isAttachedToWindow == true }
             fun js(code: String): String { var out: String? = null; rule.runOnUiThread { page()?.web?.evaluateJavascript(code) { out = it } ?: run { out = "0" } }; until("the page answers", 10) { out != null }; return out!! }
+            // The short answer stands once at every moment, from its first word on. The list behind the chat has it, too, for each time this was asked before.
+            val twice = ArrayList<String>()
+            fun look(at: String) {
+                val seen = rule.onAllNodes(androidx.compose.ui.test.hasText("The heavy rain falls", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
+                    .filter { n -> generateSequence(n.parent) { it.parent }.none { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag) == "research-list" } }
+                if (seen.size > 1) twice += "$at: ${seen.map { it.positionInRoot.y.toInt() to it.size.height }}"
+            }
             rule.onNodeWithTag("research-field").performTextInput("When does it rain tonight?"); repeat(3) { frames(100) }; tap("research-send")
             until("the answer is read while it is written", 30) { rule.onAllNodes(androidx.compose.ui.test.hasText("The heavy rain falls", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
             assertTrue("before the message is complete: ${texts()}", texts().isEmpty())
@@ -228,17 +235,18 @@ class ResearchLiveTest {
             val view = page()!!.web!!; val sizes = ArrayList<Int>(); val said = LinkedHashSet<String>(); var early = 0
             assertFalse("no bars beside or below it", view.isVerticalScrollBarEnabled || view.isHorizontalScrollBarEnabled)
             // The page counts its own steps: this test looks far too seldom to see them.
-            js("(()=>{window.grew=0;new MutationObserver(()=>window.grew++).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['d']});return 1})()")
             until("it is finished", 120) {
+                look("growing")
                 listOf("Drawing it", "Checking it", "One more correction", "Made for this answer").filterTo(said) { strip(it) }
                 js("document.querySelectorAll('#c path').length+document.querySelectorAll('#c text').length+(document.querySelector('#c path[fill=none]')?.getAttribute('d').length||0)").toIntOrNull()?.takeIf { it > 0 }?.let { n -> if (sizes.lastOrNull() != n) { sizes += n; if (sizes.size == 6) shot("chart-1"); if (sizes.size == 20) shot("chart-2") } }
-                if (texts().isEmpty()) early = maxOf(early, js("window.grew||0").toIntOrNull() ?: 0)
+                if (texts().isEmpty()) early = maxOf(early, js("window.pi.steps||0").toIntOrNull() ?: 0)
                 texts().lastOrNull()?.trimStart()?.startsWith("```page") == true && !research.state.value.streaming
             }
             assertTrue("it grew before the call was complete: $early steps, $sizes", early >= 10); assertTrue("he is told: $said", "Drawing it" in said && "One more correction" in said)
-            repeat(10) { frames(100) }; until("the page runs in the answer", 20) { page() != null }
+            repeat(10) { frames(100); look("just finished") }; until("the page runs in the answer", 20) { page() != null }
             assertTrue("the same page from the first value to the answer", page()!!.web === view); assertEquals("the second look is in it", "true", js("document.querySelector('#c').textContent.includes('9 AM')"))
-            assertEquals("the short answer stands once", 1, texts().count { it.startsWith("The heavy rain falls") }); assertEquals(1, rule.onAllNodes(androidx.compose.ui.test.hasText("The heavy rain falls", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
+            assertEquals("the short answer stands once", 1, texts().count { it.startsWith("The heavy rain falls") }); 
+            look("at the end"); assertTrue("never twice on the screen: $twice", twice.isEmpty())
             atEnd(); shot("chart-end")
         }
     }
