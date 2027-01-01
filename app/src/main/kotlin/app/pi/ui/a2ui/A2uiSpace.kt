@@ -1,6 +1,8 @@
 package app.pi.ui.a2ui
 
 import android.widget.FrameLayout
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
@@ -69,6 +72,7 @@ import app.pi.ui.components.PiSecondaryButton
 import app.pi.ui.components.PiSpinner
 import app.pi.ui.components.PiTextAction
 import app.pi.ui.components.PiType
+import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
@@ -275,7 +279,8 @@ internal fun PageInChat(
     val density = LocalDensity.current
     val place = remember(app) { A2uiSpacePlace() }
     var top by remember { mutableIntStateOf(0) }
-    var seen by remember { mutableStateOf(false) }
+    val handed = remember(app) { app.handOver(place) }
+    var seen by remember { mutableStateOf(handed) }
     var rests by remember(app) { mutableStateOf(app.running) }
     LaunchedEffect(app, seen) {
         if (!seen) { app.leave(place); return@LaunchedEffect }
@@ -291,6 +296,8 @@ internal fun PageInChat(
     app.height?.let { SideEffect { last = it } }
     val tall = (app.height ?: last.takeIf { it > 0 })?.toFloat()?.coerceIn(120f, most) ?: first
     val here = app.host === place && rests && app.html != null && !app.broken
+    // What is being drawn gets taller in steps. Its card glides there, and the chat with it.
+    val risen by animateFloatAsState(tall, if (app.grows) PiMotion.tweenStandard() else snap(), label = "page-height")
 
     val bring = remember { BringIntoViewRequester() }
     val ime = WindowInsets.ime
@@ -314,11 +321,11 @@ internal fun PageInChat(
         if (went == whole) delta else -went.toFloat()
     }
     Box(
-        Modifier.fillMaxWidth().height(with(density) { (tall * unit).toDp() }).clipToBounds()
+        Modifier.fillMaxWidth().height(with(density) { (risen * unit).toDp() }).clipToBounds()
             .onGloballyPositioned { at -> top = at.positionInWindow().y.toInt(); seen = at.boundsInWindow().height > 1f }
             .bringIntoViewRequester(bring).scrollable(scrolling, Orientation.Vertical).testTag("space-in-chat"),
     ) {
-        if (here) SpacePage(app, inChat = true, Modifier.fillMaxSize())
+        if (here) SpacePage(app, inChat = true, Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(with(density) { (tall * unit).toDp() }))
         if (!here || !app.ready) SpaceNotYet(app, Modifier.fillMaxSize().background(ground ?: palette.cardBg)) { waiting(place) }
     }
 }

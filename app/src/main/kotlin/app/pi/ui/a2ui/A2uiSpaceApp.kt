@@ -152,6 +152,8 @@ internal class A2uiSpaceApp(
 
     /** What was given to the running page last, and whether it was the whole text. */
     private var given: Pair<String, Boolean>? = null
+    /** He watches it being written, or has just done so. */
+    val grows: Boolean get() = given != null
 
     /** What is written of the page by now, or with [ended] all of it. What runs takes it over without being loaded again. */
     fun grow(text: String, ended: Boolean) {
@@ -190,6 +192,18 @@ internal class A2uiSpaceApp(
         place.y = y
         places.add(places.indexOfFirst { it.y > y }.takeIf { it >= 0 } ?: places.size, place)
         host = places.last()
+    }
+
+    /**
+     * The answer takes over the page that he has just watched being drawn. It has it from its first frame on: until a place has
+     * been seen on the screen, the card would be empty. False when there is nothing to take over.
+     */
+    fun handOver(place: A2uiSpacePlace): Boolean {
+        if (given?.second != true || web?.isAttachedToWindow != true || host == null) return false
+        place.y = host!!.y
+        places.add(place)
+        host = place
+        return true
     }
 
     /** The owner wants it here. */

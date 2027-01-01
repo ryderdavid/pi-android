@@ -193,5 +193,14 @@ class ResearchBoardTest {
     }
     @Test fun chartLight() = chart(false, "light")
     @Test fun chartDark() = chart(true, "dark")
+    /** The board research-live: a page while it is drawn, and when it is finished. */
+    private fun live(name: String, working: Boolean, last: TranscriptItem) {
+        rule.runOnUiThread { ResearchStore.services.first { it.id == "claude" }.let { c -> ResearchStore.choose(c, c.levels.first { it.id == "standard" }) }; vm.a2ui.verdicts.of(app.pi.ui.a2ui.GraphicVerdicts.key(asset("jet.html").decodeToString())).known = true }
+        put(3, working, listOf(UserMessage("j0", now, "How do airplane jet engines work?")) + (1..4).map { page(it, "jets$it.example") } + AssistantText("j1", now, "A jet engine pulls in air, squeezes it, burns fuel in it and lets the hot gas spin turbines, which drive the compressor and the big fan at the front. On an airliner, most of the push (up to about 80%) comes from that fan blowing air around the hot core, not through it.") + last)
+        rule.runOnUiThread { vm._state.value = vm._state.value.let { it.copy(meta = it.meta.copy(sessionName = "How do airplane jet engines work?")) } }
+        show(false); Thread.sleep(2500); rule.waitForIdle(); rule.mainClock.advanceTimeBy(600); Thread.sleep(600); rule.waitForIdle(); keep("live-$name")
+    }
+    @Test fun liveHalf() = live("half", true, ToolCall("j2", now, "j2", "page", null, ToolStatus.Pending, liveDetails = JsonObject(mapOf("page" to JsonPrimitive("jet"), "step" to JsonPrimitive("drawing"), "html" to JsonPrimitive(asset("jet-half.html").decodeToString())))))
+    @Test fun liveDone() = live("done", false, AssistantText("j3", now, "```page\n" + asset("jet.html").decodeToString().trim() + "\n```\n<!--more-->\nThe numbers are those of the LEAP-1A."))
     @Test fun pageFull() { pages(false, sealReady, sealPage()); rule.onNodeWithTag("page-expand", useUnmergedTree = true).performClick(); Thread.sleep(2500); keep("page-full") }
 }
