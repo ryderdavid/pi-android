@@ -61,7 +61,7 @@ Values, times, costs and conditions SHALL be shown as a chart composed from the 
 - **THEN** those hours are marked as uncertain
 
 ### Requirement: A drawn page is small
-A drawn page SHALL carry one idea on one screen: at most 560 high at a width of 391, at most 30 words, at most one control and no closing note.
+A drawn page SHALL carry one idea on one screen: at most 380 high at a width of 391, at most 30 words, at most one control and no closing note.
 
 #### Scenario: A subject with many sides
 - **WHEN** he asks how something works that has several parts and effects

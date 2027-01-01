@@ -11,18 +11,17 @@ export const EXAMPLE = `\`\`\`page
 <clipPath id="skin"><path id="env" d="M0-78C46-78 68-46 68-14C68 20 30 42 13 62H-13C-30 42-68 20-68-14C-68-46-46-78 0-78Z"/></clipPath></defs>
 <path d="M0 0H400V290H0z" fill="url(#sky)"/><path d="M0 214Q80 180 170 206T400 190V290H0z" fill="var(--plant)" opacity=".5"/><path d="M0 240Q120 214 240 238T400 228V290H0z" fill="var(--plant)"/><path d="M0 268Q160 250 400 264V290H0z" fill="var(--plant2)"/>
 <ellipse id="shade" cx="200" cy="270" rx="40" ry="5" fill="var(--dark)"/>
-<g id="balloon"><g clip-path="url(#skin)"><path d="M-70-80H70V64H-70z" fill="var(--red)"/><path d="M-40-80Q-52 0-10 64H10Q52 0 40-80z" fill="var(--glow)"/><path d="M-16-80Q-24 0-4 64H4Q24 0 16-80z" fill="var(--red)"/><path d="M-70-80H70V64H-70z" fill="url(#hot)" id="warm"/><path d="M-70-80H70V64H-70z" fill="url(#vol)"/></g>
+<g id="balloon" transform="translate(200 148)"><g clip-path="url(#skin)"><path d="M-70-80H70V64H-70z" fill="var(--red)"/><path d="M-40-80Q-52 0-10 64H10Q52 0 40-80z" fill="var(--glow)"/><path d="M-16-80Q-24 0-4 64H4Q24 0 16-80z" fill="var(--red)"/><path d="M-70-80H70V64H-70z" fill="url(#hot)" id="warm"/><path d="M-70-80H70V64H-70z" fill="url(#vol)"/></g>
 <path d="M-12 62L-9 86M12 62L9 86" stroke="var(--dark)"/><path id="flame" d="M0 56Q7 70 0 78Q-7 70 0 56z" fill="var(--glow)"/><rect x="-11" y="86" width="22" height="15" rx="3" fill="var(--wood)"/><path d="M-11 91H11M-11 96H11" stroke="var(--wood2)" opacity=".6"/><circle cx="-4" cy="82" r="2.6" fill="var(--dark)"/><circle cx="5" cy="83" r="2.6" fill="var(--dark)"/></g></svg>
-<span class="tag" id="tag" style="left:83%"></span></div>
-<div class="body"><div><h3 id="head"></h3><p class="soft" id="why"></p></div>
-<label class="slide"><span>Air inside</span><output id="deg"></output><input id="t" type="range" min="20" max="120" value="100"></label>
-<p class="soft">Worked out for 2,200 m³ on a 15 °C day. Balloon, basket, gas and two people: 550 kg, an example.</p></div>
+<span class="tag" id="tag" style="left:83%;top:41%">60 kg to spare</span></div>
+<div class="body"><div><h3 id="head">At 100 °C it climbs</h3><p class="soft" id="why">Hot air is thinner, so the cooler air around it pushes the balloon up.</p></div>
+<label class="slide"><span>Air inside</span><output id="deg">100 °C</output><input id="t" type="range" min="20" max="120" value="100"></label></div>
 <script>
 const $=i=>document.getElementById(i),load=550;let h=0,flicker=0;
 const lift=t=>2200*1.225*(1-288/(t+273)); // kilograms that the hot air can carry
 function draw(){const t=+$('t').value,kg=Math.round(lift(t)/10)*10,up=kg-load;
-  $('deg').textContent=t+' °C';$('head').textContent=up>0?\`At \${t} °C it carries \${kg} kg, and climbs\`:\`At \${t} °C it carries only \${kg} kg\`;
-  $('why').textContent=up>0?'Hot air is thinner. The cooler air around it weighs more and pushes the balloon up.':\`It needs \${load} kg to leave the ground. Hotter air is thinner and carries more.\`;
+  $('deg').textContent=t+' °C';$('head').textContent=up>0?\`At \${t} °C it climbs\`:\`At \${t} °C it stays down\`;
+  $('why').textContent=up>0?'Hot air is thinner, so the cooler air around it pushes the balloon up.':\`It carries \${kg} kg and has to carry \${load}.\`;
   $('tag').textContent=up>0?\`\${up} kg to spare\`:\`\${-up} kg short\`;$('warm').style.opacity=Math.max(0,(t-40)/80);return Math.max(0,Math.min(1,up/200))}
 function place(goal,s){const y=168-h*66+Math.sin(s*1.3)*(h>.02?2:0);$('balloon').setAttribute('transform',\`translate(200 \${y})\`);$('shade').style.opacity=.34-h*.24;$('shade').setAttribute('rx',42-h*14);
   $('tag').style.top=(y-30)/290*100+'%';const k=goal>h+.01?1+Math.sin(s*31)*.12:.4;$('flame').setAttribute('transform',\`translate(0 \${80*(1-k)}) scale(1 \${k})\`)}
@@ -56,9 +55,15 @@ A page has nothing but its style, markup and script, in this order:
 <script>...</script>
 \`\`\`
 English is written as in the United States: color, pedaling, millimeter.
+It is small. These limits come before everything else, and a page that breaks one is sent back:
+- One idea. The picture shows the one thing that answers the question, and nothing beside it: no second picture, no curve under a cutaway, no table, no key. What else is true stands in the text of the answer already.
+- One screen: that is the space between the title and the message box of his phone, so with everything in it at most 380 high at a width of 391. The picture is a wide one, about 391 by 240, and its viewBox has that shape. Under it there is room for the headline with one line of text, and for one row with the control.
+- At most 30 words on the whole page: up to six labels of one to three words, a headline of at most eight, and under it one sentence or none. No closing note, no list of sources, models or limits. "Simplified" is said by the app.
+- At most one control, in one row: a play button with its slider, or one switch. Never both.
+He watches the page while you write it, letter by letter. So the whole picture stands in the markup as plain SVG, with its numbers written out, complete and right without any script: first the ground, then the large shapes, then the parts, then what moves, then the labels. Something has to be seen after the first few lines: the style is at most three short rules, and there is no block of definitions at the beginning. Each gradient or clip stands directly before the first shape that uses it, and only if it is needed; each shape is drawn where it belongs and not kept for later. The script comes last, is short, and only moves what already stands there. It never creates the picture.
+
 Make it like the work of the best newspaper graphics desk: one picture that carries the answer, and nothing that does not.
 - The matter is a thing, a place or how something works: draw that, and only it. Its true shape and proportion, with a gradient for its roundness, a lighter edge where light falls and a soft shadow where it stands. What you cannot draw so that somebody with taste would print it, you leave out. Nothing is drawn to set a mood.
-- Values that belong to it, such as a course over time beside a cutaway, are a chart from ready parts, never drawn by you: pi.chart(element,spec), with the spec as in the facts if one stands there.
 - The answer stands inside the picture, marked and named in words: the good stretch as a band with its times, the limit as a line with its name, the winner in front. Somebody who sees only the picture has to find it in three seconds. Everything else is quieter than that.
 - Fewer things. Two or three rows or layers, those that decide the answer. Several sources become one row that shows the middle and the range, and stand one by one only if their disagreement is the answer. Times and amounts that matter stand where they happen. What is left over goes into the text.
 - One colour, one meaning. The accent belongs to the answer and to what speaks for it. What speaks against it is --amber or --red, never the accent. Everything neutral is --soft or --well.
@@ -76,7 +81,7 @@ What the page has. The app gives font, colours and controls, so that it belongs 
 - pi.loop((seconds,delta)=>{}) runs while the page is seen, pi.drag(element,(x,y)=>{}) gives 0 to 1 while he drags and lets the chat scroll, pi.width(element,w=>{}) calls now and whenever the width changes, pi.calm is true if he wants no movement. pi.ticks(max,count) gives round steps for an axis, pi.num(n) and pi.money(n) write numbers, pi.shade(0 to 1) gives a colour from faint to strong for a map of values.
 - No network, no libraries, no pictures from the web, nothing saved. A real photo goes beside the page with the parts above, and real places on a map go into Places: do not draw coastlines or faces from memory.
 - Living things are painted, not drawn: bodies, organs, animals, plants, people whose posture matters. Order a plate with the tool paint and build the page around it. Put it into <div class="plate" style="background:#ground">, as wide as the card; .plate keeps light colours for all that lies on it, also in the dark. Place its labels as .tag by the places the tool gave you: <span class="tag" style="left:31%;top:22%">Name</span>, moved to free ground beside the part with a thin line to it when they would cover it or each other; on a phone there is room for about five. Lay states over each other with position:absolute and change their opacity. Never put words of a picture into its brief. SVG for most things, canvas for very many. Things you press are at least 44 high. Give a scene one viewBox 400 wide and as high as it needs, 200 to 320; with an axis or much text, draw it with pi.width at its real width, so that letters keep their size.
-- Between 5,000 and 14,000 characters. Work out shapes and values beforehand, use short names, loops and <use> for what repeats. Do not speak of the page in the answer.
+- Between 2,500 and 6,000 characters. Work out shapes and values beforehand, use short names, loops and <use> for what repeats. Do not speak of the page in the answer.
 
 One page to see how it is made, not what to make:
 ${EXAMPLE}
