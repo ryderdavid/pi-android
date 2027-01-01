@@ -74,6 +74,15 @@ test('nothing waits without end: what is late is left out', async () => {
   assert.deepEqual(await firstAnd([after(2, null), after(12, 'b')], 2000, 200), ['b'], 'the first one failed'); assert.deepEqual(await firstAnd([never, never], 20, 10), []); assert.deepEqual(await firstAnd([after(1, null), Promise.reject(Error('x'))], 2000, 10), [])
 })
 
+test('the contrast guard sees a button\'s own colour', { skip: !chrome && 'needs Chrome' }, async t => {
+  t.after(shut)
+  // The guard writes its colour on the element itself. The page shows that by its height.
+  const page = (style: string) => `<style>#b{${style}}</style><button id="b">Wrap</button><div id="m"></div><script>setTimeout(()=>{const c=document.getElementById('b').style.color;document.getElementById('m').style.height=c?'600px':'1px'},350)</script>`
+  const height = async (style: string) => { const seen = await seePage(page(style), { ...PLAIN }, async () => null, false); return seen!.high }
+  const fine = await height('background:#6fc0bf;color:#10201f'), hidden = await height('background:#6fc0bf;color:#7cc8c6')
+  assert.ok(fine < 300, `dark on turquoise stays as it is: ${fine}`); assert.ok(hidden > 500, `turquoise on turquoise does not: ${hidden}`)
+})
+
 test('the designer gets facts and both sides of the library, and the reader chooses', { skip: !chrome && 'needs Chrome' }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'pi-designer-')); t.after(async () => { await shut(); await rm(dir, { recursive: true, force: true }) })
   const library = new Library(dir), tools: any = {}, pages = new Pages(), asked: any[] = []
