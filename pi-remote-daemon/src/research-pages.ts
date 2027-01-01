@@ -55,6 +55,7 @@ A page has nothing but its style, markup and script, in this order:
 <div class="body">...</div>
 <script>...</script>
 \`\`\`
+English is written as in the United States: color, pedaling, millimeter.
 Make it like the work of the best newspaper graphics desk: one picture that carries the answer, and nothing that does not.
 - The matter is a thing, a place or how something works: draw that, and only it. Its true shape and proportion, with a gradient for its roundness, a lighter edge where light falls and a soft shadow where it stands. What you cannot draw so that somebody with taste would print it, you leave out. Nothing is drawn to set a mood.
 - Values that belong to it, such as a course over time beside a cutaway, are a chart from ready parts, never drawn by you: pi.chart(element,spec), with the spec as in the facts if one stands there.

@@ -15,7 +15,8 @@
 - [x] 3.4 The parts for charts (`chart.js`), the tool `chart`, and its guide; tests for axes, limits and narrow phones
 
 ## 4. Time
-- [ ] 4.1 Each part timed; the finished page under two minutes in four of five questions
+- [x] 4.1 Each part timed; two faster models draw, the strong one chooses and corrects; every part has its limit
+- [ ] 4.2 The finished page under two minutes in four of five questions. On 2027-01-01 charts took 27 to 104 s; drawn pages 139, 142, 168 and 222 s. Two of these lost 45 s with corrections that came too late
 
 ## 5. Other graphics
 - [ ] 5.1 Charts and paintings in Research
