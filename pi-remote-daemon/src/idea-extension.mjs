@@ -41,6 +41,7 @@ import { registerDesigner } from './page-designer.ts'
 import { shut } from './page-look.ts'
 import { Pages, registerPages } from './page-place.ts'
 import { registerDrawing } from './element-draw.ts'
+import { registerWeather } from './weather-tool.ts'
 import { registerOpenNote, registerSelfUpdate } from './self-tools.ts'
 
 // Set by the daemon from its private config; never from a client.
@@ -178,6 +179,8 @@ export default function idea(pi) {
     baselinePrompt: () => baselinePrompt({ research: true, archive, web: webSetting }) + judged,
   })
   registerLocationTool(pi)
+  // openspec weather-in-one-step: where his weather card is, that is in Research and with the assistant.
+  if (inScratch || assistant() && !crew()) registerWeather(pi)
   if (archive) registerArchiveChat(pi)
   // openspec assistant-fixes-himself: what he may ask of the daemon, and the rules of the sessions he opened.
   if (assistant()) registerSharedScreen(pi, crew() ? process.env.PI_SCREEN_ROOT : process.env.PI_CODING_AGENT_DIR)
