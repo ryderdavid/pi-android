@@ -64,6 +64,10 @@ The board SHALL use In progress, Landed / tests pass, Deployed and Closed in ord
 - **WHEN** a landing runs as a job and ends well with its checks passed
 - **THEN** the changes among its commits count as tested
 
+#### Scenario: Only the service changed
+- **WHEN** the newest code of a change is verified at every required destination while no later app build has it
+- **THEN** it is Deployed and its checklist can be answered
+
 #### Scenario: Only real checklists need him
 - **WHEN** a deployed change has no checklist yet
 - **THEN** it does not count in Needs you, and its card still offers to ask for one

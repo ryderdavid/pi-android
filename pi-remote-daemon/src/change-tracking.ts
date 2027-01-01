@@ -42,15 +42,19 @@ export function status(c:Change,checks:string[],current:Receipt[]){
   return {stage,left,open,required,verified,installed,built,skip,fixing,noCheck:!checks.length&&checked}
 }
 
+/** Work on main that no build has yet waits for one, unless its newest code is already everywhere it belongs, such as a
+ * change of the Mac service alone. */
+const awaitsBuild=(c:{ready?:string,build?:string},installed:boolean)=>!!c.build||!!c.ready&&!installed
+
 /** The board is a projection. A queued build, a timestamp, or a checklist is not proof.
  * A missing test result holds nothing back: most work has none on record. A failed one does (the owner, 2027-01-01). */
 export function boardStage(c:Change&{checked?:boolean,ready?:string,build?:string},s:ReturnType<typeof status>,stage:string){
   const receipt=c.events.findLast(e=>e.target==='tests'&&(e.commit===c.commit||c.integration?.includes(e.commit)))
   const tests=receipt?(receipt.failed?'failed':'passed'):c.checked?'passed':'unknown'
   const lane=tests==='failed'||s.fixing||c.ahead||c.files||c.left||c.partial||c.boardUnknown?'work':
-    stage==='closed'&&!c.ready&&!c.build?'closed':
+    stage==='closed'&&!awaitsBuild(c,s.installed)?'closed':
     !c.commit?'work':
-    s.installed&&!c.ready&&!c.build?'delivered':'pending'
+    s.installed&&!awaitsBuild(c,true)?'delivered':'pending'
   return {lane,tests}
 }
 
@@ -344,7 +348,7 @@ export class ChangeIndex {
    * Never discard the checklist itself: it still prevents premature closure. */
   private actionable(c:Entry,current=this.receipts){
     if(!c.requests.some(r=>r.check!==undefined))return c
-    if(!this.sourcesFailed&&!c.partial&&!c.ready&&!c.build&&!c.files&&!c.ahead&&!c.left&&status(c,c.checks,current).installed)return c
+    if(!this.sourcesFailed&&!c.partial&&!c.build&&!c.files&&!c.ahead&&!c.left&&status(c,c.checks,current).installed)return c
     return {...c,requests:c.requests.filter(r=>r.check===undefined)}
   }
   private canRequest(c:Entry){
@@ -354,7 +358,7 @@ export class ChangeIndex {
   private summary(c:Entry){
     const s=status(c,c.checks,this.receipts), latest=c.events.findLast(e=>e.target!=='tests')
     // A place in line is not evidence of signing. Keep the row at its proven stop.
-    const stage=(c.ready||c.build)&&!s.fixing&&!c.ahead&&!c.files&&!c.left?'main':s.stage==='closed'&&c.requests.length?(s.installed?'installed':s.built?'built':c.commit?'main':'work'):s.stage
+    const stage=awaitsBuild(c,s.installed)&&!s.fixing&&!c.ahead&&!c.files&&!c.left?'main':s.stage==='closed'&&c.requests.length?(s.installed?'installed':s.built?'built':c.commit?'main':'work'):s.stage
     const at=Math.trunc(stage==='closed'?c.archived!:Math.max(c.at,c.archived??0,c.chats.reduce((v,h)=>Math.max(v,h.workedAt),0)))
     const folded=!c.requests.length&&!s.fixing&&!s.installed&&!c.ready&&!c.build&&stage!=='closed'&&!c.ahead&&!c.files?
       c.archive||c.plan.totalTasks===c.plan.completedTasks&&c.plan.totalTasks>0&&!c.issues.some(i=>i.status==='in_progress')?'review':at<Date.now()-14*86400000?'quiet':undefined:undefined

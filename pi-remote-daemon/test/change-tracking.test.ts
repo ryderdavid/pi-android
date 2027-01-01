@@ -192,6 +192,9 @@ test('board uses checked revisions, not attempted builds or an old or partial de
   const rollback:Receipt={...c.events.at(-1)!,id:'rollback',commit:'c'.repeat(40),observation:'rolled-back'}
   assert.equal(project([...c.events,rollback]),'pending')
   c.files=1;assert.equal(project(),'work');c.files=0
+  const at=(more:object,current:Receipt[]=c.events)=>{const s=status(c,[],current);return boardStage({...c,...more},s,s.stage).lane}
+  assert.equal(at({ready:'r'}),'delivered','newer than the last app build, but already everywhere it belongs')
+  assert.equal(at({ready:'r'},[...c.events,rollback]),'pending');assert.equal(at({build:'b'}),'pending','he sent it to a build')
   observe('tests','failure',{failed:true});assert.equal(project(),'work')
 })
 
