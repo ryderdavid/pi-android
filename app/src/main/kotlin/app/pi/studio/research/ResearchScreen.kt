@@ -419,7 +419,7 @@ private fun PlateSteps(plate: ResearchPlate, next: app.pi.protocol.TranscriptIte
     val answer = next as? app.pi.protocol.AssistantText
     // A page grows here while it is written, and goes on in the answer once that is there.
     if (plate.html != null && store != null) {
-        if (live && (next == null || answer?.streaming == true)) app.pi.ui.a2ui.PageGrowing(remember(store) { store() }, plate.call, plate.html, ended = plate.step != "drawing", says = when (plate.step) {
+        if (standsAlone(plate, next, live)) app.pi.ui.a2ui.PageGrowing(remember(store) { store() }, plate.call, plate.html, ended = plate.step != "drawing", says = when (plate.step) {
             "drawing" -> tr("正在绘制图示", "Drawing it"); "checking" -> tr("正在检查", "Checking it"); "again" -> tr("再修正一次", "One more correction"); else -> null
         }, Modifier.padding(top = PiSpacing.blockGap))
         return

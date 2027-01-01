@@ -1,5 +1,6 @@
 package app.pi.studio.research
 
+import app.pi.protocol.AssistantText
 import app.pi.protocol.ThinkingBlock
 import app.pi.protocol.ToolCall
 import app.pi.protocol.ToolStatus
@@ -195,6 +196,13 @@ internal fun researchPlate(items: List<TranscriptItem>): ResearchPlate? {
     val sides = (picture?.let { listOf(it.text("width"), it.text("height")) } ?: said.text("shape").orEmpty().split(':')).mapNotNull { it?.toFloatOrNull()?.takeIf { n -> n > 0 } }
     return ResearchPlate(step, picture.text("file"), if (sides.size == 2) sides[0] / sides[1] else 4f / 3f, step == "none" && said.text("reason") == "refused", waits, calls.all { it.toolName in PICTURES }, said.text("html"), plate.toolCallId)
 }
+
+/**
+ * Whether the page that is being drawn still stands by itself. The answer comes first with only the mark of its page, and
+ * gets the page a moment later: not before then is it put away, or there would be none at all for that moment.
+ */
+internal fun standsAlone(plate: ResearchPlate, next: TranscriptItem?, live: Boolean): Boolean =
+    plate.html != null && live && (next == null || next is AssistantText && "```page" !in next.text)
 
 /** A service that does not answer because its allowance is used up. [again]: when it does, if it said so. */
 internal data class ResearchLimit(val again: Long?)
