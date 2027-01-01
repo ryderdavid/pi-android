@@ -59,3 +59,23 @@ Values, times, costs and conditions SHALL be shown as a chart composed from the 
 #### Scenario: Sources disagree
 - **WHEN** the forecasts differ much
 - **THEN** those hours are marked as uncertain
+
+### Requirement: A drawn page is small
+A drawn page SHALL carry one idea on one screen: at most 560 high at a width of 391, at most 30 words, at most one control and no closing note.
+
+#### Scenario: A subject with many sides
+- **WHEN** he asks how something works that has several parts and effects
+- **THEN** the page shows the one that answers the question
+- **AND** the others stand in the text of the answer
+
+### Requirement: He watches the page being built
+The page SHALL grow in the chat while it is written, and be finished about a minute after his question.
+
+#### Scenario: While it is drawn
+- **WHEN** the designer writes a page
+- **THEN** each part appears as soon as it is written, from the ground to the labels
+- **AND** what already stands does not jump or vanish
+
+#### Scenario: A fault is found afterwards
+- **WHEN** the finished page has a fault
+- **THEN** it is put right in the page that stands there, without starting again
