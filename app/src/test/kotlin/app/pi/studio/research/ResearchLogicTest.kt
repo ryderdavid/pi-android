@@ -1,5 +1,6 @@
 package app.pi.studio.research
 
+import app.pi.protocol.AssistantText
 import app.pi.protocol.ToolCall
 import app.pi.protocol.ToolStatus
 import app.pi.session.SessionSummary
