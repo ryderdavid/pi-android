@@ -27,6 +27,8 @@ internal class ChatChrome(
     val lead: (@Composable () -> Unit)? = null,
     /** Who answers here, for the full screen of a page. */
     val voice: () -> String? = { null },
+    /** What is shown of a conversation that is going on, in its order. */
+    val arrange: (List<TranscriptItem>) -> List<TranscriptItem> = { it },
 )
 
 /** The text of such a chat is no wider than this, in the middle of a wide page. */

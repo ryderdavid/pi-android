@@ -47,21 +47,23 @@ class ChartWritingTest {
     }
 
     @Test fun theChartStandsFromItsFirstValuesUntilTheAnswerHasIt() {
-        val first = researchPlate(listOf(call("c1", ToolStatus.Pending, writing = whole.take(900))))!!; assertEquals("drawing", first.step); assertNotNull(first.html); assertTrue(first.answering); assertEquals("c1", first.call)
+        val first = researchPlate(listOf(call("c1", ToolStatus.Pending, writing = whole.take(900))))!!; assertEquals("drawing", first.step); assertNotNull(first.html); assertEquals("c1", first.call)
         assertTrue(researchPlate(listOf(call("c0", ToolStatus.Pending, writing = "{\"name\":\"p")))!!.let { it.html == null && it.waits && it.step == "drawing" })
         assertEquals("checking", researchPlate(listOf(call("c1", ToolStatus.Pending, args = args)))!!.step)
-        val made = call("c1", ToolStatus.Success, args = args, details = JsonObject(mapOf("html" to JsonPrimitive("<from the Mac>")))); researchPlate(listOf(made))!!.let { assertEquals("made", it.step); assertEquals("<from the Mac>", it.html); assertNull(it.answer) }
+        val made = call("c1", ToolStatus.Success, args = args, details = JsonObject(mapOf("html" to JsonPrimitive("<from the Mac>")))); researchPlate(listOf(made))!!.let { assertEquals("made", it.step); assertEquals("<from the Mac>", it.html) }
         // Looked at again: what stands goes on standing until the new one is complete.
         researchPlate(listOf(made, call("c2", ToolStatus.Pending, writing = whole.take(900))))!!.let { assertEquals("again", it.step); assertEquals("<from the Mac>", it.html); assertEquals("the same place", "c1", it.call) }
         researchPlate(listOf(made, call("c2", ToolStatus.Pending, args = args)))!!.let { assertEquals("again", it.step); assertEquals(CallWriting.chart(args), it.html) }
         assertEquals("an error of the first is put right in its place", "again", researchPlate(listOf(call("c1", ToolStatus.Error, args = args)))!!.step)
-        // A page that is ordered has its answer, too, before anything is drawn.
-        researchPlate(listOf(call("p", ToolStatus.Pending, writing = whole.take(200), tool = "page")))!!.let { assertNull(it.html); assertTrue(it.answer!!.startsWith("The heavy rain")); assertEquals("drawing", it.step) }
     }
 
-    @Test fun theShortAnswerIsShownOnce() {
-        val answer = "The heavy rain falls in the early hours of Saturday."; val asked = UserMessage("u", 1, "Go deeper."); val before = AssistantText("a0", 1, "An earlier answer that is long enough to count as one that he has read.")
-        fun told(vararg between: app.pi.protocol.TranscriptItem) = toldBefore(listOf(before, asked) + between + call("c1", ToolStatus.Pending), "c1", answer)
-        assertFalse("that was another question", told()); assertTrue(told(AssistantText("a1", 2, answer))); assertFalse(told(AssistantText("a1", 2, "Let me look."))); assertTrue(told(AssistantText("a1", 2, "x".repeat(70))))
+    @Test fun theShortAnswerStandsBeforeTheCallThatHoldsIt() {
+        val answer = "The heavy rain falls in the early hours"; val asked = UserMessage("u", 1, "Go deeper."); val before = AssistantText("a0", 1, "An earlier answer that is long enough to count as one that he has read.")
+        fun shown(vararg items: app.pi.protocol.TranscriptItem) = answerFirst(listOf(before, asked) + items).drop(2)
+        val writing = call("c1", ToolStatus.Pending, writing = whole.take(300)); shown(writing).let { assertEquals(2, it.size); (it[0] as AssistantText).let { a -> assertTrue(a.streaming); assertTrue(a.text.startsWith(answer)); assertEquals("c1/answer", a.key) }; assertEquals(writing, it[1]) }
+        shown(call("c1", ToolStatus.Pending, args = args)).let { assertFalse((it[0] as AssistantText).streaming) }
+        assertEquals("a page that is ordered has its answer, too", 2, shown(call("p", ToolStatus.Pending, writing = whole.take(300), tool = "page")).size)
+        assertEquals("nothing is written of it yet", 1, shown(call("c1", ToolStatus.Pending, writing = "{\"name\":")).size); assertEquals("once it is a message", 2, shown(AssistantText("a1", 2, answer + " of Saturday."), writing).size); assertEquals(2, shown(AssistantText("a1", 2, "x".repeat(70)), writing).size)
+        assertEquals("a few words on the way are not the answer", 3, shown(AssistantText("a1", 2, "Let me look."), writing).size); assertEquals(1, shown(call("c1", ToolStatus.Success, args = args)).size); assertEquals(1, shown(call("b", ToolStatus.Pending, writing = null, tool = "bash")).size)
     }
 }

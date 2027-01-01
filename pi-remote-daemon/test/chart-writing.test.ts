@@ -39,6 +39,8 @@ test('a chart grows while it is written: nothing that stands vanishes, and the e
       const now = await page.evaluate(() => ({ n: document.querySelectorAll('#c svg>*:not(defs)').length, texts: [...document.querySelectorAll('#c svg text')].map(e => e.textContent!) }))
       // Words of a closed value stay. What counts as a part only grows, but for ticks that give way to others and cells that are joined.
       assert.ok(now.n >= parts - 3, `${name} at ${n}: ${parts} parts, then ${now.n}`); for (const x of texts.filter(x => /[a-z]{4}/i.test(x))) assert.ok(now.texts.includes(x), `${name} at ${n}: ${x} is gone`); parts = now.n; texts = now.texts
+      // A line that is there stays the very same one, also when its colour comes after its values.
+      assert.equal(await page.evaluate(() => { const w = window as any, now = [...document.querySelectorAll('#c path[fill=none]')].filter(e => !e.getAttribute('style')!.includes('--line')), ok = (w.lines ?? []).every((e: any) => now.includes(e)); w.lines = now; return ok }), true, `${name} at ${n}: a line was drawn anew`)
     }
     await page.evaluate(() => { (window as any).one = document.querySelector('#c svg') })
     const full = chartPage(words as any, spec); assert.equal(await page.evaluate(h => (window as any).pi.grow(h, true), full), 'ok'); await page.waitForTimeout(700)

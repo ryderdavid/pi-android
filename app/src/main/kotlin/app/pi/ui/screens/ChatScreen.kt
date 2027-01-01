@@ -266,6 +266,8 @@ fun ChatScreen(
 internal fun answerBegins(rows: List<ChatRow>): Int? {
     val text = rows.indexOfLast { (it as? ChatRow.Single)?.item is AssistantText }
     if (text <= rows.indexOfLast { (it as? ChatRow.Single)?.item is UserMessage }) return null
+    // A picture that is being made for it is what he watches: the view follows until that is at the top.
+    (rows.getOrNull(text + 1) as? ChatRow.ActivityGroup)?.let { group -> if (group.items.any { it is app.pi.protocol.ToolCall && it.toolName in app.pi.protocol.WRITTEN_LIVE }) return text + 1 }
     return if (rows.getOrNull(text - 1) is ChatRow.ActivityGroup) text - 1 else text
 }
 
@@ -715,7 +717,7 @@ internal fun ChatBody(
                 is app.pi.protocol.ToolDiff -> item.toolCallId == null || item.toolCallId !in pairedDiffByCallId
                 else -> true
             }
-        }
+        }.let { if (chrome != null && state.streaming) chrome.arrange(it) else it }
     }
     val displayRows = remember(
         visibleItems, pairedDiffByCallId, prefs.toolDisplayMode, prefs.hideThinkingBlock,

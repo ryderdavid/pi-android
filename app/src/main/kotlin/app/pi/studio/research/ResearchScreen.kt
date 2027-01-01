@@ -324,15 +324,13 @@ private fun ResearchChat(session: PiSessionViewModel, contentPadding: PaddingVal
                 Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.blockGap)) {
                     // Under the short answer there is only the picture that is on its way: what was read stands above it.
                     if (plate?.alone != true) ReadingLine(readingLine(researchReading(items), running, by), items, running, all)
-                    // The short answer is part of the call that has the picture made. He reads it while it is written, and it is a message of its own afterwards.
-                    if (plate?.answer != null && live && next == null && !told(session, items.first().key, plate.answer))
-                        app.pi.ui.blocks.AssistantTextBlock(app.pi.protocol.AssistantText(plate.call + "/answer", items.last().ts, plate.answer, streaming = plate.answering))
                     if (plate != null) PlateSteps(plate, next, live)
                 }
             },
             failure = { error, last -> researchLimit(error.message + " " + error.detail.orEmpty(), error.ts)?.let { limit -> { LimitCard(session, limit, latestNow, last) } } },
             after = { copy -> AfterAnswer(session, latestNow, copy) },
             lead = split?.let { { ListButton(it) } },
+            arrange = ::answerFirst,
             voice = { latestNow?.first?.name },
         )
     }
@@ -415,13 +413,6 @@ private fun ReadingLine(says: String, items: List<app.pi.protocol.TranscriptItem
         }
     }
 }
-/** Changes in the very frame in which the message with the answer comes: he never has it twice. */
-@Composable
-private fun told(session: PiSessionViewModel, first: String, answer: String): Boolean {
-    val all = session.state.collectAsStateWithLifecycle()
-    return remember(first, answer) { androidx.compose.runtime.derivedStateOf { toldBefore(all.value.transcript, first, answer) } }.value
-}
-
 /** The place of the picture while it is painted (openspec research-pages D6), until the page that shows it is being written. */
 @Composable
 private fun PlateSteps(plate: ResearchPlate, next: app.pi.protocol.TranscriptItem?, live: Boolean) {
