@@ -23,4 +23,6 @@
 - [ ] 5.2 Graphics in the other chats
 
 ## 6. Release
-- [ ] 6.1 Both together on the A35; new questions in three services; the owner's yes
+- [x] 6.1 Both together on the A35; new questions in three services; the owner's yes
+- [x] 6.2 Build 166 on the Fold, then the Mac service (roll128)
+- [ ] 6.3 The owner's sign-off
