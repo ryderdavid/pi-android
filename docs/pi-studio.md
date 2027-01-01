@@ -668,4 +668,6 @@ Released 2027-01-01: build 169 (0.4.3-studio.147, tag `studio-169`, main at 129e
 
 Released 2027-01-01: build 170 (0.4.3-studio.148, tag `studio-170`, main at 2384d0c7) is on the Fold8 over build 169 with its data kept. App only; the daemon stays roll134. Feed has a search bar where the other pages have their message box, made of its parts, and Send of the new-chat bar is named Send for accessibility (openspec `feed-search-bar`). To go back: build 169.
 
-Released 2027-01-01: build 171 (0.4.3-studio.149, tag `studio-171`, main at 30ce89e1) is on the Fold8 over build 170 with its data kept. App only; the daemon stays roll134, without the weather lookup that is on main (pia-mhx2). Artifacts has its search in the same bar at the bottom as Feed (`PiSearchDock`), and finds names at once (openspec `artifacts-search-bar`). To go back: build 170.
+Released 2027-01-01: `com.pi.remote-daemon.roll135` on 4285 runs `releases/f95f9e99c70d` (backup `config.before135.json`). No app build goes with it. Research and the assistant have a tool `weather` that asks every service at once and fills in the owner's weather card (openspec `weather-in-one-step`): Tucson tomorrow in 4.3 s, before 37 s. To go back: roll134.
+
+Released 2027-01-01: build 171 (0.4.3-studio.149, tag `studio-171`, main at 30ce89e1) is on the Fold8 over build 170 with its data kept. App only; no daemon goes with it. Artifacts has its search in the same bar at the bottom as Feed (`PiSearchDock`), and finds names at once (openspec `artifacts-search-bar`). To go back: build 170.
