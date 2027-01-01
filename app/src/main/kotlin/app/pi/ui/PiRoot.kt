@@ -1111,10 +1111,12 @@ fun PiRoot() {
             }
 
             // Drawn from its own position, not AnimatedVisibility, so a finger can move it too.
+            var boardInDrawer by remember { mutableStateOf(false) }
             if (current != PiRoute.Agent && !(beside && listIsPage)) CompositionLocalProvider(LocalChatListPlace provides if (listIsPage) ChatListPlace.Page else ChatListPlace.Panel) { SessionDrawerHost(
                 drawer = sessionDrawer,
                 overlay = overlayState?.takeIf { it.slot == OverlaySlot.SessionList },
                 back = overlayBack,
+                swipes = { !boardInDrawer },
             ) { view ->
                 SessionsScreen(
                     contentPadding = padding,
@@ -1122,6 +1124,7 @@ fun PiRoot() {
                     onOpenChat = openChatFromOverlay,
                     onBack = if (listIsPage) ({ toTab(AppTab.Agents) }) else closeOverlay,
                     initialView = if (view == OverlayView.Tree) SessionsView.Tree else SessionsView.List,
+                    onBoardVisible = { boardInDrawer = it },
                 )
             } }
 
@@ -1232,6 +1235,8 @@ private fun SessionDrawerHost(
     drawer: SessionDrawerMotion,
     overlay: OverlayState?,
     back: PiPredictiveBackState,
+    /** Whether a swipe to the left pushes the drawer out. Not in Changes, where it goes to the next stage. */
+    swipes: () -> Boolean,
     content: @Composable (OverlayView) -> Unit,
 ) {
     if (!drawer.shown) return
@@ -1249,7 +1254,7 @@ private fun SessionDrawerHost(
         Modifier
             .fillMaxSize()
             // Only while open: a drawer on its way out must not block the chat beneath it.
-            .then(if (overlay != null) Modifier.sessionDrawerSwipe(drawer, opening = false) else Modifier)
+            .then(if (overlay != null) Modifier.sessionDrawerSwipe(drawer, opening = false, enabled = swipes) else Modifier)
             .drawBehind { if (!drawer.fades) drawRect(Color.Black, alpha = 0.24f * drawer.position * (1f - back.progress)) },
     ) {
         Surface(

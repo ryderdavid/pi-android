@@ -186,13 +186,16 @@ private val PULL_DISTANCE = 72.dp
  * moving, or that sees a fast diagonal first, consumes moves too: those are given back once the list
  * reports it was only scrolling vertically. Anything else that consumes moves (a slider, a text
  * selection, a zoomed diagram) keeps them.
+ *
+ * While [enabled] says no, every touch stays with the content: Changes swipes between its stages (pia-lh9y).
  */
 @Composable
-internal fun Modifier.sessionDrawerSwipe(drawer: SessionDrawerMotion?, opening: Boolean): Modifier {
+internal fun Modifier.sessionDrawerSwipe(drawer: SessionDrawerMotion?, opening: Boolean, enabled: () -> Boolean = { true }): Modifier {
     if (drawer == null) return this
     // Attach this to something that stays put: on the drawer itself the finger's position would move with it.
     val backZone by rememberUpdatedState(WindowInsets.systemGestures)
     val haptic = LocalHapticFeedback.current
+    val mayTake by rememberUpdatedState(enabled)
     val direction = if (opening) 1f else -1f
     val watch = remember(direction) { ContentScrollWatch(direction) }
     return this
@@ -204,6 +207,7 @@ internal fun Modifier.sessionDrawerSwipe(drawer: SessionDrawerMotion?, opening: 
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 watch.reset()
+                if (!mayTake()) return@awaitEachGesture
                 val x = down.position.x
                 val left = backZone.getLeft(this, LayoutDirection.Ltr)
                 val right = backZone.getRight(this, LayoutDirection.Ltr)
