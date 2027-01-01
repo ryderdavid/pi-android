@@ -1,18 +1,18 @@
 ## 1. The library on the Mac
 - [x] 1.1 Entries, verdicts, taking back; the page found in the chat by its name; tests
 - [x] 1.2 `graphicLoad` and `graphicRate` for the app
-- [ ] 1.3 The seven first entries
+- [x] 1.3 The seven first entries
 
 ## 2. Thumbs in the app
-- [ ] 2.1 The strip without strokes, thumbs, the optional line; states from the Mac; tests
-- [ ] 2.2 Compare with the board: rest, liked, disliked, dark, narrow
+- [x] 2.1 The strip without strokes, thumbs, the optional line; states from the Mac; tests
+- [x] 2.2 Compare with the board: rest, liked, disliked, dark, narrow
 
 ## 3. The designer
-- [ ] 3.1 The look: Chrome, his theme and width, measured faults
-- [ ] 3.2 Two designs, a reader, edits; the library as context
-- [ ] 3.3 Instructions of Research: facts instead of a page; no advice for words; no table as a way out
+- [x] 3.1 The look: Chrome, his theme and width, measured faults
+- [x] 3.2 Two designs, a reader, edits; the library as context
+- [x] 3.3 Instructions of Research: facts instead of a page; no advice for words; no table as a way out
 
-- [ ] 3.4 The parts for charts (`chart.js`), the tool `chart`, and its guide; tests for axes, limits and narrow phones
+- [x] 3.4 The parts for charts (`chart.js`), the tool `chart`, and its guide; tests for axes, limits and narrow phones
 
 ## 4. Time
 - [ ] 4.1 Each part timed; the finished page under two minutes in four of five questions
