@@ -35,6 +35,7 @@ import { introduce, researchPrompt } from './research-prompt.mjs'
 import { mendViews } from './research-views.ts'
 import { advice, routeOf } from './research-route.ts'
 import { PAINTING, registerPlates } from './plate-tools.ts'
+import { Library, registerLibrary } from './graphics-library.ts'
 import { registerDrawing } from './element-draw.ts'
 import { registerOpenNote, registerSelfUpdate } from './self-tools.ts'
 
@@ -137,6 +138,8 @@ export default function idea(pi) {
   if (inScratch && process.env.PI_CODING_AGENT_DIR) {
     const painting = (() => { try { return { ...PAINTING, ...JSON.parse(process.env.PI_RESEARCH_PAINTING || '{}') } } catch { return PAINTING } })()
     registerPlates(pi, join(process.env.PI_CODING_AGENT_DIR, 'research-pictures'), painting)
+    // openspec graphics-library: what he liked and did not like.
+    registerLibrary(pi, new Library(join(process.env.PI_CODING_AGENT_DIR, 'research-library')))
     pi.on('before_agent_start', async (event, ctx) => {
       if (event.messageType === 'custom') return
       const kind = await routeOf(event.prompt ?? '', ctx.modelRegistry)

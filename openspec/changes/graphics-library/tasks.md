@@ -1,6 +1,6 @@
 ## 1. The library on the Mac
-- [ ] 1.1 Entries, verdicts, taking back; the page found in the chat by its name; tests
-- [ ] 1.2 `graphicLoad` and `graphicRate` for the app
+- [x] 1.1 Entries, verdicts, taking back; the page found in the chat by its name; tests
+- [x] 1.2 `graphicLoad` and `graphicRate` for the app
 - [ ] 1.3 The seven first entries
 
 ## 2. Thumbs in the app
