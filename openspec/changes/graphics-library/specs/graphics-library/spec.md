@@ -79,3 +79,22 @@ The page SHALL grow in the chat while it is written, and be finished about a min
 #### Scenario: A fault is found afterwards
 - **WHEN** the finished page has a fault
 - **THEN** it is put right in the page that stands there, without starting again
+
+### Requirement: Cards in every chat can be judged
+A comparison, chart, flow, sketch or free drawing in any chat SHALL have the two thumbs in its title line, without getting taller.
+
+#### Scenario: A chart in a coding chat
+- **WHEN** he taps a thumb on a chart
+- **THEN** the verdict is kept, and the optional line opens under the card
+- **AND** both are there again when he comes back to the chat
+
+#### Scenario: A card that asks
+- **WHEN** a card asks him something, reports progress or presents a plan
+- **THEN** it has no thumbs
+
+### Requirement: Chats that draw cards know his verdicts
+A chat SHALL be told at its start what he liked and did not like about earlier cards, with his words, as a hint.
+
+#### Scenario: The next chat
+- **WHEN** he has said of a comparison that it has too many rows, and starts another chat
+- **THEN** that chat knows it before it draws its first card

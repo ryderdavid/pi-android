@@ -628,7 +628,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
   let toldHim:Record<string,string>={}
   const resident:Resident|null=ownAssistant&&new Resident(ownAssistant,{
     create:(id,own)=>{
-      const session:Session=new Session({...config,agentDir:own.agentDir,sessionRoot:undefined},ASSISTANT,own.desk,()=>{
+      const session:Session=new Session({...config,agentDir:own.agentDir,sessionRoot:undefined,ownersDir:config.agentDir},ASSISTANT,own.desk,()=>{
         if(sessions.get(id)===session)sessions.delete(id)
         resident!.ended(session)
       },metrics,[],{... (toldHim=told(own,config.crewRouter)),PI_ABOUT_ROOT:own.agentDir})
@@ -668,7 +668,7 @@ export async function buildServer(config:Config,previous?:PreviousSessions) {
     const drawn=new Map<string,{at:number,version:string|null}>()
     crew=new Crew(ownAssistant!,{
       holds:()=>resident.holds,
-      create:(workspaceId,dir,desk,onEnd,env={})=>new Session({...config,agentDir:dir,sessionRoot:undefined},workspaceId,desk,onEnd,metrics,[],{...LENT(ownAssistant!),...env,PI_ABOUT_ROOT:ownAssistant!.agentDir}),
+      create:(workspaceId,dir,desk,onEnd,env={})=>new Session({...config,agentDir:dir,sessionRoot:undefined,ownersDir:config.agentDir},workspaceId,desk,onEnd,metrics,[],{...LENT(ownAssistant!),...env,PI_ABOUT_ROOT:ownAssistant!.agentDir}),
       draw:(args,signal)=>assistantLink.draw(args,signal),
       elsewhere:async()=>previous?(await previous.list())?.map(s=>s.sessionId)??null:[],
       owner:async()=>{

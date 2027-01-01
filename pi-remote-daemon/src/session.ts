@@ -149,7 +149,7 @@ export class Session {
   /** The owner has written in this chat himself. */
   onOwner: ((message?:unknown)=>void)|undefined
   onAttention: {changed():void,started():void,finished(kind:FinishedKind,text:string):void,held():void}|undefined
-  constructor(config:Config, workspace:string, cwd:string, onEnd:()=>void, metrics?:IdeaMetricsTracker,
+  constructor(config:Config&{/** The owner's own folder, where the assistant and his crew have one of their own. */ownersDir?:string}, workspace:string, cwd:string, onEnd:()=>void, metrics?:IdeaMetricsTracker,
     /** Other folders whose chats the phone's list shows. */ listed=extraSessionDirsFor(config), env:Record<string,string>={}) {
     this.ideaOn = workspace === SCRATCH
     this.metrics = metrics
@@ -172,7 +172,7 @@ export class Session {
     if(workspace===SCRATCH){ this.id='sess_knowledge_'+randomUUID(); extra.push(...researchArgs(),...lent.args) }
     const piDir=piInstall(config).dir
     const child = this.child = spawn(process.execPath,[bundle,...extra,'--studio-workspace','--cwd',cwd,'--pi-dir',piDir,
-      '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_PACKAGE_DIR:piDir,
+      '--agent-dir',config.agentDir],{cwd,env:{...sessionEnv(),PI_CODING_AGENT_DIR:config.agentDir,PI_GRAPHICS_LIBRARY:join(config.ownersDir??config.agentDir,'research-library'),PI_PACKAGE_DIR:piDir,
         PI_CHAT_WEB:config.chatWebSearch,PI_STUDIO_IDEA_CLASSIFIER:assistant?'off':config.ideaClassifier,PI_CHAT_CONFIRM:JSON.stringify(config.chatConfirmTools),
         PI_STUDIO_SCRATCH:workspace===SCRATCH?'1':'',...(workspace===SCRATCH&&config.researchPainting?{PI_RESEARCH_PAINTING:JSON.stringify(config.researchPainting)}:{}),PI_STUDIO_ASSISTANT:assistant?'1':'',PI_STUDIO_CREW:crew?'1':'',...(assistant?{PI_COMPUTER_ATTACHMENTS:attachmentsRoot(config)}:{}),...(workspace===SCRATCH?lent.env:{}),...env,PI_STUDIO_CODE_ROOT:config.codeRoot,
         PI_LIVE_TESTS:this.tests.file,PI_STUDIO_CODING:codingRules(config,workspace)}})

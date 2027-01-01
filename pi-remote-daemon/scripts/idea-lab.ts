@@ -159,6 +159,15 @@ const SCRIPTS: Record<string, { calls: { name: string, arguments: string }[], an
   // A real answer of Research with its page and picture (openspec research-pages). There is no painter here, so plate ends without one.
   'geckos walk': { waits: [600, 600], calls: [call('paint', { name: 'gecko-toes', kind: 'living', shows: 'The underside of a gecko foot', point: 'Fine ridges cover the toe pads', parts: ['toe pad'] }),
     call('plate', { name: 'gecko-toes', answer: 'Geckos walk up glass on toe pads covered in millions of microscopic hairs, which come so close to the glass that weak attraction holds them.' })], answer: await readFile(new URL('../test/fixtures/research-page/gecko.md', import.meta.url), 'utf8') },
+  // The cards of the board thumbs-elsewhere, which he can judge in any chat (openspec graphics-library D19), and one that asks.
+  'who draws': { calls: [], answer: ['The page goes to your phone while it is still being written, and the app only adds what is new.',
+    card({ type: 'flow', title: 'How the page reaches you', nodes: [{ id: 'a', label: 'Astra draws' }, { id: 'm', label: 'Your Mac' }, { id: 'p', label: 'The app adds what is new' }, { id: 'f', label: 'The finished answer' }], edges: [{ from: 'a', to: 'm', label: 'every 300 ms' }, { from: 'm', to: 'p', label: 'Tailscale' }, { from: 'p', to: 'f' }] }),
+    'Astra is the best choice because it starts early. Opus thinks for two minutes before its first stroke.',
+    card({ type: 'comparison', title: 'Who draws', columns: ['Astra', 'Opus'], rows: [['First stroke', '8 s', '125 s'], ['Finished', '32 s', '155 s'], ['Style', 'Real metal', 'Good']], recommended: 0 }),
+    'In fast mode the whole way takes about a minute:',
+    card({ type: 'chart', kind: 'bar', title: 'Seconds to the finished page', unit: 's', points: [{ label: 'Parachute', value: 44 }, { label: 'Refrigerator', value: 53 }, { label: 'Differential', value: 58 }, { label: 'Escalator', value: 62 }] }),
+    'It costs twice the rate of your allowance, but only while it draws.',
+    card({ type: 'choice', title: 'Switch fast mode on?', options: [{ label: 'Yes' }, { label: 'No' }] })].join('\n\n') },
   // A page that he watches being drawn (openspec graphics-library D16): the designer below writes it in pieces, with two labels in each other's way.
   'jet engine': { waits: [600, 2500], calls: [call('page', { name: 'jet', answer: 'A jet engine squeezes air, burns fuel in it and lets the hot gas drive a fan, and that fan does most of the pushing.', see: 'Most of the air goes around the core.', idea: 'One side cutaway with the two streams of air', facts: 'Of 12 parts of air 11 go around the core and 1 goes through it. The fan gives up to 80% of the thrust.' })],
     answer: '[[page:jet]]\n<!--more-->\nThe numbers are those of the LEAP-1A, which flies on the Airbus A320neo.' },

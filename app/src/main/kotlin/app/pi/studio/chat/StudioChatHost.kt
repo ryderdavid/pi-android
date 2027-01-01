@@ -121,6 +121,8 @@ private class StudioGenUiHost(
     // Snapshot state, so block chrome relabels itself when the device folds or unfolds.
     override val hasCanvas: Boolean get() = wide.value
 
+    override fun notice(text: String, warning: Boolean): Boolean { session.notifyUser(text, warning); return true }
+
     override fun reply(text: String) {
         val trimmed = text.trim()
         if (trimmed.isEmpty() || !replyable.value) return

@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pi.i18n.tr
 import app.pi.ui.components.PiIcons
+import app.pi.ui.a2ui.Judged
 import app.pi.ui.components.PiSkeletonBlock
 import app.pi.ui.components.PiTextAction
 import app.pi.ui.components.PiType
@@ -60,7 +61,7 @@ fun GenUiFence(body: String, closed: Boolean, modifier: Modifier = Modifier) {
     val parse = remember(body, closed) { parseGenBlock(body, closed) }
     DisableSelection {
         when (parse) {
-            is GenParse.Ok -> GenBlockView(parse.block, modifier)
+            is GenParse.Ok -> Judged(body.takeIf { parse.block is GenBlock.Comparison || parse.block is GenBlock.Chart || parse.block is GenBlock.Flow || parse.block is GenBlock.Sketch }) { GenBlockView(parse.block, modifier) }
             is GenParse.Pending -> GenPendingCard(parse.type, modifier)
             is GenParse.Failed -> GenFailedCard(parse.reason, body, modifier)
         }

@@ -263,18 +263,25 @@ internal fun A2uiSurfaceRow(store: A2uiSessionStore, surfaceId: String, closed: 
     val minHeight = PiChatCatalog.minHeightDp(view.rootType).dp
     A2uiKeepInput(renderer, surfaceId)
     CompositionLocalProvider(LocalA2uiEnv provides env) {
-        A2uiSurfaceBody(
-            renderer = renderer,
-            surfaceId = surfaceId,
-            env = env,
-            streaming = !closed,
-            minHeight = minHeight,
-        )
+        // A chart or a drawing in it can be judged, under the name that the Mac finds it by (openspec graphics-library D19).
+        val drawn = closed && renderer.state.surfaces[surfaceId]?.components?.values?.any { it.component in JUDGED_PARTS } == true
+        Judged("a2ui:$surfaceId".takeIf { drawn }) {
+            A2uiSurfaceBody(
+                renderer = renderer,
+                surfaceId = surfaceId,
+                env = env,
+                streaming = !closed,
+                minHeight = minHeight,
+            )
+        }
         if (reopened) {
             A2uiChangeBar(onCancel = { store.changing.remove(surfaceId) })
         }
     }
 }
+
+/** As PARTS in pi-remote-daemon/src/graphics-library.ts. */
+private val JUDGED_PARTS = setOf("Draw", "Canvas", "Chart", "Flow", "Comparison", "Sketch")
 
 @Immutable
 private data class SurfaceSlice(

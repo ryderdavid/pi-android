@@ -35,7 +35,7 @@ import { introduce, researchPrompt } from './research-prompt.mjs'
 import { mendViews } from './research-views.ts'
 import { advice, routeOf } from './research-route.ts'
 import { PAINTING, Pictures, registerPlates } from './plate-tools.ts'
-import { Library, registerLibrary } from './graphics-library.ts'
+import { Library, judgedCards, registerLibrary } from './graphics-library.ts'
 import { registerChart } from './chart-tool.ts'
 import { registerDesigner } from './page-designer.ts'
 import { shut } from './page-look.ts'
@@ -50,6 +50,8 @@ const assistant = () => process.env.PI_STUDIO_ASSISTANT === '1'
 /** One of his specialists, in a side conversation (openspec assistant-crew). */
 const crew = () => process.env.PI_STUDIO_CREW === '1'
 const web = () => process.env.PI_CHAT_WEB ?? 'off'
+/** One library for all his chats, also for the assistant, who has a folder of his own. */
+const libraryDir = () => process.env.PI_GRAPHICS_LIBRARY || (process.env.PI_CODING_AGENT_DIR ? join(process.env.PI_CODING_AGENT_DIR, 'research-library') : '')
 export const sourcesFor = web => ['notes', 'mail', 'calendar', ...(web === 'off' ? [] : ['web'])]
 
 // The MCP clients behind retrieval load only when a search actually runs, so project sessions start as fast as before.
@@ -143,7 +145,7 @@ export default function idea(pi) {
     const painting = (() => { try { return { ...PAINTING, ...JSON.parse(process.env.PI_RESEARCH_PAINTING || '{}') } } catch { return PAINTING } })()
     registerPlates(pi, join(process.env.PI_CODING_AGENT_DIR, 'research-pictures'), painting)
     // openspec graphics-library: what he liked and did not like.
-    const library = new Library(join(process.env.PI_CODING_AGENT_DIR, 'research-library')), pages = new Pages(), pictures = new Pictures(join(process.env.PI_CODING_AGENT_DIR, 'research-pictures'))
+    const library = new Library(libraryDir()), pages = new Pages(), pictures = new Pictures(join(process.env.PI_CODING_AGENT_DIR, 'research-pictures'))
     registerLibrary(pi, library); registerPages(pi, pages)
     registerChart(pi, pages, library); registerDesigner(pi, pages, library, file => pictures.load(file))
     pi.on('session_shutdown', () => shut())
@@ -160,14 +162,20 @@ export default function idea(pi) {
     const content = message.content.map(c => { const text = c.type === 'text' ? mendViews(c.text) : c.text; return text === c.text ? c : { ...c, text } })
     if (content.some((c, i) => c !== message.content[i])) return { message: { ...message, content } }
   })
+  // openspec graphics-library D19, D20: in every other chat he can judge the cards, and the chat knows what he said before it began.
+  let judged = ''
+  if (!inScratch && libraryDir()) {
+    const library = new Library(libraryDir()); registerLibrary(pi, library)
+    pi.on('session_start', async () => { judged = judgedCards(await library.all().catch(() => [])) })
+  }
   const research = () => researchPrompt({ depth: levelOf(model?.provider, model?.id, pi.getThinkingLevel()).depth, surfaces: surfaceText(),
     own: process.env.PI_RESEARCH_CARDS ? ownCards(process.env.PI_RESEARCH_CARDS) : '', web: webSetting, projects: projectNames() })
 
   registerIdeaMode(pi, inScratch ? { defaultOn: true, prompt: research, baselinePrompt: research } : {
     defaultOn: assistant(),
     auto: autoIdea(process.env.PI_STUDIO_IDEA_CLASSIFIER ?? 'off'),
-    prompt: () => assistant() ? assistantCards() + ownCards() + '\n\n' + RESEARCH : ideaPrompt({ surfaces: surfaceText(), research: true, archive, web: webSetting }),
-    baselinePrompt: () => baselinePrompt({ research: true, archive, web: webSetting }),
+    prompt: () => (assistant() ? assistantCards() + ownCards() + '\n\n' + RESEARCH : ideaPrompt({ surfaces: surfaceText(), research: true, archive, web: webSetting })) + judged,
+    baselinePrompt: () => baselinePrompt({ research: true, archive, web: webSetting }) + judged,
   })
   registerLocationTool(pi)
   if (archive) registerArchiveChat(pi)

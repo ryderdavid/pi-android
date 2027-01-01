@@ -12,6 +12,18 @@
         "finished": "done",
         "corrected": "fix"
       }
+    },
+    {
+      "board": "thumbs-elsewhere",
+      "revision": 1,
+      "direction": "a",
+      "signedOff": "2027-01-01",
+      "words": "In the title line",
+      "test": "app.pi.studio.chat.CardThumbsLiveTest",
+      "screens": {
+        "chat": "chat",
+        "liked": "liked"
+      }
     }
   ]
 }

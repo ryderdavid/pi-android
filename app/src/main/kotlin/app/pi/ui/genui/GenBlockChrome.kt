@@ -15,24 +15,39 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pi.i18n.tr
+import app.pi.ui.a2ui.GraphicThumbs
+import app.pi.ui.a2ui.GraphicWhy
+import app.pi.ui.a2ui.LocalJudgedGraphic
+import app.pi.ui.a2ui.graphicShade
+import app.pi.ui.a2ui.rememberGraphicJudge
 import app.pi.ui.components.PiCard
 import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiDivider
@@ -95,8 +110,22 @@ fun GenBlockCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = PiTheme.palette
+    // His thumbs in the title line, and under the card the line that a tap opens (openspec graphics-library D19).
+    val graphic = LocalJudgedGraphic.current
+    val me = remember { Any() }
+    val judged = graphic?.takeIf { it.takenBy(me) }
+    DisposableEffect(graphic) { onDispose { graphic?.left(me) } }
+    val judge = judged?.let { rememberGraphicJudge(it.verdicts, it.key) }
+    // What is said for a moment stands above the message box, or in the title line where a chat has no such place.
+    val host = LocalGenUiHost.current
+    var inTitle by remember { mutableStateOf<String?>(null) }
+    val word = judge?.says
+    LaunchedEffect(word) { inTitle = word?.takeUnless { host.notice(it, warning = judge?.saved == false) } }
+    val bring = remember { BringIntoViewRequester() }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val thumbs: (@Composable RowScope.() -> Unit)? = if (judge?.mark?.known == true) ({ GraphicThumbs(judge, small = true); actions?.invoke(this) }) else actions
     PiCard(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().then(if (judge != null) Modifier.onSizeChanged { size = it }.bringIntoViewRequester(bring) else Modifier),
         depth = PiDepth.Card,
         shape = PiShapes.card,
         containerColor = containerColor,
@@ -106,11 +135,11 @@ fun GenBlockCard(
         GenBlockHeader(
             glyph = glyph,
             name = name,
-            meta = meta,
+            meta = inTitle ?: meta,
             nameColor = nameColor,
             glyphTint = glyphTint,
             leading = leading,
-            actions = actions,
+            actions = thumbs,
         )
         Column(
             modifier = Modifier
@@ -130,6 +159,7 @@ fun GenBlockCard(
                 content = footer,
             )
         }
+        if (judge != null) GraphicWhy(judge, bring, { size }, Modifier.background(graphicShade()).padding(top = PiSpacing.inline))
     }
 }
 
@@ -214,9 +244,11 @@ internal fun GenHeaderButton(
     contentDescription: String,
     onClick: () -> Unit,
     tint: Color = PiTheme.palette.accent,
+    /** Narrower than the usual target, where several stand side by side. */
+    width: Modifier = Modifier,
 ) {
     Box(
-        modifier = Modifier
+        modifier = width
             .size(GenTouchTarget)
             .clip(CircleShape)
             .piClickable(

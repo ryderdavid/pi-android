@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readdir, rm, stat, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Library, examples, graphicIn, graphicKey, readLook, registerLibrary, type Entry } from '../src/graphics-library.ts'
+import { Library, cardsIn, examples, graphicIn, graphicKey, judgedCards, readLook, registerLibrary, type Entry } from '../src/graphics-library.ts'
 
 const F = '```', page = '<div class="art">one</div>\n<script>const a=`x`</script>', other = '<p>two</p>'
 const say = (text: string) => ({ type: 'message', message: { role: 'assistant', content: [{ type: 'text', text }] } }), ask = (text: string) => ({ type: 'message', message: { role: 'user', content: [{ type: 'text', text }] } })
@@ -76,4 +76,16 @@ test('a page can be judged as soon as it is drawn, before the answer that shows 
   const html = '<svg><rect/></svg>', lines: any[] = [{ message: { role: 'user', content: 'How does a zipper hold?' } }, { message: { role: 'assistant', content: [{ type: 'text', text: 'Each head is wider.' }, { type: 'toolCall', name: 'page' }] } }, { message: { role: 'toolResult', toolName: 'page', content: [], details: { page: 'zipper', html } } }]
   const g = graphicIn(lines, graphicKey(html)); assert.equal(g?.html, html); assert.equal(g?.question, 'How does a zipper hold?'); assert.equal(g?.answer, 'Each head is wider.')
   assert.equal(graphicIn(lines, graphicKey('<p>other</p>')), null)
+})
+
+test('the cards of every chat can be judged, but not those that ask or report', async t => {
+  const table = '{"type":"comparison","title":"Who draws","columns":["Astra"],"rows":[["Finished","32 s"]]}', ask = '{"type":"choice","title":"Go on?","options":[{"label":"Yes"}]}', canvas = '{"version":"1.0","createSurface":{"surfaceId":"solar1","components":[{"id":"root","component":"Canvas","title":"Solar"}]}}', plan = '{"version":"1.0","createSurface":{"surfaceId":"plan1","components":[{"id":"root","component":"PlanReview"}]}}'
+  const fence = (lang: string, body: string) => '```' + lang + '\n' + body + '\n```', text = ['Astra starts early.', fence('pi-ui', table), fence('pi-ui', ask), fence('a2ui', canvas), fence('a2ui', plan), fence('mermaid', 'graph TD\n  a-->b')].join('\n\n')
+  assert.deepEqual(cardsIn(text).map(c => c.card), ['comparison', 'drawing', 'flow'])
+  const lines: any[] = [{ message: { role: 'user', content: 'Is Astra the best?' } }, { message: { role: 'assistant', content: [{ type: 'text', text }] } }], g = graphicIn(lines, graphicKey(table))!
+  assert.equal(g.card, 'comparison'); assert.equal(g.html, table); assert.equal(g.question, 'Is Astra the best?'); assert.equal(g.answer, 'Astra starts early.'); assert.equal(graphicIn(lines, graphicKey('a2ui:solar1'))?.card, 'drawing'); assert.equal(graphicIn(lines, graphicKey(ask)), null)
+  const dir = await folder(t), lib = new Library(join(dir, 'lib')); assert.equal(judgedCards(await lib.all()), '', 'nothing is said before he has judged one')
+  await lib.rate(graphicKey(table), 'liked', 'One look and I know', () => g, 5); await lib.rate(graphicKey('a2ui:solar1'), 'disliked', undefined, () => graphicIn(lines, graphicKey('a2ui:solar1')), 6)
+  const told = judgedCards(await lib.all()); assert.match(told, /He liked:\n- comparison, for "Is Astra the best\?": "One look and I know"/); assert.match(told, /He did not like:\n- drawing, for "Is Astra the best\?"$/); assert.match(told, /no rule/)
+  assert.deepEqual(examples(await lib.all(), null), [], 'the designer of pages learns from pages')
 })

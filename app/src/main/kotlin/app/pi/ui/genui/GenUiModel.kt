@@ -148,6 +148,8 @@ interface GenUiHost {
      * conversation has been read. A yes or no card sends on one tap, so it stays disabled until then.
      */
     val answers: Map<GenBlock.Choice, String>? get() = emptyMap()
+    /** Says something for a moment above the message box. False: this chat has no place for it. */
+    fun notice(text: String, warning: Boolean = false): Boolean = false
     fun openSource(source: GenSource) {}
     /**
      * Open citation number [n] of the current answer. Comparison and brief blocks carry
