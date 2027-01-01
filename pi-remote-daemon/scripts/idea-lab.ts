@@ -138,7 +138,12 @@ const briefs = JSON.parse(await readFile(new URL('../test/fixtures/handoff-brief
 const { tasks: _tasks, ...gaps } = briefs.reading
 gaps.requirements = gaps.requirements.map(({ when, ...r }: any, i: number) => i ? { when, ...r } : r)
 const card = (o: object) => `${fence}pi-ui\n${JSON.stringify(o)}\n${fence}`
-const SCRIPTS: Record<string, { calls: { name: string, arguments: string }[], answer: string, waits?: number[] }> = {
+/** A real chart of Research, looked at twice, as the model wrote it. */
+const CHART_CALLS = JSON.parse(await readFile(new URL('../test/fixtures/research-page/chart-calls.json', import.meta.url), 'utf8'))
+/** [writes]: the milliseconds between two pieces of 24 letters, for a call that he watches being written. */
+const SCRIPTS: Record<string, { calls: { name: string, arguments: string }[], answer: string, waits?: number[], writes?: number }> = {
+  // openspec graphics-library D21.
+  'rain tonight': { waits: [600, 900, 2500], writes: 70, calls: CHART_CALLS.map((c: object) => call('chart', c)), answer: '[[page:phoenix-saturday]]\n\n**Wind Advisory, 9 PM tonight to 2 AM Saturday:** gusts up to 50 mph, with blowing dust that can briefly cut visibility to well under a mile.\n<!--more-->\nThe Weather Service puts the chance of a brief tornado in the region below 5%.' },
   // A model that takes its time before every step (openspec working-in-activity-card).
   patient: { waits: [13000, 4000, 4000], calls: [call('bash', { command: 'sleep 4; echo one' }), call('bash', { command: 'sleep 4; echo two' })], answer: 'Both commands ran.' },
   plain: { waits: [2500], calls: [], answer: 'A plain reply without tools.' },
@@ -398,6 +403,12 @@ const model = createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/event-stream' })
     const spent = process.env.LAB_GOAL ? { usage: { prompt_tokens: 30000, completion_tokens: 100, total_tokens: 30100 } } : {}
     const send = (o: object) => res.write('data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 0, model: 'lab', ...o }) + '\n\n')
+    if (call && script?.writes) {
+      const id = 'call_' + randomBytes(4).toString('hex')
+      for (const [i, piece] of (call.arguments.match(/[\s\S]{1,24}/g) ?? []).entries()) { send({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, ...(i ? {} : { id, type: 'function' }), function: i ? { arguments: piece } : { name: call.name, arguments: piece } }] }, finish_reason: null }] }); await new Promise(done => setTimeout(done, script.writes)) }
+      send({ choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }], ...spent })
+      return void res.end('data: [DONE]\n\n')
+    }
     if (call) {
       send({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call_' + randomBytes(4).toString('hex'), type: 'function', function: call }] }, finish_reason: null }] })
       send({ choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }], ...spent })

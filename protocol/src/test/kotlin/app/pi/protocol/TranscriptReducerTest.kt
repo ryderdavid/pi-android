@@ -1080,4 +1080,18 @@ class TranscriptReducerTest {
         assertEquals(1, dates.size)
         assertTrue(r.transcript.first() is DateSeparator)
     }
+
+    /** openspec graphics-library D21. */
+    @Test
+    fun `the arguments of a chart are there while they are written, and of no other tool`() {
+        val r = reducer()
+        fun of(type: String, more: String) = r.onEvent(PiEvents.parse("""{"type":"message_update","assistantMessageEvent":{"type":"$type","contentIndex":1,$more}}"""))
+        fun chart() = r.transcript.filterIsInstance<ToolCall>().last()
+        of("toolcall_start", "\"id\":\"c1\",\"toolName\":\"chart\""); assertEquals(null, chart().writing)
+        of("toolcall_delta", "\"delta\":\"{\\\"name\\\":\""); assertEquals("{\"name\":", chart().writing)
+        clock += 20; of("toolcall_delta", "\"delta\":\"1,\""); assertEquals("not for every letter", "{\"name\":", chart().writing)
+        clock += 200; of("toolcall_delta", "\"delta\":\"2\""); assertEquals("{\"name\":1,2", chart().writing)
+        of("toolcall_end", "\"toolCall\":{\"id\":\"c1\",\"name\":\"chart\",\"arguments\":{\"name\":1}}"); assertEquals(null, chart().writing); assertEquals(1, chart().args!!.jsonObject.size)
+        of("toolcall_start", "\"id\":\"c2\",\"toolName\":\"bash\""); of("toolcall_delta", "\"delta\":\"{\""); assertEquals(null, chart().writing)
+    }
 }

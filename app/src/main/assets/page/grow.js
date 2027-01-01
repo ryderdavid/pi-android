@@ -15,8 +15,11 @@ for(const t of x.attributes)if(w.getAttribute(t.name)!==t.value){h.setAttribute(
 /* Its script runs as if the page had just been loaded. */
 const run=code=>{const back=[window,document].map(t=>{const add=t.addEventListener;t.addEventListener=function(n,f,o){if(n!=='load'&&n!=='DOMContentLoaded')return add.call(this,n,f,o);setTimeout(()=>typeof f==='function'?f.call(t,new Event(n)):f?.handleEvent(new Event(n)))};return()=>{delete t.addEventListener}});
 try{for(const m of code.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)){const s=document.createElement('script');s.textContent=m[1];document.body.append(s)}}finally{back.forEach(f=>f())}setTimeout(()=>window.pi.guard?.(),200)};
-let was=null;
-window.pi.grow=(text,ended)=>{const b=document.body,[still,code]=split(text);
+let was=null;window.pi.arrive=arrive;
+/* A chart that Research composes (D21) is drawn by its script from the values that are written so far. */
+const CHART=/^<script>pi\.chart\(document\.getElementById\('c'\),([\s\S]*)\)<\/script>\s*$/,values=code=>{const m=CHART.exec(code);if(!m)return null;try{return JSON.parse(m[1])}catch{return null}};
+window.pi.grow=(text,ended)=>{const b=document.body,[still,code]=split(text),spec=values(code),place=spec&&document.getElementById('c');
+if(place){sync(b,tree(still));if(was?.code!==code)window.pi.chart(place,spec);was={still,code,ended};if(ended)setTimeout(()=>window.pi.guard?.(),320);return'ok'}
 if(!was&&b.querySelector('script'))return'again';
 if(was?.ended){if(was.still===still&&was.code===code)return'ok';const o=tree(was.still),n=tree(still);if(was.code!==code||!like(o,n))return'again';patch(b,o,n);was={still,code,ended};return'ok'}
 sync(b,tree(still));if(ended&&code)run(code);was={still,code,ended};return'ok'}})();

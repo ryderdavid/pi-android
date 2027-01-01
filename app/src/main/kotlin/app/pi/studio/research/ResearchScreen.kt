@@ -324,6 +324,9 @@ private fun ResearchChat(session: PiSessionViewModel, contentPadding: PaddingVal
                 Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.blockGap)) {
                     // Under the short answer there is only the picture that is on its way: what was read stands above it.
                     if (plate?.alone != true) ReadingLine(readingLine(researchReading(items), running, by), items, running, all)
+                    // The short answer is part of the call that has the picture made. He reads it while it is written, and it is a message of its own afterwards.
+                    if (plate?.answer != null && live && next == null && !remember(items.first().key, plate.answer) { toldBefore(session.state.value.transcript, items.first().key, plate.answer) })
+                        app.pi.ui.blocks.AssistantTextBlock(app.pi.protocol.AssistantText(plate.call + "/answer", items.last().ts, plate.answer, streaming = plate.answering))
                     if (plate != null) PlateSteps(plate, next, live)
                 }
             },

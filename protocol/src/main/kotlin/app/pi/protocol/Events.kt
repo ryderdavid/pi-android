@@ -60,7 +60,7 @@ sealed interface AssistantDelta {
     data class ThinkingEnd(val contentIndex: Int, val content: String?) : AssistantDelta {
         override val kind = "thinking_end"
     }
-    data class ToolCallStart(val id: String?, val toolName: String?) : AssistantDelta {
+    data class ToolCallStart(val id: String?, val toolName: String?, val contentIndex: Int = 0) : AssistantDelta {
         override val kind = "toolcall_start"
     }
     data class ToolCallDelta(val contentIndex: Int, val delta: String) : AssistantDelta {
@@ -644,6 +644,7 @@ object PiEvents {
             "toolcall_start" -> AssistantDelta.ToolCallStart(
                 id = e.str("id") ?: e.str("toolCallId"),
                 toolName = e.str("toolName"),
+                contentIndex = e.int("contentIndex") ?: 0,
             )
             "toolcall_delta" -> AssistantDelta.ToolCallDelta(
                 contentIndex = e.int("contentIndex") ?: 0,

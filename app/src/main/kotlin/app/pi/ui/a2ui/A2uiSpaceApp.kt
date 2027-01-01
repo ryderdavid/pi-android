@@ -204,7 +204,7 @@ internal class A2uiSpaceApp(
      * been seen on the screen, the card would be empty. False when there is nothing to take over.
      */
     fun handOver(place: A2uiSpacePlace): Boolean {
-        if (given?.second != true || web == null || !ready) return false
+        if (given == null || web == null || !ready) return false
         // The list takes the old card away before it makes the new one, so for a moment nobody has the page.
         if (host == null && now() - leftAt > HAND_MS) return false
         place.y = host?.y ?: leftY
@@ -288,6 +288,9 @@ internal class A2uiSpaceApp(
         A2uiSpaceParked.use(this)
         this.inChat = inChat
         val view = web ?: make(frame).also { web = it }
+        // In the chat the page is part of the list and has none of its own: they came up beside and below it with every scroll.
+        view.isVerticalScrollBarEnabled = !inChat
+        view.isHorizontalScrollBarEnabled = !inChat
         (view.context as? MutableContextWrapper)?.baseContext = frame.context
         if (view.parent !== frame) {
             (view.parent as? ViewGroup)?.removeView(view)

@@ -62,11 +62,14 @@ export function registerChart(pi:any,pages:Pages,library:Library){
       update?.({content:[{type:'text',text:'drawing'}],details:{chart:a.name,step:'drawing'}})
       let spec:any; try { spec=JSON.parse(a.spec) } catch(e:any) { throw Error('spec is not valid JSON: '+e.message) }
       const fault=specFault(spec); if(fault)throw Error(fault)
-      const at=Date.now(), html=chartPage(a,spec), seen=await seeAsHe(html,library,async()=>null,false), broken=seen?.faults.find(f=>f.startsWith('script error'))
+      const at=Date.now(), html=chartPage(a,spec)
+      // He has watched it being written, and sees it from now on as the page that will stand in the answer.
+      update?.({content:[{type:'text',text:'checking'}],details:{chart:a.name,step:'checking',html}})
+      const seen=await seeAsHe(html,library,async()=>null,false), broken=seen?.faults.find(f=>f.startsWith('script error'))
       if(broken)throw Error(`The chart could not be drawn: ${broken}`)
       const n=(looks.get(a.name)??0)+1; looks.set(a.name,n); pages.keep(a.name,html)
       const end=`Then begin your last message with a line with only [[page:${a.name}]].`
       return {content:[{type:'text',text:seen?`${seen.faults.length?'Measured: '+seen.faults.join('; ')+'.':'Nothing measured wrong.'} Look at it as he would: does the eye find the answer, does every row matter, is a limit or a number wrong? ${n<2?'If something is weak, call chart again with the same name.':'This was the last look.'} ${end}`:`It is made. It could not be shown to you here, so hold its numbers against your facts once more. ${end}`},...(seen?[{type:'image',data:seen.images[0],mimeType:'image/jpeg'}]:[])],
-        details:{chart:a.name,look:n,faults:seen?.faults??[],ms:Date.now()-at}}
+        details:{chart:a.name,html,look:n,faults:seen?.faults??[],ms:Date.now()-at}}
     }})
 }

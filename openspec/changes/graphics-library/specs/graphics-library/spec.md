@@ -98,3 +98,15 @@ A chat SHALL be told at its start what he liked and did not like about earlier c
 #### Scenario: The next chat
 - **WHEN** he has said of a comparison that it has too many rows, and starts another chat
 - **THEN** that chat knows it before it draws its first card
+
+### Requirement: He watches a chart being written
+A chart SHALL grow in the chat from its first values on, under the short answer, and the answer SHALL go on with the same chart.
+
+#### Scenario: A chart is on its way
+- **WHEN** Research writes a chart
+- **THEN** the short answer appears as it is written, and then title, axis and values in their order
+- **AND** nothing that stands vanishes or is drawn again
+
+#### Scenario: The chart is put right
+- **WHEN** Research looks at its chart and writes it again
+- **THEN** the one that stands stays until the new one is complete, and is changed in its place

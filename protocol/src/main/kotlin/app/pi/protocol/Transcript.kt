@@ -97,6 +97,11 @@ data class ToolCall(
      * and complete; this field is only the live view.
      */
     val liveDetails: JsonElement? = null,
+    /**
+     * The arguments as far as the model has written them, for the tools in [WRITTEN_LIVE] only: a chart is drawn from them while
+     * they are still on their way. Raw and unfinished JSON. Null once [args] has them all.
+     */
+    val writing: String? = null,
     val endedAt: Long? = null,
     /**
      * pi 1.1.0 记录下来的**这次工具执行的真实耗时**（毫秒），没有就是 null。
@@ -851,6 +856,10 @@ const val TOOL_UPDATE_THROTTLE_MS = 200L
  */
 const val MESSAGE_DELTA_THROTTLE_MS = 33L
 
+/** Tools whose arguments the owner sees while they are written, and how often what was added is published. */
+val WRITTEN_LIVE = setOf("chart", "page", "plate")
+const val WRITING_THROTTLE_MS = 120L
+
 /**
  * How many characters of a tool call's accumulated output a chunk has to begin with to be
  * read as a cumulative snapshot rather than a delta.
@@ -1017,7 +1026,12 @@ class TranscriptReducer(
         return if (touched >= 0) TranscriptChange.Updated(touched) else TranscriptChange.None
     }
 
+    private class Writing(val callId: String) { val text = StringBuilder(); var publishedAt = Long.MIN_VALUE / 2 }
+    /** By the place of the call in its message. */
+    private val writings = HashMap<Int, Writing>()
+
     private fun flushMessageDeltas(clearBuilders: Boolean): Int {
+        if (clearBuilders) writings.clear()
         var touched = -1
         if (suppressedMessageIndices.isNotEmpty()) {
             val ts = now()
@@ -1794,6 +1808,7 @@ class TranscriptReducer(
                     }
                 } else {
                     toolIndexByCallId[callId] = items.size
+                    if (delta.toolName in WRITTEN_LIVE) writings[delta.contentIndex] = Writing(callId)
                     append(
                         ToolCall(
                             key = callId,
@@ -1804,6 +1819,19 @@ class TranscriptReducer(
                         ),
                     )
                 }
+            }
+
+            // What the owner watches being written. Everything else waits for `toolcall_end`.
+            is AssistantDelta.ToolCallDelta -> {
+                val writing = writings[delta.contentIndex] ?: return TranscriptChange.None
+                writing.text.append(delta.delta)
+                val ts = now()
+                if (ts - writing.publishedAt < WRITING_THROTTLE_MS) return TranscriptChange.None
+                val index = toolIndexByCallId[writing.callId]
+                val current = index?.let { items.getOrNull(it) } as? ToolCall ?: return TranscriptChange.None
+                writing.publishedAt = ts
+                items[index] = current.copy(writing = writing.text.toString())
+                TranscriptChange.Updated(index)
             }
 
             // `toolcall_end` carries the assembled `toolCall`, so the placeholder
@@ -1821,7 +1849,9 @@ class TranscriptReducer(
                     items[index] = current.copy(
                         toolName = delta.name?.takeIf { it.isNotEmpty() } ?: current.toolName,
                         args = delta.arguments ?: current.args,
+                        writing = null,
                     )
+                    writings.remove(delta.contentIndex)
                     TranscriptChange.Updated(index)
                 }
             }

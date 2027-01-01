@@ -5,6 +5,7 @@ import app.pi.protocol.ThinkingBlock
 import app.pi.protocol.ToolCall
 import app.pi.protocol.ToolStatus
 import app.pi.protocol.TranscriptItem
+import app.pi.protocol.UserMessage
 import app.pi.session.SessionSummary
 import app.pi.studio.library.sessionRecordKey
 import java.time.Instant
@@ -177,7 +178,7 @@ internal fun researchReading(items: List<TranscriptItem>): ResearchReading {
 }
 
 /** The picture that an answer waits for. [step] as in pi-remote-daemon/src/plate-tools.ts. [waits]: it is being collected now. [alone]: nothing else was done in these steps. */
-internal data class ResearchPlate(val step: String, val file: String?, val shape: Float, val refused: Boolean, val waits: Boolean, val alone: Boolean, /** What is written of a page so far, and the tool call that has it made. */ val html: String? = null, val call: String = "")
+internal data class ResearchPlate(val step: String, val file: String?, val shape: Float, val refused: Boolean, val waits: Boolean, val alone: Boolean, /** What is written of a page so far, and the tool call that has it made. */ val html: String? = null, val call: String = "", /** The short answer as far as it is written, until it stands above as a message. */ val answer: String? = null, val answering: Boolean = false)
 
 /** The tools that make what stands under the short answer. */
 private val PICTURES = setOf("plate", "page", "chart")
@@ -186,6 +187,10 @@ private val PICTURES = setOf("plate", "page", "chart")
 internal fun researchPlate(items: List<TranscriptItem>): ResearchPlate? {
     val calls = items.filterIsInstance<ToolCall>()
     val plate = calls.lastOrNull { it.toolName in PICTURES } ?: return null
+    // While the call itself is being written there is nothing else of it (openspec graphics-library D21).
+    val writing = plate.writing?.let { CallWriting.of(plate.toolName, it) }
+    val answer = writing?.answer ?: (plate.args as? JsonObject)?.get("answer")?.let { (it as? JsonPrimitive)?.contentOrNull }?.takeIf { plate.status == ToolStatus.Pending }
+    if (plate.toolName == "chart") return chartPlate(calls, plate, writing, answer)
     val said = (if (plate.status == ToolStatus.Pending) plate.liveDetails ?: plate.details else plate.details) as? JsonObject
     fun JsonObject?.text(name: String) = (this?.get(name) as? JsonPrimitive)?.contentOrNull
     val waits = plate.status == ToolStatus.Pending
@@ -194,8 +199,30 @@ internal fun researchPlate(items: List<TranscriptItem>): ResearchPlate? {
     val picture = said?.get("picture") as? JsonObject
     // The painter comes only close to the shape that was ordered.
     val sides = (picture?.let { listOf(it.text("width"), it.text("height")) } ?: said.text("shape").orEmpty().split(':')).mapNotNull { it?.toFloatOrNull()?.takeIf { n -> n > 0 } }
-    return ResearchPlate(step, picture.text("file"), if (sides.size == 2) sides[0] / sides[1] else 4f / 3f, step == "none" && said.text("reason") == "refused", waits, calls.all { it.toolName in PICTURES }, said.text("html"), plate.toolCallId)
+    return ResearchPlate(step, picture.text("file"), if (sides.size == 2) sides[0] / sides[1] else 4f / 3f, step == "none" && said.text("reason") == "refused", waits, calls.all { it.toolName in PICTURES }, said.text("html"), plate.toolCallId, answer, writing != null)
 }
+
+/**
+ * A chart from its first value on. When the model has looked at it and writes it again, the one that stands goes on standing until
+ * the new one is complete, and is then changed in its place.
+ */
+private fun chartPlate(calls: List<ToolCall>, last: ToolCall, writing: CallWriting?, answer: String?): ResearchPlate {
+    fun whole(c: ToolCall): String? = listOf(c.details, c.liveDetails).firstNotNullOfOrNull { ((it as? JsonObject)?.get("html") as? JsonPrimitive)?.contentOrNull } ?: (c.args as? JsonObject)?.let(CallWriting::chart)
+    val charts = calls.filter { it.toolName == "chart" }
+    val earlier = charts.dropLast(1).asReversed().firstNotNullOfOrNull(::whole)
+    val now = whole(last)
+    val step = when {
+        last.status == ToolStatus.Success -> "made"
+        last.status != ToolStatus.Pending || earlier != null -> "again"
+        now != null -> "checking"
+        else -> "drawing"
+    }
+    return ResearchPlate(step, null, 4f / 3f, false, last.status == ToolStatus.Pending, calls.all { it.toolName in PICTURES }, now ?: earlier ?: writing?.html, charts.first().toolCallId, answer, writing != null)
+}
+
+/** Whether he has the short answer already: it stands above [first], or another message of some length does. As `told` in pi-remote-daemon/src/page-place.ts. */
+internal fun toldBefore(transcript: List<TranscriptItem>, first: String, answer: String): Boolean =
+    transcript.takeWhile { it.key != first }.takeLastWhile { it !is UserMessage }.any { it is AssistantText && (it.text.trim().length >= 60 || it.text.trim().startsWith(answer.trim().take(30))) }
 
 /**
  * Whether the page that is being drawn still stands by itself. The answer comes first with only the mark of its page, and
