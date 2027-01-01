@@ -11,7 +11,7 @@ import {idOf} from './build-work.ts'
 import type {BuildWatch} from './build-watch.ts'
 
 export type Request={key:string,file:string,text:string,check?:string,advice?:string,surface?:string,release?:string}
-type Entry=Change&{checkedBranch?:string,chats:SpecChat[],requests:Request[],/** Answered, and its chat has not dealt with it yet. */ sent:Request[],checks:string[],ready?:string,build?:string,order?:number,queue?:string}
+type Entry=Change&{checkedBranch?:string,/** A landing that had it passed its checks. */ checked?:boolean,chats:SpecChat[],requests:Request[],/** Answered, and its chat has not dealt with it yet. */ sent:Request[],checks:string[],ready?:string,build?:string,order?:number,queue?:string}
 const row=(change:Change):Entry=>({...change,chats:[],requests:[],sent:[],checks:[]})
 const stages=['closed','installed','built','main','work','planned']
 export function status(c:Change,checks:string[],current:Receipt[]){
@@ -42,12 +42,14 @@ export function status(c:Change,checks:string[],current:Receipt[]){
   return {stage,left,open,required,verified,installed,built,skip,fixing,noCheck:!checks.length&&checked}
 }
 
-/** The board is a projection. A queued build, a timestamp, or a checklist is not proof. */
-export function boardStage(c:Change&{checkedBranch?:string,ready?:string,build?:string},s:ReturnType<typeof status>,stage:string){
+/** The board is a projection. A queued build, a timestamp, or a checklist is not proof.
+ * A missing test result holds nothing back: most work has none on record. A failed one does (the owner, 2027-01-01). */
+export function boardStage(c:Change&{checked?:boolean,ready?:string,build?:string},s:ReturnType<typeof status>,stage:string){
   const receipt=c.events.findLast(e=>e.target==='tests'&&(e.commit===c.commit||c.integration?.includes(e.commit)))
-  const tests=receipt?(receipt.failed?'failed':'passed'):c.checkedBranch?'passed':'unknown'
-  const lane=!c.commit||tests!=='passed'||s.fixing||c.ahead||c.files||c.left||c.partial?'work':
+  const tests=receipt?(receipt.failed?'failed':'passed'):c.checked?'passed':'unknown'
+  const lane=tests==='failed'||s.fixing||c.ahead||c.files||c.left||c.partial||c.boardUnknown?'work':
     stage==='closed'&&!c.ready&&!c.build?'closed':
+    !c.commit?'work':
     s.installed&&!c.ready&&!c.build?'delivered':'pending'
   return {lane,tests}
 }
@@ -98,9 +100,16 @@ function connect(host:Host,repos:Repo[],entries:Entry[],data:Sources,sent:Map<st
   const {chats,attention,byFile,links,line}=data
   for(const repo of repos){
     const rows=entries.filter(c=>c.project===repo.name),plans=rows.map(c=>c.plan)
-    const checked=new Map<string,string>()
-    for(const {chat,landed} of chats)if(landed&&repo.folders.has(chat.cwd))for(const [sha,branch] of landed)checked.set(sha,branch)
-    for(const c of rows)if(c.commit)c.checkedBranch=checked.get(c.commit)??c.integration?.map(sha=>checked.get(sha)).find(Boolean)
+    const landings=chats.flatMap(({chat,landed})=>landed&&repo.folders.has(chat.cwd)?[...landed.values()]:[])
+    for(const c of rows)if(c.commit&&landings.length){
+      // A landing brings several commits. It had this one if its newest is this one, or so few commits later.
+      const line=[c.commit,...c.later??[]]
+      const found=landings.filter(l=>{
+        const n=line.findIndex(sha=>sha.startsWith(l.commit))
+        return n>=0&&n<l.commits||c.integration?.some(sha=>sha.startsWith(l.commit))
+      })
+      c.checked=!!found.length;c.checkedBranch=found.find(l=>l.branch)?.branch
+    }
     const byName=(name:string,at?:number)=>{
       const candidates=rows.filter(c=>c.name===name)
       if(candidates.length<2)return candidates[0]
@@ -365,7 +374,7 @@ export class ChangeIndex {
     const summaries=all.map(c=>{const s=this.summary(c);byId.set(c.id,s);return s})
     const today=new Date().setHours(0,0,0,0)
     if(board){
-      const needs=summaries.filter(s=>s.lane==='delivered'&&s.left.includes('check')&&!s.left.includes('unknown')&&(s.checks>0||s.canRequest))
+      const needs=summaries.filter(s=>s.lane==='delivered'&&s.left.includes('check')&&!s.left.includes('unknown')&&s.checks>0)
       const matches=scope==='needs'?needs:scope==='closed'?summaries.filter(s=>s.lane==='closed'):summaries
       const counts:Record<string,number>={}
       // Interleave for pagination: a long deployed or closed list cannot hide another column.

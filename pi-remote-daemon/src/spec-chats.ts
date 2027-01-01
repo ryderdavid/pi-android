@@ -17,7 +17,10 @@ type Work={changes:string[],issues:string[],
   /** Issues it claimed. [unnamed]: it claimed some through a variable, so only the output names them. */
   claimed?:string[],unnamed?:boolean}
 export type Checklist={title:string,status:string,surface?:string,projects:{dir:string,change?:string}[],items:{id:string,label:string,try?:string,issues:string[],state:string}[]}
-type Known={landed?:Map<string,string>,leaf?:string,parents?:Map<string,string|null>,checks?:Map<string,Checklist>,/** Answers by the entry they are in: the surface they are for. */ answers?:Map<string,string>,offset:number,cwd:string|null,startedAt:number,held:Map<string,number>,name:string|null,firstMessage:string|null,
+/** A landing whose checks passed. From the background only the first eight characters of [commit] are known, and no branch. */
+export type Landing={commit:string,commits:number,branch?:string}
+const PASSED=/^Landed: (\d+) commits? on \S+, now ([a-f0-9]{8,64})\. Passed together with /m
+type Known={landed?:Map<string,Landing>,/** Landings of this chat that go on in the background. */ landing?:Set<string>,leaf?:string,parents?:Map<string,string|null>,checks?:Map<string,Checklist>,/** Answers by the entry they are in: the surface they are for. */ answers?:Map<string,string>,offset:number,cwd:string|null,startedAt:number,held:Map<string,number>,name:string|null,firstMessage:string|null,
   changes:Map<string,number>,/** How often it worked on each change. */ times:Map<string,number>,claims:Map<string,{ids:string[],at:number}>,pending:Map<string,Work&{at:number}>}
 
 const PER_CHANGE=8
@@ -86,9 +89,16 @@ function take(k:Known,text:string){
   const result=(k.pending.size>0||text.includes('"land"'))&&text.includes('"toolResult"')
   const call=text.includes('"toolCall"')&&(text.includes('openspec/changes/')||/\bbd\s/.test(text))
   const user=k.firstMessage===null&&text.includes('"role":"user"')
-  if(!result&&!call&&!user&&!text.includes('"session_info"'))return
+  const ended=!!k.landing?.size&&text.includes('"job.ended"')
+  if(!result&&!call&&!user&&!ended&&!text.includes('"session_info"'))return
   const entry=JSON.parse(text)
   if(entry.type==='session_info'){k.name=line(entry.name);return}
+  if(ended&&entry.type==='custom_message'&&entry.customType==='job.ended'){
+    // Only a job that this chat's own land call started, and that ended well.
+    const passed=k.landing!.delete(entry.details?.id)&&entry.details.code===0&&PASSED.exec(String(entry.content))
+    if(passed&&Number(passed[1])>0)(k.landed??=new Map()).set(passed[2],{commit:passed[2],commits:Number(passed[1])})
+    return
+  }
   const m=entry.message
   if(entry.type!=='message'||!m)return
   if(m.role==='user'){
@@ -98,7 +108,8 @@ function take(k:Known,text:string){
     const d=m.details
     if(m.toolName==='land'&&!m.isError&&d?.commits>0&&Array.isArray(d.checks)&&d.checks.length&&
       typeof d.commit==='string'&&/^[a-f0-9]{40,64}$/.test(d.commit)&&typeof d.branch==='string')
-      (k.landed??=new Map()).set(d.commit,d.branch)
+      (k.landed??=new Map()).set(d.commit,{commit:d.commit,commits:d.commits,branch:d.branch})
+    if(m.toolName==='land'&&!m.isError&&typeof d?.job==='string')(k.landing??=new Set()).add(d.job)
     const work=k.pending.get(m.toolCallId)
     if(!work)return
     k.pending.delete(m.toolCallId)
