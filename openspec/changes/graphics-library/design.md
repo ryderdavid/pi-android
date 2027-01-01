@@ -20,6 +20,7 @@ Board: `graphics-thumbs` revision 5, direction `a`, screens rest, liked, dislike
 - **D14. Two ways, one library.** Charts: the tool `chart`, one call, one look. Things, places and processes: the designer (D8). Both end as a page, so thumbs, full screen and notes are the same.
 - **D15. Small.** One idea, one screen (at most 380 high at 391 wide), at most 30 words, at most one control, no closing note. His own verdicts give the limits: liked before 2027-01-01 were 522 to 665 high with 10 to 38 words, the jet engine he turned down had 902 and 119 ("far too big for the screen and doing too much"). On the cover screen of the Fold 430 are free between title and message box, and the strip takes 48 of them: that gives 380. Height and words are measured, and a page beyond them counts as faulty.
 - **D16. Built before his eyes, in about a minute.** One design. The whole picture stands in the markup, from the ground to the labels, so that it can be shown while it is written; the script comes last and only moves it. Replaces the two designs and the reader's choice of D8.
+- **D18. The fast lane.** Astra draws with OpenAI's fast mode (`service_tier: priority`): 32 s instead of 45 for the same page, at twice the rate against the ChatGPT allowance. The owner said yes on 2027-01-01. Only the drawing uses it.
 - **D17. Looked at afterwards.** Measuring, reading and small corrections happen in the page that already stands. A correction changes passages and never starts the page again.
 
 ## Component inventory

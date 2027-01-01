@@ -7,8 +7,10 @@ import { PLAIN, seeAsHe, seePage, type Seen } from './page-look.ts'
 import type { Pages } from './page-place.ts'
 import { GUIDE } from './research-pages.ts'
 
+/** [fast]: OpenAI's fast lane. The same page in 32 s instead of 45 (twelve drawings on 2027-01-01), at twice the rate against his allowance; the owner said yes to that. */
+type Designer={model:string,reasoning:string,fast?:boolean}
 /** The second one draws when nothing of the first can be seen in time. Measured on 2027-01-01 with small pages: first stroke after 10 and 22 s, finished after 45 and 42 s; the others think for minutes before they begin. */
-export const DESIGNERS=[{model:'openai-codex/gpt-6.3-astra',reasoning:'minimal'},{model:'google/gemini-4-neon',reasoning:'low'}]
+export const DESIGNERS:Designer[]=[{model:'openai-codex/gpt-6.3-astra',reasoning:'minimal',fast:true},{model:'google/gemini-4-neon',reasoning:'low'}]
 /** Small corrections, in 6 s. */
 export const CORRECTOR={model:'anthropic/claude-sonnet-5-6',reasoning:'low'}
 const MOST=40*1024
@@ -79,11 +81,11 @@ export function registerDesigner(pi:any,pages:Pages,library:Library,load:(f:stri
       const known=await pool(library,form,load).catch(()=>[] as Block[]); mark('library')
       const order=(system:string,content:Block[])=>({systemPrompt:system,messages:[{role:'user',timestamp:Date.now(),content}]}), wordsIn=(m:any)=>(m?.content??[]).filter((c:any)=>c.type==='text').map((c:any)=>c.text).join('')
 
-      const draw=async({model,reasoning}:{model:string,reasoning:string}):Promise<string>=>{
+      const draw=async({model,reasoning,fast}:Designer):Promise<string>=>{
         const by=named(model); if(!by)return ''
         const stop=new AbortController(), first=setTimeout(()=>stop.abort(),LIMITS.first); let text='', shown='', at=0
         const work=async()=>{
-          const stream=registry.streamSimple(by,order(GUIDE,[...known,say(`${matter}\n\nYour design: ${a.idea}\n\nAnswer with the fence and nothing else.`)]),{reasoning,signal:AbortSignal.any([stop.signal,AbortSignal.timeout(LIMITS.design),...(signal?[signal]:[])])})
+          const stream=registry.streamSimple(by,order(GUIDE,[...known,say(`${matter}\n\nYour design: ${a.idea}\n\nAnswer with the fence and nothing else.`)]),{reasoning,...(fast?{onPayload:(body:any)=>({...body,service_tier:'priority'})}:{}),signal:AbortSignal.any([stop.signal,AbortSignal.timeout(LIMITS.design),...(signal?[signal]:[])])})
           for await(const e of stream){
             if(e.type!=='text_delta')continue
             text+=e.delta; if(Date.now()-at<LIMITS.every)continue

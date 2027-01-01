@@ -104,7 +104,7 @@ test('the contrast guard sees a button\'s own colour', { skip: !chrome && 'needs
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
 /** A model that writes [reply] in pieces. */
 const writes = (reply: (c: any, id: string) => string | Promise<string>, asked: any[] = [], pause = 60) => ({ find: (provider: string, id: string) => ({ provider, id }), streamSimple: (m: any, c: any, o: any) => {
-  const text = c.messages[0].content.filter((x: any) => x.type === 'text').map((x: any) => x.text).join('\n'); asked.push({ by: m.id, text, images: c.messages[0].content.filter((x: any) => x.type === 'image').length })
+  const text = c.messages[0].content.filter((x: any) => x.type === 'text').map((x: any) => x.text).join('\n'); asked.push({ by: m.id, lane: o?.onPayload?.({ model: m.id })?.service_tier, text, images: c.messages[0].content.filter((x: any) => x.type === 'image').length })
   const whole = Promise.resolve(reply({ text }, m.id)); return { async *[Symbol.asyncIterator]() { const all = await whole; for (let i = 0; i < all.length; i += 40) { if (o?.signal?.aborted) return; yield { type: 'text_delta', delta: all.slice(i, i + 40) }; await wait(pause) } }, result: async () => ({ stopReason: 'stop', content: [{ type: 'text', text: await whole }] }) } } })
 const order = { name: 'zipper', answer: 'Each head is wider than the gap it came through.', facts: 'Head 3 mm, gap 2 mm. Two rows of teeth, half a tooth apart.', see: 'the wide head', idea: 'a cutaway' }
 const drawn = (label: string, more = '') => '```page\n<div class="art"><svg viewBox="0 0 391 200"><rect width="391" height="200" fill="var(--well)"/><circle cx="90" cy="90" r="40" fill="var(--metal)"/><circle cx="210" cy="90" r="40" fill="var(--metal)"/><text x="20" y="180" fill="var(--text)">' + label + '</text>' + more + '</svg></div><div class="body"><h3>It holds</h3></div>\n```'
@@ -121,7 +121,7 @@ test('he watches the page being drawn, and what collides is put right in it', { 
   assert.deepEqual([...new Set(steps)], ['drawing', 'checking', 'again']); assert.deepEqual(out.details.faults, []); assert.match(out.details.html, /x="220"/)
   assert.match(pages.place({ role: 'assistant', content: [{ type: 'text', text: '[[page:zipper]]' }] })!.content[0].text, /x="220"/)
   assert.match(asked[0].text, /HE LIKED\. Question: A lock\? His words: It works/); assert.match(asked[0].text, /HE DID NOT LIKE\. Question: A night\? His words: Glitz/); assert.equal(asked[0].images, 2); assert.match(asked[0].text, /Head 3 mm/)
-  assert.deepEqual(asked.map(a => a.by), ['gpt-6.3-astra', 'claude-sonnet-5-6']); assert.ok(asked.every(a => !a.text.includes('undefined')))
+  assert.deepEqual(asked.map(a => [a.by, a.lane]), [['gpt-6.3-astra', 'priority'], ['claude-sonnet-5-6', undefined]], 'only the drawing goes through the fast lane'); assert.ok(asked.every(a => !a.text.includes('undefined')))
 })
 
 test('when nothing of the first designer can be seen, another one draws', { skip: !chrome && 'needs Chrome' }, async t => {
