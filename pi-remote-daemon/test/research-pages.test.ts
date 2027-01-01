@@ -150,6 +150,13 @@ test('what the instructions promise is in the kit of the app', async () => {
   for (const [, id] of inside.matchAll(/\$\('([a-z]+)'\)/g)) assert.ok(inside.includes(`id="${id}"`), id)
 })
 
+test('the contrast guard reads what color-mix gives', async () => {
+  const kit = await readFile(new URL('../../app/src/main/assets/page/kit.js', import.meta.url), 'utf8'), rgb = Function(/const rgb=c=>\{.*?return m\?.*?:null\}/s.exec(kit)![0] + ';return rgb')()
+  // Read as no colour at all, such a ground was skipped, and dark words on it were made light.
+  assert.deepEqual(rgb('color(srgb 1 0.5 0)'), [255, 127.5, 0, 1]); assert.deepEqual(rgb('color(srgb 0 0 0 / 0.25)'), [0, 0, 0, .25])
+  assert.deepEqual(rgb('rgba(10, 20, 30, 0.5)'), [10, 20, 30, .5]); assert.deepEqual(rgb('rgb(1, 2, 3)'), [1, 2, 3, 1]); assert.equal(rgb('none'), null)
+})
+
 test('Research is told about pages and plates, and about nothing that it does not have', () => {
   const text: string = researchPrompt({ web: 'local' })
   assert.ok(text.includes(PAGES)); assert.equal((text.match(/```/g) ?? []).length % 2, 0); assert.match(text, /a page stands under the short answer/)
