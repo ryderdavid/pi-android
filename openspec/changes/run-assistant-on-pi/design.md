@@ -94,8 +94,8 @@ Every tool belongs to one of three groups. A tool that is in no list asks.
 | Group | Examples | |
 |---|---|---|
 | Free | reading, searching, web search, its own files, notes | runs |
-| Checked | commands, clicks and typing in the browser, opening a new site, saving a lasting rule | a second, fast model compares the action with the owner's own words: run or ask |
-| Always asks | sending, paying, filling in a login or card, showing a password, deleting something of his, changing its own instructions | the owner decides, each time |
+| Checked | commands, clicks and typing in the browser, opening a new site, filling in a saved login, saving a lasting rule | a second, fast model compares the action with the owner's own words: run or ask |
+| Always asks | sending, paying, filling in a card, showing a password, deleting something of his, changing its own instructions | the owner decides, each time |
 
 The second model sees the owner's words and the action, never text from pages or mail as if it were his wish. No answer in time means ask. The rules are taken from Rakazo's reviewer, which the owner already uses in this mode. "Always allow" exists for the middle group only.
 
@@ -114,6 +114,8 @@ No credential that can send in the owner's name may be readable by the assistant
 Today the agent reads a password and types it. Here `fill_login` names the entry and the field, and the login goes from the password manager into the page. The model does not see it. It is filled only on the site stored with the entry. The helper from Rakazo's image does this and hides the value in later page readings. Reading a secret as text stays possible for things that are not a website, and always asks.
 
 Built: one yes covers one sign-in, so name, password and code do not ask three times.
+
+Changed on 31 December 2026, after a sign-up that took seven questions: a login that his request names or needs is filled without a question, and he is asked at the step that binds him (openspec `one-question-per-task` in `~/Code/pi-studio-extensions`).
 
 ### D9. Purchases
 Nothing in Rakazo's purchases is tied to Rakazo. It asks Link for a card for one shop and one amount, the owner approves it in Link, and the card is typed into the page. `pi-wallet` does that with Link's published library, together with the owner's own tool for subscriptions.

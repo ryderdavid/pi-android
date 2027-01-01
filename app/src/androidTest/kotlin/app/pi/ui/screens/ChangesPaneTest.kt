@@ -47,6 +47,10 @@ class ChangesPaneTest {
     private val small get() = context.resources.configuration.screenWidthDp < 380
     private val ids = listOf("daemon", "web", "search")
     private lateinit var vm: PiSessionViewModel
+    /** Folded, the page is the Sessions drawer, which a swipe to the left pushes out. */
+    private lateinit var drawer: SessionDrawerMotion
+    private var drawerOpen = true
+    private var guarded = true
     private var dark by mutableStateOf(false)
     private val data by lazy {
         val text = inst.context.assets.open("kanban-11.json").bufferedReader().use { it.readText() }
@@ -143,7 +147,9 @@ class ChangesPaneTest {
                     var board by remember { mutableStateOf(!sessions) }
                     val padding = belowPage(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
                     val split = beside && !board
-                    Row(Modifier.fillMaxSize()) {
+                    val scope = rememberCoroutineScope()
+                    drawer = remember { SessionDrawerMotion(true, scope).apply { isOpen = { drawerOpen }; onRelease = { drawerOpen = it } } }
+                    Row(Modifier.fillMaxSize().then(if (beside) Modifier else Modifier.sessionDrawerSwipe(drawer, opening = false, enabled = { !guarded || !board }))) {
                         CompositionLocalProvider(LocalChatListPlace provides if (beside) ChatListPlace.Beside else ChatListPlace.Page) {
                             Box(if (split) Modifier.width(width).fillMaxHeight() else Modifier.fillMaxSize()) {
                                 CompositionLocalProvider(LocalConfiguration provides if (!split) config else Configuration(config).apply { screenWidthDp = width.value.toInt() }) {
@@ -210,6 +216,34 @@ class ChangesPaneTest {
         press("change-daemon"); await("change-detail"); press("close-sheet")
         serve(rows.filter { it.lane == "closed" }); press("filter-closed"); await("card-clean")
         press("proof-clean"); await("change-detail"); keep("script"); press("close-sheet")
+    }
+
+    private fun left(lane: String, down: Float) {
+        node("list-$lane").performTouchInput {
+            down(androidx.compose.ui.geometry.Offset(width * .85f, height * .4f))
+            repeat(14) { moveBy(androidx.compose.ui.geometry.Offset(-width * .045f, height * down / 14), 16) }
+            up()
+        }
+        rule.waitForIdle()
+    }
+    /** What was wrong in build 163: without being told, the drawer takes the swipe and the page goes away. */
+    @Test fun theDrawerAloneTakesTheSwipe() {
+        if (wide) return
+        guarded = false; setup(); await("card-export")
+        repeat(4) { if (drawerOpen) left(listOf("work", "pending", "delivered", "closed")[it], .12f) }
+        assertFalse(drawerOpen)
+    }
+    @Test fun theBoardSwipesInsideTheDrawer() {
+        if (wide) return
+        setup(); await("card-export")
+        for ((from, to) in listOf("work" to "pending", "pending" to "delivered", "delivered" to "closed")) {
+            left(from, .12f)
+            assertTrue("drawer after $from", drawerOpen); assertEquals(1f, drawer.position, 0f)
+            assertTrue("$to is in view", node("lane-$to").getUnclippedBoundsInRoot().left.value in 0f..60f)
+        }
+        // Nothing further to the right: the page stays all the same.
+        left("closed", 0f)
+        assertTrue(drawerOpen); assertEquals(1f, drawer.position, 0f)
     }
 
     @Test fun review() {
