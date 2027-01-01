@@ -327,6 +327,7 @@ internal fun PageInChat(
     ) {
         if (here) SpacePage(app, inChat = true, Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(with(density) { (tall * unit).toDp() }))
         if (!here || !app.ready) SpaceNotYet(app, Modifier.fillMaxSize().background(ground ?: palette.cardBg)) { waiting(place) }
+        if (here) app.still?.let { Image(it, null, Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true), contentScale = ContentScale.FillWidth) }
     }
 }
 

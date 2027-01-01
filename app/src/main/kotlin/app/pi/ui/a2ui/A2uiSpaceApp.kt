@@ -1,18 +1,23 @@
 package app.pi.ui.a2ui
 
 import android.content.MutableContextWrapper
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import app.pi.i18n.tr
 import app.pi.ui.render.rich.svg.PiWebViewBootstrap
 import kotlinx.coroutines.CoroutineScope
@@ -199,8 +204,11 @@ internal class A2uiSpaceApp(
      * been seen on the screen, the card would be empty. False when there is nothing to take over.
      */
     fun handOver(place: A2uiSpacePlace): Boolean {
-        if (given?.second != true || web?.isAttachedToWindow != true || host == null) return false
-        place.y = host!!.y
+        if (given?.second != true || web == null || !ready) return false
+        // The list takes the old card away before it makes the new one, so for a moment nobody has the page.
+        if (host == null && now() - leftAt > HAND_MS) return false
+        place.y = host?.y ?: leftY
+        still = picture()
         places.add(place)
         host = place
         return true
@@ -215,9 +223,25 @@ internal class A2uiSpaceApp(
     }
 
     fun leave(place: A2uiSpacePlace) {
-        places.remove(place)
+        if (places.remove(place) && places.isEmpty()) { leftAt = now(); leftY = place.y }
         host = places.lastOrNull()
     }
+
+    /** What stands over the page while Android draws it again in its new place, which takes a few frames. */
+    var still by mutableStateOf<ImageBitmap?>(null); private set
+    private fun picture(): ImageBitmap? = web?.takeIf { it.width > 0 && it.height > 0 && it.width.toLong() * it.height < STILL_PX }?.let { view ->
+        runCatching { Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }.asImageBitmap() }.getOrNull()
+    }
+    private fun clearStill(view: WebView) {
+        if (still == null) return
+        view.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+            override fun onComplete(id: Long) { view.postDelayed({ still = null }, STILL_MS) }
+        })
+        // Should it never say so.
+        view.postDelayed({ still = null }, STILL_MS * 5)
+    }
+    private var leftAt = Long.MIN_VALUE / 2
+    private var leftY = 0f
 
     // ------------------------------------------------------------------ the running page
 
@@ -269,6 +293,7 @@ internal class A2uiSpaceApp(
             (view.parent as? ViewGroup)?.removeView(view)
             frame.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             view.onResume()
+            clearStill(view)
         }
         if (loaded != shown to colors) {
             // The same page with new data goes back to where the owner was (openspec space-screen-glass D6).
@@ -354,6 +379,10 @@ internal class A2uiSpaceApp(
     internal companion object {
         const val FRESH_MS = 3000L
         const val CRASH_MS = 10_000L
+        /** Between the card in which it was drawn and the one of the answer. */
+        const val HAND_MS = 400L
+        const val STILL_MS = 100L
+        const val STILL_PX = 12_000_000L
         /** So much of its beginning tells a page from another one. */
         const val SAME = 120
         /** A body lower than this has its content outside of itself, so its height says nothing. */
