@@ -6,22 +6,14 @@ import { PLAIN, seeAsHe, seePage, type Seen } from './page-look.ts'
 import type { Pages } from './page-place.ts'
 import { GUIDE } from './research-pages.ts'
 
-export const DESIGNERS=['anthropic/claude-opus-5-6','openai-codex/gpt-6.3-astra']
-/** Draws less well and more than twice as fast. It begins when the designer has nothing yet after a while, so that there is a page at all. */
-export const QUICK='anthropic/claude-sonnet-5-6'
+export const DESIGNERS=['openai-codex/gpt-6.3-astra','anthropic/claude-sonnet-5-6']
+/** Chooses between the two and corrects. It sees more, but thinks for two minutes before it draws (measured on 2027-01-01: 155 s for a page, the others 54 and 93). */
+export const READERS=['anthropic/claude-opus-5-6','openai-codex/gpt-6.3-astra']
 const MOST=40*1024
 /** How long each part may take. He has read the short answer and waits for the picture; a part that is late is left out. */
-export const LIMITS={design:200_000,second:25_000,quick:120_000,reader:35_000,corrections:45_000}
+export const LIMITS={design:150_000,second:40_000,reader:35_000,corrections:45_000}
 /** The value, or null when it is not there in time. Raced too: a stuck stream may not honour its signal. */
 export const inTime=<T>(work:Promise<T>,ms:number):Promise<T|null>=>{ let timer:NodeJS.Timeout|undefined; return Promise.race([work,new Promise<null>(done=>{ timer=setTimeout(()=>done(null),ms) })]).finally(()=>clearTimeout(timer)) }
-/** True when none of these brought anything within [ms], or all failed before. False as soon as one is there, so that nobody waits for a help that is not needed. */
-export function unless(works:Promise<unknown>[],ms:number,signal?:AbortSignal):Promise<boolean>{
-  return new Promise(done=>{
-    const end=(v:boolean)=>{ clearTimeout(timer); done(v) }, timer=setTimeout(()=>end(true),ms); let left=works.length
-    for(const w of works)void w.then(v=>v,()=>null).then(v=>{ left--; if(v)end(false); else if(!left)end(true) })
-    signal?.addEventListener('abort',()=>end(false),{once:true})
-  })
-}
 /** All that are ready in time. Once the first one is there, the others get a little longer and no more. */
 export async function firstAnd<T>(works:Promise<T|null>[],all:number,after:number):Promise<T[]>{
   const got:(T|null)[]=works.map(()=>null), kept=works.map((w,i)=>w.then(v=>{ got[i]=v; return v },()=>null))
@@ -77,7 +69,7 @@ export function registerDesigner(pi:any,pages:Pages,library:Library,load:(f:stri
     }),
     async execute(_id:string,a:any,signal:AbortSignal|undefined,update:any,ctx:any){
       const began=Date.now(), times:Record<string,number>={}, mark=(n:string)=>{ times[n]=Math.round((Date.now()-began)/1000) }
-      const registry=ctx.modelRegistry, named=(d:string)=>registry.find(d.slice(0,d.indexOf('/')),d.slice(d.indexOf('/')+1)), model=DESIGNERS.map(named).find(Boolean)??ctx.model
+      const registry=ctx.modelRegistry, named=(d:string)=>registry.find(d.slice(0,d.indexOf('/')),d.slice(d.indexOf('/')+1)), model=READERS.map(named).find(Boolean)??ctx.model, drawers=DESIGNERS.map(named).filter(Boolean)
       const step=(s:'drawing'|'checking'|'again')=>update?.({content:[{type:'text',text:s}],details:{page:a.name,step:s}}); step('drawing')
       const branch=ctx.sessionManager.getBranch() as any[], texts=(c:any)=>typeof c==='string'?c:(c??[]).map((x:any)=>x.text??'').join(' ')
       const asked=branch.filter(e=>e?.message?.role==='user').map(e=>texts(e.message.content)).slice(-2).join('\nthen: '), form=branch.findLast(e=>e?.customType==='research-route')?.details?.kind??null
@@ -85,12 +77,11 @@ export function registerDesigner(pi:any,pages:Pages,library:Library,load:(f:stri
       const matter=`He asked: ${asked}\nThe short answer, which stands above the page already: ${a.answer}\nWhat the eye has to find in three seconds: ${a.see}\n\nThe facts. Use no others:\n${a.facts}`
       const known=await pool(library,form,load).catch(()=>[] as Block[]); mark('library')
       const see=(html:string)=>seeAsHe(html,library,load)
-      const draft=async(idea:string,id:string,ms=LIMITS.design,by=model):Promise<Draft|null>=>{
-        const html=readPage(await ask(GUIDE,[...known,say(`${matter}\n\nYour design. Somebody else makes another one, so stay with this idea and make the most of it: ${idea}\n\nAnswer with the fence and nothing else.`)],'low',ms,by).catch(()=>''))
+      const draft=async(idea:string,id:string,by:any):Promise<Draft|null>=>{
+        const html=readPage(await ask(GUIDE,[...known,say(`${matter}\n\nYour design. Somebody else makes another one, so stay with this idea and make the most of it: ${idea}\n\nAnswer with the fence and nothing else.`)],'low',LIMITS.design,by).catch(()=>''))
         return html.includes('<')&&html.length<=MOST?{id,html,seen:await see(html)}:null
       }
-      const works=(a.ideas as string[]).map((idea,i)=>draft(idea,'AB'[i])), quick=named(QUICK)
-      if(quick)works.push(unless(works,LIMITS.quick,signal).then(go=>go?draft(a.ideas[0],'C',LIMITS.design-LIMITS.quick,quick):null))
+      const works=(a.ideas as string[]).map((idea,i)=>draft(idea,'AB'[i],drawers[i%drawers.length]??model))
       const set=await firstAnd(works,LIMITS.design+5000,LIMITS.second); mark('designs')
       if(signal?.aborted)throw Error('Stopped')
       if(!set.length)throw Error('No design came. Answer in words, or with the tool chart if it is made of values.')
@@ -115,6 +106,6 @@ export function registerDesigner(pi:any,pages:Pages,library:Library,load:(f:stri
       const broken=best.seen?.faults.find(f=>f.startsWith('script error')); if(broken)throw Error(`The page does not work (${broken}). Answer in words.`)
       pages.keep(a.name,best.html)
       return {content:[say(`The page is ready.${opinion?.eye?` What a strict reader sees first: ${opinion.eye}`:''} Hold it against your facts. If it says something wrong, leave it out and answer in words. Otherwise begin your last message with a line with only [[page:${a.name}]].`),...(best.seen?.images.slice(0,1)??[]).map(image)],
-        details:{page:a.name,version:best.id,verdict:opinion?.verdict??null,faults:best.seen?.faults??[],seconds:times,ideas:a.ideas}}
+        details:{page:a.name,version:best.id,verdict:opinion?.verdict??null,faults:best.seen?.faults??[],seconds:times,drawn:set.map(d=>d.id).join(''),ideas:a.ideas}}
     }})
 }

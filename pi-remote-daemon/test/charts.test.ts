@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CHARTS, chartPage, registerChart, specFault } from '../src/chart-tool.ts'
 import { Library, graphicIn, graphicKey } from '../src/graphics-library.ts'
-import { edited, firstAnd, inTime, readJson, readPage, registerDesigner, unless } from '../src/page-designer.ts'
+import { edited, firstAnd, inTime, readJson, readPage, registerDesigner } from '../src/page-designer.ts'
 import { PLAIN, seePage, shut } from '../src/page-look.ts'
 import { Pages } from '../src/page-place.ts'
 
@@ -72,8 +72,6 @@ test('nothing waits without end: what is late is left out', async () => {
   assert.equal(await inTime(never, 10), null); assert.equal(await inTime(after(1, 'a'), 200), 'a')
   assert.deepEqual(await firstAnd([after(5, 'a'), never], 2000, 20), ['a'], 'the second one does not come'); assert.deepEqual(await firstAnd([after(15, 'a'), after(5, 'b')], 2000, 200), ['a', 'b'])
   assert.deepEqual(await firstAnd([after(2, null), after(12, 'b')], 2000, 200), ['b'], 'the first one failed'); assert.deepEqual(await firstAnd([never, never], 20, 10), []); assert.deepEqual(await firstAnd([after(1, null), Promise.reject(Error('x'))], 2000, 10), [])
-  // The quicker one helps only when it is needed.
-  assert.equal(await unless([after(5, 'a'), never], 5000), false, 'one is there'); assert.equal(await unless([never], 15), true); assert.equal(await unless([after(1, null), Promise.reject(Error('x'))], 5000), true, 'both failed: at once')
 })
 
 test('the designer gets facts and both sides of the library, and the reader chooses', { skip: !chrome && 'needs Chrome' }, async t => {
@@ -81,14 +79,15 @@ test('the designer gets facts and both sides of the library, and the reader choo
   const library = new Library(dir), tools: any = {}, pages = new Pages(), asked: any[] = []
   const old = (html: string, q: string) => ({ html, question: q, answer: '', form: 'drawn' as const })
   await library.rate(graphicKey('<p>lock</p>'), 'liked', 'It works', () => old('<p>lock</p>', 'A lock?')); await library.rate(graphicKey('<p>hills</p>'), 'disliked', 'Glitz', () => old('<p>hills</p>', 'A night?'))
-  const reply = (c: any) => { const text = c.messages[0].content.filter((x: any) => x.type === 'text').map((x: any) => x.text).join('\n'); asked.push({ system: c.systemPrompt.slice(0, 40), text, images: c.messages[0].content.filter((x: any) => x.type === 'image').length })
+  const reply = (c: any, by: string) => { const text = c.messages[0].content.filter((x: any) => x.type === 'text').map((x: any) => x.text).join('\n'); asked.push({ by, system: c.systemPrompt.slice(0, 40), text, images: c.messages[0].content.filter((x: any) => x.type === 'image').length })
     if (c.systemPrompt.startsWith('You are the art director')) return '{"versions":{"A":{"faults":[],"verdict":"good"},"B":{"eye":"the tooth","faults":[{"what":"Too small.","fix":"Larger."}],"verdict":"again"}},"best":"B","why":"x"}'
     if (text.includes('Put these right')) return '{"edits":[{"old":"<h3>B small</h3>","new":"<h3>B large</h3>"}]}'
     return '```page\n' + (text.includes('a cutaway') ? '<h3>A</h3>' : '<h3>B small</h3>') + '\n```' }
-  const ctx = { sessionManager: { getBranch: () => [{ message: { role: 'user', content: 'How does a zipper hold?' } }] }, modelRegistry: { find: () => ({}), streamSimple: (_m: any, c: any) => ({ result: async () => ({ content: [{ type: 'text', text: reply(c) }] }) }) } }
+  const ctx = { sessionManager: { getBranch: () => [{ message: { role: 'user', content: 'How does a zipper hold?' } }] }, modelRegistry: { find: (provider: string) => ({ provider }), streamSimple: (m: any, c: any) => ({ result: async () => ({ content: [{ type: 'text', text: reply(c, m.provider) }] }) }) } }
   registerDesigner({ registerTool: (x: any) => { tools[x.name] = x } }, pages, library, none)
   const began = Date.now(), out = await tools.page.execute('1', { name: 'zipper', answer: 'Each head is wider than the gap it came through.', facts: 'Head 3 mm, gap 2 mm. Two rows of teeth, half a tooth apart.', see: 'the wide head', ideas: ['a cutaway', 'a close-up'] }, undefined, undefined, ctx)
   assert.ok(Date.now() - began < 20_000, 'it does not wait for what it does not need')
+  assert.deepEqual(asked.slice(0, 2).map(x => x.by).sort(), ['anthropic', 'openai-codex'], 'each design by another model'); assert.equal(out.details.drawn, 'AB')
   assert.equal(out.details.version, 'B2'); assert.match(pages.place({ role: 'assistant', content: [{ type: 'text', text: '[[page:zipper]]' }] })!.content[0].text, /B large/)
   const first = asked[0]; assert.match(first.text, /HE LIKED\. Question: A lock\? His words: It works/); assert.match(first.text, /HE DID NOT LIKE\. Question: A night\? His words: Glitz/); assert.equal(first.images, 2); assert.match(first.text, /Head 3 mm/)
   assert.ok(asked.every(a => !a.text.includes('undefined'))); assert.equal(asked.length, 4)
