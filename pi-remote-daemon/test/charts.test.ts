@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CHARTS, chartPage, registerChart, specFault } from '../src/chart-tool.ts'
 import { Library, graphicIn, graphicKey } from '../src/graphics-library.ts'
-import { edited, readJson, readPage, registerDesigner } from '../src/page-designer.ts'
+import { edited, firstAnd, inTime, readJson, readPage, registerDesigner } from '../src/page-designer.ts'
 import { PLAIN, seePage, shut } from '../src/page-look.ts'
 import { Pages } from '../src/page-place.ts'
 
@@ -65,6 +65,13 @@ test('corrections change passages, and only those that are clear', () => {
   assert.deepEqual(edited('<a>1</a><b>1</b><i>1</i>', [{ old: '<a>1', new: '<a>2' }, { old: '1', new: '9' }, { old: 'zz', new: '' }, { old: '', new: 'x' }, null]), { html: '<a>2</a><b>1</b><i>1</i>', done: 1 })
   assert.deepEqual(edited('a$b', [{ old: 'a$b', new: '$&$1' }]), { html: '$&$1', done: 1 }); assert.deepEqual(edited('x', undefined), { html: 'x', done: 0 })
   assert.equal(readPage('Here:\n```page\n<p>1</p>\n```\nDone'), '<p>1</p>'); assert.deepEqual(readJson('So: {"a":1} end'), { a: 1 }); assert.equal(readJson('none'), null)
+})
+
+test('nothing waits without end: what is late is left out', async () => {
+  const after = <T,>(ms: number, v: T) => new Promise<T>(r => setTimeout(() => r(v), ms)), never = new Promise<null>(() => {})
+  assert.equal(await inTime(never, 10), null); assert.equal(await inTime(after(1, 'a'), 200), 'a')
+  assert.deepEqual(await firstAnd([after(5, 'a'), never], 2000, 20), ['a'], 'the second one does not come'); assert.deepEqual(await firstAnd([after(15, 'a'), after(5, 'b')], 2000, 200), ['a', 'b'])
+  assert.deepEqual(await firstAnd([after(2, null), after(12, 'b')], 2000, 200), ['b'], 'the first one failed'); assert.deepEqual(await firstAnd([never, never], 20, 10), []); assert.deepEqual(await firstAnd([after(1, null), Promise.reject(Error('x'))], 2000, 10), [])
 })
 
 test('the designer gets facts and both sides of the library, and the reader chooses', { skip: !chrome && 'needs Chrome' }, async t => {

@@ -97,7 +97,8 @@ internal fun GraphicStrip(says: String, verdicts: GraphicVerdicts? = null, key: 
 
     LaunchedEffect(open, writing, words.isBlank(), taps) { if (open && !writing && words.isBlank()) { delay(if (wrote) LEFT_MS else IGNORED_MS); open = false } }
     LaunchedEffect(note) { if (note != null) { delay(if (note == StripNote.NotSaved) NOT_SAVED_MS else NOTED_MS); note = null } }
-    // The line stands above the message box, which lies over the list, also when the keyboard lifts it.
+    // The line stands above the message box, which lies over the list, also when the keyboard lifts it. And above the round
+    // button that leads to the end, which would lie on its arrow.
     val under by rememberUpdatedState(LocalChatUnder.current)
     val keyboard = WindowInsets.ime
     val density = LocalDensity.current
@@ -105,7 +106,7 @@ internal fun GraphicStrip(says: String, verdicts: GraphicVerdicts? = null, key: 
     LaunchedEffect(open) {
         if (open) snapshotFlow { under() to keyboard.getBottom(density) }.collectLatest {
             delay(OPENING_MS)
-            bring.bringIntoView(Rect(0f, 0f, size.width.toFloat(), size.height + under() + with(density) { PiSpacing.cardPadding.toPx() }))
+            bring.bringIntoView(Rect(0f, 0f, size.width.toFloat(), size.height + under() + with(density) { PiSpacing.tapTarget.toPx() }))
         }
     }
 
