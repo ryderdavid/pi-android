@@ -7,14 +7,16 @@ import type { Pages } from './page-place.ts'
 import { GUIDE } from './research-pages.ts'
 
 export const DESIGNERS=['openai-codex/gpt-6.3-astra','anthropic/claude-sonnet-5-6']
-/** Chooses between the two and corrects. It sees more, but thinks for two minutes before it draws (measured on 2027-01-01: 155 s for a page, the others 54 and 93). */
+/** Judges them. It sees more, but thinks for two minutes before it draws (measured on 2027-01-01: 155 s for a page, the others 54 and 93). */
 export const READERS=['anthropic/claude-opus-5-6','openai-codex/gpt-6.3-astra']
+/** Carries out what the reader wishes, in 25 s where the reader itself needs 60. */
+export const CORRECTOR='anthropic/claude-sonnet-5-6'
 const MOST=40*1024
 /** How long each part may take. He has read the short answer and waits for the picture; a part that is late is left out. */
-export const LIMITS={design:150_000,second:40_000,reader:35_000,corrections:45_000}
+export const LIMITS={design:150_000,second:3_000,reader:35_000,corrections:45_000}
 /** The value, or null when it is not there in time. Raced too: a stuck stream may not honour its signal. */
 export const inTime=<T>(work:Promise<T>,ms:number):Promise<T|null>=>{ let timer:NodeJS.Timeout|undefined; return Promise.race([work,new Promise<null>(done=>{ timer=setTimeout(()=>done(null),ms) })]).finally(()=>clearTimeout(timer)) }
-/** All that are ready in time. Once the first one is there, the others get a little longer and no more. */
+/** All that are ready in time. Once the first one is there, the others get a moment and no more: what comes later is looked at when the first is corrected. */
 export async function firstAnd<T>(works:Promise<T|null>[],all:number,after:number):Promise<T[]>{
   const got:(T|null)[]=works.map(()=>null), kept=works.map((w,i)=>w.then(v=>{ got[i]=v; return v },()=>null))
   const one=new Promise<void>(done=>{ let left=kept.length; for(const k of kept)void k.then(v=>{ if(v||!--left)done() }) })
@@ -36,6 +38,7 @@ const POOL=`Pages that this person has judged himself. They come before any rule
 
 type Block={type:'text',text:string}|{type:'image',data:string,mimeType:string}
 type Draft={id:string,html:string,seen:Seen|null}
+const broken=(d:Draft)=>d.seen?.faults.find(f=>f.startsWith('script error'))
 type Opinion={eye?:string,verdict?:string,faults?:{what:string,fix?:string}[]}
 const say=(text:string):Block=>({type:'text',text}), image=(data:string):Block=>({type:'image',data,mimeType:'image/jpeg'})
 export const readJson=(t:string):any=>{ try { return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1)) } catch { return null } }
@@ -69,7 +72,7 @@ export function registerDesigner(pi:any,pages:Pages,library:Library,load:(f:stri
     }),
     async execute(_id:string,a:any,signal:AbortSignal|undefined,update:any,ctx:any){
       const began=Date.now(), times:Record<string,number>={}, mark=(n:string)=>{ times[n]=Math.round((Date.now()-began)/1000) }
-      const registry=ctx.modelRegistry, named=(d:string)=>registry.find(d.slice(0,d.indexOf('/')),d.slice(d.indexOf('/')+1)), model=READERS.map(named).find(Boolean)??ctx.model, drawers=DESIGNERS.map(named).filter(Boolean)
+      const registry=ctx.modelRegistry, named=(d:string)=>registry.find(d.slice(0,d.indexOf('/')),d.slice(d.indexOf('/')+1)), model=READERS.map(named).find(Boolean)??ctx.model, drawers=DESIGNERS.map(named).filter(Boolean), corrector=named(CORRECTOR)??model
       const step=(s:'drawing'|'checking'|'again')=>update?.({content:[{type:'text',text:s}],details:{page:a.name,step:s}}); step('drawing')
       const branch=ctx.sessionManager.getBranch() as any[], texts=(c:any)=>typeof c==='string'?c:(c??[]).map((x:any)=>x.text??'').join(' ')
       const asked=branch.filter(e=>e?.message?.role==='user').map(e=>texts(e.message.content)).slice(-2).join('\nthen: '), form=branch.findLast(e=>e?.customType==='research-route')?.details?.kind??null
@@ -81,29 +84,32 @@ export function registerDesigner(pi:any,pages:Pages,library:Library,load:(f:stri
         const html=readPage(await ask(GUIDE,[...known,say(`${matter}\n\nYour design. Somebody else makes another one, so stay with this idea and make the most of it: ${idea}\n\nAnswer with the fence and nothing else.`)],'low',LIMITS.design,by).catch(()=>''))
         return html.includes('<')&&html.length<=MOST?{id,html,seen:await see(html)}:null
       }
-      const works=(a.ideas as string[]).map((idea,i)=>draft(idea,'AB'[i],drawers[i%drawers.length]??model))
-      const set=await firstAnd(works,LIMITS.design+5000,LIMITS.second); mark('designs')
+      // A page that does not work counts only when nothing else comes.
+      const whole:Draft[]=[], lame:Draft[]=[], works=(a.ideas as string[]).map((idea,i)=>draft(idea,'AB'[i],drawers[i%drawers.length]??model).then(d=>{ if(!d)return null; if(broken(d)){ lame.push(d); return null } whole.push(d); return d }))
+      let set=await firstAnd(works,LIMITS.design+5000,LIMITS.second); mark('designs'); if(!set.length)set=lame
       if(signal?.aborted)throw Error('Stopped')
       if(!set.length)throw Error('No design came. Answer in words, or with the tool chart if it is made of values.')
       const shown=(d:Draft)=>[say(`Version ${d.id}. Measured: ${d.seen?.faults.join('; ')||'nothing wrong'}`),...(d.seen?.images??[]).map(image)]
       let best=set[0], opinion:Opinion|undefined
       if(set.some(d=>d.seen)){
         step('checking')
-        const v=readJson(await ask(READER,[...known,say(matter),...set.flatMap(shown)],'low',LIMITS.reader).catch(()=>'')); mark('reader')
-        best=set.find(d=>d.id===v?.best)??set[0]; opinion=v?.versions?.[best.id]
+        const read=async(of:Draft[])=>{ const v=readJson(await ask(READER,[...known,say(matter),...of.flatMap(shown)],'low',LIMITS.reader).catch(()=>'')); best=of.find(d=>d.id===v?.best)??of[0]; opinion=v?.versions?.[best.id] }
+        await read(set); mark('reader')
         if(opinion?.verdict!=='good'||best.seen?.faults.length){
           step('again')
           // What was measured and what the reader wishes are asked for at the same time and apart: a small correction takes seconds and must not be lost with a large one.
-          const page=best, correct=async(wrong:string[],ms:number)=>wrong.length?readJson(await ask(GUIDE,[...known,say(`${matter}\n\nThis is your page:\n\`\`\`page\n${page.html}\n\`\`\`\n\nThis is how his phone shows it:`),...(page.seen?.images??[]).map(image),say(`Put these right and leave everything else as it is:\n${wrong.map(w=>'- '+w).join('\n')}\n\nChange only the passages that are at fault. Answer with one JSON object and nothing else: {"edits":[{"old":"a passage copied exactly from the page, long enough to stand there only once","new":"what takes its place"}]}`)],'low',ms).catch(()=>''))?.edits:null
+          const page=best, correct=async(wrong:string[],ms:number)=>wrong.length?readJson(await ask(GUIDE,[say(`${matter}\n\nThis is your page:\n\`\`\`page\n${page.html}\n\`\`\`\n\nThis is how his phone shows it:`),...(page.seen?.images??[]).map(image),say(`Put these right and leave everything else as it is:\n${wrong.map(w=>'- '+w).join('\n')}\n\nChange only the passages that are at fault. Answer with one JSON object and nothing else: {"edits":[{"old":"a passage copied exactly from the page, long enough to stand there only once","new":"what takes its place"}]}`)],'low',ms,corrector).catch(()=>''))?.edits:null
           const wishes=opinion?.verdict==='good'?[]:(opinion?.faults??[]).map(f=>`${f.what} ${f.fix??''}`)
           for(const edits of await Promise.all([correct(page.seen?.faults??[],LIMITS.corrections),correct(wishes,LIMITS.corrections)])){
             const fix=edited(best.html,edits); if(!fix.done||fix.html.length>MOST)continue
             const seen=await see(fix.html); if(seen&&seen.faults.length<=(best.seen?.faults.length??0))best={id:page.id+'2',html:fix.html,seen}
           }
           mark('corrections')
+          // The other design had this time to come. Now it is held against the corrected one.
+          const more=whole.filter(d=>!set.includes(d)); if(more.length){ step('checking'); await read([best,...more]); set=[...set,...more]; mark('second') }
         }
       }
-      const broken=best.seen?.faults.find(f=>f.startsWith('script error')); if(broken)throw Error(`The page does not work (${broken}). Answer in words.`)
+      if(broken(best))throw Error(`The page does not work (${broken(best)}). Answer in words.`)
       pages.keep(a.name,best.html)
       return {content:[say(`The page is ready.${opinion?.eye?` What a strict reader sees first: ${opinion.eye}`:''} Hold it against your facts. If it says something wrong, leave it out and answer in words. Otherwise begin your last message with a line with only [[page:${a.name}]].`),...(best.seen?.images.slice(0,1)??[]).map(image)],
         details:{page:a.name,version:best.id,verdict:opinion?.verdict??null,faults:best.seen?.faults??[],seconds:times,drawn:set.map(d=>d.id).join(''),ideas:a.ideas}}
