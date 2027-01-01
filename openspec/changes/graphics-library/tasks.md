@@ -16,7 +16,8 @@
 
 ## 4. Time
 - [x] 4.1 Each part timed; two faster models draw, the strong one chooses and corrects; every part has its limit
-- [ ] 4.2 The finished page under two minutes in four of five questions. On 2027-01-01 charts took 27 to 104 s; drawn pages 139, 142, 168 and 222 s. Two of these lost 45 s with corrections that came too late
+- [x] 4.2 No idle waiting: the first design is read and corrected while the second is drawn; Sonnet corrects
+- [ ] 4.3 The finished page under two minutes in four of five questions. On 2027-01-01 charts took 27 to 104 s; drawn pages first 139 to 222 s, then 127, 148, 155 and 188 s. The first design was there after about 73 to 111 s
 
 ## 5. Other graphics
 - [ ] 5.1 Charts and paintings in Research
