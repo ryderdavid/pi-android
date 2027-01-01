@@ -91,7 +91,7 @@ private fun gallery(id: String, title: String, pages: Boolean = false, all: () -
 internal fun artifacts() = listOf(
     gallery("gallery", "Artifacts", pages = true),
     gallery("gallery-empty", "Artifacts: nothing yet", all = { emptyList() }),
-    gallery("gallery-search", "Artifacts: search") { press("Search") },
+    gallery("gallery-search", "Artifacts: search") { type("cabin") },
     gallery("gallery-sort", "Artifacts: order") { press("Sort and group") },
 )
 

@@ -30,6 +30,12 @@ class MadeRulesTest {
     @Test fun `pinned first, then by date`() = assertEquals(
         listOf("Pinned" to listOf("apples"), "Today" to listOf("Plans"), "Yesterday" to listOf("Walk"), "Past 7 days" to listOf("Rain"), "Earlier in December" to listOf("Trip"), "November" to listOf("Boat"), "December 2025" to listOf("Moon")), show())
 
+    @Test fun `names are found on the phone, by every word`() {
+        assertEquals(setOf("report:Walk"), MadeRules.named(all, "walk"))
+        assertEquals("the title too, in any order", setOf("space:Boat"), MadeRules.named(all, " boat  THE "))
+        assertEquals(emptySet<String>(), MadeRules.named(all, "walk boat"))
+    }
+
     @Test fun `a filter gives one list and says how many`() {
         assertEquals(listOf("2 spaces, last changed first" to listOf("apples", "Boat")), show(MadeLook(type = "space")))
         assertEquals(listOf("2 spaces in the past 30 days, last changed first" to listOf("apples", "Boat")), show(MadeLook(type = "space", since = MadeSince.Month)))

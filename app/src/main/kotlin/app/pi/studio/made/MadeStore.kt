@@ -66,7 +66,7 @@ internal object MadeStore {
         search = scope.launch {
             delay(250)
             // What has the words in its name is there at once; the Mac looks inside.
-            found = ask { it.agentMade(words.trim()) }?.let(::read)?.map { it.key }?.toSet() ?: items.orEmpty().filter { t -> words.trim().split(' ').all { t.title.contains(it, true) || t.name.contains(it, true) } }.map { it.key }.toSet()
+            found = ask { it.agentMade(words.trim()) }?.let(::read)?.map { it.key }?.toSet() ?: MadeRules.named(items.orEmpty(), words)
         }
     }
 

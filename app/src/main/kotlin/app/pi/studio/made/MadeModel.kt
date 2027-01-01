@@ -32,6 +32,12 @@ internal data class MadeSection(val title: String, val items: List<MadeThing>)
 
 /** What is shown and in which order, without drawing. */
 internal object MadeRules {
+    /** The things that have every word of [words] in their name or title. The Mac looks inside. */
+    fun named(all: List<MadeThing>, words: String): Set<String> {
+        val each = words.trim().split(Regex("\\s+"))
+        return all.filter { t -> each.all { t.title.contains(it, true) || t.name.contains(it, true) } }.mapTo(HashSet()) { it.key }
+    }
+
     val TYPES = listOf("space", "report", "card")
 
     fun typeName(type: String, many: Boolean) = when (type) {

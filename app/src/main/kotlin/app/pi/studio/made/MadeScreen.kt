@@ -4,6 +4,7 @@ import app.pi.ui.components.PiFilterRow
 import app.pi.ui.components.PiBehind
 import app.pi.ui.components.PiFloatingPage
 import app.pi.ui.navigation.FillsTheScreen
+import app.pi.ui.navigation.spaceBelowPage
 import app.pi.studio.agent.OnTabAgain
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -88,7 +88,7 @@ import app.pi.ui.components.PiMenuItem
 import app.pi.ui.components.PiMenuPlacement
 import app.pi.ui.components.PiNoticeBar
 import app.pi.ui.components.PiPopover
-import app.pi.ui.components.PiSearchField
+import app.pi.ui.components.PiSearchDock
 import app.pi.ui.components.PiSpinner
 import app.pi.ui.components.PiTextField
 import app.pi.ui.components.PiType
@@ -115,7 +115,6 @@ internal fun MadeScreen(covered: Boolean, onShowInChat: (String) -> Unit) {
     val context = LocalContext.current
     var look by remember { mutableStateOf(MadeStore.look(context)) }
     fun look(next: MadeLook) { look = next; MadeStore.keep(context, next) }
-    var searching by rememberSaveable { mutableStateOf(false) }
     var words by rememberSaveable { mutableStateOf("") }
     var held by remember { mutableStateOf<String?>(null) }
     var naming by remember { mutableStateOf<String?>(null) }
@@ -129,10 +128,10 @@ internal fun MadeScreen(covered: Boolean, onShowInChat: (String) -> Unit) {
     LaunchedEffect(newest, AgentStore.heard) { MadePreviews.again(); MadeStore.load() }
     LaunchedEffect(words) { MadeStore.find(words) }
     LaunchedEffect(gone) { if (gone != null) { delay(6000); gone = null } }
-    val stopSearch = { searching = false; words = "" }
-    OnTabAgain { stopSearch(); reading = null }
+    OnTabAgain { words = ""; reading = null }
     FillsTheScreen { reading != null }
-    BackHandler(enabled = !covered && searching) { stopSearch() }
+    BackHandler(enabled = !covered && words.isNotEmpty()) { words = "" }
+    val below = spaceBelowPage()
     BackHandler(enabled = !covered && reading != null) { reading = null }
 
     val open: (MadeThing) -> Unit = { thing ->
@@ -141,28 +140,33 @@ internal fun MadeScreen(covered: Boolean, onShowInChat: (String) -> Unit) {
     }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("made-screen")) {
         MadeStage()
-        PiFloatingPage(behind = if (all != null) PiBehind.Controls else PiBehind.Words, top = {
-            Head(searching, words, { words = it }, look, ::look, onSearch = { searching = true }, onStopSearch = stopSearch)
+        PiFloatingPage(behind = if (all != null) PiBehind.Controls else PiBehind.Words, under = below + PiSpacing.composerBottomGap, top = {
+            Head(look, ::look)
             if (all != null) Filters(all, look, ::look)
-        }) { space ->
+        }, dock = if (all == null) null else ({
+            PiSearchDock(words, { words = it }, tr("搜索作品", "Search your artifacts"), below, "made-search")
+        })) { space ->
             val shown = remember(all, look, MadeStore.found, words) {
-                val hits = if (words.isBlank()) null else MadeStore.found ?: emptySet()
+                // The names are there at once, what the Mac finds inside comes to them.
+                val hits = if (words.isBlank()) null else MadeRules.named(all.orEmpty(), words) + MadeStore.found.orEmpty()
                 MadeRules.sections(all.orEmpty().let { l -> if (hits == null) l else l.filter { it.key in hits } }, look, found = words.isNotBlank())
             }
-            @Composable fun Middle(what: @Composable () -> Unit) = Box(Modifier.fillMaxSize().padding(space), contentAlignment = Alignment.Center) { what() }
-            when {
-                all == null && MadeStore.failed -> Middle { MadeTrouble(Modifier) { MadeStore.load() } }
-                all == null || (words.isNotBlank() && MadeStore.found == null) -> Middle { PiSpinner(size = 24.dp) }
-                shown.isEmpty() -> Middle { Nothing(words.isNotBlank(), look.narrowed) }
-                else -> Wall(shown, marks = look.narrowed || words.isNotBlank(), space, onOpen = open, onHold = { held = it.key })
+            Box(Modifier.fillMaxSize()) {
+                @Composable fun Middle(what: @Composable () -> Unit) = Box(Modifier.fillMaxSize().padding(space), contentAlignment = Alignment.Center) { what() }
+                when {
+                    all == null && MadeStore.failed -> Middle { MadeTrouble(Modifier) { MadeStore.load() } }
+                    all == null || (shown.isEmpty() && words.isNotBlank() && MadeStore.found == null) -> Middle { PiSpinner(size = 24.dp) }
+                    shown.isEmpty() -> Middle { Nothing(words.isNotBlank(), look.narrowed) }
+                    else -> Wall(shown, words, marks = look.narrowed || words.isNotBlank(), space, onOpen = open, onHold = { held = it.key })
+                }
+                val lost = of(gone)
+                if (lost != null) PiNoticeBar(
+                    Notice.Tone.Info, Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).padding(horizontal = PiSpacing.pageHorizontal).padding(bottom = space.calculateBottomPadding() + PiSpacing.cardPadding).testTag("made-undo").semantics { liveRegion = LiveRegionMode.Polite },
+                    actionLabel = tr("撤销", "Undo"), onAction = { MadeStore.archive(lost, false); gone = null },
+                ) { Text(tr("已归档：${lost.name}", "${lost.name} is archived"), it, style = PiType.body, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
         }
         of(reading)?.let { thing -> MadeReader(thing, onClose = { reading = null }, onShowInChat = onShowInChat) }
-        val lost = of(gone)
-        if (lost != null) PiNoticeBar(
-            Notice.Tone.Info, Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)).padding(PiSpacing.cardPadding).testTag("made-undo").semantics { liveRegion = LiveRegionMode.Polite },
-            actionLabel = tr("撤销", "Undo"), onAction = { MadeStore.archive(lost, false); gone = null },
-        ) { Text(tr("已归档：${lost.name}", "${lost.name} is archived"), it, style = PiType.body, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     }
     of(held)?.let { thing ->
         Held(thing, onDismiss = { held = null }, buildList {
@@ -177,17 +181,9 @@ internal fun MadeScreen(covered: Boolean, onShowInChat: (String) -> Unit) {
 }
 
 @Composable
-private fun Head(searching: Boolean, words: String, onWords: (String) -> Unit, look: MadeLook, onLook: (MadeLook) -> Unit, onSearch: () -> Unit, onStopSearch: () -> Unit) {
+private fun Head(look: MadeLook, onLook: (MadeLook) -> Unit) {
     Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).heightIn(min = PiSpacing.topBarHeight).padding(horizontal = PiSpacing.pageHorizontal), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.gutter)) {
-        if (searching) {
-            val field = remember { FocusRequester() }
-            LaunchedEffect(Unit) { field.requestFocus() }
-            RoundButton(PiIcons.ArrowBack, tr("结束搜索", "End the search"), onClick = onStopSearch)
-            PiSearchField(words, onWords, tr("名称或内容", "Names and what is inside"), Modifier.weight(1f).focusRequester(field).testTag("made-search"), minHeight = 48.dp)
-            return@Row
-        }
         Text(tr("作品", "Artifacts"), Modifier.weight(1f).padding(horizontal = PiSpacing.small).semantics { heading() }, style = PiType.screenTitle, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        RoundButton(PiIcons.Search, tr("搜索", "Search"), onClick = onSearch)
         var sorting by remember { mutableStateOf(false) }
         Box {
             RoundButton(PiIcons.Sort, tr("排序和分组", "Sort and group")) { sorting = true }
@@ -246,10 +242,13 @@ private fun Picker(label: String, chosen: Boolean, choices: List<Triple<String, 
 
 /** [marks]: pinned things are marked, as they don't stand by themselves here. */
 @Composable
-private fun Wall(sections: List<MadeSection>, marks: Boolean, space: PaddingValues, onOpen: (MadeThing) -> Unit, onHold: (MadeThing) -> Unit) {
-    val below = app.pi.ui.navigation.spaceBelowPage()
+private fun Wall(sections: List<MadeSection>, words: String, marks: Boolean, space: PaddingValues, onOpen: (MadeThing) -> Unit, onHold: (MadeThing) -> Unit) {
+    val grid = rememberLazyGridState()
+    // Other words begin at the top.
+    var last by rememberSaveable { mutableStateOf(words) }
+    LaunchedEffect(words) { if (words != last) { last = words; grid.scrollToItem(0) } }
     LazyVerticalGrid(
-        GridCells.Adaptive(104.dp), Modifier.fillMaxSize().testTag("made-wall"), rememberLazyGridState(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = space.calculateTopPadding(), bottom = below + PiSpacing.cardPadding),
+        GridCells.Adaptive(104.dp), Modifier.fillMaxSize().testTag("made-wall"), grid, contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = space.calculateTopPadding(), bottom = space.calculateBottomPadding() + PiSpacing.cardPadding),
         horizontalArrangement = Arrangement.spacedBy(PiSpacing.inner), verticalArrangement = Arrangement.spacedBy(PiSpacing.pageHorizontal),
     ) {
         for (section in sections) {

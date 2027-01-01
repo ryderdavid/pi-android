@@ -124,7 +124,7 @@ class AgentCardsLiveTest {
     /** Presses a thing that may be further down. */
     private fun pick(text: String) { for (n in 1..5) if (see(text) == null) { run("input swipe 540 1700 540 900 400"); Thread.sleep(700) }; press(text) }
     private fun madeThings() = app.pi.studio.made.MadeStore.items.orEmpty()
-    private fun openGallery() { press("Artifacts"); until("the gallery") { see("Search") != null && see("Shopping list") != null } }
+    private fun openGallery() { press("Artifacts"); until("the gallery") { see("Search your artifacts") != null && see("Shopping list") != null } }
     /** No tile on the screen shows only an icon any more. */
     private fun pictured() = until("every picture is taken", 90) { app.pi.studio.made.MadePreviews.wanted.isEmpty() }
 
@@ -140,8 +140,8 @@ class AgentCardsLiveTest {
         press("Spaces"); press("Sort and group"); until("the menu") { see("Who made it") != null }; shot("made-sort"); press("Who made it"); until("by person") { see("Maple") != null }; shot("made-who")
         press("Sort and group"); press("Date")
         // Inside a report, not in its name.
-        press("Search"); until("the keyboard") { "mInputShown=true" in run("dumpsys input_method") }; run("input text bud"); until("found inside") { see("1 result") != null && see("Roses in winter") != null }; shot("made-search")
-        run("input keyevent 4"); Thread.sleep(500); if (see("End the search") != null) press("End the search"); until("all again") { see("Plant care") != null || see("Phone plans") != null }
+        press("Search your artifacts"); until("the keyboard") { "mInputShown=true" in run("dumpsys input_method") }; run("input text bud"); until("found inside") { see("1 result") != null && see("Roses in winter") != null }; shot("made-search")
+        run("input keyevent 4"); Thread.sleep(500); if (see("Clear search") != null) press("Clear search"); until("all again") { see("Plant care") != null || see("Phone plans") != null }
         pick("Gym contract"); until("the report") { see("Cancel in writing") != null && see("by Maple") != null }; shot("made-report")
         key(4); until("back") { see("Cancel in writing") == null && see("Made for you") != null }
         pick("Phone plans"); until("the card") { see("Roaming") != null && see("Back to everything") != null }; shot("made-card"); key(4)
@@ -183,7 +183,7 @@ class AgentCardsLiveTest {
         press("Quiet train"); until("its present state") { see("267") != null && see("Back to everything") != null }; shot("made-watch")
         for (button in listOf("Check now", "Change", "Pause", "Stop watching")) assertEquals(button, null, see(button))
         key(4); until("back") { see("Back to everything") == null }
-        press("Search"); until("the field") { "mInputShown=true" in run("dumpsys input_method") }; run("input text dentist"); until("the element") { see("1 result") != null }; run("input keyevent 4"); Thread.sleep(500)
+        press("Search your artifacts"); until("the field") { "mInputShown=true" in run("dumpsys input_method") }; run("input text dentist"); until("the element") { see("1 result") != null }; run("input keyevent 4"); Thread.sleep(500)
         press("Week agenda"); until("inside") { see("Free until 4 PM") != null }; shot("made-element")
     }
 

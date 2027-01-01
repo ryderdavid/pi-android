@@ -8,7 +8,7 @@ import app.pi.ui.components.PiBehind
 import app.pi.ui.components.PiChip
 import app.pi.ui.components.PiFilterRow
 import app.pi.ui.navigation.spaceBelowPage
-import app.pi.ui.components.piDockBox
+import app.pi.ui.components.PiSearchDock
 import app.pi.ui.components.PiFloatingPage
 import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
@@ -132,7 +132,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import app.pi.studio.feed.FeedPage
-import app.pi.studio.feed.FeedSearchBar
 import app.pi.studio.feed.FeedStore
 import app.pi.studio.feed.feedLine
 import app.pi.studio.team.TeamScreen
@@ -233,7 +232,7 @@ private fun FeedTab(open: (String) -> (() -> Unit)?, covered: Boolean) {
             for (f in FeedFilter.entries) PiChip(f.label, { filter = f }, Modifier.testTag("feed-filter-" + f.name), selected = f == filter)
         }
     }, dock = if (!running) null else ({
-        FeedSearchBar(query, { query = it }, Modifier.piDockBox().padding(horizontal = PiSpacing.composerPageMargin).padding(bottom = below + PiSpacing.composerBottomGap))
+        PiSearchDock(query, { query = it }, tr("搜索信息流", "Search your feed"), below, "feed-search")
     })) { space ->
         FeedPage(filter = filter, query = query, bottomInset = space.calculateBottomPadding(), topInset = space.calculateTopPadding(), onOpenAgent = { AppTabs.place = AppTab.Agents }, open = open, onScrolled = { }, onTune = { tuning = true })
     }

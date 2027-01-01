@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
@@ -19,8 +18,6 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,14 +33,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -53,8 +46,6 @@ import app.pi.studio.agent.AgentStore
 import app.pi.ui.a2ui.A2uiRemoteImage
 import app.pi.ui.components.PiCardGroupPosition
 import app.pi.ui.components.PiCardGroupRow
-import app.pi.ui.components.PiComposerField
-import app.pi.ui.components.PiComposerShell
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIconSquareButton
@@ -64,8 +55,6 @@ import app.pi.ui.components.PiPrimaryButton
 import app.pi.ui.components.PiSpinner
 import app.pi.ui.components.PiTextAction
 import app.pi.ui.components.PiType
-import app.pi.ui.components.piComposerCrown
-import app.pi.ui.screens.CHAT_WIDEST
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 import app.pi.ui.theme.PiWidthClass
@@ -124,28 +113,6 @@ internal fun FeedPage(
                 onAction = { gone = null; FeedStore.restore(item) },
             ) { m ->
                 Text(if (item.news) tr("会减少这类内容", "Fewer like this") else tr("已移除", "Removed"), m, style = PiType.body, color = MaterialTheme.colorScheme.onSurface)
-            }
-        }
-    }
-}
-
-/** Where the other pages have their message box, and made of its parts (openspec feed-search-bar). */
-@Composable
-internal fun FeedSearchBar(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
-    var focused by remember { mutableStateOf(false) }
-    val keyboard = LocalSoftwareKeyboardController.current
-    val hint = tr("搜索信息流", "Search your feed")
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        PiComposerShell(focused = focused, busy = false, modifier = Modifier.widthIn(max = CHAT_WIDEST).testTag("feed-search-box")) {
-            Box(Modifier.piComposerCrown(focused = focused)) {
-                PiComposerField(
-                    query, onQuery, hint, Modifier.testTag("feed-search").semantics { contentDescription = hint }, maxLines = 1, onFocus = { focused = it },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                    leading = { Box(Modifier.size(PiSpacing.composerSendSize), contentAlignment = Alignment.Center) { PiIcon(PiIcons.Search, size = PiIconSize.Tile, tint = PiTheme.palette.muted, contentDescription = null) } },
-                ) {
-                    if (query.isNotEmpty()) PiIconSquareButton(PiIcons.Close, tr("清空搜索", "Clear search"), { onQuery("") }, Modifier.testTag("feed-search-clear"), tint = PiTheme.palette.muted, size = PiSpacing.composerSendSize)
-                }
             }
         }
     }
