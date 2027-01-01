@@ -85,6 +85,13 @@ test('a page that is too tall or says too much is at fault', () => {
   assert.deepEqual(faultsOf('<p>short</p>', seen(390)), []); assert.match(faultsOf('<p>short</p>', seen(902))[0], /too tall: 902/); assert.match(faultsOf('<p>' + 'word '.repeat(60) + '</p>', seen(300))[0], /too many words: 60/)
 })
 
+test('a template that is seen in the corner is a fault, and a part that is used again from its place is none', { skip: !chrome && 'needs Chrome' }, async t => {
+  t.after(shut)
+  const page = (wheel: string) => `<svg viewBox="0 0 391 200" style="display:block;width:100%">${wheel}<use href="#w" x="120" y="100"/></svg>`, faults = async (w: string) => (await seePage(page(w), PLAIN, async () => null, false)).faults
+  assert.match((await faults('<g id="w"><circle r="28" fill="red"/></g>')).join(), /seen in the corner: #w/)
+  assert.deepEqual(await faults('<defs><g id="w"><circle r="28" fill="red"/></g></defs>'), []); assert.deepEqual(await faults('<g id="w"><circle cx="60" cy="40" r="28" fill="red"/></g>'), [])
+})
+
 test('the contrast guard sees a button\'s own colour', { skip: !chrome && 'needs Chrome' }, async t => {
   t.after(shut)
   // The guard writes its colour on the element itself. The page shows that by its height.
