@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: What always asks
-Sending, paying, filling in a login or card, showing a secret, deleting something of the owner's and changing its own instructions SHALL need the owner's yes each time, except a payment he already approved in his wallet.
+Sending, paying, filling in a card, showing a secret, deleting something of the owner's and changing its own instructions SHALL need the owner's yes each time, except a payment he already approved in his wallet.
 
 #### Scenario: Standing permission
 - **WHEN** such an action is shown for approval
