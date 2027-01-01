@@ -15,6 +15,8 @@ const look = { vars: '--ground:#1d2130;--line:rgba(1,2,3,0.5)', dark: true, widt
 
 test('a graphic is found in the chat by what is in it, with its own question', () => {
   assert.equal(graphicKey(page), graphicKey('\n' + page + '\n')); assert.match(graphicKey(page), /^[0-9a-f]{24}$/)
+  // The same value stands in the app's GraphicVerdictsTest.
+  assert.equal(graphicKey(other), '95482e1757145624cdab7d94')
   assert.deepEqual(graphicIn(chat, graphicKey(page)), { html: page, question: 'How long is the night?', answer: 'Eleven hours.', form: 'values' })
   assert.deepEqual(graphicIn(chat, graphicKey(other)), { html: other, question: 'An earlier one?', answer: '', form: null })
   assert.equal(graphicIn(chat, graphicKey('<p>three</p>')), null)

@@ -13,7 +13,7 @@
 // LAB_PACKAGES=<pi-studio-extensions/packages> loads the assistant packages (openspec draw-assistant-packages; needs the network for its pictures): "stars" → an app with a cover, "things" → a long list with an entry field at its end, "maya" → a text for the owner to send, "calendar" → an invitation, "train" → a watch with a picture whose first check comes after LAB_SOON seconds (default 15) and finds nothing new, "cheaper" → one that finds a lower price, "rainy" → a choice with pictures, "show <id>" → a space that is already in the lab's agent/spaces.
 // With LAB_ASSISTANT=1 (openspec assistant-fixes-himself), in his chat: "mend", "drawings", "release" or "trial" → a coding session in `reader` that ends in its own way, "button" → a card that leads to the last one, "briefer" → a change of his instructions, "take it back" → undoes the last one, "stop asking" → tries to change an approval gate.
 // LAB_MADE=1 beside LAB_ASSISTANT, or a folder with saturn.jpg: he made spaces, cards and reports before (openspec made-things-gallery, made-lab.ts).
-// LAB_RESEARCH=1 (openspec add-research-tab): models for its levels, and earlier questions with answers in its list. "heat pump" → a long answer with a table and sources, "geckos walk" → a page with its picture, "allowance" → Claude is at its limit and the others answer.
+// LAB_RESEARCH=1 (openspec add-research-tab): models for its levels, and earlier questions with answers in its list. "heat pump" → a long answer with a table and sources, "geckos walk" → a page with its picture, "night sky" → a chart from ready parts, "allowance" → Claude is at its limit and the others answer.
 // LAB_AGENT=1 adds the owner's agent with a control port on [port]+1 (agent-lab.ts, openspec add-agent-chat); LAB_AGENT_ARTWORK=<folder> gives him a character.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -152,6 +152,10 @@ const SCRIPTS: Record<string, { calls: { name: string, arguments: string }[], an
     call('bash', { command: './gradlew :app:testDebugUnitTest' }),
   ], answer: 'Results now appear as you type, with the matching words marked. One of the 63 tests fails: the query is lost when the screen turns. That is the next task, so I will fix it there.' },
   // openspec add-research-tab: a look into a note before the long answer.
+  // A chart from ready parts (openspec graphics-library): the tool draws it with the Chrome of this Mac, and the page takes the place of its name.
+  'night sky': { waits: [600], calls: [call('chart', { name: 'night', answer: 'Clear and dark from seven until midnight, but the gusts are strong enough to shake a telescope.', title: 'Clear until midnight, but windy', under: 'Friday night, January 1', from: 'The limits are rules of thumb.',
+    spec: JSON.stringify({ x: { hours: true, from: 18, count: 9 }, span: { from: 19, to: 24, text: 'best' }, rows: [{ name: 'Cloud', unit: '%', cells: [0, 0, 0, 2, 3, 7, 25, 45, 90], limits: [10, 30, 60] }, { name: 'Gusts', unit: 'mph', cells: [25, 28, 29, 29, 29, 29, 30, 32, 35], limits: [12, 20, 35] }, { name: 'Temp', unit: '°F', cells: [62, 59, 57, 55, 52, 51, 51, 52, 50] }], key: [['good', 'good'], ['fair', 'fair'], ['poor', 'poor'], ['bad', 'bad']] }) })],
+    answer: '[[page:night]]\n<!--more-->\nThe wind drops only on Sunday.' },
   // A real answer of Research with its page and picture (openspec research-pages). There is no painter here, so plate ends without one.
   'geckos walk': { waits: [600, 600], calls: [call('paint', { name: 'gecko-toes', kind: 'living', shows: 'The underside of a gecko foot', point: 'Fine ridges cover the toe pads', parts: ['toe pad'] }),
     call('plate', { name: 'gecko-toes', answer: 'Geckos walk up glass on toe pads covered in millions of microscopic hairs, which come so close to the glass that weak attraction holds them.' })], answer: await readFile(new URL('../test/fixtures/research-page/gecko.md', import.meta.url), 'utf8') },

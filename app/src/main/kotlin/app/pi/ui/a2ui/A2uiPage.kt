@@ -3,22 +3,18 @@ package app.pi.ui.a2ui
 import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.DisableSelection
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -28,23 +24,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pi.i18n.tr
 import app.pi.ui.PiTopBarIcon
 import app.pi.ui.components.PiCard
+import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
-import app.pi.ui.components.PiType
 import app.pi.ui.genui.GenPendingCard
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 import java.security.MessageDigest
+import kotlin.math.roundToInt
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * A page that Research wrote for one answer (openspec research-pages D1 to D4). It runs in the host of the small apps, with the
@@ -67,7 +64,7 @@ internal object A2uiPage {
 
     fun kit(context: Context): String = read ?: run {
         fun asset(name: String) = context.assets.open("page/$name").bufferedReader().use { it.readText() }
-        "<style>${asset("kit.css")}</style><script>${asset("kit.js")}</script>".also { read = it }
+        "<style>${asset("kit.css")}</style><style>${asset("chart.css")}</style><script>${asset("kit.js")}</script><script>${asset("chart.js")}</script>".also { read = it }
     }
 
     fun document(html: String, colors: CanvasColors, kit: String): String =
@@ -113,11 +110,21 @@ private fun PageCard(store: A2uiSessionStore, html: String, pictures: List<Strin
     val app = remember(store, html) { store.spaceApps.page(html) }
     // As high as what is in it, up to two windows: it is part of the answer and does not scroll by itself.
     val most = LocalConfiguration.current.screenHeightDp * 2f
-    PiCard(modifier.fillMaxWidth().testTag("page-card"), containerColor = PiTheme.palette.cardBg) {
+    val key = remember(html) { GraphicVerdicts.key(html) }
+    val density = LocalContext.current.resources.displayMetrics.density
+    val vars = A2uiPage.themeVars()
+    val dark = PiTheme.isDark
+    var wide by remember { mutableIntStateOf(0) }
+    LaunchedEffect(store, key, connected, wide, vars) {
+        if (!connected || wide == 0) return@LaunchedEffect
+        store.verdicts.load(key, JsonObject(mapOf("vars" to JsonPrimitive(vars), "dark" to JsonPrimitive(dark), "width" to JsonPrimitive((wide / density).roundToInt()))))
+    }
+    // No line around it: it ends where its colour ends (openspec graphics-library D1).
+    PiCard(modifier.fillMaxWidth().onSizeChanged { wide = it.width }.testTag("page-card"), containerColor = PiTheme.palette.cardBg, borderColor = Color.Transparent) {
         PageInChat(app, app.space, connected, most, first = FIRST) { pictures.firstOrNull()?.let { PlatePicture(store, it, Modifier.fillMaxSize()) } }
-        PageFoot(if (pictures.isEmpty()) tr("为这个回答制作", "Made for this answer") else tr("为这个回答绘制，已简化", "Painted for this answer, simplified")) {
+        GraphicStrip(if (pictures.isEmpty()) tr("为这个回答制作", "Made for this answer") else tr("为这个回答绘制，已简化", "Painted for this answer, simplified"), store.verdicts, key) {
             val name = tr("全屏打开", "Open full screen")
-            Box(Modifier.testTag("page-expand")) { PiTopBarIcon({ store.spaceApps.open = A2uiSpaceApps.Open(app.space, "") }, name, PiIcons.OpenInFull) }
+            Box(Modifier.testTag("page-expand")) { PiTopBarIcon({ store.spaceApps.open = A2uiSpaceApps.Open(app.space, "") }, name, PiIcons.OpenInFull, tint = PiTheme.palette.muted, size = PiIconSize.Row) }
         }
     }
 }
@@ -125,9 +132,9 @@ private fun PageCard(store: A2uiSessionStore, html: String, pictures: List<Strin
 /** A plate that has passed, before its page is there. */
 @Composable
 internal fun PlateCard(store: A2uiSessionStore, file: String, says: String, modifier: Modifier = Modifier, shape: Float = 4f / 3f) {
-    PiCard(modifier.fillMaxWidth().testTag("page-plate"), containerColor = PiTheme.palette.cardBg) {
+    PiCard(modifier.fillMaxWidth().testTag("page-plate"), containerColor = PiTheme.palette.cardBg, borderColor = Color.Transparent) {
         PlatePicture(store, file, Modifier.fillMaxWidth().aspectRatio(shape))
-        PageFoot(says)
+        GraphicStrip(says)
     }
 }
 
@@ -138,17 +145,6 @@ private fun PlatePicture(store: A2uiSessionStore, file: String, modifier: Modifi
     val connected by store.connected.collectAsStateWithLifecycle()
     LaunchedEffect(key, connected) { if (image == null) image = A2uiImageCache.load(key) { A2uiSpacePictures.load(store, "page", A2uiPage.key(""), file) } }
     Box(modifier.background(PiTheme.palette.cardBg)) { image?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillWidth, alignment = Alignment.TopCenter) } }
-}
-
-@Composable
-private fun PageFoot(says: String, button: @Composable () -> Unit = {}) {
-    Column {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Row(Modifier.fillMaxWidth().heightIn(min = PiSpacing.tapTarget).padding(start = PiSpacing.cardPadding), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
-            Text(says, Modifier.weight(1f).testTag("page-foot").semantics { liveRegion = LiveRegionMode.Polite }, style = PiType.caption, color = PiTheme.palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            button()
-        }
-    }
 }
 
 private const val FIRST = 320f

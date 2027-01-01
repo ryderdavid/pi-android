@@ -70,6 +70,9 @@ fun PiTextField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    /** Without a line of its own while nobody writes: it lies in a strip whose shade sets it apart. */
+    quiet: Boolean = false,
+    onFocus: (Boolean) -> Unit = {},
 ) {
     val palette = PiTheme.palette
     var focused by remember { mutableStateOf(false) }
@@ -78,6 +81,7 @@ fun PiTextField(
         targetValue = when {
             isError -> palette.error
             focused -> palette.accent
+            quiet -> Color.Transparent
             else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
         },
         animationSpec = PiMotion.tweenFast(),
@@ -115,7 +119,7 @@ fun PiTextField(
                     borderColor = borderColor,
                     borderWidth = borderWidth,
                 )
-                .then(if (!focused) Modifier.piTrackRecess(shape, isDark = PiTheme.isDark) else Modifier)
+                .then(if (!focused && !quiet) Modifier.piTrackRecess(shape, isDark = PiTheme.isDark) else Modifier)
                 .padding(horizontal = 12.dp, vertical = FIELD_PADDING),
             verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -131,7 +135,7 @@ fun PiTextField(
                     Text(
                         text = placeholder,
                         style = textStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                        color = if (quiet) palette.muted else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                         maxLines = if (singleLine) 1 else Int.MAX_VALUE,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -141,7 +145,7 @@ fun PiTextField(
                     onValueChange = onValueChange,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onFocusChanged { focused = it.isFocused },
+                        .onFocusChanged { if (focused != it.isFocused) { focused = it.isFocused; onFocus(focused) } },
                     enabled = enabled,
                     readOnly = readOnly,
                     singleLine = singleLine,

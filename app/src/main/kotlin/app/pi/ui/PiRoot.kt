@@ -368,6 +368,8 @@ fun PiTopBarIcon(
     contentDescription: String,
     icon: ImageVector,
     highlighted: Boolean = false,
+    tint: Color? = null,
+    size: PiIconSize = PiIconSize.Tile,
 ) {
     val accent = PiTheme.palette.accent
     val bg by animateColorAsState(
@@ -396,8 +398,8 @@ fun PiTopBarIcon(
     ) {
         PiIcon(
             icon,
-            size = PiIconSize.Tile,
-            tint = if (highlighted) accent else MaterialTheme.colorScheme.onSurface,
+            size = size,
+            tint = tint ?: if (highlighted) accent else MaterialTheme.colorScheme.onSurface,
             contentDescription = contentDescription,
         )
     }

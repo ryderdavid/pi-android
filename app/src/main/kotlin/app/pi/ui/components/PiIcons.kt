@@ -1,5 +1,8 @@
 package app.pi.ui.components
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -138,6 +141,8 @@ import com.composables.icons.lucide.SquareDashedBottom
 import com.composables.icons.lucide.Sun
 import com.composables.icons.lucide.Target
 import com.composables.icons.lucide.Terminal
+import com.composables.icons.lucide.ThumbsDown
+import com.composables.icons.lucide.ThumbsUp
 import com.composables.icons.lucide.TriangleAlert
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.Users
@@ -303,6 +308,11 @@ object PiIcons {
     // ----------------------------------------------------------------- media --
     val Image: ImageVector get() = Lucide.Image
     val Paintbrush: ImageVector get() = Lucide.Paintbrush
+    val ThumbsUp: ImageVector get() = Lucide.ThumbsUp
+    val ThumbsDown: ImageVector get() = Lucide.ThumbsDown
+    /** The same, tapped: with a tint inside the lines. */
+    val ThumbsUpOn: ImageVector by lazy { Lucide.ThumbsUp.withInside() }
+    val ThumbsDownOn: ImageVector by lazy { Lucide.ThumbsDown.withInside() }
     val ImageOff: ImageVector get() = Lucide.ImageOff
     val Gallery: ImageVector get() = Lucide.Images
     val Movie: ImageVector get() = Lucide.Film
@@ -397,3 +407,9 @@ object PiIcons {
 
     val ArrowUp: ImageVector get() = Lucide.ArrowUp
 }
+
+/** A line icon whose shapes have a light tint inside, in the colour it is drawn with. */
+private fun ImageVector.withInside(alpha: Float = 0.26f): ImageVector = ImageVector.Builder("$name.inside", defaultWidth, defaultHeight, viewportWidth, viewportHeight).apply {
+    for (node in this@withInside.root) if (node is VectorPath) addPath(node.pathData, node.pathFillType, fill = SolidColor(Color.Black), fillAlpha = alpha, stroke = node.stroke, strokeAlpha = node.strokeAlpha,
+        strokeLineWidth = node.strokeLineWidth, strokeLineCap = node.strokeLineCap, strokeLineJoin = node.strokeLineJoin, strokeLineMiter = node.strokeLineMiter)
+}.build()

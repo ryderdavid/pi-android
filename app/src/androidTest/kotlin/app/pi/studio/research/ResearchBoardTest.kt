@@ -93,7 +93,7 @@ class ResearchBoardTest {
         rule.runOnUiThread { applyPiSystemBars(rule.activity.window, dark = dark) }
         rule.setContent { OwnersTheme(dark) { AppTabFrame(AppTab.Research, {}) { ResearchPage(vm, WindowInsets.statusBars.asPaddingValues(), false) } } }; rule.waitForIdle()
     }
-    private val names = mapOf("slim-row" to (1..11).map { "row-$it" }) + listOf("space-page" to "page", "research-field" to "text", "research-box" to "message-box", "research-attach" to "attach", "research-level" to "level", "research-send" to "send", "chat-title" to "title", "chat-more" to "menu",
+    private val names = mapOf("slim-row" to (1..11).map { "row-$it" }) + listOf("space-page" to "page", "page-expand" to "full", "research-field" to "text", "research-box" to "message-box", "research-attach" to "attach", "research-level" to "level", "research-send" to "send", "chat-title" to "title", "chat-more" to "menu",
         "pi-tab-bar" to "tabs", "pi-tab-rail" to "tabs", "pane-handle" to "handle", "research-list-button" to "toggle-list", "research-deeper" to "deeper", "research-second" to "second", "research-copy" to "copy", "research-limit" to "at-limit", "research-limit-ask-chatgpt" to "ask-chatgpt",
         "research-limit-ask-gemini" to "ask-gemini", "research-limit-again" to "try-again", "research-older" to "older", "research-reading" to "looked", "research-reads" to "read", "research-after" to "after", "research-other-models" to "other-models", "research-search-open" to "search", "research-levels" to "think-menu").associate { (a, b) -> a to listOf(b) } +
         listOf("agents", "artifacts", "research", "feed", "coding").associate { "tab:$it" to listOf("tab-$it") }
@@ -170,5 +170,28 @@ class ResearchBoardTest {
     @Test fun pageDone444() { pages(false, sealReady, sealPage()); both("page-done") }
     @Test fun pageDark444() { pages(false, sealReady, sealPage(), dark = true); both("page-dark") }
     @Test fun pageNone444() { pages(false, plate(true, "none", ""","reason":"refused"""")); rule.runOnUiThread { ResearchPractice.put(vm, 3, false, seal + sealShort + plate(true, "none", ""","reason":"refused"""") + AssistantText("s3", now, sealRest)) }; titled(); both("page-none") }
+    /** The board graphics-thumbs: the strip under a graphic, with a Mac that keeps what he taps. */
+    private fun thumbs(dark: Boolean = false, tap: String? = null, name: String) {
+        rule.runOnUiThread { vm.a2ui.verdicts.answerForTest { _, args -> app.pi.ui.a2ui.A2uiSessionStore.CallOutcome.Value(JsonObject(mapOf("verdict" to (args["verdict"] ?: JsonPrimitive("none")), "words" to JsonPrimitive(""))))
+            }
+            // Without a Mac nothing is asked, so it is told that verdicts are kept.
+            vm.a2ui.verdicts.of(app.pi.ui.a2ui.GraphicVerdicts.key(asset("seal.html").decodeToString())).known = true
+        }
+        pages(false, sealReady, sealPage(), dark = dark)
+        rule.onNodeWithTag("thumb-up", useUnmergedTree = true).assertExists()
+        if (tap != null) { rule.onNodeWithTag(tap, useUnmergedTree = true).performClick(); rule.mainClock.advanceTimeBy(700); rule.waitForIdle() }
+        keep("thumbs-$name")
+    }
+    @Test fun thumbsRest() = thumbs(name = "rest")
+    @Test fun thumbsLiked() = thumbs(tap = "thumb-up", name = "liked")
+    @Test fun thumbsDisliked() = thumbs(tap = "thumb-down", name = "disliked")
+    @Test fun thumbsDark() = thumbs(dark = true, name = "dark")
+    /** A chart that Research composed by itself. */
+    private fun chart(dark: Boolean, name: String) {
+        put(3, false, listOf(UserMessage("s0", now, "What\u2019s the astronomy weather like tomorrow in Rodeo NM?"), AssistantText("s1", now, "Friday night in Rodeo looks clear and dark from about 7 pm to midnight, but windy."), AssistantText("s3", now, "```page\n" + asset("chart.html").decodeToString() + "\n```"))); titled(); show(dark)
+        Thread.sleep(2500); rule.waitForIdle(); keep("chart-$name")
+    }
+    @Test fun chartLight() = chart(false, "light")
+    @Test fun chartDark() = chart(true, "dark")
     @Test fun pageFull() { pages(false, sealReady, sealPage()); rule.onNodeWithTag("page-expand", useUnmergedTree = true).performClick(); Thread.sleep(2500); keep("page-full") }
 }

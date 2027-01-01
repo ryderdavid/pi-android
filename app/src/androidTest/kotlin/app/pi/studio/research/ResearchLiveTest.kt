@@ -173,6 +173,38 @@ class ResearchLiveTest {
         }
     }
 
+    /** openspec graphics-library: a chart that the Mac composed, his thumb on it with a few words, and both still there when the chat is opened again. */
+    @Test fun thumbOnAChart() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("ideaLab") == "yes")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { coding = ViewModelProvider(it)[PiSessionViewModel::class.java] }
+            until("coding is attached", 60) { coding.state.value.engineLive() }; until("the Mac has Research") { there("tab:research") }
+            tap("tab:research"); scenario.onActivity { a -> research = ViewModelProvider(a)["research", PiSessionViewModel::class.java] }
+            until("research is attached", 60) { research.state.value.engineLive() && ResearchStore.services.size == 3 }
+            fun texts() = research.state.value.transcript.filterIsInstance<AssistantText>().map { it.text }
+            fun page() = Regex("```page\\n([\\s\\S]*?)\\n```").find(texts().last())!!.groupValues[1]
+            fun mark() = research.a2ui.verdicts.of(app.pi.ui.a2ui.GraphicVerdicts.key(page()))
+            fun strip(tag: String) = rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            ask("How is the night sky on Friday?")
+            assertEquals("the short answer, then the chart: " + texts().map { it.take(60) }, listOf(false, true), texts().map { "```page" in it }); assertTrue(texts()[0].startsWith("Clear and dark"))
+            until("the chart runs", 30) { research.a2ui.spaceApps.all.values.any { it.ready && it.web?.isAttachedToWindow == true } }
+            atEnd(); until("the Mac keeps verdicts, so there are thumbs") { strip("thumb-up") }; shot("thumbs")
+            fun press(tag: String) { rule.onAllNodesWithTag(tag, useUnmergedTree = true).onFirst().performClick(); repeat(5) { frames(100) } }
+            press("thumb-down"); until("kept") { mark().liked == false }; press("thumb-up"); until("changed") { mark().liked == true }
+            until("the line is open") { strip("why-text") }
+            rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("why-text"))).performTextInput("One look and I know"); repeat(3) { frames(100) }; shot("thumb-words"); press("why-go")
+            until("his words are kept") { mark().words == "One look and I know" }; until("the line is gone") { !strip("why-text") }; shot("thumb-noted")
+            val chat = research.state.value.meta.sessionId
+            tap("tab:research"); until("the list") { !there("chat-title") }; ask("Sync or backup?"); assertNotEquals(chat, research.state.value.meta.sessionId)
+            tap("tab:research"); until("the list again") { !there("chat-title") }
+            rule.onAllNodes(androidx.compose.ui.test.hasText("night sky", substring = true, ignoreCase = true)).onFirst().performClick()
+            until("the old chat") { research.state.value.meta.sessionId == chat && texts().size == 2 }
+            rule.runOnUiThread { mark().liked = null; mark().words = ""; mark().known = false }
+            tap("tab:research"); until("the list once more") { !there("chat-title") }; rule.onAllNodes(androidx.compose.ui.test.hasText("night sky", substring = true, ignoreCase = true)).onFirst().performClick()
+            until("the Mac still knows it") { mark().known && mark().liked == true && mark().words == "One look and I know" }; atEnd(); shot("thumb-again")
+        }
+    }
+
     /** The numbers in an answer lead to its sources. */
     private fun tapSource(): Boolean {
         val cited = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("has a source number") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.getLinkAnnotations(0, t.length).any { (it.item as? androidx.compose.ui.text.LinkAnnotation.Clickable)?.tag == "cite:2" } } == true }, useUnmergedTree = true)
