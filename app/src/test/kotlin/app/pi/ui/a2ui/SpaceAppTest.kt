@@ -189,9 +189,19 @@ class SpaceAppTest {
         app.refresh(); app.refresh(force = true); delay(20)
         assertEquals(html, app.html); assertEquals(0, app.version); assertTrue(mac.calls.isEmpty())
         assertSame(app, apps.page(html)); assertSame("the full screen finds it by its name", app, apps.of(app.space))
-        assertTrue(A2uiPage.isKey(app.space)); assertTrue(!A2uiPage.isKey("page-1")); assertTrue(apps.page("$html ") !== app)
+        assertTrue(A2uiPage.isKey(app.space)); assertTrue(!A2uiPage.isKey("page-1")); assertTrue(apps.page("$html<p>2</p>") !== app); assertSame("an empty end makes no other page", app, apps.page("$html "))
         assertEquals(listOf("trout-0a1b2c3d.jpg"), A2uiPage.pictures(html + html)); assertEquals("still being written", emptyList<String>(), A2uiPage.pictures("<img src=\"pictures/trout-0a1b"))
         val doc = A2uiPage.document(html, CanvasColors("#000000", "#ffffff", true, "--ground:#010203"), "<style>:root{--ground:#fff}</style>")
         assertTrue(doc.contains("class=\"dark\"")); assertTrue("the theme stands after the kit", doc.indexOf("--ground:#010203") > doc.indexOf("--ground:#fff"))
+    }
+
+    @Test fun `a page that is being drawn becomes the page of the answer`() = live {
+        val mac = Mac(); val apps = apps(mac); val whole = "<svg><rect/><circle/></svg><script>1</script>"
+        val app = apps.growing("call-1", "<svg><rect/></svg>"); assertSame(app, apps.growing("call-1", "<svg>")); assertTrue(!app.grows)
+        app.grow("<svg><rect/></svg>", false); app.grow("<svg><rect/><circle/></svg>", false); assertTrue(app.grows); assertEquals("<svg><rect/><circle/></svg>", app.html); assertEquals("it is not loaded again", 0, app.version)
+        app.grow(whole, true); apps.grown(app, whole)
+        assertSame("the answer goes on with it", app, apps.page(whole)); assertSame("and so does the full screen", app, apps.of(app.space)); assertEquals(0, app.version); assertTrue(mac.calls.isEmpty())
+        val other = apps.growing("call-2", "<style>.a{}</style><svg><rect/>"); other.grow("<style>.a{}</style><svg><rect/>", false); other.grow("<div><svg viewBox=\"0 0 3 3\"><path/></svg>", false); assertEquals("another designer began anew", 1, other.version)
+        assertTrue("nothing runs, so nothing is taken over", !app.handOver(A2uiSpacePlace()))
     }
 }
