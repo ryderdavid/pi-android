@@ -13,7 +13,7 @@
 // LAB_PACKAGES=<pi-studio-extensions/packages> loads the assistant packages (openspec draw-assistant-packages; needs the network for its pictures): "stars" → an app with a cover, "things" → a long list with an entry field at its end, "maya" → a text for the owner to send, "calendar" → an invitation, "train" → a watch with a picture whose first check comes after LAB_SOON seconds (default 15) and finds nothing new, "cheaper" → one that finds a lower price, "rainy" → a choice with pictures, "show <id>" → a space that is already in the lab's agent/spaces.
 // With LAB_ASSISTANT=1 (openspec assistant-fixes-himself), in his chat: "mend", "drawings", "release" or "trial" → a coding session in `reader` that ends in its own way, "button" → a card that leads to the last one, "briefer" → a change of his instructions, "take it back" → undoes the last one, "stop asking" → tries to change an approval gate.
 // LAB_MADE=1 beside LAB_ASSISTANT, or a folder with saturn.jpg: he made spaces, cards and reports before (openspec made-things-gallery, made-lab.ts).
-// LAB_RESEARCH=1 (openspec add-research-tab): models for its levels, and earlier questions with answers in its list. "heat pump" → a long answer with a table and sources, "geckos walk" → a page with its picture, "night sky" → a chart from ready parts, "allowance" → Claude is at its limit and the others answer.
+// LAB_RESEARCH=1 (openspec add-research-tab): models for its levels, and earlier questions with answers in its list. "heat pump" → a long answer with a table and sources, "geckos walk" → a page with its picture, "jet engine" → a page that is drawn before his eyes, "night sky" → a chart from ready parts, "allowance" → Claude is at its limit and the others answer.
 // LAB_AGENT=1 adds the owner's agent with a control port on [port]+1 (agent-lab.ts, openspec add-agent-chat); LAB_AGENT_ARTWORK=<folder> gives him a character.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -159,6 +159,9 @@ const SCRIPTS: Record<string, { calls: { name: string, arguments: string }[], an
   // A real answer of Research with its page and picture (openspec research-pages). There is no painter here, so plate ends without one.
   'geckos walk': { waits: [600, 600], calls: [call('paint', { name: 'gecko-toes', kind: 'living', shows: 'The underside of a gecko foot', point: 'Fine ridges cover the toe pads', parts: ['toe pad'] }),
     call('plate', { name: 'gecko-toes', answer: 'Geckos walk up glass on toe pads covered in millions of microscopic hairs, which come so close to the glass that weak attraction holds them.' })], answer: await readFile(new URL('../test/fixtures/research-page/gecko.md', import.meta.url), 'utf8') },
+  // A page that he watches being drawn (openspec graphics-library D16): the designer below writes it in pieces, with two labels in each other's way.
+  'jet engine': { waits: [600, 2500], calls: [call('page', { name: 'jet', answer: 'A jet engine squeezes air, burns fuel in it and lets the hot gas drive a fan, and that fan does most of the pushing.', see: 'Most of the air goes around the core.', idea: 'One side cutaway with the two streams of air', facts: 'Of 12 parts of air 11 go around the core and 1 goes through it. The fan gives up to 80% of the thrust.' })],
+    answer: '[[page:jet]]\n<!--more-->\nThe numbers are those of the LEAP-1A, which flies on the Airbus A320neo.' },
   'heat pump': { waits: [600], calls: [call('read', { path: 'Garage.md' }), call('bash', { command: 'echo $((40-34))' })], answer: '' },
   next: { calls: [call('bash', { command: 'bd ready' })], answer: 'The bookmark bug matters most: it is the only one that loses something of yours.' },
   share: { calls: [call('bash', { command: 'cat openspec/changes/share-sheet/tasks.md' })], answer: 'One task is left, but its issue is already closed.' },
@@ -346,6 +349,14 @@ function goalRun(body: any): { text: string, call?: { name: string, arguments: s
   return ran ? { text: text(asked).includes('not met yet') ? 'Highlights now show up in offline search.' : 'Search now works without a connection.' }
     : { text: '', call: { name: 'bash', arguments: JSON.stringify({ command: 'sleep 6; echo tested' }) } }
 }
+/** The designer of pages and who corrects them, from a real drawing. */
+const DRAWING = await readFile(new URL('../test/fixtures/research-page/jet.html', import.meta.url), 'utf8'), LABELS = DRAWING.match(/<text[^>]*>[^<]*<\/text>/g) ?? []
+const where = (label: string) => /x="[^"]*" y="[^"]*"/.exec(label)?.[0] ?? '', moved = LABELS.at(-1)!.replace(where(LABELS.at(-1)!), where(LABELS.at(-2)!))
+function designer(body: any): { text: string, pause: number } | undefined {
+  const all = JSON.stringify(body.messages ?? [])
+  if (!process.env.LAB_RESEARCH || !all.includes('You design one small page')) return undefined
+  return all.includes('Put these right') ? { text: JSON.stringify({ edits: [{ old: moved, new: LABELS.at(-1) }] }), pause: 300 } : { text: '```page\n' + DRAWING.replace(LABELS.at(-1)!, moved) + '\n```', pause: 90 }
+}
 const model = createServer((req, res) => {
   let raw = ''
   req.on('data', c => raw += c)
@@ -354,6 +365,13 @@ const model = createServer((req, res) => {
     if (process.env.LAB_RESEARCH && String(body.model).includes('claude') && JSON.stringify((body.messages ?? []).findLast((m: any) => m.role === 'user')?.content ?? '').includes('allowance')) {
       res.writeHead(400, { 'content-type': 'application/json' })
       return void res.end(JSON.stringify({ error: { message: 'You have hit your Claude usage limit, quota exceeded. Try again in ~95 min.' } }))
+    }
+    const draws = designer(body)
+    if (draws) {
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      const say = (o: object) => res.write('data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 0, model: 'lab', choices: [{ index: 0, delta: {}, finish_reason: null, ...o }] }) + '\n\n')
+      for (const piece of draws.text.match(/[\s\S]{1,40}/g) ?? []) { say({ delta: { content: piece } }); await new Promise(done => setTimeout(done, draws.pause)) }
+      say({ finish_reason: 'stop' }); return void res.end('data: [DONE]\n\n')
     }
     const side = aside(body)
     if (side?.waitMs) await new Promise(done => setTimeout(done, side.waitMs))

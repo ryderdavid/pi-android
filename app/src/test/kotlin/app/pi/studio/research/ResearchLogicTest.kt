@@ -139,6 +139,8 @@ class ResearchLogicTest {
         researchPlate(listOf(read, drawn))!!.let { assertEquals("a page says so from the start", "drawing", it.step); assertTrue(it.waits) }
         assertEquals("again", researchPlate(listOf(drawn.copy(liveDetails = json("""{"step":"again"}"""))))!!.step)
         researchPlate(listOf(tool("chart", "{}", details = """{"chart":"x","look":1}""")))!!.let { assertEquals("it stands in the answer", "made", it.step); assertFalse(it.waits); assertTrue("no line for these steps", it.alone) }
+        researchPlate(listOf(read, drawn.copy(liveDetails = json("""{"step":"drawing","html":"<svg><rect/>"}"""))))!!.let { assertEquals("what is written so far", "<svg><rect/>", it.html); assertEquals("drawing", it.step); assertEquals(drawn.toolCallId, it.call) }
+        researchPlate(listOf(tool("page", "{}", details = """{"page":"jet","html":"<svg/>"}""")))!!.let { assertEquals("finished, until the answer shows it", "made", it.step); assertEquals("<svg/>", it.html) }
         assertNull("a tool that failed", researchPlate(listOf(tool("plate", "{}", ToolStatus.Error))))
     }
 }

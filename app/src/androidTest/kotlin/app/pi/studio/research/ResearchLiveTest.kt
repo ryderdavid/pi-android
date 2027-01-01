@@ -26,6 +26,7 @@ import app.pi.studio.chat.studioTransport
 import app.pi.ui.PiSessionViewModel
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -170,6 +171,41 @@ class ResearchLiveTest {
             until("the first question stands in it") { rule.onAllNodes(androidx.compose.ui.test.hasText("geckos", substring = true, ignoreCase = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }; shot("page-list")
             rule.onAllNodes(androidx.compose.ui.test.hasText("geckos", substring = true, ignoreCase = true)).onFirst().performClick()
             until("the old chat") { research.state.value.meta.sessionId == chat && texts().size == 2 }; shown(); shot("page-again")
+        }
+    }
+
+    /** openspec graphics-library D16, D17: he watches a page being drawn, two labels are moved apart in it, and the finished answer goes on with the same page. */
+    @Test fun pageDrawnBeforeHisEyes() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("ideaLab") == "yes")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { coding = ViewModelProvider(it)[PiSessionViewModel::class.java] }
+            until("coding is attached", 60) { coding.state.value.engineLive() }; until("the Mac has Research") { there("tab:research") }
+            tap("tab:research"); scenario.onActivity { a -> research = ViewModelProvider(a)["research", PiSessionViewModel::class.java] }
+            until("research is attached", 60) { research.state.value.engineLive() && ResearchStore.services.size == 3 }
+            fun texts() = research.state.value.transcript.filterIsInstance<AssistantText>().map { it.text }
+            fun strip(says: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(says), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            fun page() = research.a2ui.spaceApps.all.values.firstOrNull { it.ready && it.web?.isAttachedToWindow == true }
+            fun js(code: String): String { var out: String? = null; rule.runOnUiThread { page()?.web?.evaluateJavascript(code) { out = it } ?: run { out = "gone" } }; until("the page answers", 10) { out != null }; return out!! }
+            // Not ask(): that waits for the end.
+            rule.onNodeWithTag("research-field").performTextInput("How does a jet engine work?"); repeat(3) { frames(100) }; tap("research-send")
+            until("the short answer stands while it is drawn", 30) { texts().any { it.startsWith("A jet engine squeezes") } }
+            until("something is drawn", 60) { page() != null }
+            val view = page()!!.web!!; val parts = ArrayList<Int>(); val said = LinkedHashSet<String>(); var shots = 0
+            rule.runOnUiThread { view.evaluateJavascript("window.first=document.querySelector('svg');1", null) }
+            until("it is finished", 90) {
+                listOf("Drawing it", "Checking it", "One more correction").filterTo(said) { strip(it) }
+                js("document.querySelectorAll('svg path,svg rect,svg circle,svg text,svg line,svg ellipse').length").toIntOrNull()?.let { n -> if (parts.lastOrNull() != n) { parts += n; if (parts.size in listOf(3, 9)) shot("grow-${++shots}") } }
+                strip("Made for this answer")
+            }
+            assertTrue("it grows: $parts", parts.size >= 5 && parts == parts.sorted()); assertTrue("he is told what is done: $said", "Drawing it" in said && "One more correction" in said)
+            shot("grow-made")
+            until("the answer has it", 30) { texts().lastOrNull()?.trimStart()?.startsWith("```page") == true && !research.state.value.streaming }; repeat(10) { frames(100) }
+            until("the page runs in the answer", 20) { page() != null }
+            assertTrue("the same page goes on, it was not loaded again", page()!!.web === view); assertEquals("true", js("window.first===document.querySelector('svg')&&window.first!=null"))
+            assertEquals("the labels are apart", "true", js("(()=>{const p=[...document.querySelectorAll('svg text')].map(t=>t.getAttribute('x')+','+t.getAttribute('y'));return p.length>1&&new Set(p).size===p.length})()"))
+            assertTrue("it fits on a screen: ${page()!!.height}", page()!!.height!! <= 400)
+            val before = js("document.querySelector('h3').textContent"); js("[...document.querySelectorAll('.seg button')][2].click()"); assertNotEquals("its switch works", before, js("document.querySelector('h3').textContent"))
+            atEnd(); shot("grow-end"); assertFalse("no mark is left", texts().any { "[[page" in it })
         }
     }
 

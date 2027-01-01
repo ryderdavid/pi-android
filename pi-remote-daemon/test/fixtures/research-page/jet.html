@@ -1,0 +1,64 @@
+<style>
+.art svg{display:block;width:100%}
+.art text{font:600 15px sans-serif}
+.art .lit{stroke:var(--accent);stroke-width:1.6}
+</style>
+<div class="art"><svg viewBox="0 0 400 242" role="img" aria-label="Turbofan cutaway. Most air passes around the core. Two nested shafts connect the turbines to the compressors and fan.">
+<rect width="400" height="242" fill="var(--ground)"/>
+<g id="half">
+<path d="M37 44Q96 33 167 49L282 69L284 86L131 75Q93 74 76 89L36 93Z" fill="var(--accent)" opacity=".12"/>
+<linearGradient id="shell" x2="0" y2="1"><stop stop-color="var(--metal2)"/><stop offset=".38" stop-color="var(--metal)"/><stop offset=".52" stop-color="var(--raised)"/><stop offset="1" stop-color="var(--metal2)"/></linearGradient>
+<path d="M36 45Q22 33 50 30Q120 21 187 35L281 59L285 70Q202 55 137 48Q73 41 36 45Z" fill="url(#shell)"/>
+<path d="M37 45Q115 37 285 70" fill="none" stroke="var(--metal2)" stroke-width="2"/>
+<path d="M76 89Q91 70 122 71L246 79Q268 80 286 87L335 96L331 101L296 98L263 92L227 95L184 96L125 91Z" fill="url(#shell)"/>
+<path d="M80 90L130 91L185 96L228 95L265 92L300 98L334 101L367 120H79Z" fill="var(--well)"/>
+<path d="M76 106L113 103L180 102L196 105L222 105L246 103L292 110L321 109L361 120H76Z" fill="var(--metal2)"/>
+<path d="M79 107L124 104L183 103L195 109H222L241 104L292 111L320 110L350 120H79Z" fill="var(--metal)"/>
+<g class="fan" fill="url(#shell)" stroke="var(--metal2)" stroke-width=".7">
+<path d="M61 109Q65 83 55 46L66 45Q82 75 76 109Z"/>
+<path d="M87 84L84 48L89 48L97 78Z"/>
+</g>
+<g class="compress" fill="var(--metal2)">
+<path d="M91 108L87 89H93L98 107M101 106L98 89H103L107 106M111 105L109 90H114L117 105"/>
+<path id="blade" d="M124 105L121 92H124L128 105Z"/>
+<use href="#blade" x="6"/><use href="#blade" x="12" y="1"/><use href="#blade" x="18" y="1"/><use href="#blade" x="24" y="2"/><use href="#blade" x="30" y="2"/><use href="#blade" x="36" y="3"/><use href="#blade" x="42" y="3"/><use href="#blade" x="48" y="4"/><use href="#blade" x="54" y="4"/>
+</g>
+<radialGradient id="flame"><stop stop-color="var(--glow)"/><stop offset="1" stop-color="var(--amber)"/></radialGradient>
+<path class="burn" d="M185 99Q194 88 220 94L230 99L219 106Q195 110 185 99Z" fill="url(#flame)"/>
+<path d="M184 92L193 99L189 101L181 96" fill="var(--metal2)"/>
+<g class="spin" fill="var(--metal2)">
+<path d="M229 107L233 94H238L235 107M238 107L242 93H247L244 107"/>
+<path id="turb" d="M249 110L253 93H257L254 110Z"/>
+<use href="#turb" x="7"/><use href="#turb" x="14"/><use href="#turb" x="21" y="1"/><use href="#turb" x="28" y="2"/><use href="#turb" x="35" y="3"/><use href="#turb" x="42" y="4"/>
+</g>
+<path class="outer" d="M126 104V115H242V104" fill="none" stroke="var(--slate)" stroke-width="3"/>
+<g fill="none" stroke="var(--accent)" stroke-linecap="round">
+<path id="air" d="M4 57C93 53 153 59 219 68S320 82 386 82" stroke-width="3" stroke-dasharray="8 13"/>
+<use href="#air" y="10"/><path d="M4 81Q54 82 73 76T143 69L254 81L386 93" stroke-width="2.5" stroke-dasharray="6 13" class="flow"/>
+<path class="flow" d="M4 96L83 96L120 97" stroke-width="2" stroke-dasharray="4 8"/>
+<path id="dense" d="M120 97L184 99" stroke-dasharray="2 4" stroke-width="2"/>
+</g>
+<path id="hot" d="M195 100L235 100L284 103Q331 106 390 107" fill="none" stroke="var(--amber)" stroke-width="2.5" stroke-dasharray="5 10" stroke-linecap="round"/>
+<path d="M380 76L393 82L380 88Z" fill="var(--accent)"/>
+</g>
+<use href="#half" transform="translate(0 240) scale(1 -1)"/>
+<path class="inner" d="M66 120H291V108M291 120V132M105 120V106M105 120V134" fill="none" stroke="var(--accent)" stroke-width="3"/>
+<path d="M24 120Q35 106 63 104L80 108V132L63 136Q35 134 24 120Z" fill="url(#shell)"/>
+<g fill="var(--accent)" text-anchor="middle"><text x="270" y="21">Bypass: 11 parts</text><path d="M314 27L329 69" stroke="var(--accent)" fill="none"/></g>
+<text x="310" y="215" fill="var(--text)" text-anchor="middle">Core: 1 part</text>
+<path d="M333 199L360 140" stroke="var(--soft)" fill="none"/>
+<text x="55" y="233" fill="var(--soft)" text-anchor="middle">LEAP-1A</text>
+</svg></div>
+<div class="body"><div><h3 id="title">Most air goes around the core</h3><div class="soft" id="desc">Fan air provides up to 80% of thrust.</div></div>
+<div class="seg"><button aria-pressed="true">Suck</button><button aria-pressed="false">Squeeze</button><button aria-pressed="false">Burn</button><button aria-pressed="false">Spin</button></div></div>
+<script>
+const q=s=>document.querySelector(s),all=s=>document.querySelectorAll(s),b=all('.seg button');
+const words=[['Most air goes around the core','Fan air provides up to 80% of thrust.'],['Compressors squeeze the core air','Pressure rises to about 40 times inlet pressure.'],['Fuel burns continuously','Hot gas expands toward the turbines.'],['Two shafts spin independently','Rear turbine drives fan; front drives high-pressure compressor.']];
+b.forEach((e,i)=>e.onclick=()=>{
+b.forEach(x=>x.setAttribute('aria-pressed',x===e));
+all('.lit').forEach(x=>x.classList.remove('lit'));
+all(['.fan','.compress','.burn','.spin,.outer,.inner'][i]).forEach(x=>x.classList.add('lit'));
+q('.outer').style.stroke=i===3?'var(--amber)':'var(--slate)';
+q('#title').textContent=words[i][0];q('#desc').textContent=words[i][1]});
+if(!pi.calm)pi.loop(t=>{all('#air,.flow,#dense,#hot').forEach(x=>x.style.strokeDashoffset=-t*(x.id==='dense'?18:x.id==='hot'?84:48))})
+</script>

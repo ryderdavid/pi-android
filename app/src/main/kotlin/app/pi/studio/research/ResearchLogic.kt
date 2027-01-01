@@ -176,7 +176,7 @@ internal fun researchReading(items: List<TranscriptItem>): ResearchReading {
 }
 
 /** The picture that an answer waits for. [step] as in pi-remote-daemon/src/plate-tools.ts. [waits]: it is being collected now. [alone]: nothing else was done in these steps. */
-internal data class ResearchPlate(val step: String, val file: String?, val shape: Float, val refused: Boolean, val waits: Boolean, val alone: Boolean)
+internal data class ResearchPlate(val step: String, val file: String?, val shape: Float, val refused: Boolean, val waits: Boolean, val alone: Boolean, /** What is written of a page so far, and the tool call that has it made. */ val html: String? = null, val call: String = "")
 
 /** The tools that make what stands under the short answer. */
 private val PICTURES = setOf("plate", "page", "chart")
@@ -193,7 +193,7 @@ internal fun researchPlate(items: List<TranscriptItem>): ResearchPlate? {
     val picture = said?.get("picture") as? JsonObject
     // The painter comes only close to the shape that was ordered.
     val sides = (picture?.let { listOf(it.text("width"), it.text("height")) } ?: said.text("shape").orEmpty().split(':')).mapNotNull { it?.toFloatOrNull()?.takeIf { n -> n > 0 } }
-    return ResearchPlate(step, picture.text("file"), if (sides.size == 2) sides[0] / sides[1] else 4f / 3f, step == "none" && said.text("reason") == "refused", waits, calls.all { it.toolName in PICTURES })
+    return ResearchPlate(step, picture.text("file"), if (sides.size == 2) sides[0] / sides[1] else 4f / 3f, step == "none" && said.text("reason") == "refused", waits, calls.all { it.toolName in PICTURES }, said.text("html"), plate.toolCallId)
 }
 
 /** A service that does not answer because its allowance is used up. [again]: when it does, if it said so. */

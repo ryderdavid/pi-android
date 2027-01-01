@@ -417,6 +417,13 @@ private fun ReadingLine(says: String, items: List<app.pi.protocol.TranscriptItem
 private fun PlateSteps(plate: ResearchPlate, next: app.pi.protocol.TranscriptItem?, live: Boolean) {
     val store = app.pi.ui.a2ui.LocalA2uiStore.current
     val answer = next as? app.pi.protocol.AssistantText
+    // A page grows here while it is written, and goes on in the answer once that is there.
+    if (plate.html != null && store != null) {
+        if (live && (next == null || answer?.streaming == true)) app.pi.ui.a2ui.PageGrowing(remember(store) { store() }, plate.call, plate.html, ended = plate.step != "drawing", says = when (plate.step) {
+            "drawing" -> tr("正在绘制图示", "Drawing it"); "checking" -> tr("正在检查", "Checking it"); "again" -> tr("再修正一次", "One more correction"); else -> null
+        }, Modifier.padding(top = PiSpacing.blockGap))
+        return
+    }
     when (plate.step) {
         // The answer may still show it another way, and then nothing has to be said.
         "none" -> if (plate.refused && answer != null && !answer.streaming && "```" !in answer.text) Row(Modifier.padding(top = PiSpacing.blockGap).testTag("plate-none"), horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
@@ -427,10 +434,12 @@ private fun PlateSteps(plate: ResearchPlate, next: app.pi.protocol.TranscriptIte
         else -> if (live && next == null && plate.waits) app.pi.ui.genui.GenPendingCard(null, Modifier.padding(top = PiSpacing.blockGap).testTag("plate-waiting"), label = when (plate.step) {
             "drawing" -> tr("正在绘制图示", "Drawing it"); "checking" -> tr("正在检查", "Checking them"); "again" -> tr("再修正一次", "One more correction"); "states" -> tr("正在绘制另一种状态", "Painting its other state")
             else -> tr("正在绘制三个版本", "Painting three versions")
-        }, room = PLATE_ROOM)
+        }, room = if (plate.step == "drawing") PAGE_ROOM else PLATE_ROOM)
     }
 }
 private val PLATE_ROOM = 184.dp
+/** With its line above, as high as the picture that comes. */
+private val PAGE_ROOM = 194.dp
 
 private val READ_START = PiSpacing.controlGlyph + PiSpacing.inline
 

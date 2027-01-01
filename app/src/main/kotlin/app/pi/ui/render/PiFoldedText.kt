@@ -28,7 +28,10 @@ internal object FoldedText {
     private val FENCE = Regex(""" {0,3}(`{3,}|~{3,})\s*(\S*).*""")
     private val CARDS = setOf("pi-ui", "a2ui", "mermaid", "page")
 
-    fun marked(text: String) = text.contains("<!--") && text.contains("more", ignoreCase = true)
+    /** Where a page will stand once the answer is complete (pi-remote-daemon/src/page-place.ts). Until then it stands above. */
+    private val PLACE = Regex("""\s*\[\[page:[^\]]*]?]?\s*""")
+
+    fun marked(text: String) = text.contains("<!--") && text.contains("more", ignoreCase = true) || text.contains("[[page:")
 
     /** Every line with what it is: a card's first line, a mark, or neither. Marks inside a fence are text. */
     private inline fun walk(lines: List<String>, visit: (index: Int, card: Boolean, more: Boolean, end: Boolean) -> Unit) {
@@ -61,6 +64,7 @@ internal object FoldedText {
         val lines = text.split('\n')
         walk(lines) { i, isCard, more, end ->
             when {
+                !isCard && PLACE.matches(lines[i]) -> seen = true
                 // With nothing before the mark, the words it follows stand in the message above.
                 more -> if (seen || writing || out.isEmpty() && shown.all(String::isBlank)) folding = true
                 end -> if (folding) flush()

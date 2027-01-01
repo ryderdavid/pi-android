@@ -71,3 +71,9 @@ test('the app asks and tells by name', async t => {
   for (const bad of [{ key: '../x', verdict: 'liked' }, { key, verdict: 'great' }, { key, verdict: 'liked', words: 5 }]) assert.equal(typeof await call('graphicRate', bad), 'string')
   assert.equal(await call('pagePicture', { file: 'x.jpg' }), 'not mine')
 })
+
+test('a page can be judged as soon as it is drawn, before the answer that shows it is complete', () => {
+  const html = '<svg><rect/></svg>', lines: any[] = [{ message: { role: 'user', content: 'How does a zipper hold?' } }, { message: { role: 'assistant', content: [{ type: 'text', text: 'Each head is wider.' }, { type: 'toolCall', name: 'page' }] } }, { message: { role: 'toolResult', toolName: 'page', content: [], details: { page: 'zipper', html } } }]
+  const g = graphicIn(lines, graphicKey(html)); assert.equal(g?.html, html); assert.equal(g?.question, 'How does a zipper hold?'); assert.equal(g?.answer, 'Each head is wider.')
+  assert.equal(graphicIn(lines, graphicKey('<p>other</p>')), null)
+})

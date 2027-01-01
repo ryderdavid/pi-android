@@ -18,16 +18,23 @@ export const graphicKey=(html:string)=>createHash('sha256').update(html.trim()).
 const textOf=(content:any):string=>typeof content==='string'?content:(Array.isArray(content)?content:[]).filter(c=>c?.type==='text').map(c=>c.text).join('\n')
 const FENCE=/^ {0,3}(`{3,})page[^\n]*\n([\s\S]*?)\n {0,3}\1`*[ \t]*$/gm
 
+/** The graphic with what was asked and answered around the line [i]. */
+function found(lines:Line[],i:number,html:string){
+  const asked=lines.slice(0,i).findLastIndex(l=>l.message?.role==='user'), run=lines.slice(Math.max(0,asked),i+1)
+  const answer=run.filter(l=>l.message?.role==='assistant').map(l=>textOf(l.message!.content).replace(FENCE,'').replace(/<!--\s*more\s*-->[\s\S]*/,'').trim()).filter(Boolean)[0]??''
+  const kind=run.findLast(l=>l.customType==='research-route')?.details?.kind
+  return {html:html.trim(),question:asked<0?'':textOf(lines[asked].message!.content).trim().slice(0,600),answer:answer.slice(0,900),form:KINDS.includes(kind)?kind:null}
+}
 /** The page of this name in a chat, with what was asked and said above it. Null: it is not in this chat. */
 export function graphicIn(lines:Line[],key:string):{html:string,question:string,answer:string,form:Kind|null}|null{
   for(let i=lines.length-1;i>=0;i--){
+    // A page that has just been drawn: the answer that shows it is still being written.
+    const made=lines[i].message as any, html=made?.role==='toolResult'&&typeof made.details?.html==='string'?made.details.html:null
+    if(html&&graphicKey(html)===key)return found(lines,i,html)
     if(lines[i].message?.role!=='assistant')continue
     for(const m of textOf(lines[i].message!.content).matchAll(FENCE)){
       if(graphicKey(m[2])!==key)continue
-      const asked=lines.slice(0,i).findLastIndex(l=>l.message?.role==='user'), run=lines.slice(Math.max(0,asked),i+1)
-      const answer=run.filter(l=>l.message?.role==='assistant').map(l=>textOf(l.message!.content).replace(FENCE,'').replace(/<!--\s*more\s*-->[\s\S]*/,'').trim()).filter(Boolean)[0]??''
-      const kind=run.findLast(l=>l.customType==='research-route')?.details?.kind
-      return {html:m[2].trim(),question:asked<0?'':textOf(lines[asked].message!.content).trim().slice(0,600),answer:answer.slice(0,900),form:KINDS.includes(kind)?kind:null}
+      return found(lines,i,m[2])
     }
   }
   return null

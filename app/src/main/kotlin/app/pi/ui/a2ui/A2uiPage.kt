@@ -56,7 +56,8 @@ internal object A2uiPage {
     private val PICTURE = Regex("""pictures/([A-Za-z0-9][A-Za-z0-9._-]*)""")
     private var read: String? = null
 
-    fun key(html: String): String = PREFIX + MessageDigest.getInstance("SHA-256").digest(html.toByteArray()).take(12).joinToString("") { "%02x".format(it) }
+    fun key(html: String): String = PREFIX + MessageDigest.getInstance("SHA-256").digest(html.trim().toByteArray()).take(12).joinToString("") { "%02x".format(it) }
+    fun growingKey(call: String) = "$PREFIX~$call"
     fun isKey(space: String) = space.startsWith(PREFIX)
 
     /** The pictures that [html] shows, also while it is still being written. The last name may be cut off, so it has to be followed by something. */
@@ -64,7 +65,7 @@ internal object A2uiPage {
 
     fun kit(context: Context): String = read ?: run {
         fun asset(name: String) = context.assets.open("page/$name").bufferedReader().use { it.readText() }
-        "<style>${asset("kit.css")}</style><style>${asset("chart.css")}</style><script>${asset("kit.js")}</script><script>${asset("chart.js")}</script>".also { read = it }
+        "<style>${asset("kit.css")}</style><style>${asset("chart.css")}</style><script>${asset("kit.js")}</script><script>${asset("chart.js")}</script><script>${asset("grow.js")}</script>".also { read = it }
     }
 
     fun document(html: String, colors: CanvasColors, kit: String): String =
@@ -107,7 +108,27 @@ fun PageFence(body: String, closed: Boolean, modifier: Modifier = Modifier) {
 
 @Composable
 private fun PageCard(store: A2uiSessionStore, html: String, pictures: List<String>, connected: Boolean, modifier: Modifier) {
-    val app = remember(store, html) { store.spaceApps.page(html) }
+    PageFrame(store, remember(store, html) { store.spaceApps.page(html) }, html, pictures, connected, null, FIRST, modifier)
+}
+
+/**
+ * A page that he watches being written (openspec graphics-library D16; board research-live revision 2), until the answer that
+ * shows it is there. [call]: the tool call that has it made. [html]: what is written so far, with [ended] all of it. [says]: what
+ * is being done; null once it is finished.
+ */
+@Composable
+internal fun PageGrowing(store: A2uiSessionStore, call: String, html: String, ended: Boolean, says: String?, modifier: Modifier = Modifier) {
+    val connected by store.connected.collectAsStateWithLifecycle()
+    val app = remember(store, call) { store.spaceApps.growing(call, html) }
+    LaunchedEffect(app, html, ended, says == null) {
+        app.grow(html, ended)
+        if (says == null) store.spaceApps.grown(app, html)
+    }
+    PageFrame(store, app, html, remember(html) { A2uiPage.pictures(html) }, connected, says, GROWING, modifier)
+}
+
+@Composable
+private fun PageFrame(store: A2uiSessionStore, app: A2uiSpaceApp, html: String, pictures: List<String>, connected: Boolean, says: String?, first: Float, modifier: Modifier) {
     // As high as what is in it, up to two windows: it is part of the answer and does not scroll by itself.
     val most = LocalConfiguration.current.screenHeightDp * 2f
     val key = remember(html) { GraphicVerdicts.key(html) }
@@ -115,14 +136,14 @@ private fun PageCard(store: A2uiSessionStore, html: String, pictures: List<Strin
     val vars = A2uiPage.themeVars()
     val dark = PiTheme.isDark
     var wide by remember { mutableIntStateOf(0) }
-    LaunchedEffect(store, key, connected, wide, vars) {
-        if (!connected || wide == 0) return@LaunchedEffect
+    LaunchedEffect(store, key, connected, wide, vars, says == null) {
+        if (!connected || wide == 0 || says != null) return@LaunchedEffect
         store.verdicts.load(key, JsonObject(mapOf("vars" to JsonPrimitive(vars), "dark" to JsonPrimitive(dark), "width" to JsonPrimitive((wide / density).roundToInt()))))
     }
     // No line around it: it ends where its colour ends (openspec graphics-library D1).
     PiCard(modifier.fillMaxWidth().onSizeChanged { wide = it.width }.testTag("page-card"), containerColor = PiTheme.palette.cardBg, borderColor = Color.Transparent) {
-        PageInChat(app, app.space, connected, most, first = FIRST) { pictures.firstOrNull()?.let { PlatePicture(store, it, Modifier.fillMaxSize()) } }
-        GraphicStrip(if (pictures.isEmpty()) tr("为这个回答制作", "Made for this answer") else tr("为这个回答绘制，已简化", "Painted for this answer, simplified"), store.verdicts, key) {
+        PageInChat(app, app.space, connected, most, first = first) { pictures.firstOrNull()?.let { PlatePicture(store, it, Modifier.fillMaxSize()) } }
+        if (says != null) GraphicStrip(says) else GraphicStrip(if (pictures.isEmpty()) tr("为这个回答制作", "Made for this answer") else tr("为这个回答绘制，已简化", "Painted for this answer, simplified"), store.verdicts, key) {
             val name = tr("全屏打开", "Open full screen")
             Box(Modifier.testTag("page-expand")) { PiTopBarIcon({ store.spaceApps.open = A2uiSpaceApps.Open(app.space, "") }, name, PiIcons.OpenInFull, tint = PiTheme.palette.muted, size = PiIconSize.Row) }
         }
@@ -148,3 +169,5 @@ private fun PlatePicture(store: A2uiSessionStore, file: String, modifier: Modifi
 }
 
 private const val FIRST = 320f
+/** The height of a picture that is being drawn, until it says its own. */
+private const val GROWING = 240f

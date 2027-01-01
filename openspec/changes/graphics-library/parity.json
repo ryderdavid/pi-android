@@ -1,0 +1,17 @@
+{
+  "screens": [
+    {
+      "board": "research-live",
+      "revision": 2,
+      "direction": "a",
+      "signedOff": "2027-01-01",
+      "words": "Yes (Build the live drawing like this and install it?)",
+      "test": "app.pi.studio.research.ResearchLiveTest#pageDrawnBeforeHisEyes",
+      "screens": {
+        "growing": "half",
+        "finished": "done",
+        "corrected": "fix"
+      }
+    }
+  ]
+}

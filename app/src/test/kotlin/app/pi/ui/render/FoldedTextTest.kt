@@ -50,4 +50,12 @@ class FoldedTextTest {
         assertFalse(parts.any { "<!--" in it.text })
         assertEquals(listOf("Hello."), AgentRules.parts("Hello.").map { it.text })
     }
+
+    /** openspec graphics-library D16: the page stands above while the answer that will show it is written. */
+    @Test fun theMarkOfAPageIsNeverSeen() {
+        for (half in listOf("[[page:", "[[page:jet", "[[page:jet]", "[[page:jet]]")) assertEquals(half, "", FoldedText.parts(half, writing = true).joinToString("") { it.text })
+        val part = FoldedText.parts("[[page:jet]]\n<!--more-->\nThe numbers are those of one engine.", writing = true).last()
+        assertEquals("The numbers are those of one engine.", part.full); assertEquals("", part.text)
+        assertEquals("text that only speaks of it stays", "Write [[page:x]] there", FoldedText.parts("Write [[page:x]] there").single().text)
+    }
 }

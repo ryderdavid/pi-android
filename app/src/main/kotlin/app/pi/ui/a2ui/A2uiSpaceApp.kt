@@ -46,6 +46,10 @@ internal class A2uiSpaceApps(
     fun of(space: String): A2uiSpaceApp = all.getOrPut(space) { A2uiSpaceApp(space, scope, saves, picture, now, call) }
     /** A page that stands in an answer (openspec research-pages D2). It is known by what is in it, so the same answer has the same page in every place. */
     fun page(html: String): A2uiSpaceApp = A2uiPage.key(html).let { key -> all.getOrPut(key) { A2uiSpaceApp(key, scope, saves, picture, now, call, page = html) } }
+    /** A page that he watches being written (openspec graphics-library D16), known by the tool call that has it made. [html]: what is there so far. */
+    fun growing(call: String, html: String): A2uiSpaceApp = A2uiPage.growingKey(call).let { key -> all.getOrPut(key) { A2uiSpaceApp(key, scope, saves, picture, now, this.call, page = html) } }
+    /** [app] has become the page [html]: the answer that shows it goes on with the same view. */
+    fun grown(app: A2uiSpaceApp, html: String) { all.putIfAbsent(A2uiPage.key(html), app) }
 }
 
 /** Somewhere a space can be shown: a card, or the full screen. */
@@ -61,8 +65,9 @@ internal class A2uiSpaceApp(
     private val picture: suspend (String, String) -> ByteArray?, private val now: () -> Long,
     private val call: suspend (String, JsonObject) -> A2uiSessionStore.CallOutcome,
     /** The text of a page that needs nothing from the Mac but its pictures. Null: a space. */
-    val page: String? = null,
+    page: String? = null,
 ) {
+    var page: String? = page; private set
     val saving = saves.of(space)
 
     // ------------------------------------------------------------------ page and data (D7)
@@ -145,6 +150,25 @@ internal class A2uiSpaceApp(
         }
     }
 
+    /** What was given to the running page last, and whether it was the whole text. */
+    private var given: Pair<String, Boolean>? = null
+
+    /** What is written of the page by now, or with [ended] all of it. What runs takes it over without being loaded again. */
+    fun grow(text: String, ended: Boolean) {
+        if (given == text to ended) return
+        // Another designer began anew.
+        val anew = !ended && html?.take(SAME)?.let { !text.startsWith(it.take(text.length)) } == true
+        page = text; html = text; given = text to ended
+        if (anew) version++ else if (ready) hand()
+    }
+    private fun hand() {
+        val (text, ended) = given ?: return
+        val view = web ?: return
+        view.evaluateJavascript("window.pi&&pi.grow?pi.grow(${A2uiSpace.inline(JsonPrimitive(text))},$ended):'again'") { said ->
+            if (said == "\"again\"" && web === view && given?.first == text) version++
+        }
+    }
+
     private fun note(o: JsonObject) { (o["rev"] as? JsonPrimitive)?.intOrNull?.let { rev = maxOf(rev, it) } }
 
     private fun show(page: String, present: JsonElement) {
@@ -215,6 +239,7 @@ internal class A2uiSpaceApp(
     private var inChat = false
     private var loaded: Pair<Int, CanvasColors>? = null
     private var loadedAt = 0L
+    private var shownText: String? = null
     val running: Boolean get() = web != null
 
     /** Puts the page into [frame], and makes or loads it when needed. */
@@ -236,6 +261,7 @@ internal class A2uiSpaceApp(
             place = if (loaded != null && ready) view.scrollY else 0
             loaded = shown to colors
             loadedAt = now()
+            shownText = page
             ready = false; broken = false; field = null
             if (VIEWPORT.containsMatchIn(page)) height = Int.MAX_VALUE else if (height == Int.MAX_VALUE) height = null
             view.visibility = View.INVISIBLE
@@ -271,6 +297,8 @@ internal class A2uiSpaceApp(
         ready = true
         view.visibility = View.VISIBLE
         giveRoom()
+        // More was written while it was being loaded.
+        if (given != null && given?.first != shownText) hand()
         val back = place
         // Its height is only known to the view a moment later.
         if (back > 0) view.postDelayed({ if (web === view && view.scrollY == 0) view.scrollPage(back) }, 60)
@@ -312,6 +340,8 @@ internal class A2uiSpaceApp(
     internal companion object {
         const val FRESH_MS = 3000L
         const val CRASH_MS = 10_000L
+        /** So much of its beginning tells a page from another one. */
+        const val SAME = 120
         /** A body lower than this has its content outside of itself, so its height says nothing. */
         const val MIN_CONTENT = 40
         val FIXED = Regex("""position\s*:\s*(fixed|sticky)""")
