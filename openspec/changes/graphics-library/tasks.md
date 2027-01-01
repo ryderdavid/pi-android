@@ -26,8 +26,9 @@
 - [x] 4.9 Astra in the fast lane, measured on twelve drawings and four whole questions; live with roll133
 
 ## 5. Other graphics
-- [ ] 5.1 Charts and paintings in Research
-- [ ] 5.2 Graphics in the other chats
+- [x] 5.1 Charts and paintings in Research: both are pages and have the strip since build 166
+- [ ] 5.2 Flow, comparison, chart, sketch and free drawings in the other chats. Mock: board `thumbs-elsewhere`, a in the title line, b the strip. Not on cards that ask, report or plan
+- [ ] 5.3 His verdicts reach the chats that draw these cards: what it was, his words; at most three of each side
 
 ## 6. Release
 - [x] 6.1 Both together on the A35; new questions in three services; the owner's yes
