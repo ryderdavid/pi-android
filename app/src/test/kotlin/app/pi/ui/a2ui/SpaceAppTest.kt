@@ -204,4 +204,10 @@ class SpaceAppTest {
         val other = apps.growing("call-2", "<style>.a{}</style><svg><rect/>"); other.grow("<style>.a{}</style><svg><rect/>", false); other.grow("<div><svg viewBox=\"0 0 3 3\"><path/></svg>", false); assertEquals("another designer began anew", 1, other.version)
         assertTrue("nothing runs, so nothing is taken over", !app.handOver(A2uiSpacePlace()))
     }
+
+    @Test fun `an answer that begins with its page gives the page and its text apart`() {
+        assertEquals("<svg/>\n<p>1</p>" to "<!--more-->\nMore.", A2uiPage.leading("\n```page\n<svg/>\n<p>1</p>\n```\n<!--more-->\nMore."))
+        assertEquals("<svg/>" to "", A2uiPage.leading("```page\n<svg/>\n```")); assertEquals("still being written", null, A2uiPage.leading("```page\n<svg/>\n"))
+        assertEquals("words come first", null, A2uiPage.leading("So:\n```page\n<svg/>\n```")); assertEquals(null, A2uiPage.leading("Plain words."))
+    }
 }

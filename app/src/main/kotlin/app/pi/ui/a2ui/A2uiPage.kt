@@ -63,6 +63,10 @@ internal object A2uiPage {
     /** The pictures that [html] shows, also while it is still being written. The last name may be cut off, so it has to be followed by something. */
     fun pictures(html: String): List<String> = PICTURE.findAll(html).filter { it.range.last < html.lastIndex }.map { it.groupValues[1] }.filter(A2uiSpace::isFile).distinct().toList()
 
+    private val LEADING = Regex("\\A\\s*```page[ \\t]*\\n([\\s\\S]*?)\\n```[ \\t]*(?:\\n|\\z)")
+    /** An answer that begins with its page: the page, and the text after it. */
+    fun leading(text: String): Pair<String, String>? = if ("```page" !in text) null else LEADING.find(text)?.takeIf { it.groupValues[1].length <= MAX }?.let { it.groupValues[1] to text.substring(it.range.last + 1) }
+
     fun kit(context: Context): String = read ?: run {
         fun asset(name: String) = context.assets.open("page/$name").bufferedReader().use { it.readText() }
         "<style>${asset("kit.css")}</style><style>${asset("chart.css")}</style><script>${asset("kit.js")}</script><script>${asset("chart.js")}</script><script>${asset("grow.js")}</script>".also { read = it }

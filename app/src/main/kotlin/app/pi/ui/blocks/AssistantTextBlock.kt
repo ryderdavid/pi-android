@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import app.pi.protocol.AssistantText
 import app.pi.protocol.PiImage
+import app.pi.ui.a2ui.A2uiPage
+import app.pi.ui.a2ui.PageFence
 import app.pi.ui.chat.MessageActionTarget
 import app.pi.ui.chat.MessageRole
 import app.pi.ui.render.FoldedText
@@ -84,6 +86,16 @@ fun AssistantTextBlock(
             // 扩展的 markdown transformer（`registerMarkdownTransformer`）：只对已完成的消息套用。
             val transform = app.pi.ui.extension.LocalMarkdownTransform.current
             // It flows in at a calm pace, and goes on for a moment after the model has finished.
+            // A page at the beginning is finished, and he may have watched it being drawn. It stands there at once: as text it
+            // would wait for its letters to flow in and for the Markdown to be read, and be gone for that moment.
+            val pages = app.pi.ui.screens.LocalChatChrome.current != null
+            val page = remember(item.text, pages) { if (pages) A2uiPage.leading(item.text) else null }
+            if (page != null) return@MessageActionTarget Column(verticalArrangement = Arrangement.spacedBy(PiSpacing.inner)) {
+                PageFence(page.first, closed = true)
+                for (part in remember(page) { FoldedText.parts(page.second, card = true) }) if (part.text.isNotBlank() || part.full != null) PiFoldedText(part) { text, _ ->
+                    PiMarkdownText(markdown = text, modifier = Modifier.fillMaxWidth(), onImageClick = onImageClick)
+                }
+            }
             val flowing = rememberFlowingText(item.key, item.text, item.streaming)
             val shown = if (flowing.writing) {
                 flowing.text
