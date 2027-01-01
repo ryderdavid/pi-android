@@ -102,9 +102,13 @@ export function registerDesigner(pi:any,pages:Pages,library:Library,load:(f:stri
         best=set.find(d=>d.id===v?.best)??set[0]; opinion=v?.versions?.[best.id]
         if(opinion?.verdict!=='good'||best.seen?.faults.length){
           step('again')
-          const wrong=[...(best.seen?.faults??[]),...(opinion?.faults??[]).map(f=>`${f.what} ${f.fix??''}`)].map(f=>'- '+f).join('\n')
-          const fix=edited(best.html,readJson(await ask(GUIDE,[...known,say(`${matter}\n\nThis is your page:\n\`\`\`page\n${best.html}\n\`\`\`\n\nThis is how his phone shows it:`),...(best.seen?.images??[]).map(image),say(`Put these right and leave everything else as it is:\n${wrong}\n\nChange only the passages that are at fault. Answer with one JSON object and nothing else: {"edits":[{"old":"a passage copied exactly from the page, long enough to stand there only once","new":"what takes its place"}]}`)],'low',LIMITS.corrections).catch(()=>''))?.edits)
-          if(fix.done&&fix.html.length<=MOST){ const seen=await see(fix.html); if(seen&&seen.faults.length<=(best.seen?.faults.length??0))best={id:best.id+'2',html:fix.html,seen} }
+          // What was measured and what the reader wishes are asked for at the same time and apart: a small correction takes seconds and must not be lost with a large one.
+          const page=best, correct=async(wrong:string[],ms:number)=>wrong.length?readJson(await ask(GUIDE,[...known,say(`${matter}\n\nThis is your page:\n\`\`\`page\n${page.html}\n\`\`\`\n\nThis is how his phone shows it:`),...(page.seen?.images??[]).map(image),say(`Put these right and leave everything else as it is:\n${wrong.map(w=>'- '+w).join('\n')}\n\nChange only the passages that are at fault. Answer with one JSON object and nothing else: {"edits":[{"old":"a passage copied exactly from the page, long enough to stand there only once","new":"what takes its place"}]}`)],'low',ms).catch(()=>''))?.edits:null
+          const wishes=opinion?.verdict==='good'?[]:(opinion?.faults??[]).map(f=>`${f.what} ${f.fix??''}`)
+          for(const edits of await Promise.all([correct(page.seen?.faults??[],LIMITS.corrections),correct(wishes,LIMITS.corrections)])){
+            const fix=edited(best.html,edits); if(!fix.done||fix.html.length>MOST)continue
+            const seen=await see(fix.html); if(seen&&seen.faults.length<=(best.seen?.faults.length??0))best={id:page.id+'2',html:fix.html,seen}
+          }
           mark('corrections')
         }
       }
