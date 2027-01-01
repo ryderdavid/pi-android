@@ -40,6 +40,7 @@ trap 'chmod -R u+w "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
 runtime=(
   pi-remote-daemon
   app/src/main/assets/guest/sdk-host/host.bundle.mjs
+  app/src/main/assets/page
   app/src/main/assets/pi-extensions/pi-android-bridge/idea.ts
   app/src/main/assets/pi-extensions/pi-android-bridge/location.ts
   docs/design/genui-library/catalog.json
@@ -63,7 +64,7 @@ rm -rf "$tmp/pi-remote-daemon/test"
   "$node_path" --input-type=module -e '
     import { existsSync } from "node:fs"
     for (const f of ["../app/src/main/assets/guest/sdk-host/host.bundle.mjs",
-                     "src/idea-extension.mjs", "scripts/fastmail-connect.py",
+                     "src/idea-extension.mjs", "scripts/fastmail-connect.py", "../app/src/main/assets/page/chart.js", "assets/roboto.woff2",
                      "scripts/rolling.ts", "src/main.ts"])
       if (!existsSync(f)) throw Error("missing " + f)
     await import("./src/server.ts")

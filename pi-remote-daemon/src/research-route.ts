@@ -16,15 +16,15 @@ export const QUESTION={
     photo:'The person wants to know what a real existing thing looks like or how to recognise it or tell it from another: a species, a symptom on the skin, a place, a building, an artwork or its technique, a style, a dish, a garment, a product, a material or stain.',
   } satisfies Record<Kind,string>,
 }
-const SAY:Record<Kind,string>={
-  words:'Words are enough for this one. Make no page and no picture.',
-  values:'This one is made of values. Show them: with a ready chart or table if one row says it all, otherwise with a page whose scene is the plot, the calendar or the calculator.',
-  drawn:'This one can be drawn exactly. Write a page and draw the thing yourself with SVG or canvas.',
+/** Nothing for words: whether they are enough shows only after reading (openspec graphics-library D10). */
+const SAY:Partial<Record<Kind,string>>={
+  values:'This one is made of values. He wants to see them, not to read them: compose the chart that this field uses, with the tool chart.',
+  drawn:'This one can be drawn exactly. Check the facts, then have it drawn with the tool page.',
   painted:'This one needs a living form that nobody can build from simple shapes. Order it with the tool paint right away, in your first step, and read while it is painted.',
   photo:'He wants to see what a real thing looks like. Find real pictures with space action picture, look at them, and show the ones that answer it. Do not draw or paint it.',
 }
 /** The line that goes along with the question. The app does not show it. */
-export const advice=(kind:Kind)=>`[For you, from the router and not from him. ${SAY[kind]} It has only seen the question. If your reading shows that another way is clearly better, take that.]`
+export const advice=(kind:Kind)=>!SAY[kind]?null:`[For you, from the router and not from him. ${SAY[kind]} It has only seen the question. If your reading shows that another way is clearly better, take that.]`
 
 type Registry={findOfType(type:'classifier',provider:string,id:string):any,classify(model:any,context:object,options:{signal:AbortSignal}):Promise<any>}
 export async function routeOf(question:string,registry:Registry,router=ROUTER,ms=ROUTE_MS):Promise<Kind|null>{

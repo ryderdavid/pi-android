@@ -11,7 +11,8 @@ import { makePlate, type PlateOrder, type Studio } from '../src/plates.ts'
 import { PAINTING, Pictures, registerPlates } from '../src/plate-tools.ts'
 import { answerOf, conclusion, hasPage } from '../src/research.ts'
 import { lastAnswer, readable } from '../src/research-note.ts'
-import { EXAMPLE, PAGES } from '../src/research-pages.ts'
+import { GUIDE, EXAMPLE, PAGES } from '../src/research-pages.ts'
+import { CHARTS } from '../src/chart-tool.ts'
 import { studio } from './studio-harness.ts'
 // @ts-expect-error: a plain .mjs module, loaded as-is
 import { researchPrompt } from '../src/research-prompt.mjs'
@@ -81,7 +82,7 @@ test('the router is advice: slow, broken or strange answers say nothing', async 
   assert.equal(await routeOf('How does a trout breathe?', says('painted')), 'painted')
   assert.equal(await routeOf('How?', says('opera')), null); assert.equal(await routeOf('How?', says('drawn', 200), 'a/b', 20), null)
   assert.equal(await routeOf('How?', { findOfType: () => undefined, classify: async () => null }), null); assert.equal(await routeOf('  ', says('drawn')), null)
-  for (const k of KINDS) assert.match(advice(k), /not from him/)
+  for (const k of KINDS) if (k === 'words') assert.equal(advice(k), null, 'whether words are enough shows only after reading'); else assert.match(advice(k)!, /not from him/)
 })
 
 const jpg = async () => { const dir = await mkdtemp(join(tmpdir(), 'pi-pic-')), ppm = join(dir, 'a.bmp'); const w = 40, h = 30, row = w * 3 + (4 - w * 3 % 4) % 4, b = Buffer.alloc(54 + row * h); b.write('BM'); b.writeUInt32LE(b.length, 2); b.writeUInt32LE(54, 10); b.writeUInt32LE(40, 14); b.writeInt32LE(w, 18); b.writeInt32LE(h, 22); b.writeUInt16LE(1, 26); b.writeUInt16LE(24, 28); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = 54 + y * row + x * 3, mid = x > 10 && x < 30 && y > 8 && y < 22; b[o] = mid ? 20 : 0xdb; b[o + 1] = mid ? 20 : 0xed; b[o + 2] = mid ? 200 : 0xf4 } await writeFile(ppm, b); execFileSync('/usr/bin/sips', ['-s', 'format', 'jpeg', ppm, '--out', join(dir, 'a.jpg')], { stdio: 'ignore' }); const out = await readFile(join(dir, 'a.jpg')); await rm(dir, { recursive: true }); return out }
@@ -140,11 +141,11 @@ test('an answer in two parts is one answer for the list and for his notes', () =
 
 test('what the instructions promise is in the kit of the app', async () => {
   const at = new URL('../../app/src/main/assets/page/', import.meta.url), css = await readFile(new URL('kit.css', at), 'utf8'), js = await readFile(new URL('kit.js', at), 'utf8')
-  const has = PAGES.slice(PAGES.indexOf('What the page has'), PAGES.indexOf('- No network'))
+  const has = GUIDE.slice(GUIDE.indexOf('What the page has'), GUIDE.indexOf('- No network'))
   for (const [, name] of has.matchAll(/ (--[a-z]+)/g)) for (const theme of [css.slice(0, css.indexOf(':root.dark')), css.slice(css.indexOf(':root.dark'))]) assert.ok(theme.includes(name + ':'), name)
   for (const m of ['--air', '--water', '--earth', '--stone', '--wood', '--plant', '--metal', '--skin', '--flesh', '--bone', '--glass', '--cloth']) assert.ok(css.includes(m + '2:'), m + '2')
   for (const [, name] of has.matchAll(/(?<![\w/])\.([a-z]+)\b(?= \(|,|\)|:| )/g)) if (!['jpg'].includes(name)) assert.match(css, new RegExp(`\\.${name}[ {,.:>[]`), '.' + name)
-  for (const [, name] of PAGES.matchAll(/\bpi\.([a-z]+)/g)) assert.match(js, new RegExp(`\\b${name}[(:,]`), 'pi.' + name)
+  for (const [, name] of GUIDE.matchAll(/\bpi\.([a-z]+)/g)) if (name === 'chart') assert.match(await readFile(new URL('chart.js', at), 'utf8'), /pi\.chart=/); else assert.match(js, new RegExp(`\\b${name}[(:,]`), 'pi.' + name)
   // Its own example keeps the rules.
   const inside = EXAMPLE.replace(/^```page\n/, '').replace(/\n```$/, ''); assert.ok(inside.indexOf('<style>') < inside.indexOf('class="art"') && inside.indexOf('class="body"') < inside.indexOf('<script>'))
   for (const [, id] of inside.matchAll(/\$\('([a-z]+)'\)/g)) assert.ok(inside.includes(`id="${id}"`), id)
@@ -159,7 +160,7 @@ test('the contrast guard reads what color-mix gives', async () => {
 
 test('Research is told about pages and plates, and about nothing that it does not have', () => {
   const text: string = researchPrompt({ web: 'local' })
-  assert.ok(text.includes(PAGES)); assert.equal((text.match(/```/g) ?? []).length % 2, 0); assert.match(text, /a page stands under the short answer/)
+  assert.ok(text.includes(PAGES)); assert.equal((text.match(/```/g) ?? []).length % 2, 0); assert.match(text, /stands under the short answer/); assert.ok(text.includes(CHARTS)); assert.ok(!text.includes(GUIDE.slice(0, 200)), 'the guide is for the designer')
   for (const gone of ['instrument shows', 'Quietest from', 'shipping container']) assert.ok(!text.includes(gone), gone)
 })
 
@@ -167,6 +168,6 @@ test('in a research chat the advice goes along unseen, and the tools are there; 
   const s = await studio(t, { classifier: true })
   for (const [where, here] of [['knowledge', true], ['repo:demo', false]] as const) {
     const chat = await s.open(where); await chat.turn('hello'); const request = s.requests.at(-1), names = (request.tools ?? []).map((x: any) => x.function?.name)
-    for (const tool of ['paint', 'plate', 'photo']) assert.equal(names.includes(tool), here, where + ' ' + tool)
+    for (const tool of ['paint', 'plate', 'photo', 'chart', 'page']) assert.equal(names.includes(tool), here, where + ' ' + tool)
   }
 })

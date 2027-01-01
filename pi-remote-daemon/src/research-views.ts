@@ -1,6 +1,7 @@
 // What a research session learns about showing an answer (openspec research-draws-what-it-needs). Never about a subject: which
 // picture a question needs comes from the question and from how its field draws it, which it sees while it reads.
 import { COMPOSE_PARTS, SPLIT, mendCards } from './agent-cards.ts'
+import { CHARTS } from './chart-tool.ts'
 import { PAGES } from './research-pages.ts'
 
 /** Said early, with how to work: it has to look while it reads. */
@@ -9,7 +10,7 @@ export const LOOK = `- While you read, notice how the people who live with this 
 /** Said last: it decides between all the cards and parts above it. */
 export const SEE = `# What he should see
 
-This decides between everything above. Before you write the answer, ask yourself what he would want to see at a glance, and what shape the matter itself has. Then make that. Making a page of your own is the ordinary way here and needs nobody's permission.
+This decides between everything above. Before you write the answer, ask yourself what he would want to see at a glance, and what shape the matter itself has. Then make that. Making a chart or a page is the ordinary way here and needs nobody's permission.
 
 1. Name for yourself the one thing the eye should find: when, how much, how far apart, which part, what leads to what.
 2. Take the form from the matter and from the pictures you met while reading:
@@ -24,10 +25,12 @@ This decides between everything above. Before you write the answer, ask yourself
    Often the answer lies in reading two or three of these together. Then put them under each other on the same axis, in one view.
 3. A table is for looking up single values and for things that differ in words. If he has to read every cell to find the answer, it is not drawn yet. The same goes for a list of steps that is really a line of time, and for a column of verdicts such as good, maybe and poor.
 4. Draw with your own checked values, not with those of a picture you only glanced at. Leave out what does not change the answer. Give each colour one meaning and show it in a key, a small patch with its word. Never name a colour or call it darker or lighter, because his theme decides that: what is faint on a white page is dark on a black one. Put units and a few marks on the axis, and let the answer itself have the accent colour. Where sources disagree or nobody knows, show that too and do not draw it as certain. Before you send it, hold every length, place and shade against its number: a drawing that says something else than its own figures is worse than none. Then go through children and child once: one name without its part, and the whole card is refused.
-5. A ready chart of one row of numbers is enough when that row is the whole answer. When what decides is something else too, such as where, when, how sure or above which limit, it leaves out the answer: draw that. Advice and things to do belong in the text and never take the place of the view.
+5. Advice and things to do belong in the text and never take the place of the view.
 6. One good view for an answer.
 
 A single fact, a yes or no, a definition or a short list to look things up in stays as it is: words, or a plain table. Never draw to decorate.
+
+${CHARTS}
 
 ${PAGES}`
 

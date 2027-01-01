@@ -34,8 +34,12 @@ import { levelOf } from './research-levels.ts'
 import { introduce, researchPrompt } from './research-prompt.mjs'
 import { mendViews } from './research-views.ts'
 import { advice, routeOf } from './research-route.ts'
-import { PAINTING, registerPlates } from './plate-tools.ts'
+import { PAINTING, Pictures, registerPlates } from './plate-tools.ts'
 import { Library, registerLibrary } from './graphics-library.ts'
+import { registerChart } from './chart-tool.ts'
+import { registerDesigner } from './page-designer.ts'
+import { shut } from './page-look.ts'
+import { Pages, registerPages } from './page-place.ts'
 import { registerDrawing } from './element-draw.ts'
 import { registerOpenNote, registerSelfUpdate } from './self-tools.ts'
 
@@ -139,11 +143,15 @@ export default function idea(pi) {
     const painting = (() => { try { return { ...PAINTING, ...JSON.parse(process.env.PI_RESEARCH_PAINTING || '{}') } } catch { return PAINTING } })()
     registerPlates(pi, join(process.env.PI_CODING_AGENT_DIR, 'research-pictures'), painting)
     // openspec graphics-library: what he liked and did not like.
-    registerLibrary(pi, new Library(join(process.env.PI_CODING_AGENT_DIR, 'research-library')))
+    const library = new Library(join(process.env.PI_CODING_AGENT_DIR, 'research-library')), pages = new Pages(), pictures = new Pictures(join(process.env.PI_CODING_AGENT_DIR, 'research-pictures'))
+    registerLibrary(pi, library); registerPages(pi, pages)
+    registerChart(pi, pages, library); registerDesigner(pi, pages, library, file => pictures.load(file))
+    pi.on('session_shutdown', () => shut())
     pi.on('before_agent_start', async (event, ctx) => {
       if (event.messageType === 'custom') return
       const kind = await routeOf(event.prompt ?? '', ctx.modelRegistry)
-      if (kind) return { message: { customType: 'research-route', content: advice(kind), display: false, details: { kind } } }
+      const said = kind && advice(kind)
+      if (said) return { message: { customType: 'research-route', content: said, display: false, details: { kind } } }
     })
   }
   // A slip in a view would cost the whole card. It is put right before the answer is kept and before the app draws it for good.

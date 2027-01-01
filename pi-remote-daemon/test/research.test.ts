@@ -100,7 +100,7 @@ test('Research draws from the same instructions as the assistant, without what a
   for (const card of RESEARCH_CARDS) { const about = his.split('\n').find(l => l.startsWith(`- ${card}:`)); assert.ok(about && text.includes(about), card) }
   for (const his of ['MailReview', 'Waiting', 'Offers', 'FamilyWeek', 'Proof', 'studio.invalid/session', 'act above']) assert.ok(!text.includes(his), his)
   assert.match(text, /QuickView with live:true/); assert.match(text, /PHOTOS PLEASE[\s\S]*no designer/)
-  assert.doesNotMatch(researchPrompt({}), /designer/)
+  assert.doesNotMatch(researchPrompt({}), /no designer/)
   assert.equal((text.match(/```/g) ?? []).length % 2, 0, 'every fence is closed')
 })
 

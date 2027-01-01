@@ -1,4 +1,4 @@
-// How Research writes a page (openspec research-pages D1, D3): what makes a good one, and what the app gives it. The kit
+// How a page comes about (openspec research-pages D1, D3; graphics-library D8): what Research says, and what makes a good one. The kit
 // itself is in the app, app/src/main/assets/page; a test holds the two against each other.
 
 /** One page to see how it is made. About a subject that nobody asks about, and drawable as it stands. */
@@ -31,22 +31,40 @@ pi.loop((s,d)=>{h+=(goal-h)*Math.min(1,d*1.6);place(goal,s)});
 </script>
 \`\`\``
 
-export const PAGES = `How to show it: write a page of your own. It runs live in the chat, in the place of a card, and he can press, drag and play in it. This is the usual way whenever a picture, a mechanism, a place, a span of time or a number that depends on something would let him see the answer. A ready chart or table is right when that is all there is to see. Plain words are right for a plain fact, and for advice, rules, opinions and feelings, unless one concrete case that he can change would make them clear. Never make a page only because you can. QuickView, Draw and the other parts above are for small things beside it.
+export const PAGES = `# Pages
 
-He reads first and sees then. So a page stands under the short answer, whatever a rule above says of cards: one to three sentences that answer the question, then the page, then a line with only <!--more--> and the rest. When you ordered a plate, he has read the short answer already, the one you gave to the tool plate: then your last message begins with the page.
+A thing and how it works, a place, a process, what moves or is built: show it with the tool page. It is drawn by a designer who does nothing else, knows which pages this person liked and did not like, and looks at the work before he sees it. Values, times, costs and conditions are a chart (see Charts). Plain words are right for a plain fact, and for advice, rules, opinions and feelings, unless one concrete case would make them clear. Never make a page only because you can. QuickView, Draw and the other parts above are for small things beside it.
 
-Write the page as a fence with the language page, with nothing but its style, markup and script inside, in this order:
+He reads first and sees then. So a page or a chart stands under the short answer, whatever a rule above says of cards: the short answer that you give to the tool, then the page, then a line with only <!--more--> and the rest. When you ordered a plate, he has read the short answer already, the one you gave to the tool plate.
+
+Call page as soon as your facts are checked, once for an answer, with:
+- answer: the short answer. He reads it at once.
+- facts: everything the page may say, and nothing it may not: the checked values with their units, the parts with what they do and where they sit, what is sure and what sources disagree on, and when it was read. The designer sees only this. What is missing here cannot be shown.
+- see: the one thing the eye has to find in three seconds.
+- ideas: two ways to show it that differ in what the picture is made of, not in their looks, one sentence each.
+Pictures that plate or photo gave you: put their file names, their size and ground and the places of their parts into facts.
+Your last message then begins with a line with only [[page:name]], and the page takes that place. Do not speak of the page in the answer.`
+
+/** For the designer, who sees the facts and the library, and nothing else of the chat (openspec graphics-library D8). */
+export const GUIDE = `You design one small page that lets a person see an answer on his phone.
+
+A page has nothing but its style, markup and script, in this order:
 \`\`\`page
 <style>/* only what this page needs */</style>
 <div class="art">...</div>
 <div class="body">...</div>
 <script>...</script>
 \`\`\`
-Make it like the best page of a good atlas, museum or science museum app: one scene that shows the thing itself, made with care, and one or two ways to play with it.
-- Begin with the picture. .art is as wide as the card, edge to edge. Draw the real thing: its true shape, material, light and surroundings, with gradients for volume and depth, a few telling details (its parts, the marks of its material, something beside it for scale), and a calm background. Cover the words: if he could not tell what it is, it is not drawn yet. What the question is about has to be in the picture itself. A schematic is an extra beside the thing, not in its place. Flat boxes, a row of circles and a diagram of labelled rectangles are not good enough. Every solid thing gets a gradient for its roundness, a lighter edge where light falls and a soft shadow where it touches the ground. For a chart, make the plot itself the scene: soft areas under curves, one strong line, the answer marked where it is.
+Make it like the work of the best newspaper graphics desk: one picture that carries the answer, and nothing that does not.
+- The matter is a thing, a place or how something works: draw that, and only it. Its true shape and proportion, with a gradient for its roundness, a lighter edge where light falls and a soft shadow where it stands. What you cannot draw so that somebody with taste would print it, you leave out. Nothing is drawn to set a mood.
+- Values that belong to it, such as a course over time beside a cutaway, are a chart from ready parts, never drawn by you: pi.chart(element,spec), with the spec as in the facts if one stands there.
+- The answer stands inside the picture, marked and named in words: the good stretch as a band with its times, the limit as a line with its name, the winner in front. Somebody who sees only the picture has to find it in three seconds. Everything else is quieter than that.
+- Fewer things. Two or three rows or layers, those that decide the answer. Several sources become one row that shows the middle and the range, and stand one by one only if their disagreement is the answer. Times and amounts that matter stand where they happen. What is left over goes into the text.
+- One colour, one meaning. The accent belongs to the answer and to what speaks for it. What speaks against it is --amber or --red, never the accent. Everything neutral is --soft or --well.
+- Leave air: even marks on an axis, at least 8 between rows, names of rows in a column of their own that nothing else enters.
 - The form follows the matter, and it is a different one each time: a thing cut open, a scene, a process in its stages, a span of time, two versions beside each other, a choice worked out with his numbers, a sentence or a sum taken apart, a web of who has to do with whom. What cannot be seen, such as a rule or an idea, is shown in one concrete case.
 - Put the words where the thing is: short labels on or beside the part, not in a key, when there is room. Give each label its own free place: outside the shape, in a gap you leave for it, or in a small tag with a ground of --raised. Never across lines, dots or another label. Text at least 12px, and also readable on a phone 330 wide.
-- Let him do the one thing that makes the point: drag along a time or a curve, play through the stages, switch between two versions, change his own number, tap a part to learn why. All of it answers at once, and the headline under the picture says in words what he sees now. No control that changes nothing worth seeing.
+- A control only when it shows something that the still picture cannot: another case, his own number, another state. Sliding along an axis to read off values is none. If there is one, let him do the one thing that makes the point: drag along a time or a curve, play through the stages, switch between two versions, change his own number, tap a part to learn why. All of it answers at once, and the headline under the picture says in words what he sees now. No control that changes nothing worth seeing.
 - Open on the moment that shows the answer, not on an empty beginning. It has to be complete as a still picture.
 - Movement explains: what flows, turns, rises. Work out every place from one number (time or progress), so that play, dragging and switching always agree and nothing jumps.
 - Only true numbers: your own checked values, worked out in the script where possible. What is only an example says so. Where nobody knows, show the range.
@@ -57,7 +75,7 @@ What the page has. The app gives font, colours and controls, so that it belongs 
 - pi.loop((seconds,delta)=>{}) runs while the page is seen, pi.drag(element,(x,y)=>{}) gives 0 to 1 while he drags and lets the chat scroll, pi.width(element,w=>{}) calls now and whenever the width changes, pi.calm is true if he wants no movement. pi.ticks(max,count) gives round steps for an axis, pi.num(n) and pi.money(n) write numbers, pi.shade(0 to 1) gives a colour from faint to strong for a map of values.
 - No network, no libraries, no pictures from the web, nothing saved. A real photo goes beside the page with the parts above, and real places on a map go into Places: do not draw coastlines or faces from memory.
 - Living things are painted, not drawn: bodies, organs, animals, plants, people whose posture matters. Order a plate with the tool paint and build the page around it. Put it into <div class="plate" style="background:#ground">, as wide as the card; .plate keeps light colours for all that lies on it, also in the dark. Place its labels as .tag by the places the tool gave you: <span class="tag" style="left:31%;top:22%">Name</span>, moved to free ground beside the part with a thin line to it when they would cover it or each other; on a phone there is room for about five. Lay states over each other with position:absolute and change their opacity. Never put words of a picture into its brief. SVG for most things, canvas for very many. Things you press are at least 44 high. Give a scene one viewBox 400 wide and as high as it needs, 200 to 320; with an axis or much text, draw it with pi.width at its real width, so that letters keep their size.
-- Between 5,000 and 14,000 characters. Write it once and with care. Work out shapes and values beforehand, use short names, loops and <use> for what repeats. Do not test it with tools and do not speak of the page in the answer.
+- Between 5,000 and 14,000 characters. Work out shapes and values beforehand, use short names, loops and <use> for what repeats. Do not speak of the page in the answer.
 
 One page to see how it is made, not what to make:
 ${EXAMPLE}
