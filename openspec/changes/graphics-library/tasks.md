@@ -20,7 +20,7 @@
 - [ ] 4.3 The finished page under two minutes in four of five questions. On 2027-01-01 charts took 27 to 104 s; drawn pages first 139 to 222 s, then 127, 148, 155 and 188 s. The first design was there after about 73 to 111 s
 - [ ] 4.4 Small pages: limits in the guide, measured in code, fewer facts in the order
 - [ ] 4.5 One design by the model that is quickest and good enough; first stroke and finish measured on untuned questions
-- [ ] 4.6 Mock of the live building, from a real drawing at its real speed; the owner's yes
+- [x] 4.6 Mock of the live building, from a real drawing at its real speed; the owner's yes (2027-01-01, board `research-live`, revision 2)
 - [ ] 4.7 The Mac sends the page while it is written, the app shows it growing; corrections in place
 
 ## 5. Other graphics

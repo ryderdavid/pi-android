@@ -32,15 +32,15 @@ pi.loop((s,d)=>{h+=(goal-h)*Math.min(1,d*1.6);place(goal,s)});
 
 export const PAGES = `# Pages
 
-A thing and how it works, a place, a process, what moves or is built: show it with the tool page. It is drawn by a designer who does nothing else, knows which pages this person liked and did not like, and looks at the work before he sees it. Values, times, costs and conditions are a chart (see Charts). Plain words are right for a plain fact, and for advice, rules, opinions and feelings, unless one concrete case would make them clear. Never make a page only because you can. QuickView, Draw and the other parts above are for small things beside it.
+A thing and how it works, a place, a process, what moves or is built: show it with the tool page. It is drawn by a designer who does nothing else, knows which pages this person liked and did not like, and draws it before his eyes. Values, times, costs and conditions are a chart (see Charts). Plain words are right for a plain fact, and for advice, rules, opinions and feelings, unless one concrete case would make them clear. Never make a page only because you can. QuickView, Draw and the other parts above are for small things beside it.
 
 He reads first and sees then. So a page or a chart stands under the short answer, whatever a rule above says of cards: the short answer that you give to the tool, then the page, then a line with only <!--more--> and the rest. When you ordered a plate, he has read the short answer already, the one you gave to the tool plate.
 
-Call page as soon as your facts are checked, once for an answer, with:
+Call page as soon as you know how it works, once for an answer. He waits for it, so look up only what the picture needs, in one or two steps, and read the rest afterwards if the text still needs it. With:
 - answer: the short answer. He reads it at once.
-- facts: everything the page may say, and nothing it may not: the checked values with their units, the parts with what they do and where they sit, what is sure and what sources disagree on, and when it was read. The designer sees only this. What is missing here cannot be shown.
-- see: the one thing the eye has to find in three seconds.
-- ideas: two ways to show it that differ in what the picture is made of, not in their looks, one sentence each.
+- see: the one thing the eye has to find in three seconds. A subject has many sides; choose the one that answers his question, and leave the others to your text.
+- idea: what the picture is made of, in one sentence.
+- facts: only what this one picture shows, in at most 1,000 letters: the parts, where they sit and what they do, and the two or three values that matter, with their units. No sources, no dates, no other types, no side remarks. The designer sees only this.
 Pictures that plate or photo gave you: put their file names, their size and ground and the places of their parts into facts.
 Your last message then begins with a line with only [[page:name]], and the page takes that place. Do not speak of the page in the answer.`
 
