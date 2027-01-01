@@ -851,6 +851,8 @@ internal fun ChatBody(
         // Once for each question: who goes to the end of the answer then stays there.
         val stopped = remember(sessionKey) { arrayOfNulls<String>(1) }
         fun question() = latestDisplayRows.lastOrNull { (it as? ChatRow.Single)?.item is UserMessage }?.key
+        // Who writes in the line of a card has seen the answer: the keyboard must not take him back to its beginning, away from what he writes.
+        LaunchedEffect(cardLine) { if (cardLine != CardLine.Shut) stopped[0] = question() }
         LaunchedEffect(listState, sessionKey, following) {
             if (!following) return@LaunchedEffect
             snapshotFlow {

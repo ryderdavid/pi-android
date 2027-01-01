@@ -32,7 +32,8 @@
 - [x] 5.4 Out: build 169 on the Fold, then the Mac service (roll134)
 - [x] 5.5 A chart while it is written, the short answer with it; no scrollbars in the chat (D21, D22)
 - [x] 5.6 Filmed in the normal app: grows without a jump, nothing twice; no light row above the strip in 92 frames of scrolling (D23)
-- [ ] 5.7 Out with the next build
+- [x] 5.7 The comment line stays above the message box while he writes (D24)
+- [ ] 5.8 Out with the next build
 
 ## 6. Release
 - [x] 6.1 Both together on the A35; new questions in three services; the owner's yes

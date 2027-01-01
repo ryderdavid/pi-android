@@ -270,9 +270,14 @@ class ResearchLiveTest {
             fun press(tag: String) { rule.onAllNodesWithTag(tag, useUnmergedTree = true).onFirst().performClick(); repeat(5) { frames(100) } }
             press("thumb-down"); until("kept") { mark().liked == false }; press("thumb-up"); until("changed") { mark().liked == true }
             until("the line is open") { strip("why-text") }
-            rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("why-text")), useUnmergedTree = true).performTextInput("One look and I know"); repeat(12) { frames(100) }; shot("thumb-words")
+            rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("why-text")), useUnmergedTree = true).performTextInput("One look and I know")
             fun box(tag: String) = rule.onAllNodesWithTag(tag, useUnmergedTree = true).onFirst().fetchSemanticsNode().boundsInRoot
-            assertTrue("he sees what he writes, above the message box: ${box("why-text")} ${box("research-box")}", box("why-text").height > 0 && box("why-text").bottom <= box("research-box").top)
+            // The keyboard comes in its own time, and then the line goes above the message box: soon, and it stays there.
+            fun clear() = box("why-text").let { it.height > 0 && it.bottom <= box("research-box").top }
+            val typed = android.os.SystemClock.elapsedRealtime(); repeat(5) { frames(100) }
+            until("he sees what he writes, above the message box", 5) { clear() }; val took = android.os.SystemClock.elapsedRealtime() - typed
+            android.util.Log.i("ResearchLive", "the line is clear after $took ms"); shot("thumb-words")
+            repeat(12) { frames(100); assertTrue("it stays above the message box: ${box("why-text")} ${box("research-box")}", clear()) }
             press("why-go")
             until("his words are kept") { mark().words == "One look and I know" }; until("the line is gone") { !strip("why-text") }; shot("thumb-noted")
             val chat = research.state.value.meta.sessionId
