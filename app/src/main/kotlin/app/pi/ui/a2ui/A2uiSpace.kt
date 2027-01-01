@@ -234,13 +234,18 @@ internal fun SpaceNotYet(app: A2uiSpaceApp, modifier: Modifier, waiting: @Compos
     }
 }
 
-/** The running page in this place. */
 @Composable
-internal fun SpacePage(app: A2uiSpaceApp, inChat: Boolean, modifier: Modifier) {
+internal fun spaceColors(app: A2uiSpaceApp): CanvasColors {
     val palette = PiTheme.palette
     val surface = palette.cardBg
     val vars = if (app.page != null) A2uiPage.themeVars() else ""
-    val colors = remember(surface, palette.text, vars) { CanvasColors(cssHex(surface.toArgb()), cssHex(palette.text.toArgb()), surface.luminance() < 0.5f, vars) }
+    return remember(surface, palette.text, vars) { CanvasColors(cssHex(surface.toArgb()), cssHex(palette.text.toArgb()), surface.luminance() < 0.5f, vars) }
+}
+
+/** The running page in this place. */
+@Composable
+internal fun SpacePage(app: A2uiSpaceApp, inChat: Boolean, modifier: Modifier) {
+    val colors = spaceColors(app)
     val frames = remember(app) { arrayOfNulls<FrameLayout>(1) }
     // A list keeps rows that left the screen for later use, so the view's own release would come too late.
     DisposableEffect(app) { onDispose { frames[0]?.let(app::detach) } }
@@ -294,7 +299,7 @@ internal fun PageInChat(
     val unit = LocalContext.current.resources.displayMetrics.density
     var last by rememberSaveable(surfaceId) { mutableIntStateOf(0) }
     app.height?.let { SideEffect { last = it } }
-    val tall = (app.height ?: last.takeIf { it > 0 })?.toFloat()?.coerceIn(120f, most) ?: first
+    val tall = (app.height ?: last.takeIf { it > 0 })?.toFloat()?.coerceIn(if (app.writing) first else 120f, most) ?: first
     val here = app.host === place && rests && app.html != null && !app.broken
     // What is being drawn gets taller in steps. Its card glides there, and the chat with it.
     val risen by animateFloatAsState(tall, if (app.grows) PiMotion.tweenStandard() else snap(), label = "page-height")

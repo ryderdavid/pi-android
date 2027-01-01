@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -57,6 +58,8 @@ internal object A2uiPage {
     private var read: String? = null
 
     fun key(html: String): String = PREFIX + MessageDigest.getInstance("SHA-256").digest(html.trim().toByteArray()).take(12).joinToString("") { "%02x".format(it) }
+    /** What a page is before anything of it is written. It is loaded with the kit by then, so that the first stroke is seen at once. */
+    const val EMPTY = "<i id=\"pi-wait\"></i>"
     fun growingKey(call: String) = "$PREFIX~$call"
     fun isKey(space: String) = space.startsWith(PREFIX)
 
@@ -129,6 +132,16 @@ internal fun PageGrowing(store: A2uiSessionStore, call: String, html: String, en
         if (says == null) store.spaceApps.grown(app, html)
     }
     PageFrame(store, app, html, remember(html) { A2uiPage.pictures(html) }, connected, says, GROWING, modifier)
+}
+
+/** Gets the page of [call] ready while there is nothing to draw yet: starting it takes about a second. */
+@Composable
+internal fun PageWarm(store: A2uiSessionStore, call: String) {
+    val app = remember(store, call) { store.spaceApps.growing(call, A2uiPage.EMPTY) }
+    val colors = spaceColors(app)
+    val context = LocalContext.current
+    LaunchedEffect(app, colors) { app.warm(context, colors) }
+    DisposableEffect(app) { onDispose { app.unneeded() } }
 }
 
 @Composable

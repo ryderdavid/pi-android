@@ -43,6 +43,8 @@ test('a chart grows while it is written: nothing that stands vanishes, and the e
     await page.evaluate(() => { (window as any).one = document.querySelector('#c svg') })
     const full = chartPage(words as any, spec); assert.equal(await page.evaluate(h => (window as any).pi.grow(h, true), full), 'ok'); await page.waitForTimeout(700)
     assert.equal(await page.evaluate(() => (window as any).one === document.querySelector('#c svg')), true, 'it is the same drawing'); assert.deepEqual(errors, [])
+    // The page may be there before anything is written: the first values are seen at once in it.
+    const warm = await open('<i id="pi-wait"></i>'); assert.equal(await warm.page.evaluate(h => (window as any).pi.grow(h, false), half(text.length >> 1) ?? half(text.length - 1)!), 'ok'); assert.ok(await warm.page.evaluate(() => document.querySelectorAll('#c svg>*').length) > 2); assert.equal(await warm.page.evaluate(() => document.getElementById('pi-wait')), null); assert.deepEqual(warm.errors, [])
     const at = await open(full); await at.page.waitForTimeout(150); assert.deepEqual(await page.evaluate(shapes), await at.page.evaluate(shapes), name)
     // Looked at again and put right: changed in its place, without being loaded again.
     const other = structuredClone(spec) as any; if (other.rows[1].marks) other.rows[1].marks[2].text = ['almost certain']; else other.rows[0].name = 'Sky'

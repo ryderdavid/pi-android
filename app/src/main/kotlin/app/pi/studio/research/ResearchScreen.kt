@@ -325,7 +325,7 @@ private fun ResearchChat(session: PiSessionViewModel, contentPadding: PaddingVal
                     // Under the short answer there is only the picture that is on its way: what was read stands above it.
                     if (plate?.alone != true) ReadingLine(readingLine(researchReading(items), running, by), items, running, all)
                     // The short answer is part of the call that has the picture made. He reads it while it is written, and it is a message of its own afterwards.
-                    if (plate?.answer != null && live && next == null && !remember(items.first().key, plate.answer) { toldBefore(session.state.value.transcript, items.first().key, plate.answer) })
+                    if (plate?.answer != null && live && next == null && !told(session, items.first().key, plate.answer))
                         app.pi.ui.blocks.AssistantTextBlock(app.pi.protocol.AssistantText(plate.call + "/answer", items.last().ts, plate.answer, streaming = plate.answering))
                     if (plate != null) PlateSteps(plate, next, live)
                 }
@@ -415,6 +415,13 @@ private fun ReadingLine(says: String, items: List<app.pi.protocol.TranscriptItem
         }
     }
 }
+/** Changes in the very frame in which the message with the answer comes: he never has it twice. */
+@Composable
+private fun told(session: PiSessionViewModel, first: String, answer: String): Boolean {
+    val all = session.state.collectAsStateWithLifecycle()
+    return remember(first, answer) { androidx.compose.runtime.derivedStateOf { toldBefore(all.value.transcript, first, answer) } }.value
+}
+
 /** The place of the picture while it is painted (openspec research-pages D6), until the page that shows it is being written. */
 @Composable
 private fun PlateSteps(plate: ResearchPlate, next: app.pi.protocol.TranscriptItem?, live: Boolean) {
@@ -427,6 +434,7 @@ private fun PlateSteps(plate: ResearchPlate, next: app.pi.protocol.TranscriptIte
         }, Modifier.padding(top = PiSpacing.blockGap))
         return
     }
+    if (plate.step == "drawing" && plate.waits && live && store != null) app.pi.ui.a2ui.PageWarm(remember(store) { store() }, plate.call)
     when (plate.step) {
         // The answer may still show it another way, and then nothing has to be said.
         "none" -> if (plate.refused && answer != null && !answer.streaming && "```" !in answer.text) Row(Modifier.padding(top = PiSpacing.blockGap).testTag("plate-none"), horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {

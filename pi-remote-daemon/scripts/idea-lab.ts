@@ -143,7 +143,7 @@ const CHART_CALLS = JSON.parse(await readFile(new URL('../test/fixtures/research
 /** [writes]: the milliseconds between two pieces of 24 letters, for a call that he watches being written. */
 const SCRIPTS: Record<string, { calls: { name: string, arguments: string }[], answer: string, waits?: number[], writes?: number }> = {
   // openspec graphics-library D21.
-  'rain tonight': { waits: [600, 900, 2500], writes: 70, calls: CHART_CALLS.map((c: object) => call('chart', c)), answer: '[[page:phoenix-saturday]]\n\n**Wind Advisory, 9 PM tonight to 2 AM Saturday:** gusts up to 50 mph, with blowing dust that can briefly cut visibility to well under a mile.\n<!--more-->\nThe Weather Service puts the chance of a brief tornado in the region below 5%.' },
+  'rain tonight': { waits: [600, 900, 2500], writes: 110, calls: CHART_CALLS.map((c: object) => call('chart', c)), answer: '[[page:phoenix-saturday]]\n\n**Wind Advisory, 9 PM tonight to 2 AM Saturday:** gusts up to 50 mph, with blowing dust that can briefly cut visibility to well under a mile.\n<!--more-->\nThe Weather Service puts the chance of a brief tornado in the region below 5%.' },
   // A model that takes its time before every step (openspec working-in-activity-card).
   patient: { waits: [13000, 4000, 4000], calls: [call('bash', { command: 'sleep 4; echo one' }), call('bash', { command: 'sleep 4; echo two' })], answer: 'Both commands ran.' },
   plain: { waits: [2500], calls: [], answer: 'A plain reply without tools.' },

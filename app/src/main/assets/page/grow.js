@@ -18,8 +18,8 @@ try{for(const m of code.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)){const 
 let was=null;window.pi.arrive=arrive;
 /* A chart that Research composes (D21) is drawn by its script from the values that are written so far. */
 const CHART=/^<script>pi\.chart\(document\.getElementById\('c'\),([\s\S]*)\)<\/script>\s*$/,values=code=>{const m=CHART.exec(code);if(!m)return null;try{return JSON.parse(m[1])}catch{return null}};
-window.pi.grow=(text,ended)=>{const b=document.body,[still,code]=split(text),spec=values(code),place=spec&&document.getElementById('c');
-if(place){sync(b,tree(still));if(was?.code!==code)window.pi.chart(place,spec);was={still,code,ended};if(ended)setTimeout(()=>window.pi.guard?.(),320);return'ok'}
+window.pi.grow=(text,ended)=>{const b=document.body;document.getElementById('pi-wait')?.remove();const [still,code]=split(text),spec=values(code);
+if(spec&&(document.getElementById('c')||!b.querySelector('script'))){sync(b,tree(still));if(was?.code!==code)window.pi.chart(document.getElementById('c'),spec);was={still,code,ended};if(ended)setTimeout(()=>window.pi.guard?.(),320);return'ok'}
 if(!was&&b.querySelector('script'))return'again';
 if(was?.ended){if(was.still===still&&was.code===code)return'ok';const o=tree(was.still),n=tree(still);if(was.code!==code||!like(o,n))return'again';patch(b,o,n);was={still,code,ended};return'ok'}
 sync(b,tree(still));if(ended&&code)run(code);was={still,code,ended};return'ok'}})();

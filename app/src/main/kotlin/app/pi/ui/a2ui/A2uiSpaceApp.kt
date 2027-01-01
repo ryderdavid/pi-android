@@ -159,12 +159,22 @@ internal class A2uiSpaceApp(
     private var given: Pair<String, Boolean>? = null
     /** He watches it being written, or has just done so. */
     val grows: Boolean get() = given != null
+    /** More of it is still to come, so its card gets no lower than it was when it was empty. */
+    val writing: Boolean get() = given?.second == false
+
+    /** Starts the page before it has a place to stand in. */
+    fun warm(context: android.content.Context, colors: CanvasColors) {
+        if (web != null || html != A2uiPage.EMPTY) return
+        attach(FrameLayout(context), colors, inChat = true)
+    }
+    /** What was made ready goes away again, unless something was drawn in it meanwhile. */
+    fun unneeded() { web?.postDelayed({ if (html == A2uiPage.EMPTY && host == null) drop() }, UNNEEDED_MS) }
 
     /** What is written of the page by now, or with [ended] all of it. What runs takes it over without being loaded again. */
     fun grow(text: String, ended: Boolean) {
         if (given == text to ended) return
         // Another designer began anew.
-        val anew = !ended && html?.take(SAME)?.let { !text.startsWith(it.take(text.length)) } == true
+        val anew = !ended && html != A2uiPage.EMPTY && html?.take(SAME)?.let { !text.startsWith(it.take(text.length)) } == true
         page = text; html = text; given = text to ended
         if (anew) version++ else if (ready) hand()
     }
@@ -371,7 +381,7 @@ internal class A2uiSpaceApp(
             view.onMoved = { onMoved(it) }
             // Numbers for the layout only (D10). What a page says about itself is bounded where it is used.
             view.addJavascriptInterface(object {
-                @JavascriptInterface fun height(css: Int) { main.post { if (web === view) { if (height != Int.MAX_VALUE) height = if (css < MIN_CONTENT) Int.MAX_VALUE else css; appeared() } } }
+                @JavascriptInterface fun height(css: Int) { main.post { if (web === view && html == A2uiPage.EMPTY) appeared() else if (web === view) { if (height != Int.MAX_VALUE) height = if (css < MIN_CONTENT) Int.MAX_VALUE else css; appeared() } } }
                 @JavascriptInterface fun field(top: Float, bottom: Float) { main.post { if (web === view) field = if (bottom > top && top.isFinite() && bottom.isFinite()) top..bottom else null } }
                 @JavascriptInterface fun ground(css: String) { val c = A2uiSpace.colour(css); main.post { if (web === view) ground = c } }
                 @JavascriptInterface fun hold(all: Boolean) { main.post { view.hold(all) } }
@@ -385,6 +395,7 @@ internal class A2uiSpaceApp(
         /** Between the card in which it was drawn and the one of the answer. */
         const val HAND_MS = 400L
         const val STILL_MS = 100L
+        const val UNNEEDED_MS = 4000L
         const val STILL_PX = 12_000_000L
         /** So much of its beginning tells a page from another one. */
         const val SAME = 120
