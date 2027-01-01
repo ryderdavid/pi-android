@@ -227,13 +227,15 @@ class ResearchLiveTest {
             until("the chart begins", 40) { page() != null }
             val view = page()!!.web!!; val sizes = ArrayList<Int>(); val said = LinkedHashSet<String>(); var early = 0
             assertFalse("no bars beside or below it", view.isVerticalScrollBarEnabled || view.isHorizontalScrollBarEnabled)
+            // The page counts its own steps: this test looks far too seldom to see them.
+            js("(()=>{window.grew=0;new MutationObserver(()=>window.grew++).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['d']});return 1})()")
             until("it is finished", 120) {
                 listOf("Drawing it", "Checking it", "One more correction", "Made for this answer").filterTo(said) { strip(it) }
                 js("document.querySelectorAll('#c path').length+document.querySelectorAll('#c text').length+(document.querySelector('#c path[fill=none]')?.getAttribute('d').length||0)").toIntOrNull()?.takeIf { it > 0 }?.let { n -> if (sizes.lastOrNull() != n) { sizes += n; if (sizes.size == 6) shot("chart-1"); if (sizes.size == 20) shot("chart-2") } }
-                if (texts().isEmpty()) early = sizes.size
+                if (texts().isEmpty()) early = maxOf(early, js("window.grew||0").toIntOrNull() ?: 0)
                 texts().lastOrNull()?.trimStart()?.startsWith("```page") == true && !research.state.value.streaming
             }
-            assertTrue("it grew before the call was complete: $early of ${sizes.size}, $sizes", early >= 10); assertTrue("he is told: $said", "Drawing it" in said && "One more correction" in said)
+            assertTrue("it grew before the call was complete: $early steps, $sizes", early >= 10); assertTrue("he is told: $said", "Drawing it" in said && "One more correction" in said)
             repeat(10) { frames(100) }; until("the page runs in the answer", 20) { page() != null }
             assertTrue("the same page from the first value to the answer", page()!!.web === view); assertEquals("the second look is in it", "true", js("document.querySelector('#c').textContent.includes('9 AM')"))
             assertEquals("the short answer stands once", 1, texts().count { it.startsWith("The heavy rain falls") }); assertEquals(1, rule.onAllNodes(androidx.compose.ui.test.hasText("The heavy rain falls", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)

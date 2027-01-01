@@ -68,3 +68,23 @@ test('the words of a point never lie on its curve, also at a peak right under th
         for (const e of document.querySelectorAll<SVGTextElement>('#c text')) { if (!e.getAttribute('style')!.includes('paint-order')) continue; const b = e.getBBox(); if (lines.some(l => l.some(p => p.x > b.x && p.x < b.x + b.width && p.y > b.y + 3 && p.y < b.y + b.height - 3))) out.push(e.textContent!) } return out })
       assert.deepEqual(on, [], `${name} at ${width}`) } }
 })
+
+test('a curve gets its color once, also when its values are written a second time as a line', { skip: !chrome && 'needs Chrome' }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true }); t.after(() => browser.close())
+  const [css, chartCss, js, chartJs, grow] = await Promise.all(['kit.css', 'chart.css', 'kit.js', 'chart.js', 'grow.js'].map(f => readFile(new URL(f, KIT), 'utf8')))
+  const way = [[20, 7], [22, 34], [24, 84], [25, 99], [28, 79], [30, 30], [33, 31], [38, 11], [44, 2]], row = (marks: any[]) => ({ x: curve.x, rows: [{ height: 170, y: { from: 0, to: 110, ticks: [0, [50, '50%']] }, marks }] })
+  const specs = [...JSON.parse(await readFile(new URL('./fixtures/research-page/chart-calls.json', import.meta.url), 'utf8')).map((c: any) => typeof c.spec === 'string' ? JSON.parse(c.spec) : c.spec),
+    row([{ area: way }, { line: way, tone: 'accent' }, { point: [25, 99], text: ['99%'] }]), row([{ tone: 'accent', area: way }, { tone: 'accent', line: way }, { point: [25, 99], text: ['99%'] }]), row([{ line: way, tone: 'b' }, { point: [25, 99], text: ['99%'] }])]
+  for (const [i, spec] of specs.entries()) {
+    const page = await browser.newPage({ viewport: { width: 391, height: 760 } }), text = JSON.stringify(spec), seen = new Map<string, string[]>()
+    await page.setContent(`<!doctype html><html class="light"><head><style>${css}${chartCss}</style><script>${js}</script><script>${chartJs}</script><script>${grow}</script></head><body><i id="pi-wait"></i></body></html>`)
+    for (let n = 30; n <= text.length; n += 2) {
+      const s = unfinished(text.slice(0, n)); if (!s?.x || !s.rows?.length) continue
+      // What he sees of a curve is the line that lies on top where it begins.
+      const top: [string, string][] = await page.evaluate(h => { (window as any).pi.grow(h, false); const begins: string[] = []
+        return [...document.querySelectorAll('#c path[fill=none]')].filter(e => !e.getAttribute('style')!.includes('--line')).map(e => { const from = e.getAttribute('d')!.slice(1).split(/[CL]/)[0]; if (!begins.includes(from)) begins.push(from); return [String(begins.indexOf(from)), /var\((--[\w-]+)\)/.exec(e.getAttribute('style')!)![1]] }) }, chartPage(words as any, { ...s, unfinished: true }))
+      for (const [at, tone] of new Map(top)) { const was = seen.get(at) ?? []; if (was.at(-1) !== tone) seen.set(at, [...was, tone]) }
+    }
+    assert.ok(seen.size > 0); for (const [at, tones] of seen) assert.ok(tones.length === 1 || tones.length === 2 && tones[0] === '--mid', `chart ${i}, curve at ${at}: ${tones.join(' then ')}`)
+  }
+})
