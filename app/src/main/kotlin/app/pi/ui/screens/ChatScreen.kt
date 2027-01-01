@@ -38,6 +38,7 @@ import app.pi.ui.extension.widgetCaption
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import app.pi.settings.readBoolean
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -334,8 +335,10 @@ internal fun ChatBody(
     var composerFolded by remember { mutableStateOf(false) }
     // He writes in the line of a card: the message box is one line high meanwhile, or the keyboard and it would cover the card.
     var cardLine by remember { mutableStateOf(CardLine.Shut) }
-    val onCardLine = remember { { line: CardLine -> cardLine = line } }
-    val writesInCard = cardLine == CardLine.Writing
+    var foldedBefore by remember { mutableStateOf(false) }
+    /** The keyboard is up for a card, and not for the message box. */
+    var cardHasKeys by remember { mutableStateOf(false) }
+    val onCardLine = remember { { line: CardLine -> if (cardLine == CardLine.Shut) foldedBefore = composerFolded; cardLine = line } }
     LaunchedEffect(state.focusDraft) {
         if (state.focusDraft) {
             composerFolded = false
@@ -1490,11 +1493,15 @@ internal fun ChatBody(
         foldController.expand()
         composerFolded = false
     }
-    LaunchedEffect(writesInCard) {
-        if (writesInCard && chrome == null) composerFolded = true
+    val keysUp by rememberUpdatedState(imeVisible)
+    LaunchedEffect(cardLine == CardLine.Writing) {
+        if (chrome != null) return@LaunchedEffect
+        if (cardLine == CardLine.Writing) { cardHasKeys = true; composerFolded = true }
+        // Once the keyboard is gone, the message box is again as it was.
+        else if (cardHasKeys) { snapshotFlow { keysUp }.first { !it }; cardHasKeys = false; composerFolded = foldedBefore }
     }
-    LaunchedEffect(imeVisible, emptyTranscript, paletteOpen, writesInCard) {
-        if (!writesInCard && (imeVisible || emptyTranscript || paletteOpen)) {
+    LaunchedEffect(imeVisible, emptyTranscript, paletteOpen, cardHasKeys) {
+        if (!cardHasKeys && (imeVisible || emptyTranscript || paletteOpen)) {
             foldController.expand()
             composerFolded = false
         }
@@ -2602,6 +2609,7 @@ internal fun ChatBody(
                     val stableOnExpandComposer = remember(foldController) {
                         {
                             foldController.expand()
+                            cardHasKeys = false
                             composerFolded = false
                         }
                     }

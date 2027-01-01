@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -59,7 +61,7 @@ class CardThumbsLiveTest {
             scenario.onActivity { a -> a.window.decorView.let { v -> v.clearFocus(); (a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(v.windowToken, 0) } }
             settle(3000); until("the Mac keeps verdicts here too") { (0..2).all { mark(it).known } || run { show("How the page reaches you"); show("Seconds to the finished page"); false } }
             assertTrue("the card that asks has none", !mark(3).known)
-            show("How the page reaches you"); shot("cards-chat")
+            show("How the page reaches you"); rule.onAllNodes(hasScrollToIndexAction()).onLast().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * .5f, height * .6f), androidx.compose.ui.geometry.Offset(width * .5f, height * .45f), 250) }; settle(); shot("cards-chat")
             show("Seconds to the finished page"); assertTrue(count("thumb-up") in 1..3)
             nodes("thumb-up").onLast().performClick(); settle(); until("kept") { mark(2).liked == true }; until("the line is open") { count("why-text") == 1 }; shot("cards-liked")
             rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("why-text")), useUnmergedTree = true).also { it.performClick() }.performTextInput("One look and I know"); settle(1200); Thread.sleep(900); settle(1200); shot("cards-words")
@@ -68,7 +70,8 @@ class CardThumbsLiveTest {
             assertTrue("he sees what he writes, above the message box: ${box("why-text")} ${box("composer-folded-bar")}", box("why-text").height > 0 && box("why-text").bottom <= box("composer-folded-bar").top)
             nodes("why-go").onFirst().performClick(); until("his words are kept") { mark(2).words == "One look and I know" }; settle(); assertEquals(0, count("why-text"))
             assertTrue("it is said above the message box", vm.state.value.notices.any { it.message.contains("noted", true) || it.message.contains("已记下") })
-            nodes("thumb-up").onLast().performClick(); until("the same thumb takes it back") { mark(2).liked == null }; nodes("thumb-down").onLast().performClick(); until("the other one") { mark(2).liked == false }
+            settle(1500); Thread.sleep(900); settle(1500); assertEquals("the message box is small again, as before", 1, count("composer-folded-bar")); shot("cards-after")
+            show("Seconds to the finished page"); nodes("thumb-up").onLast().performClick(); until("the same thumb takes it back") { mark(2).liked == null }; settle(900); nodes("thumb-down").onLast().performClick(); until("the other one") { mark(2).liked == false }
             // A new chat, and back: the Mac still knows.
             val chat = vm.state.value.meta.sessionId; rule.runOnUiThread { mark(2).liked = null; mark(2).known = false }
             settle(7000); scenario.recreate(); scenario.onActivity { vm = ViewModelProvider(it)[PiSessionViewModel::class.java] }
