@@ -15,7 +15,7 @@ spec is JSON: {"x":..., "span":..., "rows":[...], "key":[...]}. All rows share t
 - x, one of: {"hours":true,"from":18,"count":13} columns of an hour, 24 is midnight, 30 is 6 am. {"names":["Mon","Tue"],"from":0,"count":2} columns with names of at most 5 letters. {"from":0,"to":50,"ticks":[[0,"0"],[25,"25 h"],[50,"50 h"]]} a scale of numbers, with the unit in the names; add "name" for what it is when nothing else says so. At most 15 columns.
 - span: {"from":19,"to":24,"text":"best"} a bracket over the stretch that is the answer. Only with columns.
 - Rows with columns: {"name":"Cloud","unit":"%","cells":[0,5,40],"limits":[10,30,60]} one value for each column. limits are the last good, fair and poor value, rising when less is better, falling when more is better; what lies beyond is bad. They come from your sources or from the rule of thumb of the field. Without limits the row is plain information, such as a temperature. "unsure":[0,0,1] hatches where sources disagree. {"name":"Light","strip":[{"to":19,"tone":"day","text":"dusk"},{"to":30,"tone":"dark","text":["no moon","dark"]}]} stretches instead of values; several texts are tried from long to short. {"group":"Sky","first":true} is a small heading over the rows that follow.
-- Rows with a scale: {"name":"Buy","above":1,"note":"$52,421 paid","bar":[{"to":36421,"tone":"soft","text":"$36,421 gone"},{"from":36421,"to":52421,"tone":"accent","text":"$16,000 car"}]} parts behind each other. {"name":"Home charger","above":1,"note":"4 to 10 hours","range":[4,10]} from the least to the most; give range rows a note with the numbers. {"height":210,"y":{"from":0,"to":60,"ticks":[0,[30,"30 min"],[60,"60 min"]]},"marks":[...]} a curve. Its marks: {"area":[[x,y],...],"curve":1}, {"line":[[x,y],...],"tone":"b"}, {"band":[x1,x2],"tone":"accent"}, {"limit":y,"tone":"poor"}, {"point":[x,y],"text":["+19 min","mid-January"],"drop":1}, {"at":[x,y],"text":"name of a line","tone":"b"}. At most four points with text. With two or more lines give each its name with "at"; a single one is named by the title.
+- Rows with a scale: {"name":"Buy","above":1,"note":"$52,421 paid","bar":[{"to":36421,"tone":"soft","text":"$36,421 gone"},{"from":36421,"to":52421,"tone":"accent","text":"$16,000 car"}]} parts behind each other. above puts the name over the bar, for up to four bars with long names; without it the name stands beside and the note behind the bar, which keeps many bars small. When the same pair repeats in groups, name the case in the group and the thing in the row. {"name":"Home charger","above":1,"note":"4 to 10 hours","range":[4,10]} from the least to the most; give range rows a note with the numbers. {"height":210,"y":{"from":0,"to":60,"ticks":[0,[30,"30 min"],[60,"60 min"]]},"marks":[...]} a curve. Its marks: {"area":[[x,y],...],"curve":1}, {"line":[[x,y],...],"tone":"b"}, {"band":[x1,x2],"tone":"accent"}, {"limit":y,"tone":"poor"}, {"point":[x,y],"text":["+19 min","mid-January"],"drop":1}, {"at":[x,y],"text":"name of a line","tone":"b"}. At most four points with text. With two or more lines give each its name with "at"; a single one is named by the title.
 - tone: good fair poor bad for a judgement, accent for the answer, soft and quiet for the rest, a b c for lines that are compared, day dark moon for the sky.
 - key: [["good","good"],["fair","fair"],["poor","poor"],["bad","bad"],["hatch","sources disagree"]], only the tones that stand in the chart, and only when it has colours that judge.
 The title says the answer, not the subject. Every number is one you checked. English is written as in the United States.`
@@ -32,6 +32,7 @@ export function specFault(spec:any):string|null{
   for(const r of spec.rows){
     const name=r?.name??r?.group??'without a name'
     if(!r||!MARKS.some(m=>r[m]!==undefined))return `The row ${name} has none of ${MARKS.join(', ')}`
+    if(typeof r.unit==='string'&&r.unit.length>5)return `The row ${name}: unit has at most 5 letters, such as % mph °F k. Say the rest in under`
     if((r.cells||r.strip)&&!n)return `The row ${name} needs columns: give x a count`
     if(r.cells&&r.cells.length!==n)return `The row ${name} has ${r.cells.length} cells for ${n} columns`
     if(r.cells?.some((v:unknown)=>v!==null&&!Number.isFinite(v)))return `The row ${name}: a cell is a number or null. Words belong in a strip`
@@ -39,6 +40,7 @@ export function specFault(spec:any):string|null{
     if(r.range&&!(Array.isArray(r.range)&&r.range.length===2&&r.range[0]<=r.range[1]))return `The row ${name}: range is [least, most]`
     if(r.marks&&!(Number.isFinite(r.y?.from)&&Number.isFinite(r.y?.to)))return `The row ${name}: marks need y with from and to`
   }
+  if(spec.rows.filter((r:any)=>r.above).length>4)return 'More than four bars with their names above make a chart too tall: leave out above, so that names stand beside and each note behind its bar'
   return null
 }
 const text=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;')
@@ -52,9 +54,9 @@ export function registerChart(pi:any,pages:Pages,library:Library){
     parameters:Type.Object({
       name:Type.String({maxLength:40}),
       answer:Type.String({minLength:20,maxLength:900,description:'The answer to his question in one to three sentences, in his language, with the numbers of your sources as [1]. He reads it at once, above the chart, so do not say it again in your last message'}),
-      title:Type.String({maxLength:70,description:'The answer in a few words'}), under:Type.String({maxLength:90,description:'What, where and when, or what is measured'}),
+      title:Type.String({maxLength:110,description:'The answer in a few words, at most 60 letters'}), under:Type.String({maxLength:160,description:'What, where and when, or what is measured, at most 80 letters'}),
       spec:Type.String({maxLength:12000,description:'The JSON'}),
-      from:Type.String({maxLength:320,description:'What he has to know to read it right: a rule of thumb you used, what is uncertain, the sources and when they were read'}),
+      from:Type.String({maxLength:700,description:'In at most 300 letters, what he has to know to read it right: a rule of thumb you used, what is uncertain, the sources and when they were read'}),
     }),
     async execute(_id:string,a:any){
       let spec:any; try { spec=JSON.parse(a.spec) } catch(e:any) { throw Error('spec is not valid JSON: '+e.message) }

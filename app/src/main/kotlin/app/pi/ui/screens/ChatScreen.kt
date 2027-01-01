@@ -1664,6 +1664,7 @@ internal fun ChatBody(
             val window = androidx.compose.ui.platform.LocalConfiguration.current
             val narrowed = remember(window, chrome != null) { if (chrome == null || window.screenWidthDp <= CHAT_WIDEST.value) window else android.content.res.Configuration(window).apply { screenWidthDp = CHAT_WIDEST.value.toInt() } }
             CompositionLocalProvider(
+                LocalChatUnder provides { dockHeightPx },
                 androidx.compose.ui.platform.LocalConfiguration provides narrowed,
                 app.pi.ui.extension.LocalToolRenderer provides sharedToolRenderer,
                 app.pi.ui.extension.LocalOverriddenNativeTools provides state.overriddenNativeTools,

@@ -192,7 +192,10 @@ class ResearchLiveTest {
             fun press(tag: String) { rule.onAllNodesWithTag(tag, useUnmergedTree = true).onFirst().performClick(); repeat(5) { frames(100) } }
             press("thumb-down"); until("kept") { mark().liked == false }; press("thumb-up"); until("changed") { mark().liked == true }
             until("the line is open") { strip("why-text") }
-            rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("why-text")), useUnmergedTree = true).performTextInput("One look and I know"); repeat(3) { frames(100) }; shot("thumb-words"); press("why-go")
+            rule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("why-text")), useUnmergedTree = true).performTextInput("One look and I know"); repeat(12) { frames(100) }; shot("thumb-words")
+            fun box(tag: String) = rule.onAllNodesWithTag(tag, useUnmergedTree = true).onFirst().fetchSemanticsNode().boundsInRoot
+            assertTrue("he sees what he writes, above the message box: ${box("why-text")} ${box("research-box")}", box("why-text").height > 0 && box("why-text").bottom <= box("research-box").top)
+            press("why-go")
             until("his words are kept") { mark().words == "One look and I know" }; until("the line is gone") { !strip("why-text") }; shot("thumb-noted")
             val chat = research.state.value.meta.sessionId
             tap("tab:research"); until("the list") { !there("chat-title") }; ask("Sync or backup?"); assertNotEquals(chat, research.state.value.meta.sessionId)

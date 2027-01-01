@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -21,11 +23,16 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -36,17 +43,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import app.pi.i18n.tr
 import app.pi.ui.PiTopBarIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiTextField
 import app.pi.ui.components.PiType
+import app.pi.ui.screens.LocalChatUnder
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiShapes
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /** What the strip says for a moment, in the place of its line. */
@@ -87,9 +97,19 @@ internal fun GraphicStrip(says: String, verdicts: GraphicVerdicts? = null, key: 
 
     LaunchedEffect(open, writing, words.isBlank(), taps) { if (open && !writing && words.isBlank()) { delay(if (wrote) LEFT_MS else IGNORED_MS); open = false } }
     LaunchedEffect(note) { if (note != null) { delay(if (note == StripNote.NotSaved) NOT_SAVED_MS else NOTED_MS); note = null } }
-    LaunchedEffect(open) { if (open) { delay(OPENING_MS); bring.bringIntoView() } }
+    // The line stands above the message box, which lies over the list, also when the keyboard lifts it.
+    val under by rememberUpdatedState(LocalChatUnder.current)
+    val keyboard = WindowInsets.ime
+    val density = LocalDensity.current
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    LaunchedEffect(open) {
+        if (open) snapshotFlow { under() to keyboard.getBottom(density) }.collectLatest {
+            delay(OPENING_MS)
+            bring.bringIntoView(Rect(0f, 0f, size.width.toFloat(), size.height + under() + with(density) { PiSpacing.cardPadding.toPx() }))
+        }
+    }
 
-    Column(Modifier.fillMaxWidth().background(lerp(palette.cardBg, palette.text, SHADE)).bringIntoViewRequester(bring).testTag("graphic-strip")) {
+    Column(Modifier.fillMaxWidth().background(lerp(palette.cardBg, palette.text, SHADE)).onSizeChanged { size = it }.bringIntoViewRequester(bring).testTag("graphic-strip")) {
         Row(Modifier.fillMaxWidth().heightIn(min = PiSpacing.tapTarget).padding(start = PiSpacing.cardPadding), verticalAlignment = Alignment.CenterVertically) {
             val line = when (note) {
                 StripNote.Noted -> tr("谢谢，已记下", "Thanks, noted")
