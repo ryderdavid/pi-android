@@ -92,14 +92,33 @@ test('the designer gets facts and both sides of the library, and the reader choo
     if (c.systemPrompt.startsWith('You are the art director')) return '{"versions":{"A":{"faults":[],"verdict":"good"},"B":{"eye":"the tooth","faults":[{"what":"Too small.","fix":"Larger."}],"verdict":"again"}},"best":"B","why":"x"}'
     if (text.includes('Put these right')) return '{"edits":[{"old":"<h3>B small</h3>","new":"<h3>B large</h3>"}]}'
     return '```page\n' + (text.includes('a cutaway') ? '<h3>A</h3>' : '<h3>B small</h3>') + '\n```' }
-  const ctx = { sessionManager: { getBranch: () => [{ message: { role: 'user', content: 'How does a zipper hold?' } }] }, modelRegistry: { find: (provider: string) => ({ provider }), streamSimple: (m: any, c: any) => ({ result: async () => ({ content: [{ type: 'text', text: reply(c, m.provider) }] }) }) } }
+  const ctx = { sessionManager: { getBranch: () => [{ message: { role: 'user', content: 'How does a zipper hold?' } }] }, modelRegistry: { find: (provider: string, id: string) => ({ provider, id }), streamSimple: (m: any, c: any) => ({ result: async () => ({ content: [{ type: 'text', text: reply(c, m.id) }] }) }) } }
   registerDesigner({ registerTool: (x: any) => { tools[x.name] = x } }, pages, library, none)
   const began = Date.now(), out = await tools.page.execute('1', { name: 'zipper', answer: 'Each head is wider than the gap it came through.', facts: 'Head 3 mm, gap 2 mm. Two rows of teeth, half a tooth apart.', see: 'the wide head', ideas: ['a cutaway', 'a close-up'] }, undefined, undefined, ctx)
   assert.ok(Date.now() - began < 20_000, 'it does not wait for what it does not need')
-  assert.deepEqual(asked.slice(0, 2).map(x => x.by).sort(), ['anthropic', 'openai-codex'], 'each design by another model'); assert.equal(out.details.drawn, 'AB')
+  assert.deepEqual(asked.slice(0, 2).map(x => x.by).sort(), ['claude-sonnet-5-6', 'gpt-6.3-astra'], 'each design by another model'); assert.deepEqual(asked.slice(2).map(x => x.by), ['claude-opus-5-6', 'claude-sonnet-5-6'], 'the strong one judges, a faster one corrects'); assert.equal(out.details.drawn, 'AB')
   assert.equal(out.details.version, 'B2'); assert.match(pages.place({ role: 'assistant', content: [{ type: 'text', text: '[[page:zipper]]' }] })!.content[0].text, /B large/)
   const first = asked[0]; assert.match(first.text, /HE LIKED\. Question: A lock\? His words: It works/); assert.match(first.text, /HE DID NOT LIKE\. Question: A night\? His words: Glitz/); assert.equal(first.images, 2); assert.match(first.text, /Head 3 mm/)
   assert.ok(asked.every(a => !a.text.includes('undefined'))); assert.equal(asked.length, 4)
+})
+
+test('the first design is corrected while the second is still drawn, and then the two are compared', { skip: !chrome && 'needs Chrome' }, async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'pi-designer-')); t.after(async () => { await shut(); await rm(dir, { recursive: true, force: true }) })
+  const wait = (ms: number) => new Promise(r => setTimeout(r, ms)), make = async (first: string, late: number, winner: string) => {
+    const tools: any = {}, pages = new Pages(), read: string[] = []
+    const reply = async (c: any, by: string) => { const text = c.messages[0].content.filter((x: any) => x.type === 'text').map((x: any) => x.text).join('\n')
+      if (c.systemPrompt.startsWith('You are the art director')) { read.push([...text.matchAll(/Version (\w+)\./g)].map(m => m[1]).join()); return read.length === 1 ? '{"versions":{"B":{"faults":[{"what":"Too small.","fix":"Larger."}],"verdict":"again"},"A":{"faults":[],"verdict":"good"}},"best":"B"}' : `{"versions":{"B2":{"faults":[],"verdict":"good"},"A":{"faults":[],"verdict":"good"}},"best":"${winner}"}` }
+      if (text.includes('Put these right')) { await wait(5000); return '{"edits":[{"old":"B small","new":"B large"}]}' }
+      if (by === 'gpt-6.3-astra') { await wait(late); return '```page\n<h3>A late</h3>\n```' }
+      return '```page\n' + first + '\n```' }
+    registerDesigner({ registerTool: (x: any) => { tools[x.name] = x } }, pages, new Library(dir), none)
+    const ctx = { sessionManager: { getBranch: () => [] }, modelRegistry: { find: (provider: string, id: string) => ({ provider, id }), streamSimple: (m: any, c: any) => ({ result: async () => ({ content: [{ type: 'text', text: await reply(c, m.id) }] }) }) } }
+    const out = await tools.page.execute('1', { name: 'zipper', answer: 'Each head is wider than the gap it came through.', facts: 'Head 3 mm, gap 2 mm. Two rows of teeth, half a tooth apart.', see: 'the wide head', ideas: ['a cutaway', 'a close-up'] }, undefined, undefined, ctx)
+    return { read, out, html: pages.place({ role: 'assistant', content: [{ type: 'text', text: '[[page:zipper]]' }] })!.content[0].text as string } }
+  const [corrected, second, lame] = await Promise.all([make('<h3>B small</h3>', 7000, 'B2'), make('<h3>B small</h3>', 7000, 'A'), make('<h3>B</h3><script>null.x</script>', 4500, 'A')])
+  assert.deepEqual(corrected.read, ['B', 'B2,A']); assert.equal(corrected.out.details.version, 'B2'); assert.match(corrected.html, /B large/); assert.equal(corrected.out.details.drawn, 'BA')
+  assert.equal(second.out.details.version, 'A'); assert.match(second.html, /A late/)
+  assert.deepEqual(lame.read, ['A'], 'what does not work is not even read when another one comes'); assert.match(lame.html, /A late/)
 })
 
 test('without Chrome a chart is still made, and says that it was not seen', async t => {
