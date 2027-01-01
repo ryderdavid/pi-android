@@ -15,6 +15,10 @@ Board: `graphics-thumbs` revision 5, direction `a`, screens rest, liked, dislike
 - **D10. Where the numbers go, Research does not decide for words by itself.** The router's advice "words are enough" is no longer given, since it has read nothing. A ready table is no way out for values.
 - **D11. Time:** the short answer stands at once; the goal for the finished page is under two minutes. Each part is timed in the tool's details.
 
+- **D12. Charts are composed, not drawn** (the owner, 2026-12-31, on a forecast drawn as a night sky: "a lot of glitz for something that others have solved ... should emulate those rather than try to make a game of it ... clean and not have any weird choices caused by not having the primitives at hand ... I wonder if a grammar of graphics would continue to help"). A page for values is a spec: one shared axis, rows, and marks in them (cells judged by limits, strips, bars and ranges, curves with points, bands and limits). Axes, room, places of words, colours and narrow phones belong to the parts (`page/chart.js`), so a chart has no script of its own.
+- **D13. The chart that the field already uses.** Research names the chart that the best app or book of the field shows and composes that one. No scene, no game; rich by its rows. Interaction only where it explains something, as in the headphones page.
+- **D14. Two ways, one library.** Charts: the tool `chart`, one call, one look. Things, places and processes: the designer (D8). Both end as a page, so thumbs, full screen and notes are the same.
+
 ## Component inventory
 `PiCard` (without border here), `PiTopBarIcon` (thumbs and full screen), `PiTextField` in the strip, `PageFoot` (becomes the shared `GraphicStrip`), `A2uiSessionStore.call`, `PiMotion.expandFold/collapseFold`.
 

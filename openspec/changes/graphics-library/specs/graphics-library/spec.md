@@ -44,3 +44,18 @@ The designer of a page SHALL see pages he liked and pages he did not like, with 
 #### Scenario: Only what was checked
 - **WHEN** the facts do not hold a number
 - **THEN** the page does not show it
+
+### Requirement: Charts come from ready parts
+Values, times, costs and conditions SHALL be shown as a chart composed from the app's own parts, in the form that the field of the question already uses, without decoration.
+
+#### Scenario: Several conditions over time
+- **WHEN** an answer depends on several conditions hour by hour
+- **THEN** the hours stand across, each condition has a row, and its colour says how good that hour is
+
+#### Scenario: No room
+- **WHEN** numbers do not fit their cells, such as on a narrow phone
+- **THEN** stretches of the same quality become one block with their range
+
+#### Scenario: Sources disagree
+- **WHEN** the forecasts differ much
+- **THEN** those hours are marked as uncertain

@@ -12,6 +12,8 @@
 - [ ] 3.2 Two designs, a reader, edits; the library as context
 - [ ] 3.3 Instructions of Research: facts instead of a page; no advice for words; no table as a way out
 
+- [ ] 3.4 The parts for charts (`chart.js`), the tool `chart`, and its guide; tests for axes, limits and narrow phones
+
 ## 4. Time
 - [ ] 4.1 Each part timed; the finished page under two minutes in four of five questions
 
