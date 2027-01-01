@@ -14,6 +14,14 @@ const MOST=40*1024
 export const LIMITS={design:200_000,second:25_000,quick:120_000,reader:35_000,corrections:45_000}
 /** The value, or null when it is not there in time. Raced too: a stuck stream may not honour its signal. */
 export const inTime=<T>(work:Promise<T>,ms:number):Promise<T|null>=>{ let timer:NodeJS.Timeout|undefined; return Promise.race([work,new Promise<null>(done=>{ timer=setTimeout(()=>done(null),ms) })]).finally(()=>clearTimeout(timer)) }
+/** True when none of these brought anything within [ms], or all failed before. False as soon as one is there, so that nobody waits for a help that is not needed. */
+export function unless(works:Promise<unknown>[],ms:number,signal?:AbortSignal):Promise<boolean>{
+  return new Promise(done=>{
+    const end=(v:boolean)=>{ clearTimeout(timer); done(v) }, timer=setTimeout(()=>end(true),ms); let left=works.length
+    for(const w of works)void w.then(v=>v,()=>null).then(v=>{ left--; if(v)end(false); else if(!left)end(true) })
+    signal?.addEventListener('abort',()=>end(false),{once:true})
+  })
+}
 /** All that are ready in time. Once the first one is there, the others get a little longer and no more. */
 export async function firstAnd<T>(works:Promise<T|null>[],all:number,after:number):Promise<T[]>{
   const got:(T|null)[]=works.map(()=>null), kept=works.map((w,i)=>w.then(v=>{ got[i]=v; return v },()=>null))
@@ -82,8 +90,7 @@ export function registerDesigner(pi:any,pages:Pages,library:Library,load:(f:stri
         return html.includes('<')&&html.length<=MOST?{id,html,seen:await see(html)}:null
       }
       const works=(a.ideas as string[]).map((idea,i)=>draft(idea,'AB'[i])), quick=named(QUICK)
-      let here=false; for(const w of works)void w.then(d=>{ if(d)here=true },()=>{})
-      if(quick)works.push(new Promise<void>(go=>{ const t=setTimeout(go,LIMITS.quick); signal?.addEventListener('abort',()=>{ clearTimeout(t); go() },{once:true}) }).then(()=>here||signal?.aborted?null:draft(a.ideas[0],'C',LIMITS.design-LIMITS.quick,quick)))
+      if(quick)works.push(unless(works,LIMITS.quick,signal).then(go=>go?draft(a.ideas[0],'C',LIMITS.design-LIMITS.quick,quick):null))
       const set=await firstAnd(works,LIMITS.design+5000,LIMITS.second); mark('designs')
       if(signal?.aborted)throw Error('Stopped')
       if(!set.length)throw Error('No design came. Answer in words, or with the tool chart if it is made of values.')
