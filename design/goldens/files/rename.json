@@ -15,11 +15,13 @@
   "PiDialog",
   "WorkspaceNameDialog"
  ],
+ "colours": "sRGB",
+ "checked": "a41cfd6845f6",
  "code": {
   "app/src/main/kotlin/app/pi/ui/components": {
-   "PiControls.kt": "811df21831",
+   "PiControls.kt": "68059d0c7d",
    "PiDialog.kt": "c02c1ef8ab",
-   "PiMaterial.kt": "52d6baefbd"
+   "PiMaterial.kt": "c385befc03"
   },
   "app/src/main/kotlin/app/pi/ui/screens": {
    "ProjectSheets.kt": "b779ac4de1"
@@ -42,7 +44,7 @@
    "PiThemeStudio.kt": "427cfa10ac",
    "PiTypographyProfile.kt": "28492f418d",
    "PiUiScale.kt": "181dd28e41",
-   "PiWindowClass.kt": "e2b04f0e3f"
+   "PiWindowClass.kt": "aa5ce721f2"
   }
  },
  "light": [
@@ -50,6 +52,5 @@
  ],
  "dark": [
   []
- ],
- "colours": "sRGB"
+ ]
 }

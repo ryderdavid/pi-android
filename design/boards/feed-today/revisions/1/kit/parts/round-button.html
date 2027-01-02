@@ -1,0 +1,13 @@
+<!-- RoundButton, on piFloatingCapsule -->
+<style>
+.pk-round { width: 48px; height: 48px; flex: none; display: grid; place-items: center; color: var(--scheme-on-surface); transition: scale .17s; }
+.pk-round:active { scale: .965; }
+.pk-round > span { position: relative; width: var(--space-chat-top-bar-action); height: var(--space-chat-top-bar-action); border-radius: 50%; display: grid; place-items: center; --pk-catch: color-mix(in oklab, #fff, var(--color-page-bg) 30%); --pk-band: 2.5px; --pk-shine: color-mix(in srgb, var(--pk-catch) 88%, transparent);
+  box-shadow: var(--shadow-capsule); background: linear-gradient(var(--pk-shine), transparent) 0 0 / 100% var(--pk-band) no-repeat, var(--fill-capsule); }
+[data-theme="dark"] .pk-round > span { --pk-catch: color-mix(in oklab, #fff, var(--color-text) 22%); --pk-band: 2px; --pk-shine: color-mix(in srgb, var(--pk-catch) 18%, transparent); }
+.pk-round[data-lifted="true"] > span { box-shadow: var(--shadow-capsule-lifted); --pk-shine: color-mix(in srgb, var(--pk-catch) 98%, transparent); }
+[data-theme="dark"] .pk-round[data-lifted="true"] > span { --pk-shine: color-mix(in srgb, var(--pk-catch) 24%, transparent); }
+.pk-round > span::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: .85px; pointer-events: none; background: var(--rim-capsule); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.pk-round svg { width: 22px; height: 22px; }
+</style>
+<button class="pk-round" data-id="{{id|agent-round-button}}" data-lifted="{{lifted}}" aria-label="{{label|Button}}" data-as-is="{{as-is|what it does today}}"><span>{{slot}}</span></button>

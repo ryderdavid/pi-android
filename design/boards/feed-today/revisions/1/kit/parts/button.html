@@ -1,0 +1,9 @@
+<!-- PiPrimaryButton, compact and without glow, as it stands in a list -->
+<style>
+.pk-button { position: relative; flex: none; height: 34px; padding: 0 12px; border-radius: 10px; display: grid; place-items: center; color: var(--color-on-accent); font: var(--type-button); letter-spacing: var(--tracking-button); font-weight: 600; white-space: nowrap; transition: scale .17s;
+  background: linear-gradient(color-mix(in oklab, var(--color-accent), #fff 18%), var(--color-accent) 48%, color-mix(in oklab, var(--color-accent), #000 16%)); }
+.pk-button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: .9px; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  background: linear-gradient(color-mix(in srgb, color-mix(in oklab, var(--color-accent), #fff 42%) 78%, transparent), color-mix(in srgb, var(--color-accent) 25%, transparent) 55%, color-mix(in srgb, color-mix(in oklab, var(--color-accent), #000 34%) 65%, transparent)); }
+.pk-button:active, .pk-text-action:active { scale: .965; }
+</style>
+<button class="pk-button" data-id="{{id|button}}" data-as-is="{{as-is|what it does today}}">{{label}}</button>

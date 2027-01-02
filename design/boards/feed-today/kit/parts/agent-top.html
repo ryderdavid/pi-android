@@ -1,0 +1,34 @@
+<!-- AgentTop over a chat: who has the word stands on the plate in the middle, the assistant then waits at the top left, everybody else is in the Team icon -->
+<style>
+.pk-top { position: relative; z-index: 4; padding: var(--space-tiny) 0 34px; margin-top: var(--safe-top, 0px); }
+.pk-stands { display: flex; flex-direction: column; align-items: center; margin: 0 auto; width: max-content; }
+.pk-stands > .pk-figure { width: 66px; height: 66px; margin-bottom: -3.63px; }
+.pk-stands > .pk-figure > .pk-who { --h: 66px; }
+.pk-plate { position: relative; min-height: 32px; padding: 4px 14px; border-radius: var(--radius-chip); display: grid; place-items: center; box-shadow: var(--shadow-capsule-lifted); --pk-catch: color-mix(in oklab, #fff, var(--color-page-bg) 30%); --pk-band: 2.5px; --pk-shine: color-mix(in srgb, var(--pk-catch) 98%, transparent);
+  background: linear-gradient(var(--pk-shine), transparent) 0 0 / 100% var(--pk-band) no-repeat, var(--fill-capsule-lifted); }
+[data-theme="dark"] .pk-plate { --pk-catch: color-mix(in oklab, #fff, var(--color-text) 22%); --pk-band: 2px; --pk-shine: color-mix(in srgb, var(--pk-catch) 24%, transparent); }
+.pk-plate::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: .85px; pointer-events: none; background: var(--rim-capsule-lifted); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.pk-plate span { font: var(--type-row-title); letter-spacing: var(--tracking-row-title); font-weight: 600; white-space: nowrap; text-box: trim-both text; color: var(--scheme-on-surface); }
+.pk-plate[data-busy="true"] span { color: var(--color-accent); }
+.pk-back { position: absolute; left: 0; top: var(--space-tiny); width: 72px; height: 48px; transition: scale .17s; }
+.pk-back:active, .pk-team:active { scale: .965; }
+.pk-back[data-waits=""], .pk-back[data-busy=""] > .pk-spin, .pk-team[data-busy=""] > .pk-spin { display: none; }
+.pk-back > .pk-arrow-back { position: absolute; left: 4px; top: 13px; width: 22px; height: 22px; color: var(--scheme-on-surface); }
+.pk-back > .pk-figure { position: absolute; left: 28px; top: 2px; }
+.pk-back > .pk-spin { position: absolute; left: 27px; top: 1px; }
+/* Each covers the next, and all of them the button. With more than three the app moves them closer on a narrow phone. */
+.pk-out { position: absolute; z-index: 1; right: 50px; top: var(--space-tiny); height: 48px; display: flex; align-items: center; }
+.pk-out:empty { display: none; }
+.pk-out > .pk-news { z-index: 1; }
+.pk-out > .pk-news:nth-child(1) { z-index: 3; }
+.pk-out > .pk-news:nth-child(2) { z-index: 2; }
+.pk-out > .pk-news + .pk-news { margin-left: -10px; }
+.pk-team { position: absolute; right: var(--space-card-padding); top: var(--space-tiny); transition: scale .17s; }
+.pk-team > .pk-spin { position: absolute; left: 1px; top: 1px; pointer-events: none; }
+</style>
+<header class="pk-top" data-id="{{id|agent-top}}">
+  <div class="pk-stands"><kit-part name="figure" id="{{id|agent-top}}-figure" who="{{plate}}"></kit-part><div class="pk-plate" data-id="{{id|agent-top}}-plate" data-busy="{{busy}}"><span>{{plate|Orion}}</span></div></div>
+  <button class="pk-back" data-id="{{id|agent-top}}-back" data-waits="{{waits}}" data-busy="{{waits-busy}}" aria-label="Back to {{waits}}" data-as-is="gives the word back to the assistant, as today"><svg class="pk-arrow-back" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><kit-part name="figure" id="{{id|agent-top}}-waits" who="{{waits}}" tall="46.095"></kit-part><kit-part name="spinner" around="true" size="46" stroke="2" at="{{at}}"></kit-part></button>
+  <div class="pk-out">{{slot}}</div>
+  <div class="pk-team" data-busy="{{team-busy}}"><kit-part name="round-button" id="{{id|agent-top}}-team" label="Team" as-is="opens the team's menu, as today"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.128a4 4 0 0 1 0 7.744M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg></kit-part><kit-part name="spinner" around="true" size="46" stroke="2" at="{{at}}"></kit-part></div>
+</header>

@@ -1,0 +1,9 @@
+/* By hand: what is not in the app's theme. The phone's own font, and the size of text that Ryder has set on his phone. */
+@font-face { font-family: Rob; src: url("assets/roboto.woff2"); font-weight: 100 900; }
+:root { --font: Rob, Roboto, sans-serif; --ts: .875; }
+* { box-sizing: border-box; margin: 0; }
+/* A Mac draws letters bolder than a phone unless told not to. */
+html { -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; }
+body { min-height: 100vh; background: var(--color-page-bg); color: var(--color-text); font: var(--type-body); }
+button, input { border: 0; padding: 0; margin: 0; background: none; color: inherit; font: inherit; }
+svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

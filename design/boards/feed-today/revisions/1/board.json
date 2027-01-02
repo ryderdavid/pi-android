@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "title": "The Feed as it is today",
+  "brief": "The Feed of Pi Android with practice data, rebuilt from the mockup kit alone and compared with a fresh picture of the app (openspec mocks-from-today). Nothing in it is new. A mock of the Feed starts from here.",
+  "fidelity": "recreation",
+  "basis": [
+    "design/kit/kit.json",
+    "app/src/main/kotlin/app/pi/studio/feed/FeedView.kt",
+    "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiFloatingPage.kt",
+    "app/src/androidTest/kotlin/app/pi/goldens/AgentGoldens.kt"
+  ],
+  "directions": [
+    {
+      "id": "light",
+      "name": "Light",
+      "idea": "The app in its light theme."
+    },
+    {
+      "id": "dark",
+      "name": "Dark",
+      "idea": "The app in its dark theme."
+    }
+  ],
+  "screens": [
+    {
+      "id": "feed",
+      "title": "Feed",
+      "device": "fold-cover"
+    },
+    {
+      "id": "feed-end",
+      "title": "Feed, scrolled to its end",
+      "device": "fold-cover"
+    }
+  ],
+  "tweaks": []
+}

@@ -32,11 +32,15 @@ Their artwork is private and this repository is public, so the kit has the neutr
 
 ### D6 A ring that turns
 
-A ring is proven at a fixed moment: the renderer draws at 200 ms, and the kit's sample says `at` in degrees. Without `at` it turns with the app's duration. Reduced motion stops it, as in the app.
+A ring is proven at a fixed moment: the renderer draws one frame, in which it is at its start, and the kit's sample says `at` in degrees. Who steps out of the Team icon has not arrived in that frame, so a scene can ask to be drawn as with Android's animations off (`calm`). Without `at` it turns with the app's duration. Reduced motion stops it, as in the app.
 
 ### D7 Component inventory
 
-Feed: `PiPlacePill`, `RoundButton`, `PiChatEdge`, `PiDockScrim`, `PiComposerShell`, `PiTabBar` and `PiType` are in the kit. Missing and added as shared parts, because other screens have them too: `PiCardGroupRow`, `PiPrimaryButton` (compact), `PiTextAction`, `PiIconSquareButton`, `PiSpinner`.
+Feed: `PiPlacePill`, `RoundButton`, `PiChatEdge`, `PiDockScrim`, `PiComposerShell`, `PiTabBar` and `PiType` are in the kit. Missing and added as shared parts, because other screens have them too: `PiCardGroupRow`, `PiPrimaryButton` (compact), `PiTextAction`, `PiIconSquareButton`, `PiSpinner`. The fresh picture showed two forms of parts that the kit did not have: the filter as a menu where a narrow phone has no room (`Picker`), and the bar without Research. The menu itself and the notice with Undo are not in the kit; the mock says what they do.
+
+### D8 Letters as wide as the app's
+
+Android rounds the width of every letter to whole pixels, a browser does not: small text was 1 to 2 % wider in a mock, and a line of the Feed broke elsewhere. The token export measures the app's own text with and without that rounding and puts the difference into `--tracking-*`. It is not typed by hand.
 
 ## Risks
 

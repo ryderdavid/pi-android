@@ -12,7 +12,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.Density
 import app.pi.ui.components.PiDepth
 import app.pi.ui.components.piFloatingCapsule
@@ -42,7 +45,7 @@ internal object KitTokens {
     @Composable
     fun Read() {
         val palette = PiTheme.palette; val scheme = MaterialTheme.colorScheme; val dark = PiTheme.isDark; val density = LocalDensity.current
-        val look = LinkedHashMap<String, String>()
+        val look = LinkedHashMap<String, String>(); val measurer = rememberTextMeasurer()
         for ((name, color) in members<PiPalette>(palette, Long::class.java)) look["color-$name"] = css(color as Long)
         for ((name, color) in members<ColorScheme>(scheme, Long::class.java)) if (name.startsWith("surface") || name.startsWith("on-") || name.startsWith("outline") || name == "background") look["scheme-$name"] = css(color as Long)
         look["color-hairline"] = css(piHairline())
@@ -67,9 +70,9 @@ internal object KitTokens {
             val big = Size(10_000f, 10_000f)
             all["radius-$name"] = listOf(shape.topStart, shape.topEnd, shape.bottomEnd, shape.bottomStart).map { it.toPx(big, density) / density.density }.map { if (it > 1000f) "999px" else px(it) }.let { if (it.distinct().size == 1) it[0] else it.joinToString(" ") }
         }
-        for ((name, style) in kitType) type(name, style(), all)
+        for ((name, style) in kitType) type(name, style(), all, measurer, density)
         // The words on the app's buttons.
-        type("button", MaterialTheme.typography.labelLarge, all)
+        type("button", MaterialTheme.typography.labelLarge, all, measurer, density)
         all["fade-soft"] = fade("SOFT_EDGE"); all["fade-hard"] = fade("HARD_EDGE")
         fun json(from: Map<String, String>) = buildJsonObject { from.forEach { (k, v) -> put(k, JsonPrimitive(v)) } }
         read = buildJsonObject { put("all", json(all)); put(if (dark) "dark" else "light", json(look)) }
@@ -109,8 +112,18 @@ internal object KitTokens {
         return steps.joinToString(", ") { step -> (step as Pair<*, *>).let { "rgba(0, 0, 0, ${number(it.second as Float)}) ${number(it.first as Float * 100)}%" } }
     }
 
-    private fun type(name: String, style: TextStyle, into: MutableMap<String, String>) {
+    /**
+     * Android gives every letter a width of whole pixels, and a browser does not. Small text becomes up to 2 % narrower by that, enough to
+     * break a line elsewhere. This is the difference for each letter of ordinary words, in the size that the kit is drawn in.
+     */
+    private fun narrower(style: TextStyle, measurer: TextMeasurer, density: Density): Float {
+        fun wide(motion: TextMotion) = measurer.measure(WORDS, style.copy(textMotion = motion), softWrap = false, maxLines = 1).getLineRight(0)
+        return (wide(TextMotion.Static) - wide(TextMotion.Animated)) / WORDS.length / density.density
+    }
+    private const val WORDS = "The peak is on Sunday evening, and the last frames of the night were a little dimmer than those of August. I can plot them by filter."
+
+    private fun type(name: String, style: TextStyle, into: MutableMap<String, String>, measurer: TextMeasurer, density: Density) {
         into["type-$name"] = "${style.fontWeight?.weight ?: 400} calc(${px(style.fontSize.value)} * var(--ts)) / calc(${px(style.lineHeight.value)} * var(--ts)) var(--font)"
-        into["tracking-$name"] = "calc(${px(style.letterSpacing.value.takeIf { !it.isNaN() } ?: 0f)} * var(--ts))"
+        into["tracking-$name"] = "calc(${px(style.letterSpacing.value.takeIf { !it.isNaN() } ?: 0f)} * var(--ts) + ${px(narrower(style, measurer, density))})"
     }
 }

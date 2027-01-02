@@ -1,0 +1,15 @@
+<!-- PiSpinner: an arc of 115° on its track, or around something a longer one without a track -->
+<style>
+.pk-spin { display: block; flex: none; width: var(--size); height: var(--size); color: var(--color-accent); animation: pk-turn .86s linear infinite; }
+.pk-spin circle { cx: 50%; cy: 50%; r: calc((var(--size) - var(--stroke)) / 2); stroke: currentColor; stroke-width: var(--stroke); }
+.pk-spin circle:first-child { stroke-opacity: .16; }
+.pk-spin circle:last-child { stroke-dasharray: 115 245; }
+.pk-spin[data-around="true"] { animation-duration: 1.1s; }
+.pk-spin[data-around="true"] circle:first-child { display: none; }
+.pk-spin[data-around="true"] circle:last-child { stroke-dasharray: 180 180; }
+/* A picture of one moment: [at] degrees after the top. */
+.pk-spin:not([data-at=""]) { animation: none; transform: rotate(calc(var(--at) * 1deg - 90deg)); }
+@keyframes pk-turn { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+@media (prefers-reduced-motion: reduce) { .pk-spin[data-at=""] { animation: none; transform: rotate(-180deg); } }
+</style>
+<svg class="pk-spin" aria-hidden="true" data-around="{{around}}" data-at="{{at}}" style="--size: {{size|18}}px; --stroke: {{stroke|1.8}}px; --at: {{at|0}}"><circle pathLength="360"/><circle pathLength="360"/></svg>

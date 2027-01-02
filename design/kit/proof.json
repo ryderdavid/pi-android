@@ -20,9 +20,43 @@
       "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piSurface": "a3d41c213b259c0a",
       "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#piTypography": "c9e44dd852d3a81a"
     },
-    "files": "e5ada0d788c220dd"
+    "files": "2b90f3b212f47f3b"
   },
   "parts": {
+    "agent-top": {
+      "sources": {
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#AgentTop": "45f2d37ad49e5518",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#AtTheTopLeft": "2a5c57e8c06a20d4",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#TeamIcon": "ba62f980e0dfa688",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#Popped": "a7003ac50fa6e46e",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#TeamIconRules.overlap": "fb382f684fa7c4cf",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#POP": "0095488ffee34b28",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#POP_END": "3e284d4b1eb8abd8",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#POP_FIGURE": "c7394a2f47a8265c",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#CORNER": "5f84d33eeaaec870",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#CORNER_X": "ffb4305ec148dc9f",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#CORNER_Y": "1247e93dc2f93e58",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#CORNER_FIGURE": "6f62f9a950b83442",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt#StandingOnPlate": "da6eabb499f5f3f7",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt#NamePlate": "8a766b139b85ff74",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt#characterHeight": "32b6f8ffed73d3ed",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt#RoundButton": "47e7dc3949f0b65b",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsule": "f25af6e48645d6e2",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsuleShadow": "03f16ec35d23cf08",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piCeramicSurface": "32a702ef07b5e974",
+        "app/src/main/kotlin/app/pi/ui/components/PiType.kt#PiType": "b72dbf42ec279b48",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#Figure": "9118c2cc943f1215",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#FIGURE": "e6f5079da0f8579a",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#FigureSize": "70659ffbfbf30061",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#PLACE_WIDTH": "369ad75504f6a9f6",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#PLACE_HEIGHT": "f6fb832250ae02cd",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentCharacter.kt#AgentCharacter": "929adf50fca394fa",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentCharacter.kt#Disc": "7302bc5a5fdd0379",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentCharacter.kt#NEUTRAL_HEIGHT": "34b5338cf88ad1c4",
+        "app/src/main/kotlin/app/pi/ui/components/PiControls.kt#PiSpinner": "bb45f8b490db30fa"
+      },
+      "files": "704caf5fc16edf38"
+    },
     "button": {
       "sources": {
         "app/src/main/kotlin/app/pi/ui/components/PiControls.kt#PiPrimaryButton": "5d5ab8f6b1c515cb",
@@ -33,7 +67,7 @@
         "app/src/main/kotlin/app/pi/ui/components/PiAccentOrb.kt#piAccentRim": "0cc933e7f34ee346",
         "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#piTypography": "c9e44dd852d3a81a"
       },
-      "files": "77674491bc6f6369"
+      "files": "8df2df0ceea4d708"
     },
     "card": {
       "sources": {
@@ -43,7 +77,23 @@
         "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piSurface": "a3d41c213b259c0a",
         "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piMaterialSpec": "1c781a1c57a37865"
       },
-      "files": "9ad1c0e7bba59fe9"
+      "files": "a6e16003773f9c3e"
+    },
+    "crew-news": {
+      "sources": {
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#Popped": "a7003ac50fa6e46e",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#POP": "0095488ffee34b28",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#POP_FIGURE": "c7394a2f47a8265c",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#Figure": "9118c2cc943f1215",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#FIGURE": "e6f5079da0f8579a",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#FigureSize": "70659ffbfbf30061",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#PLACE_WIDTH": "369ad75504f6a9f6",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#PLACE_HEIGHT": "f6fb832250ae02cd",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentCharacter.kt#AgentCharacter": "929adf50fca394fa",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentCharacter.kt#Disc": "7302bc5a5fdd0379",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentCharacter.kt#NEUTRAL_HEIGHT": "34b5338cf88ad1c4"
+      },
+      "files": "5a7aa942e4605e83"
     },
     "fade-bottom": {
       "sources": {
@@ -53,7 +103,7 @@
         "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#SOFT_EDGE": "a4eadf991a36b128",
         "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFade": "0a519f195d80ce11"
       },
-      "files": "b03cf3e68d930a61"
+      "files": "8e33ea37de824703"
     },
     "fade-top": {
       "sources": {
@@ -66,7 +116,7 @@
         "app/src/main/kotlin/app/pi/ui/components/PiFloatingPage.kt#PiFloatingPage": "6995f82d5e592bd4",
         "app/src/main/kotlin/app/pi/ui/components/PiFloatingPage.kt#FEATHER": "8bb98152f817b2a4"
       },
-      "files": "14f0dd0f8343658f"
+      "files": "1fbb535bf0f307f5"
     },
     "figure": {
       "sources": {
@@ -79,7 +129,7 @@
         "app/src/main/kotlin/app/pi/studio/agent/AgentCharacter.kt#Disc": "7302bc5a5fdd0379",
         "app/src/main/kotlin/app/pi/studio/agent/AgentCharacter.kt#NEUTRAL_HEIGHT": "34b5338cf88ad1c4"
       },
-      "files": "f8bcf4104dd9ef85"
+      "files": "dfb290b0f22860e5"
     },
     "header": {
       "sources": {
@@ -87,14 +137,34 @@
         "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#PiSpacing.cardPadding": "0f250fe8cf0f0e50",
         "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#PiSpacing.tapTarget": "760e171f8254081e"
       },
-      "files": "3d3e0684be8ceba5"
+      "files": "270073eaee06e1a0"
+    },
+    "header-pill": {
+      "sources": {
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#PiPlacePill": "5360f5f4ab6a5643",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#Mark": "7e239c85058287bc",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#Segment": "d33fd20944318002",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#PILL": "b56cf9580446cdda",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#SEGMENT": "047489a623f4355c",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#MARK": "31c7d0b50c0b8f66",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#MARK_INSET": "aa450c76afc168d8",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#SEGMENT_SIDE": "4f64f0a12d9b5fbe",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#HAIR": "c8dcf64b35df5dfc",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piHairline": "0707f817f854f203",
+        "app/src/main/kotlin/app/pi/ui/components/PiType.kt#PiType": "b72dbf42ec279b48",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piCeramicSurface": "32a702ef07b5e974",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsule": "f25af6e48645d6e2",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsuleShadow": "03f16ec35d23cf08",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#Picker": "59e92936a9ad51cd"
+      },
+      "files": "791fa7445e07744f"
     },
     "icon-button": {
       "sources": {
         "app/src/main/kotlin/app/pi/ui/components/PiControls.kt#PiIconSquareButton": "eaa2f454c6e9489e",
         "app/src/main/kotlin/app/pi/ui/components/PiIcons.kt#withInside": "3a82b65ba2d8eb5f"
       },
-      "files": "aa7f4f03b8f7c22f"
+      "files": "c964a907bf4d1eed"
     },
     "message-box": {
       "sources": {
@@ -125,7 +195,7 @@
         "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#PiStopSquareGlyph": "668d480cc4e3b822",
         "app/src/main/kotlin/app/pi/ui/components/PiControls.kt#PiSpinner": "bb45f8b490db30fa"
       },
-      "files": "5639d92478b472d9"
+      "files": "5f73c7bef3e9a865"
     },
     "round-button": {
       "sources": {
@@ -135,13 +205,13 @@
         "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsule": "f25af6e48645d6e2",
         "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsuleShadow": "03f16ec35d23cf08"
       },
-      "files": "434faf65f958305e"
+      "files": "9499bbc1e1e4f77b"
     },
     "spinner": {
       "sources": {
         "app/src/main/kotlin/app/pi/ui/components/PiControls.kt#PiSpinner": "bb45f8b490db30fa"
       },
-      "files": "40d6e3fe86a69ddf"
+      "files": "5df930550845443b"
     },
     "tab-bar": {
       "sources": {
@@ -156,14 +226,14 @@
         "app/src/main/kotlin/app/pi/ui/components/PiIcon.kt#PiIconSize": "e2b46283b2e23452",
         "app/src/main/kotlin/app/pi/ui/components/PiType.kt#PiType.label": "af02635cd40adb86"
       },
-      "files": "0e1f501076440eb6"
+      "files": "fea13df7faf1df32"
     },
     "text-action": {
       "sources": {
         "app/src/main/kotlin/app/pi/ui/components/PiControls.kt#PiTextAction": "71aad0a461b40ab8",
         "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#piTypography": "c9e44dd852d3a81a"
       },
-      "files": "656ec6c50a6c5154"
+      "files": "a9edd90dd4a21f5f"
     },
     "type": {
       "sources": {
@@ -172,7 +242,7 @@
         "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#piLineHeightStyle": "47bec5ba7938ba05",
         "app/src/main/kotlin/app/pi/ui/theme/PiTypographyProfile.kt#build": "1bfac12c2ce3d7a9"
       },
-      "files": "e32fe41c15d8f753"
+      "files": "12fca2db03c9b4a6"
     }
   }
 }
