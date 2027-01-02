@@ -16,19 +16,14 @@
   ],
   "directions": [
     {
-      "id": "a",
-      "name": "Title pill, filter buttons",
-      "idea": "Feed and its status in one pill, the four filters as floating buttons of their own."
-    },
-    {
-      "id": "b",
-      "name": "Title pill, drop-down",
-      "idea": "Feed and its status in one pill, one drop-down beside it. The same on every phone."
-    },
-    {
       "id": "c",
-      "name": "One pill",
-      "idea": "Title, status and filters share one long pill. Only the settings stand apart."
+      "name": "One pill, Feed icon",
+      "idea": "The icon of the tab bar stands at the left of the title."
+    },
+    {
+      "id": "d",
+      "name": "One pill, unread count",
+      "idea": "A number in a circle counts what he has not seen. At none, the Feed icon takes its place."
     }
   ],
   "screens": [

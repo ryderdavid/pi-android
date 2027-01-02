@@ -47,6 +47,10 @@ button.cap svg,.seg svg{width:16px;height:16px;margin:0 -3px 0 3px}.many{display
 .rowtwo{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 12px 10px}.rowtwo::-webkit-scrollbar{display:none}
 /* filters inside the title's pill, after the hairline a chat's tools have */
 .all{min-width:0;flex:0 1 auto;padding-right:4px}.all .name{padding-right:10px}.hair{width:1px;height:18px;background:var(--line);margin-right:4px;flex:none}.seg{position:relative;height:34px;padding:0 9px;border-radius:17px;display:flex;align-items:center;font-size:calc(13px*var(--ts));letter-spacing:.1px;font-weight:500;color:var(--muted);white-space:nowrap;flex:none}.seg::after{content:"";position:absolute;inset:-7px 0}.seg[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 13%,var(--hi));color:var(--accent)}.seg:active{background:#e9e0c6}
+/* never narrower than a circle, and the words 1 lower: their capitals stood 0.7 above the middle */
+.seg{min-width:34px;justify-content:center;line-height:calc(18px*var(--ts))}.seg>span{transform:translateY(1px)}
+/* what stands at the left: a circle of 28, 7 from the pill's edge on three sides, so that it follows the curve */
+.mark{width:28px;height:28px;margin-left:7px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--accent)}.mark svg{width:20px;height:20px}.mark.num{background:var(--accent);color:#fff;font-size:calc(14px*var(--ts));line-height:1;font-weight:600;font-variant-numeric:tabular-nums}.mark.num span{transform:translateY(.5px)}.all .name{padding-left:7px}
 /* PiMenu */
 .menu{position:fixed;z-index:8;min-width:200px;padding:6px;border-radius:16px;background:var(--hi);box-shadow:0 8px 22px rgba(60,50,20,.13),0 1.5px 3px rgba(60,50,20,.07),0 0 0 1px var(--line);transform-origin:top;animation:pop 120ms}@keyframes pop{from{opacity:.2;transform:scale(.96)}}
 .menu button{width:100%;min-height:48px;display:flex;align-items:center;gap:12px;padding:6px 12px;border-radius:10px}.menu span{flex:1}.menu svg{width:18px;height:18px}.menu [aria-checked=true]{background:color-mix(in srgb,var(--accent) 13%,var(--hi));color:var(--accent);font-weight:500}.menu button:active{background:#e9e0c6}
@@ -55,7 +59,7 @@ button.cap svg,.seg svg{width:16px;height:16px;margin:0 -3px 0 3px}.many{display
 
 :root{--ts:1}
 </style>
-<script>window.V={"scroll": 120, "dir": "a"}</script>
+<script>window.V={"scroll": 120, "dir": "d"}</script>
 <script>(()=>{const V=window.V||{},q=s=>document.querySelector(s),I={news:'<svg viewBox="0 0 24 24"><path d="M15 18h-5M18 14h-8M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2"/><rect x="10" y="6" width="8" height="4" rx="1"/></svg>',idea:'<svg viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.700 1.500-2.500A6 6 0 1 0 6 8c0 1 .2 2.200 1.500 3.500.7.7 1.300 1.500 1.500 2.500M9 18h6M10 22h4"/></svg>',check:'<svg viewBox="0 0 24 24"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></svg>',mark:'<svg viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>',x:'<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',tune:'<svg viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>',find:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>'};
 let items=[
 {k:'news',f:'macobservatory.com',t:'1 h',h:'Twenty hours on M49 and its background galaxies',b:'Mac Observatory shares a 20-hour integration of M49 in Virgo and the thousands of faint galaxies around it. It comes with a short story about an apprentice cataloger and is listed as a two-minute read.',w:'It is a quick look at what long integration on a single target reveals, which matches your preference for very deep data.'},
@@ -72,11 +76,16 @@ const G=ART?[{id:'type',v:0,n:['All','Spaces','Reports','Cards']},{id:'time',v:0
 const slug=t=>t.toLowerCase().replace(/ /g,'-'),line=V.line||'Updated 1 h ago';
 const name='<div class="name" data-id="name"><h1 data-id="title">'+(ART?'Artifacts':'Feed')+'</h1>'+(ART?'':'<p data-id="line">'+line+'</p>')+'</div>';
 const end='<button class="tune" data-id="settings" '+(ART?'aria-label="Sort and group" data-as-is="opens Sort and group, as today"':'aria-label="What it follows" data-as-is="opens What it follows, as today"')+'><span>'+(ART?SORT:I.tune)+'</span></button>';
-const one=(g,k)=>'<button class="'+k+'" data-g="'+g.id+'" data-id="pick-'+g.id+'" aria-haspopup="menu" aria-pressed="'+(g.v>0)+'">'+g.n[g.v]+DOWN+'</button>',each=(g,k)=>g.n.map((n,i)=>'<button class="'+k+'" data-g="'+g.id+'" data-v="'+i+'" data-id="'+g.id+'-'+slug(n)+'" aria-pressed="'+(g.v===i)+'">'+n+'</button>').join('');
+const one=(g,k)=>'<button class="'+k+'" data-g="'+g.id+'" data-id="pick-'+g.id+'" aria-haspopup="menu" aria-pressed="'+(g.v>0)+'"><span>'+g.n[g.v]+'</span>'+DOWN+'</button>',each=(g,k)=>g.n.map((n,i)=>'<button class="'+k+'" data-g="'+g.id+'" data-v="'+i+'" data-id="'+g.id+'-'+slug(n)+'" aria-pressed="'+(g.v===i)+'"><span>'+n+'</span></button>').join('');
+/* Unread: came since he last looked, and its headline has not been on the screen for a second yet. At none the icon stands there. */
+const unread=new Set(ART?[]:[0,1,2,3,4,5]),GRID='<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>';
+const mark=()=>{const n=V.dir==='d'?unread.size:0;return n?'<div class="mark num" data-id="mark" role="img" aria-label="'+n+' unread"><span>'+n+'</span></div>':'<div class="mark" data-id="mark">'+(ART?GRID:I.news)+'</div>'};
+function look(){const t=q('.top').getBoundingClientRect().bottom-10,b=q('.dock').getBoundingClientRect().top;return [...unread].filter(i=>{const h=q('[data-id="item-'+i+'"] h2');if(!h)return false;return h.getBoundingClientRect().bottom<b})}
+let was=[];if(V.dir==='d'&&!ART)setInterval(()=>{const now=look(),gone=now.filter(i=>was.includes(i));was=now;if(gone.length){gone.forEach(i=>unread.delete(i));const m=q('.mark');if(m)m.outerHTML=mark()}},1000);
 function head(){const top=q('.top');const put=few=>{let h;
 if(V.dir==='a')h='<div class="hd"><div class="cap">'+name+'</div><div class="gap"></div>'+(ART?'':few?one(G[0],'cap'):'<div class="many" data-id="filters">'+each(G[0],'cap')+'</div>')+end+'</div>'+(ART?'<div class="rowtwo" data-id="filters">'+each(G[0],'cap')+one(G[1],'cap')+one(G[2],'cap')+'</div>':'');
 else if(V.dir==='b')h='<div class="hd"><div class="cap">'+name+'</div><div class="gap"></div>'+G.map(g=>one(g,'cap')).join('')+end+'</div>';
-else h='<div class="hd"><div class="cap all" data-id="pill">'+name+'<div class="hair"></div>'+(ART||few?G.map(g=>one(g,'seg')).join(''):each(G[0],'seg'))+'</div><div class="gap"></div>'+end+'</div>';
+else h='<div class="hd"><div class="cap all" data-id="pill">'+mark()+name+'<div class="hair"></div>'+(ART||few?G.map(g=>one(g,'seg')).join(''):each(G[0],'seg'))+'</div><div class="gap"></div>'+end+'</div>';
 const was=q('.rowtwo')?.scrollLeft;top.innerHTML=h;if(was)q('.rowtwo').scrollLeft=was;const l=q('.name p');return q('.hd').scrollWidth<=q('.hd').clientWidth+1&&(!l||l.scrollWidth<=l.clientWidth+1)};
 if(!put(false))put(true);document.body.style.setProperty('--head',(V.dir==='a'&&ART?112:60)+'px')}
 const place=head,shut=()=>q('.menu')?.remove();
