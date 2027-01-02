@@ -302,7 +302,7 @@ class ChangesPaneTest {
         press("view-list"); await("sessions-list")
         node("sessions-list").performTouchInput { swipeUp(startY = centerY + 200f, endY = centerY - 200f, durationMillis = 1200) }
         both("scrolled")
-        press("sessions-search-open"); await("sessions-search"); keep("pill-search"); press("project-filter"); press("project-filter:pi-android")
+        press("sessions-search-open"); await("sessions-search"); await("sessions-part:working"); keep("pill-search"); press("project-filter"); press("project-filter:pi-android")
         rule.onNodeWithText("Resume jobs after reconnecting").assertDoesNotExist(); keep("pill-search-project")
     }
 }

@@ -645,7 +645,7 @@ fun SessionsScreen(
                         highlighted = treeSearchOpen,
                     )
                 } else if (view == SessionsView.List) {
-                    RoundButton(PiIcons.Search, tr("搜索和显示方式", "Search and view"), tag = "sessions-search-open", lit = options.namedOnly) { searchOpen = true }
+                    RoundButton(PiIcons.Search, tr("搜索和显示方式", "Search and view"), tag = "sessions-search-open", lit = options.namedOnly) { searchOpen = true; listState.requestScrollToItem(0) }
                 }
             },
         )
