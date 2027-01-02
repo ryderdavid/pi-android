@@ -71,6 +71,8 @@ internal val kitScenes = mapOf<String, @Composable (JsonObject) -> Unit>(
                     PiComposerField(words, {}, s.text("hint").orEmpty(), leading = when (s.text("leading")) {
                         "attach" -> ({ PiComposerAttachButton("", {}) })
                         "search" -> ({ Box(Modifier.size(PiSpacing.composerSendSize), contentAlignment = Alignment.Center) { PiIcon(PiIcons.Search, size = PiIconSize.Tile, tint = PiTheme.palette.muted) } })
+                        // As a specialist's figure stands there, in the box of AgentScreen's MessageBox.
+                        "own" -> ({ Box(Modifier.padding(start = PiSpacing.small, end = PiSpacing.small).size(PiSpacing.glyphBox), contentAlignment = Alignment.Center) { PiIcon(PiIcons.Octopus, size = PiIconSize.Hero, tint = PiTheme.palette.muted) } })
                         else -> null
                     }) {
                         when (s.text("button")) {

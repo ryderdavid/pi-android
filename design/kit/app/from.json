@@ -1,5 +1,6 @@
 {
   "sources": {
+    "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt#MessageBox": "e7e3120f8bff4fe4",
     "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt#RoundButton": "47e7dc3949f0b65b",
     "app/src/main/kotlin/app/pi/ui/components/PiAccentOrb.kt#piAccentFill": "276d927a2d212096",
     "app/src/main/kotlin/app/pi/ui/components/PiAccentOrb.kt#piAccentRim": "0cc933e7f34ee346",
