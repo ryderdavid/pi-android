@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "title": "Research with the floating header",
+  "brief": "Ryder liked the floating pill of Feed and Artifacts (build 174) and asked for a similar treatment of Research. Its chat has the floating header already; this is the list of questions. Dot paper, rows, search, message box and tabs stay as they are.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/studio/research/ResearchScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiFloatingPage.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiDotPaper.kt",
+    "design/boards/floating-page-headers/board.json",
+    "design/goldens/research/home.json"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "New answers counted",
+      "idea": "The number counts answers he has not opened yet, and they carry a small dot. At none the book stands there."
+    },
+    {
+      "id": "b",
+      "name": "Header only",
+      "idea": "The pill with the book and the title. Nothing is counted."
+    }
+  ],
+  "screens": [
+    {
+      "id": "home",
+      "title": "1. The list",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "scrolled",
+      "title": "2. Scrolled",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "dark",
+      "title": "3. Dark",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "fold",
+      "title": "4. Unfolded, beside a question",
+      "device": {
+        "width": 870,
+        "height": 657
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "text",
+      "label": "Text size",
+      "var": "--ts",
+      "min": 0.8,
+      "max": 1.3,
+      "step": 0.01,
+      "unit": ""
+    }
+  ]
+}
