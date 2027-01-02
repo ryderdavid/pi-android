@@ -49,6 +49,7 @@ import app.pi.ui.chat.MessageRole
 import app.pi.ui.components.PiApprovalButtons
 import app.pi.ui.components.PiApprovalPart
 import app.pi.ui.components.PiApprovalText
+import app.pi.ui.components.PiRequestCard
 import app.pi.ui.components.PiFoldingApproval
 import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiDivider
@@ -226,6 +227,10 @@ private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock
         if (block.always) tr("已在 ${block.standing.site} 中始终允许。发送“/coding ask ${block.standing.site}”即可再次询问。", "Always allowed in ${block.standing.site}. Send “/coding ask ${block.standing.site}” to be asked again.") else tr("你已同意交给编程。", "You let him hand this to Coding."),
         Modifier.padding(horizontal = PiSpacing.pageHorizontal).testTag("agent-approval-state"), style = PiType.caption, color = palette.muted,
     )
+    block.request?.let { request ->
+        val surface = Modifier.fillMaxWidth().testTag("agent-approval:" + block.effectId).bubble().padding(horizontal = PiSpacing.gutter).padding(top = PiSpacing.pageHorizontal, bottom = PiSpacing.gutter)
+        return PiRequestCard(block.effectId, block.title, request, block.state, !busy, surface, notice) { yes, left -> onAnswer(block.copy(left = left), if (yes) "allow" else "deny") { notice = noticeOf(it) } }
+    }
     Column(
         Modifier.fillMaxWidth().bubble().padding(horizontal = if (block.folded != null) PiSpacing.gutter else PiSpacing.pageHorizontal, vertical = PiSpacing.pageHorizontal).testTag("agent-approval:" + block.effectId),
         verticalArrangement = Arrangement.spacedBy(8.dp),

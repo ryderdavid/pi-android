@@ -290,7 +290,7 @@ internal object AgentStore {
         val to = whom
         answering = answering + message.id
         scope.launch {
-            val reply = attempt("answer") { link.agentAnswer(message.id, block.runId, block.effectId.ifEmpty { null }, answer, to) }
+            val reply = attempt("answer") { link.agentAnswer(message.id, block.runId, block.effectId.ifEmpty { null }, answer, to, block.left) }
             answering = answering - message.id
             if (to != whom) return@launch
             if (reply == null) return@launch onResult(AnswerResult.Failed)

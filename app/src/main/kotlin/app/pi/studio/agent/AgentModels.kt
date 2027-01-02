@@ -56,6 +56,10 @@ internal data class AgentBlock(
     val code: Boolean = false,
     /** The same, short and to unfold (openspec short-handoff-card). An older Mac sends none. */
     val folded: AgentFolded? = null,
+    /** What is asked, value by value, and how each request ended (openspec draw-readable-approvals). An older Mac sends none. */
+    val request: app.pi.ui.components.PiRequest? = null,
+    /** Only on the way to the Mac: the calls in [request] that the owner leaves out. */
+    val left: List<String> = emptyList(),
     val options: List<AgentOption> = emptyList(),
     val state: String = "",
     val answer: String = "",

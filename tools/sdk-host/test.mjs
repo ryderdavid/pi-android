@@ -1716,6 +1716,20 @@ try {
       JSON.stringify(asked.slice(2, 4)),
     );
 
+    // 卡片随 confirm 一起传；答案可以只批准其中几项。
+    const cardCtx = (value) => createUiContext({ hub: { ask: async (_m, params) => (asked.push({ params }), value), emit: () => {} }, surfaces: dialogSurfaces }).context;
+    const leftOut = [];
+    const yesWithout = await cardCtx({ yes: true, left: ["c2"] }).confirm("Add 2?", "", { card: { items: [] }, left: (ids) => leftOut.push(...ids) });
+    const noWay = await cardCtx({ yes: true, left: ["c2"] }).confirm("Add 2?", "", { card: { items: [] } });
+    const noCard = await cardCtx({ yes: true, left: [] }).confirm("Add?", "", { left: () => {} });
+    await cardCtx(true).confirm("Big", "", { card: { x: "x".repeat(200_000) } });
+    expect(
+      "ui.confirm 传递有上限的 card，并把略去的项告诉扩展；其余情况只有 true 才算同意",
+      uiCtx.context.cards === true && yesWithout === true && leftOut.join() === "c2" && noWay === false && noCard === false &&
+        !!asked.at(-4)?.params?.card && asked.at(-1)?.params?.card === undefined,
+      JSON.stringify({ yesWithout, leftOut, noWay, noCard }),
+    );
+
     // ---- 7c. 扩展快捷键 / ctx.ui.setTheme / getAllThemes / ui.terminalInput 事件 / toolComponents 缓存清理 ----
     const cmdsWithSc = await h.call("catalog.commands");
     expect(

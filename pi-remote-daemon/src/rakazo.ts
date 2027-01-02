@@ -1,6 +1,7 @@
 // Everything this daemon knows about Rakazo (openspec add-agent-chat). It speaks the connection Rakazo's
 // own apps use, which is not a public API and may change with any release: keep every call, field name and
 // quirk in this file. The calls are recorded in openspec/changes/add-agent-chat/rakazo-0.41.0.md.
+import type { RequestCard } from './request-card.ts'
 import type { Folded } from './folded-approval.ts'
 import { z } from 'zod'
 import { mendCards, readAnswer, withoutCards, type CardAnswer } from './agent-cards.ts'
@@ -60,6 +61,8 @@ export type AgentBlock=
   |{kind:'approval',runId:string,effectId:string,title:string,facts:{label:string,value:string}[],body?:string,code?:boolean,
      /** The same, short and to unfold, for an app that knows it (openspec short-handoff-card). */
      folded?:Folded,
+     /** A question about requests, with each value and how each ended (openspec draw-readable-approvals). */
+     request?:RequestCard,
      approveLabel:string,denyLabel:string,state:CardState,standing?:Standing,
      /** The owner allowed it for good, as Rakazo recorded it. */
      always?:true}

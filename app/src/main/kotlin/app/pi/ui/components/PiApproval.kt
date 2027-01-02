@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -93,7 +94,7 @@ internal fun ColumnScope.PiFoldingApproval(name: String, place: String, summary:
 }
 
 @Composable
-private fun PartOf(part: PiApprovalPart) {
+internal fun PartOf(part: PiApprovalPart) {
     val palette = PiTheme.palette
     var open by rememberSaveable(part.title, part.text.hashCode()) { mutableStateOf(part.open) }
     val state = if (open) tr("已展开", "Expanded") else tr("已收起", "Collapsed")
@@ -120,11 +121,11 @@ private fun PartOf(part: PiApprovalPart) {
 
 /** The two answers, and apart from them, so that it is not pressed by mistake, one that lasts. */
 @Composable
-internal fun PiApprovalButtons(approve: String, refuse: String, enabled: Boolean, onApprove: () -> Unit, onRefuse: () -> Unit, lasting: String? = null, onLasting: () -> Unit = {}, tag: String = "agent") {
+internal fun PiApprovalButtons(approve: String, refuse: String, enabled: Boolean, onApprove: () -> Unit, onRefuse: () -> Unit, lasting: String? = null, onLasting: () -> Unit = {}, tag: String = "agent", /** Of the button that does it: for what cannot be undone. */ tone: Color? = null, tall: Boolean = false, refusable: Boolean = enabled) {
     val quiet = if (PiTheme.isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
-    Row(horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline), modifier = Modifier.padding(top = 2.dp)) {
-        PiPrimaryButton(approve, onApprove, Modifier.weight(1f).testTag("$tag-approve"), enabled = enabled)
-        PiSecondaryButton(refuse, onRefuse, Modifier.weight(1f).testTag("$tag-refuse"), enabled = enabled, containerColor = quiet)
+    Row(horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline), modifier = Modifier.padding(top = if (tall) 0.dp else 2.dp)) {
+        PiPrimaryButton(approve, onApprove, Modifier.weight(1f).testTag("$tag-approve"), enabled = enabled, tone = tone, tall = tall)
+        PiSecondaryButton(refuse, onRefuse, Modifier.weight(1f).testTag("$tag-refuse"), enabled = refusable, tall = tall, containerColor = quiet)
     }
     if (lasting != null) PiSecondaryButton(lasting, onLasting, Modifier.fillMaxWidth().padding(top = 4.dp).testTag("$tag-always"), enabled = enabled, containerColor = quiet)
 }

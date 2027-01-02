@@ -181,8 +181,8 @@ class StudioApi internal constructor(
     /** Deletes the conversation for good. */
     fun agentClear(whom: String? = null) { agentPost("clear", buildJsonObject { }, whom) }
     /** `{accepted, message}`: whether this answer was applied, and the card as it is now. */
-    fun agentAnswer(message: String, run: String, effect: String?, answer: String, whom: String? = null): JsonObject = agentPost("answer", buildJsonObject {
-        put("messageId",message); put("runId",run); put("answer",answer); effect?.let { put("effectId",it) }
+    fun agentAnswer(message: String, run: String, effect: String?, answer: String, whom: String? = null, left: List<String> = emptyList()): JsonObject = agentPost("answer", buildJsonObject {
+        put("messageId",message); put("runId",run); put("answer",answer); effect?.let { put("effectId",it) }; if (left.isNotEmpty()) put("left",JsonArray(left.map(::JsonPrimitive)))
     }, whom)
     /** The owner's answer to a card. Once however often it is repeated with the same `id`. */
     fun agentCard(answer: JsonObject, whom: String? = null) { agentPost("card", answer, whom) }
@@ -207,8 +207,8 @@ class StudioApi internal constructor(
     fun crewOlder(id: String, before: Long): JsonObject = execute(request("api","v1","agent","crew",id,"messages",query=mapOf("before" to before.toString())))
     fun crewSend(id: String, name: String, text: String, whom: String? = null): Long = agentPost("crew/$id/send", buildJsonObject { put("id",name); put("text",text) }, whom).text("seq").toDouble().toLong()
     fun crewStop(id: String, whom: String? = null) { agentPost("crew/$id/stop", buildJsonObject { }, whom) }
-    fun crewAnswer(id: String, message: String, run: String, effect: String?, answer: String, whom: String? = null): JsonObject = agentPost("crew/$id/answer", buildJsonObject {
-        put("messageId",message); put("runId",run); put("answer",answer); effect?.let { put("effectId",it) }
+    fun crewAnswer(id: String, message: String, run: String, effect: String?, answer: String, whom: String? = null, left: List<String> = emptyList()): JsonObject = agentPost("crew/$id/answer", buildJsonObject {
+        put("messageId",message); put("runId",run); put("answer",answer); effect?.let { put("effectId",it) }; if (left.isNotEmpty()) put("left",JsonArray(left.map(::JsonPrimitive)))
     }, whom)
     fun crewCard(id: String, answer: JsonObject, whom: String? = null) { agentPost("crew/$id/card", answer, whom) }
     fun crewCardFailed(id: String, report: JsonObject, whom: String? = null) { agentPost("crew/$id/card/failed", report, whom) }

@@ -34,7 +34,7 @@ const cardShape=z.object({
     summary:z.string().max(160),supersedes:z.string().max(256).optional(),userMessage:z.string().max(2048).optional(),
   }).strict()
 const failedShape=z.object({id:nonce,surfaceId:z.string().max(256).nullable(),errors:z.array(z.string().max(400)).min(1).max(8)}).strict()
-const answerShape=z.object({messageId:key,runId:key,effectId:key.optional(),answer:z.string().trim().min(1).max(20_000)}).strict()
+const answerShape=z.object({messageId:key,runId:key,effectId:key.optional(),answer:z.string().trim().min(1).max(20_000),/** Calls of the card that he left out. */ left:z.array(key).max(20).optional()}).strict()
 /** A phone that cannot keep up is dropped; it reconnects and starts from the current state. */
 const MAX_BUFFERED=8*1024*1024
 

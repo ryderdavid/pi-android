@@ -119,7 +119,7 @@ export class RoomTalk {
 
   // ---- cards that stand in the thread
   private split(id:string){ const [,thread,rest]=/^(cr-[0-9a-f]{6})\/(.+)$/s.exec(id)??[]; return thread&&this.o.crew()?.known(thread)?{thread,rest}:null }
-  async answer(card:{messageId:string,runId:string,effectId?:string,answer:string}){
+  async answer(card:{messageId:string,runId:string,effectId?:string,answer:string,left?:string[]}){
     const at=this.split(card.messageId)
     if(!at)return null
     const r=await this.o.crew()!.answer(at.thread,{...card,messageId:at.rest})

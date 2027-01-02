@@ -1,0 +1,4 @@
+- [x] 1 Host: `card` and `left` in `ui.confirm`, with tests and a new bundle
+- [x] 2 Service: card checked, left out, followed to its end, with tests
+- [x] 3 App: `PiRequestCard`, compared with the board in light, dark, narrow and large
+- [ ] 4 Release: packages of the assistant, service, app; the owner's look

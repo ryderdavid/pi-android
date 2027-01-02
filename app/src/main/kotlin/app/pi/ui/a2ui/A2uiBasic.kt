@@ -592,11 +592,11 @@ private fun A2CheckBox(scope: A2uiComponentScope, modifier: Modifier) {
 
 /** `.rad`'s multi-select twin (same marks as the pi-ui choice block). */
 @Composable
-internal fun A2uiCheckMark(selected: Boolean) {
+internal fun A2uiCheckMark(selected: Boolean, size: androidx.compose.ui.unit.Dp = 18.dp) {
     val palette = PiTheme.palette
     Box(
         modifier = Modifier
-            .size(18.dp)
+            .size(size)
             .clip(PiShapes.tag)
             .background(if (selected) palette.accent else palette.pageBg)
             .border(1.5.dp, if (selected) palette.accent else palette.dim, PiShapes.tag),

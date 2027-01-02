@@ -102,7 +102,7 @@ internal class CrewChat private constructor(val id: String, private val api: Stu
         if (message.id in answering) return
         answering = answering + message.id
         scope.launch {
-            val reply = attempt("answer") { api.crewAnswer(id, message.id, block.runId, block.effectId.ifEmpty { null }, answer, AgentStore.whom) }
+            val reply = attempt("answer") { api.crewAnswer(id, message.id, block.runId, block.effectId.ifEmpty { null }, answer, AgentStore.whom, block.left) }
             answering = answering - message.id
             if (reply == null) return@launch onResult(AgentStore.AnswerResult.Failed)
             (reply["message"] as? JsonObject)?.let { runCatching { AgentJson.decodeFromJsonElement<AgentMessage>(it) }.getOrNull() }

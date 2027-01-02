@@ -154,6 +154,17 @@ const BASE_AUTOCOMPLETE_PROVIDER = {
 
 const AUTOCOMPLETE_TIMEOUT_MS = 1500;
 
+/** Data only, and not more than a phone should get. A card that does not fit leaves title and message. */
+function boundedCard(card) {
+  if (!card || typeof card !== "object") return undefined;
+  try {
+    const text = JSON.stringify(card);
+    return text.length <= 128 * 1024 ? JSON.parse(text) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function createUiContext({ hub, surfaces, theme, themeHandle = null, flags }) {
   const state = {
     editorText: "",
@@ -209,6 +220,8 @@ export function createUiContext({ hub, surfaces, theme, themeHandle = null, flag
   }
 
   const context = {
+    /** confirm() takes `card` (what is asked, as data) and `left` (called with the items the owner left out). */
+    cards: true,
     // ---- 对话框 ---------------------------------------------------------
     async select(title, options, opts) {
       const blockedKind = typeof opts?.blockedKind === "string" && opts.blockedKind ? opts.blockedKind : "question";
@@ -217,7 +230,14 @@ export function createUiContext({ hub, surfaces, theme, themeHandle = null, flag
     },
     async confirm(title, message, opts) {
       const blockedKind = typeof opts?.blockedKind === "string" && opts.blockedKind ? opts.blockedKind : "permission";
-      return (await hub.ask("ui.confirm", { title, message, timeout: opts?.timeout, blockedKind }, false, opts)) === true;
+      const card = boundedCard(opts?.card);
+      const value = await hub.ask("ui.confirm", { title, message, timeout: opts?.timeout, blockedKind, ...(card ? { card } : {}) }, false, opts);
+      // A yes that leaves out single items of a card. Without a way to say so to the extension it is no yes.
+      if (card && value?.yes === true && Array.isArray(value.left) && typeof opts.left === "function") {
+        opts.left(value.left.filter((id) => typeof id === "string"));
+        return true;
+      }
+      return value === true;
     },
     async input(title, placeholder, opts) {
       const blockedKind = typeof opts?.blockedKind === "string" && opts.blockedKind ? opts.blockedKind : "question";
