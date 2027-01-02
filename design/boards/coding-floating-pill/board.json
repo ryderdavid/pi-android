@@ -56,8 +56,16 @@
       }
     },
     {
+      "id": "filter",
+      "title": "5. Changes, Filter open",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
       "id": "search",
-      "title": "5. Searching sessions",
+      "title": "6. Searching sessions",
       "device": {
         "width": 444,
         "height": 701
@@ -65,7 +73,15 @@
     },
     {
       "id": "narrow",
-      "title": "6. Narrow phone, long name",
+      "title": "7. Narrow phone, long name",
+      "device": {
+        "width": 360,
+        "height": 740
+      }
+    },
+    {
+      "id": "narrowfilter",
+      "title": "8. Narrow phone, Filter open",
       "device": {
         "width": 360,
         "height": 740
@@ -73,7 +89,7 @@
     },
     {
       "id": "dark",
-      "title": "7. Dark, scrolled",
+      "title": "9. Dark, scrolled",
       "device": {
         "width": 444,
         "height": 701
@@ -81,7 +97,7 @@
     },
     {
       "id": "fold",
-      "title": "8. Unfolded, beside a chat",
+      "title": "10. Unfolded, beside a chat",
       "device": {
         "width": 870,
         "height": 657

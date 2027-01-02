@@ -11,8 +11,6 @@
 .hair{flex:none;width:1px;height:18px;margin:0 4px;background:var(--line)}
 /* A long project gives way before anything else does. */
 .drop.project{max-width:none;flex:0 1 auto;min-width:min-content}.drop.project.named{min-width:72px}.drop.project span{overflow:hidden;text-overflow:ellipsis;max-width:180px}
-.need{flex:none;min-width:18px;height:18px;margin-left:5px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--onacc);font:600 calc(12px*var(--ts))/18px Rob;text-align:center;font-variant-numeric:tabular-nums}
-.pill.tight .status-word{display:none}.pill.tight .need{margin-left:0}.pill:not(.tight) .status-icon{display:none}.seg .status-icon{margin:0}
 .fresh{position:absolute;top:7px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
 /* PiFloatingPage(floating): the list goes up to the top of the screen, and is clear of the pill and its 22 at rest. PiChatEdge: SOFT_EDGE over 1.158 of it. */
 .sessionlist{inset:0;padding-top:calc(var(--top) + 22px)}
@@ -25,3 +23,10 @@
 .menu button{width:100%;min-height:48px;display:flex;align-items:center;gap:12px;padding:6px 12px;border-radius:10px;font-size:calc(14px*var(--ts));font-weight:400}.menu span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.menu svg{width:18px;height:18px}.menu small{font-size:calc(13px*var(--ts));color:var(--muted)}.menu [aria-checked=true]{background:color-mix(in srgb,var(--accent) 13%,var(--menu));color:var(--accent);font-weight:500}.menu hr{border:0;height:1px;margin:6px 10px;background:color-mix(in srgb,var(--text) 16%,transparent)}.menu button:active:not(:disabled){background:var(--press);transform:none}
 @media(prefers-reduced-motion:reduce){.menu{animation:none}}
 .drop+.drop{margin-left:3px}
+.round{flex:none}
+.menu.filter{width:272px;max-width:calc(100% - 16px)}
+.menu.above{mask-image:linear-gradient(transparent,#000 36px)}.menu.below{mask-image:linear-gradient(to top,transparent,#000 36px)}.menu.above.below{mask-image:linear-gradient(transparent,#000 36px,#000 calc(100% - 36px),transparent)}
+/* PiSegmentedControl: track 10, thumb 7, 3 around it */
+.status-seg{display:flex;gap:3px;margin:4px 4px 8px;padding:3px;border-radius:10px;background:var(--track-bg);box-shadow:inset 0 1px 3px #0001,inset 0 0 0 .6px var(--line)}
+.menu .status-seg button{flex:1 1 auto;width:auto;min-height:36px;padding:0 6px;gap:5px;justify-content:center;border-radius:7px;font-size:calc(13px*var(--ts));color:var(--muted);white-space:nowrap}.status-seg button span{flex:none}
+.menu .status-seg [aria-pressed=true]{background:var(--thumb);color:var(--text);font-weight:600;box-shadow:var(--sheetshadow),inset 0 0 0 .6px var(--line)}
