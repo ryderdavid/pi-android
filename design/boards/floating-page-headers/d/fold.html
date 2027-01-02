@@ -47,8 +47,8 @@ button.cap svg,.seg svg{width:16px;height:16px;margin:0 -3px 0 3px}.many{display
 .rowtwo{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 12px 10px}.rowtwo::-webkit-scrollbar{display:none}
 /* filters inside the title's pill, after the hairline a chat's tools have */
 .all{min-width:0;flex:0 1 auto;padding-right:4px}.all .name{padding-right:10px}.hair{width:1px;height:18px;background:var(--line);margin-right:4px;flex:none}.seg{position:relative;height:34px;padding:0 9px;border-radius:17px;display:flex;align-items:center;font-size:calc(13px*var(--ts));letter-spacing:.1px;font-weight:500;color:var(--muted);white-space:nowrap;flex:none}.seg::after{content:"";position:absolute;inset:-7px 0}.seg[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 13%,var(--hi));color:var(--accent)}.seg:active{background:#e9e0c6}
-/* never narrower than a circle, and the words 1 lower: their capitals stood 0.7 above the middle */
-.seg{min-width:34px;justify-content:center;line-height:calc(18px*var(--ts))}.seg>span{transform:translateY(1px)}
+/* never narrower than a circle, and the words half a pixel lower, so that their capitals stand in the middle */
+.seg{min-width:34px;justify-content:center;line-height:calc(18px*var(--ts))}.seg>span{transform:translateY(.5px)}
 /* what stands at the left: a circle of 28, 7 from the pill's edge on three sides, so that it follows the curve */
 .mark{width:28px;height:28px;margin-left:7px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--accent)}.mark svg{width:20px;height:20px}.mark.num{background:var(--accent);color:#fff;font-size:calc(14px*var(--ts));line-height:1;font-weight:600;font-variant-numeric:tabular-nums}.mark.num span{transform:translateY(.5px)}.all .name{padding-left:7px}
 /* PiMenu */
