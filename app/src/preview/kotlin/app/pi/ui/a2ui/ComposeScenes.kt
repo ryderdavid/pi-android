@@ -62,6 +62,15 @@ private val scenes = mapOf<String, @Composable (JsonObject) -> Unit>(
             app.pi.studio.agent.AgentMessageView(app.pi.studio.agent.AgentJson.decodeFromJsonElement(app.pi.studio.agent.AgentMessage.serializer(), state.getValue("message")), false, { _, _, _ -> }, {}, onPi = true)
         }
     },
+    // Rows of a list of sessions: [rows] of title, age and project; [top]: where the card begins on the board topic-word.
+    "session-rows" to { state ->
+        val rows = state.getValue("rows").jsonArray.map { it.jsonArray.map { v -> v.jsonPrimitive.content } }
+        androidx.compose.foundation.layout.Column(Modifier.padding(start = PiSpacing.pageHorizontal, end = PiSpacing.pageHorizontal, top = (state["top"]?.jsonPrimitive?.int ?: 0).dp)) {
+            rows.forEachIndexed { i, (title, age, project) ->
+                app.pi.ui.screens.SlimSessionRow(title, age, "", listOf(app.pi.ui.screens.SlimRowChip.Project(project, false)), app.pi.ui.screens.SlimRowTrailing.More, {}, {}, {}, position = app.pi.ui.components.PiCardGroupPosition.of(i, rows.size), named = true)
+            }
+        }
+    },
     "welcome" to { ChatEmptyWelcome(Modifier.fillMaxSize()) },
     "engraving" to { PiCarvedMark() },
     "message" to { state ->

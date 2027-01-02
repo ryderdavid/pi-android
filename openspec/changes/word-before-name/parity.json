@@ -1,0 +1,14 @@
+{
+  "screens": [
+    {
+      "board": "topic-word",
+      "revision": 1,
+      "direction": "a",
+      "signedOff": "2027-01-01",
+      "words": "No, that's good.",
+      "note": "He signed off the same board with his real titles; it was redacted afterwards at his request and the original deleted.",
+      "scene": "session-rows",
+      "screens": { "sessions": "rows of the card Recent" }
+    }
+  ]
+}
