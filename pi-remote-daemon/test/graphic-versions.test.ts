@@ -8,6 +8,7 @@ import { chartPage } from '../src/chart-tool.ts'
 import { chartIn, redraw } from '../src/graphic-redraw.ts'
 import { Versions, readFor, registerVersions, type Job } from '../src/graphic-versions.ts'
 import { Library, graphicKey, registerLibrary } from '../src/graphics-library.ts'
+import { shut } from '../src/page-look.ts'
 
 const F = '```', spec = { x: { names: ['Mon', 'Tue'], from: 0, count: 2 }, rows: [{ name: 'Gust', unit: 'mph', cells: [20, 31], limits: [10, 20, 30] }] }, page = chartPage({ title: 'Wind & rain <late>', under: 'Rodeo', from: 'NWS' }, spec), second = chartPage({ title: 'Only wind', under: 'Rodeo', from: 'NWS' }, spec)
 const line = (role: string, text: string, more = {}) => ({ message: { role, content: [{ type: 'text', text }], ...more } })
@@ -53,6 +54,7 @@ test('it can be stopped, and fails without harm', async t => {
 })
 
 test('a chart is changed as its spec, and one that is faulty goes back', async t => {
+  t.after(() => shut()) // It is looked at in Chrome where there is one.
   assert.deepEqual(chartIn(page), { title: 'Wind & rain <late>', under: 'Rodeo', from: 'NWS', spec }); assert.equal(chartIn('<div>drawn</div>'), null)
   const lib = new Library(await folder(t)), asked: string[] = [], replies = ['no json', JSON.stringify({ title: 'T', under: 'U', from: 'F', spec: { x: { from: 0, count: 2 }, rows: [{ name: 'Gust', cells: [1] }] } }), JSON.stringify({ title: 'Only wind', under: 'Rodeo', from: 'NWS', spec })]
   const ctx = { model: {}, modelRegistry: { streamSimple: (_m: any, c: any) => ({ result: async () => { asked.push(c.messages[0].content[0].text); return { stopReason: 'stop', content: [{ type: 'text', text: replies[asked.length - 1] }] } } }) } }
