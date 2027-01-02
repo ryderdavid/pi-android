@@ -29,6 +29,14 @@
       }
     },
     {
+      "id": "scrolled",
+      "title": "The softer fade, over a dark picture",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
       "id": "today",
       "title": "Today, to compare",
       "device": {
@@ -54,7 +62,15 @@
     },
     {
       "id": "narrow",
-      "title": "3. A narrower phone keeps its row",
+      "title": "3. A narrower phone: one drop-down",
+      "device": {
+        "width": 384,
+        "height": 832
+      }
+    },
+    {
+      "id": "narrow-open",
+      "title": "The drop-down, open",
       "device": {
         "width": 384,
         "height": 832

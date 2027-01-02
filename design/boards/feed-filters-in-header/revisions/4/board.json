@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "title": "Feed: filters beside the title",
+  "brief": "Ryder reads the Feed on the cover of his Fold8 and wants more of it on the screen. The filters All, For you, News and Saved move from their own row to the right of the title, next to the settings button. Everything else is the app as it is.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt",
+    "app/src/main/kotlin/app/pi/studio/agent/PlaceHeader.kt",
+    "app/src/main/kotlin/app/pi/studio/feed/FeedView.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiFloatingPage.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiChip.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiSearchDock.kt",
+    "design/goldens/feed/stream.json"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "Beside the title",
+      "idea": "One header row: title and time at the left, the four filters and the settings at the right. The feed starts 48 dp higher."
+    }
+  ],
+  "screens": [
+    {
+      "id": "cover",
+      "title": "1. Your cover screen",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "scrolled",
+      "title": "The softer fade, over a dark picture",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "today",
+      "title": "Today, to compare",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "looking",
+      "title": "While it looks for stories",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "trouble",
+      "title": "2. When an update failed",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "narrow",
+      "title": "3. A narrower phone: one drop-down",
+      "device": {
+        "width": 384,
+        "height": 832
+      }
+    },
+    {
+      "id": "narrow-open",
+      "title": "The drop-down, open",
+      "device": {
+        "width": 384,
+        "height": 832
+      }
+    },
+    {
+      "id": "fold",
+      "title": "4. Unfolded",
+      "device": "fold"
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "text",
+      "label": "Text size",
+      "var": "--ts",
+      "min": 0.8,
+      "max": 1.3,
+      "step": 0.01,
+      "unit": ""
+    }
+  ]
+}
