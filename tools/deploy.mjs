@@ -22,6 +22,7 @@ const NODE = process.env.PI_DAEMON_NODE ?? join(homedir(), "mcp-runtime/node-cur
 const FOLD = "100.70.101.118:5555", A35 = "RFCX40K712T";
 const LOOK_MS = 3_000, FETCH_MS = 60_000, TYPING_MS = 180_000, STARTS_MS = 12_000;
 const LABEL = "com.pi.deploy";
+const dry = process.argv.includes("--dry-run");
 
 // ------------------------------------------------------------------ what a landing changes
 
@@ -178,7 +179,15 @@ async function app(main, live) {
   if (!await installWaiting()) say(`Build ${number} waits: the Fold cannot be reached`);
 }
 /** rollout.ts puts the one before it back by itself when the new one does not pass its checks. */
-const service = (main) => step(`Rolling out the service from ${main.slice(0, 8)}`, 8, NODE, ["pi-remote-daemon/scripts/rollout.ts", "deploy", main, "--older"], { PI_DAEMON_NODE: NODE });
+async function service(main) {
+  // The script needs the packages of the service; Git does not bring them.
+  const lock = readFileSync(join(HERE, "pi-remote-daemon/package-lock.json"), "utf8"), mark = join(HERE, "pi-remote-daemon/node_modules/.deploy-lock");
+  if (tried(() => readFileSync(mark, "utf8")) !== lock) {
+    await step("Getting the packages of the service", 5, "npm", ["ci", "--omit=dev", "--no-audit", "--no-fund", "--loglevel=error", "--prefix", "pi-remote-daemon"]);
+    writeFileSync(mark, lock);
+  }
+  await step(`Rolling out the service from ${main.slice(0, 8)}`, 8, NODE, ["pi-remote-daemon/scripts/rollout.ts", "deploy", main, "--older", ...(dry ? ["--dry-run"] : [])], { PI_DAEMON_NODE: NODE });
+}
 
 /** This checkout becomes [main]. What Git ignores stays: the engine files and what was built. */
 function take(main) {
@@ -290,6 +299,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     case "retry": keep({ failed: {} }); console.log("It is tried again."); break;
     case "back": await back(); break;
     case "install-agent": installAgent(); break;
+    // Everything a rollout of the service does, without doing it.
+    case "try-service": mkdirSync(STATE, { recursive: true, mode: 0o700 }); if (!dry) throw Error("Only with --dry-run."); await service(mainNow()); break;
     default: console.error("Use watch, wait [commit], status, pause, resume, retry, back or install-agent."); process.exit(2);
   }
 }
