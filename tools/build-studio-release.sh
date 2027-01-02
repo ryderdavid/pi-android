@@ -37,7 +37,7 @@ export PI_KEYSTORE_PASSWORD
 export PI_KEY_PASSWORD="$PI_KEYSTORE_PASSWORD"
 openssl pkcs12 -export -in "$signing/cert.pem" -inkey "$signing/key.pem" \
   -name "$PI_KEY_ALIAS" -out "$PI_KEYSTORE" -passout env:PI_KEYSTORE_PASSWORD
-./gradlew :app:assembleRelease -Ppi.targetSdk="$target" --no-daemon \
+./gradlew :app:assembleRelease -Ppi.targetSdk="$target" ${PI_VERSION_CODE:+-Ppi.versionCode="$PI_VERSION_CODE"} --no-daemon \
   -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
   -Dorg.gradle.workers.max=4 -Pkotlin.compiler.execution.strategy=in-process \
   -Pkotlin.incremental=true --console=plain

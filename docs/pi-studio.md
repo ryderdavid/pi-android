@@ -685,3 +685,17 @@ Released 2027-01-01: build 175 (0.4.3-studio.153, tag `studio-175`, main at 8180
 Released 2027-01-01: build 176 (0.4.3-studio.154, tag `studio-176`, main at 24493d79) is on the Fold8 over build 175 with its data kept. App only; the daemon stays roll137. A saved item of Feed has a filled bookmark in the accent colour, without a surface behind it (openspec `filled-bookmark`). To go back: build 175.
 
 Released 2027-01-01: build 177 (0.4.3-studio.155, tag `studio-177`, main at d4b6095f) is on the Fold8 over build 176 with its data kept, `com.pi.remote-daemon.roll138` on 4288 runs `releases/d4b6095f842b` (backup `config.before138.json`), and the assistant uses the package copy `60904d7693a1`. Commands, pages, presses, sign-ins and connection proposals ask with cards as well, with their lasting answer as a third button. To go back: build 176, roll137 and `node tools/assistant.ts use a0fa78b36d26` in pi-studio-extensions.
+
+## Releases follow main (2027-01-01)
+
+`com.pi.deploy` (`~/Library/LaunchAgents/com.pi.deploy.plist`, through Studio Launcher) runs `tools/deploy.mjs watch` from its own checkout `.worktrees/deploy` (openspec `live-from-main`). It makes the releases that are noted one by one above; from here on the tags `studio-N`, `release-history.json` and its log say what went out when. State, log and the last signed apps are in `~/.local/state/pi-deploy`.
+
+```sh
+node tools/deploy.mjs status            # what is live, what goes on, what failed and why
+node tools/deploy.mjs wait [commit]     # ends when that landing is live, or says why not
+node tools/deploy.mjs pause | resume
+node tools/deploy.mjs back              # the daemon before this one; for the app: git revert, and land
+node tools/deploy.mjs install-agent [checkout with the engine files]
+```
+
+Build numbers come from the last `studio-N` tag. `dpkg-deb` is missing on this Mac, so the phone's own engine is copied from a checkout that has made a release; after a change of `runtime.lock.json` put the new files into `.worktrees/deploy`.

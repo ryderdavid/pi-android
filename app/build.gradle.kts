@@ -50,8 +50,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 26
         targetSdk = piTargetSdk
-        versionCode = 178
-        versionName = "0.4.3-studio.156"
+        // The deployer gives the number (openspec live-from-main): nobody changes it by hand.
+        versionCode = (project.findProperty("pi.versionCode") as String?)?.toInt() ?: 178
+        versionName = "0.4.3-studio.${versionCode!! - 22}"
 
         // The bundled runtime is aarch64-only: proot loader, glibc rootfs, Node.
         // One ABI, no `splits`: the APK carries hundreds of prebuilt binaries and

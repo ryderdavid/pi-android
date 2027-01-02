@@ -110,7 +110,7 @@ jobs:
       - name: Verify cold-startup speed invariants
         run: node tools/check-startup-perf.mjs
       - name: Screens are built from shared UI parts
-        run: node --test tools/check-ui-consistency.test.mjs && node tools/check-ui-consistency.mjs
+        run: node --test tools/check-ui-consistency.test.mjs tools/deploy.test.mjs && node tools/check-ui-consistency.mjs
 
   # The APK is built by apk.yml: by night, and when the build setup changes.
 
