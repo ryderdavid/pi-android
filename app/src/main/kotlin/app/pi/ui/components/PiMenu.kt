@@ -89,6 +89,8 @@ data class PiMenuItem(
     val about: String? = null,
     /** At the end of the row, in the place of the check. */
     val aside: String? = null,
+    /** How many wait behind it, as a filled number. */
+    val count: Int = 0,
     /** It leads to more. */
     val leads: Boolean = false,
     val onSelect: () -> Unit,
@@ -137,11 +139,7 @@ fun PiMenu(
     ) {
         val figures = items.any { it.figure != null }
         items.forEach { item ->
-            if (item.dividerBefore) HorizontalDivider(
-                Modifier.padding(horizontal = PiSpacing.unit, vertical = PiSpacing.gutter),
-                // The outline colours are made for the page and vanish on this lighter surface in the dark.
-                thickness = PiSpacing.hairlineThin, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
-            )
+            if (item.dividerBefore) PiMenuLine()
             PiMenuRow(
                 item, onDismiss, figures,
                 if (item.selected) Modifier.onPlaced { val y = it.positionInParent().y.toInt(); chosen = y..(y + it.size.height) } else Modifier,
@@ -149,6 +147,14 @@ fun PiMenu(
         }
     }
 }
+
+/** Between the groups of a menu. */
+@Composable
+internal fun PiMenuLine() = HorizontalDivider(
+    Modifier.padding(horizontal = PiSpacing.unit, vertical = PiSpacing.gutter),
+    // The outline colours are made for the page and vanish on this lighter surface in the dark.
+    thickness = PiSpacing.hairlineThin, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
+)
 
 /** A [PiMenu] with content of its own beside its rows: it stands beside the layout it is written in, and the keyboard goes while it is open. */
 @Composable
@@ -338,6 +344,7 @@ internal fun PiMenuRow(item: PiMenuItem, onDismiss: () -> Unit, /** Some row of 
             if (item.about != null) Text(item.about, style = PiType.caption, color = palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (project != null && item.selected) PiIcon(PiIcons.Check, size = PiIconSize.Inline, tint = ink)
+        PiCount(item.count)
         if (item.leads) PiIcon(PiIcons.ChevronRight, size = PiIconSize.Control, tint = quiet)
         else if (item.aside != null) Text(item.aside, style = if (project != null) PiType.label else PiType.caption, color = palette.muted, maxLines = 1)
         else if (item.selected) PiIcon(PiIcons.Check, size = PiIconSize.Control, tint = ink)

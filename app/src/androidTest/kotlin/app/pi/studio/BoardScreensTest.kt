@@ -66,7 +66,8 @@ import app.pi.ui.navigation.AppTabs
 import app.pi.ui.navigation.ChatListPlace
 import app.pi.ui.navigation.LocalChatListPlace
 import app.pi.ui.screens.ChangeLine
-import app.pi.ui.screens.ChangesFilters
+import app.pi.ui.components.PiSwitchPill
+import app.pi.ui.screens.changesStatus
 import app.pi.ui.screens.ChatEmptyWelcome
 import app.pi.ui.screens.MacProjectPicker
 import app.pi.ui.screens.SessionsScreen
@@ -186,9 +187,9 @@ class BoardScreensTest {
         state.page = ChangePage(needs = 8, total = items.size, board = true, items = items.map {
             it.copy(lane = when (it.stage) { "installed" -> "delivered"; "main" -> "pending"; else -> "work" })
         })
-        rule.setContent { Solarized { AppTabFrame(AppTab.Coding, {}) { PiFloatingPage(top = { Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(PiSpacing.topBarHeight)); ChangesFilters(state) }) { space -> ChangeLine(state, space, Modifier, {}, app.pi.ui.screens.BoardActions({ error("No network") }, {}, { _, _, _, _ -> })) } } } }
+        rule.setContent { Solarized { AppTabFrame(AppTab.Coding, {}) { PiFloatingPage(top = { Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(PiSpacing.topBarHeight)); PiSwitchPill(emptyList(), listOf(changesStatus(state)), false) }) { space -> ChangeLine(state, space, Modifier, {}, app.pi.ui.screens.BoardActions({ error("No network") }, {}, { _, _, _, _ -> })) } } } }
         keep("changes"); on.runOnMainSync { StudioBuilds.showForTest(emptyList()) }
-        rule.onNodeWithTag("filter-closed", useUnmergedTree = true).performClick(); rule.runOnIdle { assertEquals("closed", state.filter.scope) }
+        rule.onNodeWithTag("filter-status").performClick(); rule.onNodeWithTag("filter-closed").performClick(); rule.runOnIdle { assertEquals("closed", state.filter.scope) }
     }
     @Test fun theChecklist() {
         dark = false

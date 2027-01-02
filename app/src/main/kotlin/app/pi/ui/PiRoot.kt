@@ -420,6 +420,10 @@ fun PiSeg(
     dotIndices: Set<Int> = emptySet(),
     /** Before each name, in its colour. */
     figure: (@Composable (Int, Color) -> Unit)? = null,
+    /** With [fillWidth]: how the width is shared, where the names differ much in length. */
+    shares: List<Float>? = null,
+    /** After a name: how many wait there. */
+    counts: Map<Int, Int> = emptyMap(),
 ) {
     val view = LocalView.current
     val isDark = PiTheme.isDark
@@ -510,7 +514,7 @@ fun PiSeg(
                 )
                 Box(
                     modifier = Modifier
-                        .then(if (fillWidth) Modifier.weight(1f) else Modifier)
+                        .then(if (fillWidth) Modifier.weight(shares?.get(index) ?: 1f) else Modifier)
                         .heightIn(min = SEG_ITEM_HEIGHT)
                         .graphicsLayer { alpha = if (enabled) 1f else 0.48f }
                         .onGloballyPositioned { coords ->
@@ -557,6 +561,7 @@ fun PiSeg(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        app.pi.ui.components.PiCount(counts[index] ?: 0)
                     }
                 }
             }

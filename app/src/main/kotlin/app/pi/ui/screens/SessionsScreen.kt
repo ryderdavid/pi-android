@@ -1,5 +1,11 @@
 package app.pi.ui.screens
 
+import app.pi.ui.components.piHairline
+import app.pi.ui.components.PiSwitchPill
+import app.pi.ui.components.PiPlaceFilter
+import app.pi.ui.components.PiPlaceChoice
+import app.pi.ui.components.PiPillPicker
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import app.pi.studio.agent.RoundButton
@@ -94,6 +100,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -114,7 +121,6 @@ import java.io.File
 import app.pi.session.list.displayText
 import app.pi.session.list.sessionAgeLabel
 import app.pi.ui.NAVIGATE_BUSY_LABEL
-import app.pi.ui.PiSeg
 import app.pi.ui.PiSessionViewModel
 import app.pi.ui.PiTopBar
 import app.pi.ui.PiTopBarIcon
@@ -387,8 +393,17 @@ fun SessionsScreen(
         if (folded.any { it in currentProjectCwds }) SessionGroupCollapse.collapsed = folded - currentProjectCwds
     }
     val projects = remember(allGroups) { sessionProjects(allGroups) }
-    // A project without a chat left has no filter any more.
-    val chosenProject = SessionGroupCollapse.project?.takeIf { key -> projects.any { projectKeyOf(it) == key } }
+    // A search or "Named only" leaves fewer rows, not fewer projects.
+    val allProjects = remember(studio?.api?.host) { arrayOf(emptyList<SessionGroup>()) }
+    if (unfiltered || allProjects[0].isEmpty()) allProjects[0] = projects
+    val choices = remember(allProjects[0], changes.projects, studioIndex, studio != null) { projectChoices(allProjects[0], if (studio != null) changes.projects.orEmpty() else emptyList(), studioIndex) }
+    // A project with neither sessions nor changes left has no filter any more.
+    val loading = studio != null && changes.projects == null && !changes.legacy
+    val chosen = SessionGroupCollapse.project?.let { key -> choices.firstOrNull { it.key == key } ?: if (loading) ProjectChoice(key, key.substringAfterLast('/'), "") else null }
+    val chosenProject = chosen?.key
+    // One project for both (openspec coding-floating-pill D2).
+    val settled = studioIndex != null && (SessionGroupCollapse.project == null || chosen?.name?.isNotEmpty() ?: !loading)
+    LaunchedEffect(changes, settled, chosen?.name) { if (settled) changes.choose(changes.filter.copy(project = chosen?.name.orEmpty())) }
     val visibleGroups = remember(allGroups, chosenProject) { visibleSessionGroups(allGroups, chosenProject) }
     // Pinned resolves before the archive partition, so pins inside rolled-up folders stay reachable.
     val pinnedEntries = remember(pinnedKeys, archivedSessionKeys, visibleGroups) {
@@ -534,12 +549,20 @@ fun SessionsScreen(
     // A new chat starts here (openspec app-tabs D7); beside an open chat from the round button.
     val beside = LocalChatListPlace.current == ChatListPlace.Beside
     val entry = view == SessionsView.List && !listSearch && !searching && !beside
-    PiFloatingPage(under = bottomInset + PiSpacing.composerBottomGap, top = {
+    val projectFilter = if (choices.size < 2 && chosen == null) null else PiPlaceFilter(
+        "project-filter", listOf(PiPlaceChoice(tr("所有项目", "All projects"), chosen == null, "project-filter:all") { SessionGroupCollapse.project = null }) + choices.mapIndexed { i, p ->
+            PiPlaceChoice(p.label, p.key == chosenProject, "project-filter:" + p.label, apart = i == 0) { SessionGroupCollapse.project = p.key }
+        }, narrows = chosen != null, name = tr("项目", "Project"),
+    )
+    // Changes and the tree scroll inside themselves: nothing of them passes behind the header.
+    PiFloatingPage(floating = true, edge = view == SessionsView.List, under = bottomInset + PiSpacing.composerBottomGap, top = {
         Spacer(Modifier.height(contentPadding.calculateTopPadding()))
         if (listSearch) {
             val focus = remember { FocusRequester() }
             LaunchedEffect(Unit) { if (list.query.query.isEmpty()) runCatching { focus.requestFocus() } }
+            // As high as the pill, whose place it takes.
             PiTopBar(
+                modifier = Modifier.padding(vertical = PiSpacing.tiny),
                 floating = true,
                 onBack = ::closeSearch,
                 navigationContentDescription = tr("关闭搜索", "Close search"),
@@ -551,36 +574,31 @@ fun SessionsScreen(
                         onChange = session::setSessionQuery,
                         error = null,
                         modifier = Modifier.weight(1f).focusRequester(focus).testTag("sessions-search"),
+                        end = projectFilter?.let { { PiPillPicker(it, Modifier.widthIn(max = 150.dp)) } },
                     )
                 },
                 actions = { SessionsViewButton(options, countText) },
             )
-        } else PiTopBar(
-            floating = true,
+        } else PiSwitchPill(
+            views = views.map { item ->
+                PiPlaceChoice(item.label, item == view, "view-" + item.name.lowercase(), dot = item == SessionsView.Changes && item != view && changes.fresh) {
+                    viewIndex = item.ordinal
+                    if (item == SessionsView.Tree) session.refreshTree()
+                }
+            },
+            filters = when {
+                view == SessionsView.List -> listOfNotNull(projectFilter)
+                view == SessionsView.Changes && !changes.legacy -> listOfNotNull(projectFilter, changesStatus(changes))
+                else -> emptyList()
+            },
+            lifted = view == SessionsView.List && listScrolled,
             // As a page it can only go back from what is open in it: Sessions and Changes are two sides of one toggle.
-            onBack = when {
-                view == SessionsView.Changes && changes.search -> ({ changes.back(); Unit })
+            start = when {
                 !page -> onBack
                 view == SessionsView.Tree -> ({ viewIndex = SessionsView.List.ordinal })
                 else -> null
-            },
-            scrolled = when (view) { SessionsView.Changes -> changes.scrolling; SessionsView.List -> listScrolled; SessionsView.Tree -> treeScrolled },
-            titleContent = {
-                PiSeg(
-                    modifier = Modifier.testTag("views").horizontalScroll(rememberScrollState()),
-                    options = views.map { it.label },
-                    selectedIndex = views.indexOf(view),
-                    dotIndices = buildSet {
-                        if (view != SessionsView.Changes && changes.fresh && SessionsView.Changes in views) add(views.indexOf(SessionsView.Changes))
-                    },
-                    onSelect = { index ->
-                        val item = views[index]
-                        viewIndex = item.ordinal
-                        if (item == SessionsView.Tree) session.refreshTree()
-                    },
-                )
-            },
-            actions = {
+            }?.let { back -> { PiTopBarIcon(onClick = back, contentDescription = tr("返回", "Back"), icon = PiIcons.ArrowBack) } },
+            end = {
                 if (view == SessionsView.Changes) RoundButton(PiIcons.Search, tr("搜索变更", "Search changes"), tag = "changes-search", lit = changes.search) {
                     changes.selected = null; changes.document = null; changes.search = !changes.search; if (!changes.search) changes.choose(changes.filter.copy(query = ""))
                 } else if (view == SessionsView.Tree) Box {
@@ -627,12 +645,11 @@ fun SessionsScreen(
                         highlighted = treeSearchOpen,
                     )
                 } else if (view == SessionsView.List) {
-                    RoundButton(PiIcons.Search, tr("搜索和显示方式", "Search and view"), tag = "sessions-search-open", lit = options.namedOnly) { searchOpen = true }
+                    RoundButton(PiIcons.Search, tr("搜索和显示方式", "Search and view"), tag = "sessions-search-open", lit = options.namedOnly) { searchOpen = true; listState.requestScrollToItem(0) }
                 }
             },
         )
         if (view == SessionsView.List) {
-            if (projects.size > 1) ProjectFilters(projects, chosenProject) { SessionGroupCollapse.project = it }
             if (searching || options.namedOnly) {
                 val relevance = list.query.sort == SessionSort.Relevance
                 SessionsFilterLine(
@@ -642,7 +659,7 @@ fun SessionsScreen(
                 )
             }
         }
-        if (view == SessionsView.Changes && studio != null) ChangesFilters(changes)
+        if (view == SessionsView.Changes && studio != null) ChangesNotes(changes)
     }, dock = if (!entry) null else ({
             // Also where there is no chat yet, such as in Scratch.
             val places = remember(allGroups, startIn, studioIndex) { startPlaces(projects, allGroups, startIn, studioIndex) }.filter { newSessionAction(it) != null }
@@ -867,7 +884,7 @@ fun SessionsScreen(
                                         }
                                         fun part(name: String, title: String?, rows: List<FlatSessionRow>) {
                                             if (rows.isEmpty()) return
-                                            if (title != null) item(key = "part:$name", contentType = "part") { SessionsPart(title, Modifier.testTag("sessions-part:$name")) }
+                                            if (title != null) item(key = "part:$name", contentType = "part") { SessionsPart(title, Modifier.testTag("sessions-part:$name"), first = name == "working" && pinnedEntries.isEmpty()) }
                                             itemsIndexed(rows, key = { _, r -> r.summary.file.absolutePath }, contentType = { _, _ -> "session_row" }) { index, row ->
                                                 val summary = row.summary
                                                 val key = summary.file.absolutePath
@@ -1441,7 +1458,8 @@ private fun SessionsEmpty(
 }
 
 @Composable
-internal fun SessionSearchField(query: String, loading: Boolean, onChange: (String) -> Unit, error: String?, modifier: Modifier = Modifier, hint: String = tr("搜索会话、内容或目录…", "Search sessions, content, or folder…")) {
+internal fun SessionSearchField(query: String, loading: Boolean, onChange: (String) -> Unit, error: String?, modifier: Modifier = Modifier, hint: String = tr("搜索会话、内容或目录…", "Search sessions, content, or folder…"),
+    /** At its end, after a line. */ end: (@Composable () -> Unit)? = null) {
     // 本地独立状态：避免后台全文索引回流触发重组时打断中文拼音 IME 组合态。
     var localInput by remember { mutableStateOf(query) }
     LaunchedEffect(query) {
@@ -1468,7 +1486,7 @@ internal fun SessionSearchField(query: String, loading: Boolean, onChange: (Stri
                 contentDescription = null,
             )
         },
-        trailing = if (loading || localInput.isNotEmpty()) {
+        trailing = if (loading || localInput.isNotEmpty() || end != null) {
             {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1504,6 +1522,14 @@ internal fun SessionSearchField(query: String, loading: Boolean, onChange: (Stri
                             contentDescription = tr("清除", "Clear"),
                         )
                     }
+                }
+                if (end != null) Row(
+                    // Its own space at the sides takes that of the field.
+                    Modifier.layout { m, c -> val room = PiSpacing.inline.roundToPx(); val p = m.measure(c.copy(maxWidth = if (c.hasBoundedWidth) c.maxWidth + room else c.maxWidth)); layout((p.width - room).coerceAtLeast(0), p.height) { p.place(0, 0) } },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.small),
+                ) {
+                    Box(Modifier.width(1.dp).height(PiSpacing.unit).background(piHairline()))
+                    end()
                 }
             }
             }
@@ -2055,7 +2081,7 @@ private val SESSION_FOLDER_CARD_START: Dp = SESSION_FOLDER_RAIL_X + SESSION_FOLD
 
 /** The name of a part of the list. */
 @Composable
-private fun SessionsPart(title: String, modifier: Modifier) = Text(
-    title, modifier.fillMaxWidth().padding(horizontal = PiSettingsMetrics.pageHorizontal).padding(start = 4.dp, top = 10.dp, bottom = 8.dp).semantics { heading() },
+private fun SessionsPart(title: String, modifier: Modifier, /** The fade of the header leaves its space already. */ first: Boolean = false) = Text(
+    title, modifier.fillMaxWidth().padding(horizontal = PiSettingsMetrics.pageHorizontal).padding(start = 4.dp, top = if (first) 2.dp else 10.dp, bottom = 8.dp).semantics { heading() },
     style = PiType.caption.copy(fontWeight = FontWeight.SemiBold), color = PiTheme.palette.muted,
 )

@@ -112,7 +112,7 @@ internal fun coding() = listOf(
     list("sessions", "Sessions"),
     list("sessions-search", "Sessions: search") { press("sessions-search-open") },
     list("sessions-older", "Sessions: older than a week") { press("sessions-older") },
-    list("sessions-project", "Sessions of one project") { press("project-filter:reader") },
+    list("sessions-project", "Sessions of one project") { press("project-filter"); press("project-filter:reader") },
     list("session-menu", "The menu of a session") { press("slim-row-more") },
     list("sessions-by-project", "Sessions, project by project"),
     list("project-menu", "What can be done with a project's sessions") { holdLabel("Project actions", 1) },
