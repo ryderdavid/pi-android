@@ -1,0 +1,34 @@
+/* NEW. PiPlacePill: 42 high, segments 34 with 9 at their sides, 4 to the pill's edge, hairline 18 high. The row: 6 above and below 48. */
+.scr{--top:calc(var(--st) + 60px);--pad-top:calc(var(--top) + var(--extra));--k:.52}
+.top{height:60px;padding:6px 10px 6px 12px;gap:8px}
+.pill{--hi:var(--menu);display:flex;align-items:center;height:42px;min-width:0;padding:0 4px;border-radius:21px;overflow-x:auto;background:linear-gradient(color-mix(in srgb,#fff 5%,var(--hi)),var(--hi) 44%,color-mix(in srgb,#000 8%,var(--hi)));box-shadow:inset 0 0 0 .85px var(--line),inset 0 1px 0 rgba(255,255,255,.12),0 calc(5px*var(--k)) calc(12px*var(--k)) rgba(0,0,0,.3);transition:box-shadow 180ms}
+.light .pill{background:linear-gradient(color-mix(in srgb,#fff 22%,var(--hi)),var(--hi) 46%,color-mix(in srgb,var(--page) 8%,var(--hi)));box-shadow:inset 0 0 0 .85px var(--line),inset 0 1px 0 rgba(255,255,255,.9),0 calc(5px*var(--k)) calc(12px*var(--k)) rgba(0,0,0,calc(.11*var(--k)))}
+.moved{--k:.86}
+.seg{position:relative;flex:none;height:34px;min-width:34px;padding:0 9px;border-radius:17px;display:flex;align-items:center;justify-content:center;font-size:calc(13px*var(--ts));line-height:calc(18px*var(--ts));letter-spacing:.1px;color:var(--muted);white-space:nowrap}
+.seg::after{content:"";position:absolute;inset:-7px 0}.seg>span{transform:translateY(.5px)}.seg>svg{width:16px;height:16px;margin:0 -3px 0 3px}
+.seg[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 13%,var(--menu));color:var(--accent)}.scr:not(.light) .seg[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 18%,var(--menu))}
+.seg:active:not(:disabled){background:var(--press)}
+.hair{flex:none;width:1px;height:18px;margin:0 4px;background:var(--line)}
+/* A long project gives way before anything else does. */
+.drop.project{max-width:none;flex:0 1 auto;min-width:min-content}.drop.project.named{min-width:72px}.drop.project span{overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.fresh{position:absolute;top:7px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+/* PiFloatingPage(floating): the list goes up to the top of the screen, and is clear of the pill and its 22 at rest. PiChatEdge: SOFT_EDGE over 1.158 of it. */
+.sessionlist{inset:0;padding-top:calc(var(--top) + 22px)}
+.sessionlist:before{--reach:calc((var(--top) + 22px)*1.158);--from:max(0px,calc((var(--st) - var(--reach)*.19)/.81));top:0;height:var(--reach);background:linear-gradient(var(--page) var(--from),transparent),none;background:var(--page);mask-image:linear-gradient(#000 var(--from),rgba(0,0,0,.98) calc(var(--from) + (100% - var(--from))*.1),rgba(0,0,0,.85) calc(var(--from) + (100% - var(--from))*.24),rgba(0,0,0,.635) calc(var(--from) + (100% - var(--from))*.42),rgba(0,0,0,.46) calc(var(--from) + (100% - var(--from))*.56),rgba(0,0,0,.29) calc(var(--from) + (100% - var(--from))*.68),rgba(0,0,0,.14) calc(var(--from) + (100% - var(--from))*.79),rgba(0,0,0,.05) calc(var(--from) + (100% - var(--from))*.89),transparent)}
+.sessionlist h2:first-child{padding-top:0}
+/* Search as today; Project stands at its end, where the chips stood below it. */
+.in-sessions .search-sessions{height:60px}.sfield{flex:1;min-width:0;height:42px;display:flex;align-items:center;border-radius:16px;background:var(--row-bg);box-shadow:inset 0 0 0 1.3px var(--accent);padding:0 4px 0 12px}.sfield>svg{width:18px;height:18px;color:var(--muted)}.sfield input{flex:1;height:38px;padding:0 6px 0 9px;border:0;background:none;text-overflow:ellipsis}.slot{display:flex;min-width:0;max-width:46%}
+/* PiMenu */
+.veil{position:absolute;inset:0;z-index:11}.menu{position:absolute;z-index:12;min-width:200px;max-width:280px;overflow-y:auto;padding:6px;border-radius:16px;background:var(--menu);box-shadow:0 8px 22px rgba(0,0,0,.16),0 1.5px 3px rgba(0,0,0,.08),0 0 0 1px var(--line);transform-origin:top;animation:pop 120ms}@keyframes pop{from{opacity:.2;transform:scale(.96)}}
+.menu button{width:100%;min-height:48px;display:flex;align-items:center;gap:12px;padding:6px 12px;border-radius:10px;font-size:calc(14px*var(--ts));font-weight:400}.menu span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.menu svg{width:18px;height:18px}.menu small{font-size:calc(13px*var(--ts));color:var(--muted)}.menu [aria-checked=true]{background:color-mix(in srgb,var(--accent) 13%,var(--menu));color:var(--accent);font-weight:500}.menu hr{border:0;height:1px;margin:6px 10px;background:color-mix(in srgb,var(--text) 16%,transparent)}.menu button:active:not(:disabled){background:var(--press);transform:none}
+@media(prefers-reduced-motion:reduce){.menu{animation:none}}
+.drop+.drop{margin-left:3px}
+.round{flex:none}
+.menu.of-filter{width:272px;max-width:calc(100% - 16px)}
+.menu.above{mask-image:linear-gradient(transparent,#000 36px)}.menu.below{mask-image:linear-gradient(to top,transparent,#000 36px)}.menu.above.below{mask-image:linear-gradient(transparent,#000 36px,#000 calc(100% - 36px),transparent)}
+/* PiSegmentedControl: track 10, thumb 7, 3 around it */
+.status-seg{display:flex;gap:3px;margin:4px 4px 8px;padding:3px;border-radius:10px;background:var(--track-bg);box-shadow:inset 0 1px 3px #0001,inset 0 0 0 .6px var(--line)}
+.menu .status-seg button{flex:1 1 auto;width:auto;min-height:36px;padding:0 6px;gap:5px;justify-content:center;border-radius:7px;font-size:calc(13px*var(--ts));color:var(--muted);white-space:nowrap}.status-seg button span{flex:none}
+.menu .status-seg [aria-pressed=true]{background:var(--thumb);color:var(--text);font-weight:600;box-shadow:var(--sheetshadow),inset 0 0 0 .6px var(--line)}
+/* As the count on a column's heading: accent, filled */
+.need{flex:none;min-width:18px;height:18px;margin-left:5px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--onacc);font:600 calc(12px*var(--ts))/18px Rob;text-align:center;font-variant-numeric:tabular-nums}.menu .need{margin:0}

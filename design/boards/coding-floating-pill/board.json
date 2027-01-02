@@ -19,7 +19,7 @@
     {
       "id": "a",
       "name": "One pill",
-      "idea": "The switch and the drop-downs share the pill. Project says which one is chosen and stays the same in both views."
+      "idea": "The switch and the drop-downs share the pill. Project and Status stand side by side; on a screen too narrow for both they become one Filter."
     }
   ],
   "screens": [
@@ -56,8 +56,8 @@
       }
     },
     {
-      "id": "filter",
-      "title": "5. Changes, Filter open",
+      "id": "status",
+      "title": "5. Changes, Status open",
       "device": {
         "width": 444,
         "height": 701

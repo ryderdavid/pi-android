@@ -1,0 +1,730 @@
+<!-- Written by src/build.py -->
+<style>
+/* NEW. PiPlacePill: 42 high, segments 34 with 9 at their sides, 4 to the pill's edge, hairline 18 high. The row: 6 above and below 48. */
+.scr{--top:calc(var(--st) + 60px);--pad-top:calc(var(--top) + var(--extra));--k:.52}
+.top{height:60px;padding:6px 10px 6px 12px;gap:8px}
+.pill{--hi:var(--menu);display:flex;align-items:center;height:42px;min-width:0;padding:0 4px;border-radius:21px;overflow-x:auto;background:linear-gradient(color-mix(in srgb,#fff 5%,var(--hi)),var(--hi) 44%,color-mix(in srgb,#000 8%,var(--hi)));box-shadow:inset 0 0 0 .85px var(--line),inset 0 1px 0 rgba(255,255,255,.12),0 calc(5px*var(--k)) calc(12px*var(--k)) rgba(0,0,0,.3);transition:box-shadow 180ms}
+.light .pill{background:linear-gradient(color-mix(in srgb,#fff 22%,var(--hi)),var(--hi) 46%,color-mix(in srgb,var(--page) 8%,var(--hi)));box-shadow:inset 0 0 0 .85px var(--line),inset 0 1px 0 rgba(255,255,255,.9),0 calc(5px*var(--k)) calc(12px*var(--k)) rgba(0,0,0,calc(.11*var(--k)))}
+.moved{--k:.86}
+.seg{position:relative;flex:none;height:34px;min-width:34px;padding:0 9px;border-radius:17px;display:flex;align-items:center;justify-content:center;font-size:calc(13px*var(--ts));line-height:calc(18px*var(--ts));letter-spacing:.1px;color:var(--muted);white-space:nowrap}
+.seg::after{content:"";position:absolute;inset:-7px 0}.seg>span{transform:translateY(.5px)}.seg>svg{width:16px;height:16px;margin:0 -3px 0 3px}
+.seg[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 13%,var(--menu));color:var(--accent)}.scr:not(.light) .seg[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 18%,var(--menu))}
+.seg:active:not(:disabled){background:var(--press)}
+.hair{flex:none;width:1px;height:18px;margin:0 4px;background:var(--line)}
+/* A long project gives way before anything else does. */
+.drop.project{max-width:none;flex:0 1 auto;min-width:min-content}.drop.project.named{min-width:72px}.drop.project span{overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.fresh{position:absolute;top:7px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+/* PiFloatingPage(floating): the list goes up to the top of the screen, and is clear of the pill and its 22 at rest. PiChatEdge: SOFT_EDGE over 1.158 of it. */
+.sessionlist{inset:0;padding-top:calc(var(--top) + 22px)}
+.sessionlist:before{--reach:calc((var(--top) + 22px)*1.158);--from:max(0px,calc((var(--st) - var(--reach)*.19)/.81));top:0;height:var(--reach);background:linear-gradient(var(--page) var(--from),transparent),none;background:var(--page);mask-image:linear-gradient(#000 var(--from),rgba(0,0,0,.98) calc(var(--from) + (100% - var(--from))*.1),rgba(0,0,0,.85) calc(var(--from) + (100% - var(--from))*.24),rgba(0,0,0,.635) calc(var(--from) + (100% - var(--from))*.42),rgba(0,0,0,.46) calc(var(--from) + (100% - var(--from))*.56),rgba(0,0,0,.29) calc(var(--from) + (100% - var(--from))*.68),rgba(0,0,0,.14) calc(var(--from) + (100% - var(--from))*.79),rgba(0,0,0,.05) calc(var(--from) + (100% - var(--from))*.89),transparent)}
+.sessionlist h2:first-child{padding-top:0}
+/* Search as today; Project stands at its end, where the chips stood below it. */
+.in-sessions .search-sessions{height:60px}.sfield{flex:1;min-width:0;height:42px;display:flex;align-items:center;border-radius:16px;background:var(--row-bg);box-shadow:inset 0 0 0 1.3px var(--accent);padding:0 4px 0 12px}.sfield>svg{width:18px;height:18px;color:var(--muted)}.sfield input{flex:1;height:38px;padding:0 6px 0 9px;border:0;background:none;text-overflow:ellipsis}.slot{display:flex;min-width:0;max-width:46%}
+/* PiMenu */
+.veil{position:absolute;inset:0;z-index:11}.menu{position:absolute;z-index:12;min-width:200px;max-width:280px;overflow-y:auto;padding:6px;border-radius:16px;background:var(--menu);box-shadow:0 8px 22px rgba(0,0,0,.16),0 1.5px 3px rgba(0,0,0,.08),0 0 0 1px var(--line);transform-origin:top;animation:pop 120ms}@keyframes pop{from{opacity:.2;transform:scale(.96)}}
+.menu button{width:100%;min-height:48px;display:flex;align-items:center;gap:12px;padding:6px 12px;border-radius:10px;font-size:calc(14px*var(--ts));font-weight:400}.menu span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.menu svg{width:18px;height:18px}.menu small{font-size:calc(13px*var(--ts));color:var(--muted)}.menu [aria-checked=true]{background:color-mix(in srgb,var(--accent) 13%,var(--menu));color:var(--accent);font-weight:500}.menu hr{border:0;height:1px;margin:6px 10px;background:color-mix(in srgb,var(--text) 16%,transparent)}.menu button:active:not(:disabled){background:var(--press);transform:none}
+@media(prefers-reduced-motion:reduce){.menu{animation:none}}
+.drop+.drop{margin-left:3px}
+.round{flex:none}
+.menu.of-filter{width:272px;max-width:calc(100% - 16px)}
+.menu.above{mask-image:linear-gradient(transparent,#000 36px)}.menu.below{mask-image:linear-gradient(to top,transparent,#000 36px)}.menu.above.below{mask-image:linear-gradient(transparent,#000 36px,#000 calc(100% - 36px),transparent)}
+/* PiSegmentedControl: track 10, thumb 7, 3 around it */
+.status-seg{display:flex;gap:3px;margin:4px 4px 8px;padding:3px;border-radius:10px;background:var(--track-bg);box-shadow:inset 0 1px 3px #0001,inset 0 0 0 .6px var(--line)}
+.menu .status-seg button{flex:1 1 auto;width:auto;min-height:36px;padding:0 6px;gap:5px;justify-content:center;border-radius:7px;font-size:calc(13px*var(--ts));color:var(--muted);white-space:nowrap}.status-seg button span{flex:none}
+.menu .status-seg [aria-pressed=true]{background:var(--thumb);color:var(--text);font-weight:600;box-shadow:var(--sheetshadow),inset 0 0 0 .6px var(--line)}
+/* As the count on a column's heading: accent, filled */
+.need{flex:none;min-width:18px;height:18px;margin-left:5px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--onacc);font:600 calc(12px*var(--ts))/18px Rob;text-align:center;font-variant-numeric:tabular-nums}.menu .need{margin:0}
+</style>
+<main class="scr light" data-id="screen" data-view="coding" data-start='{"page": "changes"}'>
+  <div class="board" data-id="board" aria-label="Changes by stage"></div>
+  <div class="overlay" hidden></div>
+  <div class="status" role="status" hidden></div>
+</main>
+<script>
+// Shared phone chrome. Nav icon paths from the current Research board (PiTabBar).
+const $=(q,node=document)=>node.querySelector(q), $$=(q,node=document)=>Array.from(node.querySelectorAll(q));
+const root=$('main'), view=root.dataset.view;
+const symbols={
+ wifi:'M2 8a16 16 0 0 1 20 0 M5 12a11 11 0 0 1 14 0 M8 16a6 6 0 0 1 8 0 M12 20h.01',
+ signal:'M4 20v-3M9 20v-8M14 20V7M19 20V2', mute:'M3 9h3l5-4v14l-5-4H3z M16 9l5 6m0-6-5 6',
+ folder:'M6 14l1.5-3A2 2 0 0 1 9 10h11a2 2 0 0 1 2 2.5l-1.5 6A2 2 0 0 1 18.5 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v2',
+ search:'M19 11a8 8 0 1 1-16 0 8 8 0 1 1 16 0M21 21l-4.35-4.35',down:'m6 9 6 6 6-6',next:'m9 6 6 6-6 6',prev:'m15 6-6 6 6 6',
+ fold:'m2 6 6 6-6 6m20-12-6 6 6 6',unfold:'m9 6-6 6 6 6m6-12 6 6-6 6',
+ status:'M4 6h16M7 12h10M10 18h4',
+ close:'M18 6 6 18M6 6l12 12',check:'M20 6 9 17l-5-5',
+ branch:'M6 3v12M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 9q0 9-9 9',
+ session:'M21 14a4 4 0 0 1-4 4H9l-6 4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4zM8 9h8m-8 4h5',
+ beads:'M10 5h11M10 12h11M10 19h11M3 5l1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2',
+ doc:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6m-12 5h8m-8 4h6',
+ time:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0M12 6v6l4 2'
+};
+function icon(k){return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+symbols[k]+'"/></svg>'}
+const tabs=`<nav class="tabs" data-id="tabs"><div role="tablist"><button role="tab" data-tab="agents" data-id="tab-agents" aria-selected="false" data-as-is="opens Agents, as today"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14.200A7 7 0 1 1 17 14.200M7 14.200c0 1.900-1 3-2.500 3-1 0-1.700-.5-2-1.300M17 14.200c0 1.900 1 3 2.500 3 1 0 1.700-.5 2-1.300M10.300 15.500v2.200c0 1.900-1.100 3.300-2.800 3.300M13.700 15.500v2.200c0 1.900 1.100 3.300 2.800 3.300M9.600 9.800h.01M14.400 9.800h.01"/></svg></i>Agents</button><button role="tab" data-tab="artifacts" data-id="tab-artifacts" aria-selected="false" data-as-is="opens Artifacts, as today"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></i>Artifacts</button><button role="tab" data-tab="research" data-id="tab-research" aria-selected="false" data-as-is="opens Research, as today"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg></i>Research</button><button role="tab" data-tab="feed" data-id="tab-feed" aria-selected="false" data-as-is="opens Feed, as today"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18h-5M18 14h-8M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2"/><rect x="10" y="6" width="8" height="4" rx="1"/></svg></i>Feed</button><button role="tab" data-tab="coding" data-id="tab-coding" aria-selected="true" data-as-is="Coding is open"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v16M4 7c0-1.700 1.300-3 3-3h13M18 20c-1.700 0-3-1.300-3-3V4"/></svg></i>Coding</button></div></nav>
+<div class="nav" data-as-is="the phone's own keys"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 4-9 8 9 8"/></svg></div>`;
+root.insertAdjacentHTML('afterbegin',`<div class="sys" data-as-is="System status"><span>10:00</span><span>${icon('mute')}${icon('wifi')}${icon('signal')}<i>79</i></span></div>
+<header data-id="top-bar">
+ <div class="top"><div class="pill" data-id="pill"></div><button class="round" aria-label="Search changes" aria-expanded="false" data-id="search">${icon('search')}</button></div>
+</header>${tabs}`);
+const byId=id=>$('[data-id="'+id+'"]');
+</script>
+<script>
+// These are illustrative records. A destination is agreed for the change, not inferred
+// from the repo name. The latest observation must cover the required revision there.
+// Keep existing data-ids stable across design revisions.
+const stages={work:'In progress',pending:'Landed / tests pass',delivered:'Deployed',closed:'Closed'};
+const items=[];
+const target=(name,want,seen,detail)=>({name,want,seen,detail});
+const confirmed=t=>!!t.want&&t.seen===t.want;
+function ready(c){return !c.fix&&c.landed&&c.tests==='passed'}
+function delivered(c){return ready(c)&&c.targets.length>0&&c.targets.every(confirmed)}
+function evaluate(c){
+  if(!ready(c))return 'work';
+  if(!delivered(c))return 'pending';
+  return c.archived&&['accepted','not required'].includes(c.review)&&c.beads.every(b=>b.done)?'closed':'delivered';
+}
+function example(id,title,project,branch,spec,summary,sessions,issues,targets,checks=[],review='required',archived=false){
+  const code=({'pi-android':'pia',VoiceBar:'vb',reader:'rd','flats-evaluator':'fe',NightLog:'nl','studio-service':'svc','photo-tools':'pt','field-notes':'fn'})[project];
+  const landed=Array.isArray(targets);
+  const beads=issues.map((label,i)=>({label,key:`${code}-${id.slice(0,3)}${i+1}`,done:archived||(landed&&i===0&&issues.length>1)}));
+  const c={id,title,project,branch,spec,summary,sessions,beads,targets:landed?targets:[],landed,tests:landed?'passed':'unknown',review,archived,
+    checks:checks.map(([label,tip],i)=>({label,tip,i,note:'',mark:''})),open:false,get stage(){return evaluate(this)}};
+  items.push(c);return c;
+}
+const service=example('daemon','Resume interrupted jobs','studio-service','resume-jobs','resume-studio-jobs',
+  'Reconnect to a job that was already running on the Mac. No phone update is needed.',
+  ['Resume jobs after reconnecting','Keep the last log line'],['Restore the job','Keep the log position'],
+  [target('Mac service','r218','r218','The active process reports r218. A reconnect check passed on the Mac Studio.')],
+  [['The job is still running','Leave a running job and come back to it.'],['The log picks up where it left off','Check that the last line isn’t repeated.']]);
+const site=example('web','Share an observing log','NightLog','share-log','share-observing-log',
+  'Share a read-only copy of an observing log. New entries stay private until shared.',
+  ['Read-only web links'],['Publish a log','Check the shared view'],
+  [target('Production site','web-42','web-42','The public site serves web-42. A read-only link opened successfully in production.')],
+  [['The link opens without a login','Try the link in a private window.'],['Private notes stay hidden','Compare the shared page with your log.']]);
+const search=example('search','Search works offline','reader','offline-search','search-saved-highlights',
+  'Search saved highlights without a connection. The requested destination is the iOS beta group, not the App Store.',
+  ['Find highlights offline','Jump to a saved passage'],['Index saved highlights','Find a highlight offline','Open the correct passage'],
+  [target('TestFlight','iOS 149','iOS 149','Build 149 is available to the requested group of testers.')],
+  [['Find a saved highlight','Switch off Wi-Fi and mobile data, then search for a phrase.'],['Open the right page','Tap a result and check where you land.'],['Keep your place','Go back. The same results should still be there.']]);
+example('recent','Recent coding sessions','pi-android','recent-sessions','open-recent-sessions','Long-press Coding to jump to a recent session.', ['Recent chats from any tab'],['Show recent sessions'],[target('Fold8','Android 157','Android 157','The installed app on the requested device reports version 157.')],[['Open a recent chat','Hold Coding and choose a chat.']]);
+const legacy=example('retry','Retry a stalled transfer','studio-service','retry-transfer','retry-file-transfers','Resume a failed transfer without sending a second copy.', ['Resume a transfer'],['Retry once'],[target('Mac service','r218','r218','The latest service on the Mac includes the transfer fix.')]);
+legacy.request=[['Only one copy arrives','Retry a failed transfer and look in the destination folder.']];
+example('voice','Quieter dictation','VoiceBar','quiet-dictation','reduce-dictation-load','Pause processing when you stop speaking.', ['Less fan noise while dictating'],['Pause between phrases','Check the first word after a pause'],[target('Mac app','1.10.160','1.10.160','The running menu bar app reports 1.10.160.')],[['The fan stays quiet','Dictate for a minute.']]);
+// The same sample can go from awaiting a test result through TestFlight to sign-off.
+const practice=example('export','Export highlights','reader','export-notes','export-book-notes','Save highlights from a book as a Markdown file.', ['Reading notes'],['Export to Markdown','Check the saved file'],[target('TestFlight','iOS 150',null,'The beta group still has 149. Uploading a build does not make it available to testers.')],[['The file has your highlights','Export a book and open the saved Markdown file.']]);
+practice.tests='running';
+practice.reason='Check TestFlight';
+practice.next='Check whether the requested beta group can download 150.';
+example('fold','Fold long replies','pi-android','fold-long-replies','folded-answers','Keep the short answer above the fold.', ['Keep answers short','Preserve scroll position'],['Add the fold control','Keep the reading position','Remember expanded replies'],'work');
+const waiting=example('mic','Remember the last mic','VoiceBar','remember-mic','remember-input-device','When a known microphone reconnects, use it for the next dictation.', ['Choose a microphone'],['Restore microphone choice','Handle a missing device'],'work');
+waiting.tests='failed';
+example('compare','Compare two flat frames side by side','flats-evaluator','compare-reference-frame-with-recent-capture','compare-flat-frames','Compare a new flat against the reference at the same zoom and stretch.', ['Which flat should I keep?','Match image scale'],['Choose a reference','Lock the stretch','Link the zoom','Check on a narrow display'],'work');
+example('quote','Quote part of a reply','pi-android','reply-quotes','quote-in-composer','Put selected text in the message box as a quote without sending it.', ['Reply to a selection'],['Carry over selected text','Keep the draft'],'work');
+example('paths','Show the folder in search','pi-android','folder-paths','show-search-paths','Disambiguate similarly named files with their parent folder.', ['Search result labels'],['Add the folder name'],'work');
+example('read','Save a reading position','reader','book-position','restore-book-position','Keep the same paragraph visible after the text size changes.', ['Read with larger type'],['Keep the visible paragraph','Restore after reflow'],'work');
+const mixed=example('sync','Sync field notes','field-notes','sync-notes','sync-field-notes','Sync notes from the web editor to the iPhone app.', ['Sync on the web','Release to iOS'],['Deploy the editor','Release to the App Store'],[
+  target('Production site','web-53','web-53','The live editor reports web-53 and passed a sync check.'),
+  target('App Store','iOS 2.4','iOS 2.3','2.4 is in TestFlight only. Customers can still download only 2.3.')],
+  [['A new note reaches the phone','Add a note on the web and check the app.']]);
+mixed.reason='1 of 2 · App Store pending';mixed.next='Wait for 2.4 to reach the App Store. The beta is not the requested release.';
+const script=example('backup','Back up observing logs','photo-tools','backup-logs','schedule-log-backup','Run the backup script on the Mac Studio and verify its first scheduled run.', ['Schedule a backup'],['Install the script','Verify the first backup'],[target('Mac schedule','v3',null,'The v3 job is scheduled. The result of the first run is not known yet.')],[],'not required');
+script.reason='First run unverified';script.next='Check the run log for a successful backup made by v3.';script.refresh='The first scheduled v3 run succeeded and its backup was verified.';
+const web=example('map','Show a dark sky map','NightLog','sky-map','publish-sky-map','Publish the map on the production website.', ['Publish the sky map'],['Check the live site'],[target('Production site','web-43','web-42','Staging serves web-43. The production site still serves web-42.')]);
+web.reason='Staging only';web.next='Release web-43 to production and check the public site.';
+const android=example('model','Find a model by name','pi-android','model-search','model-search-to-top','Keep the search field at the top of the model picker.', ['Search the model list'],['Search by label','Keep the field visible'],[target('Fold8','Android 158','Android 157','The phone still reports 157. Building the new APK alone won’t update it.')],[['Search by name','Open the picker and type a model name.']]);
+android.buildable=true;
+const rollback=example('restore','Reconnect to a terminal','studio-service','resume-terminal','restore-terminal','Reconnect without restarting the shell.', ['Keep terminal state'],['Verify reconnection'],[target('Mac service','r219','r218','The Mac rolled back to r218 after the new service failed its startup check.')]);
+rollback.reason='Rolled back';rollback.next='Fix the startup issue and verify the active service again.';
+const unknown=example('rename','Rename image folders','photo-tools','folder-names','rename-image-folders','Rename each image folder by observation date.', ['Folder naming rules'],['Confirm where this runs'],[]);
+unknown.reason='Destination unknown';unknown.next='The plan doesn’t say whether to hand over the script or run it on the Mac. Confirm that before calling it delivered.';
+const cleanup=example('clean','Rotate nightly logs','photo-tools','rotate-logs','rotate-nightly-logs','Keep seven days of logs. The agreed delivery is a successful scheduled run, not just a file in the repository.', ['Nightly log rotation'],['Schedule the script','Check the rotation'],[target('Mac schedule','v2','v2','The 02:00 job ran v2 successfully. The seven expected log files remain.')],[],'not required',true);
+example('audit','Record service restarts','studio-service','restart-log','log-service-restarts','Record one entry when the daemon starts.', ['Service restart log'],['Verify one entry'],[target('Mac service','r218','r218','The live process reports r218 and wrote its startup record.')],[],'not required',true);
+example('draft','Keep a draft when switching chats','pi-android','keep-draft','save-chat-drafts','Return to a chat with its unsent words still in the box.', ['One draft per chat'],['Keep each draft separate','Restore the cursor'],[target('Fold8','Android 157','Android 157','The installed release includes the draft fix.')],[],'accepted',true);
+if(view==='approve'||view==='focus'){service.open=true;service.checks[0].mark='ok'}
+if(view==='narrow'){
+  search.open=true;search.checks[0].mark='ok';search.checks[1].mark='bad';search.checks[1].note='It opens one page too early.';search.failed=true;
+  items.splice(items.indexOf(search),1);items.unshift(search);
+}
+if(view==='empty')for(const c of items.filter(c=>c.stage==='delivered')){c.review='accepted';c.archived=true;c.checks=[];c.beads.forEach(b=>b.done=true)}
+</script>
+<script>
+// NEW. The pill of Sessions and Changes: PiPlacePill with the switch in the place of the title. One project for both views.
+let seenChanges=false;
+window.chosenProject=()=>project;
+const SCOPES=[['open','All'],['needs','Needs you'],['closed','Closed']];
+const inSessions=()=>!!window.Sessions?.open();
+const projectNames=()=>{const seen=window.Sessions?Sessions.names():[];return [...new Set([...seen,...items.map(c=>c.project)])]};
+const projectSeg=(project=window.chosenProject())=>`<button class="seg drop project ${project?'named':''}" data-id="pick-project" aria-haspopup="menu" aria-pressed="${!!project}" aria-label="Project: ${project||'all'}"><span>${project||'Project'}</span>${icon('down')}</button>`;
+const needBadge=(n=needed)=>n?`<b class="need">${n}</b>`:'';
+function statusSeg(key=scope,n=needed){
+  const word=key==='open'?'Status':SCOPES.find(s=>s[0]===key)[1];
+  return `<button class="seg drop" data-id="pick-status" aria-haspopup="menu" aria-pressed="${key!=='open'}" aria-label="Status: ${key==='open'?'all':word}, ${n} need you"><span>${word}</span>${key==='closed'?'':needBadge(n)}${icon('down')}</button>`;
+}
+// Where Project and Status do not fit: both in one menu. One choice shows its name, two show how many there are.
+function filterSeg(){
+  const on=[project,scope!=='open'&&SCOPES.find(s=>s[0]===scope)[1]].filter(Boolean),word=on.length===2?'2 filters':on[0]||'Filter';
+  return `<button class="seg drop project ${on.length===1?'named':''}" data-id="pick-filter" aria-haspopup="menu" aria-pressed="${!!on.length}" aria-label="Filter: ${on.join(', ')||'none'}"><span>${word}</span>${icon('down')}</button>`;
+}
+function drawPill(){
+  const pill=$('.pill'),list=inSessions(),slot=$('.slot');
+  root.classList.toggle('moved',list&&$('.sessionlist')?.scrollTop>2);
+  if(slot){slot.innerHTML=projectSeg();pill.innerHTML='';return}
+  if(!list&&window.Sessions)seenChanges=true;
+  const side=(id,text,on,dot='')=>`<button class="seg" data-id="${id}" aria-pressed="${on}"><span>${text}</span>${dot}</button>`;
+  const views=side('sessions','Sessions',list)+side('changes','Changes',!list,list&&!seenChanges?'<i class="fresh" role="img" aria-label="New"></i>':'')+'<span class="hair"></span>'+'';
+  if(list){pill.innerHTML=views+projectSeg();return}
+  // Decided with the longest status and a count, not with what is chosen: a choice never changes the form. A long project gives way.
+  pill.innerHTML=views+projectSeg('')+statusSeg('needs',Math.max(needed,6));
+  pill.innerHTML=views+(pill.scrollWidth>pill.clientWidth+1?filterSeg():projectSeg()+statusSeg());
+}
+function closeMenu(){$('.veil')?.remove();$('.menu')?.remove()}
+// The status stands in a PiSeg at the top, as in the list's own View menu.
+function menuRows(kind){
+  const status=kind==='filter'?`<div class="status-seg" role="group" aria-label="Status">${SCOPES.map(([v,t])=>`<button data-kind="status" data-value="${v}" data-id="status-${v}" aria-pressed="${v===scope}"><span>${t}</span>${v==='needs'?needBadge():''}</button>`).join('')}</div>`:'';
+  if(kind==='status')return SCOPES.map(([v,t])=>`<button role="menuitemradio" data-kind="status" data-value="${v}" data-id="status-${v}" aria-checked="${v===scope}"><span>${t}</span>${v==='needs'?needBadge():''}${v===scope?icon('check'):''}</button>`).join('');
+  return status+[['','All projects'],...projectNames().map(n=>[n,n])].map(([v,t],i)=>(i===1?'<hr>':'')+`<button role="menuitemradio" data-kind="project" data-value="${v}" data-id="menu-${v||'all'}" aria-checked="${v===project}"><span>${t}</span>${v===project?icon('check'):''}</button>`).join('');
+}
+function openMenu(kind){
+  const from=byId('pick-'+kind).getBoundingClientRect();
+  root.insertAdjacentHTML('beforeend',`<div class="veil"></div><div class="menu of-${kind}" role="menu" data-id="menu-${kind}">${menuRows(kind)}</div>`);
+  const menu=$('.menu'),top=from.bottom+8;
+  menu.style.top=top+'px';menu.style.left=Math.max(8,Math.min(from.left,innerWidth-menu.offsetWidth-8))+'px';
+  menu.style.maxHeight=innerHeight-top-8-parseFloat(getComputedStyle($('.nav')).height)+'px';
+  const edges=()=>{menu.classList.toggle('above',menu.scrollTop>1);menu.classList.toggle('below',menu.scrollTop+menu.clientHeight<menu.scrollHeight-1)};menu.onscroll=edges;
+  if(project)$('[aria-checked=true]',menu)?.scrollIntoView({block:'nearest'});edges();
+}
+window.addEventListener('click',e=>{
+  const row=e.target.closest('.menu button'),pick=e.target.closest(".drop");
+  if($('.menu')){
+    e.stopPropagation();
+    // Filter stays open, so that both can be set; a tap beside it closes it.
+    const stays=row&&$('.menu.of-filter'),at=$('.menu').scrollTop;
+    if(!stays){if(!row&&e.target.closest('.menu'))return;closeMenu();if(!row)return}
+    if(row.dataset.kind==='project')project=row.dataset.value;else scope=row.dataset.value;
+    if(inSessions()){Sessions.choose();drawPill()}else render(scope==='open'?'delivered':'first');
+    if(stays){const m=$('.menu');m.innerHTML=menuRows('filter');m.scrollTop=at}
+  }else if(pick){e.stopPropagation();openMenu(pick.dataset.id.slice(5))}
+},true);
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('.menu')){e.stopPropagation();closeMenu()}},true);
+window.addEventListener('scroll',e=>{if(e.target.classList?.contains('sessionlist'))root.classList.toggle('moved',e.target.scrollTop>2)},true);
+window.addEventListener('resize',()=>{closeMenu();drawPill()});document.fonts.ready.then(()=>drawPill());
+</script>
+<script>
+// Standalone preview. Stages come from simulated events, never from dragging a card.
+const board=$('.board'),overlay=$('.overlay'),statusBox=$('.status');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const motion=()=>reduced.matches?'instant':'smooth';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let needed=0;
+let scope=['approve','narrow','empty'].includes(view)?'needs':'open',project='',query='',noticeTimer,returnFocus;
+const needs=c=>c.stage==='delivered'&&c.review==='required'&&!c.closing;
+if(view==='script')scope='closed';
+const destination=c=>c.targets.map(t=>t.name).join(' + ');
+const where=c=>c.targets.map(t=>t.name+' · '+t.want).join(' / ');
+function button(id,inside,cls='',attrs=''){
+  return `<button data-id="${id}" class="${cls}" ${attrs}>${inside}</button>`;
+}
+function link(c,key,kind,n,label){
+  const title=n?`${n} ${label}${n>1?'s':''}`:label;
+  const text=n?`<span class="long">${title}</span><span class="short">${kind==='session'?n+(n===1?' chat':' chats'):title}</span>`:'<span class="long">OpenSpec</span><span class="short">Spec</span>';
+  return button(`${key}-${c.id}`,icon(kind)+text,'',`aria-label="${title} · ${c.title}" data-detail="${key}"`);
+}
+function review(c){
+  const id=c.id,checks=c.checks;
+  const works=checks.filter(r=>r.mark==='ok').length,problems=checks.filter(r=>r.mark==='bad').length;
+  const left=checks.length-works-problems;
+  const summary=[works&&`close ${works}`,problems&&`fix ${problems}`,left&&`leave ${left}`].filter(Boolean).join(', ');
+  const label=c.sending?'Sending…':!works&&!problems?'Answer at least one':works===checks.length?'Everything works, close it out':summary[0].toUpperCase()+summary.slice(1);
+  const off=c.sending?'disabled':'';
+  const rows=checks.map(r=>{
+    const mark=(kind,glyph,text)=>button(`${kind}-${id}-${r.i}`,icon(glyph),kind,`aria-pressed="${r.mark===kind}" data-mark="${kind}" data-index="${r.i}" aria-label="${text}: ${r.label}" ${off}`);
+    return `<div class="try" data-id="check-${id}-${r.i}"><div>${r.label}<small>${r.tip}</small></div><div class="verdict">${mark('bad','close','Problem')}${mark('ok','check','Works')}</div>${r.mark==='bad'?`<textarea data-id="note-${id}-${r.i}" data-index="${r.i}" aria-label="What’s wrong? ${r.label}" placeholder="What’s wrong?" maxlength="2000" rows="2" ${off}>${esc(r.note)}</textarea>`:''}</div>`;
+  }).join('');
+  return `<div class="review" data-id="review-${id}"><small class="context">${where(c)} · ${works+problems} of ${checks.length} answered</small>${rows}${button(`submit-${id}`,label,'primary',`data-send ${off||(!works&&!problems?'disabled':'')}`)}<small ${c.failed?'class="error" role="alert"':''}>${c.failed?'Couldn’t send it. Your answers are kept.':`Goes to “${c.sessions[0]}”. Unmarked items stay open.`}</small></div>`;
+}
+function action(c){
+  const id=c.id;
+  const note=(text,kind='',glyph='time')=>`<div data-id="state-${id}" class="state ${kind}">${icon(glyph)}${text}</div>`;
+  if(c.closing)return note('Sent · waiting for closure');
+  if(c.fix)return note('Fix requested','problem','session');
+  if(c.busy)return note(c.busy);
+  if(c.stage==='work'){
+    if(c.tests==='failed')return note('Tests failed','problem','close');
+    if(c===practice&&c.tests==='running')return button('tests-'+id,'Check tests'+icon('next'),'action','data-test-result');
+    return '';
+  }
+  if(needs(c)){
+    if(!c.checks.length)return button('request-'+id,'Get checklist'+icon('next'),'action','data-request');
+    return button('signoff-'+id,`<span>Sign off</span><span>${destination(c)}</span>${icon('down')}`,'action',`data-open aria-expanded="${c.open}"`)+(c.open?review(c):'');
+  }
+  if(c.stage==='pending'){
+    if(c===practice)return button('pending-'+id,c.reason+icon('next'),'action','data-deployment');
+    if(c.buildable)return button('select-'+id,`<i class="tick">${icon('check')}</i>Ready to build`,'action pick',`data-pick aria-pressed="${!!c.picked}"`)+(c.picked?`<div class="build"><small>${c.project} · All of main included</small>${button('build-'+id,'Build this one','primary','data-build')}</div>`:'');
+    return button('pending-'+id,`<span>${icon('time')}${c.reason}</span>${icon('next')}`,'action explain','data-detail="delivery"');
+  }
+  if(c.stage==='closed')return button('proof-'+id,`<span>${icon('check')}${destination(c)}</span>${icon('next')}`,'action explain','data-detail="delivery"');
+  if(c.stage==='delivered')return note('Verified · closing records');
+  return '';
+}
+function card(c){
+  const title=`<strong>${c.title}</strong><span class="meta"><span class="project">${c.project}</span><span class="branch">${icon('branch')}<span>${c.branch}</span></span></span>`;
+  return `<article class="ticket" data-id="card-${c.id}" data-change="${c.id}">${button('change-'+c.id,title,'summary',`data-detail="change" aria-label="${c.title} · Change details"`)}<div class="links" data-id="links-${c.id}">${link(c,'sessions','session',c.sessions.length,'session')}${link(c,'beads','beads',c.beads.length,'Bead')}${link(c,'spec','doc',0,'OpenSpec')}</div>${action(c)}</article>`;
+}
+const mainDisplay=matchMedia('(min-width:640px)');
+const folded=new Set((root.dataset.folded||'closed').split(' '));
+const places=new Map();
+function lane(s,rows){
+  const arrows=['prev','next'].map(k=>button(k+'-'+s,icon(k),'navbtn',`hidden data-nav="${k}" aria-label="${k==='prev'?'Previous':'Next'} stage"`)).join('');
+  const toggle=button('fold-'+s,'','fold-toggle',`hidden data-fold="${s}" aria-controls="stack-${s}"`);
+  return `<section class="lane ${rows.some(needs)?'attention':''}" data-id="lane-${s}" data-stage="${s}"><h2 data-id="heading-${s}"><span class="stage-label">${stages[s]}</span><span class="number">${rows.length}</span>${arrows}${toggle}</h2><div class="stack" tabindex="0" aria-label="${stages[s]}" id="stack-${s}" data-id="list-${s}"><div class="pile">${rows.map(card).join('')}</div></div></section>`;
+}
+// Keep the card under the header in place, even when the other cards rewrap.
+function rememberPlaces(){
+  for(const list of $$('.stack:not([hidden])',board)){
+    const top=list.scrollTop;
+    const card=top ? $$('.ticket',list).find(el=>el.offsetTop+el.offsetHeight>top+48) : null;
+    places.set(list.id,{top,id:card?.dataset.id,offset:card?card.offsetTop-top:0});
+  }
+}
+function arrange(){
+  const cols=$$('.lane',board),wide=mainDisplay.matches&&cols.length>1;
+  board.classList.toggle('foldable',wide);
+  const open=cols.filter(col=>!wide||!folded.has(col.dataset.stage));
+  // A filter must always reveal its results, without rewriting the full board's layout.
+  if(!open.length&&cols.length)open.push(cols[0]);
+  for(const col of cols){
+    const s=col.dataset.stage,bar=!open.includes(col),toggle=$('[data-fold]',col);
+    col.classList.toggle('folded',bar);
+    $('.stack',col).hidden=bar;
+    toggle.hidden=!wide||(!bar&&open.length===1);
+    toggle.setAttribute('aria-expanded',String(!bar));
+    toggle.setAttribute('aria-label',(bar?'Expand ':'Collapse ')+stages[s]+' · '+$('.number',col).textContent);
+    toggle.innerHTML=icon(bar?'unfold':'fold');
+  }
+  depth();
+  for(const list of $$('.stack:not([hidden])',board)){
+    const place=places.get(list.id);if(!place)continue;
+    const card=place.id&&byId(place.id);
+    list.scrollTop=card&&list.contains(card)?card.offsetTop-place.offset:place.top;
+    list.classList.toggle('scrolled',list.scrollTop>1);
+  }
+}
+function toggleLane(s){
+  const wasBar=byId('lane-'+s).classList.contains('folded');
+  const before=$$('.lane',board).map(col=>[col,col.getBoundingClientRect().left]);
+  rememberPlaces();
+  if(wasBar){
+    for(const col of $$('.lane:not(.folded)',board))folded.delete(col.dataset.stage);
+    folded.delete(s);
+  }else folded.add(s);
+  arrange();
+  // Animate after measuring at the final widths, not through intermediate card layouts.
+  for(const [col,x] of before){
+    const dx=x-col.getBoundingClientRect().left;
+    if(dx||col.dataset.stage===s)animate(col,[{transform:'translateX('+dx+'px)',opacity:col.dataset.stage===s ? .35 : 1},{transform:'none',opacity:1}]);
+  }
+}
+mainDisplay.addEventListener('change',()=>{if(!board.hidden){rememberPlaces();arrange()}});
+function arrows(){
+  const columns=$$('.lane'),box=board.getBoundingClientRect();
+  if(board.classList.contains('foldable')){for(const b of $$('[data-nav]',board))b.hidden=true;return}
+  const visible=columns.filter(col=>{const r=col.getBoundingClientRect();return (r.left+r.right)/2>box.left&&(r.left+r.right)/2<box.right});
+  for(const col of columns){
+    $('[data-nav="prev"]',col).hidden=col!==visible[0]||col===columns[0];
+    $('[data-nav="next"]',col).hidden=col!==visible.at(-1)||col===columns.at(-1);
+  }
+}
+board.addEventListener('scroll',arrows,{passive:true});
+function depth(){
+  arrows();
+  for(const col of $$('.lane:not(.folded)')){
+    const pile=$('.pile',col),list=$('.stack',col);
+    col.style.setProperty('--depth',Math.min(col.clientHeight,pile.offsetHeight+56)+'px');
+    const room=col.clientHeight-48-parseFloat(getComputedStyle(list).paddingBottom);
+    list.classList.toggle('fits',pile.offsetHeight<=room);
+    list.classList.toggle('scrolled',list.scrollTop>1);
+  }
+}
+function jump(stage,smooth=true){
+  const col=byId('lane-'+stage);if(!col)return;
+  board.scrollTo({left:col.offsetLeft-parseFloat(getComputedStyle(board).paddingLeft),behavior:smooth?motion():'instant'});
+}
+function render(stage){
+  if(board.hidden)return;
+  const previous=board.scrollLeft;
+  rememberPlaces();
+  const matches=items.filter(c=>(!project||c.project===project)&&(!query||[c.title,c.project,c.branch,c.spec,where(c),c.reason,...c.sessions,...c.beads.flatMap(b=>[b.label,b.key])].join(' ').toLowerCase().includes(query)));
+  needed=matches.filter(needs).length;drawPill();
+  const rows=matches.filter(c=>scope==='needs'?needs(c):scope==='closed'?c.stage==='closed':true);
+  const empty=scope==='needs'&&!query?'Nothing needs you':'No matching changes';
+  const html=Object.keys(stages).map(s=>{
+    const group=rows.filter(c=>c.stage===s);
+    if(!group.length)return '';
+    return lane(s,group);
+  }).join('');
+  board.innerHTML=html||`<div class="blank" data-id="empty"><h2>${empty}</h2>${button('reset','Show all changes','textbtn')}</div>`;
+  $$('.stack').forEach(el=>{el.onscroll=()=>el.classList.toggle('scrolled',el.scrollTop>1)});
+  arrange();board.scrollLeft=stage?0:previous;if(stage)jump(stage,false);arrows();
+}
+function animate(el,frames,time=240){if(el&&!reduced.matches)el.animate(frames,{duration:time,easing:'cubic-bezier(.2,0,0,1)'})}
+function replace(c,expand=false){
+  const el=byId('card-'+c.id);if(board.hidden||!el)return;
+  const list=el.closest('.stack'),y=list.scrollTop,before=el.offsetHeight;
+  const focus=el.contains(document.activeElement)?document.activeElement.dataset.id:null;
+  el.innerHTML=card(c).split(/<article[^>]*>/)[1].replace(/<\/article>$/,'');
+  const after=el.offsetHeight;list.scrollTop=y;depth();
+  if(expand){
+    el.style.overflow='clip';animate(el,[{height:before+'px'},{height:after+'px'}]);
+    if(c.open){animate($('.review',el),[{opacity:0},{opacity:1}]);list.scrollTo({top:el.offsetTop-48,behavior:motion()})}
+  }
+  if(focus)byId(focus)?.focus({preventScroll:true});
+}
+function notice(text,link='',go){
+  if(board.hidden)return;
+  clearTimeout(noticeTimer);statusBox.hidden=false;statusBox.textContent=text;
+  if(link){statusBox.insertAdjacentHTML('beforeend',button('notice-link',link));byId('notice-link').onclick=()=>{statusBox.hidden=true;go()}}
+  noticeTimer=setTimeout(()=>statusBox.hidden=true,4200);
+}
+function reset(){scope='open';project='';query='';$('.searchbox')?.remove();byId('search').setAttribute('aria-expanded','false');render('work')}
+function showCard(c){
+  if(board.hidden)return;
+  if(mainDisplay.matches&&c.stage!=='closed')folded.delete(c.stage);
+  project='';if(query)reset();scope=c.stage==='closed'?'closed':'open';render(c.stage);
+  const el=byId('card-'+c.id);el?.scrollIntoView({block:'nearest',inline:'nearest',behavior:motion()});
+  animate(el,[{opacity:.28,transform:'translateY(12px)'},{opacity:1,transform:'none'}]);
+}
+function submit(c){
+  if(c.sending||!needs(c)||!c.checks.some(r=>r.mark))return;
+  c.failed=false;c.sending=true;replace(c);
+  setTimeout(()=>{
+    c.sending=false;const fix=c.checks.some(r=>r.mark==='bad');
+    c.checks=c.checks.filter(r=>r.mark!=='ok');c.fix=fix;c.open=false;
+    if(fix){render();notice('Fix requested · '+c.title,'In progress',()=>showCard(c));return}
+    if(c.checks.length){render();notice(`Sent · ${c.checks.length} left to try`);return}
+    // Model the owner's reply first and a separate verified close from the session later.
+    c.review='accepted';c.closing=true;render();notice('Sent · waiting for the session to close it');
+    setTimeout(()=>{
+      const el=byId('card-'+c.id);animate(el,[{opacity:1,transform:'none'},{opacity:0,transform:'translateX(25px)'}]);
+      setTimeout(()=>{c.closing=false;finishRecords(c);render();notice('Signed off · '+c.title,'View closed',()=>showCard(c))},reduced.matches?0:220);
+    },1200);
+  },520);
+}
+function finishRecords(c){
+  if(delivered(c)&&['accepted','not required'].includes(c.review)){
+    c.beads.forEach(b=>b.done=true);
+    c.archived=true;
+  }
+}
+// These buttons read simulated evidence. They do not run tests or publish anything.
+function checkPractice(c,tests){
+  if(c!==practice||c.busy||(tests?c.tests!=='running':c.stage!=='pending'))return;
+  c.busy=tests?'Checking test results…':'Checking TestFlight…';replace(c);
+  setTimeout(()=>{
+    if(tests)c.tests='passed';
+    else {
+      const t=c.targets[0];t.seen=t.want;
+      t.detail='The beta group can now download build 150 with the export change.';
+    }
+    c.busy='';
+    showCard(c);
+  },650);
+}
+function build(c){
+  if(!c.buildable||!c.picked||c.busy)return;
+  const t=c.targets[0];c.busy='Building the APK…';replace(c);
+  setTimeout(()=>{c.busy='Built · checking the phone…';replace(c)},1400);
+  setTimeout(()=>{
+    t.seen=t.want;t.detail='The Fold8 reports version 158 after installation.';c.busy='';c.buildable=false;
+    showCard(c);notice('Deployed to the Fold8','Sign off',()=>{c.open=true;showCard(c)});
+  },3200);
+}
+function request(c){
+  if(!needs(c)||c.busy||!c.request)return;
+  c.busy='Getting checks from the session…';replace(c);
+  setTimeout(()=>{c.checks=c.request.map(([label,tip],i)=>({label,tip,i,note:'',mark:''}));c.open=true;c.busy='';replace(c,true)},550);
+}
+function refresh(c){
+  if(c.busy||!c.refresh)return;
+  dismiss();c.busy='Checking the run log…';replace(c);
+  setTimeout(()=>{
+    const t=c.targets[0];t.seen=t.want;t.detail=c.refresh;c.refresh='';c.reason='';c.busy='';
+    finishRecords(c);render();notice('Backup verified · closed','View proof',()=>sheet('delivery',c));
+  },850);
+}
+function evidence(c){
+  const count=c.targets.filter(confirmed).length;
+  if(!ready(c)){
+    const reason=c.fix?'Fix requested. The updated change must pass tests and be deployed again.':c.tests==='failed'?'Tests failed. Waiting for a fix.':!c.landed?'Not landed yet.':c.tests==='running'?'Landed. Tests are still running.':'No passing test result for the landed change.';
+    return `<h3>In progress</h3><p class="follow">${reason}</p>`;
+  }
+  const state=delivered(c)?'Deployment verified':!c.targets.length?'Destination unknown':count?count+' of '+c.targets.length+' destinations verified':c.targets.some(t=>!t.seen)?'Deployment unverified':'Not deployed';
+  const detail=c.targets.map((t,i)=>entry('target-'+c.id+i,confirmed(t)?'check':'time',t.name+' · '+t.want,t.detail,'',confirmed(t)?'done':'')).join('');
+  let next=c.next;
+  if(c.buildable)next='Build, install and check the version on the Fold8.';
+  if(delivered(c))next=c.review==='not required'?'No sign-off required. The automated checks passed and the change was closed.':c.review==='accepted'?'Signed off.':c.checks.length?'Ready for your sign-off on the card.':'Get the missing checklist from the linked session on the card.';
+  return `<h3>${state}</h3>${detail}<p class="follow">${next||''}</p>${c.refresh?button('refresh-'+c.id,'Check run log','primary','data-refresh'):''}`;
+}
+// Detail sheets leave the board and any draft answers in place.
+function entry(id,ico,title,line='',attrs='',cls=''){
+  const content=icon(ico)+`<span><b>${title}</b>${line?`<small>${line}</small>`:''}</span>`;
+  return attrs?button(id,content+icon('next'),'entry '+cls,attrs):`<div class="entry ${cls}" data-id="${id}">${content}</div>`;
+}
+function sheet(kind,c,index){
+  if(overlay.hidden)returnFocus=document.activeElement;
+  let title,sub=c?.title||'',content='',back='';
+  if(kind==='projects'){
+    title='All projects';content=['',...new Set(items.map(t=>t.project))].map((p,i)=>button('project-'+i,`<span>${p||'All projects'}</span>${p===project?icon('check'):''}`,'entry current',`data-project="${p}"`)).join('');
+  }else if(kind==='change'){
+    title=c.title;sub=c.project+' · '+c.branch;
+    content=`<p>${c.summary}</p>${evidence(c)}`+
+      entry('details-spec','doc',c.spec,'OpenSpec','data-detail="spec"')+entry('details-sessions','session','Sessions',c.sessions.join(' · '),'data-detail="sessions"')+entry('details-beads','beads','Beads',c.beads.map(b=>b.key).join(' · '),'data-detail="beads"');
+  }else if(kind==='delivery'){
+    title='Deployment';content=evidence(c);
+  }else if(kind==='sessions'){
+    title='Sessions';content=c.sessions.map((t,i)=>entry('session-'+c.id+i,'session',t,i===0?'Main session':'Linked session',`data-detail="chat" data-index="${i}"`)).join('');
+  }else if(kind==='chat'){
+    title=c.sessions[index];sub='Session · '+c.project;back='sessions';
+    content=`<h3>${c.title}</h3><p>${c.summary}</p><p class="info">${index===0?'Tracking this change':'Linked to this change'} · ${c.stage==='closed'?'Closed':stages[c.stage]}</p>`;
+  }else if(kind==='beads'){
+    title='Beads';content=c.beads.map((b,i)=>entry('bead-'+b.key,b.done?'check':'beads',b.label,`${b.key} · ${b.done?'Closed':'Open'}`,`data-detail="issue" data-index="${i}"`,b.done?'done':'')).join('');
+  }else if(kind==='issue'){
+    const b=c.beads[index];title=b.key;sub=c.project;back='beads';content=`<h3>${b.label}</h3><p>${b.done?'Closed':'Open'} · ${c.title}</p><p>${c.summary}</p>`+entry('issue-spec','doc',c.spec,'OpenSpec','data-detail="spec"');
+  }else if(kind==='spec'){
+    title='OpenSpec';content=`<div class="slug">${c.spec}</div><p>${c.summary}</p><h3>Tasks</h3>`+c.beads.map(b=>entry('task-'+b.key,b.done?'check':'beads',b.label,b.done?'Done':'Open')).join('');
+  }
+  overlay.innerHTML=`<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="heading" data-id="sheet-${kind}" data-change="${c?.id||''}"><header><h2 id="heading">${title}${button('dismiss',icon('close'),'plain','aria-label="Close"')}</h2>${sub?`<div class="info">${sub}</div>`:''}</header>${content}${back?button('back',icon('prev')+(back==='beads'?'Beads':'Sessions'),'textbtn',`data-detail="${back}"`):''}</section>`;
+  overlay.hidden=false;for(const el of [board,$('main>header'),$('.tabs')])el.inert=true;
+  const dialog=$('.sheet');dialog.classList.toggle('fits',dialog.scrollHeight<=dialog.clientHeight);
+  if(document.activeElement!==document.body)byId('dismiss').focus({preventScroll:true});
+}
+function dismiss(){overlay.hidden=true;overlay.replaceChildren();for(const el of [board,$('main>header'),$('.tabs')])el.inert=false;returnFocus?.focus({preventScroll:true})}
+function searchBox(){
+  const box=$('.searchbox');byId('search').setAttribute('aria-expanded',!box);
+  if(box){box.remove();query='';render();return}
+  $('main>header').insertAdjacentHTML('beforeend',`<div class="searchbox"><input type="text" data-id="query" aria-label="Search changes, issues or destinations" placeholder="Search changes, issues or destinations" maxlength="200">${button('clear',icon('close'),'plain','aria-label="Clear search"')}</div>`);
+  byId('query').focus();depth();
+}
+function clicked(e){
+  if(e.target===overlay){dismiss();return}
+  const b=e.target.closest('button');if(!b||b.disabled||b.hasAttribute('data-as-is'))return;
+  const {id,detail,index,mark}=b.dataset;
+  const c=items.find(t=>t.id===b.closest('[data-change]')?.dataset.change);
+  if(b.dataset.fold){toggleLane(b.dataset.fold);return}
+  if(b.dataset.nav){board.scrollBy({left:(b.dataset.nav==='prev'?-1:1)*($('.lane').offsetWidth+12),behavior:motion()});return}
+  if(detail){sheet(detail,c,+index);return}
+  if(id==='dismiss'){dismiss();return}
+  if(b.hasAttribute('data-project')){project=b.dataset.project;dismiss();render('first');return}
+  if(id==='reset'){reset();return}
+  if(id==='search'){searchBox();return}
+  if(id==='clear'){if(query){query='';byId('query').value='';byId('query').focus();render('first')}else searchBox();return}
+  if(!c||c.sending)return;
+  if(mark){let r=c.checks.find(v=>v.i===+index);r.mark=r.mark===mark?'':mark;c.failed=false;replace(c);return}
+  if(b.hasAttribute('data-open')){if(!needs(c))return;c.open=!c.open;replace(c,true);return}
+  if(b.hasAttribute('data-send')){submit(c);return}
+  if(b.hasAttribute('data-test-result')||b.hasAttribute('data-deployment')){checkPractice(c,b.hasAttribute('data-test-result'));return}
+  if(b.hasAttribute('data-request')){request(c);return}
+  if(b.hasAttribute('data-refresh')){refresh(c);return}
+  if(b.hasAttribute('data-pick')){c.picked=!c.picked;replace(c,true);return}
+  if(b.hasAttribute('data-build'))build(c);
+}
+root.addEventListener('click',clicked);
+// Keep the field above the Android IME. Desktop preview reserves the same space.
+function keyboard(){
+  const el=document.activeElement,editing=el?.matches('input,textarea');
+  const preview=editing&&matchMedia('(pointer:fine)').matches;
+  root.classList.toggle('editing',!!editing);root.classList.toggle('preview-keys',!!preview);
+  $('.keys')?.remove();
+  if(preview){
+    const keys=['qwertyuiop','asdfghjkl','zxcvbnm'].map(row=>'<div>'+[...row].map(k=>'<i>'+k+'</i>').join('')+'</div>').join('');
+    root.insertAdjacentHTML('beforeend','<div class="keys" data-as-is="System keyboard" aria-hidden="true">'+keys+'<div><i>123</i><i>,</i><i class="space">English</i><i>.</i><i>↵</i></div></div>');
+  }
+  depth();
+  if(editing)requestAnimationFrame(()=>el.scrollIntoView({block:'nearest',inline:'nearest'}));
+}
+root.addEventListener('focusin',e=>{if(e.target.matches('input,textarea'))keyboard()});
+root.addEventListener('focusout',e=>{if(e.target.matches('input,textarea'))requestAnimationFrame(keyboard)});
+root.addEventListener('input',({target:t})=>{
+  if(t.dataset.id==='query'){query=t.value.trim().toLowerCase();render('first')}
+  if(board.contains(t)&&t.matches('textarea[data-index]')){
+    const c=items.find(c=>c.id===t.closest('[data-change]').dataset.change);
+    c.checks.find(r=>r.i===+t.dataset.index).note=t.value;
+  }
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(!overlay.hidden)dismiss();else if($('.searchbox'))searchBox();return}
+  if(board.hidden||!overlay.hidden||/INPUT|TEXTAREA/.test(e.target.tagName)||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+  e.preventDefault();board.scrollBy({left:(e.key==='ArrowLeft'?-1:1)*(($('.lane')?.clientWidth||0)+12),behavior:motion()});
+});
+// Touch and trackpad have native two-axis scrolling. Also support pulling the board with a mouse.
+let drag;
+board.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&!e.button&&!e.target.closest('textarea'))drag={x:e.clientX,at:board.scrollLeft}});
+board.addEventListener('pointermove',e=>{
+  if(!drag||!e.buttons)return;const dx=e.clientX-drag.x;
+  if(!drag.active&&Math.abs(dx)<6)return;
+  drag.active=true;board.classList.add('drag');board.setPointerCapture(e.pointerId);board.scrollLeft=drag.at-dx;
+});
+function release(){
+  if(drag?.active){const w=($('.lane')?.offsetWidth||0)+12;const at=board.scrollLeft;const n=Math.abs(drag.at-at)>w*.18?Math.round(drag.at/w)+Math.sign(at-drag.at):Math.round(at/w);board.classList.remove('drag');board.scrollTo({left:n*w,behavior:motion()})}
+  drag=null;
+}
+window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);
+window.addEventListener('resize',depth);document.fonts.ready.then(depth);
+render(['fold','focus','progress'].includes(view)?'work':['pending','proof'].includes(view)?'pending':'delivered');
+if(view==='sessions')sheet('sessions',service);
+if(view==='proof')sheet('delivery',mixed);
+if(view==='script')sheet('delivery',cleanup);
+</script>
+<script>
+// SessionsScreen: working vs recent is a partition, not a set of overlapping folders.
+(()=>{
+Object.assign(symbols,{
+  bookmark:'M5 21V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v17l-7-4-7 4z',dots:'M5 12h.01M12 12h.01M19 12h.01',
+  archive:'M2 4h20v4H2zM4 8v12h16V8M10 12h4',send:'M12 20V4m-6 6 6-6 6 6',plus:'M12 5v14M5 12h14',
+  sliders:'M4 8h8m4 0h4M4 16h3m4 0h9M13 5v6M9 13v6',back:'M20 12H4m7-7-7 7 7 7',
+  terminal:'M5 6l6 6-6 6M13 18h6',folderClosed:'M3 5h6l2 3h10v12H3z',clip:'M18 12l-7 7a5 5 0 1 1-7-7l9-9a4 4 0 0 1 6 6l-8 8a2 2 0 0 1-3-3l7-7',
+  rename:'M4 16 16 4l4 4L8 20l-5 1zM13 7l4 4',pin:'M8 3h8l-1 7 4 4v1H5v-1l4-4zM12 15v6',trash:'M4 6h16M10 3h4M6 6l1 15h10l1-15M10 10v7M14 10v7'
+});
+const library=document.createElement('div');library.className='library';library.hidden=true;library.dataset.id='session-library';
+root.append(library);
+const heads=$('main>header');
+const wideList=matchMedia('(min-width:760px) and (orientation:landscape)');
+const sessionRows=new Map();
+const ageOf=t=>t<1?'now':t<60?t+'m':t<1440?Math.floor(t/60)+'h':Math.floor(t/1440)+'d';
+// Coding and waiting are attributes of the same session. A checklist can change the pill,
+// never the session's place. Last activity (minutes ago), newest first.
+function addRow(id,age,state='',index=0){
+  const c=items.find(t=>t.id===id),key=id+'-'+index;
+  sessionRows.set(key,{id:key,title:c.sessions[index],repo:c.project,age,c,state,index,log:[]});
+}
+addRow('fold',0,'working');addRow('compare',2,'working');addRow('quote',3);addRow('daemon',5,'check');addRow('export',8);
+addRow('sync',12,'',1);addRow('mic',17);addRow('rename',23,'question');addRow('web',38,'check');addRow('fold',52,'',1);
+addRow('draft',74);addRow('recent',135);addRow('backup',183);addRow('search',240,'check');addRow('clean',370);addRow('paths',450);
+addRow('voice',960);addRow('retry',1500);addRow('sync',3600);addRow('audit',11520);addRow('map',18800);
+let term='',searching=false,expanded=false,chosen='quote-0',detail=false,scrollY=0,boardX=0,chosenStart='',draft='',writing=false,sessionSerial=0;
+const repos=()=>['reader',...new Set([...sessionRows.values()].filter(r=>r.repo!=='reader').map(r=>r.repo))];
+function waiting(r){
+  if(r.state==='question')return 'Needs you';
+  if(r.c&&r.index===0&&needs(r.c)&&r.c.checks.length)return r.c.checks.length+' to check';
+  return '';
+}
+function slim(r){
+  const wait=waiting(r),pill=r.state==='working'?'<span class="smark working">Working</span>':wait?`<span class="smark">${wait}</span>`:'';
+  const content=`<span class="line"><b>${esc(r.title)}</b>${icon('bookmark')}<time>${ageOf(r.age)}</time></span><span class="bits"><span class="sproject">${icon('folder')}<span>${esc(r.repo)}</span></span>${pill}</span>`;
+  return `<div class="slim ${chosen===r.id?'chosen':''}" data-id="row-${r.id}">${button('open-'+r.id,content,'row',`data-row="${r.id}"`)}${button('more-'+r.id,icon('dots'),'dots',`aria-label="More for ${esc(r.title)}" data-as-is="Unchanged session actions: pin, archive, rename or fork"`)}</div>`;
+}
+function group(key,title,rows){return rows.length?`${title?`<h2 data-id="${key}-heading">${title}</h2>`:''}<div class="sessiongroup" data-id="${key}">${rows.map(slim).join('')}</div>`:''}
+function startbar(){
+  const starts=chosenStart||project||'reader';
+  const place=button('start-place','<span>'+esc(starts)+'</span>'+icon('down'),'place','aria-label="Choose start project"');
+  const send=button('new-send',icon('send'),'sendbtn','aria-label="Start session" '+(draft.trim()?'':'disabled'));
+  return `<div class="startbar ${writing?'composing':''}" data-id="start-bar">${writing?`<div class="tools"><span class="model" data-as-is="Model picker">Orion Large</span>${place}</div><textarea data-id="new-draft" placeholder="Message pi" aria-label="Start a session" rows="2">${esc(draft)}</textarea><div class="tools">${button('cancel-new',icon('close'),'plain','aria-label="Cancel"')}${send}</div>`:button('begin','Start something new in','start-in')+place+send}</div>`;
+}
+function drawRows(top=false){
+  const list=$('.sessionlist'),q=term.toLowerCase().trim();list.classList.remove('fits');
+  const rows=[...sessionRows.values()].filter(r=>(!project||r.repo===project)&&(!q||[r.title,r.repo,r.c?.summary,r.c?.branch,...r.log].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.age-b.age);
+  const running=[],recent=[],old=[];
+  for(const r of rows){
+    if(r.state==='working')running.push(r);
+    else if(!project&&!q&&r.age>7*1440)old.push(r);
+    else recent.push(r);
+  }
+  const more=old.length?button('older',icon('archive')+`${old.length} older than a week`+icon(expanded?'down':'next'),'older',`aria-expanded="${expanded}"`):'';
+  list.innerHTML=group('working','Working now',running)+group('recent',running.length?'Recent':'',recent)+more+(expanded?group('old','',old):'')||'<p class="info">No sessions to show</p>';
+  if(top)list.scrollTop=0;
+  list.classList.toggle('fits',list.scrollHeight<=list.clientHeight);
+}
+function drawLibrary(){
+  library.innerHTML=`<div class="sessionlist" data-id="session-list"></div>${searching?'':startbar()}${button('new-wide',icon('plus'),'sendbtn','aria-label="New session"')}<section class="thread" data-id="session-detail"></section>`;
+  root.classList.toggle('finding',searching);root.classList.toggle('writing',writing);
+  drawRows();$('.sessionlist').scrollTop=scrollY;drawThread();
+}
+function drawThread(){
+  const r=sessionRows.get(chosen),thread=$('.thread');
+  root.classList.toggle('reading',detail&&!wideList.matches);
+  thread.hidden=!detail&&!wideList.matches;
+  if(thread.hidden)return;
+  const line=r.c?.summary||'This is a practice session. Nothing leaves this preview.';
+  const response=r.state==='question'?'Should the script run on the Mac, or should I just save it for you?':r.state==='working'?'Working…':waiting(r)?'The change is deployed and ready to try.':r.c?.title;
+  const sample=r.id==='quote-0'?`<div class="mytext">Can I quote just one line from a long answer?</div><p>Select the line you want to reply to, then choose Quote. The selected words go into the message box.</p><div class="mytext">What happens if I already started a reply?</div><p><b>Your draft stays in place.</b> The quote goes above it, separated by a blank line. You can edit both before sending.</p><div class="mytext">And it doesn’t send anything when I tap Quote?</div><p>Right. It only fills in the message box. You still choose when to send.</p>`:'';
+  const history=r.log.map(m=>`<div class="mytext">${esc(m)}</div><p>Message added to this practice session.</p>`).join('');
+  thread.innerHTML=`<div class="session-top">${button('session-back',icon('back'),'plain','aria-label="Back to Sessions"')}<div class="thread-label"><b>${esc(r.title)}</b><small>${esc(r.repo)} · Computer</small></div><div class="thread-tools" data-as-is="Terminal, files and more">${icon('terminal')}${icon('folderClosed')}${icon('dots')}</div>${button('thread-new',icon('plus'),'sendbtn','aria-label="New session"')}</div><div class="conversation">${sample||`<p>${esc(line)}</p>${response?`<p>${esc(response)}</p>`:''}`}${history}</div><div class="reply"><span class="model" data-as-is="Model picker">Orion Large</span><textarea data-id="reply-field" aria-label="Message pi" rows="2" placeholder="Message pi · / commands · @ files · ! bash"></textarea><div class="tools"><span class="model" data-as-is="Commands">/ Commands</span><span data-as-is="Attach files">${icon('clip')}</span>${button('reply-send',icon('send'),'sendbtn','disabled aria-label="Send"')}</div></div>`;
+  const log=$('.conversation');log.scrollTop=log.scrollHeight;
+  const fade=()=>log.classList.toggle('earlier',log.scrollTop>0);log.onscroll=fade;fade();
+}
+function selectPage(list){
+  if(list===!library.hidden)return;
+  if(list){boardX=board.scrollLeft;$('.searchbox')?.setAttribute('hidden','');}
+  else{scrollY=$('.sessionlist').scrollTop;$('.searchbox')?.removeAttribute('hidden');library.replaceChildren();root.classList.remove('finding','writing','reading')}
+  root.classList.toggle('in-sessions',list);board.hidden=list;library.hidden=!list;
+  if(!list){$('.search-sessions')?.remove();searching=false;term='';detail=false}
+  byId('search').setAttribute('aria-label',list?'Search sessions':'Search changes');
+  byId('search').setAttribute('aria-expanded',list?searching:!!$('.searchbox'));
+  statusBox.hidden=true;
+  if(list){drawLibrary();drawPill()}
+  else{render();board.scrollLeft=boardX;depth()}
+  animate(list?library:board,[{opacity:0,transform:`translateX(${list?'-':'+'}8%)`},{opacity:1,transform:'none'}],170);
+}
+function findSession(open){
+  searching=open;term='';scrollY=0;
+  $('.search-sessions')?.remove();
+  if(open)heads.insertAdjacentHTML('afterbegin',`<div class="search-sessions">${button('leave-search',icon('back'),'plain','aria-label="Close search"')}<div class="sfield" data-id="session-field">${icon('search')}<input type="text" placeholder="Search sessions, content, or projects" aria-label="Search sessions" data-id="session-query"><span class="hair"></span><span class="slot"></span></div>${button('filter-menu',icon('sliders'),'plain','data-as-is="Session display options" aria-label="Display options"')}</div>`);
+  drawPill();
+  drawLibrary();byId('session-query')?.focus();
+}
+function compose(open){
+  scrollY=$('.sessionlist').scrollTop;writing=open;detail=false;
+  if(searching)findSession(false);else drawLibrary();
+  if(open)byId('new-draft').focus();
+}
+function sendLocal(newChat){
+  const msg=(newChat?draft:byId('reply-field').value).trim();if(!msg)return;
+  if(newChat){
+    chosen='sample-'+(++sessionSerial);sessionRows.set(chosen,{id:chosen,title:msg,repo:chosenStart||project||'reader',age:0,state:'',log:[]});
+    if(project&&project!==sessionRows.get(chosen).repo){project='';drawPill()}
+    draft='';writing=false;
+  }
+  const r=sessionRows.get(chosen);r.log.push(msg);r.age=-Date.now();if(r.state==='question')r.state='';detail=true;scrollY=0;drawLibrary();
+}
+function projectMenu(){
+  const list=repos().map((name,i)=>button('start-project-'+i,name,'entry',`data-start-project="${i}"`)).join('');
+  overlay.innerHTML=`<section class="sheet" role="dialog" aria-label="Start in"><header><h2>Start in${button('dismiss-start',icon('close'),'plain','aria-label="Close"')}</h2></header>${list}</section>`;
+  overlay.hidden=false;
+}
+root.addEventListener('click',e=>{
+  const b=e.target.closest('button'),id=b?.dataset.id;
+  if(id==='sessions'||(id==='changes'&&!library.hidden)){e.stopPropagation();selectPage(id==='sessions');return}
+  if(library.hidden)return;
+  e.stopPropagation();
+  if(e.target===overlay||id==='dismiss-start'){overlay.hidden=true;overlay.replaceChildren();return}
+  if(!b)return;
+  if(id==='search'||id==='leave-search'){findSession(id==='search');return}
+  if(b.hasAttribute('data-row')){
+    chosen=b.dataset.row;detail=true;scrollY=$('.sessionlist').scrollTop;drawRows();drawThread();return;
+  }
+  if(id==='older'){expanded=!expanded;drawRows();if(expanded)$('.sessionlist').scrollTo({top:$('.sessionlist').scrollHeight,behavior:motion()});return}
+  if(id==='session-back'){detail=false;drawThread();return}
+  if(id==='start-place'){projectMenu();return}
+  if(b.hasAttribute('data-start-project')){chosenStart=repos()[+b.dataset.startProject];overlay.hidden=true;overlay.replaceChildren();compose(writing);return}
+  if(['begin','new-wide','thread-new','cancel-new'].includes(id)){compose(id!=='cancel-new');return}
+  if(id==='new-send'||id==='reply-send')sendLocal(id==='new-send');
+},true);
+root.addEventListener('input',({target:t})=>{
+  if(t.dataset.id==='session-query'){term=t.value;drawRows(true)}
+  if(t.dataset.id==='new-draft'){draft=t.value;byId('new-send').disabled=!draft.trim()}
+  if(t.dataset.id==='reply-field')byId('reply-send').disabled=!t.value.trim();
+});
+document.addEventListener('keydown',e=>{
+  if(library.hidden||e.key!=='Escape')return;e.stopImmediatePropagation();
+  if(!overlay.hidden){overlay.hidden=true;overlay.replaceChildren()}
+  else if(writing)compose(false);else if(detail){detail=false;drawThread()}else if(searching)findSession(false);
+},true);
+wideList.addEventListener('change',()=>{if(!library.hidden)drawThread()});
+window.Sessions={names:repos,open:()=>!library.hidden,finding:()=>searching,
+  choose(){chosenStart='';expanded=false;scrollY=0;detail=false;drawLibrary()}};
+const start=JSON.parse(root.dataset.start||'{}');
+if(start.project)project=start.project;if(start.scope)scope=start.scope;
+if(start.page==='changes')render(start.scope?'first':'delivered');else selectPage(true);
+if(start.find){findSession(true);const f=byId('session-query');f.value=term=start.find;drawRows(true)}
+if(start.scroll)document.fonts.ready.then(()=>{$('.sessionlist').scrollTop=start.scroll});
+if(start.menu)document.fonts.ready.then(()=>openMenu(start.menu));
+})();
+</script>

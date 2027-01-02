@@ -64,7 +64,7 @@ if(start.menu)document.fonts.ready.then(()=>openMenu(start.menu));
 ''',j)
 open('src/parts/sessions.js','w').write(j)
 P=lambda n:open('src/parts/'+n).read()
-W={'sessions':{},'menu':{'menu':'project'},'project':{'project':'pi-android'},'changes':{'page':'changes'},'filter':{'page':'changes','menu':'filter'},'narrowfilter':{'page':'changes','project':'flats-evaluator','menu':'filter'},'search':{'find':'re'},'narrow':{'page':'changes','project':'flats-evaluator'},'dark':{'scroll':150},'fold':{}}
+W={'sessions':{},'menu':{'menu':'project'},'project':{'project':'pi-android'},'changes':{'page':'changes'},'status':{'page':'changes','menu':'status'},'narrowfilter':{'page':'changes','project':'flats-evaluator','menu':'filter'},'search':{'find':'re'},'narrow':{'page':'changes','project':'flats-evaluator'},'dark':{'scroll':150},'fold':{}}
 for n,s in W.items():
     open(f'a/{n}.html','w').write(f'''<!-- Written by src/build.py -->
 <style>
