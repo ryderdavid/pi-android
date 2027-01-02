@@ -1,5 +1,17 @@
 package app.pi.ui.a2ui
 
+import kotlinx.coroutines.launch
+import app.pi.ui.render.PiMarkdownImageTap
+import app.pi.ui.blocks.PiImageViewer
+import app.pi.protocol.PiImage
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.DisposableEffect
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.Image
@@ -64,6 +76,19 @@ internal object A2uiImageCache {
 
     fun get(url: String): ImageBitmap? = cache.get(url)
 
+    /** The bytes as they came, for the viewer. They go sooner than the pictures. */
+    private val originals = object : LruCache<String, ByteArray>(MAX_ORIGINALS) { override fun sizeOf(key: String, value: ByteArray): Int = value.size }
+
+    /** The picture at [url] for the viewer, or null when it has not been loaded. */
+    suspend fun whole(url: String): PiImage? = withContext(Dispatchers.Default) {
+        originals.get(url)?.let { bytes ->
+            val kind = BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, it) }.outMimeType
+            if (kind != null) return@withContext PiMarkdownImageTap.viewerImage(bytes, kind)
+        }
+        val drawn = cache.get(url) ?: return@withContext null
+        PiMarkdownImageTap.viewerImage(ByteArrayOutputStream().also { drawn.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }.toByteArray(), "image/jpeg")
+    }
+
     suspend fun load(url: String): ImageBitmap? {
         cache.get(url)?.let { return it }
         if (!url.startsWith("https://", ignoreCase = true)) return null
@@ -90,7 +115,7 @@ internal object A2uiImageCache {
                         }
                         out.toByteArray()
                     }
-                    decode(bytes)
+                    decode(bytes)?.also { originals.put(url, bytes) }
                 } finally {
                     conn.disconnect()
                 }
@@ -116,7 +141,7 @@ internal object A2uiImageCache {
         for (wait in RETRY_MS) {
             kotlinx.coroutines.delay(wait)
             when (val got = mac(url)) {
-                is FromMac.Bytes -> return withContext(Dispatchers.Default) { runCatching { decode(got.bytes) }.getOrNull() }?.asImageBitmap()?.also { cache.put(url, it) }
+                is FromMac.Bytes -> return withContext(Dispatchers.Default) { runCatching { decode(got.bytes) }.getOrNull() }?.asImageBitmap()?.also { cache.put(url, it); originals.put(url, got.bytes) }
                 FromMac.NoRoute -> return load(url)
                 FromMac.None -> return null
                 FromMac.Away -> Unit
@@ -136,11 +161,13 @@ internal object A2uiImageCache {
 
     fun clear() {
         cache.evictAll()
+        originals.evictAll()
         A2uiSpacePictures.clear()
     }
 
     private const val MAX_DOWNLOAD = 4 * 1024 * 1024
     private const val MAX_EDGE = 1280
+    private const val MAX_ORIGINALS = 16 * 1024 * 1024
     /** After a restart the connection may take a moment. */
     private val RETRY_MS = longArrayOf(0, 1500, 5000)
 }
@@ -153,6 +180,34 @@ internal sealed interface FromMac {
     /** A daemon from before it could fetch them. */
     data object NoRoute : FromMac
     data object Away : FromMac
+}
+
+/** The pictures that one card shows, with their places (openspec tap-card-pictures). Null inside something that is tapped itself. */
+internal val LocalCardPictures = compositionLocalOf<CardPictures?> { null }
+
+internal class CardPictures {
+    private val places = LinkedHashMap<Any, Pair<String, LayoutCoordinates>>()
+    fun put(key: Any, url: String, at: LayoutCoordinates) { places[key] = url to at }
+    fun drop(key: Any) { places.remove(key) }
+    /** As they stand: from top to bottom, and from left to right. */
+    fun inOrder(): List<String> = places.values.filter { it.second.isAttached }.map { (url, at) -> url to at.positionInRoot() }.sortedWith(compareBy({ it.second.y }, { it.second.x })).map { it.first }.distinct()
+}
+
+/** What is open in the viewer. It is drawn at the root of the app, because the row of a chat can go while it is open. */
+internal object CardPictureViewer {
+    private var open by mutableStateOf<Pair<List<PiImage>, Int>?>(null)
+
+    suspend fun show(urls: List<String>, tapped: String) {
+        val loaded = urls.mapNotNull { url -> A2uiImageCache.whole(url)?.let { url to it } }
+        val at = loaded.indexOfFirst { it.first == tapped }
+        if (at >= 0) open = loaded.map { it.second } to at
+    }
+
+    @Composable
+    fun Host() {
+        val context = LocalContext.current
+        open?.let { (images, at) -> PiImageViewer(images, at, onDismiss = { open = null }, onMessage = { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show() }) }
+    }
 }
 
 /** Set where the Mac fetches the pictures of cards: the assistant's chat and those of his specialists. */
@@ -202,12 +257,19 @@ internal fun A2uiRemoteImage(
     }
     val loaded = image
     when {
-        loaded != null -> Image(
-            bitmap = loaded,
-            contentDescription = description,
-            contentScale = ContentScale.Crop,
-            modifier = modifier,
-        )
+        loaded != null -> {
+            val card = LocalCardPictures.current.takeIf { !compact }
+            val key = remember { Any() }
+            val scope = rememberCoroutineScope()
+            if (card != null) DisposableEffect(card, key) { onDispose { card.drop(key) } }
+            Image(
+                bitmap = loaded,
+                contentDescription = description,
+                contentScale = ContentScale.Crop,
+                modifier = if (card == null) modifier else modifier.onPlaced { card.put(key, url, it) }
+                    .piClickable(role = Role.Button, onClickLabel = tr("打开图片", "Open the picture"), haptic = PiHaptic.Tick) { scope.launch { CardPictureViewer.show(card.inOrder(), url) } },
+            )
+        }
         requested && !failed -> {
             val phase = rememberPiShimmerPhase()
             PiSkeletonBlock(modifier, PiShapes.cardInner, phase)

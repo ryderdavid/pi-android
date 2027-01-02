@@ -28,6 +28,7 @@ import app.pi.studio.agent.AgentTalk
 import app.pi.studio.agent.LocalAgentTalk
 import app.pi.studio.agent.cardTranscript
 import app.pi.ui.theme.PiTheme
+import androidx.compose.ui.semantics.getOrNull
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
@@ -44,6 +45,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+
+private val OPEN get() = app.pi.i18n.tr("打开图片", "Open the picture")
 
 /** Pictures in the assistant's cards, with a stand-in for the Mac (openspec load-card-pictures D4). No address here exists. */
 @RunWith(AndroidJUnit4::class)
@@ -84,8 +87,8 @@ class CardPicturesTest {
         }
     }
     private fun until(what: () -> Boolean) = rule.waitUntil(25_000) { what() }
-    /** Its place is filled with a picture and is no button any more. */
-    private fun loaded(name: String) = until { rule.onAllNodesWithContentDescription(name).fetchSemanticsNodes().let { n -> n.isNotEmpty() && n.none { androidx.compose.ui.semantics.SemanticsActions.OnClick in it.config } } }
+    /** Its place is filled with a picture, which opens and does not load any more. */
+    private fun loaded(name: String) = until { rule.onAllNodesWithContentDescription(name).fetchSemanticsNodes().let { n -> n.isNotEmpty() && n.none { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label.let { l -> l != null && l != OPEN } } } }
     private fun shot(name: String) { rule.waitForIdle(); Thread.sleep(900); val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "versions").apply { mkdirs() }; val w = instrumentation.targetContext.resources.configuration.screenWidthDp; File(dir, "$name-$w.png").outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) } }
 
     @Test fun photosAreThereAtOnceAndTheMailWaits() {
@@ -95,6 +98,20 @@ class CardPicturesTest {
         rule.onNodeWithContentDescription("From a mail").performClick(); loaded("From a mail"); assertTrue(mail in asked)
         // Scrolled away and back: not asked again.
         there = false; rule.waitForIdle(); there = true; loaded("The first kettle"); assertEquals(1, asked.count { it == a })
+    }
+    /** A gallery opens where it was tapped, and a photo in a link stays the link's (openspec tap-card-pictures). */
+    @Test fun aTapOpensThePictureAmongThoseOfItsCard() {
+        val urls = (1..4).map { "https://shop.invalid/g$it.jpg" }; val linked = "https://shop.invalid/linked.jpg"
+        val parts = urls.mapIndexed { i, u -> """{"id":"g$i","component":"Image","url":"$u","description":"Photo ${i + 1}","variant":"header"}""" } +
+            """{"id":"l","component":"Link","url":"https://shop.invalid/page","label":"The shop","child":"p"}""" + """{"id":"p","component":"Image","url":"$linked","description":"In a link","variant":"smallFeature"}"""
+        val body = """{"version":"1.0","createSurface":{"surfaceId":"g","catalogId":"pi.chat/v1","components":[{"id":"root","component":"Element","name":"QuickView","version":1,"live":true,"title":"Four photos","child":"col"},{"id":"col","component":"Column","children":["g0","g1","g2","g3","l"]},${parts.joinToString(",")}]}}"""
+        val mac: suspend (String) -> FromMac = { url -> FromMac.Bytes(photo(Color.rgb(40, 30 + 40 * (url.filter(Char::isDigit).toIntOrNull() ?: 0), 150))) }
+        rule.setContent { PiTheme(dark = false) { CompositionLocalProvider(LocalMacPictures provides mac) { Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(12.dp)) { A2uiStandaloneFence(body, true, Modifier, toolUrls = (urls + linked).toSet()) }; CardPictureViewer.Host() } } }
+        try { for (i in 1..3) loaded("Photo $i") } finally { shot("gallery") }
+        rule.onNodeWithContentDescription("Photo 2").performClick()
+        until { runCatching { rule.onNodeWithText("2 / ", substring = true).assertExists() }.isSuccess }; shot("gallery-open")
+        rule.onNodeWithText("2 / ", substring = true).assertExists()
+        assertEquals("the link keeps its photo", 0, rule.onAllNodesWithContentDescription("In a link").fetchSemanticsNodes().count { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == OPEN })
     }
     @Test fun aMacThatIsNotThereYetIsAskedAgain() {
         answer = { _, n -> if (n < 3) FromMac.Away else FromMac.Bytes(photo(Color.GRAY)) }

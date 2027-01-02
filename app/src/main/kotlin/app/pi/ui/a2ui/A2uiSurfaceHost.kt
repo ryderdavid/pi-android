@@ -332,14 +332,15 @@ private fun A2uiSurfaceBody(
     }
     val registry = remember { PiA2uiRegistry.registry }
     val placeholder = remember(streaming) { piPlaceholder(streaming) }
-    A2uiSurface(
+    val pictures = remember(surfaceId) { CardPictures() }
+    CompositionLocalProvider(LocalCardPictures provides pictures) { A2uiSurface(
         renderer = renderer,
         surfaceId = surfaceId,
         registry = registry,
         modifier = Modifier.fillMaxWidth().heightIn(min = if (streaming) minHeight else 0.dp),
         placeholder = placeholder,
         onMessage = env::onMessage,
-    )
+    ) }
 }
 
 /** Missing components draw a skeleton at their declared minimum height while streaming (D7). */

@@ -583,6 +583,7 @@ fun PiRoot() {
     // the one the user left (`会话` is gone, so an old `0` must not become `对话`
     // silently — it must become the start destination). A name that no longer
     // exists falls back to the start destination on its own.
+    app.pi.ui.a2ui.CardPictureViewer.Host()
     val backStack = rememberNavBackStack(PiRoute.Chat)
     val current = backStack.lastOrNull() as? PiRoute ?: PiRoute.Chat
 

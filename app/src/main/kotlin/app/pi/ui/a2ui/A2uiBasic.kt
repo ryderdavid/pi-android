@@ -494,7 +494,7 @@ private fun A2Button(scope: A2uiComponentScope, modifier: Modifier) {
             horizontalArrangement = Arrangement.spacedBy(PiSpacing.small, Alignment.CenterHorizontally),
         ) {
             if (child != null) {
-                CompositionLocalProvider(LocalA2uiOnFill provides fg) { scope.RenderChild(child) }
+                CompositionLocalProvider(LocalA2uiOnFill provides fg, LocalCardPictures provides null) { scope.RenderChild(child) }
             }
         }
         // D7 + spec "On-device validation": a failing check disables the button and shows its message.

@@ -290,7 +290,7 @@ private fun Press(scope: A2uiComponentScope, modifier: Modifier) {
             }
             .semantics { contentDescription = label; selected = chosen }.heightIn(min = 48.dp).padding(vertical = PiSpacing.tiny),
         contentAlignment = Alignment.Center,
-    ) { On(fill) { scope.RenderChild(child) } }
+    ) { CompositionLocalProvider(LocalCardPictures provides null) { On(fill) { scope.RenderChild(child) } } }
 }
 
 /** Opens a web page (openspec open-links-from-elements D3). It sends nothing, so it works on every card, also an old one. */
@@ -310,7 +310,7 @@ private fun Link(scope: A2uiComponentScope, modifier: Modifier) {
         }.semantics { contentDescription = said }.heightIn(min = 48.dp).padding(vertical = PiSpacing.small),
         verticalArrangement = Arrangement.spacedBy(PiSpacing.small, Alignment.CenterVertically),
     ) {
-        scope.RenderChild(child)
+        CompositionLocalProvider(LocalCardPictures provides null) { scope.RenderChild(child) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.small)) {
             Text(host, Modifier.weight(1f, fill = false), style = PiType.caption, color = tone("accent", PiTheme.palette.accent), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(PiIcons.OpenInNew, null, Modifier.size(14.dp), tint = tone("accent", PiTheme.palette.accent))
@@ -339,7 +339,8 @@ private fun Fold(scope: A2uiComponentScope, modifier: Modifier) {
                 Modifier.fillMaxWidth().piClickable(role = Role.Button, onClickLabel = label, haptic = PiHaptic.Tick) { open = !open }.semantics { stateDescription = state }.heightIn(min = 48.dp).padding(vertical = PiSpacing.small),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline),
             ) {
-                scope.RenderChild(head, Modifier.weight(1f))
+                val wide = Modifier.weight(1f)
+                CompositionLocalProvider(LocalCardPictures provides null) { scope.RenderChild(head, wide) }
                 Icon(if (open) PiIcons.ExpandLess else PiIcons.ExpandMore, null, Modifier.padding(end = PiSpacing.tiny).size(18.dp), tint = PiTheme.palette.muted)
             }
             if (open && body != null) Box(Modifier.fillMaxWidth().padding(start = PiSpacing.cardPadding, end = PiSpacing.cardPadding, top = PiSpacing.inline, bottom = PiSpacing.cardPadding)) { scope.RenderChild(body, Modifier.fillMaxWidth()) }
