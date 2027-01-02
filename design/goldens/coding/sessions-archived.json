@@ -1,7 +1,7 @@
 {
  "title": "Archived sessions",
- "release": "studio-154",
- "commit": "784a76de5963",
+ "release": "studio-180",
+ "commit": "cfc5f9e0c073",
  "phone": "Galaxy A35",
  "size": [
   384,
@@ -17,10 +17,10 @@
  ],
  "code": {
   "app/src/main/kotlin/app/pi/ui/components": {
-   "PiControls.kt": "811df21831",
+   "PiControls.kt": "68059d0c7d",
    "PiDialog.kt": "c02c1ef8ab",
    "PiIcon.kt": "90d669d551",
-   "PiMaterial.kt": "52d6baefbd",
+   "PiMaterial.kt": "c385befc03",
    "PiSheet.kt": "54ccca08a0",
    "PiSheetChrome.kt": "1e71448bb6",
    "PiType.kt": "356668005b"
@@ -46,7 +46,7 @@
    "PiThemeStudio.kt": "427cfa10ac",
    "PiTypographyProfile.kt": "28492f418d",
    "PiUiScale.kt": "181dd28e41",
-   "PiWindowClass.kt": "e2b04f0e3f"
+   "PiWindowClass.kt": "aa5ce721f2"
   }
  },
  "light": [

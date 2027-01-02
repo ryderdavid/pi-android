@@ -1,7 +1,7 @@
 {
  "title": "Changes: nothing to show",
- "release": "studio-154",
- "commit": "784a76de5963",
+ "release": "studio-180",
+ "commit": "cfc5f9e0c073",
  "phone": "Galaxy A35",
  "size": [
   384,
@@ -13,39 +13,36 @@
  ],
  "draws": [
   "ChangesPane",
-  "PiTwoPane",
   "SessionsScreen"
  ],
  "code": {
   "app/src/main/kotlin/app/pi/studio": {
-   "StudioMode.kt": "bf9dac2b9b"
+   "StudioMode.kt": "d1a2a93d7c"
   },
   "app/src/main/kotlin/app/pi/studio/agent": {
-   "AgentScreen.kt": "f11e965f27"
+   "AgentScreen.kt": "4fefec8ed1"
   },
   "app/src/main/kotlin/app/pi/studio/changes": {
-   "Changes.kt": "56de982cd9"
-  },
-  "app/src/main/kotlin/app/pi/ui": {
-   "PiRoot.kt": "5f51264b47"
+   "Changes.kt": "f83569992d"
   },
   "app/src/main/kotlin/app/pi/ui/components": {
-   "PiChip.kt": "a26aa69835",
-   "PiControls.kt": "811df21831",
-   "PiFloatingPage.kt": "a6659f472f",
+   "PiControls.kt": "68059d0c7d",
+   "PiDotPaper.kt": "fad6646115",
+   "PiFloatingPage.kt": "b0454f2b06",
    "PiIcon.kt": "90d669d551",
-   "PiIcons.kt": "dd58947ded",
-   "PiMaterial.kt": "52d6baefbd",
-   "PiTabBar.kt": "c6361a7e54",
+   "PiMaterial.kt": "c385befc03",
+   "PiMenu.kt": "7a8881bbd7",
+   "PiPlacePill.kt": "b07b45a664",
+   "PiTabBar.kt": "1a909a472a",
    "PiType.kt": "356668005b"
   },
   "app/src/main/kotlin/app/pi/ui/navigation": {
-   "AppTabs.kt": "240ecf6a73"
+   "AppTabs.kt": "0d795a092e"
   },
   "app/src/main/kotlin/app/pi/ui/screens": {
-   "ChangesPane.kt": "788ada137e",
-   "SessionArchiveSource.kt": "6b5c6f8a39",
-   "SessionsScreen.kt": "e58b4afaa0"
+   "ChangesPane.kt": "b750c16b7d",
+   "SessionArchiveSource.kt": "0ad14b135e",
+   "SessionsScreen.kt": "b44f01df95"
   },
   "app/src/main/kotlin/app/pi/ui/theme": {
    "ChatTextMargins.kt": "6015c2c57a",
@@ -65,17 +62,19 @@
    "PiThemeStudio.kt": "427cfa10ac",
    "PiTypographyProfile.kt": "28492f418d",
    "PiUiScale.kt": "181dd28e41",
-   "PiWindowClass.kt": "e2b04f0e3f"
+   "PiWindowClass.kt": "aa5ce721f2"
   }
  },
  "light": [
   [
    ["changes-list", 0, 0, 384, 722.1],
-   ["changes-search", 327.8, 40.2, 48, 48],
-   ["changes-open", 13.9, 100.3, 49.8, 32],
-   ["changes-needs", 71.8, 100.3, 90, 32],
-   ["changes-closed", 170, 100.3, 58.7, 32],
-   ["changes-project", 236.8, 100.3, 119.1, 32],
+   ["empty", 0, 140.1, 384, 66.8],
+   ["reset", 126.6, 158.9, 130.8, 48],
+   ["place-pill", 12.1, 45.2, 229.3, 42],
+   ["view-list", 16, 49.1, 71.1, 34.1],
+   ["view-changes", 87.1, 49.1, 69, 34.1],
+   ["filter-status", 165, 49.1, 72.5, 34.1],
+   ["changes-search", 326, 42, 48, 48],
    ["pi-tab-bar", 0, 722.5, 384, 109.5],
    ["tab:agents", 0, 722.8, 96, 61.2],
    ["tab:artifacts", 96, 722.8, 96, 61.2],
@@ -86,11 +85,13 @@
  "dark": [
   [
    ["changes-list", 0, 0, 384, 722.1],
-   ["changes-search", 327.8, 40.2, 48, 48],
-   ["changes-open", 13.9, 100.3, 49.8, 32],
-   ["changes-needs", 71.8, 100.3, 90, 32],
-   ["changes-closed", 170, 100.3, 58.7, 32],
-   ["changes-project", 236.8, 100.3, 119.1, 32],
+   ["empty", 0, 140.1, 384, 66.8],
+   ["reset", 126.6, 158.9, 130.8, 48],
+   ["place-pill", 12.1, 45.2, 229.3, 42],
+   ["view-list", 16, 49.1, 71.1, 34.1],
+   ["view-changes", 87.1, 49.1, 69, 34.1],
+   ["filter-status", 165, 49.1, 72.5, 34.1],
+   ["changes-search", 326, 42, 48, 48],
    ["pi-tab-bar", 0, 722.5, 384, 109.5],
    ["tab:agents", 0, 722.8, 96, 61.2],
    ["tab:artifacts", 96, 722.8, 96, 61.2],
