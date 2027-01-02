@@ -40,7 +40,7 @@ An idea SHALL be startable, news SHALL be openable and discussable, and every it
 - **THEN** it leaves the stream, and the same thing is not added again
 
 ### Requirement: Filled from his interests
-The feed SHALL be filled during the day from the interests that are on, with at most three new items each time and twelve a day. It SHALL NOT be filled before the owner has confirmed his interests.
+The feed SHALL be filled during the day from the interests that are on, with at most five new items each time and twenty a day. It SHALL NOT be filled before the owner has confirmed his interests.
 
 #### Scenario: The address
 - **WHEN** the model chooses an item
