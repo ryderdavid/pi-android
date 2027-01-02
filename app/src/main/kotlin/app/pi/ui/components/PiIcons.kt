@@ -126,6 +126,7 @@ import com.composables.icons.lucide.Rewind
 import com.composables.icons.lucide.RotateCcw
 import com.composables.icons.lucide.Scissors
 import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.Send
 import com.composables.icons.lucide.Server
 import com.composables.icons.lucide.Settings
 import com.composables.icons.lucide.Share2
@@ -152,6 +153,7 @@ import com.composables.icons.lucide.WandSparkles
 import com.composables.icons.lucide.WrapText
 import com.composables.icons.lucide.Wrench
 import com.composables.icons.lucide.X
+import com.composables.icons.lucide.Zap
 import com.composables.icons.lucide.BookOpen
 import com.composables.icons.lucide.Newspaper
 import com.composables.icons.lucide.LayoutGrid
@@ -334,6 +336,9 @@ object PiIcons {
     val Mic: ImageVector get() = Lucide.Mic
     val MicOff: ImageVector get() = Lucide.MicOff
     val Attach: ImageVector get() = Lucide.Paperclip
+    /** Leaves for somebody else. [Send] is the arrow of the message box. */
+    val SendAway: ImageVector get() = Lucide.Send
+    val Act: ImageVector get() = Lucide.Zap
 
     // ------------------------------------------------------------------ chat --
     val Send: ImageVector get() = Lucide.ArrowUp

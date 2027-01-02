@@ -1,5 +1,6 @@
 // One side conversation as the phone sees it (openspec assistant-crew D7): the same view as the assistant's own chat, so
 // that the same parts draw it. While its process runs the process is asked, else the file is read.
+import { allOver, begun, callEnded, yesTo } from './request-card.ts'
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { RakazoError, type AgentBlock, type AgentMessage } from './rakazo.ts'
@@ -94,8 +95,8 @@ export class CrewView {
         break
       }
       case 'tool_execution_start': this.activity=doing(String(data.toolName)); this.speak(); break
-      case 'tool_execution_end': this.activity=null; this.speak(); break
-      case 'agent_settled': this.writing=''; this.activity=null; this.stopping=false; this.refresh()
+      case 'tool_execution_end': this.change(b=>callEnded(b,data.toolCallId,data.isError===true)); this.activity=null; this.speak(); break
+      case 'agent_settled': this.change(allOver); this.writing=''; this.activity=null; this.stopping=false; this.refresh()
     }
   }
 
@@ -136,18 +137,23 @@ export class CrewView {
   }
   private message=(c:Card):AgentMessage=>({id:'ask:'+c.id,seq:c.after+0.3,role:'agent',at:c.at,runId:c.id,blocks:[c.block]})
   private with(messages:AgentMessage[]){ return [...messages,...this.cards.filter(c=>c.after>=this.first-1).map(this.message)].sort((a,b)=>a.seq-b.seq) }
-  async answer(card:{messageId:string,runId:string,effectId?:string,answer:string}){
+  private change(next:(b:AgentBlock)=>AgentBlock){ for(const c of this.cards)c.block=next(c.block) }
+  async answer(card:{messageId:string,runId:string,effectId?:string,answer:string,left?:string[]}){
     const session=this.o.session(), found=this.open().find(c=>'ask:'+c.id===card.messageId&&c.id===card.runId), b=found?.block
     let accepted=false
     const give=async(value:unknown,state:string,answer?:string)=>{
-      const {matched}=await session!.request('ui.respond',{id:found!.id,value})
+      const before=found!.block
+      // Before the answer goes: the call may end sooner than the answer to this does.
+      if(state==='approved')found!.block=begun(before,card.left)
+      const {matched}=await session!.request('ui.respond',{id:found!.id,value}).catch(e=>{ found!.block=before; throw e })
+      if(matched!==true)found!.block=before
       if(matched===true)found!.block={...found!.block,state,...(answer?{answer}:{})} as AgentBlock
       session!.attention.client({cmd:'ui.respond',args:{id:found!.id}})
       return matched===true
     }
     const decide=found&&this.own.get(found.id)
     if(decide&&b?.kind==='approval'){ if(card.effectId===found!.id&&(card.answer==='allow'||card.answer==='deny')){ decide(card.answer); accepted=true } }
-    else if(session&&b?.kind==='approval'&&card.effectId===found!.id&&(card.answer==='allow'||card.answer==='deny'))accepted=await give(card.answer==='allow',card.answer==='allow'?'approved':'denied')
+    else if(session&&b?.kind==='approval'&&card.effectId===found!.id&&(card.answer==='allow'||card.answer==='deny')){ const value=card.answer==='allow'?yesTo(b,card.left):false; accepted=value!==null&&await give(value,value?'approved':'denied') }
     else if(session&&b?.kind==='question'&&!card.effectId&&(!b.options.length||b.options.some(o=>o.id===card.answer)))accepted=await give(card.answer,'answered',card.answer)
     this.publish()
     const now=this.cards.find(c=>'ask:'+c.id===card.messageId)

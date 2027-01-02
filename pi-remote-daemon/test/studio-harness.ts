@@ -25,6 +25,9 @@ export type Frame = { t?: string, id?: string, name?: string, ok?: boolean, data
 // The owner's own keys stay out: with one in the environment, Pi offers its real, paid models to a test.
 for (const name of Object.keys(process.env)) if (/_(API_KEY|TOKEN)$/.test(name)) delete process.env[name]
 
+// Tests started from a chat get the running daemon's own renderer of cards, which would draw instead of the stand-in.
+delete process.env.PI_CARD_PREVIEW_ARGS
+
 export async function studio(t: { after: (fn: () => unknown) => void }, { persona = 'persona' as string | null, classifier = false, assistant = undefined as { times: any, extension: string, screen?: string } | undefined, quick = false, config: more = {} as object } = {}) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'pi-idea-')))
   const code = join(root, 'code'), agentDir = join(root, 'agent'), knowledgeRoot = join(root, 'knowledge')
@@ -36,7 +39,7 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
   let reply: string | null = null
   let failing = false
   // A scripted answer to one request: a tool call, or text. Null leaves the usual "done".
-  let script: ((request: any) => { tool?: { name: string, args: object }, text?: string, slowMs?: number } | null) | null = null
+  let script: ((request: any) => { tool?: { name: string, args: object }, /** Several calls in one message. */ tools?: { name: string, args: object }[], text?: string, slowMs?: number } | null) | null = null
   // The scripted decision model (classifier: true): a message answers with the label it starts with, else plain.
   const decisions: any[] = []
   let decisionMs = 0
@@ -62,9 +65,10 @@ export async function studio(t: { after: (fn: () => unknown) => void }, { person
       if (scripted) {
         if (scripted.text) send({ choices: [{ index: 0, delta: { content: scripted.text }, finish_reason: null }] })
         if (scripted.slowMs) await delay(scripted.slowMs)
-        if (scripted.tool) send({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call-' + requests.length, type: 'function',
-          function: { name: scripted.tool.name, arguments: JSON.stringify(scripted.tool.args) } }] }, finish_reason: null }] })
-        send({ choices: [{ index: 0, delta: {}, finish_reason: scripted.tool ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } })
+        const tools = scripted.tools ?? (scripted.tool ? [scripted.tool] : [])
+        if (tools.length) send({ choices: [{ index: 0, delta: { tool_calls: tools.map((tool: any, index: number) => ({ index, id: 'call-' + requests.length + (index ? '-' + index : ''), type: 'function',
+          function: { name: tool.name, arguments: JSON.stringify(tool.args) } })) }, finish_reason: null }] })
+        send({ choices: [{ index: 0, delta: {}, finish_reason: tools.length ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } })
         res.end('data: [DONE]\n\n')
         return
       }

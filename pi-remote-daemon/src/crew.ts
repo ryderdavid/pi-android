@@ -517,7 +517,7 @@ export class Crew {
     // One that does not listen is ended. Its conversation is in its file.
     await session.request('chat.stop',{clearQueue:true},15_000).catch(()=>session.stop())
   }
-  answer(id:string,card:{messageId:string,runId:string,effectId?:string,answer:string}){ return this.viewOf(id).answer(card) }
+  answer(id:string,card:{messageId:string,runId:string,effectId?:string,answer:string,left?:string[]}){ return this.viewOf(id).answer(card) }
   async older(id:string,before:number){ return this.viewOf(id).older(before) }
   close(){ this.closed=true; for(const t of this.resting.values())clearTimeout(t); for(const s of this.sessions.values())s.stop(); for(const v of this.views.values())v.close() }
 }

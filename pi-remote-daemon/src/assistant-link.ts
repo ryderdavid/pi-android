@@ -1,6 +1,7 @@
 // The assistant's own screen, fed by his Pi session (openspec run-assistant-on-pi D12). It answers the calls that
 // agent-link.ts answers from Rakazo, so the phone cannot tell them apart. The session file owns the conversation:
 // messages and their order come from it alone. What is streamed only says what is being written.
+import { allOver, begun, callEnded, readRequest, yesTo } from './request-card.ts'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -123,7 +124,10 @@ export function readEntries(entries:Entry[],from:number,coding:CodingRow=()=>nul
 export function readDialog(id:string,frame:any):AgentBlock|null{
   const {method,params:p={}}=frame
   const [title,...rest]=String(p.title??'').split('\n\n'), detail=rest.join('\n\n')
-  if(method==='ui.confirm')return {kind:'approval',runId:id,effectId:id,title:String(p.title??''),facts:[],...(p.message?{body:String(p.message)}:{}),approveLabel:'',denyLabel:'',state:'pending'}
+  if(method==='ui.confirm'){
+    const request=readRequest(p.card)
+    return {kind:'approval',runId:id,effectId:id,title:String(p.title??''),facts:[],...(p.message?{body:String(p.message)}:{}),...(request?{request}:{}),approveLabel:'',denyLabel:'',state:'pending'}
+  }
   if(method==='ui.select'){
     const options=(Array.isArray(p.options)?p.options:[]).map(String)
     if(title.startsWith(HELP)&&options.length===2&&options[0]===DONE&&options[1]===SKIP)return {kind:'unsupported',type:'computer',label:String(p.title).slice(HELP.length),waiting:true}
@@ -341,8 +345,9 @@ export class AssistantLink {
         this.activity=doing(String(data.toolName)); this.speak()
         if(this.o.screen&&drives(String(data.toolName)))this.screenActivity.start(data.toolCallId??data.toolName)
         break
-      case 'tool_execution_end': this.screenActivity.end(data.toolCallId??data.toolName); this.activity=null; this.speak(); break
+      case 'tool_execution_end': this.change(b=>callEnded(b,data.toolCallId,data.isError===true)); this.screenActivity.end(data.toolCallId??data.toolName); this.activity=null; this.speak(); break
       case 'agent_settled': {
+        this.change(allOver)
         this.screenActivity.reset()
         if(this.began&&Date.now()-this.began>=LONG_WORK_MS&&!this.stopping&&!this.routine?.quiet)this.finishedLongAt=Date.now()
         this.began=0; this.stopping=false; this.writing=''; this.activity=null
@@ -428,6 +433,12 @@ export class AssistantLink {
     this.cards=this.cards.slice(-200)
     save(this.state('cards.json'),this.cards.map(c=>c.block.kind==='question'&&!c.block.options.length?{...c,block:{...c.block,answer:undefined}}:c))
   }
+  /** How the calls of his cards go on. */
+  private change(next:(b:AgentBlock)=>AgentBlock){
+    let changed=false
+    for(const c of this.cards){ const b=next(c.block); if(b!==c.block){ c.block=b; changed=true } }
+    if(changed){ this.keep(); this.publish() }
+  }
   private decide(id:string,state:'approved'|'denied'|'answered',answer?:string,always=false){
     const card=this.cards.find(c=>c.id===id)
     if(!card)return
@@ -435,9 +446,12 @@ export class AssistantLink {
     this.keep()
   }
   /** Gives one dialog its answer. False when it no longer waited: then nothing was decided. */
-  private async respond(id:string,value:unknown,state:'approved'|'denied'|'answered',answer?:string){
-    const session=this.live()
-    const {matched}=await session.request('ui.respond',{id,value})
+  private async respond(id:string,value:unknown,state:'approved'|'denied'|'answered',answer?:string,left?:string[]){
+    const session=this.live(), card=this.cards.find(c=>c.id===id), before=card?.block
+    // Before the answer goes: the call may end sooner than the answer to this does.
+    if(card&&state==='approved')card.block=begun(card.block,left)
+    const {matched}=await session.request('ui.respond',{id,value}).catch(e=>{ if(card)card.block=before!; throw e })
+    if(matched!==true&&card)card.block=before!
     if(matched===true)this.decide(id,state,answer)
     session.attention.client({cmd:'ui.respond',args:{id}})
     return matched===true
@@ -473,19 +487,21 @@ export class AssistantLink {
     return true
   }
   private message=(c:Card):AgentMessage=>({id:'ask:'+c.id,seq:c.after+0.3+c.n%200*0.0005,role:'agent',at:c.at,runId:c.id,blocks:[c.block]})
-  async answer(card:{messageId:string,runId:string,effectId?:string,answer:string}){
+  async answer(card:{messageId:string,runId:string,effectId?:string,answer:string,left?:string[]}){
     // A tap arriving while prose is being accepted must not beat its dismissal.
     // Permissions remain independent: a send can itself be waiting for approval.
     return card.effectId?this.applyAnswer(card):this.alone(()=>this.applyAnswer(card))
   }
-  private async applyAnswer(card:{messageId:string,runId:string,effectId?:string,answer:string}){
+  private async applyAnswer(card:{messageId:string,runId:string,effectId?:string,answer:string,left?:string[]}){
     const found=this.open().find(c=>'ask:'+c.id===card.messageId&&c.id===card.runId)
     let accepted=false
     const own=found&&this.asked.get(found.id)
     if(own&&found.block.kind==='approval'){
       if(card.effectId===found.id&&(card.answer==='allow'||card.answer==='deny'||(card.answer==='always'&&found.block.standing))){ own.decide(card.answer); accepted=true }
-    } else if(found?.block.kind==='approval'&&card.effectId===found.id&&(card.answer==='allow'||card.answer==='deny'))
-      accepted=await this.respond(found.id,card.answer==='allow',card.answer==='allow'?'approved':'denied')
+    } else if(found?.block.kind==='approval'&&card.effectId===found.id&&(card.answer==='allow'||card.answer==='deny')){
+      const value=card.answer==='allow'?yesTo(found.block,card.left):false
+      accepted=value!==null&&await this.respond(found.id,value,value?'approved':'denied',undefined,card.left)
+    }
     else if(found?.block.kind==='question'&&!card.effectId&&(!found.block.options.length||found.block.options.some(o=>o.id===card.answer)))
       accepted=await this.respond(found.id,card.answer,'answered',card.answer)
     this.publish()

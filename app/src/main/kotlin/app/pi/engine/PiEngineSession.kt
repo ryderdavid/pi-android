@@ -1173,10 +1173,11 @@ class PiEngineSession(
      *
      * @return false 表示没发出去（没有 id、或会话已关）。
      */
-    fun respondUi(uiId: String, value: String? = null, confirmed: Boolean? = null, cancelled: Boolean = false): Boolean {
+    fun respondUi(uiId: String, value: String? = null, confirmed: Boolean? = null, cancelled: Boolean = false, left: List<String> = emptyList()): Boolean {
         if (uiId.isEmpty() || client.isClosed) return false
         questionGone(uiId)
         val answer = when {
+            confirmed == true && left.isNotEmpty() -> kotlinx.serialization.json.buildJsonObject { put("yes", JsonPrimitive(true)); put("left", kotlinx.serialization.json.JsonArray(left.map(::JsonPrimitive))) }
             confirmed != null -> JsonPrimitive(confirmed)
             value != null -> JsonPrimitive(value)
             else -> null

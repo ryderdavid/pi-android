@@ -727,3 +727,38 @@ test('what earlier daemons told of coding sessions is read as it was: none of it
   assert.deepEqual(seen([say('u','user','Hi'),say('b','assistant','Hello'),talk,say('c','assistant','Answered.'),say('v','user','And?'),say('d','assistant','Yes')]),['u','b','v','d'])
   assert.deepEqual(seen([say('u','user','Hi'),opened,say('b','assistant','Handed over.'),talk,say('c','assistant','Answered.')]),['u','b'],'the line stands under his words')
 })
+
+/** Two calls in one message, asked about on one card by the first (openspec draw-readable-approvals). */
+const ASKS=PACKAGE.replace("  tool('short'",`  const decided={}
+  pi.registerTool({ name:'add', label:'a', description:'a', executionMode:'sequential', parameters:{type:'object',properties:{who:{type:'string'}}},
+    execute: async (id,p,signal,_u,ctx) => {
+      if(!(id in decided)){
+        const calls=ctx.sessionManager.getBranch().findLast(e=>e.type==='message'&&e.message.role==='assistant').message.content.filter(c=>c.type==='toolCall'), left=new Set()
+        const items=calls.map(c=>({call:c.id,title:'Add '+c.arguments.who+'?',item:c.arguments.who,done:'Added '+c.arguments.who,rows:[{label:'Name',value:c.arguments.who}],exact:'{}'}))
+        const yes=await ctx.ui.confirm('Add '+items.length+'?','As text',{signal,card:{tone:'add',place:'Book',service:'Book',yes:'Add',items},left:ids=>ids.forEach(i=>left.add(i))})
+        for(const c of calls)decided[c.id]=yes&&!left.has(c.id)
+      }
+      if(!decided[id])throw Error('left out')
+      if(p.who==='Cy')throw Error('the service said no')
+      return {content:[{type:'text',text:'added '+p.who}],details:{}}
+    } })
+  tool('short'`)
+test('one card for several requests: what he leaves out is not done, and the card says how each ended',async t=>{
+  const s=await screen(t,{assistant:{times:TIMES,extension:ASKS}})
+  s.lab.scripts((r:any)=>r.messages.at(-1).role==='tool'?{text:'That was it'}:JSON.stringify(r.messages.at(-1).content).includes('three')?{tools:['Ana','Ben','Cy'].map(who=>({name:'add',args:{who}}))}:null)
+  await s.send('all three'); const [card]=(await s.asks()).waiting, [b]=card.blocks
+  assert.deepEqual([b.title,b.body,b.request.items.map((i:any)=>[i.item,i.state])],['Add 3?','As text',[['Ana',undefined],['Ben',undefined],['Cy',undefined]]])
+  const [ana,ben,cy]=b.request.items.map((i:any)=>i.call), at={messageId:card.id,runId:b.runId,effectId:b.effectId}
+  // What is not on the card, or leaves nothing, is no answer.
+  for(const left of [['x'],[ana,ben,cy]])assert.equal((await s.post('answer',{...at,answer:'allow',left})).json.accepted,false)
+  const r=await s.post('answer',{...at,answer:'allow',left:[ben]})
+  assert.equal(r.json.accepted,true); assert.equal(r.json.message.blocks[0].state,'approved')
+  const v=await s.idle('That was it'), done=v.messages.find((m:any)=>m.id===card.id).blocks[0]
+  assert.deepEqual(done.request.items.map((i:any)=>i.state),['done','left','failed'])
+})
+test('a card that is none asks with its words',()=>{
+  const item={call:'1',title:'t',item:'i',done:'d',rows:[],exact:''}, card={tone:'add',place:'',service:'',yes:'Add',items:[item]}
+  const of=(c:unknown)=>(readDialog('q',{method:'ui.confirm',params:{title:'T',message:'M',card:c}}) as any)
+  assert.ok(of(card).request)
+  for(const bad of [null,'x',{...card,items:[]},{...card,items:[item,item]},{...card,tone:'fine'},{...card,items:[{...item,rows:[{label:'a',value:1}]}]}]){ const b=of(bad); assert.equal(b.request,undefined); assert.deepEqual([b.title,b.body],['T','M']) }
+})

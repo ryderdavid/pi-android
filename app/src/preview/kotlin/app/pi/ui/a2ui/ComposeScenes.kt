@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import app.pi.protocol.UserMessage
 import app.pi.ui.blocks.UserMessageBlock
 import app.pi.ui.components.PiCarvedMark
@@ -52,6 +53,12 @@ private class SceneContext(base: Context) : ContextWrapper(base) {
 private val scenes = mapOf<String, @Composable (JsonObject) -> Unit>(
     "about-you" to { state ->
         app.pi.studio.agent.AboutContent(app.pi.studio.agent.AgentJson.decodeFromJsonElement(app.pi.studio.agent.AboutState.serializer(), state), false, null, {}) {}
+    },
+    // One message of the assistant's chat, at the board's margins. [top]: where the card begins on the board.
+    "agent-message" to { state ->
+        Box(Modifier.padding(start = PiSpacing.pageHorizontal, end = PiSpacing.pageHorizontal, top = (state["top"]?.jsonPrimitive?.int ?: 0).dp)) {
+            app.pi.studio.agent.AgentMessageView(app.pi.studio.agent.AgentJson.decodeFromJsonElement(app.pi.studio.agent.AgentMessage.serializer(), state.getValue("message")), false, { _, _, _ -> }, {}, onPi = true)
+        }
     },
     "welcome" to { ChatEmptyWelcome(Modifier.fillMaxSize()) },
     "engraving" to { PiCarvedMark() },

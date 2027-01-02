@@ -1,0 +1,715 @@
+{
+ "two": {
+  "id": "m",
+  "seq": 1,
+  "role": "agent",
+  "at": 1,
+  "blocks": [
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Add 2 contacts?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "add",
+     "service": "Fastmail",
+     "place": "Fastmail · Asks each time",
+     "yes": "Add",
+     "items": [
+      {
+       "call": "c0",
+       "title": "Add Maya Lindqvist to your contacts?",
+       "item": "Maya Lindqvist",
+       "done": "Added Maya Lindqvist",
+       "rows": [
+        {
+         "label": "Phone",
+         "value": "+1 303-555-0142"
+        }
+       ],
+       "exact": "create_contact\n{\n \"name\": \"Maya Lindqvist\",\n \"phones\": [\n  \"+1 303-555-0142\"\n ]\n}"
+      },
+      {
+       "call": "c1",
+       "title": "Add Jonas Abernathy-Whitcombe to your contacts?",
+       "item": "Jonas Abernathy-Whitcombe",
+       "done": "Added Jonas Abernathy-Whitcombe",
+       "rows": [
+        {
+         "label": "Phone",
+         "value": "+1 720-555-0188"
+        },
+        {
+         "label": "Company",
+         "value": "Front Range Telescope Repair"
+        }
+       ],
+       "exact": "create_contact\n{\n \"name\": \"Jonas Abernathy-Whitcombe\",\n \"phones\": [\n  \"+1 720-555-0188\"\n ],\n \"company\": \"Front Range Telescope Repair\"\n}"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "contact": {
+  "id": "m",
+  "seq": 1,
+  "role": "agent",
+  "at": 1,
+  "blocks": [
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Add Maya Lindqvist to your contacts?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "add",
+     "service": "Fastmail",
+     "place": "Fastmail · Asks each time",
+     "yes": "Add",
+     "items": [
+      {
+       "call": "c0",
+       "title": "Add Maya Lindqvist to your contacts?",
+       "item": "Maya Lindqvist",
+       "done": "Added Maya Lindqvist",
+       "rows": [
+        {
+         "label": "Phone",
+         "value": "+1 303-555-0142"
+        }
+       ],
+       "exact": "create_contact\n{\n \"name\": \"Maya Lindqvist\",\n \"phones\": [\n  \"+1 303-555-0142\"\n ]\n}"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "event": {
+  "id": "m",
+  "seq": 1,
+  "role": "agent",
+  "at": 1,
+  "blocks": [
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Change “Dentist” in your calendar?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "change",
+     "service": "Fastmail",
+     "place": "Fastmail · Asks each time",
+     "yes": "Change",
+     "items": [
+      {
+       "call": "c0",
+       "title": "Change “Dentist” in your calendar?",
+       "item": "Dentist",
+       "done": "Changed “Dentist”",
+       "rows": [
+        {
+         "label": "Calendar event",
+         "value": "Dentist",
+         "id": "ev-20931"
+        },
+        {
+         "label": "Starts",
+         "value": "Tue, Jan 12, 2027, 3:30 PM (America/Denver)"
+        },
+        {
+         "label": "Duration",
+         "value": "45 minutes"
+        },
+        {
+         "label": "Time zone",
+         "value": "America/Denver"
+        },
+        {
+         "label": "Location",
+         "value": "Alpine Dental, 1400 Pearl Street, second floor"
+        }
+       ],
+       "exact": "update_event\n{\n \"id\": \"ev-20931\",\n \"start\": \"2027-01-12T15:30:00\",\n \"duration\": \"PT45M\",\n \"timeZone\": \"America/Denver\",\n \"location\": \"Alpine Dental, 1400 Pearl Street, second floor\"\n}"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "delete": {
+  "id": "m",
+  "seq": 1,
+  "role": "agent",
+  "at": 1,
+  "blocks": [
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Delete “Star party at the reservoir” from your calendar?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "delete",
+     "service": "Fastmail",
+     "place": "Fastmail · Asks each time",
+     "note": "You may not get this back.",
+     "yes": "Delete",
+     "items": [
+      {
+       "call": "c0",
+       "title": "Delete “Star party at the reservoir” from your calendar?",
+       "item": "Star party at the reservoir",
+       "done": "Deleted “Star party at the reservoir”",
+       "rows": [
+        {
+         "label": "Calendar event",
+         "value": "Star party at the reservoir",
+         "id": "ev-20777"
+        }
+       ],
+       "warn": "If it repeats, this may delete the whole series.",
+       "exact": "delete_event\n{\n \"id\": \"ev-20777\"\n}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Delete a contact?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "delete",
+     "service": "Fastmail",
+     "place": "Fastmail · Asks each time",
+     "note": "You may not get this back.",
+     "yes": "Delete",
+     "items": [
+      {
+       "call": "c0",
+       "title": "Delete a contact?",
+       "item": "Contact",
+       "done": "Deleted a contact",
+       "rows": [
+        {
+         "label": "ID",
+         "value": "C-8841f"
+        }
+       ],
+       "warn": "The request has only an ID of the contact, not its name.",
+       "exact": "delete_contact\n{\n \"id\": \"C-8841f\"\n}"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "note": {
+  "id": "m",
+  "seq": 1,
+  "role": "agent",
+  "at": 1,
+  "blocks": [
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Add “Utah in February” to your notes?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "add",
+     "service": "Vault",
+     "place": "Vault · Asks each time",
+     "yes": "Add",
+     "items": [
+      {
+       "call": "c0",
+       "title": "Add “Utah in February” to your notes?",
+       "item": "Utah in February",
+       "done": "Added “Utah in February”",
+       "rows": [
+        {
+         "label": "Path",
+         "value": "Travel/Utah in February.md"
+        },
+        {
+         "label": "Content",
+         "value": "Arches first, then Canyonlands. Two nights at the campground by the river, one in town.\n\nTo book before the end of January:\n- the campground, from the 14th\n- the timed entry for Arches, which opens three months ahead\n- the shuttle back from the trailhead\n\nBring the small tripod, the red headlamp and both water filters. The moon sets at about ten on the first night, so the Milky Way is up from eleven. On the second night there is no time without moonlight before one.\n\nIf the wind is above twenty miles an hour, go to the canyon overlook instead and leave the tent in the car. The road there is paved all the way and the lot has room for six cars.\n\nFood: the cooler holds three days. Ice is sold at the store by the bridge until nine."
+        },
+        {
+         "label": "Overwrite",
+         "value": "No"
+        }
+       ],
+       "exact": "create_note\n{\n \"path\": \"Travel/Utah in February.md\",\n \"content\": \"Arches first, then Canyonlands. Two nights at the campground by the river, one in town.\\n\\nTo book before the end of January:\\n- the campground, from the 14th\\n- the timed entry for Arches, which opens three months ahead\\n- the shuttle back from the trailhead\\n\\nBring the small tripod, the red headlamp and both water filters. The moon sets at about ten on the first night, so the Milky Way is up from eleven. On the second night there is no time without moonlight before one.\\n\\nIf the wind is above twenty miles an hour, go to the canyon overlook instead and leave the tent in the car. The road there is paved all the way and the lot has room for six cars.\\n\\nFood: the cooler holds three days. Ice is sold at the store by the bridge until nine.\",\n \"overwrite\": false\n}"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "unknown": {
+  "id": "m",
+  "seq": 1,
+  "role": "agent",
+  "at": 1,
+  "blocks": [
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Run “Library resync”?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "other",
+     "service": "Music library",
+     "place": "Music library · Asks each time",
+     "yes": "Approve",
+     "items": [
+      {
+       "call": "c0",
+       "title": "Run “Library resync”?",
+       "item": "Run “Library resync”",
+       "done": "Ran “Library resync”",
+       "rows": [
+        {
+         "label": "Dry run",
+         "value": "No"
+        },
+        {
+         "label": "Notify",
+         "value": "(empty)"
+        },
+        {
+         "label": "Strict",
+         "value": "Yes",
+         "group": "Filter"
+        },
+        {
+         "label": "Field",
+         "value": "genre",
+         "group": "Filter › Rule 1"
+        },
+        {
+         "label": "Any of",
+         "value": "folk, ambient",
+         "group": "Filter › Rule 1"
+        },
+        {
+         "label": "Field",
+         "value": "year",
+         "group": "Filter › Rule 2"
+        },
+        {
+         "label": "From",
+         "value": "1990",
+         "group": "Filter › Rule 2 › Range"
+        },
+        {
+         "label": "To",
+         "value": "2005",
+         "group": "Filter › Rule 2 › Range"
+        }
+       ],
+       "exact": "libraryResync\n{\n \"filter\": {\n  \"rules\": [\n   {\n    \"field\": \"genre\",\n    \"anyOf\": [\n     \"folk\",\n     \"ambient\"\n    ]\n   },\n   {\n    \"field\": \"year\",\n    \"range\": {\n     \"from\": 1990,\n     \"to\": 2005\n    }\n   }\n  ],\n  \"strict\": true\n },\n \"dryRun\": false,\n \"notify\": null\n}"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "lock": {
+  "id": "m",
+  "seq": 1,
+  "role": "agent",
+  "at": 1,
+  "blocks": [
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Unlock Front door?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "change",
+     "service": "Home",
+     "place": "Home · Asks each time",
+     "yes": "Approve",
+     "items": [
+      {
+       "call": "c0",
+       "title": "Unlock Front door?",
+       "item": "Unlock Front door",
+       "done": "Unlocked Front door",
+       "rows": [
+        {
+         "label": "Domain",
+         "value": "lock"
+        }
+       ],
+       "warn": "This lets somebody or something in or out.",
+       "exact": "intent__HassTurnOff\n{\n \"name\": \"Front door\",\n \"domain\": [\n  \"lock\"\n ]\n}"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Switch Side door “off”?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "change",
+     "service": "Home",
+     "place": "Home · Asks each time",
+     "yes": "Approve",
+     "items": [
+      {
+       "call": "c0",
+       "title": "Switch Side door “off”?",
+       "item": "Switch Side door “off”",
+       "done": "Switched Side door “off”",
+       "rows": [],
+       "warn": "The request does not say what kind of device. On a lock, “off” unlocks. On a door or garage, “on” opens.",
+       "exact": "intent__HassTurnOff\n{\n \"name\": \"Side door\"\n}"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "script": {
+  "id": "m",
+  "seq": 1,
+  "role": "agent",
+  "at": 1,
+  "blocks": [
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Run “Warm up car”?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "other",
+     "service": "Home",
+     "place": "Home · Asks each time",
+     "yes": "Approve",
+     "items": [
+      {
+       "call": "c0",
+       "title": "Run “Warm up car”?",
+       "item": "Run “Warm up car”",
+       "done": "Ran “Warm up car”",
+       "rows": [],
+       "about": "Starts the engine of the car and lets it run for ten minutes.",
+       "exact": "script__warm_up_car\n{}"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "send": {
+  "id": "m",
+  "seq": 1,
+  "role": "agent",
+  "at": 1,
+  "blocks": [
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Send this message?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "send",
+     "service": "Team chat",
+     "place": "Team chat · Asks each time",
+     "note": "This can reach other people or cost money.",
+     "yes": "Send",
+     "items": [
+      {
+       "call": "c0",
+       "title": "Send this message?",
+       "item": "Send this message",
+       "done": "Sent this message",
+       "rows": [
+        {
+         "label": "Channel",
+         "value": "observatory"
+        },
+        {
+         "label": "Text",
+         "value": "The dome motor is fixed. We can open again on Friday at 8."
+        }
+       ],
+       "exact": "send_message\n{\n \"channel\": \"observatory\",\n \"text\": \"The dome motor is fixed. We can open again on Friday at 8.\"\n}"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "after": {
+  "id": "m",
+  "seq": 1,
+  "role": "agent",
+  "at": 1,
+  "blocks": [
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Add 2 contacts?",
+    "body": "",
+    "state": "approved",
+    "request": {
+     "tone": "add",
+     "service": "Fastmail",
+     "place": "Fastmail · Asks each time",
+     "yes": "Add",
+     "items": [
+      {
+       "call": "c0",
+       "title": "Add Maya Lindqvist to your contacts?",
+       "item": "Maya Lindqvist",
+       "done": "Added Maya Lindqvist",
+       "rows": [
+        {
+         "label": "Phone",
+         "value": "+1 303-555-0142"
+        }
+       ],
+       "exact": "create_contact\n{\n \"name\": \"Maya Lindqvist\",\n \"phones\": [\n  \"+1 303-555-0142\"\n ]\n}",
+       "state": "done"
+      },
+      {
+       "call": "c1",
+       "title": "Add Jonas Abernathy-Whitcombe to your contacts?",
+       "item": "Jonas Abernathy-Whitcombe",
+       "done": "Added Jonas Abernathy-Whitcombe",
+       "rows": [
+        {
+         "label": "Phone",
+         "value": "+1 720-555-0188"
+        },
+        {
+         "label": "Company",
+         "value": "Front Range Telescope Repair"
+        }
+       ],
+       "exact": "create_contact\n{\n \"name\": \"Jonas Abernathy-Whitcombe\",\n \"phones\": [\n  \"+1 720-555-0188\"\n ],\n \"company\": \"Front Range Telescope Repair\"\n}",
+       "state": "left"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Change “Dentist” in your calendar?",
+    "body": "",
+    "state": "approved",
+    "request": {
+     "tone": "change",
+     "service": "Fastmail",
+     "place": "Fastmail · Asks each time",
+     "yes": "Change",
+     "items": [
+      {
+       "call": "c0",
+       "title": "Change “Dentist” in your calendar?",
+       "item": "Dentist",
+       "done": "Changed “Dentist”",
+       "rows": [
+        {
+         "label": "Calendar event",
+         "value": "Dentist",
+         "id": "ev-20931"
+        },
+        {
+         "label": "Starts",
+         "value": "Tue, Jan 12, 2027, 3:30 PM (America/Denver)"
+        },
+        {
+         "label": "Duration",
+         "value": "45 minutes"
+        },
+        {
+         "label": "Time zone",
+         "value": "America/Denver"
+        },
+        {
+         "label": "Location",
+         "value": "Alpine Dental, 1400 Pearl Street, second floor"
+        }
+       ],
+       "exact": "update_event\n{\n \"id\": \"ev-20931\",\n \"start\": \"2027-01-12T15:30:00\",\n \"duration\": \"PT45M\",\n \"timeZone\": \"America/Denver\",\n \"location\": \"Alpine Dental, 1400 Pearl Street, second floor\"\n}",
+       "state": "done"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Delete “Star party at the reservoir” from your calendar?",
+    "body": "",
+    "state": "denied",
+    "request": {
+     "tone": "delete",
+     "service": "Fastmail",
+     "place": "Fastmail · Asks each time",
+     "note": "You may not get this back.",
+     "yes": "Delete",
+     "items": [
+      {
+       "call": "c0",
+       "title": "Delete “Star party at the reservoir” from your calendar?",
+       "item": "Star party at the reservoir",
+       "done": "Deleted “Star party at the reservoir”",
+       "rows": [
+        {
+         "label": "Calendar event",
+         "value": "Star party at the reservoir",
+         "id": "ev-20777"
+        }
+       ],
+       "warn": "If it repeats, this may delete the whole series.",
+       "exact": "delete_event\n{\n \"id\": \"ev-20777\"\n}"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "narrow": {
+  "id": "m",
+  "seq": 1,
+  "role": "agent",
+  "at": 1,
+  "blocks": [
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Add 2 contacts?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "add",
+     "service": "Fastmail",
+     "place": "Fastmail · Asks each time",
+     "yes": "Add",
+     "items": [
+      {
+       "call": "c0",
+       "title": "Add Maya Lindqvist to your contacts?",
+       "item": "Maya Lindqvist",
+       "done": "Added Maya Lindqvist",
+       "rows": [
+        {
+         "label": "Phone",
+         "value": "+1 303-555-0142"
+        }
+       ],
+       "exact": "create_contact\n{\n \"name\": \"Maya Lindqvist\",\n \"phones\": [\n  \"+1 303-555-0142\"\n ]\n}"
+      },
+      {
+       "call": "c1",
+       "title": "Add Jonas Abernathy-Whitcombe to your contacts?",
+       "item": "Jonas Abernathy-Whitcombe",
+       "done": "Added Jonas Abernathy-Whitcombe",
+       "rows": [
+        {
+         "label": "Phone",
+         "value": "+1 720-555-0188"
+        },
+        {
+         "label": "Company",
+         "value": "Front Range Telescope Repair"
+        }
+       ],
+       "exact": "create_contact\n{\n \"name\": \"Jonas Abernathy-Whitcombe\",\n \"phones\": [\n  \"+1 720-555-0188\"\n ],\n \"company\": \"Front Range Telescope Repair\"\n}"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "large": {
+  "id": "m",
+  "seq": 1,
+  "role": "agent",
+  "at": 1,
+  "blocks": [
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Change “Dentist” in your calendar?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "change",
+     "service": "Fastmail",
+     "place": "Fastmail · Asks each time",
+     "yes": "Change",
+     "items": [
+      {
+       "call": "c0",
+       "title": "Change “Dentist” in your calendar?",
+       "item": "Dentist",
+       "done": "Changed “Dentist”",
+       "rows": [
+        {
+         "label": "Calendar event",
+         "value": "Dentist",
+         "id": "ev-20931"
+        },
+        {
+         "label": "Starts",
+         "value": "Tue, Jan 12, 2027, 3:30 PM (America/Denver)"
+        },
+        {
+         "label": "Duration",
+         "value": "45 minutes"
+        },
+        {
+         "label": "Time zone",
+         "value": "America/Denver"
+        },
+        {
+         "label": "Location",
+         "value": "Alpine Dental, 1400 Pearl Street, second floor"
+        }
+       ],
+       "exact": "update_event\n{\n \"id\": \"ev-20931\",\n \"start\": \"2027-01-12T15:30:00\",\n \"duration\": \"PT45M\",\n \"timeZone\": \"America/Denver\",\n \"location\": \"Alpine Dental, 1400 Pearl Street, second floor\"\n}"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

@@ -142,7 +142,7 @@ private fun JsonObject.hostStr(key: String): String? =
  */
 private sealed interface UiAnswer {
     data class Value(val value: String) : UiAnswer
-    data class Confirmed(val confirmed: Boolean) : UiAnswer
+    data class Confirmed(val confirmed: Boolean, val left: List<String> = emptyList()) : UiAnswer
     data object Cancelled : UiAnswer
 }
 
@@ -171,7 +171,7 @@ private fun PiSessionViewModel.buildAnswer(dialog: ExtensionDialog, answer: Exte
 
     is ExtensionAnswer.Confirmed ->
         if (dialog.method == ExtensionDialogMethod.Confirm) {
-            UiAnswer.Confirmed(answer.confirmed)
+            UiAnswer.Confirmed(answer.confirmed, answer.left)
         } else {
             null
         }
@@ -328,7 +328,7 @@ private fun PiSessionViewModel.sendExtensionResponse(id: String, answer: UiAnswe
     runCatching {
         when (answer) {
             is UiAnswer.Value -> engine.respondUi(id, value = answer.value)
-            is UiAnswer.Confirmed -> engine.respondUi(id, confirmed = answer.confirmed)
+            is UiAnswer.Confirmed -> engine.respondUi(id, confirmed = answer.confirmed, left = answer.left)
             UiAnswer.Cancelled -> engine.respondUi(id, cancelled = true)
         }
     }

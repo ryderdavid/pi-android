@@ -82,6 +82,7 @@ fun HostRequest.toExtensionDialog(): ExtensionDialog? {
         // Seed the countdown so the first frame shows the full duration before the first tick.
         remainingMs = timeoutMs,
         blockedKind = p.strOrNull("blockedKind"),
+        request = app.pi.ui.components.PiRequest.of(p["card"]),
     )
 }
 
@@ -115,6 +116,8 @@ data class ExtensionDialog(
     val remainingMs: Long? = null,
     /** Pi 1.6.1 `ExtensionUIDialogOptions.blockedKind` (`permission` / `question` / `login` 等). */
     val blockedKind: String? = null,
+    /** A question about requests, value by value (openspec draw-readable-approvals). Null: title and message ask. */
+    val request: app.pi.ui.components.PiRequest? = null,
 ) {
     val timed: Boolean get() = (timeoutMs ?: 0L) > 0L
 
@@ -136,7 +139,7 @@ sealed interface ExtensionAnswer {
     data class Value(val value: String) : ExtensionAnswer
 
     /** `ui.confirm` — yes/no. */
-    data class Confirmed(val confirmed: Boolean) : ExtensionAnswer
+    data class Confirmed(val confirmed: Boolean, /** Calls of the card that are left out. */ val left: List<String> = emptyList()) : ExtensionAnswer
 
     /** Dismiss any blocking dialog (`cancelled: true`). */
     data object Cancelled : ExtensionAnswer

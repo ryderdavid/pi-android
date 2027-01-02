@@ -88,6 +88,9 @@ import kotlin.math.roundToInt
 private val STUDIO_BUTTON_SHAPE = RoundedCornerShape(10.dp)
 private val STUDIO_BUTTON_HEIGHT = 40.dp
 private val STUDIO_BUTTON_HEIGHT_COMPACT = 34.dp
+/** For a decision: what is pressed there counts (openspec draw-readable-approvals). */
+private val STUDIO_BUTTON_TALL = 48.dp
+private val STUDIO_BUTTON_TALL_SHAPE = RoundedCornerShape(14.dp)
 
 /**
  * Tactile spring press scale read strictly inside `graphicsLayer` (zero child recomposition,
@@ -122,6 +125,7 @@ fun PiPrimaryButton(
     enabled: Boolean = true,
     tone: Color? = null,
     compact: Boolean = false,
+    tall: Boolean = false,
     leadingIcon: ImageVector? = null,
     destructive: Boolean = false,
     glossy: Boolean = false,
@@ -129,6 +133,7 @@ fun PiPrimaryButton(
     glow: Boolean = true,
 ) {
     val palette = PiTheme.palette
+    val shape = if (tall) STUDIO_BUTTON_TALL_SHAPE else STUDIO_BUTTON_SHAPE
     val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
     val fill = tone ?: palette.accent
@@ -136,14 +141,14 @@ fun PiPrimaryButton(
     Row(
         modifier = modifier
             .piPressScale(interactionSource, pressedScale = PiMotion.pressScale, enabled = enabled)
-            .height(if (compact) STUDIO_BUTTON_HEIGHT_COMPACT else STUDIO_BUTTON_HEIGHT)
+            .height(if (tall) STUDIO_BUTTON_TALL else if (compact) STUDIO_BUTTON_HEIGHT_COMPACT else STUDIO_BUTTON_HEIGHT)
             .graphicsLayer { alpha = if (enabled) 1f else 0.42f }
             .then(
-                if (!glow) Modifier.piAccentSurface(fill, STUDIO_BUTTON_SHAPE)
-                else if (glossy && enabled) Modifier.piAccentGlow(fill, PiTheme.isDark, STUDIO_BUTTON_SHAPE).piAccentSurface(fill, STUDIO_BUTTON_SHAPE)
+                if (!glow) Modifier.piAccentSurface(fill, shape)
+                else if (glossy && enabled) Modifier.piAccentGlow(fill, PiTheme.isDark, shape).piAccentSurface(fill, shape)
                 else Modifier.piSurface(
                     depth = if (enabled) PiDepth.Raised else PiDepth.Flat,
-                    shape = STUDIO_BUTTON_SHAPE,
+                    shape = shape,
                     containerColor = fill,
                     shadowColor = fill,
                     borderColor = androidx.compose.ui.graphics.lerp(fill, Color.Black, 0.22f).copy(alpha = 0.45f),
@@ -183,21 +188,23 @@ fun PiSecondaryButton(
     enabled: Boolean = true,
     tone: Color? = null,
     compact: Boolean = false,
+    tall: Boolean = false,
     leadingIcon: ImageVector? = null,
     containerColor: Color = PiSheetChromeMetrics.sheetControlBg,
 ) {
     val palette = PiTheme.palette
+    val shape = if (tall) STUDIO_BUTTON_TALL_SHAPE else STUDIO_BUTTON_SHAPE
     val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
     val fg = tone ?: MaterialTheme.colorScheme.onSurface
     Row(
         modifier = modifier
             .piPressScale(interactionSource, pressedScale = PiMotion.pressScale, enabled = enabled)
-            .height(if (compact) STUDIO_BUTTON_HEIGHT_COMPACT else STUDIO_BUTTON_HEIGHT)
+            .height(if (tall) STUDIO_BUTTON_TALL else if (compact) STUDIO_BUTTON_HEIGHT_COMPACT else STUDIO_BUTTON_HEIGHT)
             .graphicsLayer { alpha = if (enabled) 1f else 0.42f }
             .piSurface(
                 depth = PiDepth.Flat,
-                shape = STUDIO_BUTTON_SHAPE,
+                shape = shape,
                 containerColor = containerColor,
                 borderColor = tone?.copy(alpha = 0.38f),
             )
