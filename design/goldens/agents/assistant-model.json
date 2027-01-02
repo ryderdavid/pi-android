@@ -64,5 +64,6 @@
    ["agent-model:lyra/lyra-pro", 12.1, 664.5, 359.8, 54],
    ["agent-model-note", 26, 722.5, 332.1, 33.4]
   ]
- ]
+ ],
+ "colours": "sRGB"
 }

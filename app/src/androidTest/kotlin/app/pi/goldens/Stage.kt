@@ -69,6 +69,8 @@ internal class Stage(val rule: AndroidComposeTestRule<ActivityScenarioRule<Compo
     private val density get() = context.resources.displayMetrics.density
     private var shown by mutableStateOf<Shown?>(null)
     private var turn = 0
+    /** The colour space of the phone's pictures. tools/goldens.mjs turns them into sRGB. */
+    private var space = ""
     /** What Compose has composed for the screen that is shown, also in its lists, menus and sheets. */
     private val composed: MutableSet<CompositionData> = Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
 
@@ -160,7 +162,7 @@ internal class Stage(val rule: AndroidComposeTestRule<ActivityScenarioRule<Compo
         if (golden.pages) for (n in 2..MOST) { if (!down()) break; pages += page(name, n); files += sources(draws) }
         val bars = ViewCompat.getRootWindowInsets(rule.activity.window.decorView)!!.getInsets(WindowInsetsCompat.Type.systemBars())
         val metrics = context.resources.displayMetrics
-        File(folder, "$name.json").writeText("""{"id":"${golden.id}","title":"${golden.title}","dark":$dark,"density":$density,"font":${context.resources.configuration.fontScale},"top":${bars.top / density},"bottom":${bars.bottom / density},"width":${metrics.widthPixels / density},"height":${rule.activity.window.decorView.height / density},"draws":[${draws.sorted().joinToString(",") { "\"$it\"" }}],"files":[${files.sorted().joinToString(",") { "\"$it\"" }}],"pages":[${pages.joinToString(",")}]}""")
+        File(folder, "$name.json").writeText("""{"id":"${golden.id}","title":"${golden.title}","dark":$dark,"space":"$space","density":$density,"font":${context.resources.configuration.fontScale},"top":${bars.top / density},"bottom":${bars.bottom / density},"width":${metrics.widthPixels / density},"height":${rule.activity.window.decorView.height / density},"draws":[${draws.sorted().joinToString(",") { "\"$it\"" }}],"files":[${files.sorted().joinToString(",") { "\"$it\"" }}],"pages":[${pages.joinToString(",")}]}""")
         rule.runOnIdle { shown = null }; rule.mainClock.autoAdvance = true; rule.waitForIdle()
     }
 
@@ -168,6 +170,7 @@ internal class Stage(val rule: AndroidComposeTestRule<ActivityScenarioRule<Compo
     private fun roots() = rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes(false)
     private fun page(name: String, n: Int): String {
         val shot = on.uiAutomation.takeScreenshot()
+        space = shot.colorSpace?.name.orEmpty()
         File(folder, "$name.$n.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val parts = ArrayList<String>()
         fun walk(node: SemanticsNode) {

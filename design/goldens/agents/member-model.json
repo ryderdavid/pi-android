@@ -239,5 +239,6 @@
    ["agent-model:studio/orion-large", 18.1, 657.8, 347.7, 54],
    ["agent-model:lyra/lyra-pro", 18.1, 711.8, 347.7, 54]
   ]
- ]
+ ],
+ "colours": "sRGB"
 }
