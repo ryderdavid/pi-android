@@ -40,10 +40,12 @@ private class Renderer {
             frame = image.getSubimage(0, 0, view.width, view.height)
         }
         try {
+            if (scene.calm) animations(0f)
             sdk.snapshot(view, offsetMillis = scene.time)
             return checkNotNull(frame)
-        } finally { capture = null; view.disposeComposition() }
+        } finally { capture = null; view.disposeComposition(); if (scene.calm) animations(1f) }
     }
+    private fun animations(scale: Float) { android.animation.ValueAnimator::class.java.getMethod("setDurationScale", Float::class.javaPrimitiveType).invoke(null, scale) }
 
     fun draw(request: JsonObject) = runBlocking {
         ElementStudio.render(request.getValue("surface").jsonObject, request) { body, look, state ->

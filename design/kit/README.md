@@ -19,5 +19,10 @@ the app and `html` for the kit. Then `refresh`.
 `app/`, `tokens.css` and `proof.json` are written by the tools. Never edit them. Values come out of the running theme in `KitTokens.kt`.
 The format is described in `packages/pi-design-boards/README.md` of pi-studio-extensions.
 
-The pictures come from the Mac renderer (`docs/card-preview.md`), in ordinary sRGB. The goldens were taken on a phone with wide colours and hold
-Display P3 numbers without saying so: `#1c708b` reads `#356c86` there. Do not take a colour from them.
+The pictures come from the Mac renderer (`docs/card-preview.md`), in ordinary sRGB. Colours come from `tokens.css`, never
+from a picture.
+
+**Before something new is drawn**, rebuild the screen as it is from these parts and compare it with a fresh picture of it
+(`node tools/goldens.mjs fresh <screen>`, see `design/goldens/README.md`).
+
+The crew's figures are the neutral ones that the app shows without artwork: the real ones are private and this repository is public.

@@ -18,14 +18,16 @@
       "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsuleShadow",
       "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#SOFT_EDGE",
       "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#HARD_EDGE",
-      "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piHairline"
+      "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piHairline",
+      "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piSurface",
+      "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#piTypography"
     ]
   },
   "parts": [
     {
       "id": "message-box",
       "title": "The message box of Agents, Research, Coding and the chats, and the search of Feed and Artifacts",
-      "use": "hint, id; leading=\"attach\" or \"search\" or none; what stands inside it, such as the figure of a specialist, comes before the words in 32 × 32; button=\"send\", \"talk\" (Talk until something is typed) or none; value for words that are there; focused=\"true\" for a picture of it while somebody types, which it does by itself when it is pressed. It types. Sending fires the event kit:send with the words in detail. It places itself 12 px from the sides and 8 px from what is below. Stop, with its turning ring, is not in the kit yet.",
+      "use": "hint, id; leading=\"attach\" or \"search\" or none; what stands inside it, such as the figure of a specialist, comes before the words in 32 × 32; button=\"send\", \"talk\" (Talk until something is typed), \"stop\" (Stop with its turning ring until something is typed) or none; value for words that are there; focused=\"true\" for a picture of it while somebody types, which it does by itself when it is pressed. It types. Sending fires the event kit:send with the words in detail. It places itself 12 px from the sides and 8 px from what is below. Pressing Stop fires kit:stop, and after=\"talk\" or \"send\" stands there next. at is for a picture: the ring's place in degrees.",
       "sources": [
         "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#PiComposerShell",
         "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#COMPOSER_RADIUS",
@@ -49,7 +51,10 @@
         "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#PiSpacing.composerChipSendGap",
         "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#PiSpacing.composerPageMargin",
         "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#PiSpacing.composerBottomGap",
-        "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt#MessageBox"
+        "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt#MessageBox",
+        "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#PiComposerStopButton",
+        "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#PiStopSquareGlyph",
+        "app/src/main/kotlin/app/pi/ui/components/PiControls.kt#PiSpinner"
       ],
       "samples": [
         {
@@ -132,13 +137,27 @@
               "focused": true
             }
           }
+        },
+        {
+          "id": "stop",
+          "width": 420,
+          "height": 110,
+          "html": "<div style=\"position:absolute;inset:auto 0 0\"><kit-part name=\"message-box\" hint=\"Message Peso\" leading=\"attach\" button=\"stop\" at=\"0\"></kit-part></div>",
+          "scene": {
+            "scene": "kit-message-box",
+            "state": {
+              "hint": "Message Peso",
+              "leading": "attach",
+              "button": "stop"
+            }
+          }
         }
       ]
     },
     {
       "id": "tab-bar",
       "title": "The tabs at the bottom",
-      "use": "selected=\"agents\", \"artifacts\", \"research\", \"feed\" or \"coding\"; dot with one of these. Pressing a tab selects it and fires kit:tab with its name in detail. Its ground reaches behind the system's buttons (--safe-bottom).",
+      "use": "selected=\"agents\", \"artifacts\", \"research\", \"feed\" or \"coding\"; dot with one of these. without=\"research\" as on a phone whose Mac offers no Research. Pressing a tab selects it and fires kit:tab with its name in detail. Its ground reaches behind the system's buttons (--safe-bottom).",
       "sources": [
         "app/src/main/kotlin/app/pi/ui/components/PiTabBar.kt#PiTabBar",
         "app/src/main/kotlin/app/pi/ui/components/PiTabBar.kt#TabOf",
@@ -174,6 +193,19 @@
             "scene": "kit-tab-bar",
             "state": {
               "selected": "feed"
+            }
+          }
+        },
+        {
+          "id": "four",
+          "width": 384,
+          "height": 90,
+          "html": "<div style=\"position:absolute;inset:auto 0 0\"><kit-part name=\"tab-bar\" selected=\"feed\" without=\"research\"></kit-part></div>",
+          "scene": {
+            "scene": "kit-tab-bar",
+            "state": {
+              "selected": "feed",
+              "without": "research"
             }
           }
         }
@@ -236,7 +268,7 @@
     {
       "id": "header-pill",
       "title": "The header of a page as a floating pill",
-      "use": "title, line, id; icon=\"agents\", \"artifacts\", \"research\", \"feed\" or \"coding\", or unread with a number; lifted=\"true\" while content is behind it. Inside it stand the filters: <button class=\"pk-seg\" aria-pressed=\"true\">All</button>. Pressing one selects it and fires kit:filter.",
+      "use": "title, line, id; icon=\"agents\", \"artifacts\", \"research\", \"feed\" or \"coding\", or unread with a number; lifted=\"true\" while content is behind it. Inside it stand the filters: <button class=\"pk-seg\" aria-pressed=\"true\">All</button>. Pressing one selects it and fires kit:filter. On a narrow phone they have no room, and the app shows one menu instead: <button class=\"pk-seg\" aria-haspopup=\"menu\">All<svg viewBox=\"0 0 24 24\"><path d=\"m6 9 6 6 6-6\"/></svg></button>; the menu itself is not in the kit.",
       "sources": [
         "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#PiPlacePill",
         "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#Mark",
@@ -251,7 +283,8 @@
         "app/src/main/kotlin/app/pi/ui/components/PiType.kt#PiType",
         "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piCeramicSurface",
         "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsule",
-        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsuleShadow"
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsuleShadow",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#Picker"
       ],
       "samples": [
         {
@@ -295,6 +328,28 @@
               ],
               "spread": true,
               "chosen": 2
+            }
+          }
+        },
+        {
+          "id": "menu",
+          "width": 384,
+          "height": 80,
+          "html": "<kit-part name=\"header\"><kit-part name=\"header-pill\" title=\"Feed\" line=\"Updated 5 min ago\" unread=\"4\"><button class=\"pk-seg\" aria-haspopup=\"menu\">All<svg viewBox=\"0 0 24 24\"><path d=\"m6 9 6 6 6-6\"/></svg></button></kit-part><kit-part name=\"round-button\" label=\"What it follows\"><svg viewBox=\"0 0 24 24\"><path d=\"M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4\"/></svg></kit-part></kit-part>",
+          "scene": {
+            "scene": "kit-header-pill",
+            "state": {
+              "title": "Feed",
+              "line": "Updated 5 min ago",
+              "filters": [
+                "All",
+                "For you",
+                "News",
+                "Saved"
+              ],
+              "unread": 4,
+              "lifted": false,
+              "button": true
             }
           }
         }
@@ -380,6 +435,307 @@
             "scene": "kit-type",
             "state": {
               "words": "Spring tides"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "spinner",
+      "title": "A turning arc: something goes on",
+      "use": "size in px (18), stroke (1.8); around=\"true\" for the longer arc round something else, such as a figure or a button, 2 larger than that and with stroke=\"2\". It turns by itself; at, in degrees, is for a picture of one moment.",
+      "sources": [
+        "app/src/main/kotlin/app/pi/ui/components/PiControls.kt#PiSpinner"
+      ],
+      "samples": [
+        {
+          "id": "small",
+          "width": 60,
+          "height": 60,
+          "html": "<div style=\"position:absolute;inset:0;display:grid;place-items:center\"><kit-part name=\"spinner\" at=\"0\"></kit-part></div>",
+          "scene": {
+            "scene": "kit-spinner",
+            "state": {
+              "size": 18
+            }
+          }
+        },
+        {
+          "id": "around",
+          "width": 80,
+          "height": 80,
+          "html": "<div style=\"position:absolute;inset:0;display:grid;place-items:center\"><kit-part name=\"spinner\" size=\"46\" around=\"true\" at=\"0\"></kit-part></div>",
+          "scene": {
+            "scene": "kit-spinner",
+            "state": {
+              "size": 46,
+              "around": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "figure",
+      "title": "Somebody of the crew, in a circle",
+      "use": "who, id; tall: 34 in a list, 42 under a message, 44 in a row, 58 in the team. It is the neutral figure that the app draws without artwork: the real ones are private and this repository is public. There the circle is as wide as the place, here three quarters of it.",
+      "sources": [
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#Figure",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#FIGURE",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#FigureSize",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#PLACE_WIDTH",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#PLACE_HEIGHT",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentCharacter.kt#AgentCharacter",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentCharacter.kt#Disc",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentCharacter.kt#NEUTRAL_HEIGHT"
+      ],
+      "samples": [
+        {
+          "id": "row",
+          "width": 80,
+          "height": 80,
+          "html": "<div style=\"position:absolute;inset:0;display:grid;place-items:center\"><kit-part name=\"figure\"></kit-part></div>",
+          "scene": {
+            "scene": "kit-figure",
+            "state": {
+              "tall": 44
+            }
+          }
+        },
+        {
+          "id": "team",
+          "width": 100,
+          "height": 100,
+          "html": "<div style=\"position:absolute;inset:0;display:grid;place-items:center\"><kit-part name=\"figure\" tall=\"58\"></kit-part></div>",
+          "scene": {
+            "scene": "kit-figure",
+            "state": {
+              "tall": 58
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "crew-news",
+      "title": "Somebody who came out of the Team icon",
+      "use": "who, id; asks=\"true\" with the mark of a question, without it somebody has an answer. Stands inside agent-top.",
+      "sources": [
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#Popped",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#POP",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#POP_FIGURE",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#Figure",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#FIGURE",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#FigureSize",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#PLACE_WIDTH",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#PLACE_HEIGHT",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentCharacter.kt#AgentCharacter",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentCharacter.kt#Disc",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentCharacter.kt#NEUTRAL_HEIGHT"
+      ],
+      "samples": [
+        {
+          "id": "news",
+          "width": 392,
+          "height": 160,
+          "html": "<kit-part name=\"agent-top\" plate=\"Orion\"><kit-part name=\"crew-news\" who=\"Tilly\"></kit-part><kit-part name=\"crew-news\" who=\"Fableton\" asks=\"true\"></kit-part></kit-part>",
+          "scene": {
+            "scene": "kit-agent-top",
+            "state": {
+              "answers": [
+                "tilly"
+              ],
+              "asks": [
+                "fableton"
+              ]
+            },
+            "calm": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "agent-top",
+      "title": "The top of the assistant's chat, with the crew",
+      "use": "plate: what the plate says; busy=\"true\" while that one works; waits: the name of the assistant while somebody else has the word, he then waits at the top left, with waits-busy=\"true\" in a ring; team-busy=\"true\" puts the ring round the Team button; inside it stand crew-news. at is for a picture: the place of the rings in degrees.",
+      "sources": [
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#AgentTop",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#AtTheTopLeft",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#TeamIcon",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#Popped",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#TeamIconRules.overlap",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#POP",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#POP_END",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#POP_FIGURE",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#CORNER",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#CORNER_X",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#CORNER_Y",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewHeader.kt#CORNER_FIGURE",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt#StandingOnPlate",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt#NamePlate",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt#characterHeight",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt#RoundButton",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsule",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsuleShadow",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piCeramicSurface",
+        "app/src/main/kotlin/app/pi/ui/components/PiType.kt#PiType",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#Figure",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#FIGURE",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#FigureSize",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#PLACE_WIDTH",
+        "app/src/main/kotlin/app/pi/studio/agent/CrewParts.kt#PLACE_HEIGHT",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentCharacter.kt#AgentCharacter",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentCharacter.kt#Disc",
+        "app/src/main/kotlin/app/pi/studio/agent/AgentCharacter.kt#NEUTRAL_HEIGHT",
+        "app/src/main/kotlin/app/pi/ui/components/PiControls.kt#PiSpinner"
+      ],
+      "samples": [
+        {
+          "id": "alone",
+          "width": 392,
+          "height": 160,
+          "html": "<kit-part name=\"agent-top\" plate=\"Orion\"></kit-part>",
+          "scene": {
+            "scene": "kit-agent-top",
+            "state": {}
+          }
+        },
+        {
+          "id": "crew",
+          "width": 392,
+          "height": 160,
+          "html": "<kit-part name=\"agent-top\" plate=\"Pavo\" busy=\"true\" waits=\"Orion\" waits-busy=\"true\" team-busy=\"true\" at=\"0\"></kit-part>",
+          "scene": {
+            "scene": "kit-agent-top",
+            "state": {
+              "with": "pavo",
+              "busy": true,
+              "works": [
+                "pavo",
+                "tilly"
+              ]
+            }
+          }
+        },
+        {
+          "id": "news",
+          "width": 392,
+          "height": 160,
+          "html": "<kit-part name=\"agent-top\" plate=\"Orion\"><kit-part name=\"crew-news\" who=\"Tilly\"></kit-part><kit-part name=\"crew-news\" who=\"Fableton\" asks=\"true\"></kit-part></kit-part>",
+          "scene": {
+            "scene": "kit-agent-top",
+            "state": {
+              "answers": [
+                "tilly"
+              ],
+              "asks": [
+                "fableton"
+              ]
+            },
+            "calm": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "card",
+      "title": "A card that stands alone, as in the Feed and in settings",
+      "use": "id; pressable=\"true\" when all of it can be pressed; inside it stands the content, with 14 at the sides and 12 above and below.",
+      "sources": [
+        "app/src/main/kotlin/app/pi/ui/components/PiCardGroup.kt#PiCardGroupRow",
+        "app/src/main/kotlin/app/pi/ui/components/PiCardGroup.kt#PiCardGroupMetrics",
+        "app/src/main/kotlin/app/pi/ui/components/PiCardGroup.kt#piGroupItemShape",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piSurface",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piMaterialSpec"
+      ],
+      "samples": [
+        {
+          "id": "words",
+          "width": 300,
+          "height": 80,
+          "html": "<div style=\"position:absolute;inset:0;display:grid;place-items:center;padding:0 14px\"><kit-part name=\"card\"><kit-part name=\"type\" role=\"body\">Spring tides</kit-part></kit-part></div>",
+          "scene": {
+            "scene": "kit-card",
+            "state": {
+              "words": "Spring tides"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "button",
+      "title": "The filled button of a card",
+      "use": "label, id.",
+      "sources": [
+        "app/src/main/kotlin/app/pi/ui/components/PiControls.kt#PiPrimaryButton",
+        "app/src/main/kotlin/app/pi/ui/components/PiControls.kt#STUDIO_BUTTON_SHAPE",
+        "app/src/main/kotlin/app/pi/ui/components/PiControls.kt#STUDIO_BUTTON_HEIGHT_COMPACT",
+        "app/src/main/kotlin/app/pi/ui/components/PiAccentOrb.kt#piAccentSurface",
+        "app/src/main/kotlin/app/pi/ui/components/PiAccentOrb.kt#piAccentFill",
+        "app/src/main/kotlin/app/pi/ui/components/PiAccentOrb.kt#piAccentRim",
+        "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#piTypography"
+      ],
+      "samples": [
+        {
+          "id": "plot",
+          "width": 140,
+          "height": 60,
+          "html": "<div style=\"position:absolute;inset:0;display:flex;align-items:center;gap:4px;padding:0 14px\"><kit-part name=\"button\" label=\"Plot it\"></kit-part></div>",
+          "scene": {
+            "scene": "kit-buttons",
+            "state": {
+              "primary": "Plot it"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "text-action",
+      "title": "A button of words alone",
+      "use": "label, id. To line its words up with text above, give it margin-left:-8px.",
+      "sources": [
+        "app/src/main/kotlin/app/pi/ui/components/PiControls.kt#PiTextAction",
+        "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#piTypography"
+      ],
+      "samples": [
+        {
+          "id": "discuss",
+          "width": 140,
+          "height": 60,
+          "html": "<div style=\"position:absolute;inset:0;display:flex;align-items:center;gap:4px;padding:0 14px\"><kit-part name=\"text-action\" label=\"Discuss\"></kit-part></div>",
+          "scene": {
+            "scene": "kit-buttons",
+            "state": {
+              "text": "Discuss"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "icon-button",
+      "title": "An icon that can be pressed, without a ground",
+      "use": "label, id, size (44); pressed=\"true\" fills it in the accent colour; inside it stands the icon, an svg with viewBox 0 0 24 24.",
+      "sources": [
+        "app/src/main/kotlin/app/pi/ui/components/PiControls.kt#PiIconSquareButton",
+        "app/src/main/kotlin/app/pi/ui/components/PiIcons.kt#withInside"
+      ],
+      "samples": [
+        {
+          "id": "three",
+          "width": 180,
+          "height": 60,
+          "html": "<div style=\"position:absolute;inset:0;display:flex;align-items:center;gap:4px;padding:0 14px\"><kit-part name=\"icon-button\" label=\"Save\"><svg viewBox=\"0 0 24 24\"><path d=\"m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z\"/></svg></kit-part><kit-part name=\"icon-button\" label=\"Saved\" pressed=\"true\"><svg viewBox=\"0 0 24 24\"><path d=\"m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z\"/></svg></kit-part><kit-part name=\"icon-button\" label=\"Not for me\"><svg viewBox=\"0 0 24 24\"><path d=\"M18 6 6 18M6 6l12 12\"/></svg></kit-part></div>",
+          "scene": {
+            "scene": "kit-buttons",
+            "state": {
+              "icons": [
+                "save",
+                "saved",
+                "close"
+              ]
             }
           }
         }

@@ -30,7 +30,8 @@ One JVM draws up to 12 requests in order, writing scene-1.png, scene-2.png, etc.
 Use a fresh directory for each comparison. Width and height are dp (392 × 870 by
 default). Integer density defaults to 2 pixels per dp (1–4), up to 1440 × 4800 px.
 Dark defaults to true. Font scale is 0.5–3, default 1. The frame is taken at
-timeMs (0–5000, default 200). These are Compose configuration overrides, not a
+timeMs (0–5000, default 200), and it is one frame: what moves is at its start. With `"calm":true` it is
+drawn as with Android's animations off, where everything has arrived. These are Compose configuration overrides, not a
 change to the underlying Android hardware or resource set.
 
 To add any screen, component, or combination, add a lambda in

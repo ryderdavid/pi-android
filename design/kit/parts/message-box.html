@@ -29,19 +29,29 @@
 .pk-send svg { width: 18px; height: 18px; }
 .pk-send .pk-arrow { stroke-width: 1.9; }
 .pk-send:active { scale: .92; }
-.pk-box[data-button="none"] .pk-send, .pk-mic { display: none; }
+.pk-box[data-button="none"] .pk-send, .pk-mic, .pk-stop { display: none; }
+/* PiComposerStopButton: a disc in the colour of the text, in a ring. Once something is typed it is Send. */
+.pk-stop { width: 40px; height: 40px; border-radius: 50%; flex: none; place-items: center; position: relative; transition: scale .17s; }
+.pk-stop:active { scale: .92; }
+.pk-stop::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--color-text); }
+.pk-stop::after { content: ""; position: relative; width: 11px; height: 11px; border-radius: 2px; background: var(--color-page-bg); }
+.pk-stop > .pk-spin { position: absolute; inset: 0; color: color-mix(in srgb, var(--color-accent) 72%, transparent); }
+.pk-stop > .pk-spin circle:first-child { stroke: var(--color-accent); }
+.pk-box[data-button="stop"]:has(input:placeholder-shown) .pk-stop { display: grid; }
+.pk-box[data-button="stop"]:has(input:placeholder-shown) .pk-send { display: none; }
 .pk-box[data-button="talk"]:has(input:placeholder-shown) .pk-mic { display: block; }
 .pk-box[data-button="talk"]:has(input:placeholder-shown) .pk-arrow { display: none; }
 .pk-box[data-button="send"]:has(input:placeholder-shown) .pk-send { --ink: 0, 0, 0; scale: .965; background: rgba(var(--ink), .055); color: color-mix(in srgb, var(--color-muted) 54%, transparent); }
 [data-theme="dark"] .pk-box[data-button="send"]:has(input:placeholder-shown) .pk-send { --ink: 255, 255, 255; background: rgba(var(--ink), .065); }
 .pk-box[data-button="send"]:has(input:placeholder-shown) .pk-send::after { padding: .65px; background: linear-gradient(rgba(var(--ink), .1), rgba(var(--ink), .05)); }
 </style>
-<div class="pk-box" data-id="{{id|message-box}}" data-leading="{{leading|none}}" data-button="{{button|send}}" data-focused="{{focused}}">
+<div class="pk-box" data-id="{{id|message-box}}" data-leading="{{leading|none}}" data-button="{{button|send}}" data-after="{{after|send}}" data-focused="{{focused}}">
   <button class="pk-lead pk-attach" data-id="{{id|message-box}}-attach" aria-label="Attach image or file" data-as-is="opens the picker for pictures and files, as today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/></svg></button>
   <span class="pk-lead pk-search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span>
   <span class="pk-own">{{slot}}</span>
   <input data-id="{{id|message-box}}-text" aria-label="{{hint|Message}}" placeholder="{{hint| }}" value="{{value}}" autocomplete="off">
   <button class="pk-send" data-id="{{id|message-box}}-send" aria-label="Send"><svg class="pk-arrow" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 15.4V2.6"/><path d="M4.8 6.8 9 2.6l4.2 4.2"/></svg><svg class="pk-mic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19v3M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg></button>
+  <button class="pk-stop" data-id="{{id|message-box}}-stop" aria-label="Stop"><kit-part name="spinner" size="40" stroke="1.5" at="{{at}}"></kit-part></button>
 </div>
 <script>
 document.querySelectorAll(".pk-box").forEach((box) => {
@@ -53,6 +63,10 @@ document.querySelectorAll(".pk-box").forEach((box) => {
     box.dispatchEvent(new CustomEvent("kit:send", { bubbles: true, detail: words }));
   };
   box.querySelector(".pk-send").addEventListener("click", send);
+  box.querySelector(".pk-stop").addEventListener("click", () => {
+    box.dataset.button = box.dataset.after;
+    box.dispatchEvent(new CustomEvent("kit:stop", { bubbles: true }));
+  });
   input.addEventListener("keydown", (e) => e.key === "Enter" && send());
 });
 </script>

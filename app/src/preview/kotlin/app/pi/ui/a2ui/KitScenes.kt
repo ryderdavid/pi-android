@@ -1,9 +1,11 @@
 package app.pi.ui.a2ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -15,21 +17,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.pi.studio.agent.AgentCrew
+import app.pi.studio.agent.AgentPlate
+import app.pi.studio.agent.AgentPose
+import app.pi.studio.agent.AgentRoom
+import app.pi.studio.agent.AgentTop
+import app.pi.studio.agent.CrewMember
+import app.pi.studio.agent.CrewThread
+import app.pi.studio.agent.Figure
 import app.pi.studio.agent.RoundButton
+import app.pi.ui.components.PiCardGroupPosition
+import app.pi.ui.components.PiCardGroupRow
 import app.pi.ui.components.PiChatEdge
 import app.pi.ui.components.PiComposerAttachButton
 import app.pi.ui.components.PiComposerField
 import app.pi.ui.components.PiComposerSendButton
 import app.pi.ui.components.PiComposerShell
+import app.pi.ui.components.PiComposerStopButton
 import app.pi.ui.components.PiDockScrim
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
+import app.pi.ui.components.PiIconSquareButton
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiPlaceChoice
 import app.pi.ui.components.PiPlaceFilter
 import app.pi.ui.components.PiPlacePill
+import app.pi.ui.components.PiPrimaryButton
+import app.pi.ui.components.PiSpinner
 import app.pi.ui.components.PiTab
 import app.pi.ui.components.PiTabBar
+import app.pi.ui.components.PiTextAction
 import app.pi.ui.components.PiType
 import app.pi.ui.components.piComposerCrown
 import app.pi.ui.theme.PiSpacing
@@ -77,6 +94,7 @@ internal val kitScenes = mapOf<String, @Composable (JsonObject) -> Unit>(
                     }) {
                         when (s.text("button")) {
                             "send" -> PiComposerSendButton(ready = words.isNotEmpty(), label = "", onSend = {})
+                            "stop" -> PiComposerStopButton(label = "", ringColor = PiTheme.palette.accent, onStop = {})
                             "talk" -> PiComposerSendButton(ready = true, label = "", onSend = {}, glyph = { PiIcon(PiIcons.Mic, size = PiIconSize.Control, tint = it) })
                         }
                     }
@@ -85,7 +103,7 @@ internal val kitScenes = mapOf<String, @Composable (JsonObject) -> Unit>(
         }
     },
     "kit-tab-bar" to { s ->
-        val tags = listOf("agents" to "Agents", "artifacts" to "Artifacts", "research" to "Research", "feed" to "Feed", "coding" to "Coding")
+        val tags = listOf("agents" to "Agents", "artifacts" to "Artifacts", "research" to "Research", "feed" to "Feed", "coding" to "Coding").filter { it.first != s.text("without") }
         At(Alignment.BottomCenter) { PiTabBar(tags.map { (tag, label) -> PiTab(tag, label, iconOf(tag), dot = tag == s.text("dot")) }, tags.indexOfFirst { it.first == s.text("selected") }, {}) }
     },
     "kit-header-pill" to { s ->
@@ -101,6 +119,33 @@ internal val kitScenes = mapOf<String, @Composable (JsonObject) -> Unit>(
             val page = PiTheme.palette.pageBg
             PiChatEdge(s.number("header").dp, page, Modifier.align(Alignment.TopCenter), clock = s.number("clock").dp)
             PiDockScrim(dock = s.number("dock").dp, under = s.number("under").dp, color = page, modifier = Modifier.align(Alignment.BottomCenter))
+        }
+    },
+    "kit-spinner" to { s -> At(Alignment.Center) { PiSpinner(size = s.number("size").dp, around = s.flag("around")) } },
+    "kit-figure" to { s -> At(Alignment.Center) { Figure(null, "finished", moves = false, tall = s.number("tall").dp) } },
+    // The assistant's header with a crew: who has the word stands in the middle. The rings and the mark are drawn only there.
+    "kit-agent-top" to { s ->
+        val now = System.currentTimeMillis(); val with = s.text("with")
+        val threads = s.texts("works").map { CrewThread("w-$it", it, "Tides", "running", at = now) } + s.texts("asks").map { CrewThread("a-$it", it, "Tides", "needs_owner", at = now) } + s.texts("answers").map { CrewThread("r-$it", it, "Tides", "finished", at = now, waits = true) }
+        val members = listOf("pavo" to "Pavo", "tilly" to "Tilly", "fableton" to "Fableton").map { (id, name) -> CrewMember(id, name) }
+        AgentTop(
+            AgentPlate(s.text("plate") ?: "Orion", if (s.flag("busy")) AgentPlate.Tone.Busy else AgentPlate.Tone.Name), "Orion", AgentPose.Idle, small = false, crew = AgentCrew(members, threads, team = true),
+            room = AgentRoom(threads.firstOrNull { it.who == with }?.id.orEmpty(), with.orEmpty()), onHim = {}, onOpen = {}, onTeam = {}, onTurn = {}, own = if (s.flag("busy")) "working" else "",
+        )
+    },
+    "kit-card" to { s ->
+        At(Alignment.Center) { PiCardGroupRow(PiCardGroupPosition.Single, Modifier.padding(horizontal = PiSpacing.pageHorizontal), onClick = {}) { Text(s.text("words").orEmpty(), style = PiType.body, color = PiTheme.palette.text) } }
+    },
+    "kit-buttons" to { s ->
+        At(Alignment.CenterStart) {
+            Row(Modifier.padding(horizontal = PiSpacing.pageHorizontal), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.small)) {
+                s.text("primary")?.let { PiPrimaryButton(it, {}, compact = true, glow = false) }
+                s.text("text")?.let { PiTextAction(it, {}) }
+                for (name in s.texts("icons")) PiIconSquareButton(
+                    when (name) { "saved" -> PiIcons.BookmarkFilled; "save" -> PiIcons.Bookmark; else -> PiIcons.Close }, null, {},
+                    tint = if (name == "saved") PiTheme.palette.accent else PiTheme.palette.muted, size = PiSpacing.chatTopBarAction,
+                )
+            }
         }
     },
     "kit-type" to { s ->

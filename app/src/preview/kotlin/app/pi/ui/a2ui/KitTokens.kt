@@ -47,6 +47,7 @@ internal object KitTokens {
         for ((name, color) in members<ColorScheme>(scheme, Long::class.java)) if (name.startsWith("surface") || name.startsWith("on-") || name.startsWith("outline") || name == "background") look["scheme-$name"] = css(color as Long)
         look["color-hairline"] = css(piHairline())
         look["color-on-accent"] = css(palette.contrastOn(palette.accent))
+        look["color-on-warning"] = css(palette.contrastOn(palette.warning))
         look["shadow-upward"] = shadows(Modifier.piUpwardShadow(CircleShape, dark), density)
         look["shadow-thumb"] = shadows(Modifier.piThumbShadow(CircleShape, dark), density)
         for (depth in PiDepth.entries) if (depth != PiDepth.Flat) look["shadow-${depth.name.lowercase()}"] = shadows(Modifier.piSurface(depth), density)
@@ -57,6 +58,7 @@ internal object KitTokens {
             check(brushes.size == 2) { "A capsule has a fill and a rim, not ${brushes.size} gradients" }
             look["fill-$name"] = brushes[0]; look["rim-$name"] = brushes[1]
         }
+        brushes(Modifier.piSurface(PiDepth.Card)).let { b -> check(b.size == 2) { "A card has a fill and a rim, not ${b.size} gradients" }; look["fill-card"] = b[0]; look["rim-card"] = b[1] }
         val all = LinkedHashMap<String, String>()
         for ((name, dp) in members<PiSpacing>(PiSpacing, Float::class.java)) all["space-$name"] = px(dp as Float)
         for ((name, shape) in members<PiShapes>(PiShapes, RoundedCornerShape::class.java)) {
@@ -66,6 +68,8 @@ internal object KitTokens {
             all["radius-$name"] = listOf(shape.topStart, shape.topEnd, shape.bottomEnd, shape.bottomStart).map { it.toPx(big, density) / density.density }.map { if (it > 1000f) "999px" else px(it) }.let { if (it.distinct().size == 1) it[0] else it.joinToString(" ") }
         }
         for ((name, style) in kitType) type(name, style(), all)
+        // The words on the app's buttons.
+        type("button", MaterialTheme.typography.labelLarge, all)
         all["fade-soft"] = fade("SOFT_EDGE"); all["fade-hard"] = fade("HARD_EDGE")
         fun json(from: Map<String, String>) = buildJsonObject { from.forEach { (k, v) -> put(k, JsonPrimitive(v)) } }
         read = buildJsonObject { put("all", json(all)); put(if (dark) "dark" else "light", json(look)) }

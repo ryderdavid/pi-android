@@ -89,6 +89,8 @@ internal class ComposeScene(private val request: JsonObject) {
     private val dark = field("dark")?.boolean ?: true
     private val owners = when (field("theme")?.content) { null, "pi" -> false; "owner" -> true; else -> throw IllegalArgumentException("theme is pi or owner") }
     val time = field("timeMs")?.long ?: 200L
+    /** As with Android's animations off. A scene is one frame, so what moves into its place has not arrived in it otherwise. */
+    val calm = field("calm")?.boolean ?: false
 
     init {
         require(scale in 1..4 && width in 1..(1440 / scale) && height in 1..(4800 / scale)) { "Viewport exceeds 1440 x 4800 pixels" }
