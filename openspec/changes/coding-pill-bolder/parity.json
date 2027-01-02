@@ -18,5 +18,18 @@
       }
     }
   ],
-  "different": []
+  "different": [
+    {
+      "what": "The header stands 2 lower at 444 and 6 higher at 360",
+      "why": "The phone's status bar is not 40 high, as the board drew it"
+    },
+    {
+      "what": "The pill is up to 4 narrower",
+      "why": "Its words in the app's type"
+    },
+    {
+      "what": "The Needs you box is measured as 34, drawn as 48",
+      "why": "The app's box is what can be seen, the board's is what can be touched; the visible shape is 34 in both"
+    }
+  ]
 }
