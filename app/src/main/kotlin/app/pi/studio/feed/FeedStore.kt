@@ -1,6 +1,7 @@
 package app.pi.studio.feed
 
 import android.content.Context
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -36,6 +37,12 @@ internal object FeedStore {
     var problem by mutableStateOf<String?>(null); private set
     var loading by mutableStateOf(false); private set
     var seen by mutableStateOf(0L); private set
+    /** Everything up to here counts as read, and of what came later these. */
+    private var readUpTo by mutableStateOf(0L)
+    private var read by mutableStateOf<Set<String>>(emptySet())
+    private val unreadIds by derivedStateOf { FeedRules.unread(state, readUpTo, read) }
+    val unread: Int get() = unreadIds.size
+    fun isUnread(item: FeedItem) = item.id in unreadIds
 
     /** Only the assistant that is a Pi session has a feed. */
     val offered: Boolean get() = him != null
@@ -47,7 +54,11 @@ internal object FeedStore {
         val him = him ?: return
         if (him != whom) {
             whom = him; state = null; problem = null
-            seen = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("seen", 0L)
+            val kept = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            seen = kept.getLong("seen", 0L)
+            // Counted for the first time: what he had seen before is read.
+            if (!kept.contains("readUpTo")) kept.edit { putLong("readUpTo", seen) }
+            readUpTo = kept.getLong("readUpTo", seen); read = kept.getStringSet("read", null).orEmpty().toSet()
         }
         call("feedLoad")
     }
@@ -56,6 +67,15 @@ internal object FeedStore {
         if (newest <= seen) return
         seen = newest
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putLong("seen", newest) }
+    }
+
+    /** The headline of [id] was on the screen for long enough. */
+    fun markRead(context: Context, id: String) {
+        if (id !in unreadIds) return
+        val items = state?.items.orEmpty()
+        read = (read + id).filterTo(HashSet()) { r -> items.any { it.id == r } }
+        if (unreadIds.isEmpty()) { readUpTo = maxOf(readUpTo, items.maxOfOrNull { it.at } ?: 0L); read = emptySet() }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putLong("readUpTo", readUpTo); putStringSet("read", read) }
     }
 
     /** Shown at once. If the Mac does not take it, its own state comes back with the reason. */
@@ -122,5 +142,5 @@ internal object FeedStore {
         }
     }
 
-    internal fun showForTest(next: FeedState?, seenAt: Long = 0L) { polling?.cancel(); whom = null; state = next; seen = seenAt; problem = null }
+    internal fun showForTest(next: FeedState?, seenAt: Long = 0L) { polling?.cancel(); whom = null; state = next; seen = seenAt; readUpTo = seenAt; read = emptySet(); problem = null }
 }

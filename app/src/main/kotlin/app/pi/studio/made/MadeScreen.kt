@@ -1,7 +1,5 @@
 package app.pi.studio.made
 
-import app.pi.ui.components.PiFilterRow
-import app.pi.ui.components.PiBehind
 import app.pi.ui.components.PiFloatingPage
 import app.pi.ui.navigation.FillsTheScreen
 import app.pi.ui.navigation.spaceBelowPage
@@ -44,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,7 +70,6 @@ import app.pi.protocol.Notice
 import app.pi.ui.a2ui.A2uiSpaceApps
 import app.pi.ui.components.ConfigurePiDialogWindow
 import app.pi.ui.components.OverlayOpened
-import app.pi.ui.components.PiChip
 import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiDialog
 import app.pi.ui.components.PiDialogAction
@@ -83,10 +81,10 @@ import app.pi.ui.components.PiHeldRow
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
-import app.pi.ui.components.PiMenu
-import app.pi.ui.components.PiMenuItem
-import app.pi.ui.components.PiMenuPlacement
 import app.pi.ui.components.PiNoticeBar
+import app.pi.ui.components.PiPlaceChoice
+import app.pi.ui.components.PiPlaceFilter
+import app.pi.ui.components.PiPlacePill
 import app.pi.ui.components.PiPopover
 import app.pi.ui.components.PiSearchDock
 import app.pi.ui.components.PiSpinner
@@ -140,9 +138,9 @@ internal fun MadeScreen(covered: Boolean, onShowInChat: (String) -> Unit) {
     }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("made-screen")) {
         MadeStage()
-        PiFloatingPage(behind = if (all != null) PiBehind.Controls else PiBehind.Words, under = below + PiSpacing.composerBottomGap, top = {
-            Head(look, ::look)
-            if (all != null) Filters(all, look, ::look)
+        var scrolled by remember { mutableStateOf(false) }
+        PiFloatingPage(floating = true, under = below + PiSpacing.composerBottomGap, top = {
+            PiPlacePill(tr("作品", "Artifacts"), PiIcons.LayoutGrid, filters = all?.let { madeFilters(it, look, ::look) }.orEmpty(), lifted = scrolled) { Order(look, scrolled, ::look) }
         }, dock = if (all == null) null else ({
             PiSearchDock(words, { words = it }, tr("搜索作品", "Search your artifacts"), below, "made-search")
         })) { space ->
@@ -157,7 +155,7 @@ internal fun MadeScreen(covered: Boolean, onShowInChat: (String) -> Unit) {
                     all == null && MadeStore.failed -> Middle { MadeTrouble(Modifier) { MadeStore.load() } }
                     all == null || (shown.isEmpty() && words.isNotBlank() && MadeStore.found == null) -> Middle { PiSpinner(size = 24.dp) }
                     shown.isEmpty() -> Middle { Nothing(words.isNotBlank(), look.narrowed) }
-                    else -> Wall(shown, words, marks = look.narrowed || words.isNotBlank(), space, onOpen = open, onHold = { held = it.key })
+                    else -> Wall(shown, words, marks = look.narrowed || words.isNotBlank(), space, onOpen = open, onHold = { held = it.key }, onScrolled = { scrolled = it })
                 }
                 val lost = of(gone)
                 if (lost != null) PiNoticeBar(
@@ -181,21 +179,18 @@ internal fun MadeScreen(covered: Boolean, onShowInChat: (String) -> Unit) {
 }
 
 @Composable
-private fun Head(look: MadeLook, onLook: (MadeLook) -> Unit) {
-    Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).heightIn(min = PiSpacing.topBarHeight).padding(horizontal = PiSpacing.pageHorizontal), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.gutter)) {
-        Text(tr("作品", "Artifacts"), Modifier.weight(1f).padding(horizontal = PiSpacing.small).semantics { heading() }, style = PiType.screenTitle, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        var sorting by remember { mutableStateOf(false) }
-        Box {
-            RoundButton(PiIcons.Sort, tr("排序和分组", "Sort and group")) { sorting = true }
-            if (sorting) PiPopover({ sorting = false }, below = 52.dp, Modifier.width(244.dp).testTag("made-sort"), alignEnd = true) {
-                Label(tr("排序", "Sort by"))
-                for ((sort, name) in listOf(MadeSort.Changed to tr("最近改动", "Last changed"), MadeSort.Made to tr("制作日期", "Date made"), MadeSort.Name to tr("名称", "Name")))
-                    Choice(name, look.sort == sort) { onLook(look.copy(sort = sort)); sorting = false }
-                PiDivider(Modifier.padding(vertical = PiSpacing.small))
-                Label(tr("分组", "Group by"))
-                for ((group, name) in listOf(MadeGroup.Date to tr("日期", "Date"), MadeGroup.Type to tr("类型", "Type"), MadeGroup.Who to tr("制作者", "Who made it"), MadeGroup.None to tr("不分组", "Nothing")))
-                    Choice(name, look.group == group) { onLook(look.copy(group = group)); sorting = false }
-            }
+private fun Order(look: MadeLook, scrolled: Boolean, onLook: (MadeLook) -> Unit) {
+    var sorting by remember { mutableStateOf(false) }
+    Box {
+        RoundButton(PiIcons.Sort, tr("排序和分组", "Sort and group"), lifted = scrolled) { sorting = true }
+        if (sorting) PiPopover({ sorting = false }, below = 52.dp, Modifier.width(244.dp).testTag("made-sort"), alignEnd = true) {
+            Label(tr("排序", "Sort by"))
+            for ((sort, name) in listOf(MadeSort.Changed to tr("最近改动", "Last changed"), MadeSort.Made to tr("制作日期", "Date made"), MadeSort.Name to tr("名称", "Name")))
+                Choice(name, look.sort == sort) { onLook(look.copy(sort = sort)); sorting = false }
+            PiDivider(Modifier.padding(vertical = PiSpacing.small))
+            Label(tr("分组", "Group by"))
+            for ((group, name) in listOf(MadeGroup.Date to tr("日期", "Date"), MadeGroup.Type to tr("类型", "Type"), MadeGroup.Who to tr("制作者", "Who made it"), MadeGroup.None to tr("不分组", "Nothing")))
+                Choice(name, look.group == group) { onLook(look.copy(group = group)); sorting = false }
         }
     }
 }
@@ -214,36 +209,30 @@ private fun Choice(text: String, chosen: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** One row to swipe. A type, a time or a person that would find nothing is not there. */
+/** A type or a person that would find nothing is not there. What is archived stands apart, below the types. */
 @Composable
-private fun Filters(all: List<MadeThing>, look: MadeLook, onLook: (MadeLook) -> Unit) {
+private fun madeFilters(all: List<MadeThing>, look: MadeLook, onLook: (MadeLook) -> Unit): List<PiPlaceFilter> {
     val types = remember(all) { MadeRules.types(all) }; val people = remember(all) { MadeRules.people(all) }
     val archived = all.any { it.archived }
     // The last one was taken back or archived.
     LaunchedEffect(archived, types) { if (look.archived && !archived) onLook(look.copy(archived = false)); if (look.type != null && look.type !in types) onLook(look.copy(type = null)) }
-    PiFilterRow(Modifier.testTag("made-filters")) {
-        PiChip(tr("全部", "All"), { onLook(look.copy(type = null, since = MadeSince.Any, by = null, archived = false)) }, selected = !look.narrowed)
-        if (types.size > 1) for (type in types) PiChip(MadeRules.typeName(type, true), { onLook(look.copy(type = type.takeIf { it != look.type }, archived = false)) }, Modifier.testTag("made-type-$type"), selected = look.type == type)
-        val times = listOf(MadeSince.Any to tr("任何时间", "Any time"), MadeSince.Today to tr("今天", "Today"), MadeSince.Week to tr("近 7 天", "Past 7 days"), MadeSince.Month to tr("近 30 天", "Past 30 days"))
-        Picker(times.first { it.first == look.since }.second, look.since != MadeSince.Any, times.map { (since, name) -> Triple(name, since == look.since) { onLook(look.copy(since = since)) } }, "made-time")
-        val anyone = tr("任何人", "Anyone")
-        if (people.size > 1) Picker(look.by ?: anyone, look.by != null, listOf(Triple(anyone, look.by == null) { onLook(look.copy(by = null)) }) + people.map { who -> Triple(who, who == look.by) { onLook(look.copy(by = who)) } }, "made-by")
-        if (archived) PiChip(tr("已归档", "Archived"), { onLook(look.copy(archived = !look.archived, type = null)) }, Modifier.testTag("made-archived"), selected = look.archived, leadingIcon = PiIcons.Archive)
-    }
-}
-@Composable
-private fun Picker(label: String, chosen: Boolean, choices: List<Triple<String, Boolean, () -> Unit>>, tag: String) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        PiChip(label, { open = true }, Modifier.testTag(tag), selected = chosen, trailingIcon = PiIcons.ExpandMore)
-        PiMenu(open, { open = false }, choices.map { (name, on, pick) -> PiMenuItem(name, selected = on, onSelect = pick) }, PiMenuPlacement.Below)
+    val times = listOf(MadeSince.Any to tr("任何时间", "Any time"), MadeSince.Today to tr("今天", "Today"), MadeSince.Week to tr("近 7 天", "Past 7 days"), MadeSince.Month to tr("近 30 天", "Past 30 days"))
+    return buildList {
+        if (types.size > 1 || archived) add(PiPlaceFilter("made-type", buildList {
+            add(PiPlaceChoice(tr("全部", "All"), look.type == null && !look.archived) { onLook(look.copy(type = null, archived = false)) })
+            for (type in types) add(PiPlaceChoice(MadeRules.typeName(type, true), look.type == type, "made-type-$type") { onLook(look.copy(type = type, archived = false)) })
+            if (archived) add(PiPlaceChoice(tr("已归档", "Archived"), look.archived, "made-archived", apart = true) { onLook(look.copy(type = null, archived = true)) })
+        }, narrows = look.type != null || look.archived))
+        add(PiPlaceFilter("made-time", times.map { (since, name) -> PiPlaceChoice(name, since == look.since) { onLook(look.copy(since = since)) } }, narrows = look.since != MadeSince.Any))
+        if (people.size > 1) add(PiPlaceFilter("made-by", listOf(PiPlaceChoice(tr("任何人", "Anyone"), look.by == null) { onLook(look.copy(by = null)) }) + people.map { who -> PiPlaceChoice(who, who == look.by) { onLook(look.copy(by = who)) } }, narrows = look.by != null))
     }
 }
 
 /** [marks]: pinned things are marked, as they don't stand by themselves here. */
 @Composable
-private fun Wall(sections: List<MadeSection>, words: String, marks: Boolean, space: PaddingValues, onOpen: (MadeThing) -> Unit, onHold: (MadeThing) -> Unit) {
+private fun Wall(sections: List<MadeSection>, words: String, marks: Boolean, space: PaddingValues, onOpen: (MadeThing) -> Unit, onHold: (MadeThing) -> Unit, onScrolled: (Boolean) -> Unit) {
     val grid = rememberLazyGridState()
+    LaunchedEffect(grid) { snapshotFlow { grid.canScrollBackward }.collect { onScrolled(it) } }
     // Other words begin at the top.
     var last by rememberSaveable { mutableStateOf(words) }
     LaunchedEffect(words) { if (words != last) { last = words; grid.scrollToItem(0) } }

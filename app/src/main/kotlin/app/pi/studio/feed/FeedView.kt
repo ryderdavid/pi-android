@@ -32,6 +32,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutBoundsHolder
+import androidx.compose.ui.layout.layoutBounds
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -63,6 +66,8 @@ import kotlinx.coroutines.delay
 
 private val PICTURE = 150.dp
 private const val UNDO_MS = 6_000L
+/** So long a headline is on the screen before its item counts as read. */
+private const val READ_MS = 1_000L
 
 /**
  * The feed (openspec add-feed, board `design/boards/feed` b): newest first, everything mixed, with filters on top.
@@ -89,7 +94,10 @@ internal fun FeedPage(
     var gone by remember { mutableStateOf<FeedItem?>(null) }
     LaunchedEffect(gone) { if (gone != null) { delay(UNDO_MS); gone = null } }
 
+    // Between the header and the search bar.
+    val clear = remember { LayoutBoundsHolder() }
     Box(Modifier.fillMaxSize().testTag("feed")) {
+        Box(Modifier.fillMaxSize().padding(top = topInset, bottom = bottomInset).layoutBounds(clear))
         when {
             state == null -> FeedWaits(FeedStore.problem) { FeedStore.load(context) }
             !state.confirmed -> FeedFirstDay(state, topInset, bottomInset, onScrolled)
@@ -102,6 +110,7 @@ internal fun FeedPage(
                     onSession = item.session?.let(open),
                     onSave = { FeedStore.set(item.id, if (item.saved) "open" else "saved") },
                     onDismiss = { gone = item; FeedStore.set(item.id, "dismissed") },
+                    headline = if (!FeedStore.isUnread(item)) Modifier else Modifier.onVisibilityChanged(READ_MS, 1f, clear) { if (it) FeedStore.markRead(context, item.id) },
                 )
             }
         }
@@ -168,7 +177,11 @@ private fun FeedStream(
     }
 }
 
-/** What stands under the title: when it was filled, or why not. */
+/** Every kind of line that can stand under the title, at its longest. The header is made for all of them. */
+internal fun feedLines(): List<String> = listOf(failed(), tr("正在查找", "Looking now"), tr("有搜索词待审核", "Searches to review"), tr("已检查，无新内容", "Nothing new"), tr("59 分钟前更新", "Updated 59 min ago"))
+private fun failed() = tr("更新没有成功", "Update didn’t work")
+
+/** What stands under the title, in a few words: when it was filled, or that it was not. Why is in [FeedFollowsSheet]. */
 internal data class FeedLine(val words: String, val warns: Boolean)
 
 @Composable
@@ -177,16 +190,15 @@ internal fun feedLine(): FeedLine? {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     // A new fill counts at once, and the minutes go on by themselves.
     LaunchedEffect(state.filled) { while (true) { now = System.currentTimeMillis(); delay(60_000) } }
-    val problem = FeedStore.problem ?: state.error?.let { tr("上次更新没有成功：$it。", "The last update didn’t work: $it.") }
     return when {
-        problem != null -> FeedLine(problem, true)
-        state.working != null -> FeedLine(tr("正在查找新内容", "Looking for something new"), false)
-        !state.on -> FeedLine(tr("信息流已关闭", "The feed is off"), false)
-        state.adaptive && state.suggestions.isNotEmpty() -> FeedLine(tr("有新的搜索词待审核", "New searches to review"), false)
+        FeedStore.problem != null || state.error != null -> FeedLine(failed(), true)
+        state.working != null -> FeedLine(tr("正在查找", "Looking now"), false)
+        !state.on -> FeedLine(tr("已关闭", "Turned off"), false)
+        state.adaptive && state.suggestions.isNotEmpty() -> FeedLine(tr("有搜索词待审核", "Searches to review"), false)
         state.adaptive && state.outcome?.count == 0 -> FeedLine(when (state.outcome.reason) {
-            "limit" -> tr("已达到上限", "Feed limit reached")
-            "topics" -> tr("请先批准搜索词", "Waiting for approved search words")
-            else -> tr("已检查，没有新内容", "Checked · nothing new")
+            "limit" -> tr("已达到上限", "Limit reached")
+            "topics" -> tr("请先批准搜索词", "Searches to review")
+            else -> tr("已检查，无新内容", "Nothing new")
         }, false)
         else -> state.filled?.let(FeedRules::millis)?.let { at -> FeedLine(if (now - at < 60_000) tr("刚刚更新", "Updated now") else tr("${FeedRules.ago(at, now)}前更新", "Updated ${FeedRules.ago(at, now)} ago"), false) }
     }
@@ -195,6 +207,7 @@ internal fun feedLine(): FeedLine? {
 @Composable
 internal fun FeedCard(
     item: FeedItem, onStart: () -> Unit, onAgent: () -> Unit, onDiscuss: () -> Unit, onSession: (() -> Unit)?, onSave: () -> Unit, onDismiss: () -> Unit,
+    /** Notices when he has seen it. */ headline: Modifier = Modifier,
 ) {
     val palette = PiTheme.palette
     val uris = LocalUriHandler.current
@@ -209,7 +222,7 @@ internal fun FeedCard(
                 Text(from, Modifier.weight(1f), style = PiType.caption, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(FeedRules.ago(item.at, System.currentTimeMillis()), style = PiType.caption, color = palette.muted)
             }
-            Text(item.title, Modifier.padding(top = 4.dp).semantics { heading() }, style = PiType.topBarTitle, color = palette.text)
+            Text(item.title, headline.padding(top = 4.dp).semantics { heading() }, style = PiType.topBarTitle, color = palette.text)
             // What he already gave away needs no explanation any more.
             if (!item.doing) {
                 Text(item.body, Modifier.padding(top = 3.dp), style = PiType.body, color = palette.text)

@@ -71,6 +71,9 @@ internal object FeedRules {
     /** Something came after what he saw last. What he already deals with is not new. */
     fun fresh(state: FeedState?, seen: Long): Boolean = state?.items.orEmpty().any { it.at > seen && it.state == "open" }
 
+    /** What he has not seen: open, newer than [upTo], and its headline has not been on the screen for long enough. */
+    fun unread(state: FeedState?, upTo: Long, read: Set<String>): Set<String> = state?.items.orEmpty().filter { it.state == "open" && it.at > upTo && it.id !in read }.mapTo(HashSet()) { it.id }
+
     /** Every word of [words] occurs in what the owner can read of the item. */
     fun finds(item: FeedItem, words: String): Boolean {
         val text = listOfNotNull(item.title, item.body, item.why, item.interest, item.site).joinToString("\n")

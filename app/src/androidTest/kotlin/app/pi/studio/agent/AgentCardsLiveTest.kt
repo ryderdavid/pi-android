@@ -137,7 +137,7 @@ class AgentCardsLiveTest {
         assertTrue("three words at most", madeThings().all { it.name.split(' ').size <= 3 })
         assertEquals("its picture changed nothing", null, (AgentStore.let { kotlinx.coroutines.runBlocking { it.ask("spaceLoad", kotlinx.serialization.json.JsonObject(mapOf("id" to kotlinx.serialization.json.JsonPrimitive("shopping-0a1b")))) } } as kotlinx.serialization.json.JsonObject)["data"].let { (it as kotlinx.serialization.json.JsonObject)["opened"] })
         press("Spaces"); until("only spaces") { see("Phone plans") == null && see("spaces, last changed first") != null }; shot("made-spaces")
-        press("Spaces"); press("Sort and group"); until("the menu") { see("Who made it") != null }; shot("made-sort"); press("Who made it"); until("by person") { see("Maple") != null }; shot("made-who")
+        press("All"); press("Spaces"); press("Sort and group"); until("the menu") { see("Who made it") != null }; shot("made-sort"); press("Who made it"); until("by person") { see("Maple") != null }; shot("made-who")
         press("Sort and group"); press("Date")
         // Inside a report, not in its name.
         press("Search your artifacts"); until("the keyboard") { "mInputShown=true" in run("dumpsys input_method") }; run("input text bud"); until("found inside") { see("1 result") != null && see("Roses in winter") != null }; shot("made-search")

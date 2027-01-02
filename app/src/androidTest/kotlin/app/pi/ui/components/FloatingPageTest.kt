@@ -83,6 +83,19 @@ class FloatingPageTest {
         rule.onNodeWithTag("page").performTouchInput { click(center) }; rule.waitForIdle()
         assertEquals(1, tapped)
     }
+    /** Behind a pill the page runs up as behind the header of a chat: to the top, and without an edge (openspec floating-page-headers). */
+    @Test fun behindAPill() {
+        rule.setContent { PiTheme(dark = false) {
+            ground = MaterialTheme.colorScheme.background.toArgb()
+            PiFloatingPage(modifier = Modifier.testTag("page"), floating = true, top = { Box(Modifier.height(110.dp)) }) { space ->
+                LazyColumn(Modifier.fillMaxSize(), list, contentPadding = space) { items(60) { Box(Modifier.fillMaxWidth().height(40.dp).background(Color.Red)) } }
+            }
+        } }
+        rule.runOnIdle { runBlocking { list.scrollToItem(20, 13) } }
+        val top = lines().take(px(160f))
+        assertTrue("gone at the very top", top.first() < 0.03f); assertTrue("it shows behind the pill", top[px(80f)] in 0.3f..0.9f); assertTrue("untouched below", top.last() > 0.97f)
+        assertTrue("no edge", top.zipWithNext().all { (a, b) -> kotlin.math.abs(b - a) < 0.05f })
+    }
     @Test fun inLight() = check(false)
     @Test fun inDark() = check(true)
     /** Images above a message box stand on the fade, which has ended where the box begins (openspec one-job-line). */

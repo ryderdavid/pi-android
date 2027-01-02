@@ -4,12 +4,12 @@ import androidx.compose.runtime.derivedStateOf
 import app.pi.ui.render.FlowHandOver
 import app.pi.ui.render.LocalFlowHandOver
 import app.pi.ui.render.risingRow
-import app.pi.ui.components.PiBehind
-import app.pi.ui.components.PiChip
-import app.pi.ui.components.PiFilterRow
 import app.pi.ui.navigation.spaceBelowPage
 import app.pi.ui.components.PiSearchDock
 import app.pi.ui.components.PiFloatingPage
+import app.pi.ui.components.PiPlaceChoice
+import app.pi.ui.components.PiPlaceFilter
+import app.pi.ui.components.PiPlacePill
 import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -134,6 +134,7 @@ import androidx.compose.runtime.saveable.SaveableStateHolder
 import app.pi.studio.feed.FeedPage
 import app.pi.studio.feed.FeedStore
 import app.pi.studio.feed.feedLine
+import app.pi.studio.feed.feedLines
 import app.pi.studio.team.TeamScreen
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import app.pi.ui.screens.PiSidebarBarsGlyph
@@ -225,16 +226,17 @@ private fun FeedTab(open: (String) -> (() -> Unit)?, covered: Boolean) {
     BackHandler(enabled = running && query.isNotEmpty() && !covered) { query = "" }
     val below = spaceBelowPage()
     val said = if (running) feedLine() else null
-    // The filters stay, as in Sessions and Changes. Before the first day is settled there is nothing to filter.
-    PiFloatingPage(behind = if (running) PiBehind.Controls else PiBehind.Words, under = below + PiSpacing.composerBottomGap, top = {
-        PlaceHeader(tr("信息流", "Feed"), said?.words, warns = said?.warns == true) { RoundButton(PiIcons.Tune, tr("关注的内容", "What it follows")) { tuning = true } }
-        if (running) PiFilterRow(Modifier.testTag("feed-filters")) {
-            for (f in FeedFilter.entries) PiChip(f.label, { filter = f }, Modifier.testTag("feed-filter-" + f.name), selected = f == filter)
-        }
+    var scrolled by remember { mutableStateOf(false) }
+    // Before the first day is settled there is nothing to filter.
+    PiFloatingPage(floating = true, under = below + PiSpacing.composerBottomGap, top = {
+        PiPlacePill(
+            tr("信息流", "Feed"), PiIcons.Newspaper, lifted = scrolled, line = said?.words, warns = said?.warns == true, lines = feedLines(), unread = if (running) FeedStore.unread else 0,
+            filters = if (!running) emptyList() else listOf(PiPlaceFilter("feed-filter", FeedFilter.entries.map { f -> PiPlaceChoice(f.label, f == filter, "feed-filter-" + f.name) { filter = f } }, narrows = filter != FeedFilter.All, spread = true)),
+        ) { RoundButton(PiIcons.Tune, tr("关注的内容", "What it follows"), lifted = scrolled) { tuning = true } }
     }, dock = if (!running) null else ({
         PiSearchDock(query, { query = it }, tr("搜索信息流", "Search your feed"), below, "feed-search")
     })) { space ->
-        FeedPage(filter = filter, query = query, bottomInset = space.calculateBottomPadding(), topInset = space.calculateTopPadding(), onOpenAgent = { AppTabs.place = AppTab.Agents }, open = open, onScrolled = { }, onTune = { tuning = true })
+        FeedPage(filter = filter, query = query, bottomInset = space.calculateBottomPadding(), topInset = space.calculateTopPadding(), onOpenAgent = { AppTabs.place = AppTab.Agents }, open = open, onScrolled = { scrolled = it }, onTune = { tuning = true })
     }
 }
 
@@ -576,11 +578,11 @@ internal fun NamePlate(plate: AgentPlate, modifier: Modifier, height: Dp = 32.dp
 
 /** A header pill like the main chat's, as a circle. */
 @Composable
-internal fun RoundButton(icon: ImageVector?, label: String, dot: Boolean = false, tag: String = "agent-round-button", /** What it opens is open. */ lit: Boolean = false, onClick: () -> Unit) {
+internal fun RoundButton(icon: ImageVector?, label: String, dot: Boolean = false, tag: String = "agent-round-button", /** What it opens is open. */ lit: Boolean = false, /** Something is behind it. */ lifted: Boolean = false, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Box(Modifier.size(48.dp).testTag(tag).piClickable(role = Role.Button, haptic = PiHaptic.Tick, indication = null, pressedScale = PiMotion.pressScale, onClick = onClick)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(PiSpacing.chatTopBarAction).piFloatingCapsule(shape = CircleShape, lifted = false), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(PiSpacing.chatTopBarAction).piFloatingCapsule(shape = CircleShape, lifted = lifted), contentAlignment = Alignment.Center) {
             // The Sessions glyph is the same as in every other chat.
             if (icon == null) PiSidebarBarsGlyph(color = scheme.onSurface) else PiIcon(icon, size = PiIconSize.Tile, tint = if (lit) PiTheme.palette.accent else scheme.onSurface)
         }

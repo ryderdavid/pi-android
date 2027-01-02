@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import app.pi.ui.navigation.LocalTabsAtSide
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ internal object PiBehind { val Controls = PiSpacing.tapTarget; /** Bare words or
  * them: it fades out behind the lowest row of the [top] and behind the [dock]'s box, as in the chats, and nothing of it shows above
  * the one or below the other.
  *
+ * [floating]: the top is a pill of its own (`PiPlacePill`), and the content runs up behind it as behind the header of a chat.
  * [behind]: how much of the [top] is that lowest row. [under]: the space that the dock leaves below its box.
  * [content] gets the space that the parts take, for its own padding: a list gives it to `contentPadding`.
  */
@@ -53,6 +55,7 @@ internal fun PiFloatingPage(
     dock: (@Composable () -> Unit)? = null,
     behind: Dp = PiBehind.Controls,
     under: Dp = PiSpacing.composerBottomGap,
+    floating: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val color = MaterialTheme.colorScheme.background
@@ -68,7 +71,8 @@ internal fun PiFloatingPage(
         val body = subcompose("content") { Box(Modifier.fillMaxSize()) { content(space) } }.single().measure(constraints)
         val fades = subcompose("fades") {
             Box(Modifier.fillMaxSize()) {
-                if (head.height > 0) Column(Modifier.align(Alignment.TopCenter)) {
+                if (floating) PiChatEdge(headHeight + FEATHER, color, Modifier.align(Alignment.TopCenter), clock = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+                else if (head.height > 0) Column(Modifier.align(Alignment.TopCenter)) {
                     val shown = behind.coerceAtMost(headHeight)
                     Box(Modifier.fillMaxWidth().height(headHeight - shown).piPage(color))
                     PiEdgeScrim(isTop = true, color = color, modifier = Modifier.fillMaxWidth().height(shown + clear))
