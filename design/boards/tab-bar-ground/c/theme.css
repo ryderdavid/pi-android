@@ -1,0 +1,10 @@
+/* NEW: PiTabBar on the page's own colour. Without PiDivider. */
+.scr .pk-tabs{background-color:var(--color-page-bg)}
+/* The side of the tabs on an unfolded phone is page as well */
+.scr.unf>.pk-tabs{--ground:transparent}
+.scr .pk-tabs{border-top-color:transparent}
+.scr.unf>.pk-tabs{--edge:transparent}
+/* NEW: the dots belong to what scrolls. They move with the rows, and the fades are the plain page, so dots and rows go out together.
+   Where nothing scrolls, under the message box and behind the tabs, there are none. */
+.paper.paper,.paper.paper .pk-fade-top,.paper.paper .pk-fade-bottom{background:var(--color-page-bg)}
+.paper.paper .list{background:radial-gradient(circle at 11px 11px,var(--scheme-outline-variant) .8px,transparent 1.2px) calc(mod(100vw,22px)/2 - 11px) 0/22px 22px local}

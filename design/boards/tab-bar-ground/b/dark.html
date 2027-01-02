@@ -1,0 +1,63 @@
+<!-- Written by src/build.py -->
+<style>
+:root{--safe-top:36px;--safe-bottom:47px}
+/* The page around the kit's parts. Nothing here is a value of the theme: those are the kit's tokens. */
+html,body{height:100%}body{overflow:hidden}button{text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}button:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}[hidden]{display:none!important}
+.scr{position:relative;height:100vh;overflow:hidden;background-color:var(--color-page-bg);color:var(--color-text)}
+/* Above the tabs, as AppTabFrame does it */
+.page{position:absolute;inset:0 0 calc(45px + 16px*var(--ts) + var(--safe-bottom))}.scr>.pk-tabs{position:absolute;inset:auto 0 0}.page .pk-box{position:absolute;inset:auto 0 0;z-index:5}
+.page .pk-header{z-index:5;pointer-events:none}.page .pk-header>*{pointer-events:auto}
+/* PiFloatingPage: the content runs from the top of the screen to the tabs, with room for the header, the box and 22 more at each */
+.list{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:calc(var(--safe-top) + 82px) 0 102px}.list::-webkit-scrollbar{display:none}
+.none{padding:24px 18px;color:var(--color-muted)}
+.sys{position:absolute;z-index:9;inset:0 0 auto;height:var(--safe-top);padding:0 16px;display:flex;align-items:center;justify-content:space-between;font-weight:500;pointer-events:none}.sys i{font:600 11px/15px var(--font);padding:0 7px;border-radius:8px;background:color-mix(in srgb,var(--color-text) 72%,transparent);color:var(--color-page-bg)}
+.keys{position:absolute;z-index:9;inset:auto 0 0;height:var(--safe-bottom);display:flex;justify-content:space-around;align-items:center;padding:0 8%;pointer-events:none;color:var(--color-muted)}.keys svg{width:18px;height:18px;stroke-width:1.6}
+.note{position:absolute;z-index:8;left:14px;right:14px;bottom:74px;min-height:48px;padding:0 6px 0 14px;border-radius:14px;background:var(--fill-capsule-lifted);box-shadow:var(--shadow-capsule-lifted),inset 0 0 0 .85px var(--color-hairline);display:flex;align-items:center;justify-content:space-between}.note button{height:44px;padding:0 10px;color:var(--color-accent);font-weight:500}
+/* PiMenu */
+.menu{position:absolute;z-index:10;min-width:var(--space-menu-min-width);padding:6px;border-radius:var(--radius-menu);background:var(--scheme-surface-container-high);box-shadow:var(--shadow-floating),0 0 0 .5px var(--scheme-outline-variant);transform-origin:top;animation:pop .12s}@keyframes pop{from{opacity:.2;scale:.96}}
+.menu button{width:100%;min-height:48px;display:flex;align-items:center;justify-content:space-between;padding:6px 12px;border-radius:var(--radius-menu-row)}.menu svg{width:18px;height:18px}.menu [aria-checked=true]{background:color-mix(in srgb,var(--color-accent) 13%,var(--scheme-surface-container-high));color:var(--color-accent);font-weight:500}.menu button:active{background:var(--color-selected-bg)}
+/* One filter: side by side where there is room, else a menu (PiPlacePill) */
+.pick{display:none}.pick svg{width:14px;height:14px;display:inline-block;vertical-align:-2px;margin-left:4px}.few .pk-seg:not(.pick){display:none}.few .pick{display:grid}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* PiDotPaper: dots of 1, 22 apart, one grid that stands still for the page, its fades and, if they are page too, the tabs */
+.paper{--dots:radial-gradient(circle at 11px 11px,var(--scheme-outline-variant) .8px,transparent 1.2px) calc(mod(100vw,22px)/2 - 11px) 0/22px 22px fixed;background:var(--dots),var(--color-page-bg)}.paper .pk-fade-top,.paper .pk-fade-bottom{background:var(--dots),var(--color-page-bg)}
+/* SlimSessionRow in slimGroupSegment */
+.day{padding:26px 18px 6px;font:var(--type-caption);letter-spacing:var(--tracking-caption);color:var(--color-muted)}.day:first-child{padding-top:0}
+.grp{--k:62%;--d:48%;margin:0 var(--space-page-horizontal);border-radius:14px;background:var(--scheme-surface-container-low);overflow:hidden;position:relative}[data-theme=dark] .grp{--k:42%;--d:34%}.grp::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--color-border-muted) var(--k),transparent)}
+.r{display:flex;align-items:center;gap:4px;min-height:56px;padding:0 4px 0 0;position:relative}.r+.r::before{content:"";position:absolute;inset:0 0 auto;height:.5px;background:color-mix(in srgb,var(--color-border-muted) var(--d),transparent)}
+.r .row{flex:1;min-width:0;min-height:56px;padding:8px 0 8px 12px;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:4px}.r .row:active{background:var(--color-selected-bg)}
+.l1{display:flex;align-items:center;gap:8px}.l1 b{flex:1;min-width:0;font:500 calc(14px*var(--ts))/calc(20px*var(--ts)) var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.l1 time{font:var(--type-caption);letter-spacing:var(--tracking-caption);color:var(--color-muted);font-variant-numeric:tabular-nums}
+.l2{display:flex;align-items:center;gap:6px;min-width:0;font:var(--type-caption);letter-spacing:var(--tracking-caption);color:var(--color-muted)}.l2 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.l2 i{width:6px;height:6px;border-radius:50%;background:var(--color-accent);flex:none}.l2.run{color:var(--color-success)}.l2.run i{background:currentColor}
+/* Compose trims the line height above the first and below the last line */
+.day,.l1 b,.l1 time,.l2 span{text-box:trim-both text}.l1 b,.l2 span{padding-block:5px;margin-block:-5px}
+.more{width:32px;height:48px;display:grid;place-items:center;color:var(--color-muted)}.more svg,.old svg{width:14px;height:14px}
+.old{display:flex;align-items:center;gap:8px;width:calc(100% - 28px);margin:12px 14px 6px;min-height:40px;padding:0 4px;color:var(--color-muted);font:500 calc(13.5px*var(--ts))/calc(22px*var(--ts)) var(--font)}.old span{flex:1}.old svg{margin:0 5px;color:var(--color-dim)}
+.scr .pk-name p{color:var(--color-success)}
+/* ResearchBox: PiQuietPill of 32 between the words and Send. Not in the kit yet */
+.scr .pk-box{padding:7px;gap:4px}.lvl{--g:0,0,0;height:32px;padding:0 8px 0 11px;margin-right:4px;border-radius:16px;background:rgba(var(--g),.07);display:flex;align-items:center;gap:4px;flex:none;font:var(--type-chip-label);letter-spacing:var(--tracking-chip-label)}[data-theme=dark] .lvl{--g:255,255,255}.lvl svg{width:14px;height:14px}.lvl svg:last-child{color:var(--color-muted)}.lvl:active{scale:.965}
+</style>
+<main class="scr paper" data-theme="dark" data-id="screen">
+<div class="page"><div class="list" data-id="list"></div>
+<kit-part name="fade-top" header="118" clock="36"></kit-part><kit-part name="fade-bottom" dock="62" under="8"></kit-part>
+<kit-part name="header"><kit-part name="header-pill" title="Research" icon="research"></kit-part><kit-part name="round-button" label="Search" id="search" as-is="opens the search, as today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.34-4.34"/></svg></kit-part></kit-part><kit-part name="message-box" hint="Look something up" leading="attach" button="send"></kit-part></div>
+<kit-part name="tab-bar" selected="research"></kit-part>
+<div class="sys" data-as-is="the phone's status bar"><span>10:00</span><i>79</i></div><div class="keys" data-as-is="the phone's own keys"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 4-9 8 9 8"/></svg></div>
+</main>
+<script>(()=>{const V={"scroll": 60},ROWS=[["Pinned", "Which eyepiece for the small telescope?", "", "The 10 mm gives 80 times. The 6 mm only on steady nights.", 0, 0], ["Pinned", "Flying with spare batteries", "", "In the cabin, under 100 Wh each, with the contacts covered.", 0, 0], ["Today", "A quiet dishwasher for an open kitchen", "now", "Under 42 dB, three are worth a look. The cheapest is as quiet.", 0, 14], ["Today", "Heat pump water heater in a cold garage", "12m", "Yes, above about 40 °F. Below that it heats like a plain one.", 1, 0], ["Today", "What did we decide about the fence?", "3h", "Cedar, six feet high, after the last frost. From your notes.", 0, 0], ["This week", "How long does opened olive oil keep?", "1d", "Best within about three months, dark and cool.", 1, 0], ["This week", "Why does the sky turn green before some storms?", "2d", "Not settled. Low red sunlight through a deep, wet cloud is likely.", 0, 0], ["This week", "A paper on screens and sleep in plain words", "3d", "A small study. It shows a delay in falling asleep, not why.", 0, 0], ["This week", "Is the canyon road open in January?", "4d", "The south rim is, the north rim road is closed until May.", 0, 0], ["This week", "ZMK or QMK for a wireless split", "5d", "ZMK. QMK has no Bluetooth for these boards.", 0, 0], ["This week", "Dew heater for an eight-inch tube", "6d", "A 20 W strap is enough above freezing.", 0, 0]];
+const q=(s,e=document)=>e.querySelector(s),all=(s,e=document)=>[...e.querySelectorAll(s)],scr=q('.scr'),page=q('.page'),list=q('.list'),mark=q('.pk-mark'),pill=q('.pk-pill'),field=q('.pk-box input');
+const I=n=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+n+'</svg>',safe=t=>t.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+let quiet;const note=(t,undo)=>{q('.note')?.remove();page.insertAdjacentHTML('beforeend','<div class="note" role="status" data-id="note"><span>'+t+'</span>'+(undo?'<button>Undo</button>':'')+'</div>');if(undo)q('.note button').onclick=()=>{undo();q('.note').remove()};clearTimeout(quiet);quiet=setTimeout(()=>q('.note')?.remove(),undo?6000:2200)};
+const lift=()=>{const on=list.scrollTop>2;all('.pk-pill,.pk-round').forEach(e=>e.dataset.lifted=on)};list.addEventListener('scroll',lift);
+const home=q('.pk-tabs').dataset.selected;document.addEventListener('kit:tab',e=>{note('Opens '+e.detail[0].toUpperCase()+e.detail.slice(1)+', as today');e.target.dataset.selected=home});
+const begin=y=>{list.scrollTop=y;lift()};
+// The level stands between the words and Send.
+q('.pk-send').insertAdjacentHTML('beforebegin','<button class="lvl" data-id="level" data-as-is="opens the levels, as today"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="M13.827 3.52h3.603L24 20h-3.603l-6.57-16.48zm-7.258 0h3.767L16.906 20h-3.674l-1.343-3.461H5.017l-1.344 3.46H0L6.57 3.522zm4.132 9.959L8.453 7.687 6.205 13.48H10.7z"/></svg>Deep'+I('<path d="m6 9 6 6 6-6"/>')+'</button>');
+const DOTS=I('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>');
+let R=ROWS.map((r,id)=>({id,g:r[0],t:r[1],a:r[2],c:r[3],n:V.still||id===V.now?0:r[4],run:r[5]}));
+function head(){const n=R.filter(r=>r.n).length,run=R.filter(r=>r.run).length;mark.dataset.unread=n||'';q('.pk-name p',pill).textContent=run?run+' still looking':''}
+function draw(){head();list.innerHTML=[...new Set(R.map(r=>r.g))].map(g=>'<p class="day">'+g+'</p><div class="grp">'+R.filter(r=>r.g===g).map(r=>'<div class="r'+(r.id===V.now?' now':'')+'" data-id="row-'+r.id+'"><button class="row" data-r="'+r.id+'" data-as-is="opens the question, as today"><span class="l1"><b>'+r.t+'</b><time>'+r.a+'</time></span><span class="l2'+(r.run?' run':'')+'">'+(r.run?'<i></i><span>Digging, '+r.run+' pages so far</span>':(r.n?'<i></i>':'')+'<span>'+r.c+'</span>')+'</span></button><button class="more" data-as-is="opens the actions, as today" aria-label="More">'+DOTS+'</button></div>').join('')+'</div>').join('')+'<button class="old" data-as-is="unfolds them, as today">'+I('<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>')+'<span>23 older than a week</span>'+I('<path d="m9 6 6 6-6 6"/>')+'</button>'}
+const done=id=>{const r=R.find(r=>r.id===id),y=list.scrollTop;if(!r)return;r.run=0;r.n=1;draw();begin(y)};
+list.addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;const r=R.find(r=>r.id===+b.dataset.r),y=list.scrollTop;if(!r.run&&r.n){r.n=0;draw();begin(y)}note('Opens the question, as today')});
+if(V.now===undefined)document.addEventListener('kit:send',e=>{const id=Date.now();R.splice(R.findIndex(r=>r.g==='Today'),0,{id,g:'Today',t:safe(e.detail),a:'now',c:'The answer would stand here.',run:2});field.blur();draw();begin(0);setTimeout(()=>done(id),6000)});
+draw();begin(V.scroll||0);document.fonts.ready.then(()=>begin(V.scroll||0));
+})()</script>

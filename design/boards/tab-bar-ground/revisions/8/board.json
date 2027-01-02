@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "title": "Tab bar in the page's colour",
+  "brief": "Ryder is curious, and not committed: what would it look like if the tab bar at the bottom had the same colour as the background? Only the bar's ground and its top line change. Pages, message boxes, fades, tabs, icons and the phone's own keys stay as they are.",
+  "fidelity": "recreation",
+  "basis": [
+    "design/kit/kit.json",
+    "app/src/main/kotlin/app/pi/ui/components/PiTabBar.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiFloatingPage.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiDotPaper.kt",
+    "app/src/main/kotlin/app/pi/studio/feed/FeedView.kt",
+    "app/src/main/kotlin/app/pi/studio/research/ResearchScreen.kt",
+    "app/src/main/kotlin/app/pi/studio/research/ResearchBox.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/SessionSlimRow.kt",
+    "app/src/androidTest/kotlin/app/pi/goldens/AgentGoldens.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChatTopBar.kt",
+    "app/src/main/kotlin/app/pi/ui/render/PiMarkdownComponents.kt",
+    "app/src/androidTest/kotlin/app/pi/goldens/ResearchGoldens.kt",
+    "app/src/main/kotlin/app/pi/ui/theme/PiWindowClass.kt"
+  ],
+  "directions": [
+    {
+      "id": "now",
+      "name": "Today",
+      "idea": "A slightly darker bar with a thin line on top. Here to compare with."
+    },
+    {
+      "id": "a",
+      "name": "Page colour, no line",
+      "idea": "The bar disappears: the tabs stand on the page itself."
+    },
+    {
+      "id": "b",
+      "name": "Page colour, line stays",
+      "idea": "Same colour, and the thin line still says where the page ends."
+    },
+    {
+      "id": "c",
+      "name": "No line, dots scroll",
+      "idea": "As A, but on Research the dots move with the rows and fade out with them, under the header and the message box."
+    }
+  ],
+  "screens": [
+    {
+      "id": "feed",
+      "title": "1. Feed, scrolled",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "agents",
+      "title": "2. Agents",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "research",
+      "title": "3. Research, on dot paper",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "answer",
+      "title": "4. An open answer",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "darkanswer",
+      "title": "5. An open answer, dark",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "unfolded",
+      "title": "6. Unfolded",
+      "device": {
+        "width": 870,
+        "height": 657
+      }
+    },
+    {
+      "id": "darkunfolded",
+      "title": "7. Unfolded, dark",
+      "device": {
+        "width": 870,
+        "height": 657
+      }
+    },
+    {
+      "id": "dark",
+      "title": "8. Dark",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "narrow",
+      "title": "9. A narrower phone",
+      "device": {
+        "width": 384,
+        "height": 832
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "text",
+      "label": "Text size",
+      "var": "--ts",
+      "min": 0.8,
+      "max": 1.3,
+      "step": 0.01,
+      "unit": ""
+    }
+  ]
+}

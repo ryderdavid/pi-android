@@ -1,0 +1,18 @@
+/* The page around the kit's parts. Nothing here is a value of the theme: those are the kit's tokens. */
+html,body{height:100%}body{overflow:hidden}button{text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}button:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}[hidden]{display:none!important}
+.scr{position:relative;height:100vh;overflow:hidden;background-color:var(--color-page-bg);color:var(--color-text)}
+/* Above the tabs, as AppTabFrame does it */
+.page{position:absolute;inset:0 0 calc(45px + 16px*var(--ts) + var(--safe-bottom))}.scr>.pk-tabs{position:absolute;inset:auto 0 0}.page .pk-box{position:absolute;inset:auto 0 0;z-index:5}
+.page .pk-header{z-index:5;pointer-events:none}.page .pk-header>*{pointer-events:auto}
+/* PiFloatingPage: the content runs from the top of the screen to the tabs, with room for the header, the box and 22 more at each */
+.list{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:calc(var(--safe-top) + 82px) 0 102px}.list::-webkit-scrollbar{display:none}
+.none{padding:24px 18px;color:var(--color-muted)}
+.sys{position:absolute;z-index:9;inset:0 0 auto;height:var(--safe-top);padding:0 16px;display:flex;align-items:center;justify-content:space-between;font-weight:500;pointer-events:none}.sys i{font:600 11px/15px var(--font);padding:0 7px;border-radius:8px;background:color-mix(in srgb,var(--color-text) 72%,transparent);color:var(--color-page-bg)}
+.keys{position:absolute;z-index:9;inset:auto 0 0;height:var(--safe-bottom);display:flex;justify-content:space-around;align-items:center;padding:0 8%;pointer-events:none;color:var(--color-muted)}.keys svg{width:18px;height:18px;stroke-width:1.6}
+.note{position:absolute;z-index:8;left:14px;right:14px;bottom:74px;min-height:48px;padding:0 6px 0 14px;border-radius:14px;background:var(--fill-capsule-lifted);box-shadow:var(--shadow-capsule-lifted),inset 0 0 0 .85px var(--color-hairline);display:flex;align-items:center;justify-content:space-between}.note button{height:44px;padding:0 10px;color:var(--color-accent);font-weight:500}
+/* PiMenu */
+.menu{position:absolute;z-index:10;min-width:var(--space-menu-min-width);padding:6px;border-radius:var(--radius-menu);background:var(--scheme-surface-container-high);box-shadow:var(--shadow-floating),0 0 0 .5px var(--scheme-outline-variant);transform-origin:top;animation:pop .12s}@keyframes pop{from{opacity:.2;scale:.96}}
+.menu button{width:100%;min-height:48px;display:flex;align-items:center;justify-content:space-between;padding:6px 12px;border-radius:var(--radius-menu-row)}.menu svg{width:18px;height:18px}.menu [aria-checked=true]{background:color-mix(in srgb,var(--color-accent) 13%,var(--scheme-surface-container-high));color:var(--color-accent);font-weight:500}.menu button:active{background:var(--color-selected-bg)}
+/* One filter: side by side where there is room, else a menu (PiPlacePill) */
+.pick{display:none}.pick svg{width:14px;height:14px;display:inline-block;vertical-align:-2px;margin-left:4px}.few .pk-seg:not(.pick){display:none}.few .pick{display:grid}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

@@ -23,7 +23,6 @@ import app.pi.ui.archiveOpenChat
 import app.pi.ui.components.PiDepth
 import app.pi.ui.setIdeaMode
 import app.pi.ui.components.PiDockScrim
-import app.pi.ui.components.piPage
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onPlaced
@@ -1546,8 +1545,9 @@ internal fun ChatBody(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .piPage(pageBackground)
+                    .background(pageBackground)
             ) {
+            app.pi.ui.components.PiScrollingPaper(listState) { glide.offsetPx }
             if (emptyTranscript && state.fresh?.existing != null) {
                 Box(Modifier.fillMaxSize().padding(top = topChromeHeightDp, bottom = dockHeightDp), contentAlignment = Alignment.Center) {
                     app.pi.ui.components.PiSpinner(size = 26.dp)

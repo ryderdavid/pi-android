@@ -1,5 +1,6 @@
 package app.pi.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import app.pi.ui.navigation.LocalTabsAtSide
@@ -56,7 +57,7 @@ internal fun PiFloatingPage(
 ) {
     val color = MaterialTheme.colorScheme.background
     // The parts are measured first, so that the content has its place in the same frame.
-    SubcomposeLayout(modifier.fillMaxSize().piPage(color)) { constraints ->
+    SubcomposeLayout(modifier.fillMaxSize().background(color)) { constraints ->
         val across = constraints.copy(minWidth = constraints.maxWidth, minHeight = 0)
         // What passes behind the top cannot be tapped there.
         val head = subcompose("top") { Column(Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { } }, content = top) }.single().measure(across)
@@ -71,7 +72,7 @@ internal fun PiFloatingPage(
                 else if (floating) PiChatEdge(headHeight + FEATHER, color, Modifier.align(Alignment.TopCenter), clock = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
                 else if (head.height > 0) Column(Modifier.align(Alignment.TopCenter)) {
                     val shown = behind.coerceAtMost(headHeight)
-                    Box(Modifier.fillMaxWidth().height(headHeight - shown).piPage(color))
+                    Box(Modifier.fillMaxWidth().height(headHeight - shown).background(color))
                     PiEdgeScrim(isTop = true, color = color, modifier = Modifier.fillMaxWidth().height(shown + clear))
                 }
                 // Beside the tabs a list ends above the system's buttons, as it did above the bar (openspec add-research-tab D9).

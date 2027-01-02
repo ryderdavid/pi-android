@@ -1,0 +1,9 @@
+<!-- Figure, as the app draws somebody of the crew without artwork: the real ones are private and this repository is public.
+     Its place is 42 × 50 for a figure of 44, and everything grows with that. -->
+<style>
+.pk-figure { --k: calc(var(--tall) / 44); position: relative; flex: none; display: block; width: calc(42px * var(--k)); height: calc(50px * var(--k)); }
+.pk-figure > .pk-who { --h: calc(42.9px * var(--k)); position: absolute; left: 50%; top: 0; width: var(--h); height: var(--h); translate: -50% 0; color: var(--scheme-on-surface-variant); }
+.pk-who::before { content: ""; position: absolute; left: 12%; top: 6%; width: 76%; height: 76%; border-radius: 50%; background: var(--scheme-surface-container-highest); }
+.pk-who svg { position: absolute; left: 29%; top: 23%; width: 42%; height: 42%; }
+</style>
+<span class="pk-figure" data-id="{{id|figure}}" role="img" aria-label="{{who|Somebody of the crew}}" style="--tall: {{tall|44}}"><span class="pk-who"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg></span></span>
