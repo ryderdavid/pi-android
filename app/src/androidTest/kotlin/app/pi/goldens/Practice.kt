@@ -121,6 +121,8 @@ internal val READER_ON_MAC = WorkspaceState("reader", "reader", "/Users/you/Code
 @Suppress("UNCHECKED_CAST")
 internal object PracticeMac {
     val answers = HashMap<String, String>()
+    /** What was asked for, with its query. */
+    val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val usual = mapOf("/api/v1/health" to """{"capabilities":{"handoff":["new_change","continue_change"],"brief":1}}""",
         "/api/v1/control/changes" to """{"changes":[{"name":"offline-search","completedTasks":4,"totalTasks":9,"status":"in-progress"},{"name":"pictures-in-full","completedTasks":0,"totalTasks":6,"status":"in-progress"}]}""",
         "/api/v1/workspaces" to """{"workspaces":[{"id":"repo:reader","name":"reader","path":"/Users/you/Code/reader"},{"id":"repo:keyboard","name":"keyboard","path":"/Users/you/Code/keyboard"},{"id":"repo:observatory","name":"observatory","path":"/Users/you/Code/observatory"},{"id":"repo:notes","name":"notes","path":"/Users/you/Code/notes"}]}""")
@@ -131,7 +133,7 @@ internal object PracticeMac {
         live.value = PiEngineSession(RemoteTailscaleTransport(api, workspace, session).also { poke(it, "link", MutableStateFlow(Link.LIVE)); poke(it, "status", MutableStateFlow(Link.LIVE)) })
     }
     fun leave(context: Context) {
-        live.value = null; answers.clear(); val mine = StudioSettings(context)
+        live.value = null; answers.clear(); asked.clear(); val mine = StudioSettings(context)
         if (mine.paired) { check(mine.load()?.token == "0".repeat(64)) { "This phone belongs to a Mac. Goldens are taken on one that does not." }; context.getSharedPreferences("studio.v1", Context.MODE_PRIVATE).edit().clear().commit() }
     }
     private val port by lazy {
@@ -143,7 +145,7 @@ internal object PracticeMac {
                 var long = 0
                 while (true) { val line = asked.readLine().orEmpty(); if (line.isEmpty()) break; if (line.startsWith("Content-Length:", true)) long = line.substringAfter(':').trim().toInt() }
                 repeat(long) { asked.read() }
-                val path = first.split(' ').getOrElse(1) { "" }.substringBefore('?')
+                val path = first.split(' ').getOrElse(1) { "" }.also { PracticeMac.asked += it }.substringBefore('?')
                 val body = answers[path] ?: usual[path]
                 if (body == null) Log.i("PracticeMac", "no answer to $path")
                 val bytes = (body ?: """{"error":"practice"}""").encodeToByteArray()

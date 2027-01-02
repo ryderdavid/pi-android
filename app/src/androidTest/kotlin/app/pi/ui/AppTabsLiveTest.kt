@@ -200,7 +200,7 @@ class AppTabsLiveTest {
         // Openspec floating-pages: the rows pass behind the filters and the field, as a conversation does in a chat.
         rule.onNodeWithTag("sessions-list").performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.45f, durationMillis = 600) }; shot("24-scrolled")
         rule.onNodeWithTag("sessions-list").performScrollToIndex(0); repeat(4) { frames(100) }
-        rule.onNodeWithTag("project-filter:garden-planner").performClick()
+        rule.onNodeWithTag("project-filter").performClick(); rule.onNodeWithTag("project-filter:garden-planner").performClick()
         until("only its chats, the old one too") { titles().let { t -> t.any { "Print the plan" in it } && t.none { "Even gaps" in it || "keyboard lags" in it } } }; shot("21-one-project")
         if (!wide) {
             openBar(); rule.onNodeWithTag("sessions-entry-field").performTextInput("Please take your time"); rule.onNodeWithTag("sessions-entry-send").performClick()
@@ -208,9 +208,9 @@ class AppTabsLiveTest {
             val project = (vm.host.session.value?.process as? app.pi.remote.RemoteTailscaleTransport)?.workspace
             assertTrue("in its project: $project", project.orEmpty().endsWith("garden-planner"))
             tap("coding"); until("the list") { list() }
-            rule.onNodeWithTag("project-filter:all").performClick(); until("at work, above the others") { there("sessions-part:working") }; shot("22-working")
+            rule.onNodeWithTag("project-filter").performClick(); rule.onNodeWithTag("project-filter:all").performClick(); until("at work, above the others") { there("sessions-part:working") }; shot("22-working")
             until("then among the recent ones", 60) { !there("sessions-part:working") }
-        } else rule.onNodeWithTag("project-filter:all").performClick()
+        } else { rule.onNodeWithTag("project-filter").performClick(); rule.onNodeWithTag("project-filter:all").performClick() }
         older(); rule.onNodeWithTag("sessions-older").performClick(); until("unfolded") { rule.onNodeWithTag("sessions-list").performTouchInput { swipeUp() }; titles().any { "Print the plan" in it || "Fewer stories" in it } }; shot("23-older")
         instrumentation.runOnMainSync { app.pi.ui.screens.SessionGroupCollapse.olderShown = false }
     }

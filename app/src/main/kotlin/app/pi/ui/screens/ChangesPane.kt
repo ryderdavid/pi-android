@@ -1,5 +1,7 @@
 package app.pi.ui.screens
 
+import app.pi.ui.components.PiPlaceFilter
+import app.pi.ui.components.PiPlaceChoice
 import app.pi.ui.theme.PiSpacing
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -141,26 +143,22 @@ internal fun laneName(lane: String) = when (lane) {
 @Composable
 internal fun Message(label: String) = Text(label, Modifier.padding(PiSpacing.pageHorizontal), style = PiType.body, color = PiTheme.palette.muted)
 
-/** Above the changes: what is shown, and why it may be old. Not over one that is open. */
+/** What of the changes is shown. The project is chosen for Sessions as well. */
+internal fun changesStatus(state: ChangesState): PiPlaceFilter {
+    val filter = state.filter
+    val needs = state.page?.needs ?: 0
+    return PiPlaceFilter(
+        "filter-status", listOf("open" to tr("全部", "All"), "needs" to tr("需要你", "Needs you"), "closed" to laneName("closed")).map { (scope, title) ->
+            PiPlaceChoice(title, filter.scope == scope, "filter-$scope", count = needs.takeIf { scope == "needs" }) { state.choose(filter.copy(scope = scope)) }
+        }, narrows = filter.scope != "open", name = tr("状态", "Status"), count = if (filter.scope == "closed") 0 else needs,
+    )
+}
+
+/** Above the changes: their search, and why they may be old. Not over one that is open. */
 @Composable
-internal fun ChangesFilters(state: ChangesState) {
+internal fun ChangesNotes(state: ChangesState) {
     if (state.legacy) return
     val filter = state.filter
-    var projects by remember { mutableStateOf(false) }
-    PiFilterRow(Modifier.testTag("filters")) {
-        for ((scope, title) in listOf("open" to tr("全部", "All"), "needs" to tr("需要你", "Needs you"), "closed" to laneName("closed"))) {
-            val n = state.page?.needs
-            PiChip(if (scope == "needs" && n != null) "$title  $n" else title, { state.choose(filter.copy(scope = scope)) }, Modifier.testTag("filter-$scope").widthIn(min = PiSpacing.tapTarget), selected = filter.scope == scope)
-        }
-        PiChip(filter.project.ifEmpty { tr("所有项目", "All projects") }, { projects = true }, Modifier.testTag("filter-project"), selected = filter.project.isNotEmpty(), leadingIcon = PiIcons.FolderOpen, trailingIcon = PiIcons.ChevronDown)
-    }
-    if (projects) PiSheet(onDismiss = { projects = false }) {
-        LazyColumn {
-            items(listOf("") + state.page?.projects.orEmpty()) { name ->
-                PiTextAction(name.ifEmpty { tr("所有项目", "All projects") }, { state.choose(filter.copy(project = name)); projects = false }, Modifier.fillMaxWidth().heightIn(min = PiSpacing.tapTarget))
-            }
-        }
-    }
     if (state.search) PiTextField(filter.query, { state.choose(filter.copy(query = it.take(200))) }, Modifier.fillMaxWidth().padding(horizontal = PiSpacing.pageHorizontal), placeholder = tr("搜索变更、问题或构建", "Search changes, issues or builds"))
     if (state.stale) PiTextAction(tr("数据可能过期，点按重试", "Couldn’t refresh. Tap to retry"), { state.retry++ }, Modifier.padding(horizontal = PiSpacing.gutter), tone = PiTheme.palette.warning)
 }
@@ -180,7 +178,7 @@ internal fun ChangeLine(state: ChangesState, space: PaddingValues, modifier: Mod
             Column(Modifier.fillMaxWidth().padding(top = 36.dp).testTag("empty"), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(if (state.filter.scope == "needs" && state.filter.query.isBlank()) tr("暂时没有需要你的事项", "Nothing needs you")
                     else tr("没有匹配的变更", "No matching changes"), style = PiType.topBarTitle, color = PiTheme.palette.text)
-                PiTextAction(tr("显示所有变更", "Show all changes"), { state.choose(Filter()) }, Modifier.heightIn(min = PiSpacing.tapTarget).testTag("reset"))
+                PiTextAction(tr("显示所有变更", "Show all changes"), { SessionGroupCollapse.project = null; state.choose(Filter()) }, Modifier.heightIn(min = PiSpacing.tapTarget).testTag("reset"))
             }
         } else key(state.filter) { BoardColumns(state, page, stages, space.calculateBottomPadding(), failed, actions) }
     }

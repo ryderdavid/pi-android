@@ -96,6 +96,8 @@ internal class ChangesState(val host: String, restore: ChangeReturn? = null) {
     val pending = mutableStateMapOf<String, Boolean>()
     val notices = mutableStateMapOf<String, String>()
     var page by mutableStateOf<ChangePage?>(null)
+    /** All projects with changes, whatever is shown. Null: not known yet. */
+    var projects by mutableStateOf<List<String>?>(null)
     var stale by mutableStateOf(false)
     fun unavailable(c: Change) = stale || c.project in page?.errors.orEmpty() || "unknown" in c.left
     var legacy by mutableStateOf(false)
@@ -145,7 +147,7 @@ internal fun ChangesState.Watch(api: StudioApi, shown: Boolean, context: Context
                     p
                 }
                 if (result.loading) { delay(750); continue }
-                legacy = !result.board; stale = false
+                legacy = !result.board; stale = false; projects = result.projects
                 if (shown || page == null) page = result
                 if (result.errors.isNotEmpty()) { delay(8_000); continue }
                 val seen = prefs.getStringSet(host, emptySet()).orEmpty()

@@ -1,0 +1,28 @@
+{
+  "screens": [
+    {
+      "board": "coding-floating-pill",
+      "revision": 6,
+      "direction": "a",
+      "signedOff": "2027-01-01",
+      "words": "Build the pill as drawn in revision 6? Yes",
+      "test": "app.pi.ui.screens.ChangesPaneTest#theScreensOfThePill",
+      "screens": {
+        "sessions": "kanban-pill-sessions-444",
+        "menu": "kanban-pill-menu-444",
+        "project": "kanban-pill-project-444",
+        "changes": "kanban-pill-changes-444",
+        "status": "kanban-pill-status-444",
+        "search": "kanban-pill-search-444",
+        "narrowfilter": "kanban-pill-narrowfilter-360",
+        "dark": "kanban-pill-scrolled-dark-444",
+        "fold": "kanban-pill-sessions-870"
+      }
+    }
+  ],
+  "different": [
+    { "what": "The header stands about 6 lower than drawn", "why": "The test phone's status bar is 41.6 high, the board drew 36; agreed to on floating-page-headers" },
+    { "what": "The pill is 1.6 narrower", "why": "Its words in the app's type" },
+    { "what": "Without a Mac, Sessions and Tree share the pill; a drawer over a chat keeps its back arrow", "why": "Not drawn on the board" }
+  ]
+}

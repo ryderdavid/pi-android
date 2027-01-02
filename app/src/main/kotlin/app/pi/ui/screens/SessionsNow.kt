@@ -1,5 +1,6 @@
 package app.pi.ui.screens
 
+import app.pi.runtime.WorkspaceChoice
 import app.pi.session.SessionSummary
 import app.pi.studio.StudioWorkspaceIndex
 import app.pi.studio.attention.ChatAttention
@@ -39,6 +40,20 @@ internal fun sessionProjects(groups: List<SessionGroup>): List<SessionGroup> = g
         if (last == 0L && same.none { it.current }) null
         else Triple(same.firstOrNull { it.cwd == key } ?: same.first(), same.any { it.current }, last)
     }.sortedWith(compareByDescending<Triple<SessionGroup, Boolean, Long>> { it.second }.thenByDescending { it.third }).map { it.first }
+
+/** A project to choose, for Sessions and for Changes. [key]: [projectKeyOf]. [name]: what Changes calls it. */
+internal data class ProjectChoice(val key: String, val label: String, val name: String)
+
+/** The projects with sessions, then those that only have changes. The Mac's workspace `repo:<name>` joins folder and name. */
+internal fun projectChoices(projects: List<SessionGroup>, changed: List<String>, index: StudioWorkspaceIndex?): List<ProjectChoice> {
+    val own = projects.map { p ->
+        val key = projectKeyOf(p)
+        ProjectChoice(key, p.label, index?.workspaceFor(key)?.takeIf { it.startsWith(REPO) }?.removePrefix(REPO) ?: p.label)
+    }
+    val names = own.mapTo(HashSet()) { it.name }
+    return (own + changed.filterNot { it in names }.map { ProjectChoice(index?.pathFor(REPO + it)?.let(WorkspaceChoice::canonicalSessionCwd) ?: (REPO + it), it, it) }).distinctBy { it.key }
+}
+private const val REPO = "repo:"
 
 /** The groups of one project, or all of them. */
 internal fun visibleSessionGroups(groups: List<SessionGroup>, project: String?): List<SessionGroup> =

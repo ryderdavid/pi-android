@@ -1,8 +1,6 @@
 package app.pi.ui.components
 
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import app.pi.ui.navigation.LocalTabsAtSide
 import androidx.compose.foundation.layout.navigationBars
@@ -12,14 +10,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -56,6 +50,8 @@ internal fun PiFloatingPage(
     behind: Dp = PiBehind.Controls,
     under: Dp = PiSpacing.composerBottomGap,
     floating: Boolean = false,
+    /** False: nothing passes behind the top, as where the content scrolls inside parts of its own. */
+    edge: Boolean = true,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val color = MaterialTheme.colorScheme.background
@@ -71,7 +67,8 @@ internal fun PiFloatingPage(
         val body = subcompose("content") { Box(Modifier.fillMaxSize()) { content(space) } }.single().measure(constraints)
         val fades = subcompose("fades") {
             Box(Modifier.fillMaxSize()) {
-                if (floating) PiChatEdge(headHeight + FEATHER, color, Modifier.align(Alignment.TopCenter), clock = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+                if (!edge) Unit
+                else if (floating) PiChatEdge(headHeight + FEATHER, color, Modifier.align(Alignment.TopCenter), clock = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
                 else if (head.height > 0) Column(Modifier.align(Alignment.TopCenter)) {
                     val shown = behind.coerceAtMost(headHeight)
                     Box(Modifier.fillMaxWidth().height(headHeight - shown).piPage(color))
@@ -98,10 +95,3 @@ internal fun Modifier.piDockBox(): Modifier = layout { measurable, constraints -
     val box = measurable.measure(constraints)
     layout(box.width, box.height, mapOf(DockBox to 0)) { box.place(0, 0) }
 }
-
-/** The filters of a page: chips from edge to edge, the first and the last with the page's margin. */
-@Composable
-internal fun PiFilterRow(modifier: Modifier = Modifier, chips: @Composable RowScope.() -> Unit) = Row(
-    Modifier.fillMaxWidth().then(modifier).horizontalScroll(rememberScrollState()).padding(horizontal = PiSpacing.pageHorizontal).heightIn(min = PiSpacing.tapTarget),
-    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline), content = chips,
-)
