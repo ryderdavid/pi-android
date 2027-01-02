@@ -37,7 +37,8 @@ test("the chat that landed it hears how it ended", () => {
   assert.deepEqual(ask({ contains: (c) => c === "a" }), { ok: true, text: "The app: live as build 5." });
   assert.equal(ask({ state: { failed: { app: { commit: "m", tries: 1, why: "x" } } } }), null, "is tried again");
   assert.equal(ask({ contains: (c) => c === "m", state: { failed: { app: { commit: "m", tries: 2, why: "It broke." } } } }).ok, false);
-  assert.match(ask({ contains: (c) => c === "w", state: { waiting: { commit: "w", number: 6 } } }).text, /build 6, and waits for the phone/);
+  assert.match(ask({ contains: (c) => c === "w", state: { waiting: { commit: "w", number: 6, away: true } } }).text, /build 6, and waits for the phone/);
+  assert.equal(ask({ contains: (c) => c === "w", state: { waiting: { commit: "w", number: 6 } } }), null, "about to be installed");
   assert.equal(ask({ state: { paused: "noon" } }).ok, false);
   assert.match(ask({ touched: { app: false, service: false } }).text, /nothing goes out/);
 });
