@@ -148,8 +148,8 @@ import app.pi.ui.archiveOpenChat
 import app.pi.ui.call
 import app.pi.ui.components.PiCardGroupPosition
 import app.pi.ui.components.LocalDotPaper
+import app.pi.ui.components.PiScrollingPaper
 import app.pi.ui.components.PiFloatingPage
-import app.pi.ui.components.piPage
 import app.pi.ui.components.PiIcon
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
@@ -258,7 +258,7 @@ internal fun ResearchPage(session: PiSessionViewModel, contentPadding: PaddingVa
             CompositionLocalProvider(LocalConfiguration provides ofChat) {
                 if (split != null && !open) ResearchStart(session, ask, split)
                 AnimatedVisibility(open, enter = slideInHorizontally(PiMotion.standard()) { if (beside) 0 else it / 5 } + fadeIn(PiMotion.quick()), exit = slideOutHorizontally(PiMotion.standard()) { if (beside) 0 else it / 5 } + fadeOut(PiMotion.quick())) {
-                    Box(Modifier.fillMaxSize().piPage(MaterialTheme.colorScheme.background)) { ResearchChat(session, contentPadding, facts, split, onBack = { open = false }) }
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { ResearchChat(session, contentPadding, facts, split, onBack = { open = false }) }
                 }
             }
         })
@@ -286,6 +286,7 @@ private fun ResearchStart(session: PiSessionViewModel, ask: Int, split: PiPaneSp
         },
         dock = { StartBox(session, ask + again, Modifier.piDockBox().padding(horizontal = PiSpacing.composerPageMargin).padding(bottom = below + PiSpacing.composerBottomGap)) },
     ) { space ->
+        PiScrollingPaper()
         Box(Modifier.fillMaxSize().padding(space).padding(horizontal = PiSpacing.pageHorizontal), contentAlignment = Alignment.Center) {
             Text(tr("想知道什么？", "What do you want to know?"), Modifier.testTag("research-start"), style = PiType.sectionTitle, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
         }
@@ -611,6 +612,7 @@ private fun ResearchList(session: PiSessionViewModel, facts: ResearchFacts, ask:
         val first = groups.firstOrNull()?.rows?.firstOrNull()?.key to groups.sumOf { it.rows.size }
         val before = remember { arrayOf(first) }
         SideEffect { if (before[0] != first) { if (state.firstVisibleItemIndex <= 2) state.requestScrollToItem(0); before[0] = first } }
+        PiScrollingPaper(state)
         LazyColumn(Modifier.fillMaxSize().testTag("research-list"), state, contentPadding = space) {
             for (group in groups) {
                 val folded = group.day == ResearchDay.Older && !older && !found

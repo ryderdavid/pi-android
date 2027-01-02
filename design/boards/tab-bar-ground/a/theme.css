@@ -1,0 +1,8 @@
+/* NEW: PiTabBar on the page's own colour. Without PiDivider. */
+.scr .pk-tabs{background-color:var(--color-page-bg)}
+/* The side of the tabs on an unfolded phone is page as well */
+.scr.unf>.pk-tabs{--ground:transparent}
+/* Research is dot paper, so its dots go on behind the tabs. */
+.scr.paper .pk-tabs{background:var(--dots),var(--color-page-bg)}
+.scr .pk-tabs{border-top-color:transparent}
+.scr.unf>.pk-tabs{--edge:transparent}

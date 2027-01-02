@@ -1,0 +1,14 @@
+{
+  "screens": [
+    {
+      "board": "tab-bar-ground",
+      "revision": 8,
+      "direction": "c",
+      "signedOff": "2027-01-02",
+      "words": "No line, dots scroll. Yes (Should I build this and put it on your phone?)",
+      "screens": { "research": "research/home", "answer": "research/answer", "unfolded": "unfolded/research", "feed": "feed/stream", "agents": "agents/chat" },
+      "test": "node tools/goldens.mjs fresh <screen>"
+    }
+  ],
+  "different": []
+}

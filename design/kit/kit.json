@@ -165,7 +165,6 @@
         "app/src/main/kotlin/app/pi/ui/components/PiTabBar.kt#MARK_WIDTH",
         "app/src/main/kotlin/app/pi/ui/components/PiTabBar.kt#MARK_HEIGHT",
         "app/src/main/kotlin/app/pi/ui/components/PiTabBar.kt#BAR_WIDEST",
-        "app/src/main/kotlin/app/pi/ui/components/PiControls.kt#PiDivider",
         "app/src/main/kotlin/app/pi/ui/components/PiOctopusIcon.kt#PiOctopusIcon",
         "app/src/main/kotlin/app/pi/ui/components/PiIcon.kt#PiIconSize",
         "app/src/main/kotlin/app/pi/ui/components/PiType.kt#PiType.label"

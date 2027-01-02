@@ -1,0 +1,12 @@
+/* FeedCard on PiCardGroupRow (Single): corner 20, rim of 0.5 in the muted border at 56 %, the shadow of a card */
+.cards{display:grid;gap:12px;padding:0 var(--space-page-horizontal)}
+.card{border-radius:20px;overflow:hidden;background:linear-gradient(color-mix(in oklab,var(--scheme-surface-container-low),color-mix(in oklab,#fff,var(--color-page-bg) 30%) 1.8%),var(--scheme-surface-container-low));box-shadow:var(--shadow-card);position:relative}.card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--color-border-muted) 56%,transparent)}
+.pic{height:150px;background:url(../assets/meteors.jpg) 50% 30%/cover}.in{padding:12px 14px 4px}
+.from{display:flex;align-items:center;gap:6px;font:var(--type-caption);letter-spacing:var(--tracking-caption);color:var(--color-muted)}.from svg{width:14px;height:14px;margin:0 1px}.from span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card h2{text-wrap:balance;font:var(--type-top-bar-title);letter-spacing:var(--tracking-top-bar-title);margin-top:4px}.card p{margin-top:3px}.card .why{margin-top:6px;font:var(--type-caption);letter-spacing:var(--tracking-caption);color:var(--color-muted)}
+.acts{min-height:52px;display:flex;align-items:center;gap:4px}.txt{height:36px;padding:0 10px;color:var(--color-accent);font-weight:500;letter-spacing:.1px}.txt:first-child{margin-left:-8px;margin-right:8px}
+/* Compose trims the line height above the first and below the last line */
+.card h2,.card p{text-box:trim-both text}.from{line-height:1.172}.from span{line-height:inherit;text-box:normal;padding:0}
+/* PiPrimaryButton compact on piAccentSurface */
+.go{position:relative;height:34px;padding:0 12px;border-radius:10px;color:var(--color-on-accent);font-weight:600;letter-spacing:.1px;background:linear-gradient(color-mix(in oklab,var(--color-accent),#fff 18%),var(--color-accent) 48%,color-mix(in oklab,var(--color-accent),#000 16%))}.go:active,.txt:active{scale:.96}
+.ib{width:44px;height:44px;display:grid;place-items:center;color:var(--color-muted)}.ib svg{width:20px;height:20px}.ib.s{margin-left:auto}.ib.x{width:48px;height:48px;position:relative;left:10px}.ib.x.only{margin-left:auto}.ib[aria-pressed=true]{color:var(--color-accent)}.ib[aria-pressed=true] svg{fill:currentColor}

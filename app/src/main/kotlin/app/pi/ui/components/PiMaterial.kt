@@ -307,7 +307,7 @@ fun PiDockScrim(dock: Dp, under: Dp, color: Color, modifier: Modifier = Modifier
     val fade = (if (raised) above + reach else dock - under).coerceAtLeast(0.dp)
     androidx.compose.foundation.layout.Column(modifier.fillMaxWidth()) {
         PiEdgeScrim(isTop = false, color = color, modifier = Modifier.fillMaxWidth().height(fade))
-        Box(Modifier.fillMaxWidth().height((dock + reach - fade).coerceAtLeast(0.dp)).piPage(color))
+        Box(Modifier.fillMaxWidth().height((dock + reach - fade).coerceAtLeast(0.dp)).background(color))
     }
 }
 
@@ -328,7 +328,7 @@ fun PiChatEdge(header: Dp, color: Color, modifier: Modifier = Modifier, clock: D
     val reach = header * CHAT_EDGE_REACH
     val from = ((clock - reach * AT_CLOCK) / (1f - AT_CLOCK)).coerceAtLeast(0.dp)
     androidx.compose.foundation.layout.Column(modifier.fillMaxWidth()) {
-        if (from > 0.dp) Box(Modifier.fillMaxWidth().height(from).piPage(color))
+        if (from > 0.dp) Box(Modifier.fillMaxWidth().height(from).background(color))
         PiEdgeScrim(isTop = true, color = color, modifier = Modifier.fillMaxWidth().height(reach - from), soft = true)
     }
 }
@@ -695,10 +695,10 @@ fun PiEdgeScrim(
 ) {
     // The same steps up and down, so that both ends of a conversation look alike.
     val steps = if (!isTop) SOFT_EDGE_UP else if (soft) SOFT_EDGE else HARD_EDGE
-    Box(modifier = modifier.piPage(color, steps))
+    Box(modifier = modifier.piFade(color, steps))
 }
 
-/** What [PiEdgeScrim] draws on a page of one colour. */
+/** What [PiEdgeScrim] draws. */
 @Composable
 internal fun Modifier.piFade(color: Color, steps: List<Pair<Float, Float>>): Modifier {
     val brush = remember(color, steps) { Brush.verticalGradient(*steps.map { (at, alpha) -> at to color.copy(alpha = color.alpha * alpha) }.toTypedArray()) }

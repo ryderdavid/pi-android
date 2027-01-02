@@ -49,11 +49,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import app.pi.ui.theme.PiPaneDivider
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.Color
-import app.pi.ui.theme.PiPaneLine
 import app.pi.i18n.tr
 import app.pi.ui.theme.PiTheme
 
@@ -77,34 +74,20 @@ private val BAR_WIDEST = 445.dp
 internal val PiTabRailWidth = 80.dp
 private val RAIL_TAB = 58.dp
 
-/** The tabs at the bottom of one part of the app (openspec assistant-team D6). It reaches to the edge of the screen. */
+/** The tabs at the bottom of one part of the app (openspec assistant-team D6). They stand on the page, down to the edge of the screen, without a line (openspec tabs-on-the-page). */
 @Composable
 internal fun PiTabBar(tabs: List<PiTab>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).testTag("pi-tab-bar"), horizontalAlignment = Alignment.CenterHorizontally) {
-        PiDivider()
-        Row(Modifier.windowInsetsPadding(WindowInsets.navigationBars).widthIn(max = BAR_WIDEST).fillMaxWidth().height(piTabBarHeight() - 1.dp).selectableGroup()) {
+    Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).testTag("pi-tab-bar"), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.padding(top = PiSpacing.hairline).windowInsetsPadding(WindowInsets.navigationBars).widthIn(max = BAR_WIDEST).fillMaxWidth().height(piTabBarHeight() - PiSpacing.hairline).selectableGroup()) {
             tabs.forEachIndexed { index, tab -> TabOf(tab, index == selected, { onSelect(index) }, Modifier.weight(1f).fillMaxHeight(), PiSpacing.gutter) }
         }
     }
 }
 
-/** How far below the phone's clock the side of the tabs has come out of the page. */
-private val RAIL_FADE = 40.dp
-
-/** The same tabs at the left of an unfolded phone. Their ground and its edge end below the status bar, so that nothing cuts through its text. */
+/** The same tabs at the left of an unfolded phone, on the page as well. */
 @Composable
 internal fun PiTabRail(tabs: List<PiTab>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val clock = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val ground = MaterialTheme.colorScheme.surfaceContainer
     Box(modifier.width(PiTabRailWidth).fillMaxHeight().background(MaterialTheme.colorScheme.background).testTag("pi-tab-rail")) {
-        Column(Modifier.fillMaxSize().padding(top = clock)) {
-            PiEdgeScrim(isTop = false, color = ground, modifier = Modifier.fillMaxWidth().height(RAIL_FADE))
-            Box(Modifier.fillMaxWidth().weight(1f).background(ground))
-        }
-        Column(Modifier.align(Alignment.TopEnd).fillMaxHeight().padding(top = clock)) {
-            PiEdgeScrim(isTop = false, color = PiPaneLine, modifier = Modifier.width(PiSpacing.hairlineThin).height(RAIL_FADE))
-            Box(Modifier.weight(1f)) { PiPaneDivider() }
-        }
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.navigationBars).only(WindowInsetsSides.Vertical))
                 // With large text on a low window there may be more than fits.

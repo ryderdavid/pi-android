@@ -1,0 +1,15 @@
+<!-- PiType. The app trims the space above the first and below the last line (piPrecise). -->
+<style>
+.pk-type { display: block; text-box: trim-both text; }
+.pk-type[data-role="display"] { font: var(--type-display); letter-spacing: var(--tracking-display); }
+.pk-type[data-role="screen-title"] { font: var(--type-screen-title); letter-spacing: var(--tracking-screen-title); }
+.pk-type[data-role="section-title"] { font: var(--type-section-title); letter-spacing: var(--tracking-section-title); }
+.pk-type[data-role="top-bar-title"] { font: var(--type-top-bar-title); letter-spacing: var(--tracking-top-bar-title); }
+.pk-type[data-role="row-title"] { font: var(--type-row-title); letter-spacing: var(--tracking-row-title); }
+.pk-type[data-role="prose"] { font: var(--type-prose); letter-spacing: var(--tracking-prose); }
+.pk-type[data-role="body"] { font: var(--type-body); letter-spacing: var(--tracking-body); }
+.pk-type[data-role="caption"] { font: var(--type-caption); letter-spacing: var(--tracking-caption); }
+.pk-type[data-role="chip-label"] { font: var(--type-chip-label); letter-spacing: var(--tracking-chip-label); }
+.pk-type[data-role="label"] { font: var(--type-label); letter-spacing: var(--tracking-label); }
+</style>
+<span class="pk-type" data-role="{{role|body}}">{{slot}}</span>

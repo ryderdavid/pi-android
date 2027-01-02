@@ -1,0 +1,9 @@
+<!-- PiIconSquareButton without a ground -->
+<style>
+.pk-icon-button { flex: none; width: var(--size); height: var(--size); border-radius: 10px; display: grid; place-items: center; color: var(--color-muted); transition: scale .17s; }
+.pk-icon-button:active { scale: .92; }
+.pk-icon-button[aria-pressed="true"] { color: var(--color-accent); }
+.pk-icon-button svg { width: 18px; height: 18px; }
+.pk-icon-button[aria-pressed="true"] svg { fill: currentColor; }
+</style>
+<button class="pk-icon-button" data-id="{{id|icon-button}}" aria-label="{{label|Button}}" aria-pressed="{{pressed|false}}" data-as-is="{{as-is|what it does today}}" style="--size: {{size|44}}px">{{slot}}</button>
