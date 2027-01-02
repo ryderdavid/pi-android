@@ -1,3 +1,3 @@
 - [x] 1 Word in lists and headers, with tests
 - [x] 2 Compared with the board
-- [ ] 3 Live, and his sign-off
+- [x] 3 Live, and his sign-off
