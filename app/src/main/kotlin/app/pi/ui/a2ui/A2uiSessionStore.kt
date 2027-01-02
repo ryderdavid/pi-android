@@ -277,6 +277,12 @@ class A2uiSessionStore internal constructor(
     /** What he thinks of the graphics in this chat (openspec graphics-library). */
     internal val verdicts: GraphicVerdicts by lazy { GraphicVerdicts { name, args -> call("graphic", java.util.UUID.randomUUID().toString(), name, args) } }
 
+    /** The versions of the pages in this chat, by the key of the first (openspec redraw-with-note). */
+    private val histories = HashMap<String, GraphicHistory>()
+    internal fun history(key: String, html: String): GraphicHistory = histories.getOrPut(key) { GraphicHistory(key, html, scope) { name, args -> graphicCall(name, args) } }
+    /** For a screen that is tried without a Mac. */
+    @androidx.annotation.VisibleForTesting internal var graphicCall: suspend (String, JsonObject) -> CallOutcome = { name, args -> call("graphic", java.util.UUID.randomUUID().toString(), name, args) }
+
     /** Versions of the assistant's own cards, and what the owner likes (openspec assistant-made-elements D10). */
     internal val elements: ElementBook by lazy { ElementBook { name, args -> call("element", java.util.UUID.randomUUID().toString(), name, args) } }
 

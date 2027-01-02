@@ -40,6 +40,8 @@ import { registerChart } from './chart-tool.ts'
 import { registerDesigner } from './page-designer.ts'
 import { shut } from './page-look.ts'
 import { Pages, registerPages } from './page-place.ts'
+import { Versions, registerVersions } from './graphic-versions.ts'
+import { redraw } from './graphic-redraw.ts'
 import { registerDrawing } from './element-draw.ts'
 import { registerWeather } from './weather-tool.ts'
 import { registerOpenNote, registerSelfUpdate } from './self-tools.ts'
@@ -147,7 +149,10 @@ export default function idea(pi) {
     registerPlates(pi, join(process.env.PI_CODING_AGENT_DIR, 'research-pictures'), painting)
     // openspec graphics-library: what he liked and did not like.
     const library = new Library(libraryDir()), pages = new Pages(), pictures = new Pictures(join(process.env.PI_CODING_AGENT_DIR, 'research-pictures'))
-    registerLibrary(pi, library); registerPages(pi, pages)
+    const versions = new Versions(join(libraryDir(), 'versions'))
+    registerLibrary(pi, library, key => versions.found(key)); registerPages(pi, pages)
+    // openspec redraw-with-note: a graphic drawn again with what he said of it.
+    registerVersions(pi, versions, (job, ctx, signal) => redraw(job, ctx, library, file => pictures.load(file), signal))
     registerChart(pi, pages, library); registerDesigner(pi, pages, library, file => pictures.load(file))
     pi.on('session_shutdown', () => shut())
     pi.on('before_agent_start', async (event, ctx) => {

@@ -40,7 +40,8 @@ internal class A2uiSpaceApps(
     private val now: () -> Long = { SystemClock.elapsedRealtime() },
     private val call: suspend (name: String, args: JsonObject) -> A2uiSessionStore.CallOutcome,
 ) {
-    class Open(val space: String, val title: String)
+    /** [history]: a page with versions; what he asks for there makes the next one (openspec redraw-with-note D7). */
+    class Open(val space: String, val title: String, val history: GraphicHistory? = null)
 
     /** The space on the full screen. */
     var open by mutableStateOf<Open?>(null)
@@ -239,7 +240,7 @@ internal class A2uiSpaceApp(
 
     /** What stands over the page while Android draws it again in its new place, which takes a few frames. */
     var still by mutableStateOf<ImageBitmap?>(null); private set
-    private fun picture(): ImageBitmap? = web?.takeIf { it.width > 0 && it.height > 0 && it.width.toLong() * it.height < STILL_PX }?.let { view ->
+    internal fun picture(): ImageBitmap? = web?.takeIf { it.width > 0 && it.height > 0 && it.width.toLong() * it.height < STILL_PX }?.let { view ->
         runCatching { Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }.asImageBitmap() }.getOrNull()
     }
     private fun clearStill(view: WebView) {
@@ -269,6 +270,11 @@ internal class A2uiSpaceApp(
     val fixed: Boolean get() = html?.let { VIEWPORT.containsMatchIn(it) || FIXED.containsMatchIn(it) } == true
     /** Told how far the page moved, in px. */
     var onMoved: (Int) -> Unit = {}
+    /** Its number stands at the top right, so the title leaves room for it. */
+    var numbered = false
+        set(value) { if (field != value) { field = value; web?.evaluateJavascript("document.documentElement.classList.toggle('numbered',$value)", null) } }
+    /** It has just been drawn again and is uncovered once, when it is loaded next. */
+    var uncover = false
     private var room = 0 to 0
     private var place = 0
 
@@ -318,7 +324,7 @@ internal class A2uiSpaceApp(
             if (VIEWPORT.containsMatchIn(page)) height = Int.MAX_VALUE else if (height == Int.MAX_VALUE) height = null
             view.visibility = View.INVISIBLE
             view.setBackgroundColor(android.graphics.Color.parseColor(colors.background))
-            view.loadDataWithBaseURL(A2uiSpace.ORIGIN, if (this.page != null) A2uiPage.document(page, colors, A2uiPage.kit(frame.context)) else A2uiSpace.document(space, page, data, colors, shown), "text/html", "utf-8", null)
+            view.loadDataWithBaseURL(A2uiSpace.ORIGIN, if (this.page != null) A2uiPage.document(page, colors, A2uiPage.kit(frame.context), listOfNotNull("numbered".takeIf { numbered }, "uncover".takeIf { uncover }).also { uncover = false }) else A2uiSpace.document(space, page, data, colors, shown), "text/html", "utf-8", null)
         }
     }
 

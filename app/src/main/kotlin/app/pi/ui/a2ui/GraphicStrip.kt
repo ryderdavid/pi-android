@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -34,8 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -49,15 +52,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pi.i18n.tr
 import app.pi.ui.PiTopBarIcon
+import app.pi.ui.components.PiChip
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
+import app.pi.ui.components.PiMenu
+import app.pi.ui.components.PiMenuItem
+import app.pi.ui.components.PiMenuPlacement
+import app.pi.ui.components.PiSpinner
 import app.pi.ui.components.PiTextField
 import app.pi.ui.components.PiType
+import app.pi.ui.components.PiVersionBadge
 import app.pi.ui.genui.GenHeaderButton
 import app.pi.ui.screens.CardLine
 import app.pi.ui.screens.LocalCardLine
@@ -76,7 +86,7 @@ internal enum class StripNote { Noted, NotSaved }
 
 /** How he judges one graphic: the tap, the optional line, and what is said for a moment. Shared by the strip and the title line. */
 @Stable
-internal class GraphicJudge(val verdicts: GraphicVerdicts, val key: String, private val scope: CoroutineScope, private val focus: FocusManager, private val openState: MutableState<Boolean>, private val wordsState: MutableState<String>) {
+internal class GraphicJudge(val verdicts: GraphicVerdicts, val key: String, private val scope: CoroutineScope, private val focus: FocusManager, private val openState: MutableState<Boolean>, private val wordsState: MutableState<String>, private val history: GraphicHistory? = null) {
     val mark = verdicts.of(key)
     var open by openState
     var words by wordsState
@@ -91,11 +101,11 @@ internal class GraphicJudge(val verdicts: GraphicVerdicts, val key: String, priv
 
     fun close() { open = false; focus.clearFocus() }
     private fun rate(liked: Boolean?, said: String? = null) {
-        scope.launch { if (!verdicts.rate(key, liked, said)) { close(); note = StripNote.NotSaved } else if (said != null) note = StripNote.Noted }
+        scope.launch { if (!verdicts.rate(key, liked, said)) { close(); note = StripNote.NotSaved } else if (said != null) { if (liked == false && history?.known == true) history.offer(said) else note = StripNote.Noted } }
     }
     fun tap(up: Boolean) {
         val next = if (mark.liked == up) null else up
-        taps++; wrote = false; words = ""; note = null
+        taps++; wrote = false; words = ""; note = null; history?.settle()
         if (next == null) close() else open = true
         rate(next)
     }
@@ -108,12 +118,12 @@ internal class GraphicJudge(val verdicts: GraphicVerdicts, val key: String, priv
 }
 
 @Composable
-internal fun rememberGraphicJudge(verdicts: GraphicVerdicts, key: String): GraphicJudge {
+internal fun rememberGraphicJudge(verdicts: GraphicVerdicts, key: String, history: GraphicHistory? = null): GraphicJudge {
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val open = rememberSaveable(key) { mutableStateOf(false) }
     val words = rememberSaveable(key) { mutableStateOf("") }
-    val judge = remember(verdicts, key) { GraphicJudge(verdicts, key, scope, focus, open, words) }
+    val judge = remember(verdicts, key, history) { GraphicJudge(verdicts, key, scope, focus, open, words, history) }
     LaunchedEffect(judge, judge.open, judge.writing, judge.words.isBlank(), judge.taps) { if (judge.open && !judge.writing && judge.words.isBlank()) { delay(if (judge.wrote) LEFT_MS else IGNORED_MS); judge.open = false } }
     LaunchedEffect(judge, judge.note) { if (judge.note != null) { delay(if (judge.note == StripNote.NotSaved) NOT_SAVED_MS else NOTED_MS); judge.note = null } }
     return judge
@@ -121,8 +131,8 @@ internal fun rememberGraphicJudge(verdicts: GraphicVerdicts, key: String): Graph
 
 /** His two thumbs. None before the Mac has said that it keeps them. [small]: in a title line. */
 @Composable
-internal fun GraphicThumbs(judge: GraphicJudge, small: Boolean = false) {
-    if (judge.mark.known) for (up in listOf(true, false)) {
+internal fun GraphicThumbs(judge: GraphicJudge, small: Boolean = false, /** Beside Redraw there is only the one he gave. */ downOnly: Boolean = false) {
+    if (judge.mark.known) for (up in if (downOnly) listOf(false) else listOf(true, false)) {
         val on = judge.mark.liked == up
         val name = if (up) tr("我喜欢这张图", "I like this graphic") else tr("我不喜欢这张图", "I don’t like this graphic")
         val icon = if (up) (if (on) PiIcons.ThumbsUpOn else PiIcons.ThumbsUp) else if (on) PiIcons.ThumbsDownOn else PiIcons.ThumbsDown
@@ -176,19 +186,48 @@ internal fun graphicShade() = lerp(PiTheme.palette.cardBg, PiTheme.palette.text,
  * closes by itself.
  */
 @Composable
-internal fun GraphicStrip(says: String, verdicts: GraphicVerdicts? = null, key: String? = null, button: @Composable () -> Unit = {}) {
+internal fun GraphicStrip(says: String, verdicts: GraphicVerdicts? = null, key: String? = null, history: GraphicHistory? = null, button: @Composable () -> Unit = {}) {
     val palette = PiTheme.palette
-    val judge = if (verdicts != null && key != null) rememberGraphicJudge(verdicts, key) else null
+    val judge = if (verdicts != null && key != null) rememberGraphicJudge(verdicts, key, history) else null
     val bring = remember { BringIntoViewRequester() }
     var size by remember { mutableStateOf(IntSize.Zero) }
+    val redraw = history?.redraw ?: Redraw.None
+    LaunchedEffect(history, redraw) { if (redraw == Redraw.Done) { delay(DONE_MS); history?.settle() } }
+    val offers = redraw == Redraw.Offered || redraw == Redraw.Stopped || redraw == Redraw.Failed
+    val now = when (redraw) {
+        Redraw.Busy, Redraw.Arriving -> tr("正在按你的意见重画", "Redrawing with your note")
+        Redraw.Failed -> tr("没能重画", "Couldn’t redraw it")
+        Redraw.Stopped -> tr("已停止", "Stopped")
+        Redraw.Offered -> tr("谢谢，已记下", "Thanks, noted")
+        else -> judge?.says ?: if (redraw == Redraw.Done) tr("已按你的意见重画", "Redrawn with your note") else says
+    }
     Column(Modifier.fillMaxWidth().background(graphicShade()).onSizeChanged { size = it }.bringIntoViewRequester(bring).testTag("graphic-strip")) {
         Row(Modifier.fillMaxWidth().heightIn(min = PiSpacing.tapTarget).padding(start = PiSpacing.cardPadding), verticalAlignment = Alignment.CenterVertically) {
-            Text(judge?.says ?: says, Modifier.weight(1f).padding(vertical = PiSpacing.small).testTag("page-foot").semantics { liveRegion = LiveRegionMode.Polite }, style = PiType.caption,
-                color = if (judge?.note == StripNote.NotSaved) palette.warning else palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (judge != null) GraphicThumbs(judge)
-            button()
+            if (redraw == Redraw.Busy || redraw == Redraw.Arriving) PiSpinner(Modifier.padding(end = PiSpacing.inner), size = PiSpacing.controlGlyph)
+            Text(now, Modifier.weight(1f).padding(vertical = PiSpacing.small).testTag("page-foot").semantics { liveRegion = LiveRegionMode.Polite }, style = PiType.caption,
+                color = if (redraw == Redraw.Failed || judge?.note == StripNote.NotSaved) palette.warning else palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (redraw == Redraw.Busy) Box(Modifier.testTag("redraw-stop")) { PiTopBarIcon({ history?.stop() }, tr("停止重画", "Stop redrawing"), PiIcons.Close, tint = palette.muted, size = PiIconSize.Row) }
+            else if (redraw != Redraw.Arriving) {
+                if (offers) PiChip(if (redraw == Redraw.Failed) tr("重试", "Try again") else tr("重画", "Redraw"), { history?.again() }, Modifier.testTag("redraw"), selected = true, leadingIcon = PiIcons.Again, plain = true)
+                if (judge != null) GraphicThumbs(judge, downOnly = offers)
+                button()
+            }
         }
         if (judge != null) GraphicWhy(judge, bring, { size })
+    }
+}
+
+/** Which version he sees, and a tap lists them all (board redraw-with-feedback). [still]: a picture of the one that goes. */
+@Composable
+internal fun GraphicVersionBadge(history: GraphicHistory, modifier: Modifier, still: () -> ImageBitmap?, ground: @Composable Modifier.() -> Modifier = { clip(CircleShape).background(graphicShade()) }, height: Dp = 32.dp, onCard: Boolean = true) {
+    var open by remember { mutableStateOf(false) }
+    val number = history.at + 1
+    Box(modifier) {
+        PiVersionBadge(number, history.behind, if (history.behind) tr("第 $number 版，有更新", "Version $number, newer available") else tr("第 $number 版", "Version $number"), { open = true }, Modifier.ground().testTag("version-badge"), height = height, onCard = onCard)
+        PiMenu(open, { open = false }, history.versions.withIndex().reversed().map { (i, v) ->
+            PiMenuItem(tr("第 ${i + 1} 版", "Version ${i + 1}"), selected = i == history.at, about = if (i == 0) tr("最初的版本", "The first one") else tr("“${v.words}”", "“${v.words}”"),
+                aside = tr("最新", "Latest").takeIf { i == history.versions.lastIndex }, tag = "version-${i + 1}") { history.see(i, still()) }
+        }, PiMenuPlacement.Below, Modifier.testTag("versions"), alignEnd = true)
     }
 }
 
@@ -225,4 +264,5 @@ private const val OPENING_MS = 260L
 private const val IGNORED_MS = 6000L
 private const val LEFT_MS = 2000L
 private const val NOTED_MS = 2200L
+private const val DONE_MS = 2600L
 private const val NOT_SAVED_MS = 4000L

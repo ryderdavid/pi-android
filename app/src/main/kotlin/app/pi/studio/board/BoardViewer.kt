@@ -100,6 +100,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import app.pi.i18n.tr
 import app.pi.ui.components.ConfigurePiDialogWindow
+import app.pi.ui.components.PiVersionBadge
 import app.pi.ui.components.PiDepth
 import app.pi.ui.components.PiGlassBody
 import app.pi.ui.components.PiGlassGround
@@ -622,17 +623,9 @@ private fun Modifier.safeDrawingPaddingTop(): Modifier = with(LocalDensity.curre
 
 @Composable
 private fun RevisionButton(state: BoardViewerState, board: DesignBoard, glass: PiGlassGround) {
-    val palette = PiTheme.palette
     val behind = board.revision < state.latest
     val label = if (behind) tr("第 ${board.revision} 版，有更新", "Revision ${board.revision}, newer available") else tr("第 ${board.revision} 版", "Revision ${board.revision}")
-    Row(
-        Modifier.capsule(glass).clip(CircleShape).clickable(role = Role.Button) { state.revisionsOpen = true }
-            .heightIn(min = TopCapsule).padding(horizontal = 14.dp).semantics(mergeDescendants = true) { contentDescription = label },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        PiIcon(PiIcons.History, size = PiIconSize.Inline, tint = if (behind) palette.accent else palette.text)
-        Text("${board.revision}", style = PiType.chipLabel, color = if (behind) palette.accent else palette.text)
-    }
+    PiVersionBadge(board.revision, behind, label, { state.revisionsOpen = true }, Modifier.capsule(glass), height = TopCapsule, side = 14.dp)
 }
 
 @Composable

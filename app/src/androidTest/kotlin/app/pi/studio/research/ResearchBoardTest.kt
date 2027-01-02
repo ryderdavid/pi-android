@@ -93,7 +93,7 @@ class ResearchBoardTest {
         rule.runOnUiThread { applyPiSystemBars(rule.activity.window, dark = dark) }
         rule.setContent { OwnersTheme(dark) { AppTabFrame(AppTab.Research, {}) { ResearchPage(vm, WindowInsets.statusBars.asPaddingValues(), false) } } }; rule.waitForIdle()
     }
-    private val names = mapOf("slim-row" to (1..11).map { "row-$it" }) + listOf("space-page" to "page", "page-expand" to "full", "research-field" to "text", "research-box" to "message-box", "research-attach" to "attach", "research-level" to "level", "research-send" to "send", "chat-title" to "title", "chat-more" to "menu",
+    private val names = mapOf("slim-row" to (1..11).map { "row-$it" }) + listOf("space-page" to "page", "thumb-up" to "thumb-up", "graphic-strip" to "strip", "page-foot" to "says", "redraw-stop" to "stop", "version-badge" to "version", "page-expand" to "full", "research-field" to "text", "research-box" to "message-box", "research-attach" to "attach", "research-level" to "level", "research-send" to "send", "chat-title" to "title", "chat-more" to "menu",
         "pi-tab-bar" to "tabs", "pi-tab-rail" to "tabs", "pane-handle" to "handle", "research-list-button" to "toggle-list", "research-deeper" to "deeper", "research-second" to "second", "research-copy" to "copy", "research-limit" to "at-limit", "research-limit-ask-chatgpt" to "ask-chatgpt",
         "research-limit-ask-gemini" to "ask-gemini", "research-limit-again" to "try-again", "research-older" to "older", "research-reading" to "looked", "research-reads" to "read", "research-after" to "after", "research-other-models" to "other-models", "research-search-open" to "search", "research-levels" to "think-menu").associate { (a, b) -> a to listOf(b) } +
         listOf("agents", "artifacts", "research", "feed", "coding").associate { "tab:$it" to listOf("tab-$it") }
@@ -203,4 +203,57 @@ class ResearchBoardTest {
     @Test fun liveHalf() = live("half", true, ToolCall("j2", now, "j2", "page", null, ToolStatus.Pending, liveDetails = JsonObject(mapOf("page" to JsonPrimitive("jet"), "step" to JsonPrimitive("drawing"), "html" to JsonPrimitive(asset("jet-half.html").decodeToString())))))
     @Test fun liveDone() = live("done", false, AssistantText("j3", now, "```page\n" + asset("jet.html").decodeToString().trim() + "\n```\n<!--more-->\nThe numbers are those of the LEAP-1A."))
     @Test fun pageFull() { pages(false, sealReady, sealPage()); rule.onNodeWithTag("page-expand", useUnmergedTree = true).performClick(); Thread.sleep(2500); keep("page-full") }
+
+    /** The board redraw-with-feedback: a chart drawn again with his note, with a Mac that has the second one ready when [done] says so. */
+    private val note = "Too many rows. I only need to know when it’s clear and how windy it gets."
+    @Volatile private var done = false; @Volatile private var fails = false; @Volatile private var busy = false
+    private val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
+    private fun redrawn(dark: Boolean = true, before: Boolean = false) {
+        done = before; fails = false; busy = false; asked.clear()
+        val first = asset("chart.html").decodeToString().trim(); val second = asset("chart-2.html").decodeToString().trim()
+        val key = app.pi.ui.a2ui.GraphicVerdicts.key(first); val next = app.pi.ui.a2ui.GraphicVerdicts.key(second)
+        fun value(json: String) = app.pi.ui.a2ui.A2uiSessionStore.CallOutcome.Value(Json.parseToJsonElement(json))
+        rule.runOnUiThread {
+            vm.a2ui.verdicts.answerForTest { _, args -> value("""{"verdict":${args["verdict"] ?: "\"none\""},"words":${args["words"] ?: "\"\""}}""") }
+            for (k in listOf(key, next)) vm.a2ui.verdicts.of(k).known = true
+            vm.a2ui.graphicCall = { name, args ->
+                asked += name + (args["words"]?.let { " $it" } ?: ""); if (name == "graphicRedraw") busy = "stop" !in args
+                val state = if (!busy) "idle" else if (fails) "failed" else if (done) "idle" else "busy"
+                if (name == "graphicPage") value(JsonObject(mapOf("html" to JsonPrimitive(second))).toString()) else value("""{"state":"$state","versions":${if (done) """[{"key":"$next","words":"$note"}]""" else "[]"}}""")
+            }
+        }
+        put(3, false, listOf(UserMessage("s0", now, "What\u2019s the astronomy weather like tomorrow in Rodeo NM?")) + (1..4).map { page(it, "sky$it.example") } + AssistantText("s1", now, "Friday night in Rodeo looks clear and dark from about 7 pm to midnight, but windy, with gusts near 30 mph. Clouds move in after that.") +
+            AssistantText("s3", now, "```page\n$first\n```\n<!--more-->\nThe jet stream stays near 100 mph all night, so expect soft planets even while the sky is clear."))
+        rule.runOnUiThread { vm._state.value = vm._state.value.let { it.copy(meta = it.meta.copy(sessionName = "Rodeo astronomy weather")) } }
+        // Without a Mac nothing asks by itself.
+        rule.runOnUiThread { kotlinx.coroutines.runBlocking { vm.a2ui.history(key, first).load() } }
+        show(dark); Thread.sleep(2500); end()
+    }
+    private fun end() { rule.onAllNodes(hasScrollToIndexAction()).onLast().let { l -> repeat(3) { l.performTouchInput { swipe(Offset(width * .5f, height * .6f), Offset(width * .5f, height * .25f), 250) }; rule.waitForIdle() } } }
+    private fun until(ms: Long = 15_000, ok: () -> Boolean) = rule.waitUntil(ms) { ok() }
+    private fun there(tag: String) = rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    private fun noted() {
+        rule.onNodeWithTag("thumb-down", useUnmergedTree = true).performClick(); until { there("why-text") }
+        rule.onNode(androidx.compose.ui.test.hasSetTextAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("why-text")), useUnmergedTree = true).performTextInput(note); rule.waitForIdle(); rule.onNodeWithTag("why-go", useUnmergedTree = true).performClick()
+        until { there("redraw") }; Thread.sleep(600); rule.waitForIdle()
+    }
+    @Test fun redraw() {
+        redrawn(); noted(); keep("redraw-offer"); check(asked.none { it.startsWith("graphicRedraw") }) { "nothing is redrawn without his tap" }
+        tap("redraw"); until { there("redraw-stop") }; Thread.sleep(500); keep("redraw-drawing"); check(asked.any { it.startsWith("graphicRedraw") && "Too many rows" in it })
+        fails = true; until { there("redraw") }; keep("redraw-failed")
+        fails = false; tap("redraw"); until { there("redraw-stop") }; done = true; until { there("version-badge") && there("thumb-up") }; Thread.sleep(3200); keep("redraw-second")
+        tap("version-badge"); until { there("versions") }; keep("redraw-versions")
+        tap("version-1"); until { !there("versions") }; Thread.sleep(1500); keep("redraw-older")
+        rule.onNodeWithTag("page-expand", useUnmergedTree = true).performClick(); Thread.sleep(2000); keep("redraw-full")
+    }
+    @Test fun redrawNarrow() { redrawn(dark = false, before = true); until { there("version-badge") }; Thread.sleep(1000); keep("redraw-narrow") }
+    /** What he asks for on the full screen is the next version, and nothing goes to the chat. */
+    @Test fun redrawFull() {
+        redrawn(); rule.onNodeWithTag("page-expand", useUnmergedTree = true).performClick(); until { there("space-screen") }; Thread.sleep(1500)
+        if (there("space-ask")) { rule.onNodeWithTag("space-ask", useUnmergedTree = true).performClick(); rule.waitForIdle() }
+        rule.onNodeWithTag("space-box").performClick(); rule.onNodeWithTag("space-box").performTextInput(note); rule.waitForIdle()
+        rule.onNodeWithTag("space-send", useUnmergedTree = true).performClick(); until { asked.any { it.startsWith("graphicRedraw") && "Too many rows" in it } }; until { there("space-note") }; keep("redraw-full-drawing")
+        done = true; until { there("version-badge") }; Thread.sleep(2000); keep("redraw-full-second")
+        rule.onNodeWithTag("space-back").performClick(); until { !there("space-screen") }; Thread.sleep(1500); keep("redraw-full-back")
+    }
 }

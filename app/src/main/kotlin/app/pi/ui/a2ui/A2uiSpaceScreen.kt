@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -134,7 +135,9 @@ internal fun spaceMessage(text: String, title: String, space: String) = text.tri
 @Composable
 internal fun A2uiSpaceScreen(store: A2uiSessionStore, talkTo: @Composable () -> A2uiSpaceTalk?) {
     val open = store.spaceApps.open ?: return
-    val app = store.spaceApps.of(open.space)
+    val history = open.history
+    // A new version takes the place of the one on the screen.
+    val app = history?.shown?.html?.let { store.spaceApps.page(it) } ?: store.spaceApps.of(open.space)
     val talk = talkTo()
     val connected by store.connected.collectAsStateWithLifecycle()
     val close = { store.spaceApps.open = null }
@@ -199,6 +202,8 @@ private fun SpaceScreen(app: A2uiSpaceApp, apps: A2uiSpaceApps, open: A2uiSpaceA
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).union(sides)).padding(top = PiSpacing.tiny, start = 10.dp, end = 14.dp)) {
             PiGlassButton(glass, PiIcons.ArrowBack, tr("返回对话", "Back to the chat"), close, Modifier.testTag("space-back"))
             SavedLabel(app, glass, Modifier.align(Alignment.TopEnd).heightIn(min = 48.dp))
+            val history = open.history
+            if (history != null && history.versions.size > 1) GraphicVersionBadge(history, Modifier.align(Alignment.TopEnd).padding(top = PiSpacing.tiny), { app.picture() }, { piGlass(glass, CircleShape, PiGlassBody.Text) }, height = PiSpacing.chatTopBarAction, onCard = false)
         }
         if (talk != null) Column(
             Modifier.align(Alignment.BottomCenter).widthIn(max = 640.dp).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).union(sides))
@@ -214,6 +219,14 @@ private fun SpaceScreen(app: A2uiSpaceApp, apps: A2uiSpaceApps, open: A2uiSpaceA
             }
             val note = asked?.let { SpaceNote.of(it, began, busy, talk.last) }
             if (note != null) NoteOverPage(note, talk.name, glass, onChat = close) { asked = null }
+            // openspec redraw-with-note D7: for a page it is the next version, and not a message in the chat.
+            val history = open.history?.takeIf { it.known }
+            var hidden by remember(history?.redraw) { mutableStateOf(false) }
+            if (history != null && !hidden) when (history.redraw) {
+                Redraw.Busy -> NoteOverPage(SpaceNote.Working, talk.name, glass, onChat = close) { hidden = true }
+                Redraw.Failed -> NoteOverPage(SpaceNote.Said(tr("没能重画", "Couldn’t redraw it")), talk.name, glass, onChat = close) { history.settle() }
+                else -> {}
+            }
             val hint = tr("让${talk.name}改这个", "Ask ${talk.name} to change this")
             // Opened from the button: he wants to write.
             var wanted by remember { mutableIntStateOf(0) }
@@ -223,7 +236,8 @@ private fun SpaceScreen(app: A2uiSpaceApp, apps: A2uiSpaceApps, open: A2uiSpaceA
                 onHeight = { if (apps.draft.isEmpty() && boxHeight != it) boxHeight = it },
             ) {
                 PiComposerField(apps.draft, { apps.draft = it }, hint, Modifier.focusRequester(field).testTag("space-box").semantics { contentDescription = hint }, maxLines = 5, enabled = !compact, onFocus = { writing = it }) {
-                    if (writing || apps.draft.isNotBlank()) PiComposerSendButton(ready = apps.draft.isNotBlank() && talk.ready, label = tr("发送", "Send"), onSend = {
+                    if (writing || apps.draft.isNotBlank()) PiComposerSendButton(ready = apps.draft.isNotBlank() && (if (history != null) history.redraw != Redraw.Busy else talk.ready), label = tr("发送", "Send"), onSend = {
+                        if (history != null) { history.again(apps.draft); apps.draft = ""; focus.clearFocus(); return@PiComposerSendButton }
                         asked = talk.last?.key.orEmpty()
                         began = false
                         talk.say(spaceMessage(apps.draft, open.title, open.space))
