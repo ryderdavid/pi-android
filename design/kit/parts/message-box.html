@@ -10,8 +10,10 @@
   --fill: linear-gradient(color-mix(in oklab, var(--base), var(--catch) 5.2%), var(--base) 44%, oklch(from var(--base) calc(l - .022) calc(c * .96) h));
   --shine: color-mix(in srgb, var(--catch) 24%, transparent); --crown: rgba(255, 255, 255, .045); --crown-focus: color-mix(in srgb, var(--color-accent) 7%, transparent); }
 .pk-box::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 .85px color-mix(in oklab, var(--color-border-muted), var(--color-border) 35%); }
-.pk-box:focus-within { --crown: var(--crown-focus); }
-.pk-box:focus-within::after { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 70%, transparent); }
+.pk-box:is(:focus-within, [data-focused="true"]) { --crown: var(--crown-focus); }
+[data-theme="dark"] .pk-box:is(:focus-within, [data-focused="true"]) { --shine: color-mix(in srgb, var(--catch) 30%, transparent); --crown: var(--crown-focus); }
+.pk-box:is(:focus-within, [data-focused="true"])::after { --low: color-mix(in oklab, var(--color-border-muted), var(--color-accent) 60%); box-shadow: none; padding: 1px; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  background: linear-gradient(color-mix(in srgb, var(--color-accent) 70%, transparent), color-mix(in srgb, color-mix(in oklab, var(--color-accent), var(--low) 40%) 70%, transparent) 40%, color-mix(in srgb, var(--low) 70%, transparent)); }
 .pk-own { width: 32px; height: 32px; margin: 0 4px; flex: none; display: grid; place-items: center; color: var(--color-muted); }
 .pk-own:empty { display: none; }
 .pk-box:not([data-leading="none"]), .pk-box:has(.pk-own:not(:empty)) { padding-left: var(--space-composer-chip-send-gap); }
@@ -34,7 +36,7 @@
 [data-theme="dark"] .pk-box[data-button="send"]:has(input:placeholder-shown) .pk-send { --ink: 255, 255, 255; background: rgba(var(--ink), .065); }
 .pk-box[data-button="send"]:has(input:placeholder-shown) .pk-send::after { padding: .65px; background: linear-gradient(rgba(var(--ink), .1), rgba(var(--ink), .05)); }
 </style>
-<div class="pk-box" data-id="{{id|message-box}}" data-leading="{{leading|none}}" data-button="{{button|send}}">
+<div class="pk-box" data-id="{{id|message-box}}" data-leading="{{leading|none}}" data-button="{{button|send}}" data-focused="{{focused}}">
   <button class="pk-lead pk-attach" data-id="{{id|message-box}}-attach" aria-label="Attach image or file" data-as-is="opens the picker for pictures and files, as today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/></svg></button>
   <span class="pk-lead pk-search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span>
   <span class="pk-own">{{slot}}</span>

@@ -25,7 +25,7 @@
     {
       "id": "message-box",
       "title": "The message box of Agents, Research, Coding and the chats, and the search of Feed and Artifacts",
-      "use": "hint, id; leading=\"attach\" or \"search\" or none; what stands inside it, such as the figure of a specialist, comes before the words in 32 × 32; button=\"send\", \"talk\" (Talk until something is typed) or none; value for words that are there. It types. Sending fires the event kit:send with the words in detail. It places itself 12 px from the sides and 8 px from what is below. Stop, with its turning ring, is not in the kit yet.",
+      "use": "hint, id; leading=\"attach\" or \"search\" or none; what stands inside it, such as the figure of a specialist, comes before the words in 32 × 32; button=\"send\", \"talk\" (Talk until something is typed) or none; value for words that are there; focused=\"true\" for a picture of it while somebody types, which it does by itself when it is pressed. It types. Sending fires the event kit:send with the words in detail. It places itself 12 px from the sides and 8 px from what is below. Stop, with its turning ring, is not in the kit yet.",
       "sources": [
         "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#PiComposerShell",
         "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#COMPOSER_RADIUS",
@@ -116,6 +116,20 @@
               "hint": "Message Tweak",
               "leading": "own",
               "button": "talk"
+            }
+          }
+        },
+        {
+          "id": "typing",
+          "width": 420,
+          "height": 110,
+          "html": "<div style=\"position:absolute;inset:auto 0 0\"><kit-part name=\"message-box\" value=\"Look at the tide\" focused=\"true\"></kit-part></div>",
+          "scene": {
+            "scene": "kit-message-box",
+            "state": {
+              "words": "Look at the tide",
+              "button": "send",
+              "focused": true
             }
           }
         }
