@@ -1,5 +1,9 @@
 package app.pi.studio.research
 
+import androidx.compose.ui.semantics.contentDescription
+import app.pi.ui.components.PiPlacePill
+import androidx.compose.runtime.derivedStateOf
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -131,7 +135,6 @@ import app.pi.studio.chat.engineLive
 import app.pi.studio.chat.inStudioScratch
 import app.pi.studio.isCodeWorkspace
 import app.pi.studio.agent.OnTabAgain
-import app.pi.studio.agent.PlaceHeader
 import app.pi.studio.chat.openFreshStudioSession
 import app.pi.studio.chat.openSessionRow
 import app.pi.studio.chat.studioTransport
@@ -212,6 +215,8 @@ internal fun ResearchPage(session: PiSessionViewModel, contentPadding: PaddingVa
         LaunchedEffect(transport?.sessionId) { transport?.sessionId?.let { ResearchStore.readLevels(it) } }
         val shown = facts.chat?.let(::sessionRecordKey).takeIf { open && !covered }
         DisposableEffect(shown) { ResearchStore.looking = shown; onDispose { if (ResearchStore.looking == shown) ResearchStore.looking = null } }
+        // Seen is what has ended and is in front of him. What it says comes from the Mac a moment later, and counts as well.
+        LifecycleResumeEffect(shown, facts.working, facts.messages, ResearchStore.conclusions[shown]) { if (shown != null && !facts.working) ResearchStore.looked(shown); onPauseOrDispose { } }
         val opening = ResearchStore.opening
         LaunchedEffect(opening, facts.live) {
             // After a cold start the Mac is still being connected, and this runs again when it is.
@@ -555,6 +560,13 @@ private fun ResearchList(session: PiSessionViewModel, facts: ResearchFacts, ask:
     val groups = remember(chats, PinnedSessionsStore.keys, archived, running, ResearchStore.conclusions, now) {
         researchGroups(chats, PinnedSessionsStore.keys, archived, running, ResearchStore.conclusions, now)
     }
+    // What is open beside the list he sees already.
+    val rows = groups.flatMap { it.rows }
+    LaunchedEffect(groups) { ResearchStore.settle(rows) }
+    fun fresh(row: ResearchRow) = row.key != shown && ResearchStore.isNew(row)
+    val looking = rows.count { it.running }
+    val state = rememberLazyListState()
+    val scrolled by remember(state) { derivedStateOf { state.canScrollBackward } }
     fun endSearch() { searching = false; session.setSessionQuery("") }
     BackHandler(enabled = searching && !covered) { endSearch() }
     var acting by remember { mutableStateOf<ResearchRow?>(null) }
@@ -572,6 +584,8 @@ private fun ResearchList(session: PiSessionViewModel, facts: ResearchFacts, ask:
     // Beside a chat the list has no box: it fades above the system's bar, and ends at the tabs where they stand below.
     val fades = if (LocalTabBar.current) 0.dp else PiSpacing.composerGradientFade
     PiFloatingPage(
+        // The field and its arrow have no surface of their own.
+        floating = !searching,
         under = if (beside) below else below + PiSpacing.composerBottomGap,
         top = {
             if (searching) {
@@ -581,7 +595,10 @@ private fun ResearchList(session: PiSessionViewModel, facts: ResearchFacts, ask:
                 PiTopBar(floating = true, onBack = ::endSearch, navigationContentDescription = tr("关闭搜索", "Close search"), titleContent = {
                     SessionSearchField(list.query.query, list.loading && found, session::setSessionQuery, null, Modifier.weight(1f).focusRequester(field).testTag("research-search"), hint = tr("搜索问过的问题", "Search earlier questions"))
                 })
-            } else PlaceHeader(tr("研究", "Research"), null) { RoundButton(PiIcons.Search, tr("搜索", "Search"), tag = "research-search-open") { searching = true } }
+            } else PiPlacePill(
+                tr("研究", "Research"), PiIcons.BookOpen, emptyList(), lifted = scrolled, unread = rows.count(::fresh), unreadWords = { tr("$it 个新回答", if (it == 1) "1 new answer" else "$it new answers") },
+                line = if (looking == 0) null else tr("正在查找 $looking 个", "$looking still looking"), busy = true,
+            ) { RoundButton(PiIcons.Search, tr("搜索", "Search"), tag = "research-search-open", lifted = scrolled) { searching = true } }
         },
         dock = {
             Column {
@@ -590,7 +607,6 @@ private fun ResearchList(session: PiSessionViewModel, facts: ResearchFacts, ask:
             }
         },
     ) { space ->
-        val state = rememberLazyListState()
         // A list keeps its first visible row in place, which would leave a new question just above the screen.
         val first = groups.firstOrNull()?.rows?.firstOrNull()?.key to groups.sumOf { it.rows.size }
         val before = remember { arrayOf(first) }
@@ -612,7 +628,7 @@ private fun ResearchList(session: PiSessionViewModel, facts: ResearchFacts, ask:
                         title = row.chat.displayName, ageText = if (group.day == ResearchDay.Pinned) "" else slimAgeLabel(now - row.chat.lastActivityAt, PiLocale.isZh), countText = "", chips = emptyList(),
                         trailing = SlimRowTrailing.More, onOpen = { session.openSessionRow(row.chat, SCRATCH_WORKSPACE, row.current, onOpen) }, onLongPress = { acting = row }, onTrailing = { acting = row },
                         modifier = Modifier.padding(horizontal = PiSpacing.pageHorizontal), position = PiCardGroupPosition.of(i, group.rows.size), active = shown != null && row.key == shown, dot = false,
-                        line = { Conclusion(row, if (row.key == facts.chat?.let(::sessionRecordKey)) read else 0) },
+                        line = { Conclusion(row, if (row.key == facts.chat?.let(::sessionRecordKey)) read else 0, fresh(row)) },
                     )
                 }
             }
@@ -658,9 +674,10 @@ private fun RowActions(session: PiSessionViewModel, row: ResearchRow, onDismiss:
 }
 
 @Composable
-private fun Conclusion(row: ResearchRow, pages: Int) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.gutter)) {
+private fun Conclusion(row: ResearchRow, pages: Int, fresh: Boolean) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.gutter)) {
     val palette = PiTheme.palette
     if (row.running) Box(Modifier.size(PiSpacing.gutter).clip(CircleShape).background(palette.success))
+    else if (fresh) Box(Modifier.size(PiSpacing.gutter).clip(CircleShape).background(palette.accent).semantics { contentDescription = tr("新回答", "New answer") }.testTag("research-new"))
     Text(if (row.running) when (pages) { 0 -> tr("正在查找", "Still looking"); 1 -> tr("正在深入查找，已读 1 页", "Digging, 1 page so far"); else -> tr("正在深入查找，已读 $pages 页", "Digging, $pages pages so far") } else row.conclusion ?: tr("还没有回答", "No answer yet"), Modifier.fillMaxWidth().testTag("research-conclusion"),
         style = PiType.caption, color = if (row.running) palette.success else palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

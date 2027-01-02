@@ -24,6 +24,7 @@ import kotlinx.serialization.json.jsonObject
  */
 internal object ResearchStore {
     private const val PREFS = "pi_research.v1"
+    private const val SEEN_MOST = 600
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var app: Context? = null
     private var api by mutableStateOf<StudioApi?>(null)
@@ -35,6 +36,9 @@ internal object ResearchStore {
     var choice by mutableStateOf<ResearchChoice?>(null); private set
     /** What the last answer of each chat says, by chat. */
     var conclusions by mutableStateOf<Map<String, String>>(emptyMap()); private set
+    /** What he has seen of each question, and since when that is counted. */
+    private var seen by mutableStateOf<Map<String, ResearchSeen>>(emptyMap())
+    private var since by mutableStateOf(Long.MAX_VALUE)
     /** The chat of Research he is looking at, or null. */
     var looking by mutableStateOf<String?>(null)
     /** A chat of Research that something elsewhere leads to, such as a notice or a card. */
@@ -51,6 +55,30 @@ internal object ResearchStore {
         offered = StudioSettings(context).macKnowsResearch
         choice = ResearchChoice(p.getString("service", null) ?: "claude", p.getString("level", null) ?: "standard")
         services = p.getString("services", null)?.let(::read).orEmpty()
+        // Counted for the first time: what is there already counts as seen.
+        if (!p.contains("countedSince")) p.edit { putLong("countedSince", System.currentTimeMillis()) }
+        since = p.getLong("countedSince", Long.MAX_VALUE)
+        seen = p.getStringSet("seen", null).orEmpty().mapNotNull { line ->
+            val (key, said, at) = line.split(' ').takeIf { it.size == 3 } ?: return@mapNotNull null
+            key to ResearchSeen(said.toIntOrNull() ?: return@mapNotNull null, at.toLongOrNull() ?: return@mapNotNull null)
+        }.toMap()
+    }
+
+    fun isNew(row: ResearchRow) = isNewAnswer(row, seen[row.key], since)
+
+    /** He looks at the question [key], and nothing is being looked up for it. */
+    fun looked(key: String) = keep(mapOf(key to ResearchSeen(conclusions[key]?.hashCode() ?: seen[key]?.said ?: 0, System.currentTimeMillis())))
+
+    /** Remembers what the answers say that are not new, so that only other words make them new. */
+    fun settle(rows: List<ResearchRow>) = keep(rows.mapNotNull { row ->
+        val said = row.conclusion?.hashCode(); val old = seen[row.key]
+        if (said == null || row.running || said == old?.said || isNew(row)) null else row.key to ResearchSeen(said, old?.at ?: 0L)
+    }.toMap())
+
+    private fun keep(more: Map<String, ResearchSeen>) {
+        if (more.isEmpty()) return
+        seen = (seen + more).let { all -> if (all.size <= SEEN_MOST) all else all.entries.sortedByDescending { it.value.at }.take(SEEN_MOST).associate { it.key to it.value } }
+        app?.let { prefs(it).edit { putStringSet("seen", seen.mapTo(HashSet()) { (key, s) -> "$key ${s.said} ${s.at}" }) } }
     }
 
     fun connect(context: Context, next: StudioApi?) {
@@ -92,6 +120,10 @@ internal object ResearchStore {
     }
 
     internal fun showForTest(services: List<ResearchService>, choice: ResearchChoice?, conclusions: Map<String, String>, offered: Boolean = true) { this.offered = offered; this.services = services; this.choice = choice; this.conclusions = conclusions }
+
+    internal fun saidForTest(key: String, words: String) { conclusions = conclusions + (key to words) }
+    /** As if everything but [fresh] had been seen. */
+    internal fun countForTest(fresh: Set<String>?) { app = null; since = if (fresh == null) Long.MAX_VALUE else 0L; seen = if (fresh == null) emptyMap() else conclusions.filterKeys { it !in fresh }.mapValues { ResearchSeen(it.value.hashCode(), 0L) } }
 
     private fun read(text: String) = runCatching { parseServices(Json.parseToJsonElement(text).jsonObject) }.getOrNull()
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

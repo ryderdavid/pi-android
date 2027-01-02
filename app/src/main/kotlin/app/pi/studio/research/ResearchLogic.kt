@@ -65,6 +65,16 @@ internal fun researchGroups(
     }
 }
 
+/** What he has seen of a question: what its last answer said, and when he last looked. */
+internal data class ResearchSeen(val said: Int, val at: Long)
+
+/**
+ * Whether the answer of [row] is one he has not opened. The time alone does not say so, because renaming a chat changes it; nor do
+ * the words alone, because they come from the Mac a moment after the answer. [since]: what is older counts as seen.
+ */
+internal fun isNewAnswer(row: ResearchRow, seen: ResearchSeen?, since: Long): Boolean =
+    !row.running && row.conclusion != null && row.chat.lastActivityAt > maxOf(since, seen?.at ?: 0L) && row.conclusion.hashCode() != seen?.said
+
 /** How hard to think: a service, and one of its levels (D7). [model] is null when the Mac has none for it. */
 internal data class ResearchModel(val provider: String, val id: String, val name: String)
 internal data class ResearchLevel(val id: String, val name: String, val about: String, val called: String, val effort: String, val model: ResearchModel?)

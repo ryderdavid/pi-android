@@ -80,7 +80,7 @@ private val HAIR = 1.dp
 @Composable
 internal fun PiPlacePill(
     title: String, icon: ImageVector, filters: List<PiPlaceFilter>, lifted: Boolean,
-    line: String? = null, warns: Boolean = false, lines: List<String> = emptyList(), unread: Int = 0, end: @Composable () -> Unit = {},
+    line: String? = null, warns: Boolean = false, /** The [line] says that something is going on. */ busy: Boolean = false, lines: List<String> = emptyList(), unread: Int = 0, unreadWords: (Int) -> String = { tr("$it 条未读", "$it unread") }, end: @Composable () -> Unit = {},
 ) = Row(
     Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = PiSpacing.cardPadding, end = PiSpacing.inner, top = PiSpacing.gutter, bottom = PiSpacing.gutter).heightIn(min = PiSpacing.tapTarget),
     verticalAlignment = Alignment.CenterVertically,
@@ -102,12 +102,12 @@ internal fun PiPlacePill(
             needed <= maxWidth
         }
         Row(Modifier.heightIn(min = PILL).piFloatingCapsule(shape = CircleShape, lifted = lifted).testTag("place-pill"), verticalAlignment = Alignment.CenterVertically) {
-            Mark(icon, unread)
+            Mark(icon, unread, unreadWords)
             // One filter keeps its words and the line gives way; several scroll.
             val several = filters.size > 1
-            Column(Modifier.then(if (several) Modifier else Modifier.weight(1f, fill = false)).padding(start = MARK_INSET, end = if (filters.isEmpty()) PiSpacing.pageHorizontal else PiSpacing.inner)) {
+            Column(Modifier.then(if (several) Modifier else Modifier.weight(1f, fill = false)).padding(start = MARK_INSET, end = if (filters.isEmpty()) PiSpacing.cardPadding + PiSpacing.small else PiSpacing.inner)) {
                 Text(title, Modifier.testTag("place-title").semantics { heading() }, style = titleStyle, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (line != null) Text(line, Modifier.testTag("place-line"), style = lineStyle, color = if (warns) palette.warning else palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (line != null) Text(line, Modifier.testTag("place-line"), style = lineStyle, color = if (warns) palette.warning else if (busy) palette.success else palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (filters.isNotEmpty()) {
                 Spacer(Modifier.padding(end = PiSpacing.small).width(HAIR).height(PiSpacing.unit).background(piHairline()))
@@ -126,11 +126,11 @@ internal fun PiPlacePill(
 }
 
 @Composable
-private fun Mark(icon: ImageVector, unread: Int) {
+private fun Mark(icon: ImageVector, unread: Int, words: (Int) -> String) {
     val palette = PiTheme.palette
     Box(
         Modifier.padding(start = MARK_INSET).size(MARK).then(if (unread > 0) Modifier.clip(CircleShape).background(palette.accent) else Modifier).testTag("place-mark")
-            .clearAndSetSemantics { if (unread > 0) contentDescription = tr("$unread 条未读", "$unread unread") },
+            .clearAndSetSemantics { if (unread > 0) contentDescription = words(unread) },
         contentAlignment = Alignment.Center,
     ) {
         if (unread > 0) Text(minOf(unread, 99).toString(), style = PiType.body.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onPrimary, maxLines = 1, softWrap = false)

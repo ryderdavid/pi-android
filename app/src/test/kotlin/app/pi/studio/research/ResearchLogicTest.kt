@@ -149,4 +149,15 @@ class ResearchLogicTest {
         assertFalse("now it has its page", standsAlone(made, answer("```page\n<svg/>\n```", false), true)); assertFalse("an old chat", standsAlone(made, answer("In words.", false), false))
         assertNull("a tool that failed", researchPlate(listOf(tool("plate", "{}", ToolStatus.Error))))
     }
+
+    @Test fun `an answer is new until he has seen what it says`() {
+        fun row(last: Long, said: String?, running: Boolean = false) = ResearchRow(chat(1, last), "k", said, running, false)
+        assertTrue("came after counting began", isNewAnswer(row(200, "Yes."), null, 100))
+        assertFalse("was there before", isNewAnswer(row(90, "Yes."), null, 100))
+        assertFalse("still being looked up", isNewAnswer(row(200, "Yes.", running = true), null, 100))
+        assertFalse("nothing was said", isNewAnswer(row(200, null), null, 100))
+        assertFalse("he looked after it had ended, its words came later", isNewAnswer(row(200, "Yes."), ResearchSeen(0, 210), 100))
+        assertFalse("renamed: later, but the same words", isNewAnswer(row(300, "Yes."), ResearchSeen("Yes.".hashCode(), 210), 100))
+        assertTrue("another answer since", isNewAnswer(row(300, "No."), ResearchSeen("Yes.".hashCode(), 210), 100))
+    }
 }

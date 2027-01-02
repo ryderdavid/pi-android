@@ -1,0 +1,39 @@
+{
+  "screens": [
+    {
+      "board": "research-floating-header",
+      "revision": 2,
+      "direction": "a",
+      "signedOff": "2027-01-01",
+      "words": "New answers counted",
+      "test": "app.pi.studio.research.ResearchHeaderTest#theScreensOfTheBoard",
+      "screens": {
+        "home": "research-list-447",
+        "scrolled": "research-list-scrolled-447",
+        "dark": "research-list-dark-447",
+        "fold": "research-list-870"
+      }
+    }
+  ],
+  "conditions": {
+    "cover": "1256x1985 at 450 dpi",
+    "inner": "2447x1848 at 450 dpi",
+    "fontScale": 0.875,
+    "theme": "Solarized",
+    "typeface": "system"
+  },
+  "different": [
+    {
+      "what": "The rows stand up to 8 higher or lower",
+      "why": "The board drew the space between the groups a little smaller. The app's rows were not changed"
+    },
+    {
+      "what": "Unfolded everything stands 46 lower, the list is 10 narrower and no question is open",
+      "why": "The status bar of the test phone in that size, the app's own width of the list, and the test's content"
+    },
+    {
+      "what": "The search has the header it had",
+      "why": "Said with the board"
+    }
+  ]
+}
