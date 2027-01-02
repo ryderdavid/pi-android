@@ -1,6 +1,7 @@
 package app.pi.ui.a2ui
 
 import android.content.Context
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
@@ -37,6 +39,7 @@ import app.pi.ui.components.PiCard
 import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
 import app.pi.ui.genui.GenPendingCard
+import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 import java.security.MessageDigest
@@ -75,8 +78,8 @@ internal object A2uiPage {
         "<style>${asset("kit.css")}</style><style>${asset("chart.css")}</style><script>${asset("kit.js")}</script><script>${asset("chart.js")}</script><script>${asset("grow.js")}</script>".also { read = it }
     }
 
-    fun document(html: String, colors: CanvasColors, kit: String): String =
-        "<!DOCTYPE html><html class=\"${if (colors.dark) "dark" else "light"}\"><head><meta http-equiv=\"Content-Security-Policy\" content=\"${A2uiSpace.CSP}\">" +
+    fun document(html: String, colors: CanvasColors, kit: String, marks: List<String> = emptyList()): String =
+        "<!DOCTYPE html><html class=\"${(listOf(if (colors.dark) "dark" else "light") + marks).joinToString(" ")}\"><head><meta http-equiv=\"Content-Security-Policy\" content=\"${A2uiSpace.CSP}\">" +
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">$kit" +
             "<style>:root,:root.dark{${colors.vars}}</style><script>(()=>{${A2uiSpace.LAYOUT}})()</script></head><body>$html</body></html>"
 
@@ -115,7 +118,14 @@ fun PageFence(body: String, closed: Boolean, modifier: Modifier = Modifier) {
 
 @Composable
 private fun PageCard(store: A2uiSessionStore, html: String, pictures: List<String>, connected: Boolean, modifier: Modifier) {
-    PageFrame(store, remember(store, html) { store.spaceApps.page(html) }, html, pictures, connected, null, FIRST, modifier)
+    val history = remember(store, html) { store.history(GraphicVerdicts.key(html), html) }
+    LaunchedEffect(history, connected) { if (connected) history.load() }
+    val shown = history.shown.html ?: html
+    val app = remember(store, shown) { store.spaceApps.page(shown) }
+    remember(app, history.versions.size) { app.numbered = history.versions.size > 1; if (history.fresh == history.shown.key) { app.uncover = true; history.uncovered() } }
+    LaunchedEffect(history, app.ready, history.redraw) { if (app.ready) history.arrived() }
+    DisposableEffect(history, app) { history.onLeave = { app.picture() }; onDispose { } }
+    PageFrame(store, app, shown, if (shown == html) pictures else remember(shown) { A2uiPage.pictures(shown) }, connected, null, FIRST, modifier, history)
 }
 
 /**
@@ -145,7 +155,7 @@ internal fun PageWarm(store: A2uiSessionStore, call: String) {
 }
 
 @Composable
-private fun PageFrame(store: A2uiSessionStore, app: A2uiSpaceApp, html: String, pictures: List<String>, connected: Boolean, says: String?, first: Float, modifier: Modifier) {
+private fun PageFrame(store: A2uiSessionStore, app: A2uiSpaceApp, html: String, pictures: List<String>, connected: Boolean, says: String?, first: Float, modifier: Modifier, history: GraphicHistory? = null) {
     // As high as what is in it, up to two windows: it is part of the answer and does not scroll by itself.
     val most = LocalConfiguration.current.screenHeightDp * 2f
     val key = remember(html) { GraphicVerdicts.key(html) }
@@ -159,10 +169,21 @@ private fun PageFrame(store: A2uiSessionStore, app: A2uiSpaceApp, html: String, 
     }
     // No line around it: it ends where its colour ends (openspec graphics-library D1).
     PiCard(modifier.fillMaxWidth().onSizeChanged { wide = it.width }.testTag("page-card"), containerColor = PiTheme.palette.cardBg, borderColor = Color.Transparent) {
-        PageInChat(app, app.space, connected, most, first = first) { pictures.firstOrNull()?.let { PlatePicture(store, it, Modifier.fillMaxSize()) } }
-        if (says != null) GraphicStrip(says) else GraphicStrip(if (pictures.isEmpty()) tr("为这个回答制作", "Made for this answer") else tr("为这个回答绘制，已简化", "Painted for this answer, simplified"), store.verdicts, key) {
+        val dim by animateFloatAsState(if (history?.redraw == Redraw.Busy) DIMMED else 1f, PiMotion.tweenStandard(), label = "redrawing")
+        Box {
+            // All versions have one place, so the card keeps its height until the next one has said its own.
+            Box(Modifier.graphicsLayer { alpha = dim }) {
+                PageInChat(app, history?.let { "page:" + it.root } ?: app.space, connected, most, first = first) {
+                    val still = history?.still
+                    if (still != null) Image(still, null, Modifier.fillMaxWidth().graphicsLayer { alpha = DIMMED }, contentScale = ContentScale.FillWidth, alignment = Alignment.TopCenter)
+                    else pictures.firstOrNull()?.let { PlatePicture(store, it, Modifier.fillMaxSize()) }
+                }
+            }
+            if (history != null && history.versions.size > 1) GraphicVersionBadge(history, Modifier.align(Alignment.TopEnd).padding(top = PiSpacing.inline, end = PiSpacing.inline), { app.picture() })
+        }
+        if (says != null) GraphicStrip(says) else GraphicStrip(if (pictures.isEmpty()) tr("为这个回答制作", "Made for this answer") else tr("为这个回答绘制，已简化", "Painted for this answer, simplified"), store.verdicts, key, history) {
             val name = tr("全屏打开", "Open full screen")
-            Box(Modifier.testTag("page-expand")) { PiTopBarIcon({ store.spaceApps.open = A2uiSpaceApps.Open(app.space, "") }, name, PiIcons.OpenInFull, tint = PiTheme.palette.muted, size = PiIconSize.Row) }
+            Box(Modifier.testTag("page-expand")) { PiTopBarIcon({ store.spaceApps.open = A2uiSpaceApps.Open(app.space, "", history) }, name, PiIcons.OpenInFull, tint = PiTheme.palette.muted, size = PiIconSize.Row) }
         }
     }
 }
@@ -186,5 +207,7 @@ private fun PlatePicture(store: A2uiSessionStore, file: String, modifier: Modifi
 }
 
 private const val FIRST = 320f
+/** How much of the old one is seen while the next one is drawn. */
+private const val DIMMED = 0.36f
 /** The height of a picture that is being drawn, until it says its own. */
 private const val GROWING = 240f

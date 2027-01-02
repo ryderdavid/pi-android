@@ -50,7 +50,7 @@
  },
  "app/src/main/kotlin/app/pi/studio/board/BoardViewer.kt": {
   "corner": 1,
-  "spacing": 15
+  "spacing": 13
  },
  "app/src/main/kotlin/app/pi/studio/chat/StudioCanvasPane.kt": {
   "spacing": 3

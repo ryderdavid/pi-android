@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +50,8 @@ fun PiChip(
     trailingIcon: ImageVector? = null,
     enabled: Boolean = true,
     accentColor: Color? = null,
+    /** An action in a shaded line, such as Redraw under a graphic: no outline, no shadow, a little larger. */
+    plain: Boolean = false,
 ) {
     val palette = PiTheme.palette
     val view = LocalView.current
@@ -80,12 +83,12 @@ fun PiChip(
         modifier = modifier
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
             .piPressScale(interaction, pressedScale = PiMotion.pressScale, enabled = enabled)
-            .height(32.dp)
+            .height(if (plain) 34.dp else 32.dp)
             .piSurface(
-                depth = if (selected && enabled) PiDepth.Card else PiDepth.Flat,
-                shape = CHIP_SHAPE,
+                depth = if (selected && enabled && !plain) PiDepth.Card else PiDepth.Flat,
+                shape = if (plain) CircleShape else CHIP_SHAPE,
                 containerColor = bg,
-                borderColor = border,
+                borderColor = if (plain) Color.Transparent else border,
                 borderWidth = if (selected) 1.dp else PiSpacing.hairlineThin,
             )
             .clickable(
@@ -97,9 +100,9 @@ fun PiChip(
                 PiTactile.tick(view)
                 onClick()
             }
-            .padding(horizontal = 11.dp),
+            .padding(start = 11.dp, end = if (plain) 14.dp else 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(if (plain) 7.dp else 5.dp, Alignment.CenterHorizontally),
     ) {
         if (leadingIcon != null) {
             PiIcon(leadingIcon, size = PiIconSize.Inline, tint = fg, contentDescription = null)
@@ -114,7 +117,7 @@ fun PiChip(
         }
         Text(
             text = text,
-            style = PiTheme.text.meta.copy(
+            style = (if (plain) PiType.body else PiTheme.text.meta).copy(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             ),
             color = fg,

@@ -122,6 +122,7 @@ import com.composables.icons.lucide.Printer
 import com.composables.icons.lucide.Puzzle
 import com.composables.icons.lucide.Quote
 import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.RotateCw
 import com.composables.icons.lucide.Rewind
 import com.composables.icons.lucide.RotateCcw
 import com.composables.icons.lucide.Scissors
@@ -219,6 +220,8 @@ object PiIcons {
     val ZoomIn: ImageVector get() = Lucide.ZoomIn
     val ZoomOut: ImageVector get() = Lucide.ZoomOut
     val Refresh: ImageVector get() = Lucide.RefreshCw
+    /** Once more, such as drawing something again. */
+    val Again: ImageVector get() = Lucide.RotateCw
     val Replay: ImageVector get() = Lucide.RotateCcw
     val RestartAlt: ImageVector get() = Lucide.Power
     val Copy: ImageVector get() = Lucide.Copy
