@@ -23,8 +23,8 @@ export const inTime=<T>(work:Promise<T>,ms:number):Promise<T|null>=>{ let timer:
 
 const POOL=`Pages that this person has judged himself. They come before any rule and before your own taste. Work out what the liked ones have and the others lack: how much there is to look at, how the picture is built, its depth, size and colour, how the words sit, what he can do. Do not copy a subject, a layout or a drawing: take over the quality. What he did not like is not repeated in another dress.`
 
-type Block={type:'text',text:string}|{type:'image',data:string,mimeType:string}
-const say=(text:string):Block=>({type:'text',text}), image=(data:string):Block=>({type:'image',data,mimeType:'image/jpeg'})
+export type Block={type:'text',text:string}|{type:'image',data:string,mimeType:string}
+export const say=(text:string):Block=>({type:'text',text}), image=(data:string):Block=>({type:'image',data,mimeType:'image/jpeg'})
 export const readJson=(t:string):any=>{ try { return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1)) } catch { return null } }
 export const readPage=(t:string)=>(/```(?:page|html)?[ \t]*\n([\s\S]*?)\n```/.exec(t)?.[1]??t).trim()
 const DRAWN=/<(?:path|rect|circle|ellipse|line|polygon|polyline|use|text|img)\b[^>]*>/
@@ -51,7 +51,7 @@ export function edited(html:string,edits:any):{html:string,done:number}{
 }
 
 /** What he judged, each with its picture in his present theme and his words. */
-async function pool(library:Library,form:any,load:(f:string)=>Promise<any>):Promise<Block[]>{
+export async function pool(library:Library,form:any,load:(f:string)=>Promise<any>):Promise<Block[]>{
   const look=await library.look()??PLAIN, out:Block[]=[]
   for(const e of examples(await library.all(),form)){
     const p=await library.picture(e,look,async(html,l)=>Buffer.from((await seePage(html,l,load,false)).images[0],'base64')); if(!p)continue

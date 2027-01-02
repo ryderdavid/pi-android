@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "title": "Redraw a chart with your note",
+  "brief": "For Ryder. In Research, a thumbs down with a few words is still saved for the library of good and bad graphics. New: where the strip says Thanks, noted, it offers Redraw. The chart is then redrawn in its own place with his note, and the history icon with the version number, as on design boards, appears at the top right of the chart. A tap on it lists the versions; each keeps its own verdict. Nothing is redrawn without his tap. Everything else is the Research chat as it is in the app.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/a2ui/GraphicStrip.kt",
+    "app/src/main/kotlin/app/pi/ui/a2ui/A2uiPage.kt",
+    "app/src/main/kotlin/app/pi/studio/board/BoardViewer.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiMenu.kt",
+    "app/src/main/assets/page/chart.js"
+  ],
+  "directions": [
+    {
+      "id": "a",
+      "name": "In the strip",
+      "idea": "Redraw stands beside Thanks, noted; the version badge sits in the chart's top right corner"
+    }
+  ],
+  "screens": [
+    {
+      "id": "start",
+      "title": "1. Try it from the start: thumbs down, a few words, send",
+      "device": {
+        "width": 444,
+        "height": 860
+      }
+    },
+    {
+      "id": "offer",
+      "title": "2. After you send your note",
+      "device": {
+        "width": 444,
+        "height": 860
+      }
+    },
+    {
+      "id": "drawing",
+      "title": "3. While it redraws",
+      "device": {
+        "width": 444,
+        "height": 860
+      }
+    },
+    {
+      "id": "second",
+      "title": "4. Version 2, in the same place",
+      "device": {
+        "width": 444,
+        "height": 860
+      }
+    },
+    {
+      "id": "versions",
+      "title": "5. Tap the badge: every version",
+      "device": {
+        "width": 444,
+        "height": 860
+      }
+    },
+    {
+      "id": "failed",
+      "title": "6. If the redraw fails",
+      "device": {
+        "width": 444,
+        "height": 860
+      }
+    },
+    {
+      "id": "narrow",
+      "title": "7. On a narrow phone, in light",
+      "device": {
+        "width": 360,
+        "height": 780
+      }
+    }
+  ],
+  "tweaks": []
+}

@@ -1,0 +1,20 @@
+{
+  "screens": [
+    {
+      "board": "redraw-with-feedback",
+      "revision": 3,
+      "direction": "a",
+      "signedOff": "2027-01-02",
+      "words": "Build it as shown, with full-screen changes counting as versions too? Yes",
+      "test": "app.pi.studio.research.ResearchBoardTest#redraw",
+      "screens": {
+        "offer": "research-redraw-offer",
+        "drawing": "research-redraw-drawing",
+        "second": "research-redraw-second",
+        "versions": "research-redraw-versions",
+        "failed": "research-redraw-failed",
+        "narrow": "research-redraw-narrow"
+      }
+    }
+  ]
+}

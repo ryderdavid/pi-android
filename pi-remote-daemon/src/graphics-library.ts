@@ -76,9 +76,9 @@ export class Library {
     return (await Promise.all(names.map(n=>this.get(n)))).filter(e=>e!==null).sort((a,b)=>b.at-a.at)
   }
   /** [words] left out: what he wrote before stays as long as the verdict is the same. */
-  rate(key:string,verdict:Verdict,words:string|undefined,find:()=>ReturnType<typeof graphicIn>,now=Date.now()):Promise<Entry|null>{
+  rate(key:string,verdict:Verdict,words:string|undefined,find:()=>ReturnType<typeof graphicIn>|Promise<ReturnType<typeof graphicIn>>,now=Date.now()):Promise<Entry|null>{
     return this.next(async()=>{
-      const before=await this.get(key), found=before?null:find()
+      const before=await this.get(key), found=before?null:await find()
       if(!before&&(!found||found.html.length>MOST))return null
       const said=words===undefined?before?.verdict===verdict?before.words:'':words.trim().slice(0,WORDS)
       const entry:Entry=before?{...before,verdict,words:said,at:now}:{key,verdict,words:said,question:found!.question,answer:found!.answer,form:found!.form,at:now,...(found!.card?{card:found!.card}:{})}
@@ -116,7 +116,7 @@ export function judgedCards(all:Entry[],most=3):string{
 }
 
 /** What the app asks for: how he judged a graphic, and that he did. */
-export function registerLibrary(pi:any,library:Library){
+export function registerLibrary(pi:any,library:Library,/** What is not in the chat itself: a version that was drawn later. */ other:(key:string)=>Promise<ReturnType<typeof graphicIn>>=async()=>null){
   let session:any
   for(const name of ['session_start','before_agent_start'])pi.on(name,(_event:unknown,ctx:any)=>{ session=ctx?.sessionManager??session })
   pi.events.on('a2ui:call',(req:any)=>{
@@ -129,7 +129,7 @@ export function registerLibrary(pi:any,library:Library){
       if(req.name==='graphicLoad'){ const e=await library.get(a.key); return answer({verdict:e?.verdict??'none',words:e?.words??''}) }
       if(a.verdict==='none'){ await library.takeBack(a.key); return answer({verdict:'none',words:''}) }
       if(!['liked','disliked'].includes(a.verdict)||a.words!==undefined&&typeof a.words!=='string')return no('Not a verdict')
-      const e=await library.rate(a.key,a.verdict,a.words,()=>graphicIn(session?.getBranch?.()??[],a.key))
+      const e=await library.rate(a.key,a.verdict,a.words,async()=>graphicIn(session?.getBranch?.()??[],a.key)??await other(a.key))
       return e?answer({verdict:e.verdict,words:e.words}):no('This graphic is not in the chat')
     })().catch(e=>no(String(e?.message??e).slice(0,200)))
   })
