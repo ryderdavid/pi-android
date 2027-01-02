@@ -66,6 +66,7 @@ import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiSheet
 import app.pi.ui.components.PiType
+import app.pi.ui.components.PiWordTitle
 import app.pi.ui.components.piClickable
 import app.pi.ui.components.piInteractiveBackground
 import app.pi.ui.components.piPressScale
@@ -199,10 +200,10 @@ internal fun ChatTopBar(
                         verticalArrangement = Arrangement.spacedBy(1.5.dp, Alignment.CenterVertically),
                     ) {
                         Text(
-                            text = sessionTitle ?: tr("新对话", "New Chat"),
-                            style = PiType.rowTitle.copy(
+                            text = PiWordTitle.text(sessionTitle ?: tr("新对话", "New Chat")),
+                            style = PiWordTitle.style(sessionTitle.orEmpty(), PiType.rowTitle.copy(
                                 fontWeight = FontWeight.SemiBold,
-                            ),
+                            )),
                             color = palette.text,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

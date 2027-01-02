@@ -49,6 +49,7 @@ import app.pi.ui.components.PiIconSize
 import app.pi.ui.components.PiIdTag
 import app.pi.ui.components.PiIcons
 import app.pi.ui.components.PiType
+import app.pi.ui.components.PiWordTitle
 import app.pi.ui.components.piClickable
 import app.pi.ui.theme.PiMotion
 import app.pi.ui.theme.PiSpacing
@@ -315,13 +316,13 @@ internal fun SlimSessionRow(
                         Box(Modifier.size(7.dp).clip(CircleShape).background(accent))
                     }
                     Text(
-                        text = title,
+                        text = PiWordTitle.text(title),
                         modifier = Modifier.weight(1f, fill = false).testTag(SlimRowTags.TITLE),
-                        style = PiType.rowTitle.copy(
+                        style = PiWordTitle.style(title, PiType.rowTitle.copy(
                             fontSize = 14.sp,
                             lineHeight = 20.sp,
                             fontWeight = if (active || named || trailing == SlimRowTrailing.Open || chips.any { it is SlimRowChip.Attention }) FontWeight.SemiBold else FontWeight.Medium,
-                        ),
+                        )),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         softWrap = false,
