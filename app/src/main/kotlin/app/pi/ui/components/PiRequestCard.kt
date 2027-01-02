@@ -160,7 +160,7 @@ private fun mark(tone: String): Pair<ImageVector, Color> = when (tone) {
 @Composable
 private fun Hint(icon: ImageVector, text: String, tint: Color, tag: String) = Row(Modifier.fillMaxWidth().testTag(tag), horizontalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
     Icon(icon, null, Modifier.padding(top = PiSpacing.tiny).size(16.dp), tint = tint)
-    Text(text, style = PiType.caption, color = MaterialTheme.colorScheme.onSurface)
+    Text(text, style = PiType.caption.whole(18f), color = MaterialTheme.colorScheme.onSurface)
 }
 
 @Composable
