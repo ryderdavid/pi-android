@@ -1,0 +1,360 @@
+{
+  "version": 1,
+  "title": "Pi Android",
+  "refresh": "node tools/mockup-kit.mjs refresh",
+  "tokens": {
+    "sources": [
+      "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#toColorScheme",
+      "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#PiSpacing",
+      "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#PiShapes",
+      "app/src/main/kotlin/app/pi/ui/theme/PiThemeStudio.kt#synthesize",
+      "app/src/main/kotlin/app/pi/ui/theme/PiThemeStudio.kt#masterPresets",
+      "app/src/main/kotlin/app/pi/ui/components/PiType.kt#PiType",
+      "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piMaterialSpec",
+      "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piUpwardShadow",
+      "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piThumbShadow",
+      "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsule",
+      "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piCeramicSurface",
+      "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsuleShadow",
+      "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#SOFT_EDGE",
+      "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#HARD_EDGE",
+      "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piHairline"
+    ]
+  },
+  "parts": [
+    {
+      "id": "message-box",
+      "title": "The message box of Agents, Research, Coding and the chats, and the search of Feed and Artifacts",
+      "use": "hint, id; leading=\"attach\" or \"search\" or none; button=\"send\", \"talk\" (Talk until something is typed) or none; value for words that are there. It types. Sending fires the event kit:send with the words in detail. It places itself 12 px from the sides and 8 px from what is below. Stop, with its turning ring, is not in the kit yet.",
+      "sources": [
+        "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#PiComposerShell",
+        "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#COMPOSER_RADIUS",
+        "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#piComposerCrown",
+        "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#PiComposerField",
+        "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#PiComposerText",
+        "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#composerTextStyleOf",
+        "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#composerHintColor",
+        "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#PiComposerSendButton",
+        "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#piQuietDisc",
+        "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#quietFill",
+        "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#PiSendArrowGlyph",
+        "app/src/main/kotlin/app/pi/ui/components/PiComposerParts.kt#PiComposerAttachButton",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piUpwardShadow",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piCeramicSurface",
+        "app/src/main/kotlin/app/pi/ui/components/PiAccentOrb.kt#piAccentSurface",
+        "app/src/main/kotlin/app/pi/ui/components/PiAccentOrb.kt#piAccentFill",
+        "app/src/main/kotlin/app/pi/ui/components/PiAccentOrb.kt#piAccentRim",
+        "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#PiSpacing.composerSendSize",
+        "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#PiSpacing.composerSendIcon",
+        "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#PiSpacing.composerChipSendGap",
+        "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#PiSpacing.composerPageMargin",
+        "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#PiSpacing.composerBottomGap"
+      ],
+      "samples": [
+        {
+          "id": "talk",
+          "width": 420,
+          "height": 110,
+          "html": "<div style=\"position:absolute;inset:auto 0 0\"><kit-part name=\"message-box\" hint=\"Message Peso\" leading=\"attach\" button=\"talk\"></kit-part></div>",
+          "scene": {
+            "scene": "kit-message-box",
+            "state": {
+              "hint": "Message Peso",
+              "leading": "attach",
+              "button": "talk"
+            }
+          }
+        },
+        {
+          "id": "written",
+          "width": 420,
+          "height": 110,
+          "html": "<div style=\"position:absolute;inset:auto 0 0\"><kit-part name=\"message-box\" value=\"Look at the tide\" button=\"send\"></kit-part></div>",
+          "scene": {
+            "scene": "kit-message-box",
+            "state": {
+              "words": "Look at the tide",
+              "button": "send"
+            }
+          }
+        },
+        {
+          "id": "empty",
+          "width": 360,
+          "height": 110,
+          "html": "<div style=\"position:absolute;inset:auto 0 0\"><kit-part name=\"message-box\" hint=\"Message pi…\" button=\"send\"></kit-part></div>",
+          "scene": {
+            "scene": "kit-message-box",
+            "state": {
+              "hint": "Message pi…",
+              "button": "send"
+            }
+          }
+        },
+        {
+          "id": "search",
+          "width": 420,
+          "height": 110,
+          "html": "<div style=\"position:absolute;inset:auto 0 0\"><kit-part name=\"message-box\" hint=\"Search Feed\" leading=\"search\" button=\"none\"></kit-part></div>",
+          "scene": {
+            "scene": "kit-message-box",
+            "state": {
+              "hint": "Search Feed",
+              "leading": "search"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "tab-bar",
+      "title": "The tabs at the bottom",
+      "use": "selected=\"agents\", \"artifacts\", \"research\", \"feed\" or \"coding\"; dot with one of these. Pressing a tab selects it and fires kit:tab with its name in detail. Its ground reaches behind the system's buttons (--safe-bottom).",
+      "sources": [
+        "app/src/main/kotlin/app/pi/ui/components/PiTabBar.kt#PiTabBar",
+        "app/src/main/kotlin/app/pi/ui/components/PiTabBar.kt#TabOf",
+        "app/src/main/kotlin/app/pi/ui/components/PiTabBar.kt#piTabBarHeight",
+        "app/src/main/kotlin/app/pi/ui/components/PiTabBar.kt#MARK_WIDTH",
+        "app/src/main/kotlin/app/pi/ui/components/PiTabBar.kt#MARK_HEIGHT",
+        "app/src/main/kotlin/app/pi/ui/components/PiTabBar.kt#BAR_WIDEST",
+        "app/src/main/kotlin/app/pi/ui/components/PiControls.kt#PiDivider",
+        "app/src/main/kotlin/app/pi/ui/components/PiOctopusIcon.kt#PiOctopusIcon",
+        "app/src/main/kotlin/app/pi/ui/components/PiIcon.kt#PiIconSize",
+        "app/src/main/kotlin/app/pi/ui/components/PiType.kt#PiType.label"
+      ],
+      "samples": [
+        {
+          "id": "agents",
+          "width": 420,
+          "height": 90,
+          "html": "<div style=\"position:absolute;inset:auto 0 0\"><kit-part name=\"tab-bar\" selected=\"agents\" dot=\"feed\"></kit-part></div>",
+          "scene": {
+            "scene": "kit-tab-bar",
+            "state": {
+              "selected": "agents",
+              "dot": "feed"
+            }
+          }
+        },
+        {
+          "id": "wide",
+          "width": 470,
+          "height": 90,
+          "html": "<div style=\"position:absolute;inset:auto 0 0\"><kit-part name=\"tab-bar\" selected=\"feed\"></kit-part></div>",
+          "scene": {
+            "scene": "kit-tab-bar",
+            "state": {
+              "selected": "feed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "round-button",
+      "title": "A round button in a header",
+      "use": "label, id; lifted=\"true\" while content is behind it; inside it stands the icon, an svg with viewBox 0 0 24 24.",
+      "sources": [
+        "app/src/main/kotlin/app/pi/studio/agent/AgentScreen.kt#RoundButton",
+        "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#PiSpacing.chatTopBarAction",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piCeramicSurface",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsule",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsuleShadow"
+      ],
+      "samples": [
+        {
+          "id": "lifted",
+          "width": 420,
+          "height": 80,
+          "html": "<kit-part name=\"header\"><kit-part name=\"header-pill\" title=\"Artifacts\" icon=\"artifacts\" lifted=\"true\"></kit-part><kit-part name=\"round-button\" label=\"What it follows\" lifted=\"true\"><svg viewBox=\"0 0 24 24\"><path d=\"M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4\"/></svg></kit-part></kit-part>",
+          "scene": {
+            "scene": "kit-header-pill",
+            "state": {
+              "title": "Artifacts",
+              "icon": "artifacts",
+              "lifted": true,
+              "button": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "header",
+      "title": "The row of a page's header, below the phone's clock",
+      "use": "inside it stand a header-pill and, if there are any, round-buttons.",
+      "sources": [
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#PiPlacePill",
+        "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#PiSpacing.cardPadding",
+        "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#PiSpacing.tapTarget"
+      ],
+      "samples": [
+        {
+          "id": "plain",
+          "width": 420,
+          "height": 80,
+          "html": "<kit-part name=\"header\"><kit-part name=\"header-pill\" title=\"Artifacts\" icon=\"artifacts\"></kit-part></kit-part>",
+          "scene": {
+            "scene": "kit-header-pill",
+            "state": {
+              "title": "Artifacts",
+              "icon": "artifacts"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "header-pill",
+      "title": "The header of a page as a floating pill",
+      "use": "title, line, id; icon=\"agents\", \"artifacts\", \"research\", \"feed\" or \"coding\", or unread with a number; lifted=\"true\" while content is behind it. Inside it stand the filters: <button class=\"pk-seg\" aria-pressed=\"true\">All</button>. Pressing one selects it and fires kit:filter.",
+      "sources": [
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#PiPlacePill",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#Mark",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#Segment",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#PILL",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#SEGMENT",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#MARK",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#MARK_INSET",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#SEGMENT_SIDE",
+        "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt#HAIR",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piHairline",
+        "app/src/main/kotlin/app/pi/ui/components/PiType.kt#PiType",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piCeramicSurface",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsule",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFloatingCapsuleShadow"
+      ],
+      "samples": [
+        {
+          "id": "filters",
+          "width": 420,
+          "height": 80,
+          "html": "<kit-part name=\"header\"><kit-part name=\"header-pill\" title=\"Feed\" line=\"Updated 1 h ago\" unread=\"3\" lifted=\"true\"><button class=\"pk-seg\" aria-pressed=\"true\">All</button><button class=\"pk-seg\" aria-pressed=\"false\">For you</button><button class=\"pk-seg\" aria-pressed=\"false\">News</button><button class=\"pk-seg\" aria-pressed=\"false\">Saved</button></kit-part><kit-part name=\"round-button\" label=\"What it follows\" lifted=\"true\"><svg viewBox=\"0 0 24 24\"><path d=\"M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4\"/></svg></kit-part></kit-part>",
+          "scene": {
+            "scene": "kit-header-pill",
+            "state": {
+              "title": "Feed",
+              "line": "Updated 1 h ago",
+              "filters": [
+                "All",
+                "For you",
+                "News",
+                "Saved"
+              ],
+              "spread": true,
+              "unread": 3,
+              "lifted": true,
+              "button": true
+            }
+          }
+        },
+        {
+          "id": "chosen",
+          "width": 420,
+          "height": 80,
+          "html": "<kit-part name=\"header\"><kit-part name=\"header-pill\" title=\"Feed\" line=\"Updated 1 h ago\" icon=\"feed\"><button class=\"pk-seg\" aria-pressed=\"false\">All</button><button class=\"pk-seg\" aria-pressed=\"false\">For you</button><button class=\"pk-seg\" aria-pressed=\"true\">News</button><button class=\"pk-seg\" aria-pressed=\"false\">Saved</button></kit-part></kit-part>",
+          "scene": {
+            "scene": "kit-header-pill",
+            "state": {
+              "title": "Feed",
+              "line": "Updated 1 h ago",
+              "filters": [
+                "All",
+                "For you",
+                "News",
+                "Saved"
+              ],
+              "spread": true,
+              "chosen": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "fade-top",
+      "title": "Content that runs up behind a floating header",
+      "use": "header: height of the header with the clock, and 22 more on a page with a header-pill, in px; clock: height of the phone's clock. Place the content below it in the same box.",
+      "sources": [
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#PiChatEdge",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#CHAT_EDGE_REACH",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#AT_CLOCK",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#PiEdgeScrim",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#SOFT_EDGE",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFade",
+        "app/src/main/kotlin/app/pi/ui/components/PiFloatingPage.kt#PiFloatingPage",
+        "app/src/main/kotlin/app/pi/ui/components/PiFloatingPage.kt#FEATHER"
+      ],
+      "samples": [
+        {
+          "id": "clock",
+          "width": 240,
+          "height": 320,
+          "html": "<div style=\"position:absolute;inset:0;background:var(--color-accent)\"></div><kit-part name=\"fade-top\" header=\"110\" clock=\"36\"></kit-part><kit-part name=\"fade-bottom\" dock=\"70\" under=\"8\"></kit-part>",
+          "scene": {
+            "scene": "kit-fades",
+            "state": {
+              "header": 110,
+              "clock": 36,
+              "dock": 70,
+              "under": 8
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "fade-bottom",
+      "title": "Content that disappears behind a message box",
+      "use": "dock: height of the message box with the space below it; under: that space. Only for a box with nothing above it.",
+      "sources": [
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#PiDockScrim",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#PiEdgeScrim",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#SOFT_EDGE_UP",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#SOFT_EDGE",
+        "app/src/main/kotlin/app/pi/ui/components/PiMaterial.kt#piFade"
+      ],
+      "samples": [
+        {
+          "id": "box",
+          "width": 240,
+          "height": 320,
+          "html": "<div style=\"position:absolute;inset:0;background:var(--color-accent)\"></div><kit-part name=\"fade-top\" header=\"90\"></kit-part><kit-part name=\"fade-bottom\" dock=\"62\" under=\"8\"></kit-part>",
+          "scene": {
+            "scene": "kit-fades",
+            "state": {
+              "header": 90,
+              "dock": 62,
+              "under": 8
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "type",
+      "title": "A line in one of the app's type roles",
+      "use": "role=\"display\", \"screen-title\", \"section-title\", \"top-bar-title\", \"row-title\", \"prose\", \"body\", \"caption\", \"chip-label\" or \"label\"; inside it stand the words. In CSS of your own: font:var(--type-body);letter-spacing:var(--tracking-body);text-box:trim-both text.",
+      "sources": [
+        "app/src/main/kotlin/app/pi/ui/components/PiType.kt#PiType",
+        "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#piPrecise",
+        "app/src/main/kotlin/app/pi/ui/theme/PiTheme.kt#piLineHeightStyle",
+        "app/src/main/kotlin/app/pi/ui/theme/PiTypographyProfile.kt#build"
+      ],
+      "samples": [
+        {
+          "id": "roles",
+          "width": 300,
+          "height": 348,
+          "html": "<div style=\"position:absolute;inset:14px;display:grid;grid-auto-rows:32px;justify-items:start\"><kit-part name=\"type\" role=\"display\">Spring tides</kit-part><kit-part name=\"type\" role=\"screen-title\">Spring tides</kit-part><kit-part name=\"type\" role=\"section-title\">Spring tides</kit-part><kit-part name=\"type\" role=\"top-bar-title\">Spring tides</kit-part><kit-part name=\"type\" role=\"row-title\">Spring tides</kit-part><kit-part name=\"type\" role=\"prose\">Spring tides</kit-part><kit-part name=\"type\" role=\"body\">Spring tides</kit-part><kit-part name=\"type\" role=\"caption\">Spring tides</kit-part><kit-part name=\"type\" role=\"chip-label\">Spring tides</kit-part><kit-part name=\"type\" role=\"label\">Spring tides</kit-part></div>",
+          "scene": {
+            "scene": "kit-type",
+            "state": {
+              "words": "Spring tides"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

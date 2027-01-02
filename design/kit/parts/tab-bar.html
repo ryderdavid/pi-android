@@ -1,0 +1,31 @@
+<!-- PiTabBar -->
+<style>
+.pk-tabs { position: relative; z-index: 5; background: var(--scheme-surface-container); border-top: var(--space-hairline-thin) solid var(--scheme-outline-variant); padding-bottom: var(--safe-bottom, 0px); }
+.pk-tabs > div { display: flex; max-width: 445px; margin: 0 auto; height: calc(45px + 16px * var(--ts)); }
+.pk-tabs button { flex: 1; min-width: 0; padding-top: var(--space-gutter); display: flex; flex-direction: column; align-items: center; gap: var(--space-tiny); color: var(--color-muted); font: var(--type-label); letter-spacing: var(--tracking-label); }
+.pk-tabs span { position: relative; top: -.5px; text-box: trim-both text; }
+.pk-tabs i { position: relative; width: 60px; height: 32px; border-radius: 16px; display: grid; place-items: center; flex: none; }
+.pk-tabs svg { width: 22px; height: 22px; }
+.pk-tabs b { display: none; position: absolute; left: 41px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent); }
+.pk-tabs[data-selected="agents"] [data-tab="agents"], .pk-tabs[data-selected="artifacts"] [data-tab="artifacts"], .pk-tabs[data-selected="research"] [data-tab="research"], .pk-tabs[data-selected="feed"] [data-tab="feed"], .pk-tabs[data-selected="coding"] [data-tab="coding"] { color: var(--color-accent); font-weight: 600; }
+.pk-tabs[data-selected="agents"] [data-tab="agents"] i, .pk-tabs[data-selected="artifacts"] [data-tab="artifacts"] i, .pk-tabs[data-selected="research"] [data-tab="research"] i, .pk-tabs[data-selected="feed"] [data-tab="feed"] i, .pk-tabs[data-selected="coding"] [data-tab="coding"] i { background: color-mix(in srgb, var(--color-accent) 14%, transparent); }
+[data-theme="dark"] .pk-tabs[data-selected="agents"] [data-tab="agents"] i, [data-theme="dark"] .pk-tabs[data-selected="artifacts"] [data-tab="artifacts"] i, [data-theme="dark"] .pk-tabs[data-selected="research"] [data-tab="research"] i, [data-theme="dark"] .pk-tabs[data-selected="feed"] [data-tab="feed"] i, [data-theme="dark"] .pk-tabs[data-selected="coding"] [data-tab="coding"] i { background: color-mix(in srgb, var(--color-accent) 22%, transparent); }
+.pk-tabs[data-dot="agents"] [data-tab="agents"] b, .pk-tabs[data-dot="artifacts"] [data-tab="artifacts"] b, .pk-tabs[data-dot="research"] [data-tab="research"] b, .pk-tabs[data-dot="feed"] [data-tab="feed"] b, .pk-tabs[data-dot="coding"] [data-tab="coding"] b { display: block; }
+</style>
+<nav class="pk-tabs" data-id="{{id|tabs}}" data-selected="{{selected|agents}}" data-dot="{{dot}}">
+  <div role="tablist">
+    <button role="tab" data-tab="agents" data-id="tab-agents"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14.2A7 7 0 1 1 17 14.2"/><path d="M7 14.2c0 1.9-1 3-2.5 3-1 0-1.7-.5-2-1.3M17 14.2c0 1.9 1 3 2.5 3 1 0 1.7-.5 2-1.3M10.3 15.5v2.2c0 1.9-1.1 3.3-2.8 3.3M13.7 15.5v2.2c0 1.9 1.1 3.3 2.8 3.3"/><path stroke-width="2.4" d="M9.6 9.8h.01M14.4 9.8h.01"/></svg><b></b></i><span>Agents</span></button>
+    <button role="tab" data-tab="artifacts" data-id="tab-artifacts"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg><b></b></i><span>Artifacts</span></button>
+    <button role="tab" data-tab="research" data-id="tab-research"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg><b></b></i><span>Research</span></button>
+    <button role="tab" data-tab="feed" data-id="tab-feed"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18h-5M18 14h-8M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2"/><rect x="10" y="6" width="8" height="4" rx="1"/></svg><b></b></i><span>Feed</span></button>
+    <button role="tab" data-tab="coding" data-id="tab-coding"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v16M4 7c0-1.7 1.3-3 3-3h13M18 20c-1.7 0-3-1.3-3-3V4"/></svg><b></b></i><span>Coding</span></button>
+  </div>
+</nav>
+<script>
+document.querySelectorAll(".pk-tabs").forEach((bar) => bar.addEventListener("click", (e) => {
+  const tab = e.target.closest("[data-tab]")?.dataset.tab;
+  if (!tab || tab === bar.dataset.selected) return;
+  bar.dataset.selected = tab;
+  bar.dispatchEvent(new CustomEvent("kit:tab", { bubbles: true, detail: tab }));
+}));
+</script>

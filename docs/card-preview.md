@@ -40,6 +40,9 @@ To add any screen, component, or combination, add a lambda in
 "my-scene" to { state -> MyComposable(label = state.getValue("label").jsonPrimitive.content) },
 ```
 
+`"theme":"owner"` draws in the owner's theme instead of the default one. The mockup kit (`design/kit`) uses this mode for its pictures and, with the
+scene `kit-tokens`, for the theme's values, which are written to scene-N.json.
+
 Use fixture data and no-op callbacks. The host supplies PiTheme and a page background.
 Layoutlib does not run a phone's services, gestures, WebView or live camera. Use the
 A35 for those. Only compile trusted code. Scene mode is selected at Java startup

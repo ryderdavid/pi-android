@@ -38,5 +38,6 @@ replies.forEach((line, i) => {
     }
     const path = resolve(out, `scene-${i + 1}.png`);
     writeFileSync(path, Buffer.from(reply.base64, "base64"));
+    if (reply.tokens) writeFileSync(resolve(out, `scene-${i + 1}.json`), JSON.stringify(reply.tokens, null, 2) + "\n");
     console.log(`${path} (${reply.width} × ${reply.height})`);
 });

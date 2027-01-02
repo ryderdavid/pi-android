@@ -3,6 +3,7 @@
     {"when": ["**/*.kt"], "run": "python3 tools/check-nested-comments.py", "minutes": 1, "guard": true},
     {"when": ["app/src/main/**"], "run": "node tools/check-i18n.mjs", "minutes": 1, "guard": true},
     {"when": ["app/src/main/**", "tools/check-ui-consistency*", "tools/ui-consistency-baseline.json"], "run": "node tools/check-ui-consistency.mjs", "minutes": 1, "guard": true},
+    {"when": ["app/src/main/**", "design/kit/**", "tools/mockup-kit.mjs"], "run": "node tools/mockup-kit.mjs check", "minutes": 1, "guard": true},
     {"when": ["app/**", "benchmark/**", "tools/check-startup-perf.mjs"], "run": "node tools/check-startup-perf.mjs", "minutes": 1, "guard": true},
     {"when": ["app/src/main/**", "tools/check-android-apis.sh"], "run": "bash tools/check-android-apis.sh", "minutes": 1, "guard": true},
     {"when": ["pi-remote-daemon/src/build-*.ts", "pi-remote-daemon/src/branch-hold.ts", "pi-remote-daemon/test/build-*.test.ts", "pi-remote-daemon/test/branch-hold.test.ts"], "run": "cd pi-remote-daemon && node --test test/build-line.test.ts test/build-work.test.ts test/branch-hold.test.ts", "minutes": 5},

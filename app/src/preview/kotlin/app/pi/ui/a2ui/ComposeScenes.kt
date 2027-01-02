@@ -24,6 +24,8 @@ import app.pi.ui.screens.ChatEmptyWelcome
 import app.pi.ui.genui.GenUiFence
 import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
+import app.pi.ui.theme.PiThemeStudio
+import app.pi.ui.theme.PiTypographyProfile
 import kotlinx.serialization.json.*
 
 // Layoutlib's stub editor returns null from put*(), breaking chained first-run settings.
@@ -67,7 +69,14 @@ private val scenes = mapOf<String, @Composable (JsonObject) -> Unit>(
     },
     // One pi-ui block, as an answer shows it. A card of a2ui parts is drawn by the card mode.
     "pi-ui" to { state -> Box(Modifier.padding(PiSpacing.blockGap)) { GenUiFence(state.getValue("body").jsonPrimitive.content, closed = true) } },
-)
+) + kitScenes
+
+/** Solarized with the phone's own font, as on the owner's phone: the same as OwnersTheme of the tests on a device. */
+@Composable
+private fun OwnersLook(dark: Boolean, content: @Composable () -> Unit) {
+    val s = PiThemeStudio.masterPresets.first { it.id == "solarized" }
+    PiTheme(dark = dark, palette = PiThemeStudio.synthesize(s.canvasFor(dark), s.accentHue), typographyProfile = PiTypographyProfile.build(proseFont = PiTypographyProfile.FONT_SYSTEM), content = content)
+}
 
 internal class ComposeScene(private val request: JsonObject) {
     private fun field(key: String) = request[key]?.jsonPrimitive
@@ -78,6 +87,7 @@ internal class ComposeScene(private val request: JsonObject) {
     private val scale = field("density")?.int ?: 2
     private val font = field("fontScale")?.float ?: 1f
     private val dark = field("dark")?.boolean ?: true
+    private val owners = when (field("theme")?.content) { null, "pi" -> false; "owner" -> true; else -> throw IllegalArgumentException("theme is pi or owner") }
     val time = field("timeMs")?.long ?: 200L
 
     init {
@@ -101,9 +111,8 @@ internal class ComposeScene(private val request: JsonObject) {
         val base = LocalContext.current
         val context = remember(base) { SceneContext(base) }
         CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides config, LocalDensity provides Density(scale.toFloat(), font)) {
-            PiTheme(dark = dark) {
-                Box(Modifier.fillMaxSize().background(PiTheme.palette.pageBg)) { content(state) }
-            }
+            val page: @Composable () -> Unit = { Box(Modifier.fillMaxSize().background(PiTheme.palette.pageBg)) { content(state) } }
+            if (owners) OwnersLook(dark, page) else PiTheme(dark = dark, content = page)
         }
     }
 }

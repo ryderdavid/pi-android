@@ -98,6 +98,7 @@ fun main(args: Array<String>) {
                         put("height", image.height)
                         put("type", "image/png")
                         put("base64", Base64.getEncoder().encodeToString(bytes.toByteArray()))
+                        KitTokens.take()?.let { put("tokens", it) }
                     }
                 } catch (e: Exception) {
                     buildJsonObject { put("error", e.message ?: e.javaClass.simpleName) }
