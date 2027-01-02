@@ -251,6 +251,8 @@ object PiIcons {
     val Logout: ImageVector get() = Lucide.LogOut
     val Flag: ImageVector get() = Lucide.Flag
     val Bookmark: ImageVector get() = Lucide.Bookmark
+    /** Something is saved (openspec filled-bookmark). */
+    val BookmarkFilled: ImageVector by lazy { Lucide.Bookmark.withInside(1f) }
     val Pin: ImageVector get() = Lucide.Pin
     val Reply: ImageVector get() = Lucide.CornerDownLeft
     val Users: ImageVector get() = Lucide.Users

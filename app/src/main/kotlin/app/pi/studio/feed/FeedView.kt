@@ -244,9 +244,8 @@ internal fun FeedCard(
                 if (!item.doing) {
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                     if (item.kind != "update") PiIconSquareButton(
-                        PiIcons.Bookmark, if (item.saved) tr("取消保存", "Saved. Tap to undo") else tr("保存", "Save"), onSave,
-                        tint = if (item.saved) palette.accent else palette.muted, size = PiSpacing.chatTopBarAction,
-                        containerColor = if (item.saved) palette.selectedBg else androidx.compose.ui.graphics.Color.Transparent,
+                        if (item.saved) PiIcons.BookmarkFilled else PiIcons.Bookmark, if (item.saved) tr("取消保存", "Saved. Tap to undo") else tr("保存", "Save"), onSave,
+                        tint = if (item.saved) palette.accent else palette.muted, size = PiSpacing.chatTopBarAction, containerColor = androidx.compose.ui.graphics.Color.Transparent,
                     )
                     PiIconSquareButton(PiIcons.Close, tr("不感兴趣", "Not for me"), onDismiss, Modifier.offset(x = 10.dp), tint = palette.muted, size = PiSpacing.scrollArrowTap)
                 }
