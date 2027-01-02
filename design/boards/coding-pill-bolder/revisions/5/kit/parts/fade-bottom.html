@@ -1,0 +1,6 @@
+<!-- PiDockScrim without anything above the box -->
+<style>
+.pk-fade-bottom { position: absolute; z-index: 3; inset: auto 0 0; height: var(--dock); pointer-events: none; background: var(--color-page-bg);
+  mask: linear-gradient(#000 0 0) 0 100% / 100% calc(var(--under) + 1px) no-repeat, linear-gradient(to top, var(--fade-soft)) 0 0 / 100% calc(var(--dock) - var(--under)) no-repeat; }
+</style>
+<div class="pk-fade-bottom" style="--dock: {{dock|62}}px; --under: {{under|8}}px"></div>

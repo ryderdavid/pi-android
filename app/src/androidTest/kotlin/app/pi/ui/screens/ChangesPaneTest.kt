@@ -74,11 +74,9 @@ class ChangesPaneTest {
     private fun there(tag: String) = rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     /** A real touch next to an open menu, which closes it. */
     private fun beside() { inst.uiAutomation.executeShellCommand("input tap 8 ${context.resources.displayMetrics.heightPixels * 2 / 3}").close(); Thread.sleep(700); rule.waitForIdle() }
-    /** Two drop-downs, or one menu that stays open. */
-    private fun status(scope: String, word: String) {
-        if (there("filter-status")) { press("filter-status"); press("filter-$scope") }
-        else { press("place-filter"); rule.onNode(hasText(word) and hasAnyAncestor(hasTestTag("place-filter-menu"))).performClick(); beside(); rule.waitForIdle() }
-    }
+    /** One menu, which stays open. */
+    private fun choose(word: String) { rule.onNode(hasText(word) and hasAnyAncestor(hasTestTag("place-filter-menu"))).performClick(); rule.waitForIdle() }
+    private fun status(word: String) { press("place-filter"); choose(word); beside() }
     private fun keep(name: String) {
         val keys = listOf("fold-0", "compare-0", "quote-0", "daemon-0", "export-0", "sync-1", "mic-0", "rename-0", "web-0", "fold-1", "draft-0", "recent-0", "backup-0", "search-0", "clean-0", "paths-0", "voice-0", "retry-0", "sync-0")
         keepBoardPicture(rule, rule.activity.window.decorView, "kanban-$name", mapOf(
@@ -90,7 +88,7 @@ class ChangesPaneTest {
             "signoff:c2" to listOf("check-search-2"),
             "signoff-note:c1" to listOf("note-search-1"),
             "sessions-part:working" to listOf("working-heading"), "sessions-part:recent" to listOf("recent-heading"),
-            "place-pill" to listOf("pill"), "view-list" to listOf("sessions"), "view-changes" to listOf("changes"), "project-filter" to listOf("pick-project"), "filter-status" to listOf("pick-status"), "place-filter" to listOf("pick-filter"), "pi-tab-bar" to listOf("tabs"), "changes-search" to listOf("search"), "sessions-search-open" to listOf("search"),
+            "place-pill" to listOf("pill"), "view-list" to listOf("view-sessions"), "project-filter" to listOf("filter"), "place-filter" to listOf("filter"), "changes-needs" to listOf("needs-line"), "place-filter-menu" to listOf("filter-menu"), "pi-tab-bar" to listOf("tabs"), "changes-search" to listOf("search"), "sessions-search-open" to listOf("search"),
             "signoff-send" to listOf(if (small) "submit-search" else "submit-daemon"),
         ))
     }
@@ -213,7 +211,7 @@ class ChangesPaneTest {
         press("beads-daemon"); await("change-detail"); rule.onNodeWithText("Restore the job").assertExists(); press("close-sheet")
         press("spec-daemon"); await("change-detail"); rule.onNodeWithText("proposal.md").assertExists(); press("close-sheet")
         press("change-daemon"); await("change-detail"); press("close-sheet")
-        serve(rows.filter { it.lane == "closed" }); status("closed", "Closed"); await("card-clean")
+        serve(rows.filter { it.lane == "closed" }); status("Closed"); await("card-clean")
         press("proof-clean"); await("change-detail"); keep("script"); press("close-sheet")
     }
 
@@ -248,7 +246,7 @@ class ChangesPaneTest {
     @Test fun review() {
         setup(); await("card-export")
         val deployed = rows.filter { it.lane == "delivered" }.sortedByDescending { small && it.id == "search" }
-        serve(deployed); status("needs", "Needs you")
+        serve(deployed); press("changes-needs")
         val id = if (small) "search" else "daemon"
         press("signoff-$id"); await("signoff:c0")
         node("signoff-send").assertIsNotEnabled()
@@ -269,11 +267,11 @@ class ChangesPaneTest {
         keep(if (small) "narrow" else "approve")
         press("signoff-$id"); press("signoff-$id"); await("signoff:c0")
         node("signoff-send").assertIsEnabled()
-        serve(emptyList()); status("open", "All"); await("empty"); status("needs", "Needs you"); await("empty"); keep("empty")
-        press("reset"); assertTrue(there("filter-status") || there("place-filter"))
+        serve(emptyList()); status("All"); await("empty"); status("Needs you"); await("empty"); keep("empty")
+        press("reset"); assertTrue(there("place-filter"))
     }
 
-    /** Board coding-floating-pill, revision 6. Pictures: files/boards. */
+    /** Board coding-pill-bolder, revision 6. Pictures: files/boards. */
     @Test fun theScreensOfThePill() {
         context.getSharedPreferences("change-requests", 0).edit().clear().commit()
         setup(sessions = true); serve(rows, setOf("new")); dark = false; await("sessions-part:working")
@@ -284,20 +282,25 @@ class ChangesPaneTest {
         both("sessions")
         press("project-filter"); await("project-filter:pi-android"); keep("pill-menu"); press("project-filter:pi-android")
         rule.onNodeWithText("Resume jobs after reconnecting").assertDoesNotExist()
-        keep("pill-project")
+        both("project")
         // The same project in Changes, which asks the Mac for it.
         serve(rows.filter { it.project == "pi-android" }); press("view-changes"); await("card-fold")
         rule.waitUntil(6_000) { PracticeMac.asked.any { "changes" in it && "project=pi-android" in it } }
-        val joined = there("place-filter"); if (context.resources.configuration.fontScale < 0.9f) assertEquals("both fit from 412 on", context.resources.configuration.screenWidthDp < 412, joined); keep("pill-changes-project")
-        serve(rows)
-        if (joined) { press("place-filter"); press("project-filter:all"); await("card-export"); both("narrowfilter"); beside(); rule.waitForIdle() }
-        else { press("project-filter"); press("project-filter:all"); await("card-export"); press("filter-status"); keep("pill-status"); press("filter-needs"); rule.waitForIdle(); assertFalse("a choice does not change the form", there("place-filter")); press("filter-status"); press("filter-open"); await("card-export") }
+        fun says(words: String) = node("place-filter").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(words)))
+        both("changes-project"); says("Filter: pi-android")
+        serve(rows); press("place-filter"); press("project-filter:all"); await("card-export"); both("filter"); choose("Closed"); says("Filter: Closed"); node("changes-needs").assertDoesNotExist()
+        press("project-filter:pi-android"); says("Filter: Closed: pi-android"); keep("pill-both"); press("project-filter:all"); choose("All"); beside(); await("card-export"); says("Filter")
         both("changes")
-        // Nothing waits: no number, and the same form.
-        val none = rows.filter { !it.needsReview }; val before = PracticeMac.asked.size
-        serve(none); rule.mainClock.advanceTimeBy(9_000); rule.waitUntil(6_000) { PracticeMac.asked.drop(before).any { "/changes?" in it } }; Thread.sleep(500); rule.waitForIdle()
-        assertEquals(joined, there("place-filter"))
-        if (!joined) node("filter-status").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Status: All")))
+        // One tap shows only what needs him, one more all. The number stays while the Mac is asked.
+        val needs = rows.count { it.needsReview }
+        rule.onNodeWithText("$needs need you").assertIsDisplayed()
+        serve(rows.filter { it.needsReview }); press("changes-needs"); rule.onNodeWithText("$needs need you").assertIsDisplayed(); await("card-search")
+        rule.waitUntil(6_000) { PracticeMac.asked.any { "scope=needs" in it } }; node("card-export").assertDoesNotExist(); says("Filter"); both("needs")
+        serve(rows); press("changes-needs"); await("card-export")
+        // Nothing waits: no button.
+        val before = PracticeMac.asked.size
+        serve(rows.filter { !it.needsReview }); rule.mainClock.advanceTimeBy(9_000); rule.waitUntil(6_000) { PracticeMac.asked.drop(before).any { "/changes?" in it } }; Thread.sleep(500); rule.waitForIdle()
+        node("changes-needs").assertDoesNotExist()
         serve(rows); rule.mainClock.advanceTimeBy(9_000); rule.waitForIdle()
         press("view-list"); await("sessions-list")
         node("sessions-list").performTouchInput { swipeUp(startY = centerY + 200f, endY = centerY - 200f, durationMillis = 1200) }

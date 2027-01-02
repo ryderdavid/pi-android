@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +53,10 @@ fun PiChip(
     accentColor: Color? = null,
     /** An action in a shaded line, such as Redraw under a graphic: no outline, no shadow, a little larger. */
     plain: Boolean = false,
+    /** Something waits for the owner: as large as [plain], with an outline, bold words and the icon in the accent. */
+    waits: Boolean = false,
 ) {
+    val large = plain || waits
     val palette = PiTheme.palette
     val view = LocalView.current
     val interaction = remember { MutableInteractionSource() }
@@ -61,7 +65,7 @@ fun PiChip(
     val bg by animateColorAsState(
         targetValue = if (selected) {
             // Opaque: a list may pass behind it.
-            tone.copy(alpha = if (PiTheme.isDark) 0.18f else 0.13f).compositeOver(MaterialTheme.colorScheme.surfaceContainerLow)
+            tone.copy(alpha = if (PiTheme.isDark) 0.18f else 0.13f).compositeOver(if (waits) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow)
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
@@ -77,18 +81,18 @@ fun PiChip(
         animationSpec = PiMotion.tweenQuick(),
         label = "pi-chip-border",
     )
-    val fg = if (selected) tone else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f)
+    val fg = if (selected) tone else MaterialTheme.colorScheme.onSurface.copy(alpha = if (waits) 1f else 0.84f)
 
     Row(
         modifier = modifier
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
             .piPressScale(interaction, pressedScale = PiMotion.pressScale, enabled = enabled)
-            .height(if (plain) 34.dp else 32.dp)
+            .height(if (large) 34.dp else 32.dp)
             .piSurface(
-                depth = if (selected && enabled && !plain) PiDepth.Card else PiDepth.Flat,
-                shape = if (plain) CircleShape else CHIP_SHAPE,
+                depth = if (selected && enabled && !large) PiDepth.Card else PiDepth.Flat,
+                shape = if (large) CircleShape else CHIP_SHAPE,
                 containerColor = bg,
-                borderColor = if (plain) Color.Transparent else border,
+                borderColor = if (plain || waits && selected) Color.Transparent else border,
                 borderWidth = if (selected) 1.dp else PiSpacing.hairlineThin,
             )
             .clickable(
@@ -100,12 +104,12 @@ fun PiChip(
                 PiTactile.tick(view)
                 onClick()
             }
-            .padding(start = 11.dp, end = if (plain) 14.dp else 11.dp),
+            .padding(start = if (waits) 12.dp else 11.dp, end = if (waits && trailingIcon != null) 10.dp else if (large) 14.dp else 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (plain) 7.dp else 5.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(if (large) 7.dp else 5.dp, Alignment.CenterHorizontally),
     ) {
         if (leadingIcon != null) {
-            PiIcon(leadingIcon, size = PiIconSize.Inline, tint = fg, contentDescription = null)
+            PiIcon(leadingIcon, if (waits) Modifier.size(PiSpacing.controlGlyph) else Modifier, size = PiIconSize.Inline, tint = if (waits) tone else fg, contentDescription = null)
         }
         if (!glyph.isNullOrEmpty()) {
             Text(
@@ -117,13 +121,13 @@ fun PiChip(
         }
         Text(
             text = text,
-            style = (if (plain) PiType.body else PiTheme.text.meta).copy(
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            style = (if (large) PiType.body else PiTheme.text.meta).copy(
+                fontWeight = if (selected || waits) FontWeight.SemiBold else FontWeight.Medium,
             ),
             color = fg,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (trailingIcon != null) PiIcon(trailingIcon, size = PiIconSize.Inline, tint = fg, contentDescription = null)
+        if (trailingIcon != null) PiIcon(trailingIcon, if (waits) Modifier.size(PiSpacing.controlGlyph) else Modifier, size = PiIconSize.Inline, tint = fg, contentDescription = null)
     }
 }

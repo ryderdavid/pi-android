@@ -1,0 +1,72 @@
+<!-- PiComposerShell with PiComposerField. The shell's fill is piCeramicSurface, the light on it piComposerCrown. -->
+<style>
+.pk-box { --base: var(--scheme-surface-container-high); --catch: color-mix(in oklab, #fff, var(--color-page-bg) 30%); --band: 2.5px;
+  --fill: linear-gradient(color-mix(in oklab, var(--base), var(--catch) 22%), var(--base) 46%, color-mix(in oklab, var(--base), var(--color-page-bg) 8%));
+  --shine: color-mix(in srgb, var(--catch) 98%, transparent); --crown: color-mix(in srgb, var(--catch) 55%, transparent); --crown-focus: color-mix(in srgb, var(--color-accent) 4.5%, transparent);
+  position: relative; margin: 0 var(--space-composer-page-margin) var(--space-composer-bottom-gap); border-radius: 26px; display: flex; align-items: center; gap: var(--space-composer-chip-send-gap);
+  padding: 7px var(--space-composer-chip-send-gap) 7px 16px; box-shadow: var(--shadow-upward);
+  background: linear-gradient(var(--crown), transparent 36%), linear-gradient(var(--shine), transparent) 0 0 / 100% var(--band) no-repeat, var(--fill); }
+[data-theme="dark"] .pk-box { --base: color-mix(in oklab, var(--scheme-surface-container-high), #fff 2.5%); --catch: color-mix(in oklab, #fff, var(--color-text) 22%); --band: 2px;
+  --fill: linear-gradient(color-mix(in oklab, var(--base), var(--catch) 5.2%), var(--base) 44%, oklch(from var(--base) calc(l - .022) calc(c * .96) h));
+  --shine: color-mix(in srgb, var(--catch) 24%, transparent); --crown: rgba(255, 255, 255, .045); --crown-focus: color-mix(in srgb, var(--color-accent) 7%, transparent); }
+.pk-box::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 .85px color-mix(in oklab, var(--color-border-muted), var(--color-border) 35%); }
+.pk-box:is(:focus-within, [data-focused="true"]) { --crown: var(--crown-focus); }
+[data-theme="dark"] .pk-box:is(:focus-within, [data-focused="true"]) { --shine: color-mix(in srgb, var(--catch) 30%, transparent); --crown: var(--crown-focus); }
+.pk-box:is(:focus-within, [data-focused="true"])::after { --low: color-mix(in oklab, var(--color-border-muted), var(--color-accent) 60%); box-shadow: none; padding: 1px; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  background: linear-gradient(color-mix(in srgb, var(--color-accent) 70%, transparent), color-mix(in srgb, color-mix(in oklab, var(--color-accent), var(--low) 40%) 70%, transparent) 40%, color-mix(in srgb, var(--low) 70%, transparent)); }
+.pk-own { width: 32px; height: 32px; margin: 0 4px; flex: none; display: grid; place-items: center; color: var(--color-muted); }
+.pk-own:empty { display: none; }
+.pk-box:not([data-leading="none"]), .pk-box:has(.pk-own:not(:empty)) { padding-left: var(--space-composer-chip-send-gap); }
+.pk-box input { flex: 1; min-width: 0; height: 40px; outline: 0; font: 400 calc(16px * var(--ts)) / calc(24.32px * var(--ts)) var(--font); color: var(--scheme-on-surface); caret-color: var(--color-accent); text-overflow: ellipsis; }
+.pk-box input::placeholder { color: color-mix(in srgb, var(--scheme-on-surface-variant) 64%, transparent); opacity: 1; }
+.pk-lead { width: 40px; height: 40px; display: none; place-items: center; color: var(--color-muted); flex: none; }
+.pk-lead svg { width: 22px; height: 22px; }
+.pk-box[data-leading="attach"] .pk-attach, .pk-box[data-leading="search"] .pk-search { display: grid; }
+.pk-send { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; position: relative; color: var(--color-on-accent); transition: scale .17s;
+  background: linear-gradient(color-mix(in oklab, var(--color-accent), #fff 18%), var(--color-accent) 48%, color-mix(in oklab, var(--color-accent), #000 16%)); }
+.pk-send::after { content: ""; position: absolute; inset: 0; border-radius: 50%; padding: .9px; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  background: linear-gradient(color-mix(in srgb, color-mix(in oklab, var(--color-accent), #fff 42%) 78%, transparent), color-mix(in srgb, var(--color-accent) 25%, transparent) 55%, color-mix(in srgb, color-mix(in oklab, var(--color-accent), #000 34%) 65%, transparent)); }
+.pk-send svg { width: 18px; height: 18px; }
+.pk-send .pk-arrow { stroke-width: 1.9; }
+.pk-send:active { scale: .92; }
+.pk-box[data-button="none"] .pk-send, .pk-mic, .pk-stop { display: none; }
+/* PiComposerStopButton: a disc in the colour of the text, in a ring. Once something is typed it is Send. */
+.pk-stop { width: 40px; height: 40px; border-radius: 50%; flex: none; place-items: center; position: relative; transition: scale .17s; }
+.pk-stop:active { scale: .92; }
+.pk-stop::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--color-text); }
+.pk-stop::after { content: ""; position: relative; width: 11px; height: 11px; border-radius: 2px; background: var(--color-page-bg); }
+.pk-stop > .pk-spin { position: absolute; inset: 0; color: color-mix(in srgb, var(--color-accent) 72%, transparent); }
+.pk-stop > .pk-spin circle:first-child { stroke: var(--color-accent); }
+.pk-box[data-button="stop"]:has(input:placeholder-shown) .pk-stop { display: grid; }
+.pk-box[data-button="stop"]:has(input:placeholder-shown) .pk-send { display: none; }
+.pk-box[data-button="talk"]:has(input:placeholder-shown) .pk-mic { display: block; }
+.pk-box[data-button="talk"]:has(input:placeholder-shown) .pk-arrow { display: none; }
+.pk-box[data-button="send"]:has(input:placeholder-shown) .pk-send { --ink: 0, 0, 0; scale: .965; background: rgba(var(--ink), .055); color: color-mix(in srgb, var(--color-muted) 54%, transparent); }
+[data-theme="dark"] .pk-box[data-button="send"]:has(input:placeholder-shown) .pk-send { --ink: 255, 255, 255; background: rgba(var(--ink), .065); }
+.pk-box[data-button="send"]:has(input:placeholder-shown) .pk-send::after { padding: .65px; background: linear-gradient(rgba(var(--ink), .1), rgba(var(--ink), .05)); }
+</style>
+<div class="pk-box" data-id="{{id|message-box}}" data-leading="{{leading|none}}" data-button="{{button|send}}" data-after="{{after|send}}" data-focused="{{focused}}">
+  <button class="pk-lead pk-attach" data-id="{{id|message-box}}-attach" aria-label="Attach image or file" data-as-is="opens the picker for pictures and files, as today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/></svg></button>
+  <span class="pk-lead pk-search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span>
+  <span class="pk-own">{{slot}}</span>
+  <input data-id="{{id|message-box}}-text" aria-label="{{hint|Message}}" placeholder="{{hint| }}" value="{{value}}" autocomplete="off">
+  <button class="pk-send" data-id="{{id|message-box}}-send" aria-label="Send"><svg class="pk-arrow" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 15.4V2.6"/><path d="M4.8 6.8 9 2.6l4.2 4.2"/></svg><svg class="pk-mic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19v3M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg></button>
+  <button class="pk-stop" data-id="{{id|message-box}}-stop" aria-label="Stop"><kit-part name="spinner" size="40" stroke="1.5" at="{{at}}"></kit-part></button>
+</div>
+<script>
+document.querySelectorAll(".pk-box").forEach((box) => {
+  const input = box.querySelector("input");
+  const send = () => {
+    const words = input.value.trim();
+    if (!words) return;
+    input.value = "";
+    box.dispatchEvent(new CustomEvent("kit:send", { bubbles: true, detail: words }));
+  };
+  box.querySelector(".pk-send").addEventListener("click", send);
+  box.querySelector(".pk-stop").addEventListener("click", () => {
+    box.dataset.button = box.dataset.after;
+    box.dispatchEvent(new CustomEvent("kit:stop", { bubbles: true }));
+  });
+  input.addEventListener("keydown", (e) => e.key === "Enter" && send());
+});
+</script>

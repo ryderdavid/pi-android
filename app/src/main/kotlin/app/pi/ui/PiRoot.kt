@@ -424,6 +424,8 @@ fun PiSeg(
     shares: List<Float>? = null,
     /** After a name: how many wait there. */
     counts: Map<Int, Int> = emptyMap(),
+    /** Little room beside and between the words, as in a menu. */
+    dense: Boolean = false,
 ) {
     val view = LocalView.current
     val isDark = PiTheme.isDark
@@ -540,7 +542,7 @@ fun PiSeg(
                                 onSelect(index)
                             }
                         }
-                        .padding(horizontal = SEG_ITEM_PADDING),
+                        .padding(horizontal = if (dense) PiSpacing.small else SEG_ITEM_PADDING),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (index in dotIndices) {
@@ -550,7 +552,7 @@ fun PiSeg(
                                 .background(PiTheme.palette.accent).semantics { contentDescription = said },
                         )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PiSpacing.gutter)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (dense) PiSpacing.small else PiSpacing.gutter)) {
                         figure?.invoke(index, fg)
                         Text(
                             text = label,

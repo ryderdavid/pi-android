@@ -63,10 +63,10 @@ import app.pi.ui.theme.PiSpacing
 import app.pi.ui.theme.PiTheme
 
 /** One of several things to show. [apart]: a line above it in the menu. */
-internal data class PiPlaceChoice(val label: String, val selected: Boolean, val tag: String? = null, val apart: Boolean = false, /** Something new is there. */ val dot: Boolean = false, /** How many wait there. Null: nothing is counted. */ val count: Int? = null, val onSelect: () -> Unit)
+internal data class PiPlaceChoice(val label: String, val selected: Boolean, val tag: String? = null, val apart: Boolean = false, /** Something new is there. */ val dot: Boolean = false, /** How many wait there. Null: nothing is counted. */ val count: Int? = null, /** Before its word. */ val icon: ImageVector? = null, val onSelect: () -> Unit)
 /** A filter of a page. [narrows]: something else than everything is chosen. [spread]: all its choices side by side, if there is room. */
 internal data class PiPlaceFilter(val tag: String, val choices: List<PiPlaceChoice>, val narrows: Boolean, val spread: Boolean = false,
-    /** What stands there while nothing is narrowed. Else the choice itself. */ val name: String? = null, /** How many wait there. */ val count: Int = 0,
+    /** What stands there while nothing is narrowed. Else the choice itself. */ val name: String? = null, /** In a [PiSwitchPill], before what is chosen: of which kind it is. */ val icon: ImageVector? = null,
 ) {
     val word get() = (if (narrows) null else name) ?: (choices.firstOrNull { it.selected } ?: choices.first()).label
 }
@@ -77,6 +77,9 @@ private val SEGMENT = 34.dp
 private val MARK = 28.dp
 private val MARK_INSET = 7.dp
 private val SEGMENT_SIDE = 9.dp
+/** Left of a drop-down in a [PiSwitchPill], and between a figure there and what follows. */
+private val PICK_SIDE = 12.dp
+private val FIGURE_GAP = 5.dp
 private val HAIR = 1.dp
 
 /**
@@ -93,7 +96,7 @@ internal fun PiPlacePill(
     verticalAlignment = Alignment.CenterVertically,
 ) {
     val palette = PiTheme.palette
-    val titleStyle = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold, lineHeight = PiType.body.lineHeight)
+    val titleStyle = titleStyle()
     val lineStyle = PiType.label.copy(lineHeight = (PiType.label.lineHeight.value - 1).sp)
     val segment = PiType.chipLabel
     BoxWithConstraints(Modifier.weight(1f).padding(end = PiSpacing.inline)) {
@@ -146,16 +149,16 @@ private fun Mark(icon: ImageVector, unread: Int, words: (Int) -> String) {
 }
 
 @Composable
-private fun Picker(filter: PiPlaceFilter, style: TextStyle, modifier: Modifier = Modifier) {
+private fun Picker(filter: PiPlaceFilter, style: TextStyle, modifier: Modifier = Modifier, side: Dp = SEGMENT_SIDE, figure: ImageVector? = null) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        Segment(filter.word, filter.narrows, style, Modifier.testTag(filter.tag).says(filter), arrow = true, count = filter.count) { open = true }
+        Segment(filter.word, filter.narrows, style, Modifier.testTag(filter.tag).says(filter), arrow = true, side = side, figures = listOfNotNull(figure)) { open = true }
         PiMenu(open, { open = false }, filter.choices.map { PiMenuItem(it.label, selected = it.selected, dividerBefore = it.apart, tag = it.tag, count = it.count ?: 0, onSelect = it.onSelect) }, PiMenuPlacement.Below)
     }
 }
 
 @Composable
-private fun Segment(text: String, chosen: Boolean, style: TextStyle, modifier: Modifier, arrow: Boolean = false, dot: Boolean = false, count: Int = 0, onClick: () -> Unit) {
+private fun Segment(text: String, chosen: Boolean, style: TextStyle, modifier: Modifier, arrow: Boolean = false, dot: Boolean = false, side: Dp = SEGMENT_SIDE, figures: List<ImageVector> = emptyList(), onClick: () -> Unit) {
     val palette = PiTheme.palette; val view = LocalView.current
     val interaction = remember { MutableInteractionSource() }
     val ground = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -166,12 +169,12 @@ private fun Segment(text: String, chosen: Boolean, style: TextStyle, modifier: M
     Row(
         modifier.height(SEGMENT).widthIn(min = SEGMENT).clip(PiShapes.chip).background(fill)
             .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button) { PiTactile.tick(view); onClick() }
-            .semantics { selected = chosen }.padding(horizontal = SEGMENT_SIDE),
+            .semantics { selected = chosen }.padding(start = side, end = SEGMENT_SIDE),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
+        for (figure in figures) PiIcon(figure, Modifier.padding(end = FIGURE_GAP), size = PiIconSize.Inline, tint = ink, contentDescription = null)
         // Its capitals stood half a dp above the middle.
         Text(text, Modifier.weight(1f, fill = false).widthIn(max = WORD).offset(y = 0.5.dp), style = style, color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-        PiCount(count, Modifier.padding(start = COUNT_GAP))
         if (arrow) PiIcon(PiIcons.ExpandMore, Modifier.padding(start = 3.dp).offset(x = 3.dp), size = PiIconSize.Inline, tint = ink, contentDescription = null)
     }
     if (dot) {
@@ -185,8 +188,6 @@ private fun Segment(text: String, chosen: Boolean, style: TextStyle, modifier: M
 private val WORD = 180.dp
 private val COUNT = 18.dp
 private val COUNT_GAP = 5.dp
-/** There is always room for a number, so that the first one that waits does not change the form. */
-private const val WIDE = 6
 private val FILTER_MENU = 272.dp
 
 @Composable
@@ -200,73 +201,79 @@ internal fun PiCount(count: Int, modifier: Modifier = Modifier) {
     }
 }
 
-private fun Modifier.says(filter: PiPlaceFilter) = semantics { if (filter.name != null) contentDescription = filter.name + ": " + (filter.choices.firstOrNull { it.selected } ?: filter.choices.first()).label + if (filter.count > 0) ", ${filter.count}" else "" }
+private fun Modifier.says(filter: PiPlaceFilter) = semantics { if (filter.name != null) contentDescription = filter.name + ": " + (filter.choices.firstOrNull { it.selected } ?: filter.choices.first()).label }
 
 /** One filter by itself, such as at the end of a search field. */
 @Composable
 internal fun PiPillPicker(filter: PiPlaceFilter, modifier: Modifier = Modifier) = Picker(filter, PiType.chipLabel, modifier)
 
+/** The title of a page, such as in [PiPlacePill], and each view that a [PiSwitchPill] switches. */
+@Composable
+private fun titleStyle() = PiType.rowTitle.copy(fontWeight = FontWeight.SemiBold, lineHeight = PiType.body.lineHeight)
+
 /**
- * The header of a page with several views (openspec coding-floating-pill): their switch and the filters of the one that is open. The
- * filters stand side by side if the longest of their usual words fit, else they are one menu. What is chosen never changes that; a
- * long choice of the first filter is cut short. Of two, the second has few choices. [start], [end]: buttons beside the pill.
+ * The header of a page with several views (openspec coding-floating-pill, coding-pill-bolder): their switch, in the type of a title, and
+ * one drop-down. That is the [list], or with [few] one Filter for both, at every width. What is chosen stands in it behind the figure of its
+ * kind, and a long name is cut short. [start], [end]: buttons beside the pill.
  */
 @Composable
-internal fun PiSwitchPill(views: List<PiPlaceChoice>, filters: List<PiPlaceFilter>, lifted: Boolean, start: (@Composable () -> Unit)? = null, end: @Composable () -> Unit = {}) = Row(
+internal fun PiSwitchPill(views: List<PiPlaceChoice>, list: PiPlaceFilter?, lifted: Boolean, few: PiPlaceFilter? = null, start: (@Composable () -> Unit)? = null, end: @Composable () -> Unit = {}) = Row(
     Modifier.fillMaxWidth().padding(start = if (start != null) PiSpacing.gutter else PiSpacing.cardPadding, end = PiSpacing.inner, top = PiSpacing.gutter, bottom = PiSpacing.gutter).heightIn(min = PiSpacing.tapTarget),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     start?.invoke()
-    val style = PiType.chipLabel; val number = countStyle()
+    val style = PiType.chipLabel; val title = titleStyle()
     BoxWithConstraints(Modifier.weight(1f).padding(end = PiSpacing.inline)) {
         val measurer = rememberTextMeasurer(); val density = LocalDensity.current
         fun wide(text: String, style: TextStyle): Dp = with(density) { measurer.measure(text, style, maxLines = 1).size.width.toDp() }
-        fun segment(text: String, arrow: Boolean, count: Int = 0) = maxOf(SEGMENT, wide(text, style) + SEGMENT_SIDE * 2 + (if (arrow) ARROW else 0.dp) +
-            if (count > 0) COUNT_GAP + maxOf(COUNT, wide(minOf(count, 99).toString(), number) + COUNT_GAP * 2) else 0.dp)
         val word = tr("筛选", "Filter")
-        val fixed = PiSpacing.small * 2 + views.fold(0.dp) { sum, v -> sum + segment(v.label, false) } + if (filters.isEmpty()) 0.dp else PiSpacing.small * 2 + HAIR
-        val apart = fixed + BETWEEN * (filters.size - 1).coerceAtLeast(0) + filters.foldIndexed(0.dp) { i, sum, f ->
-            val own = segment(f.name ?: f.word, true)
-            sum + if (i == 0) own else maxOf(own, f.choices.maxOf { c -> segment(c.label, true, c.count?.coerceAtLeast(WIDE) ?: 0) })
-        }
-        val joined = filters.size > 1 && apart > maxWidth
-        val fits = (if (joined) fixed + segment(word, true) else apart) <= maxWidth
+        // By the usual word with all figures, so that no choice changes whether it scrolls.
+        val figures = listOfNotNull(few, list)
+        val least = PiSpacing.small * 2 + views.fold(0.dp) { sum, v -> sum + maxOf(SEGMENT, wide(v.label, title) + SEGMENT_SIDE * 2) } + if (figures.isEmpty()) 0.dp else
+            PiSpacing.small * 2 + HAIR + PICK_SIDE + (PiIconSize.Inline.glyph + FIGURE_GAP) * figures.size + wide(if (few != null) word else list?.name.orEmpty(), style) + ARROW + SEGMENT_SIDE
+        val fits = least <= maxWidth
         Row(
             Modifier.height(PILL).testTag("place-pill").piFloatingCapsule(shape = CircleShape, lifted = lifted).then(if (fits) Modifier else Modifier.clip(CircleShape).horizontalScroll(rememberScrollState())).padding(horizontal = PiSpacing.small),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            for (v in views) Segment(v.label, v.selected, style, if (v.tag != null) Modifier.testTag(v.tag) else Modifier, dot = v.dot, onClick = v.onSelect)
-            if (filters.isNotEmpty()) Spacer(Modifier.padding(horizontal = PiSpacing.small).width(HAIR).height(PiSpacing.unit).background(piHairline()))
+            for (v in views) Segment(v.label, v.selected, title, if (v.tag != null) Modifier.testTag(v.tag) else Modifier, dot = v.dot, onClick = v.onSelect)
+            if (figures.isNotEmpty()) Spacer(Modifier.padding(horizontal = PiSpacing.small).width(HAIR).height(PiSpacing.unit).background(piHairline()))
             val gives = if (fits) Modifier.weight(1f, fill = false) else Modifier
-            if (joined) Joined(word, filters[0], filters[1], style, gives)
-            else filters.forEachIndexed { i, f -> Picker(f, style, if (i == 0) gives else Modifier.padding(start = BETWEEN)) }
+            if (few != null) Joined(word, list, few, style, gives)
+            else if (list != null) Picker(list, style, gives, PICK_SIDE, list.icon.takeIf { list.narrows })
         }
     }
     end()
 }
 
-/** Between two filters that may both be lit. */
-private val BETWEEN = 3.dp
 /** The arrow with its space. */
 private val ARROW = 3.dp + PiIconSize.Inline.box
 
 /** Two filters in one menu. It stays open, so that both can be set. */
 @Composable
-private fun Joined(word: String, list: PiPlaceFilter, few: PiPlaceFilter, style: TextStyle, modifier: Modifier) {
+private fun Joined(word: String, list: PiPlaceFilter?, few: PiPlaceFilter, style: TextStyle, modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
-    val on = listOf(list, few).filter { it.narrows }
+    val on = listOfNotNull(few, list).filter { it.narrows }
+    val said = (listOf(word) + on.map { it.word }).joinToString(": ")
     Box(modifier) {
-        Segment(if (on.size == 2) tr("2 项筛选", "2 filters") else on.firstOrNull()?.word ?: word, on.isNotEmpty(), style, Modifier.testTag("place-filter"), arrow = true) { open = true }
+        // The longer name says what is chosen; the few are known by their figure.
+        Segment(on.lastOrNull()?.word ?: word, on.isNotEmpty(), style, Modifier.testTag("place-filter").semantics { contentDescription = said }, arrow = true, side = PICK_SIDE, figures = on.mapNotNull { it.icon }) { open = true }
         if (open) PiMenuPanel({ open = false }, PiMenuPlacement.Below, Modifier.width(FILTER_MENU).testTag("place-filter-menu")) {
+            val measurer = rememberTextMeasurer(); val density = LocalDensity.current
+            val bold = PiType.chipLabel.copy(fontWeight = FontWeight.SemiBold)
+            // As wide as each needs. In large type the figures give way to the words.
+            val words = few.choices.map { c -> with(density) { measurer.measure(c.label, bold, maxLines = 1).size.width.toDp() } + if ((c.count ?: 0) > 0) COUNT + PiSpacing.small else 0.dp }
+            val figures = few.choices.all { it.icon != null } && words.fold(0.dp) { a, b -> a + b } + (PiIconSize.Inline.glyph + PiSpacing.small * 3) * words.size <= FILTER_MENU - PiSpacing.inner * 2 - PiSpacing.inner * 2
             app.pi.ui.PiSeg(
                 few.choices.map { it.label }, few.choices.indexOfFirst { it.selected }, { few.choices[it].onSelect() },
-                Modifier.padding(start = PiSpacing.inner, end = PiSpacing.inner, top = PiSpacing.small, bottom = PiSpacing.inline), fillWidth = true,
-                shares = few.choices.map { it.label.length + if (it.count != null) 9f else 5f }, counts = few.choices.mapIndexed { i, c -> i to (c.count ?: 0) }.toMap(),
+                Modifier.padding(start = PiSpacing.inner, end = PiSpacing.inner, top = PiSpacing.small, bottom = if (list != null) PiSpacing.inline else PiSpacing.small), fillWidth = true,
+                figure = if (figures) { i, tint -> PiIcon(few.choices[i].icon!!, size = PiIconSize.Inline, tint = tint, contentDescription = null) } else null, dense = true,
+                shares = words.map { it.value + if (figures) 34f else 16f }, counts = few.choices.mapIndexed { i, c -> i to (c.count ?: 0) }.toMap(),
             )
-            for (c in list.choices) {
+            for (c in list?.choices.orEmpty()) {
                 if (c.apart) PiMenuLine()
                 val seen = remember { BringIntoViewRequester() }
-                if (c.selected && list.narrows) LaunchedEffect(Unit) { seen.bringIntoView() }
+                if (c.selected && list?.narrows == true) LaunchedEffect(Unit) { seen.bringIntoView() }
                 PiMenuRow(PiMenuItem(c.label, selected = c.selected, tag = c.tag, onSelect = c.onSelect), {}, modifier = Modifier.bringIntoViewRequester(seen))
             }
         }

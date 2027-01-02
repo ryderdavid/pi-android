@@ -1,0 +1,9 @@
+<!-- PiCardGroupRow alone, on piSurface(Card) -->
+<style>
+.pk-card { position: relative; display: block; width: 100%; padding: 12px 14px; border-radius: 20px; text-align: left; box-shadow: var(--shadow-card); transition: scale .17s;
+  --pk-catch: color-mix(in oklab, #fff, var(--color-page-bg) 30%); background: linear-gradient(color-mix(in srgb, var(--pk-catch) 40%, transparent), transparent) 0 0 / 100% 2.5px no-repeat, var(--fill-card); }
+[data-theme="dark"] .pk-card { --pk-catch: color-mix(in oklab, #fff, var(--color-text) 22%); background: linear-gradient(color-mix(in srgb, var(--pk-catch) 7.8%, transparent), transparent) 0 0 / 100% 2px no-repeat, var(--fill-card); }
+.pk-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: var(--space-hairline-thin); pointer-events: none; background: var(--rim-card); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.pk-card[data-pressable="true"]:active:not(:has(button:active)) { scale: .985; }
+</style>
+<article class="pk-card" data-id="{{id|card}}" data-pressable="{{pressable}}">{{slot}}</article>

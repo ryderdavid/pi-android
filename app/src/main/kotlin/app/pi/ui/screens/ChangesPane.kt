@@ -40,6 +40,9 @@ import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import app.pi.ui.theme.PiMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -143,23 +146,37 @@ internal fun laneName(lane: String) = when (lane) {
 @Composable
 internal fun Message(label: String) = Text(label, Modifier.padding(PiSpacing.pageHorizontal), style = PiType.body, color = PiTheme.palette.muted)
 
-/** What of the changes is shown. The project is chosen for Sessions as well. */
+/** What of the changes is shown. The project is chosen for Sessions as well. What needs the owner has a button of its own, so it does not count as narrowed. */
 internal fun changesStatus(state: ChangesState): PiPlaceFilter {
     val filter = state.filter
-    val needs = state.page?.needs ?: 0
     return PiPlaceFilter(
-        "filter-status", listOf("open" to tr("全部", "All"), "needs" to tr("需要你", "Needs you"), "closed" to laneName("closed")).map { (scope, title) ->
-            PiPlaceChoice(title, filter.scope == scope, "filter-$scope", count = needs.takeIf { scope == "needs" }) { state.choose(filter.copy(scope = scope)) }
-        }, narrows = filter.scope != "open", name = tr("状态", "Status"), count = if (filter.scope == "closed") 0 else needs,
+        "filter-status", listOf(Triple("open", tr("全部", "All"), PiIcons.Layers), Triple("needs", tr("需要你", "Needs you"), PiIcons.Touch), Triple("closed", laneName("closed"), PiIcons.CheckCircle)).map { (scope, title, icon) ->
+            PiPlaceChoice(title, filter.scope == scope, "filter-$scope", count = state.needs.takeIf { scope == "needs" }, icon = icon) { state.choose(filter.copy(scope = scope)) }
+        }, narrows = filter.scope == "closed", name = tr("状态", "Status"), icon = PiIcons.CheckCircle,
     )
 }
 
-/** Above the changes: their search, and why they may be old. Not over one that is open. */
+/** How many changes need the owner, while any do (openspec coding-pill-bolder). Pressed, only these are shown; once more, all. */
+@Composable
+private fun NeedsYou(state: ChangesState) {
+    val filter = state.filter; val needs = state.needs; val only = filter.scope == "needs"
+    if (filter.scope == "closed" || needs == 0 && !only) return
+    val does = if (only) tr("显示全部", "Show all") else tr("只显示这些", "Show only these")
+    PiChip(
+        if (needs == 0) tr("暂时没有需要你的事项", "Nothing needs you") else tr("$needs 项需要你", if (needs == 1) "1 needs you" else "$needs need you"),
+        { state.choose(filter.copy(scope = if (only) "open" else "needs")) },
+        Modifier.padding(start = PiSpacing.pageHorizontal, top = if (state.search) PiSpacing.inline else PiSpacing.tiny).testTag("changes-needs").semantics { selected = only; stateDescription = does },
+        selected = only, leadingIcon = PiIcons.Touch, trailingIcon = if (only) PiIcons.Close else null, waits = true,
+    )
+}
+
+/** Above the changes: their search, what needs the owner, and why they may be old. Not over one that is open. */
 @Composable
 internal fun ChangesNotes(state: ChangesState) {
     if (state.legacy) return
     val filter = state.filter
     if (state.search) PiTextField(filter.query, { state.choose(filter.copy(query = it.take(200))) }, Modifier.fillMaxWidth().padding(horizontal = PiSpacing.pageHorizontal), placeholder = tr("搜索变更、问题或构建", "Search changes, issues or builds"))
+    NeedsYou(state)
     if (state.stale) PiTextAction(tr("数据可能过期，点按重试", "Couldn’t refresh. Tap to retry"), { state.retry++ }, Modifier.padding(horizontal = PiSpacing.gutter), tone = PiTheme.palette.warning)
 }
 

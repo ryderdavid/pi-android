@@ -552,7 +552,7 @@ fun SessionsScreen(
     val projectFilter = if (choices.size < 2 && chosen == null) null else PiPlaceFilter(
         "project-filter", listOf(PiPlaceChoice(tr("所有项目", "All projects"), chosen == null, "project-filter:all") { SessionGroupCollapse.project = null }) + choices.mapIndexed { i, p ->
             PiPlaceChoice(p.label, p.key == chosenProject, "project-filter:" + p.label, apart = i == 0) { SessionGroupCollapse.project = p.key }
-        }, narrows = chosen != null, name = tr("项目", "Project"),
+        }, narrows = chosen != null, name = tr("项目", "Project"), icon = PiIcons.FolderOpen,
     )
     // Changes and the tree scroll inside themselves: nothing of them passes behind the header.
     PiFloatingPage(floating = true, edge = view == SessionsView.List, under = bottomInset + PiSpacing.composerBottomGap, top = {
@@ -586,11 +586,8 @@ fun SessionsScreen(
                     if (item == SessionsView.Tree) session.refreshTree()
                 }
             },
-            filters = when {
-                view == SessionsView.List -> listOfNotNull(projectFilter)
-                view == SessionsView.Changes && !changes.legacy -> listOfNotNull(projectFilter, changesStatus(changes))
-                else -> emptyList()
-            },
+            list = projectFilter.takeIf { view == SessionsView.List || view == SessionsView.Changes && !changes.legacy },
+            few = if (view == SessionsView.Changes && !changes.legacy) changesStatus(changes) else null,
             lifted = view == SessionsView.List && listScrolled,
             // As a page it can only go back from what is open in it: Sessions and Changes are two sides of one toggle.
             start = when {

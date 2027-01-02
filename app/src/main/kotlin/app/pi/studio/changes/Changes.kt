@@ -96,6 +96,9 @@ internal class ChangesState(val host: String, restore: ChangeReturn? = null) {
     val pending = mutableStateMapOf<String, Boolean>()
     val notices = mutableStateMapOf<String, String>()
     var page by mutableStateOf<ChangePage?>(null)
+    private var lastNeeds by mutableIntStateOf(0)
+    /** How many need the owner. While another choice loads, as many as before, so that nothing jumps. */
+    val needs get() = page?.needs ?: lastNeeds
     /** All projects with changes, whatever is shown. Null: not known yet. */
     var projects by mutableStateOf<List<String>?>(null)
     var stale by mutableStateOf(false)
@@ -115,6 +118,7 @@ internal class ChangesState(val host: String, restore: ChangeReturn? = null) {
     }
     fun choose(next: Filter) {
         if (filter == next) return
+        lastNeeds = needs
         filter = next; pages = 1; page = null; selected = null; document = null; section = null
         lane = "work"
         lists.values.forEach { it.requestScrollToItem(0) }

@@ -30,6 +30,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
@@ -187,9 +188,9 @@ class BoardScreensTest {
         state.page = ChangePage(needs = 8, total = items.size, board = true, items = items.map {
             it.copy(lane = when (it.stage) { "installed" -> "delivered"; "main" -> "pending"; else -> "work" })
         })
-        rule.setContent { Solarized { AppTabFrame(AppTab.Coding, {}) { PiFloatingPage(top = { Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(PiSpacing.topBarHeight)); PiSwitchPill(emptyList(), listOf(changesStatus(state)), false) }) { space -> ChangeLine(state, space, Modifier, {}, app.pi.ui.screens.BoardActions({ error("No network") }, {}, { _, _, _, _ -> })) } } } }
+        rule.setContent { Solarized { AppTabFrame(AppTab.Coding, {}) { PiFloatingPage(top = { Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(PiSpacing.topBarHeight)); PiSwitchPill(emptyList(), null, false, few = changesStatus(state)) }) { space -> ChangeLine(state, space, Modifier, {}, app.pi.ui.screens.BoardActions({ error("No network") }, {}, { _, _, _, _ -> })) } } } }
         keep("changes"); on.runOnMainSync { StudioBuilds.showForTest(emptyList()) }
-        rule.onNodeWithTag("filter-status").performClick(); rule.onNodeWithTag("filter-closed").performClick(); rule.runOnIdle { assertEquals("closed", state.filter.scope) }
+        rule.onNodeWithTag("place-filter").performClick(); rule.onNodeWithText("Closed").performClick(); rule.runOnIdle { assertEquals("closed", state.filter.scope) }
     }
     @Test fun theChecklist() {
         dark = false

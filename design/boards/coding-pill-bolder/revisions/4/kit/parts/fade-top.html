@@ -1,0 +1,6 @@
+<!-- PiChatEdge: the soft steps, over 1.158 times the header. With a clock it begins lower, so that as little shows behind that as in the assistant's chat. -->
+<style>
+.pk-fade-top { --reach: calc(var(--header) * 1.158); --from: max(0px, calc((var(--clock) - var(--reach) * .19) / .81)); position: absolute; z-index: 3; inset: 0 0 auto; height: var(--reach); pointer-events: none; background: var(--color-page-bg);
+  mask: linear-gradient(#000 0 0) 0 0 / 100% calc(var(--from) + min(1px, var(--from))) no-repeat, linear-gradient(var(--fade-soft)) 0 var(--from) / 100% calc(var(--reach) - var(--from)) no-repeat; }
+</style>
+<div class="pk-fade-top" style="--header: {{header|100}}px; --clock: {{clock|0}}px"></div>

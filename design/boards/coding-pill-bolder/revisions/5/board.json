@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "title": "Sessions & Changes: a bolder pill",
+  "brief": "Ryder, on the floating pill of Coding: it is a row of buttons and also the header, so Sessions and Changes need to be bold, and the project name is too tight to the left end of its pill; perhaps a folder icon. Everything else on the screen stays as it is. Names of sessions are invented.",
+  "fidelity": "recreation",
+  "basis": [
+    "app/src/main/kotlin/app/pi/ui/components/PiPlacePill.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/SessionsScreen.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/SessionSlimRow.kt",
+    "app/src/main/kotlin/app/pi/ui/screens/ChangesPane.kt",
+    "app/src/main/kotlin/app/pi/ui/components/PiMenu.kt"
+  ],
+  "directions": [
+    {
+      "id": "b",
+      "name": "A line above the stages",
+      "idea": "While something waits, a line says how many need you. One tap shows only these. The pill stays calm."
+    },
+    {
+      "id": "c",
+      "name": "A hand in the pill",
+      "idea": "While something waits, a hand with the number stands beside Filter. One tap shows only these. No height is lost."
+    }
+  ],
+  "screens": [
+    {
+      "id": "changes",
+      "title": "1. Changes",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "status",
+      "title": "2. Needs you, tapped",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "project",
+      "title": "3. One project",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "menu",
+      "title": "4. Filter, open",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    },
+    {
+      "id": "narrow",
+      "title": "5. Narrow phone, one project",
+      "device": {
+        "width": 360,
+        "height": 701
+      }
+    },
+    {
+      "id": "light",
+      "title": "6. Light, one project",
+      "device": {
+        "width": 444,
+        "height": 701
+      }
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "room",
+      "label": "Room left of the folder",
+      "var": "--room",
+      "min": 8,
+      "max": 18,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "id": "gap",
+      "label": "Folder to name",
+      "var": "--folder-gap",
+      "min": 3,
+      "max": 9,
+      "step": 1,
+      "unit": "px"
+    }
+  ]
+}

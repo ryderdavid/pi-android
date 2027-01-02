@@ -1,0 +1,22 @@
+{
+  "screens": [
+    {
+      "board": "coding-pill-bolder",
+      "revision": 6,
+      "direction": "b",
+      "signedOff": "2027-01-01",
+      "words": "Build Sessions and Changes as drawn in revision 6? Yes",
+      "test": "app.pi.ui.screens.ChangesPaneTest#theScreensOfThePill",
+      "screens": {
+        "sessions": "kanban-pill-project-dark",
+        "changes": "kanban-pill-changes-dark",
+        "status": "kanban-pill-needs-dark",
+        "project": "kanban-pill-changes-project-dark",
+        "menu": "kanban-pill-filter-dark",
+        "narrow": "kanban-pill-changes-project-dark (360)",
+        "light": "kanban-pill-changes-project"
+      }
+    }
+  ],
+  "different": []
+}
