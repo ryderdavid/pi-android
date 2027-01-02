@@ -23,6 +23,7 @@ class PiRequestTest {
         assertEquals("Unsure: A · Approved, but how it ended is not known", line("approved", "unsure"))
         assertEquals("No: A and B · Refused, nothing was done", line("denied", "", ""))
         assertEquals("No: A · Not answered, nothing was done", line("expired", ""))
+        assertEquals("Done: Added A · Approved, always from now on", card("done").ended("approved", true).let { "${it.first}: ${it.second} · ${it.third}" })
         assertEquals("Done: Added A, B, C and 2 more · Approved", line("approved", "done", "done", "done", "done", "done"))
     }
 

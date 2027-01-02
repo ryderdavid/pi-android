@@ -153,7 +153,7 @@ export class CrewView {
     }
     const decide=found&&this.own.get(found.id)
     if(decide&&b?.kind==='approval'){ if(card.effectId===found!.id&&(card.answer==='allow'||card.answer==='deny')){ decide(card.answer); accepted=true } }
-    else if(session&&b?.kind==='approval'&&card.effectId===found!.id&&(card.answer==='allow'||card.answer==='deny')){ const value=card.answer==='allow'?yesTo(b,card.left):false; accepted=value!==null&&await give(value,value?'approved':'denied') }
+    else if(session&&b?.kind==='approval'&&card.effectId===found!.id&&['allow','deny','always'].includes(card.answer)){ const always=card.answer==='always', value=card.answer==='deny'?false:yesTo(b,card.left,always); accepted=value!==null&&await give(value,value?'approved':'denied'); if(accepted&&always)found!.block={...found!.block,always:true} as AgentBlock }
     else if(session&&b?.kind==='question'&&!card.effectId&&(!b.options.length||b.options.some(o=>o.id===card.answer)))accepted=await give(card.answer,'answered',card.answer)
     this.publish()
     const now=this.cards.find(c=>'ask:'+c.id===card.messageId)

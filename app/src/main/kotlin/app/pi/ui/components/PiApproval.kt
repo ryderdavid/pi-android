@@ -127,5 +127,5 @@ internal fun PiApprovalButtons(approve: String, refuse: String, enabled: Boolean
         PiPrimaryButton(approve, onApprove, Modifier.weight(1f).testTag("$tag-approve"), enabled = enabled, tone = tone, tall = tall)
         PiSecondaryButton(refuse, onRefuse, Modifier.weight(1f).testTag("$tag-refuse"), enabled = refusable, tall = tall, containerColor = quiet)
     }
-    if (lasting != null) PiSecondaryButton(lasting, onLasting, Modifier.fillMaxWidth().padding(top = 4.dp).testTag("$tag-always"), enabled = enabled, containerColor = quiet)
+    if (lasting != null) PiSecondaryButton(lasting, onLasting, Modifier.fillMaxWidth().padding(top = if (tall) 0.dp else 4.dp).testTag("$tag-always"), enabled = enabled, tall = tall, containerColor = quiet)
 }

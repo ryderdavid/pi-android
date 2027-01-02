@@ -711,5 +711,322 @@
     }
    }
   ]
+ },
+ "command": {
+  "id": "m",
+  "seq": 1,
+  "role": "agent",
+  "at": 1,
+  "blocks": [
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Download from 3 sites?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "other",
+     "place": "Its own Linux computer, not your Mac",
+     "service": "",
+     "yes": "Run",
+     "note": "It downloads and unpacks a package named by a feed item, not by you.",
+     "always": "Always allow exactly this command",
+     "fold": "Whole command",
+     "holds": "820 characters, 6 lines",
+     "items": [
+      {
+       "call": "c",
+       "title": "Download from 3 sites?",
+       "item": "Download from 3 sites",
+       "done": "Downloaded from 3 sites",
+       "rows": [
+        {
+         "label": "Downloads from",
+         "value": "pi.dev, registry.npmjs.org and an address that is only known when it runs"
+        },
+        {
+         "label": "Unpacks",
+         "value": "an archive"
+        },
+        {
+         "label": "Runs code",
+         "value": "Python, 4 lines"
+        }
+       ],
+       "warn": "What the code in it does is not listed here.",
+       "exact": "cd /tmp; curl -sL -m 25 https://pi.dev/packages/pi-open-tui | sed 's/<script.*<\\/script>//g;s/<[^>]*>/ /g' | tr -s ' \\n' ' ' | head -c 6000; echo; echo \"=== npm\"; curl -s -m 25 https://registry.npmjs.org/pi-open-tui | python3 -c '\nimport sys,json\nd=json.load(sys.stdin); v=d.get(\"dist-tags\",{}).get(\"latest\"); x=d[\"versions\"][v]\nprint(v,d[\"time\"].get(\"created\"),len(d[\"versions\"]),\"versions\"); print(x[\"dist\"][\"tarball\"],x[\"dist\"].get(\"unpackedSize\"))\nopen(\"/tmp/pot.url\",\"w\").write(x[\"dist\"][\"tarball\"]); print(\"README\",(d.get(\"readme\") or \"\")[:9000])'\nmkdir -p pot && curl -sL -m 30 \"$(cat pot.url)\" | tar xz -C pot && find pot -type f | xargs wc -c | sort -n | tail -40; echo \"=== risky calls\"; grep -rnE \"child_process|exec\\(|spawn|fetch\\(|eval\\(|writeFile\" pot --include=*.ts --include=*.js | cut -c1-200 | head -40"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "command-delete": {
+  "id": "m",
+  "seq": 1,
+  "role": "agent",
+  "at": 1,
+  "blocks": [
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Delete files?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "delete",
+     "place": "Its own Linux computer, not your Mac",
+     "service": "",
+     "yes": "Run and delete",
+     "note": "It may delete pictures that are yours.",
+     "always": "Always allow exactly this command",
+     "fold": "Whole command",
+     "holds": "53 characters, 1 line",
+     "items": [
+      {
+       "call": "c",
+       "title": "Delete files?",
+       "item": "Delete files",
+       "done": "Deleted files",
+       "rows": [
+        {
+         "label": "Deletes",
+         "value": "~/trips/old, ~/trips/photos-small"
+        }
+       ],
+       "exact": "rm -rf ~/trips/old ~/trips/photos-small && ls ~/trips"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "press": {
+  "id": "m",
+  "seq": 1,
+  "role": "agent",
+  "at": 1,
+  "blocks": [
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Press “Place order”?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "other",
+     "place": "lamps.example",
+     "service": "",
+     "yes": "Approve",
+     "note": "This looks like it pays.",
+     "items": [
+      {
+       "call": "c",
+       "title": "Press “Place order”?",
+       "item": "Press “Place order”",
+       "done": "Pressed “Place order”",
+       "rows": [],
+       "exact": ""
+      }
+     ]
+    }
+   },
+   {
+    "kind": "approval",
+    "runId": "q2",
+    "effectId": "q2",
+    "title": "Do 3 things on this page?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "other",
+     "place": "lamps.example",
+     "service": "",
+     "yes": "Approve",
+     "note": "It types an address that you did not name for this site.",
+     "fold": "Exact steps",
+     "holds": "3 steps",
+     "items": [
+      {
+       "call": "c2",
+       "title": "Do 3 things on this page?",
+       "item": "Do 3 things on this page",
+       "done": "Did 3 things on this page",
+       "rows": [
+        {
+         "label": "Type into field",
+         "value": "“Full name”: Maya Lindqvist"
+        },
+        {
+         "label": "Type into field",
+         "value": "“Street”: 1400 Pearl Street"
+        },
+        {
+         "label": "Press",
+         "value": "“Continue”"
+        }
+       ],
+       "exact": "[\n {\n  \"kind\": \"fill\",\n  \"text\": \"Maya Lindqvist\"\n },\n {\n  \"kind\": \"fill\",\n  \"text\": \"1400 Pearl Street\"\n },\n {\n  \"kind\": \"click\"\n }\n]"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "page": {
+  "id": "m",
+  "seq": 1,
+  "role": "agent",
+  "at": 1,
+  "blocks": [
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Open a page on lamps.example?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "other",
+     "place": "Its browser",
+     "service": "",
+     "yes": "Open",
+     "note": "The address holds a postcode you did not ask to send.",
+     "always": "Always open pages on this site",
+     "fold": "Whole address",
+     "holds": "1 address",
+     "items": [
+      {
+       "call": "c",
+       "title": "Open a page on lamps.example?",
+       "item": "Open a page on lamps.example",
+       "done": "Opened lamps.example",
+       "rows": [
+        {
+         "label": "Page",
+         "value": "/search"
+        },
+        {
+         "label": "Tells it: q",
+         "value": "red lamp"
+        },
+        {
+         "label": "Tells it: postcode",
+         "value": "80302"
+        }
+       ],
+       "exact": "https://lamps.example/search?q=red%20lamp&postcode=80302"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "approval",
+    "runId": "q2",
+    "effectId": "q2",
+    "title": "Sign in to Lamps Example?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "other",
+     "place": "With a login from your password manager",
+     "service": "",
+     "yes": "Sign in",
+     "items": [
+      {
+       "call": "c2",
+       "title": "Sign in to Lamps Example?",
+       "item": "Sign in to Lamps Example",
+       "done": "Filled in the login of Lamps Example",
+       "rows": [
+        {
+         "label": "Fills in",
+         "value": "Name, password and code, only on its own website"
+        },
+        {
+         "label": "Counts for",
+         "value": "10 minutes"
+        }
+       ],
+       "warn": "The assistant does not see what is filled in.",
+       "exact": ""
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "connect": {
+  "id": "m",
+  "seq": 1,
+  "role": "agent",
+  "at": 1,
+  "blocks": [
+   {
+    "kind": "approval",
+    "runId": "q",
+    "effectId": "q",
+    "title": "Change the connection to Obsidian vault?",
+    "body": "",
+    "state": "pending",
+    "request": {
+     "tone": "change",
+     "place": "MCP server on your own network",
+     "service": "Obsidian vault",
+     "yes": "Change",
+     "items": [
+      {
+       "call": "c",
+       "title": "Change the connection to Obsidian vault?",
+       "item": "Change the connection to Obsidian vault",
+       "done": "Changed the connection to Obsidian vault",
+       "rows": [
+        {
+         "label": "Address",
+         "value": "https://studio.example.ts.net/mcp"
+        },
+        {
+         "label": "Signs in",
+         "value": "Your Mac, by itself. The assistant never sees the key"
+        },
+        {
+         "label": "Reads",
+         "value": "Everything the server marks as reading, without asking"
+        },
+        {
+         "group": "Changes without asking",
+         "label": "New",
+         "value": "Append to a note (vault_append)"
+        },
+        {
+         "group": "Changes without asking",
+         "label": "As before",
+         "value": "Write a note (vault_write)"
+        },
+        {
+         "group": "Still asks each time",
+         "label": "Always",
+         "value": "Deleting, sending, sharing, paying"
+        },
+        {
+         "group": "Still asks each time",
+         "label": "Others",
+         "value": "Any other change"
+        },
+        {
+         "group": "The assistant’s reason",
+         "label": "It says",
+         "value": "So that it can add to your travel notes without asking each time."
+        }
+       ],
+       "exact": ""
+      }
+     ]
+    }
+   }
+  ]
  }
 }

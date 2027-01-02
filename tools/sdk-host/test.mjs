@@ -1722,11 +1722,15 @@ try {
     const yesWithout = await cardCtx({ yes: true, left: ["c2"] }).confirm("Add 2?", "", { card: { items: [] }, left: (ids) => leftOut.push(...ids) });
     const noWay = await cardCtx({ yes: true, left: ["c2"] }).confirm("Add 2?", "", { card: { items: [] } });
     const noCard = await cardCtx({ yes: true, left: [] }).confirm("Add?", "", { left: () => {} });
+    let lasting = 0;
+    const forGood = await cardCtx({ yes: true, left: [], always: true }).confirm("Run?", "", { card: { always: "Always" }, always: () => lasting++ });
+    const notOffered = await cardCtx({ yes: true, left: [], always: true }).confirm("Run?", "", { card: {}, always: () => lasting++, left: () => {} });
+    expect("ui.confirm 的长期同意只在卡片提供时有效", uiCtx.context.lastingCards === true && forGood === true && notOffered === false && lasting === 1, JSON.stringify({ forGood, notOffered, lasting }));
     await cardCtx(true).confirm("Big", "", { card: { x: "x".repeat(200_000) } });
     expect(
       "ui.confirm 传递有上限的 card，并把略去的项告诉扩展；其余情况只有 true 才算同意",
       uiCtx.context.cards === true && yesWithout === true && leftOut.join() === "c2" && noWay === false && noCard === false &&
-        !!asked.at(-4)?.params?.card && asked.at(-1)?.params?.card === undefined,
+        !!asked.at(-6)?.params?.card && asked.at(-1)?.params?.card === undefined,
       JSON.stringify({ yesWithout, leftOut, noWay, noCard }),
     );
 

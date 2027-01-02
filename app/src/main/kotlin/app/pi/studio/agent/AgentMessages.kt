@@ -229,7 +229,7 @@ private fun ApprovalCard(block: AgentBlock, busy: Boolean, onAnswer: (AgentBlock
     )
     block.request?.let { request ->
         val surface = Modifier.fillMaxWidth().testTag("agent-approval:" + block.effectId).bubble().padding(horizontal = PiSpacing.gutter).padding(top = PiSpacing.pageHorizontal, bottom = PiSpacing.gutter)
-        return PiRequestCard(block.effectId, block.title, request, block.state, !busy, surface, notice) { yes, left -> onAnswer(block.copy(left = left), if (yes) "allow" else "deny") { notice = noticeOf(it) } }
+        return PiRequestCard(block.effectId, block.title, request, block.state, !busy, surface, notice, always = block.always, onAlways = { onAnswer(block, "always") { notice = noticeOf(it) } }) { yes, left -> onAnswer(block.copy(left = left), if (yes) "allow" else "deny") { notice = noticeOf(it) } }
     }
     Column(
         Modifier.fillMaxWidth().bubble().padding(horizontal = if (block.folded != null) PiSpacing.gutter else PiSpacing.pageHorizontal, vertical = PiSpacing.pageHorizontal).testTag("agent-approval:" + block.effectId),

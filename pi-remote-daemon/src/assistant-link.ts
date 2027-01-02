@@ -446,13 +446,13 @@ export class AssistantLink {
     this.keep()
   }
   /** Gives one dialog its answer. False when it no longer waited: then nothing was decided. */
-  private async respond(id:string,value:unknown,state:'approved'|'denied'|'answered',answer?:string,left?:string[]){
+  private async respond(id:string,value:unknown,state:'approved'|'denied'|'answered',answer?:string,left?:string[],always=false){
     const session=this.live(), card=this.cards.find(c=>c.id===id), before=card?.block
     // Before the answer goes: the call may end sooner than the answer to this does.
     if(card&&state==='approved')card.block=begun(card.block,left)
     const {matched}=await session.request('ui.respond',{id,value}).catch(e=>{ if(card)card.block=before!; throw e })
     if(matched!==true&&card)card.block=before!
-    if(matched===true)this.decide(id,state,answer)
+    if(matched===true)this.decide(id,state,answer,always)
     session.attention.client({cmd:'ui.respond',args:{id}})
     return matched===true
   }
@@ -498,9 +498,9 @@ export class AssistantLink {
     const own=found&&this.asked.get(found.id)
     if(own&&found.block.kind==='approval'){
       if(card.effectId===found.id&&(card.answer==='allow'||card.answer==='deny'||(card.answer==='always'&&found.block.standing))){ own.decide(card.answer); accepted=true }
-    } else if(found?.block.kind==='approval'&&card.effectId===found.id&&(card.answer==='allow'||card.answer==='deny')){
-      const value=card.answer==='allow'?yesTo(found.block,card.left):false
-      accepted=value!==null&&await this.respond(found.id,value,value?'approved':'denied',undefined,card.left)
+    } else if(found?.block.kind==='approval'&&card.effectId===found.id&&['allow','deny','always'].includes(card.answer)){
+      const always=card.answer==='always', value=card.answer==='deny'?false:yesTo(found.block,card.left,always)
+      accepted=value!==null&&await this.respond(found.id,value,value?'approved':'denied',undefined,card.left,always)
     }
     else if(found?.block.kind==='question'&&!card.effectId&&(!found.block.options.length||found.block.options.some(o=>o.id===card.answer)))
       accepted=await this.respond(found.id,card.answer,'answered',card.answer)

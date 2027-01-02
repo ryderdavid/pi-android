@@ -756,6 +756,15 @@ test('one card for several requests: what he leaves out is not done, and the car
   const v=await s.idle('That was it'), done=v.messages.find((m:any)=>m.id===card.id).blocks[0]
   assert.deepEqual(done.request.items.map((i:any)=>i.state),['done','left','failed'])
 })
+test('a lasting yes counts only where the card offers it',async t=>{
+  const extension=PACKAGE.replace("  tool('short'",`  const ask=(name,always)=>tool(name,async(c,signal)=>{ let good=false; const yes=await c.ui.confirm('Run it?','ls',{signal,card:{tone:'other',place:'',service:'',yes:'Run',fold:'Whole command',holds:'2',...(always?{always}:{}),items:[{call:'x',title:'Run it?',item:'Run it',done:'Ran it',rows:[],exact:'ls'}]},always:()=>{ good=true }}); return [yes,good] })
+  ask('offers','Always this'); ask('plain')
+  tool('short'`)
+  const s=await screen(t,{assistant:{times:TIMES,extension}})
+  const press=async(answer:string)=>{ const [card]=(await s.asks()).waiting, [b]=card.blocks; return (await s.post('answer',{messageId:card.id,runId:b.runId,effectId:b.effectId,answer})).json }
+  await s.send('use plain'); assert.equal((await press('always')).accepted,false); assert.equal((await press('allow')).accepted,true); await s.idle('answer truefalse')
+  await s.send('use offers'); const r=await press('always'); assert.equal(r.accepted,true); assert.equal(r.message.blocks[0].always,true); await s.idle('answer truetrue')
+})
 test('a card that is none asks with its words',()=>{
   const item={call:'1',title:'t',item:'i',done:'d',rows:[],exact:''}, card={tone:'add',place:'',service:'',yes:'Add',items:[item]}
   const of=(c:unknown)=>(readDialog('q',{method:'ui.confirm',params:{title:'T',message:'M',card:c}}) as any)

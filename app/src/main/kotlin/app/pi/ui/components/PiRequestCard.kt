@@ -56,7 +56,7 @@ import kotlinx.serialization.json.JsonElement
 @Serializable data class PiRequestItem(val call: String = "", val title: String = "", val item: String = "", val done: String = "", val rows: List<PiRequestRow> = emptyList(),
     val about: String = "", val warn: String = "", val exact: String = "", val state: String = "")
 /** [tone]: add, change, send, delete or other. */
-@Serializable data class PiRequest(val tone: String = "", val place: String = "", val service: String = "", val note: String = "", val yes: String = "", val items: List<PiRequestItem> = emptyList()) {
+@Serializable data class PiRequest(val tone: String = "", val place: String = "", val service: String = "", val note: String = "", val yes: String = "", /** The button of a lasting yes, if there is one. */ val always: String = "", /** Name of the fold with the exact text, and what it holds. */ val fold: String = "", val holds: String = "", val items: List<PiRequestItem> = emptyList()) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false }
         /** Null for anything that is not a whole card: then its words ask. */
@@ -66,13 +66,13 @@ import kotlinx.serialization.json.JsonElement
 
 internal enum class PiRequestEnd { Done, No, Waits, Unsure }
 /** The one line that is left of it: what was done, and how that came. */
-internal fun PiRequest.ended(state: String): Triple<PiRequestEnd, String, String> {
+internal fun PiRequest.ended(state: String, always: Boolean = false): Triple<PiRequestEnd, String, String> {
     fun names(of: List<PiRequestItem>) = of.take(3).map { it.item }.let { shown -> if (of.size > 3) shown.joinToString(", ") + tr("，另有 ${of.size - 3} 项", " and ${of.size - 3} more") else if (shown.size > 1) shown.dropLast(1).joinToString(", ") + tr("和", " and ") + shown.last() else shown.joinToString() }
     if (state == "denied") return Triple(PiRequestEnd.No, names(items), tr("已拒绝，未执行", "Refused, nothing was done"))
     if (state != "approved") return Triple(PiRequestEnd.No, names(items), tr("未回答，未执行", "Not answered, nothing was done"))
     val took = items.filter { it.state != "left" }; val left = items - took.toSet()
     val done = took.filter { it.state == "done" }; val failed = took.filter { it.state == "failed" }
-    val without = if (left.isEmpty()) "" else tr("，不含${names(left)}", ", without ${names(left)}")
+    val without = (if (always) tr("，以后始终允许", ", always from now on") else "") + if (left.isEmpty()) "" else tr("，不含${names(left)}", ", without ${names(left)}")
     fun did(): String {
         val verb = done.first().let { if (it.item.isNotEmpty() && it.done.endsWith(it.item)) it.done.removeSuffix(it.item) else "" }
         return when { done.any { it.done.isBlank() } -> names(done); verb.isNotBlank() && done.all { it.done == verb + it.item } -> verb + names(done); else -> done.joinToString(", ") { it.done } }
@@ -92,14 +92,14 @@ private const val BODY = 20f
 
 /** [key]: whose ticks and folds these are. [surface]: the card around it, with its margins. [onAnswer]: yes or no, and the calls left out. */
 @Composable
-internal fun PiRequestCard(key: String, title: String, request: PiRequest, state: String, enabled: Boolean, surface: Modifier, notice: String? = null, tag: String = "agent", onAnswer: (Boolean, List<String>) -> Unit) {
+internal fun PiRequestCard(key: String, title: String, request: PiRequest, state: String, enabled: Boolean, surface: Modifier, notice: String? = null, tag: String = "agent", /** It was allowed for good. */ always: Boolean = false, /** Null: nobody here can take a lasting yes. */ onAlways: (() -> Unit)? = null, onAnswer: (Boolean, List<String>) -> Unit) {
     val palette = PiTheme.palette; val ink = MaterialTheme.colorScheme.onSurface
     val pending = state == "pending"; val several = request.items.size > 1
     var open by rememberSaveable(key) { mutableStateOf(false) }
     var out by rememberSaveable(key, "left") { mutableStateOf("") }
     val left = if (pending) out.split("\n").filter { it.isNotEmpty() } else request.items.filter { it.state == "left" }.map { it.call }
     Column {
-        if (!pending) { EndLine(request.ended(state), open) { open = !open }; if (!open) return@Column }
+        if (!pending) { EndLine(request.ended(state, always), open) { open = !open }; if (!open) return@Column }
         Column(surface, verticalArrangement = Arrangement.spacedBy(PiSpacing.inner)) {
             Column(Modifier.padding(horizontal = PiSpacing.inline), verticalArrangement = Arrangement.spacedBy(PiSpacing.inner)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(PiSpacing.inner)) {
@@ -132,14 +132,16 @@ internal fun PiRequestCard(key: String, title: String, request: PiRequest, state
                 if (!several && request.items.first().warn.isNotBlank()) Hint(PiIcons.Info, request.items.first().warn, if (request.tone == "delete") palette.error else palette.warning, "request-warn")
                 if (pending) {
                     val count = request.items.size - left.size
-                    PiApprovalButtons(if (several && count > 0) "${request.yes} $count" else request.yes, tr("拒绝", "Refuse"), enabled && count > 0, { onAnswer(true, left) }, { onAnswer(false, emptyList()) },
-                        tag = tag, tone = palette.error.takeIf { request.tone == "delete" }, tall = true, refusable = enabled)
+                    Column(Modifier.padding(bottom = if (request.items.any { it.exact.isNotBlank() }) 0.dp else PiSpacing.small), verticalArrangement = Arrangement.spacedBy(PiSpacing.inline)) {
+                        PiApprovalButtons(if (several && count > 0) "${request.yes} $count" else request.yes, tr("拒绝", "Refuse"), enabled && count > 0, { onAnswer(true, left) }, { onAnswer(false, emptyList()) }, request.always.takeIf { it.isNotBlank() && onAlways != null }, { onAlways?.invoke() },
+                            tag = tag, tone = palette.error.takeIf { request.tone == "delete" }, tall = true, refusable = enabled)
+                    }
                     notice?.let { Text(it, style = PiType.caption, color = palette.warning) }
                 }
             }
-            Column(Modifier.padding(top = if (pending) PiSpacing.small else 0.dp)) {
+            if (request.items.any { it.exact.isNotBlank() }) Column(Modifier.padding(top = if (pending) PiSpacing.small else 0.dp)) {
                 PiDivider(Modifier.padding(bottom = PiSpacing.small))
-                PartOf(PiApprovalPart(tr("原始请求", "Exact request"), if (several) tr("发送给 ${request.service} 的 ${request.items.size} 个请求", "${request.items.size} requests as they are sent to ${request.service}") else tr("按原样发送给 ${request.service}", "As it is sent to ${request.service}"),
+                PartOf(PiApprovalPart(request.fold.ifBlank { tr("原始请求", "Exact request") }, if (request.fold.isNotBlank()) request.holds else if (several) tr("发送给 ${request.service} 的 ${request.items.size} 个请求", "${request.items.size} requests as they are sent to ${request.service}") else tr("按原样发送给 ${request.service}", "As it is sent to ${request.service}"),
                     request.items.joinToString("\n\n") { it.exact }, exact = true))
             }
         }

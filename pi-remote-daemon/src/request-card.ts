@@ -5,7 +5,7 @@ import { z } from 'zod'
 const line=z.string().max(400), text=z.string().max(24_000)
 const row=z.object({label:line,value:text,group:line.optional(),id:text.optional()})
 const item=z.object({/** The call that waits for it. */ call:z.string().min(1).max(200),title:line,item:line,done:line,rows:z.array(row).max(400),about:text.optional(),warn:text.optional(),exact:text})
-const shape=z.object({tone:z.enum(['add','change','send','delete','other']),place:line,service:line,note:text.optional(),yes:z.string().min(1).max(40),items:z.array(item).min(1).max(20)})
+const shape=z.object({tone:z.enum(['add','change','send','delete','other']),place:line,service:line,note:text.optional(),yes:z.string().min(1).max(40),/** What a lasting yes allows, in the words of its button. */ always:z.string().min(1).max(120).optional(),/** Name of the fold with the exact text, and what it holds. */ fold:line.optional(),holds:line.optional(),items:z.array(item).min(1).max(20)})
 /** [left]: the owner left it out. [doing]: approved. [unsure]: nobody said how it ended. */
 export type ItemState='left'|'doing'|'done'|'failed'|'unsure'
 export type RequestCard=Omit<z.infer<typeof shape>,'items'>&{items:(z.infer<typeof item>&{state?:ItemState})[]}
@@ -17,7 +17,9 @@ export function readRequest(card:unknown):RequestCard|undefined{
   return read.data
 }
 /** What the owner's yes says to his process, or null if [left] does not belong to this card. */
-export function yesTo(block:Asked,left:string[]=[]):true|{yes:true,left:string[]}|null{
+export function yesTo(block:Asked,left:string[]=[],always=false):true|{yes:true,left:string[],always?:true}|null{
+  // A lasting yes only where the card offers one, and never for a part of it.
+  if(always)return block.request?.always&&!left.length?{yes:true,left:[],always:true}:null
   if(!left.length)return true
   const calls=block.request?.items.map(i=>i.call)??[]
   // Nothing at all is a no, and that has a button of its own.

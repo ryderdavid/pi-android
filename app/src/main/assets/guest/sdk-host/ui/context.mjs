@@ -222,6 +222,8 @@ export function createUiContext({ hub, surfaces, theme, themeHandle = null, flag
   const context = {
     /** confirm() takes `card` (what is asked, as data) and `left` (called with the items the owner left out). */
     cards: true,
+    /** The card may offer a lasting yes: `card.always` is its button, and `always` is called when it was pressed. */
+    lastingCards: true,
     // ---- 对话框 ---------------------------------------------------------
     async select(title, options, opts) {
       const blockedKind = typeof opts?.blockedKind === "string" && opts.blockedKind ? opts.blockedKind : "question";
@@ -232,6 +234,12 @@ export function createUiContext({ hub, surfaces, theme, themeHandle = null, flag
       const blockedKind = typeof opts?.blockedKind === "string" && opts.blockedKind ? opts.blockedKind : "permission";
       const card = boundedCard(opts?.card);
       const value = await hub.ask("ui.confirm", { title, message, timeout: opts?.timeout, blockedKind, ...(card ? { card } : {}) }, false, opts);
+      if (card && value?.yes === true && value.always === true) {
+        // Only where the card offered it and somebody hears it. Else it is no yes.
+        if (typeof card.always !== "string" || typeof opts.always !== "function") return false;
+        opts.always();
+        return true;
+      }
       // A yes that leaves out single items of a card. Without a way to say so to the extension it is no yes.
       if (card && value?.yes === true && Array.isArray(value.left) && typeof opts.left === "function") {
         opts.left(value.left.filter((id) => typeof id === "string"));

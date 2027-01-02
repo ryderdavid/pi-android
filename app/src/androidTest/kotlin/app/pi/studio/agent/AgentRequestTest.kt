@@ -36,7 +36,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** openspec draw-readable-approvals: the cards of the board `readable-approvals`, revision 4 in pi-studio-extensions, with the words that the Mac makes for it. */
+/** openspec draw-readable-approvals: the cards of the board `readable-approvals`, revision 6 in pi-studio-extensions, with the words that the Mac makes for it. */
 @RunWith(AndroidJUnit4::class)
 class AgentRequestTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
@@ -59,8 +59,8 @@ class AgentRequestTest {
     @Test fun theScreensOfTheBoard() {
         start()
         val names = mapOf("request-title" to "title", "request-place" to "service", "request-rows" to "rows", "request-items" to "items", "request-item:0" to "item-1", "request-item:1" to "item-2", "agent-approve" to "yes", "agent-refuse" to "no",
-            "approval-part:Exact request" to "exact", "agent-approval:q" to "card", "request-note" to "note", "request-warn" to "warn").mapValues { listOf(it.value) }
-        for (name in listOf("two", "contact", "event", "delete", "note", "unknown", "lock", "script", "send", "after", "large", "narrow")) {
+            "approval-part:Exact request" to "exact", "approval-part:Whole command" to "exact", "approval-part:Whole address" to "exact", "agent-always" to "always", "agent-approval:q" to "card", "request-note" to "note", "request-warn" to "warn").mapValues { listOf(it.value) }
+        for (name in listOf("two", "contact", "event", "delete", "note", "unknown", "lock", "script", "send", "command", "command-delete", "press", "page", "connect", "after", "large", "narrow")) {
             dark = name != "narrow"; scale = if (name == "large") 1.5f else 1f
             show(name); keepBoardPicture(rule, rule.activity.window.decorView, "request-$name", names)
         }
@@ -73,6 +73,14 @@ class AgentRequestTest {
         press("request-item:0"); rule.onNodeWithTag("agent-approve").assertIsNotEnabled(); rule.onNodeWithTag("agent-refuse").assertIsEnabled()
         press("request-item:0"); press("agent-approve"); assertEquals(listOf("allow" to listOf("c1")), answers)
         show("two"); press("agent-refuse"); assertEquals(listOf("deny" to emptyList<String>()), answers)
+    }
+
+    @Test fun aCommandIsShortAndItsLastingAnswerIsAThirdButton() {
+        start(); show("command")
+        rule.onNodeWithText("Download from 3 sites?").assertExists(); rule.onNodeWithText("curl -sL", substring = true).assertDoesNotExist()
+        press("approval-part:Whole command"); rule.onNodeWithText("curl -sL -m 25", substring = true).assertExists()
+        press("agent-always"); assertEquals(listOf("always" to emptyList<String>()), answers)
+        show("connect"); assertTrue("no fold without an exact text, and no lasting answer", rule.onAllNodesWithTag("agent-always").fetchSemanticsNodes().isEmpty() && rule.onAllNodesWithTag("approval-part:Exact request").fetchSemanticsNodes().isEmpty())
     }
 
     @Test fun everythingCanBeReadAndStaysPlainText() {
