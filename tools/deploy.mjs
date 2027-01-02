@@ -65,7 +65,8 @@ export function outcome({ contains, touched, live, state }) {
     if (state.paused) { lines.push(`${name}: not live, because releases are paused since ${state.paused}.`); bad = true; continue; }
     const f = state.failed?.[t];
     if (f && f.tries >= 2 && contains(f.commit)) { lines.push(`${name}: NOT live. ${f.why}`); bad = true; continue; }
-    if (t === "app" && state.waiting && contains(state.waiting.commit)) { lines.push(`${name}: ready as build ${state.waiting.number}, and waits for the phone, which cannot be reached.`); continue; }
+    // Only when the phone was looked for and not found: a moment before, it is just about to be installed.
+    if (t === "app" && state.waiting?.away && contains(state.waiting.commit)) { lines.push(`${name}: ready as build ${state.waiting.number}, and waits for the phone, which cannot be reached.`); continue; }
     return null;
   }
   return { ok: !bad, text: lines.join("\n") || "It changes neither the app nor the service, so nothing goes out." };
@@ -152,7 +153,11 @@ const writing = () => /mInputShown=true/.test(tried(() => adb(FOLD, "shell", "du
 
 async function installWaiting() {
   const { waiting } = readState();
-  if (!waiting || !there(FOLD)) return false;
+  if (!waiting) return false;
+  const away = !there(FOLD);
+  if (away !== !!waiting.away) keep({ waiting: { ...waiting, away } });
+  if (away) return false;
+  if (writing()) say(`Build ${waiting.number} waits until he has finished writing`);
   for (const end = Date.now() + TYPING_MS; writing() && Date.now() < end;) await pause(4_000);
   say(`Installing build ${waiting.number} on the Fold`);
   adb(FOLD, "install", "-r", waiting.apk);
@@ -252,7 +257,7 @@ async function status() {
   console.log(`main     ${main.slice(0, 8)}\napp      ${live.app.label} (${live.app.commit?.slice(0, 8)})${due.app ? ", behind main" : ""}\nservice  ${live.service.label} (${live.service.commit?.slice(0, 8)})${due.service ? ", behind main" : ""}`);
   console.log(s.paused ? `paused since ${s.paused}` : Date.now() - (s.beat ?? 0) < 60_000 || s.doing ? "running" : "NOT running");
   if (s.doing) console.log(`now: ${s.doing.what} from ${s.doing.commit.slice(0, 8)}, for ${Math.round((Date.now() - s.doing.since) / 1000)} s`);
-  if (s.waiting) console.log(`waits for the Fold: build ${s.waiting.number}`);
+  if (s.waiting) console.log(`build ${s.waiting.number} ${s.waiting.away ? "waits: the Fold cannot be reached" : "is about to be installed"}`);
   if (s.held?.service) console.log("the service was taken back and is held until it changes again");
   for (const [t, f] of Object.entries(s.failed ?? {})) if (f) console.log(`${t} failed ${f.tries}x at ${f.commit.slice(0, 8)}: ${f.why}`);
 }
