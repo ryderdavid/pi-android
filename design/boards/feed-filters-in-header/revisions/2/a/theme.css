@@ -1,0 +1,3 @@
+/* Colours: the app's Solarized light as in design/goldens/feed; sizes: PiSpacing, PiType, PiChip, PiFloatingPage */
+@font-face{font-family:Rob;src:url("../assets/roboto.woff2");font-weight:100 900}
+:root{--page:#fdf6e3;--card:#f5eedb;--chip:#f5eedb;--chipline:#dfd7bd;--sel:#dbddcf;--selline:#7ba0ab;--bar:#f2ecda;--on:#d6dbce;--ctl1:#fffdf6;--ctl2:#fefbef;--rim:#96a0a1;--line:#e3dcc5;--text:#1e3238;--muted:#52686f;--hint:#8a999c;--accent:#356c86;--warn:#8a5410;--sh:0 2px 8px rgba(70,60,30,.14)}

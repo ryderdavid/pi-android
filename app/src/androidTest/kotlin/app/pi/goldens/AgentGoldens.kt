@@ -113,7 +113,7 @@ private fun feedPage(id: String, title: String, state: () -> FeedState?, pages: 
 
 internal fun feed() = listOf(
     feedPage("stream", "Feed", ::stream, pages = true),
-    feedPage("saved", "Feed: saved", ::stream) { press("feed-filter-Saved") },
+    feedPage("saved", "Feed: saved", ::stream) { press("feed-filter"); press("feed-filter-Saved") },
     feedPage("empty", "Feed: nothing new", { stream().copy(items = emptyList()) }),
     feedPage("trouble", "Feed: the last update did not work", { stream().copy(error = "The search did not answer") }),
     feedPage("first-day", "Feed: the first day", { FeedState(interests = INTERESTS) }, pages = true),

@@ -1,0 +1,44 @@
+{
+  "screens": [
+    {
+      "board": "floating-page-headers",
+      "revision": 4,
+      "direction": "d",
+      "signedOff": "2027-01-01",
+      "words": "Unread count",
+      "test": "app.pi.studio.feed.PlacePillTest#theScreensOfTheBoard",
+      "screens": {
+        "rest": "feed-447",
+        "scrolled": "feed-scrolled-447",
+        "narrow": "feed-scrolled-384",
+        "artifacts": "made-scrolled-447",
+        "fold": "feed-scrolled-870"
+      }
+    }
+  ],
+  "conditions": {
+    "cover": "1256x1985 at 450 dpi",
+    "inner": "2447x1848 at 450 dpi",
+    "narrow": "1080x2340 at 450 dpi",
+    "fontScale": "0.875, narrow 1.0",
+    "theme": "Solarized",
+    "typeface": "system"
+  },
+  "agreed": [
+    {
+      "what": "Everything in the header stands about 6 lower than drawn",
+      "why": "The test phone's status bar is 41.6 high, the board drew 36",
+      "words": "the comparison is fine. it looks like a difference on how tall you think the status bar is"
+    }
+  ],
+  "different": [
+    {
+      "what": "The pill is 3 narrower",
+      "why": "Its words in the app's type"
+    },
+    {
+      "what": "On a narrow phone Artifacts' drop-downs scroll inside the pill, and Archived is the last row of the types",
+      "why": "Not drawn on the board"
+    }
+  ]
+}

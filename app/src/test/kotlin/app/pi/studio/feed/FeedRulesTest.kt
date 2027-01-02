@@ -65,4 +65,14 @@ class FeedRulesTest {
         assertEquals("Plot it", FeedRules.button(idea.copy(go = " Plot it ")))
         for (none in listOf(null, " ", "Compare every one of the images")) assertTrue(FeedRules.button(idea.copy(go = none)) in listOf("Start", "开始"))
     }
+
+    @Test fun whatHeHasNotSeenIsCounted() {
+        fun item(id: String, minute: Int, state: String = "open") = FeedItem(id, "read", "Item $id", "Words", state = state, added = "2027-01-01T10:%02d:00Z".format(minute))
+        val state = FeedState(items = listOf(item("a", 30), item("b", 20), item("old", 5), item("kept", 25, "saved"), item("at-work", 26, "doing")))
+        val upTo = FeedRules.millis("2027-01-01T10:10:00Z")
+        assertEquals(setOf("a", "b"), FeedRules.unread(state, upTo, emptySet()))
+        assertEquals(setOf("b"), FeedRules.unread(state, upTo, setOf("a")))
+        assertEquals(emptySet<String>(), FeedRules.unread(state, FeedRules.millis("2027-01-01T10:30:00Z"), emptySet()))
+        assertEquals(emptySet<String>(), FeedRules.unread(null, 0, emptySet()))
+    }
 }

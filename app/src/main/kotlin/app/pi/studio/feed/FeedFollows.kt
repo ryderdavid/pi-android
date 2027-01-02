@@ -125,7 +125,8 @@ internal fun FeedFollowsSheet(state: FeedState, onDismiss: () -> Unit) = PiSheet
             val added = since(state.lastNew)
             Text(tr("上次尝试：$attempt\n上次成功：$checked\n上次新增：$added", "Attempted: $attempt\nSucceeded: $checked\nNew item: $added"), style = PiType.body, color = PiTheme.palette.text)
             val outcome = state.outcome
-            if (state.error != null) Text(tr("未完成：${state.error}", "Couldn’t finish: ${state.error}"), style = PiType.caption, color = PiTheme.palette.warning)
+            val failed = FeedStore.problem ?: state.error
+            if (failed != null) Text(tr("未完成：$failed", "Couldn’t finish: $failed"), style = PiType.caption, color = PiTheme.palette.warning)
             else if (outcome != null) {
                 val reason = when (outcome.reason) {
                     "added" -> tr("新增 ${outcome.count} 条", "${outcome.count} new")
