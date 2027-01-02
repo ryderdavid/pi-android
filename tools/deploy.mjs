@@ -276,8 +276,8 @@ function installAgent() {
   const from = join(process.argv[3] ?? HERE, "app/src/main"), to = join(place, "app/src/main");
   for (const f of ["assets/runtime-revision.txt", "assets/runtime", "assets/runtime-payloads", "jniLibs"]) { if (!existsSync(join(from, f))) throw Error(`${join(from, f)} is missing. Name a checkout that has made a release.`); cpSync(join(from, f), join(to, f), { recursive: true }); }
   mkdirSync(STATE, { recursive: true, mode: 0o700 });
-  const launcher = join(homedir(), "Applications/Studio Launcher.app/Contents/MacOS/studio-launcher");
-  const args = [...(existsSync(launcher) ? [launcher, LABEL, "--"] : []), NODE, join(place, "tools/deploy.mjs"), "watch"];
+  // Not through Studio Launcher: that gives Full Disk Access, which a script that changes with every landing must not have.
+  const args = [NODE, join(place, "tools/deploy.mjs"), "watch"];
   const sdk = join(homedir(), "Library/Android/sdk"), env = { HOME: homedir(), ANDROID_HOME: sdk, JAVA_HOME: "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home", PI_DAEMON_NODE: NODE, PATH: [dirname(NODE), dirname(run("which", ["adb"])), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":") };
   const text = (t) => `<string>${t.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</string>`;
   const plist = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n<key>Label</key>${text(LABEL)}\n<key>ProgramArguments</key><array>${args.map(text).join("")}</array>\n<key>WorkingDirectory</key>${text(place)}\n<key>EnvironmentVariables</key><dict>${Object.entries(env).map(([k, v]) => `<key>${k}</key>${text(v)}`).join("")}</dict>\n<key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>10</integer>\n<key>StandardOutPath</key>${text(join(STATE, "job.out.log"))}\n<key>StandardErrorPath</key>${text(join(STATE, "job.err.log"))}\n</dict></plist>\n`;

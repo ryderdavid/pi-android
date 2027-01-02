@@ -688,7 +688,7 @@ Released 2027-01-01: build 177 (0.4.3-studio.155, tag `studio-177`, main at d4b6
 
 ## Releases follow main (2027-01-01)
 
-`com.pi.deploy` (`~/Library/LaunchAgents/com.pi.deploy.plist`, through Studio Launcher) runs `tools/deploy.mjs watch` from its own checkout `.worktrees/deploy` (openspec `live-from-main`). It makes the releases that are noted one by one above; from here on the tags `studio-N`, `release-history.json` and its log say what went out when. State, log and the last signed apps are in `~/.local/state/pi-deploy`.
+`com.pi.deploy` (`~/Library/LaunchAgents/com.pi.deploy.plist`; not through Studio Launcher, whose Full Disk Access it must not have) runs `tools/deploy.mjs watch` from its own checkout `.worktrees/deploy` (openspec `live-from-main`). It makes the releases that are noted one by one above; from here on the tags `studio-N`, `release-history.json` and its log say what went out when. State, log and the last signed apps are in `~/.local/state/pi-deploy`.
 
 ```sh
 node tools/deploy.mjs status            # what is live, what goes on, what failed and why
