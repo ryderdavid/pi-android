@@ -262,7 +262,7 @@ class ChangesPaneTest {
         if (small) assertEquals("It opens one page too early.", marks.notes["c1"])
         val lastCheck = node(if (small) "signoff:c2" else "signoff:c1").getUnclippedBoundsInRoot()
         val send = node("signoff-send").getUnclippedBoundsInRoot()
-        assertTrue("48 dp touch target and 5 dp above and below", (lastCheck.bottom - lastCheck.top).value >= 58f)
+        assertTrue("48 dp touch target and 5 dp above and below, but for whole pixels", (lastCheck.bottom - lastCheck.top).value >= 57.9f)
         assertEquals("Row to submit gap", 9f, (send.top - lastCheck.bottom).value, 0.6f)
         keep(if (small) "narrow" else "approve")
         press("signoff-$id"); press("signoff-$id"); await("signoff:c0")
